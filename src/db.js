@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { cfg } from './config.js';
+import { cfg, isNetworkPath } from './config.js';
 
 export const SCHEMA = `
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
@@ -84,7 +84,25 @@ CREATE INDEX IF NOT EXISTS idx_prog_item ON programmes(item_id);
 const DB_FILE = 'videodyne.db';
 const LEGACY_DB_FILE = 'wbtv.db';
 
+/**
+ * Can this runtime open a database at all? `node:sqlite` needs Node >= 22.13 and the module is still
+ * flagged experimental, so a stale runtime is a real deployment rather than a hypothetical one. The
+ * server asks once at boot and fails loudly, because every route behind it needs the database.
+ */
+export function sqliteProbe() {
+  try {
+    const probe = new DatabaseSync(':memory:');
+    probe.exec('CREATE TABLE probe (k TEXT)');
+    probe.close();
+    return true;
+  } catch { return false; }
+}
+
 export function openDb(dir) {
+  // SQLite over SMB corrupts under concurrent writes, so a config dir on a network share is refused
+  // before the first write rather than after the first damaged one. A mapped drive looks local and
+  // cannot be caught; the refusal names the share it saw (docs/ENVIRONMENT.md).
+  if (isNetworkPath(dir)) throw new Error(`refusing to open ${DB_FILE} on ${dir}: a network share corrupts SQLite under concurrent writes - point VIDEODYNE_CONFIG at local disk`);
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, DB_FILE);
   // The rename is the one upgrade a user could lose a library on, so it happens once, in place, and

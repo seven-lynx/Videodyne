@@ -1,10 +1,99 @@
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 const env = process.env;
+
+/** Does this path exist? Injected wherever one platform's defaults must be checked from another. */
+const anyExists = (p) => { try { return fs.existsSync(p); } catch { return false; } };
+
+/** The drive roots a Windows box actually has: the folder browser starts from these, never `/mnt`. */
+function driveRoots(exists) {
+  const out = [];
+  for (let c = 65; c <= 90; c += 1) {
+    const drive = `${String.fromCharCode(c)}:\\`;
+    if (exists(drive)) out.push(drive);
+  }
+  return out;
+}
+
+/**
+ * The defaults a bare `node src/server.js` gets on this platform.
+ *
+ * `/config`, `/tmp/videodyne` and `/mnt,/media` are the container's answers (`Dockerfile:33-36`), not a
+ * portable ones: a Windows checkout used them, tried to create `C:\config`, and lost every ident for
+ * want of a font it never had. The branch is a function so both halves are tested on either OS - `o`
+ * carries `env`, `exists` and `home` for exactly that.
+ */
+export function platformDefaults(platform = process.platform, o = {}) {
+  const e = o.env || env;
+  const exists = o.exists || anyExists;
+  const home = o.home || os.homedir();
+  // The target platform's flavour, not the runner's: these defaults are checked from either OS, and
+  // `path.join` on Windows turns `/home/me` into `\home\me`.
+  const p = platform === 'win32' ? path.win32 : path.posix;
+  if (platform === 'win32') {
+    const roaming = e.APPDATA || p.join(home, 'AppData', 'Roaming');
+    const local = e.LOCALAPPDATA || p.join(home, 'AppData', 'Local');
+    const fonts = p.join(e.WINDIR || 'C:\\Windows', 'Fonts');
+    const configDir = p.join(roaming, 'Videodyne');
+    return {
+      configDir,
+      tmpDir: p.join(local, 'Videodyne', 'tmp'),
+      browseRoots: [p.join(home, 'Videos'), ...driveRoots(exists)],
+      // arialbd ships with Windows itself; a packaged build passes the DejaVu it bundles instead
+      fontFile: [p.join(fonts, 'arialbd.ttf'), p.join(fonts, 'segoeuib.ttf')].find(exists) || '',
+      piperBin: p.join(configDir, 'piper', 'piper.exe'),
+      voiceDir: p.join(configDir, 'voices'),
+    };
+  }
+  return {
+    configDir: '/config',
+    tmpDir: '/tmp/videodyne',
+    browseRoots: ['/mnt', '/media', p.join(home, 'Videos')],
+    fontFile: '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
+    piperBin: '/opt/piper/piper',
+    voiceDir: '/opt/piper/voices',
+  };
+}
+
+/**
+ * Is this a path SQLite must not be opened on? A UNC share (`\\NAS\media`) corrupts a database under
+ * concurrent writes. A mapped drive (`Z:\`) is indistinguishable from local disk and is not refused;
+ * only Windows has the shape, so the check says no everywhere else (`docs/ENVIRONMENT.md`).
+ */
+export function isNetworkPath(p, platform = process.platform) {
+  if (platform !== 'win32' || typeof p !== 'string') return false;
+  return /^[\\/]{2}/.test(p.trim());
+}
+
+/**
+ * Is `bin` a file the server can run? An absolute path is checked directly; a bare name (`ffmpeg`) is
+ * looked for on PATH the way the shell would, including the `.exe` Windows hides. No spawn: the
+ * Diagnostics tab asks this on every open, and a missing binary degrades a feature rather than
+ * stopping the server (`docs/ENVIRONMENT.md`, "Optional binaries").
+ */
+export function binFound(bin, o = {}) {
+  if (!bin) return false;
+  const platform = o.platform || process.platform;
+  const exists = o.exists || anyExists;
+  const pathEnv = o.pathEnv ?? env.PATH ?? '';
+  const p = platform === 'win32' ? path.win32 : path.posix; // the target's flavour, not the runner's
+  if (p.isAbsolute(bin) || /[\\/]/.test(bin)) return exists(bin);
+  const exts = platform === 'win32' ? ['', '.exe', '.cmd', '.bat'] : [''];
+  const dirs = pathEnv.split(platform === 'win32' ? ';' : ':').filter(Boolean);
+  return dirs.some((dir) => exts.some((ext) => exists(p.join(dir, bin + ext))));
+}
+
+const d = platformDefaults();
 export const cfg = {
   port: Number(env.PORT || 8080),
-  configDir: env.VIDEODYNE_CONFIG || env.WBTV_CONFIG || '/config',
-  tmpDir: env.VIDEODYNE_TMP || env.WBTV_TMP || '/tmp/videodyne',
-  browseRoots: (env.VIDEODYNE_BROWSE_ROOTS || env.WBTV_BROWSE_ROOTS || '/mnt,/media').split(',').map((s) => path.resolve(s.trim())).filter(Boolean),
+  // Loopback unless told otherwise: one machine serves its own TVs, and a desktop app must not be
+  // reachable from the LAN by default (D15). The container sets VIDEODYNE_HOST=0.0.0.0 to keep
+  // publishing 8420, and a LAN toggle is `VIDEODYNE_HOST=0.0.0.0` on a workstation.
+  host: env.VIDEODYNE_HOST || '127.0.0.1',
+  configDir: env.VIDEODYNE_CONFIG || env.WBTV_CONFIG || d.configDir,
+  tmpDir: env.VIDEODYNE_TMP || env.WBTV_TMP || d.tmpDir,
+  browseRoots: (env.VIDEODYNE_BROWSE_ROOTS || env.WBTV_BROWSE_ROOTS || d.browseRoots.join(',')).split(',').map((s) => path.resolve(s.trim())).filter(Boolean),
   width: Number(env.VIDEODYNE_WIDTH || env.WBTV_WIDTH || 1280),
   height: Number(env.VIDEODYNE_HEIGHT || env.WBTV_HEIGHT || 720),
   crf: Number(env.VIDEODYNE_CRF || env.WBTV_CRF || 23),
@@ -12,9 +101,9 @@ export const cfg = {
   ffmpeg: env.FFMPEG_PATH || 'ffmpeg',
   ffprobe: env.FFPROBE_PATH || 'ffprobe',
   ytdlp: env.YTDLP_PATH || 'yt-dlp',
-  piperBin: env.PIPER_BIN || '/opt/piper/piper',
-  voiceDir: env.PIPER_VOICES || '/opt/piper/voices',
-  fontFile: env.VIDEODYNE_FONT || env.WBTV_FONT || '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
+  piperBin: env.PIPER_BIN || d.piperBin,
+  voiceDir: env.PIPER_VOICES || d.voiceDir,
+  fontFile: env.VIDEODYNE_FONT || env.WBTV_FONT || d.fontFile,
   scanConcurrency: Number(env.VIDEODYNE_SCAN_CONCURRENCY || env.WBTV_SCAN_CONCURRENCY || 24),
 };
 // The old WBTV_ name is still read behind the new one so an install that has not touched its compose

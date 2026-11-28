@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { platformDefaults } from '../src/config.js';
 
 // The product name reached the web UI and nine published documents while the server had long since
 // introduced itself as Videodyne, so a viewer read one name in the API and another in the interface.
@@ -111,13 +112,14 @@ test('every knob keeps the old name behind the new one, and the container agrees
   assert.match(read('src/hw.js'), /VIDEODYNE_HWACCEL \|\| process\.env\.WBTV_HWACCEL/, 'the GPU override');
   assert.match(read('src/hw.js'), /VIDEODYNE_VAAPI_DEVICE \|\| process\.env\.WBTV_VAAPI_DEVICE/, 'the render node');
   assert.match(read('src/broadcaster.js'), /VIDEODYNE_DEBUG \|\| process\.env\.WBTV_DEBUG/, 'the verbose log switch');
-  const tmp = /env\.VIDEODYNE_TMP \|\| env\.WBTV_TMP \|\| '([^']+)'/.exec(cfgSrc);
-  assert.ok(tmp, 'the tmp dir default is spelled once');
-  assert.ok(read('docker-compose.yml').includes(`${tmp[1]}:size=`), 'the compose tmpfs mounts that path');
-  assert.ok(read('Dockerfile').includes(`VIDEODYNE_TMP=${tmp[1]}`), 'the image sets that path');
-  const cfgDir = /env\.VIDEODYNE_CONFIG \|\| env\.WBTV_CONFIG \|\| '([^']+)'/.exec(cfgSrc);
-  assert.ok(cfgDir, 'the config dir default is spelled once');
-  assert.ok(read('Dockerfile').includes(`VIDEODYNE_CONFIG=${cfgDir[1]}`), 'the image and the default agree');
+  // D2 made the defaults per platform: Windows writes to its own profile and never to `C:\config`, so
+  // the pair that still has to agree is the Linux one - the image, its compose file and the container
+  // are Linux, and the Linux branch is what Dockerfile:33-36 spells. The Windows half is pinned in
+  // test/config-platform.test.js, where it can be checked from either OS.
+  const linux = platformDefaults('linux', { home: '/home/me' });
+  assert.ok(read('docker-compose.yml').includes(`${linux.tmpDir}:size=`), 'the compose tmpfs mounts the Linux default');
+  assert.ok(read('Dockerfile').includes(`VIDEODYNE_TMP=${linux.tmpDir}`), 'the image sets the Linux default');
+  assert.ok(read('Dockerfile').includes(`VIDEODYNE_CONFIG=${linux.configDir}`), 'the image and the Linux default agree');
 });
 // The desktop shell is fork territory (ruling 6.4), so the rename reaches four files no `src/` test
 // reads, and two of its failures would be silent: Electron names the profile directory after

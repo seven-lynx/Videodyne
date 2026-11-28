@@ -6,8 +6,8 @@ import os from 'node:os';
 import zlib from 'node:zlib';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { cfg } from './config.js';
-import { openDb, getSettings, setSettings } from './db.js';
+import { cfg, binFound } from './config.js';
+import { openDb, getSettings, setSettings, sqliteProbe } from './db.js';
 import { registerGuide } from './guide.js';
 import { scanLibrary } from './scanner.js';
 import { inferChannels, syncLiveChannels, talkPerTitle, setChannelNumber } from './channels.js';
@@ -367,6 +367,12 @@ app.get('/api/status', () => ({
   cpus: os.cpus().length,
   streamHeight: cfg.height,
   encoder: hw.active,
+  host: cfg.host,
+  // What this install actually has. A missing font or binary degrades one feature, never the server,
+  // so the answer belongs on the screen a person opens when something is wrong (docs/ENVIRONMENT.md).
+  font: { file: cfg.fontFile, exists: !!cfg.fontFile && fs.existsSync(cfg.fontFile) },
+  binaries: tools,
+  sqlite: sqliteOk,
   scanning: scan.running ? scan.phase : null,
   speechQueue: speechQueue(),
   broadcasters: [...live.values()].filter((b) => !b.stopped).map((b) => ({
@@ -497,6 +503,20 @@ app.register(fastifyStatic, { root: path.join(root, 'public'), prefix: '/' });
 app.register(fastifyStatic, { root: path.join(root, 'node_modules/hls.js/dist'), prefix: '/vendor/', decorateReply: false });
 
 // ---------------------------------------------------------------- boot
+// A self-test rather than a hope: `node:sqlite` is flagged experimental and every route behind this
+// needs the database. The probe is also what /api/status reports, so the boot log and the Diagnostics
+// tab cannot disagree about whether the runtime works.
+const sqliteOk = sqliteProbe();
+if (!sqliteOk) {
+  console.error(`node:sqlite cannot open a database on Node ${process.versions.node}: Videodyne needs Node >= 22.13`);
+  process.exit(1);
+}
+// Resolved once, read by /api/status: `binFound` stats PATH rather than spawning, so a missing binary
+// is a line on the Diagnostics tab instead of a silent skip mid-programme (docs/ENVIRONMENT.md).
+const tools = { ffmpeg: binFound(cfg.ffmpeg), ffprobe: binFound(cfg.ffprobe), ytdlp: binFound(cfg.ytdlp), piper: binFound(cfg.piperBin) };
+if (!tools.ffmpeg) console.error(`[tools] ffmpeg not found (${cfg.ffmpeg}): nothing can play until it is on PATH or FFMPEG_PATH points at it`);
+if (!tools.ytdlp) console.error(`[tools] yt-dlp not found (${cfg.ytdlp}): advert and music-video downloads are unavailable`);
+if (!cfg.fontFile || !fs.existsSync(cfg.fontFile)) console.error(`[tools] font ${cfg.fontFile || '(none for this platform)'} is missing: idents and captions lose their text`);
 fs.mkdirSync(cfg.tmpDir, { recursive: true });
 fs.rmSync(path.join(cfg.tmpDir, 'live'), { recursive: true, force: true });
 // An uncaught exception means the process no longer knows what it is doing, so stop every channel and
@@ -506,8 +526,8 @@ fs.rmSync(path.join(cfg.tmpDir, 'live'), { recursive: true, force: true });
 // no channel has started yet.)
 const stopAll = () => { for (const b of live.values()) b.stop(); };
 installFatalHandlers({ stop: stopAll });
-try { await app.listen({ port: cfg.port, host: '0.0.0.0' }); } catch (e) { console.error('cannot listen on port', cfg.port, e); process.exit(1); }
-console.log(`Videodyne listening on :${cfg.port}`);
+try { await app.listen({ port: cfg.port, host: cfg.host }); } catch (e) { console.error('cannot listen on', `${cfg.host}:${cfg.port}`, e); process.exit(1); }
+console.log(`Videodyne listening on ${cfg.host}:${cfg.port}`);
 
 detectHw(getSettings(db).hwEncoder).catch((e) => console.error('hw detect failed', e));
 ensureSchedule(db).catch((e) => console.error('initial schedule failed', e)); // yields between channels, never blocks the server

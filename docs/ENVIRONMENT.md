@@ -1,31 +1,32 @@
 # Environment
 
-Deploy-time facts, read once at start-up (`src/config.js:1-19`) or in the one place that needs them
+Deploy-time facts, read once at start-up (`src/config.js:84-103`) or in the one place that needs them
 (`hw.js`, `imvdb.js`, `broadcaster.js`). A change here needs a restart; everything a user toggles is in
 [SETTINGS.md](SETTINGS.md).
 
 ## The variables
 
-Nineteen names are read by the server. `Where` is the line that reads it — the four outside
+Twenty names are read by the server. `Where` is the line that reads it — the four outside
 `config.js` are deliberate exceptions, and a fifth read anywhere else is a defect.
 
 | Variable | Default | Where | What it does |
 |---|---|---|---|
-| `PORT` | `8080` | `config.js:4` | the only listening port |
-| `VIDEODYNE_CONFIG` | `/config` | `config.js:5` | database, covers, downloaded ads, logos, TTS cache, installed voices |
-| `VIDEODYNE_TMP` | `/tmp/videodyne` | `config.js:6` | live HLS segments; wiped at boot (`server.js:497`) |
-| `VIDEODYNE_BROWSE_ROOTS` | `/mnt,/media` | `config.js:7` | comma-separated roots the folder browser and library paths are confined to |
-| `VIDEODYNE_WIDTH` | `1280` | `config.js:8` | encoded width |
-| `VIDEODYNE_HEIGHT` | `720` | `config.js:9` | encoded height, and the default for the `streamHeight` setting |
-| `VIDEODYNE_CRF` | `23` | `config.js:10` | x264 quality; lower is better and bigger |
-| `VIDEODYNE_PRESET` | `veryfast` | `config.js:11` | x264 preset |
-| `FFMPEG_PATH` | `ffmpeg` | `config.js:12` | the encoder binary |
-| `FFPROBE_PATH` | `ffprobe` | `config.js:13` | the probe binary |
-| `YTDLP_PATH` | `yt-dlp` | `config.js:14` | downloads for ads and music videos |
-| `PIPER_BIN` | `/opt/piper/piper` | `config.js:15` | the speech engine |
-| `PIPER_VOICES` | `/opt/piper/voices` | `config.js:16` | the built-in voices; extra ones install to `<config>/voices` |
-| `VIDEODYNE_FONT` | `/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf` | `config.js:17` | the font `drawtext` and the subtitles use |
-| `VIDEODYNE_SCAN_CONCURRENCY` | `24` | `config.js:18` | how many files are stat-ed/probed at once during a scan |
+| `PORT` | `8080` | `config.js:85` | the only listening port |
+| `VIDEODYNE_HOST` | `127.0.0.1` | `config.js:89` | the address to bind; `0.0.0.0` puts it on the LAN (see *Exposure*) |
+| `VIDEODYNE_CONFIG` | `/config`, or `%APPDATA%\Videodyne` on Windows | `config.js:90` | database, covers, downloaded ads, logos, TTS cache, installed voices |
+| `VIDEODYNE_TMP` | `/tmp/videodyne`, or `%LOCALAPPDATA%\Videodyne\tmp` | `config.js:91` | live HLS segments; wiped at boot (`server.js:521`) |
+| `VIDEODYNE_BROWSE_ROOTS` | `/mnt,/media,~/Videos`, or `%USERPROFILE%\Videos` plus every drive root | `config.js:92` | comma-separated roots the folder browser and library paths are confined to |
+| `VIDEODYNE_WIDTH` | `1280` | `config.js:93` | encoded width |
+| `VIDEODYNE_HEIGHT` | `720` | `config.js:94` | encoded height, and the default for the `streamHeight` setting |
+| `VIDEODYNE_CRF` | `23` | `config.js:95` | x264 quality; lower is better and bigger |
+| `VIDEODYNE_PRESET` | `veryfast` | `config.js:96` | x264 preset |
+| `FFMPEG_PATH` | `ffmpeg` | `config.js:97` | the encoder binary |
+| `FFPROBE_PATH` | `ffprobe` | `config.js:98` | the probe binary |
+| `YTDLP_PATH` | `yt-dlp` | `config.js:99` | downloads for ads and music videos |
+| `PIPER_BIN` | `/opt/piper/piper`, or `<config>\piper\piper.exe` | `config.js:100` | the speech engine |
+| `PIPER_VOICES` | `/opt/piper/voices`, or `<config>\voices` | `config.js:101` | the built-in voices; extra ones install to `<config>/voices` |
+| `VIDEODYNE_FONT` | DejaVuSans-Bold (Linux), `arialbd.ttf` (Windows) | `config.js:102` | the font `drawtext` and the subtitles use |
+| `VIDEODYNE_SCAN_CONCURRENCY` | `24` | `config.js:103` | how many files are stat-ed/probed at once during a scan |
 | `VIDEODYNE_DEBUG` | off | `broadcaster.js:114,140` | logs every tune-in with its timing breakdown |
 | `VIDEODYNE_HWACCEL` | unset | `hw.js:56` | **overrides** the `hwEncoder` setting for the process |
 | `VIDEODYNE_VAAPI_DEVICE` | `/dev/dri/renderD128` | `hw.js:7` | the render node VAAPI uses |
@@ -44,8 +45,17 @@ Two of these are traps worth knowing:
 
 - **`VIDEODYNE_HEIGHT` is not a live knob.** It seeds `streamHeight` (`db.js:142`), which is then fitted to
   `480 | 576 | 720`. `VIDEODYNE_HEIGHT=1080` silently becomes 720. 1080p is not supported today.
-- **`VIDEODYNE_HWACCEL` beats the setting.** `hw.js:56` reads it over the value `server.js:505` passes, so a
+- **`VIDEODYNE_HWACCEL` beats the setting.** `hw.js:56` reads it over the value `server.js:532` passes, so a
   container left with `VIDEODYNE_HWACCEL=none` will ignore a user who selects VAAPI in the UI.
+
+Two facts about the defaults themselves:
+
+- **They are per platform.** `platformDefaults` (`config.js:27-54`) answers Windows with its own profile
+  and Linux with the container's paths, because a Windows box has no `/config` to write to and no DejaVu
+  font to draw with. Setting the knob still wins on either platform.
+- **The config dir must be local disk.** A `VIDEODYNE_CONFIG` on a UNC share (`\\NAS\media`) is refused
+  at boot (`db.js:101-106`): SQLite corrupts under concurrent writes over SMB. A mapped drive looks
+  local and cannot be caught.
 
 ## The container
 
@@ -55,10 +65,10 @@ Two of these are traps worth knowing:
 | system packages | `ffmpeg`, `ca-certificates`, `curl`, `fonts-dejavu-core`, `mesa-va-drivers`, `vainfo` (+ Intel drivers on amd64) | `Dockerfile:6-8` |
 | downloaded at build | `yt-dlp` (arch-specific), Piper 2023.11.14-2, two British voices (`alan`, `jenny_dioco`) | `Dockerfile:9-22` |
 | shipped code | `package.json`, `package-lock.json`, `src/`, `public/`, `tools/` | `Dockerfile:25-29` |
-| runtime env | `NODE_ENV=production`, `PORT`, `VIDEODYNE_CONFIG=/config`, `VIDEODYNE_TMP=/tmp/videodyne`, `VIDEODYNE_BROWSE_ROOTS=/mnt,/media,/data` | `Dockerfile:31-35` |
-| volume | `/config` | `Dockerfile:37` |
-| health | `GET /healthz` every 30 s, 5 s timeout, 60 s grace, 5 retries | `Dockerfile:39` |
-| command | `node --disable-warning=ExperimentalWarning src/server.js` | `Dockerfile:40` |
+| runtime env | `NODE_ENV=production`, `PORT`, `VIDEODYNE_HOST=0.0.0.0`, `VIDEODYNE_CONFIG=/config`, `VIDEODYNE_TMP=/tmp/videodyne`, `VIDEODYNE_BROWSE_ROOTS=/mnt,/media,/data` | `Dockerfile:31-36` |
+| volume | `/config` | `Dockerfile:38` |
+| health | `GET /healthz` every 30 s, 5 s timeout, 60 s grace, 5 retries | `Dockerfile:40` |
+| command | `node --disable-warning=ExperimentalWarning src/server.js` | `Dockerfile:41` |
 
 The compose file publishes **8420 → 8080**, mounts `./config` and the media read-only, and gives
 `/tmp/videodyne` a 2 GB tmpfs (`docker-compose.yml:7-23`). The tmpfs size is the pause/rewind ceiling: a
@@ -90,15 +100,19 @@ ships no NVIDIA driver. `GET /api/hw` reports which encoder is active and why.
 
 ## Exposure
 
-The server binds `0.0.0.0` (`server.js:502`) and has no TLS. It is a LAN service: put it behind a
-reverse proxy for HTTPS, and see [API.md](API.md#authentication) for what a password protects. The one
-cross-origin exception is `Access-Control-Allow-Origin: *` on `GET /api/*` and `GET /live/*`
-(`server.js:37-40`), so a page served from another origin can read the guide and the streams. It is
-GET-only: nothing that changes data is opened up.
+The server binds `VIDEODYNE_HOST` (`server.js:529`): `127.0.0.1` on a workstation, `0.0.0.0` in the
+image (`Dockerfile:33`) so a published port still reaches it. There is no TLS either way — putting it
+on the LAN means a reverse proxy for HTTPS, and [API.md](API.md#authentication) says what a password
+protects. The one cross-origin exception is `Access-Control-Allow-Origin: *` on `GET /api/*` and
+`GET /live/*` (`server.js:37-40`), so a page served from another origin can read the guide and the
+streams. It is GET-only: nothing that changes data is opened up.
 
 ## Running it on a workstation
 
-`npm start` with `VIDEODYNE_CONFIG` and `VIDEODYNE_TMP` pointed at writable folders, and `VIDEODYNE_BROWSE_ROOTS`
-pointed at the media. The defaults are container paths (`/config`, `/tmp/videodyne`), so on Windows or macOS
-all three must be set or the server will try to create `C:\config`. `ffmpeg`/`ffprobe` must be on
-`PATH`, and the font must be set to an existing file — the DejaVu path in the default is Linux-only.
+`npm start` is enough on Windows and Linux: `platformDefaults` puts the config dir, the tmp dir, the
+browse roots and the font on the machine the server is actually running on, so the container's paths
+are only a default *inside* the container. Set `VIDEODYNE_BROWSE_ROOTS` when the media lives somewhere
+unusual, and `VIDEODYNE_HOST=0.0.0.0` when a TV, phone or tuner on the LAN has to reach it — loopback
+is the default, so a TV cannot see the server until you say so. `ffmpeg`/`ffprobe` must be on `PATH`:
+`GET /api/status` names every binary it could not find, and the Diagnostics tab in Setup shows the same
+list.

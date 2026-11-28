@@ -9,7 +9,7 @@ plain source; nothing is compiled.
 `src/server.js` is the only executable. `npm start`, `Dockerfile:40` and the desktop supervisor all
 run it, and it does three unremarkable things that shape the codebase:
 
-- it **listens at import time** (`server.js:502`), so no test may import it — which is why
+- it **listens at import time** (`server.js:529`), so no test may import it — which is why
   `guide.js`, `iptvout.js`, `imvdb.js` and `auth.js` export a `register…` function and are given the
   Fastify instance instead of owning it (`guide.js:5-6` explains this in the source);
 - it **opens the database at import** (`server.js:35`), so every module below it receives `db` as an
@@ -127,16 +127,21 @@ real video", before anything is scheduled.
 
 | Step | Where | What it does |
 |---|---|---|
-| 1 | `server.js:30` → `db.js:88-108` | moves an older database file to `videodyne.db` and opens or creates it, sets `WAL`, `foreign_keys`, `busy_timeout`, runs `SCHEMA`, then `migrate()` |
+| 1 | `server.js:31` → `db.js:101-125` | refuses a config dir on a network share, moves an older database file to `videodyne.db` and opens or creates it, sets `WAL`, `foreign_keys`, `busy_timeout`, runs `SCHEMA`, then `migrate()` |
 | 2 | `server.js:37-52` | Fastify instance, the CORS and gzip `onSend` hooks, the image-body parser |
 | 3 | `server.js:45` | `initAuth` — the gate, then the six `/api/auth/*` routes |
-| 4 | `server.js:103-486` | the library, channel, schedule, settings, ad, promo and live routes |
-| 5 | `server.js:307`, `:488`, `:489` | `registerGuide`, `registerImvdb`, `registerIptvOut` — the modules that own their routes |
-| 6 | `server.js:492-493` | static: `public/` at `/`, `hls.js` at `/vendor/` |
-| 7 | `server.js:496-497` | creates the tmp dir and **deletes `/tmp/wbtv/live` from the previous run** |
-| 8 | `server.js:502` | listens on `0.0.0.0:PORT`; a bind failure is the one fatal error |
-| 9 | `server.js:505-509` | `detectHw`, first `ensureSchedule`, resume `processAds`, prune the TTS cache |
-| 10 | `server.js:514` | a scan 20 s after boot when `scanOnStartup` is on and a library exists |
+| 4 | `server.js:103-496` | the library, channel, schedule, settings, ad, promo and live routes |
+| 5 | `server.js:311`, `:498`, `:499` | `registerGuide`, `registerImvdb`, `registerIptvOut` — the modules that own their routes |
+| 6 | `server.js:502-503` | static: `public/` at `/`, `hls.js` at `/vendor/` |
+| 7 | `server.js:520-521` | creates the tmp dir and **deletes `live/` inside it from the previous run** |
+| 8 | `server.js:529` | listens on `cfg.host:PORT` — `127.0.0.1` unless `VIDEODYNE_HOST` says otherwise; a bind failure is the one fatal error |
+| 9 | `server.js:532-536` | `detectHw`, first `ensureSchedule`, resume `processAds`, prune the TTS cache |
+| 10 | `server.js:541` | a scan 20 s after boot when `scanOnStartup` is on and a library exists |
+
+Two self-tests run before the bind and report through `GET /api/status`: `sqliteProbe` opens a
+throw-away database (`server.js:506-513`, `db.js:87-99`) and exits 1 if the runtime cannot, and
+`binFound` stats `ffmpeg`, `ffprobe`, `yt-dlp` and Piper on PATH (`server.js:514-519`) so a missing
+binary is a line on the Diagnostics tab rather than a silent skip.
 
 The scan itself (`server.js:60-100`) is serialised through a queue: a scan in progress takes new
 requests into a set and runs once more when it finishes, which is why pressing Scan twice does not
@@ -144,31 +149,31 @@ start two probes of the same file.
 
 ## 5. The lifetime of one channel
 
-1. A viewer asks for `/live/:id/index.m3u8` (`server.js:443`). If no `Broadcaster` exists for that
+1. A viewer asks for `/live/:id/index.m3u8` (`server.js:453`). If no `Broadcaster` exists for that
    channel, the request waits 250 ms and then for a cold-start slot — at most
-   `MAX_COLD_STARTS = 3` channels may be spinning up at once (`server.js:440-458`), so surfing does
+   `MAX_COLD_STARTS = 3` channels may be spinning up at once (`server.js:450-468`), so surfing does
    not start six encoders.
 2. `b.touch(viewer)` records the viewer; the request then waits up to 9 s for two segments, or 25 s
-   for one (`server.js:462`), touching the viewer while it waits so the idle timer cannot stop the
+   for one (`server.js:472`), touching the viewer while it waits so the idle timer cannot stop the
    encoder that is starting for it.
 3. `broadcaster.js` spawns `ffmpeg`, writes 4-second segments (`SEG_SECONDS`) into a per-instance
    folder, keeps 10 seconds buffered ahead of wall clock (`LEAD`) and advertises 6 segments
    (`WINDOW`).
 4. Every segment request is `/live/:id/:seg` with a name matched against `^r\d+_\d+\.ts$`
-   (`server.js:480`) — a name the channel does not have is a 404, never a path traversal.
+   (`server.js:490`) — a name the channel does not have is a 404, never a path traversal.
 5. A viewer leaves by `POST /live/:id/stop` or by the connection closing; the broadcaster's own
    25-second reaper (`broadcaster.js:127-130`) both deletes segments older than 25 s and stops the
    encoder when no viewer has been seen for 25 s.
-6. `SIGTERM`/`SIGINT` stops every broadcaster and exits (`server.js:520-522`), so a container restart
+6. `SIGTERM`/`SIGINT` stops every broadcaster and exits (`server.js:547-549`), so a container restart
    does not leave orphan encoders.
 
 ## 6. Timers and background work
 
 | What | Period | Where |
 |---|---|---|
-| schedule top-up | 10 min | `server.js:507` → `ensureSchedule` |
-| auto-scan check | 60 s | `server.js:515-519` |
-| TTS cache prune (3 days) | 6 h | `server.js:509` → `tts.js:205` |
+| schedule top-up | 10 min | `server.js:534` → `ensureSchedule` |
+| auto-scan check | 60 s | `server.js:542-546` |
+| TTS cache prune (3 days) | 6 h | `server.js:536` → `tts.js:205` |
 | narration/stream pre-warm | 15 s | `broadcaster.js:126` |
 | segment + viewer reaper | 25 s | `broadcaster.js:127` |
 | live-stream health check | on demand and after a scan | `server.js:81`, `:325` → `iptv.js` |
