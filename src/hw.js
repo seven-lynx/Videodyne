@@ -52,6 +52,33 @@ function testEncode(pre, vf, codec) {
   });
 }
 
+/**
+ * Whether this ffmpeg was built with `drawtext` - what every ident, caption and card needs, and what a
+ * build without it silently loses. `null` is "not asked yet", which is what `/api/status` answers for the
+ * first moment of a boot: the listing costs a spawn, so it never stands in front of the port.
+ */
+export const caps = { drawtext: null };
+
+/** The rule, from `ffmpeg -filters` text, so the answer is testable without running ffmpeg. */
+export const hasDrawtext = (listing) => /^\s*[\w.]+\s+drawtext\s/m.test(listing || '');
+
+/**
+ * Ask ffmpeg what it can filter with. A listing, not an encode: it prints and exits. Separate from
+ * `detectHw` because `hwaccel=none` still needs the answer, and the two run side by side after `listen`.
+ */
+export function probeFilters(o = {}) {
+  return new Promise((resolve) => {
+    const p = spawn(o.ffmpeg || cfg.ffmpeg, ['-hide_banner', '-filters'], { stdio: ['ignore', 'pipe', 'ignore'] });
+    let out = '';
+    p.stdout.on('data', (d) => (out = (out + d).slice(-40000)));
+    const t = setTimeout(() => p.kill('SIGKILL'), 15000);
+    let done = false;
+    const finish = (v) => { if (done) return; done = true; clearTimeout(t); caps.drawtext = v; resolve(v); };
+    p.on('error', () => finish(null));
+    p.on('close', (code) => finish(code === 0 ? hasDrawtext(out) : null));
+  });
+}
+
 const tests = {
   vaapi: async () => {
     if (!fs.existsSync(hw.device)) return `no GPU device at ${hw.device} (pass /dev/dri into the container)`;

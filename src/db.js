@@ -81,7 +81,9 @@ CREATE INDEX IF NOT EXISTS idx_blocks_item ON blocks(item_id);
 CREATE INDEX IF NOT EXISTS idx_prog_item ON programmes(item_id);
 `;
 
-const DB_FILE = 'videodyne.db';
+// The one home for the database's name: `openDb` creates it, and `/api/status` names it on the
+// Diagnostics tab, so a report can say which file to look at without either place guessing.
+export const DB_FILE = 'videodyne.db';
 const LEGACY_DB_FILE = 'wbtv.db';
 
 /**

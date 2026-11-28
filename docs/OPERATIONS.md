@@ -10,7 +10,7 @@ How to find out what the server is doing, and what to do when a channel misbehav
 | `GET /api/status` | the real answer (below) |
 | `GET /api/scan` | `phase`, `library`, `dirs`, `files`, `changed`, `removed`, `probe`, `started`, `finished`, `error`, `autoScan`, `nextAuto` |
 
-`/api/status` (`server.js:362-381`) returns:
+`/api/status` (`server.js:362-387`) returns:
 
 | Field | Means |
 |---|---|
@@ -19,9 +19,13 @@ How to find out what the server is doing, and what to do when a channel misbehav
 | `load`, `cpus` | OS load average; on Windows `load` is always `[0,0,0]` |
 | `streamHeight`, `encoder` | the height in use and which encoder was proven active |
 | `host` | the address it bound: `127.0.0.1` unless `VIDEODYNE_HOST` opened it to the LAN |
+| `port` | the port it bound — with `host`, the address to type into a player or a bug report |
+| `node` | `process.versions.node`: the runtime the server is actually running on, beside `version` |
 | `font` | `{file, exists}` — a missing font costs idents and captions their text |
 | `binaries` | `ffmpeg`, `ffprobe`, `ytdlp`, `piper`: resolved once at boot by stat-ing PATH (`binFound`) |
 | `sqlite` | whether `node:sqlite` can open a database at all; boot exits 1 when it cannot |
+| `dbPath` | the database file in full — the thing to copy when a library looks wrong |
+| `drawtext` | `true` / `false` / `null`: whether this ffmpeg build can draw text (idents, captions); `null` for the first moment of a boot, because the `-filters` probe runs after `listen` |
 | `scanning` | the current scan phase, or null |
 | `speechQueue` | pending announcement jobs (`tts.js` limiter) |
 | `broadcasters[]` | `channel`, `name`, `viewers`, `segments`, `ageSeconds` per running encoder |
