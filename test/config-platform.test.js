@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 // The defaults a bare `node src/server.js` gets used to be the container's
 // (`/config`, `/tmp/videodyne`, `/mnt,/media`), so a Windows checkout tried to create `C:\config` and
 // lost every ident for want of a font it never had. `platformDefaults` is a function so both halves
-// are checked from either OS - the runner here is Windows, and the Linux half is the one the image
-// and the compose file rely on.
+// are checked from either OS - a workstation is Windows and the image the Linux half must match, and
+// CI runs this file on Linux, so no assertion here may depend on the runner's own platform.
 const { platformDefaults, isNetworkPath, binFound, cfg } = await import('../src/config.js');
 
 const existsIn = (...paths) => Object.assign((p) => paths.includes(p), { paths });
@@ -41,11 +41,14 @@ test('the server listens on loopback unless a host is asked for', () => {
 });
 
 test('a UNC share is refused for the database, a drive letter is not', () => {
-  assert.equal(isNetworkPath('\\\\NAS\\media'), true);
-  assert.equal(isNetworkPath('//NAS/media'), true, 'the forward-slash spelling Windows also accepts');
-  assert.equal(isNetworkPath('Z:\\media'), false, 'a mapped drive is indistinguishable from local disk');
-  assert.equal(isNetworkPath('C:\\Users\\me\\Videodyne'), false);
+  assert.equal(isNetworkPath('\\\\NAS\\media', 'win32'), true);
+  assert.equal(isNetworkPath('//NAS/media', 'win32'), true, 'the forward-slash spelling Windows also accepts');
+  assert.equal(isNetworkPath('Z:\\media', 'win32'), false, 'a mapped drive is indistinguishable from local disk');
+  assert.equal(isNetworkPath('C:\\Users\\me\\Videodyne', 'win32'), false);
   assert.equal(isNetworkPath('//nas/media', 'linux'), false, 'POSIX has no share shape to refuse');
+  // the half CI proves: called without a platform the guard answers for the OS the server runs on, so
+  // the share shape is refused on a Windows host and left alone on Linux, whichever host runs the test
+  assert.equal(isNetworkPath('\\\\NAS\\media'), process.platform === 'win32', 'the gate follows the host, not the test');
 });
 
 test('an absolute binary is found where it is, a bare one on PATH', () => {
