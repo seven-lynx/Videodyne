@@ -1,0 +1,196 @@
+// The embedded server: the window can carry Videodyne itself instead of pointing at another machine.
+// The child is a plain Node runtime running src/server.js unchanged - the shape the 2026-11-22 spike
+// measured as working. `ELECTRON_RUN_AS_NODE` must NOT be set: Electron 33's own Node is 20.18.3 and
+// cannot open `node:sqlite` (src/db.js:1). This file requires no `electron`, so test/ can drive every
+// rule in it with a fake spawn, a fake clock and a fake port probe - the suite binds no ports.
+const { spawn } = require('node:child_process');
+const net = require('node:net');
+const path = require('node:path');
+
+const DEFAULT_PORT = 8420;
+const HEALTH_TIMEOUT = 30000;
+const HEALTH_INTERVAL = 300;
+const BACKOFF = [1000, 2000, 4000, 8000, 15000, 30000];
+const GIVE_UP_AFTER = 5; // consecutive runs that died before they were ever healthy
+const STABLE_AFTER = 60000; // a run this long clears the give-up counter
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** How long to wait before the next start: a slow floor under a crash loop. */
+const nextBackoff = (attempt) => BACKOFF[Math.min(Math.max(attempt, 0), BACKOFF.length - 1)];
+
+/**
+ * The child's environment. `base` is the shell's own, so PATH and the machine's settings survive;
+ * every path Videodyne would otherwise take from its container defaults is overridden here
+ * (src/config.js:5-17 - `/config`, `/tmp/videodyne`, `/mnt,/media`, `/opt/piper/piper`).
+ */
+function serverEnv(base, o = {}) {
+  const env = { ...base };
+  delete env.ELECTRON_RUN_AS_NODE;
+  if (o.port) env.PORT = String(o.port);
+  if (o.configDir) env.VIDEODYNE_CONFIG = o.configDir;
+  if (o.tmpDir) env.VIDEODYNE_TMP = o.tmpDir;
+  if (o.browseRoots && o.browseRoots.length) env.VIDEODYNE_BROWSE_ROOTS = o.browseRoots.join(',');
+  if (o.fontFile) env.VIDEODYNE_FONT = o.fontFile;
+  if (o.ffmpeg) env.FFMPEG_PATH = o.ffmpeg;
+  if (o.ffprobe) env.FFPROBE_PATH = o.ffprobe;
+  return env;
+}
+
+/** Can this port be taken on loopback? Injected in tests, which never bind one. */
+function bindable(port) {
+  return new Promise((resolve) => {
+    const s = net.createServer();
+    s.once('error', () => resolve(false));
+    s.once('listening', () => s.close(() => resolve(true)));
+    s.listen(port, '127.0.0.1');
+  });
+}
+
+/** The first free port at or after `start`, so a busy 8420 still starts on 8421. */
+async function freePort(start = DEFAULT_PORT, probe = bindable) {
+  for (let p = start; p < start + 100; p += 1) if (await probe(p)) return p;
+  throw new Error(`no free port between ${start} and ${start + 99}`);
+}
+
+/** Wait for `/healthz` - the one route auth.js always leaves open (src/auth.js:87). */
+async function waitForHealth(url, o = {}) {
+  const timeout = o.timeout ?? HEALTH_TIMEOUT;
+  const interval = o.interval ?? HEALTH_INTERVAL;
+  const ask = o.fetchImpl ?? fetch;
+  const now = o.now ?? Date.now;
+  const deadline = now() + timeout;
+  let last = 'no answer';
+  while (now() <= deadline) {
+    try {
+      const r = await ask(url, { signal: AbortSignal.timeout(5000) });
+      if (r.ok) return { ok: true };
+      last = `HTTP ${r.status}`;
+    } catch (e) {
+      last = e && e.name === 'TimeoutError' ? 'timed out' : String((e && e.message) || e);
+    }
+    await sleep(interval);
+  }
+  throw new Error(`no answer from ${url} in ${Math.round(timeout / 1000)}s (${last})`);
+}
+
+/** Where `src/server.js` and the runtime live: inside the package, or the checkout beside it. */
+function resolveRuntime(o = {}) {
+  const root = o.packaged ? path.join(o.resourcesPath, 'payload') : path.resolve(o.dir || __dirname, '..');
+  const bundled = path.join(root, 'bin', process.platform === 'win32' ? 'node.exe' : 'node');
+  const command = (o.env && o.env.VIDEODYNE_NODE) || (o.packaged ? bundled : 'node');
+  return { root, command, args: ['--disable-warning=ExperimentalWarning', path.join(root, 'src', 'server.js')] };
+}
+
+/**
+ * Start, watch and restart the server. `o` carries: root/command/args/cwd, env, port, log,
+ * kill(child), onState(state), onLine(stream, text). Everything that reaches outside the process is
+ * injectable (spawnImpl, probe, fetchImpl, setTimeoutImpl, now), and every run is tokenised so an exit
+ * that arrives after the run has already been judged cannot restart the server twice.
+ */
+function createEmbedded(o) {
+  const spawnImpl = o.spawnImpl ?? spawn;
+  const later = o.setTimeoutImpl ?? setTimeout;
+  const log = o.log ?? { write() {}, tail: () => '' };
+  const now = o.now ?? Date.now;
+  const state = { state: 'idle', port: o.port || DEFAULT_PORT, pid: null, detail: '' };
+  let child = null;
+  let stopping = false;
+  let fails = 0;
+  let healthyAt = 0;
+  let timer = null;
+  let run = 0;
+
+  const say = (next, detail = '') => {
+    Object.assign(state, { state: next, detail, pid: child ? child.pid : null });
+    log.write(`[${next}]${detail ? ' ' + detail : ''}`);
+    try { if (o.onState) o.onState({ ...state }); } catch { /* a listener must not stop the server */ }
+  };
+
+  function schedule(reason) {
+    if (stopping) return;
+    fails += 1;
+    if (fails > GIVE_UP_AFTER) return say('gave-up', `${reason} - giving up after ${GIVE_UP_AFTER} attempts`);
+    const wait = nextBackoff(fails - 1);
+    say('restarting', `${reason}; attempt ${fails + 1} in ${Math.round(wait / 1000)}s`);
+    timer = later(() => { timer = null; start(); }, wait);
+  }
+
+  function onExit(mine, code, signal) {
+    if (mine !== run) return; // a run that was already judged: its exit is not news
+    run += 1; // and this run is judged now, so the health wait must not judge it again
+    child = null;
+    if (stopping) return say('stopped');
+    const ran = healthyAt ? now() - healthyAt : 0;
+    healthyAt = 0;
+    if (ran > STABLE_AFTER) fails = 0;
+    schedule(`the server exited (${signal || code})`);
+  }
+
+  async function start() {
+    if (stopping) return;
+    const mine = ++run;
+    say('starting');
+    try {
+      state.port = await freePort(o.port || DEFAULT_PORT, o.probe);
+    } catch (e) {
+      return say('gave-up', String(e.message || e));
+    }
+    if (mine !== run || stopping) return;
+    try {
+      child = spawnImpl(o.command, o.args, {
+        cwd: o.cwd,
+        env: o.env,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        windowsHide: true,
+        // its own process group on POSIX, so quitting can take the encoders down with it: a SIGTERM
+        // to the server alone left one ffmpeg behind (measured 2026-11-22, spike finding 5.4)
+        detached: process.platform !== 'win32',
+      });
+    } catch (e) {
+      return say('gave-up', String(e.message || e));
+    }
+    if (child.stdout) child.stdout.on('data', (d) => { if (o.onLine) o.onLine('out', String(d)); });
+    if (child.stderr) child.stderr.on('data', (d) => { if (o.onLine) o.onLine('err', String(d)); });
+    child.once('exit', (code, signal) => onExit(mine, code, signal));
+    child.once('error', (e) => log.write(`[error] ${e.message}`));
+    try {
+      await waitForHealth(`http://127.0.0.1:${state.port}/healthz`, o);
+    } catch (e) {
+      if (mine !== run) return; // the child died while we were waiting: onExit already judged this run
+      const dead = child;
+      child = null;
+      run += 1; // the exit that follows belongs to a run we have already judged
+      if (dead && o.kill) await o.kill(dead);
+      return schedule(String(e.message || e));
+    }
+    if (mine !== run) return; // stopped or restarted while the gate was open
+    healthyAt = now();
+    say('ready', `:${state.port}`);
+  }
+
+  async function stop() {
+    stopping = true;
+    if (timer) { clearTimeout(timer); timer = null; }
+    const dead = child;
+    child = null;
+    run += 1;
+    if (dead && o.kill) await o.kill(dead);
+    say('stopped');
+  }
+
+  async function restart() {
+    await stop();
+    stopping = false;
+    fails = 0;
+    healthyAt = 0;
+    return start();
+  }
+
+  return { start, stop, restart, get state() { return { ...state }; } };
+}
+
+module.exports = {
+  DEFAULT_PORT, HEALTH_TIMEOUT, HEALTH_INTERVAL, BACKOFF, GIVE_UP_AFTER, STABLE_AFTER,
+  nextBackoff, serverEnv, bindable, freePort, waitForHealth, resolveRuntime, createEmbedded,
+};

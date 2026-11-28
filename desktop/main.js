@@ -1,8 +1,10 @@
 // Videodyne desktop client: a window around the server's own web UI. The server address is remembered;
 // Ctrl+Shift+S changes it, F11 toggles fullscreen.
-const { app, BrowserWindow, Menu, ipcMain, shell, session } = require('electron');
+const { app, BrowserWindow, Menu, Tray, dialog, ipcMain, shell, session, nativeImage } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
+const { createEmbedded, resolveRuntime, serverEnv, DEFAULT_PORT } = require('./embedded');
+const { killTree, createLog } = require('./supervisor');
 
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
@@ -31,9 +33,15 @@ function parse(input) {
 }
 
 let win;
-const showConnect = () => win.loadFile(path.join(__dirname, 'connect.html'));
+let current = null; // the address on screen: a remembered server, or this machine's own server
+let server = null; // the embedded server, when this window carries one instead of reaching for one
+let tray = null;
+let log = null;
+let quitting = false;
+const showConnect = () => { if (win && !win.isDestroyed()) win.loadFile(path.join(__dirname, 'connect.html')); };
 
 async function go(s) {
+  current = s;
   // the server reads the access key from `x-videodyne-key`, with the pre-rename `x-wbtv-key` still
   // accepted; a shell pointed at a server older than the rename only understands the second, so every
   // request (page, API, streams) carries both
@@ -54,11 +62,13 @@ function create() {
   if (st.max) win.maximize();
   const remember = () => { if (win.isDestroyed()) return; const b = win.getNormalBounds(); save({ ...load(), w: b.width, h: b.height, max: win.isMaximized() }); };
   win.on('close', remember);
+  // a window that carries the server hides instead of closing: the guide keeps airing for the TVs
+  win.on('close', (e) => { if (!server || quitting) return; e.preventDefault(); win.hide(); });
 
   // links to other sites open in the real browser; the window stays on the server (or the connect page)
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/i.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => {
-    const s = parse(load().server || '');
+    const s = current || parse(load().server || '');
     if (url.startsWith('file:')) return;
     if (!s || new URL(url).origin !== s.origin) { e.preventDefault(); if (/^https?:/i.test(url)) shell.openExternal(url); }
   });
@@ -68,7 +78,7 @@ function create() {
     }
   });
 
-  const s = parse(st.server);
+  const s = current || parse(st.server);
   if (s) go(s); else showConnect();
 }
 
@@ -85,17 +95,132 @@ ipcMain.handle('server:set', async (_e, address) => {
   return {};
 });
 
-app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
-app.whenReady().then(() => {
+// ---- the embedded server ---------------------------------------------------------------------
+// On by `VIDEODYNE_EMBEDDED=1` or `{ "embedded": true }` in the profile: the first-run wizard that
+// writes that is D3. Without it the app is exactly the client it has always been.
+const embeddedWanted = () => process.env.VIDEODYNE_EMBEDDED === '1' || load().embedded === true;
+
+const label = (st) => ({
+  idle: 'Server idle',
+  starting: 'Starting the server…',
+  ready: `Server running on port ${st.port}`,
+  restarting: 'Server restarting…',
+  stopped: 'Server stopped',
+  'gave-up': 'Server stopped - the log says why',
+}[st.state] || st.state);
+
+function showWindow() {
+  if (win && !win.isDestroyed()) { win.show(); win.focus(); return; }
+  if (server && server.state.state === 'ready') create();
+}
+
+function showStatus() {
+  if (!server) return;
+  const st = server.state;
+  dialog.showMessageBox({
+    type: st.state === 'ready' ? 'info' : 'warning',
+    title: 'Server status', message: label(st), buttons: ['OK'],
+    detail: `${st.detail || 'no detail'}\n\nPort: ${st.port}\nProcess: ${st.pid || '-'}\n`
+      + `Log: ${log ? log.file : '-'}\n\n${log ? log.tail(10) : ''}`,
+  });
+}
+
+async function restartServer() {
+  const { response } = await dialog.showMessageBox({
+    type: 'warning', title: 'Restart server', buttons: ['Restart', 'Cancel'], defaultId: 1, cancelId: 1,
+    message: 'Restart the server?',
+    detail: 'Every channel stops and starts again. Anyone watching reconnects after about ten seconds.',
+  });
+  if (response === 0 && server) server.restart();
+}
+
+function updateTray() {
+  if (!tray || !server) return;
+  const st = server.state;
+  tray.setToolTip(`Videodyne - ${label(st)}`);
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: label(st), enabled: false },
+    { type: 'separator' },
+    { label: 'Show Videodyne', click: showWindow },
+    { label: 'Open in browser', click: () => shell.openExternal(`http://127.0.0.1:${st.port}/`) },
+    { label: 'Server status…', click: showStatus },
+    { label: 'Restart server…', click: restartServer },
+    { type: 'separator' },
+    { label: 'Quit', click: () => app.quit() },
+  ]));
+}
+
+function buildTray() {
+  try {
+    tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'build', 'icon.png')).resize({ width: 16, height: 16 }));
+    tray.on('click', showWindow);
+    updateTray();
+  } catch { tray = null; /* a desktop with no tray: the app still runs, it just loses the menu */ }
+}
+
+function onServerState(st) {
+  updateTray();
+  if (st.state === 'ready' && (!win || win.isDestroyed())) {
+    current = { origin: `http://127.0.0.1:${st.port}`, key: '' };
+    create();
+    return;
+  }
+  if (st.state === 'gave-up') {
+    dialog.showErrorBox('Videodyne could not start the server',
+      `${st.detail}\n\nLog: ${log ? log.file : ''}\n\n${log ? log.tail(12) : ''}`);
+    app.quit();
+  }
+}
+
+async function startEmbedded() {
+  const userData = app.getPath('userData');
+  log = createLog(path.join(userData, 'server.log'));
+  log.trim();
+  const runtime = resolveRuntime({ packaged: app.isPackaged, resourcesPath: process.resourcesPath, env: process.env });
+  const st = load();
+  // D2/D3 own the media-folder picker; until it exists, Videos is a root that already has files in it
+  const roots = st.browseRoots && st.browseRoots.length ? st.browseRoots : [app.getPath('videos')];
+  const font = [
+    path.join(process.resourcesPath, 'fonts', 'DejaVuSans-Bold.ttf'),
+    path.join(process.env.WINDIR || 'C:\\Windows', 'Fonts', 'arialbd.ttf'),
+  ].find((f) => fs.existsSync(f)) || '';
+  const port = Number(process.env.PORT) || DEFAULT_PORT;
+  server = createEmbedded({
+    root: runtime.root, command: runtime.command, args: runtime.args, cwd: runtime.root, port,
+    env: serverEnv(process.env, {
+      port, configDir: userData, tmpDir: path.join(app.getPath('temp'), 'videodyne'), browseRoots: roots,
+      fontFile: font, ffmpeg: process.env.FFMPEG_PATH || '', ffprobe: process.env.FFPROBE_PATH || '',
+    }),
+    log,
+    kill: (child) => killTree(child),
+    onLine: (stream, text) => log.write(`[${stream}] ${text.trimEnd()}`),
+    onState: onServerState,
+  });
+  await server.start();
+}
+
+app.on('second-instance', () => {
+  if (win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
+});
+app.whenReady().then(async () => {
   carryOver();
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: 'Videodyne', submenu: [
       { label: 'Change server…', accelerator: 'CmdOrCtrl+Shift+S', click: showConnect },
-      { label: 'Reload', accelerator: 'CmdOrCtrl+R', click: () => win.webContents.reload() },
-      { label: 'Fullscreen', accelerator: 'F11', click: () => win.setFullScreen(!win.isFullScreen()) },
+      { label: 'Reload', accelerator: 'CmdOrCtrl+R', click: () => win && !win.isDestroyed() && win.webContents.reload() },
+      { label: 'Fullscreen', accelerator: 'F11', click: () => win && !win.isDestroyed() && win.setFullScreen(!win.isFullScreen()) },
       { type: 'separator' }, { role: 'quit' },
     ] },
   ]));
-  create();
+  if (!embeddedWanted()) { create(); return; }
+  buildTray();
+  await startEmbedded();
 });
-app.on('window-all-closed', () => app.quit());
+app.on('window-all-closed', () => { if (!server) app.quit(); });
+// hiding the window is not a request to stop: quitting ends the server and everything it started
+app.on('before-quit', (e) => {
+  if (!server || quitting) return;
+  e.preventDefault();
+  quitting = true;
+  Promise.race([server.stop(), new Promise((r) => setTimeout(r, 6000))]).finally(() => app.exit(0));
+});

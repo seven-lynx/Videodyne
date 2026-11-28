@@ -10,6 +10,34 @@ Download from the [releases](https://github.com/seven-lynx/Videodyne/releases) (
 
 This is a separate application from the pre-rename `WBTV` desktop client: installing it does not upgrade that one, which stays where it is until you remove it. Your remembered server address is carried over on the first start, from the old profile directory.
 
+## Running the server from the app
+
+The same window can carry Videodyne instead of reaching for it. In that mode it starts
+`src/server.js` as a child process, waits for `GET /healthz` to answer, and then opens the guide on it.
+Closing the window hides it and the server keeps airing for the TVs; **Quit** stops the server and the
+ffmpeg processes it started.
+
+It is off by default. Turn it on with `"embedded": true` in the app's `settings.json`, or with
+`VIDEODYNE_EMBEDDED=1`, then run `npm start` as below. The child is a plain Node runtime -
+`resources/payload/bin/node` in a packaged build, the `node` on your `PATH` in a checkout (override with
+`VIDEODYNE_NODE`) - and **never** Electron's own Node, which is built without `node:sqlite`.
+
+Because `src/config.js` points at the container's paths (`/config`, `/mnt`, `/media`), the shell sets
+these for the child instead:
+
+| Variable | Value |
+|---|---|
+| `PORT` | 8420, then the next free port |
+| `VIDEODYNE_CONFIG` | the app's profile directory (database, covers, ads, voices) |
+| `VIDEODYNE_TMP` | `videodyne` under the system temp directory |
+| `VIDEODYNE_BROWSE_ROOTS` | `browseRoots` from `settings.json`, else your Videos folder |
+| `VIDEODYNE_FONT` | the bundled DejaVu, or Arial Bold from the system fonts |
+| `FFMPEG_PATH`, `FFPROBE_PATH` | passed through from the environment when set |
+
+Each value can be overridden from the shell you launch it in. The server's output goes to `server.log` in the
+profile directory; the tray's **Server status…** shows its tail, and **Restart server…** stops and starts
+it - which ends every live stream for about ten seconds.
+
 ## Build it yourself
 
 ```sh

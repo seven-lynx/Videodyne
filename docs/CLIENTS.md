@@ -8,7 +8,7 @@ Four ways to watch, one server. Everything a client needs comes from the HTTP AP
 | Web UI | `public/` | vanilla JS, no framework and no bundler | 795 (`app.js`) + 18.7 KB CSS | `hls.js` from `/vendor/`, or native HLS on Safari |
 | Android TV / Fire TV | `android/`, the `tv` flavor | Kotlin, Jetpack Compose, Media3 | 544 in `src/tv` + 846 shared | ExoPlayer |
 | Android (phone) | `android/`, the `phone` flavor | Kotlin, Jetpack Compose, Media3 | 610 in `src/phone` + 846 shared | ExoPlayer |
-| Desktop | `desktop/` | Electron shell + Node supervisor | 131 (`main.js` + `preload.js` + `connect.html`) | the web UI in a `BrowserWindow` |
+| Desktop | `desktop/` | Electron shell + Node supervisor (`embedded.js`, `supervisor.js`) | 524 (`main.js`, the supervisor, `preload.js`, `connect.html`) | the web UI in a `BrowserWindow` |
 
 The web UI is also the setup screen: libraries, sources, channels, ads, announcements, music videos and
 security all live in it. Both Android apps carry a settings screen for the server's switches.
@@ -64,7 +64,11 @@ and an optional fullscreen-on-select mode.
   `Access-Control-Allow-Origin: *` (`server.js:37-40`), so an IPTV or web player served from another
   host can read the guide and the streams. Nothing that changes data is opened up.
 - **The TV app starts on the last channel**, like a television, rather than on the guide. **The phone app starts on the list** and tunes only when a channel is tapped, because opening an app is not watching.
-- **The desktop app is a shell around the web UI**, not a fourth UI: it exists to run the server on a
-  machine that is not a container.
+- **The desktop app is a shell around the web UI**, not a fourth UI. It can point at another machine's
+  server, or carry one itself: `src/server.js` runs as a child of the window (`desktop/embedded.js`),
+  on port 8420 or the next free one, and is restarted with a backoff if it dies. Closing the window
+  leaves it airing for the TVs; **Quit** stops it and every encoder it started. Embedded mode is a flag
+  in the profile (`"embedded": true`, or `VIDEODYNE_EMBEDDED=1`) until the first-run wizard offers it.
+  It binds every interface rather than loopback only, because `server.js:509` still hardcodes `0.0.0.0`.
 - **A client feature is a server feature only if the API grows.** Adding a control to one client means
   a route in `docs/API.md` and a note in this table; anything else is presentation.
