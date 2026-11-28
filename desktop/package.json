@@ -20,7 +20,7 @@
     "appId": "com.videodyne.desktop",
     "productName": "Videodyne",
     "icon": "build/icon.png",
-    "files": ["main.js", "preload.js", "connect.html", "package.json"],
+    "files": ["main.js", "preload.js", "connect.html", "embedded.js", "supervisor.js", "package.json"],
     "artifactName": "Videodyne-Desktop-${version}-${os}.${ext}",
     "win": { "target": ["portable", "nsis"] },
     "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true },
