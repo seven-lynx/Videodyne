@@ -6,11 +6,11 @@ How to find out what the server is doing, and what to do when a channel misbehav
 
 | Route | Answers |
 |---|---|
-| `GET /healthz` | `{ok:true}` — always open, and deliberately shallow: it does not touch the database, so it proves the process is listening, nothing more. The container health check uses it (`Dockerfile:39`). |
+| `GET /healthz` | `{ok:true}` — always open, and deliberately shallow: it does not touch the database, so it proves the process is listening, nothing more. The container health check uses it (`Dockerfile:40`). |
 | `GET /api/status` | the real answer (below) |
 | `GET /api/scan` | `phase`, `library`, `dirs`, `files`, `changed`, `removed`, `probe`, `started`, `finished`, `error`, `autoScan`, `nextAuto` |
 
-`/api/status` (`server.js:358-371`) returns:
+`/api/status` (`server.js:362-381`) returns:
 
 | Field | Means |
 |---|---|
@@ -18,6 +18,10 @@ How to find out what the server is doing, and what to do when a channel misbehav
 | `uptimeSeconds`, `memoryMB` | RSS, not heap — what the container limit sees |
 | `load`, `cpus` | OS load average; on Windows `load` is always `[0,0,0]` |
 | `streamHeight`, `encoder` | the height in use and which encoder was proven active |
+| `host` | the address it bound: `127.0.0.1` unless `VIDEODYNE_HOST` opened it to the LAN |
+| `font` | `{file, exists}` — a missing font costs idents and captions their text |
+| `binaries` | `ffmpeg`, `ffprobe`, `ytdlp`, `piper`: resolved once at boot by stat-ing PATH (`binFound`) |
+| `sqlite` | whether `node:sqlite` can open a database at all; boot exits 1 when it cannot |
 | `scanning` | the current scan phase, or null |
 | `speechQueue` | pending announcement jobs (`tts.js` limiter) |
 | `broadcasters[]` | `channel`, `name`, `viewers`, `segments`, `ageSeconds` per running encoder |

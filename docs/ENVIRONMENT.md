@@ -50,7 +50,7 @@ Two of these are traps worth knowing:
 
 Two facts about the defaults themselves:
 
-- **They are per platform.** `platformDefaults` (`config.js:27-54`) answers Windows with its own profile
+- **They are per platform.** `platformDefaults` (`config.js:27-57`) answers Windows with its own profile
   and Linux with the container's paths, because a Windows box has no `/config` to write to and no DejaVu
   font to draw with. Setting the knob still wins on either platform.
 - **The config dir must be local disk.** A `VIDEODYNE_CONFIG` on a UNC share (`\\NAS\media`) is refused
