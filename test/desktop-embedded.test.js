@@ -19,6 +19,7 @@ test('the child never inherits ELECTRON_RUN_AS_NODE, and takes every container p
     { PATH: 'C:\\Windows', ELECTRON_RUN_AS_NODE: '1', PORT: '8080' },
     {
       port: 8420,
+      host: '0.0.0.0',
       configDir: 'C:\\Users\\me\\AppData\\Roaming\\Videodyne',
       tmpDir: 'C:\\Temp\\videodyne',
       browseRoots: ['D:\\Movies', 'E:\\Shows'],
@@ -31,6 +32,7 @@ test('the child never inherits ELECTRON_RUN_AS_NODE, and takes every container p
     'Electron 33 carries Node 20.18.3, which has no node:sqlite - the 2026-11-22 spike died here');
   assert.equal(env.PATH, 'C:\\Windows', 'the machine PATH survives, so a system ffmpeg is still found');
   assert.equal(env.PORT, '8420', 'the port the shell reserved, not the container default of 8080');
+  assert.equal(env.VIDEODYNE_HOST, '0.0.0.0', "the wizard's LAN answer is what opens the socket to the TVs");
   assert.equal(env.VIDEODYNE_CONFIG, 'C:\\Users\\me\\AppData\\Roaming\\Videodyne');
   assert.equal(env.VIDEODYNE_TMP, 'C:\\Temp\\videodyne');
   assert.equal(env.VIDEODYNE_BROWSE_ROOTS, 'D:\\Movies,E:\\Shows', 'comma-joined: the shape config.js:7 splits');
@@ -43,6 +45,7 @@ test('an unset option leaves the shell variable alone instead of blanking it', (
   const env = serverEnv({ FFMPEG_PATH: 'C:\\ffmpeg.exe' }, { port: 8420 });
   assert.equal(env.FFMPEG_PATH, 'C:\\ffmpeg.exe', 'an install that already points at ffmpeg keeps pointing at it');
   assert.equal('VIDEODYNE_BROWSE_ROOTS' in env, false, 'absent, so config.js keeps its own default');
+  assert.equal('VIDEODYNE_HOST' in env, false, 'absent, so a profile that never answered stays on config.js:93 loopback');
 });
 
 test('the restart backoff climbs and then holds a 30 second floor', () => {

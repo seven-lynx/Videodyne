@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { hw, videoCodec, videoTail, globalArgs, encodersFor, detectHw } from '../src/hw.js';
+import { hw, videoCodec, videoTail, globalArgs, encodersFor, detectHw, hasDrawtext } from '../src/hw.js';
 
 // A Windows desktop cannot use VAAPI (there is no `/dev/dri` to pass through) and a container has no
 // QSV or AMF device file to look for, so `auto` used to try the wrong list on one platform or the
@@ -54,4 +54,18 @@ test("'none' turns hardware encoding off without running a test encode", async (
   } finally {
     if (saved !== undefined) process.env.VIDEODYNE_HWACCEL = saved;
   }
+});
+
+// `ffmpeg -filters` prints one row per filter - "T.C drawtext  V->V  Draw text on top of video frames." -
+// so the name has to be its own token. A build without the filter loses every ident and caption, and
+// `/api/status` says which it is; this is the rule behind that answer, from the text alone.
+test('drawtext is reported from the filter listing, and a listing without it is a no', () => {
+  const FFMPEG_BAKED = 'Filters:\n T.. = Timeline support\n T.C drawtext          V->V       Draw text on top of video frames.\n ..C scale             V->V       Scale the input video size.\n';
+  assert.equal(hasDrawtext(FFMPEG_BAKED), true);
+  assert.equal(hasDrawtext('Filters:\n ..C scale             V->V       Scale the input video size.\n'), false,
+    'a minimal build has to be reported missing, not assumed');
+  assert.equal(hasDrawtext('drawtext reads its options from a filtergraph'), false,
+    'a description that mentions the name is not the filter itself');
+  assert.equal(hasDrawtext(''), false, 'no listing is not a yes');
+  assert.equal(hasDrawtext(undefined), false);
 });

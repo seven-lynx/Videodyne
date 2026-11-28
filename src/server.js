@@ -7,7 +7,7 @@ import zlib from 'node:zlib';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { cfg, binFound } from './config.js';
-import { openDb, getSettings, setSettings, sqliteProbe } from './db.js';
+import { openDb, getSettings, setSettings, sqliteProbe, DB_FILE } from './db.js';
 import { registerGuide } from './guide.js';
 import { scanLibrary } from './scanner.js';
 import { inferChannels, syncLiveChannels, talkPerTitle, setChannelNumber } from './channels.js';
@@ -23,7 +23,7 @@ import { installFatalHandlers } from './fatal.js';
 import { addAdUrls, processAds, removeAd } from './ads.js';
 import { initAuth } from './auth.js';
 import { logoFile, saveLogo, removeLogo, MIME } from './logos.js';
-import { hw, detectHw } from './hw.js';
+import { hw, detectHw, caps, probeFilters } from './hw.js';
 import { registerIptvOut } from './iptvout.js';
 import { ttsStatus, sample, pruneCache, installVoice, speechQueue, VOICES } from './tts.js';
 
@@ -368,6 +368,12 @@ app.get('/api/status', () => ({
   streamHeight: cfg.height,
   encoder: hw.active,
   host: cfg.host,
+  port: cfg.port,
+  // What a bug report needs and a screenshot cannot supply: the runtime that is actually running, the
+  // file that holds the library, and whether this ffmpeg can draw the text every ident is made of.
+  node: process.versions.node,
+  dbPath: path.join(cfg.configDir, DB_FILE),
+  drawtext: caps.drawtext,
   // What this install actually has. A missing font or binary degrades one feature, never the server,
   // so the answer belongs on the screen a person opens when something is wrong (docs/ENVIRONMENT.md).
   font: { file: cfg.fontFile, exists: !!cfg.fontFile && fs.existsSync(cfg.fontFile) },
@@ -530,6 +536,9 @@ try { await app.listen({ port: cfg.port, host: cfg.host }); } catch (e) { consol
 console.log(`Videodyne listening on ${cfg.host}:${cfg.port}`);
 
 detectHw(getSettings(db).hwEncoder).catch((e) => console.error('hw detect failed', e));
+// The same rule, for the same reason: `-filters` is one spawn, so it runs after `listen` and is never
+// awaited - `/api/status` answers `null` for the moment it takes, and the Diagnostics tab says so.
+probeFilters().catch((e) => console.error('filter probe failed', e));
 ensureSchedule(db).catch((e) => console.error('initial schedule failed', e)); // yields between channels, never blocks the server
 setInterval(() => ensureSchedule(db).catch((e) => console.error('schedule tick failed', e)), 10 * 60 * 1000);
 processAds(db); // resume any pending ad downloads

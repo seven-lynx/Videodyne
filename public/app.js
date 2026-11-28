@@ -806,11 +806,16 @@ async function tabDiagnostics(body) {
   body.append(
     h('h3', { style: 'margin-top:0' }, 'Server'),
     row('Version', `${st.version} · up ${minutes < 1 ? 'less than a minute' : `${minutes} min`} · ${st.memoryMB} MB`),
-    row('Listening on', st.host || 'unknown'),
+    row('Node', st.node || 'unknown', st.node ? '' : 'note'),
+    row('Listening on', `${st.host || 'unknown'}${st.port ? `:${st.port}` : ''}`),
     row('CPU load', `${(st.load || []).join(' · ')} across ${st.cpus} cores`),
     row('Database', st.sqlite === false ? 'node:sqlite cannot open a database' : 'node:sqlite is working', st.sqlite === false ? 'err' : ''),
+    row('Database file', st.dbPath || 'unknown', st.dbPath ? '' : 'note'),
     h('h3', {}, 'Text and picture'),
     row('Font', fontOk ? st.font.file : `${(st.font && st.font.file) || 'not set'} - idents and captions lose their text`, fontOk ? '' : 'err'),
+    row('drawtext', st.drawtext === true ? 'in this ffmpeg build' : st.drawtext === false
+      ? 'missing from this ffmpeg build - idents and captions lose their text' : 'not checked yet',
+    st.drawtext === false ? 'err' : st.drawtext ? '' : 'note'),
     row('Encoder', st.encoder || 'unknown'),
     row('Stream height', `${st.streamHeight}p`),
     h('h3', {}, 'Binaries'),

@@ -125,7 +125,8 @@ test('every knob keeps the old name behind the new one, and the container agrees
 // reads, and two of its failures would be silent: Electron names the profile directory after
 // `productName`, so the old one has to be read before the new one is written, and the release glob in
 // `desktop.yml` names the artefact from a second file. Both are pinned below.
-const DESKTOP = ['desktop/main.js', 'desktop/preload.js', 'desktop/connect.html', 'desktop/README.md'];
+const DESKTOP = ['desktop/main.js', 'desktop/preload.js', 'desktop/connect.html', 'desktop/README.md',
+  'desktop/wizard/index.html', 'desktop/wizard/rules.js'];
 // The pre-rename header is still sent on purpose - a server older than the wire-literal rename reads
 // only that one - and the pre-rename profile directory is still read on purpose. Same accepted-old-name
 // pattern as the theme keys above, so both are stripped before the scan.

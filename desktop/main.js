@@ -5,6 +5,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createEmbedded, resolveRuntime, serverEnv, DEFAULT_PORT } = require('./embedded');
 const { killTree, createLog } = require('./supervisor');
+const { needsWizard, applyAnswers, wizardEnv, firewallNote } = require('./wizard/rules');
+
 
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
@@ -79,7 +81,10 @@ function create() {
   });
 
   const s = current || parse(st.server);
-  if (s) go(s); else showConnect();
+  // a first run has no address and no profile yet: it asks (desktop/wizard/) instead of guessing one
+  if (needsWizard(st)) win.loadFile(path.join(__dirname, 'wizard', 'index.html'));
+  else if (s) go(s);
+  else showConnect();
 }
 
 ipcMain.handle('server:get', () => load().server || '');
@@ -95,10 +100,48 @@ ipcMain.handle('server:set', async (_e, address) => {
   return {};
 });
 
+// ---- the first run (D3) ----------------------------------------------------------------------
+// The wizard saves a profile here, and only then does anything start: `wizard:save` is the one place
+// the answers, the shell's settings.json and the child's environment are allowed to disagree.
+ipcMain.handle('wizard:get', () => {
+  const st = load();
+  return {
+    videos: app.getPath('videos'),
+    roots: st.browseRoots || [],
+    lan: st.lan === true,
+    mode: st.embedded === false ? 'remote' : 'embedded',
+    firewall: firewallNote(true), // the copy lives in wizard/rules.js, so the screen and README cannot drift
+  };
+});
+ipcMain.handle('wizard:browse', async () => {
+  const opts = { title: 'Add a folder of videos', properties: ['openDirectory'] };
+  const r = win && !win.isDestroyed() ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
+  return r.canceled || !r.filePaths.length ? '' : r.filePaths[0];
+});
+ipcMain.handle('wizard:save', async (_e, answers) => {
+  const { profile, error } = applyAnswers(answers, load());
+  if (error) return { error };
+  save({ ...load(), ...profile });
+  if (!profile.embedded) {
+    const s = parse(load().server || '');
+    if (s) await go(s); else showConnect();
+    return {};
+  }
+  buildTray();
+  await startEmbedded();
+  // the window is still the wizard, so 'ready' cannot open the guide itself (see onServerState)
+  if (server && server.state.state === 'ready') {
+    current = { origin: `http://127.0.0.1:${server.state.port}`, key: '' };
+    await go(current);
+  }
+  return {};
+});
+
 // ---- the embedded server ---------------------------------------------------------------------
-// On by `VIDEODYNE_EMBEDDED=1` or `{ "embedded": true }` in the profile: the first-run wizard that
-// writes that is D3. Without it the app is exactly the client it has always been.
+// On by `VIDEODYNE_EMBEDDED=1`, by `{ "embedded": true }` in the profile, or by the wizard answering
+// that question - which is what writes it. Without any of them the app is the client it always was.
 const embeddedWanted = () => process.env.VIDEODYNE_EMBEDDED === '1' || load().embedded === true;
+
 
 const label = (st) => ({
   idle: 'Server idle',
@@ -178,17 +221,19 @@ async function startEmbedded() {
   log.trim();
   const runtime = resolveRuntime({ packaged: app.isPackaged, resourcesPath: process.resourcesPath, env: process.env });
   const st = load();
-  // D2/D3 own the media-folder picker; until it exists, Videos is a root that already has files in it
+  // the wizard writes browseRoots; Videos is the fallback for a profile that predates it
   const roots = st.browseRoots && st.browseRoots.length ? st.browseRoots : [app.getPath('videos')];
   const font = [
     path.join(process.resourcesPath, 'fonts', 'DejaVuSans-Bold.ttf'),
     path.join(process.env.WINDIR || 'C:\\Windows', 'Fonts', 'arialbd.ttf'),
   ].find((f) => fs.existsSync(f)) || '';
   const port = Number(process.env.PORT) || DEFAULT_PORT;
+  // the wizard's LAN answer is the only thing that binds more than loopback (wizard/rules.js)
+  const { host } = wizardEnv(st);
   server = createEmbedded({
     root: runtime.root, command: runtime.command, args: runtime.args, cwd: runtime.root, port,
     env: serverEnv(process.env, {
-      port, configDir: userData, tmpDir: path.join(app.getPath('temp'), 'videodyne'), browseRoots: roots,
+      port, host, configDir: userData, tmpDir: path.join(app.getPath('temp'), 'videodyne'), browseRoots: roots,
       fontFile: font, ffmpeg: process.env.FFMPEG_PATH || '', ffprobe: process.env.FFPROBE_PATH || '',
     }),
     log,
@@ -212,6 +257,8 @@ app.whenReady().then(async () => {
       { type: 'separator' }, { role: 'quit' },
     ] },
   ]));
+  // a first run asks what to start before it starts anything: no tray, no child, no address yet (D3)
+  if (needsWizard(load())) { create(); return; }
   if (!embeddedWanted()) { create(); return; }
   buildTray();
   await startEmbedded();
