@@ -361,14 +361,14 @@ async function openSetup() {
 }
 function renderSetup() {
   const m = $('#modal');
-  const tabs = [['libraries', 'Libraries'], ['live', 'Live TV'], ['channels', 'Channels'], ['ads', 'Ads'], ['announce', 'Announcements'], ['mvdb', 'Music videos'], ['settings', 'Settings'], ['appearance', 'Appearance']];
+  const tabs = [['libraries', 'Libraries'], ['live', 'Live TV'], ['channels', 'Channels'], ['ads', 'Ads'], ['announce', 'Announcements'], ['mvdb', 'Music videos'], ['settings', 'Settings'], ['appearance', 'Appearance'], ['diagnostics', 'Diagnostics']];
   const body = h('div', { class: 'body' });
   m.replaceChildren(h('div', { class: 'dlg' },
     h('header', {}, h('img', { src: '/img/logo.png', alt: 'Videodyne', style: 'height:30px;margin-right:10px' }), h('b', { style: 'margin-right:12px' }, 'Setup'),
       tabs.map(([k, l]) => h('button', { class: `tab ${k === setupTab ? 'on' : ''}`, onclick: () => { setupTab = k; renderSetup(); } }, l)),
       h('button', { class: 'x', onclick: closeModal }, 'Close ✕')), body));
   clearInterval(pollTimer);
-  ({ libraries: tabLibraries, live: tabLive, channels: tabChannels, ads: tabAds, announce: tabAnnounce, mvdb: tabMusicVideos, settings: tabSettings, appearance: tabAppearance })[setupTab](body);
+  ({ libraries: tabLibraries, live: tabLive, channels: tabChannels, ads: tabAds, announce: tabAnnounce, mvdb: tabMusicVideos, settings: tabSettings, appearance: tabAppearance, diagnostics: tabDiagnostics })[setupTab](body);
 }
 
 // ---- Music videos (IMVDb): browse your artists, see their videos, download the ones you pick ----------------------------------------------
@@ -781,8 +781,8 @@ async function tabSettings(body) {
       h('span', { class: 'note' }, 'Lower this if channels are slow to start or the server is busy with other apps. Applies to channels as they start.')),
     h('div', { class: 'row2' }, h('label', { style: 'width:280px' }, 'Hardware encoding'),
       h('select', { onchange: async (e) => { await put({ hwEncoder: e.target.value }); renderSetup(); } },
-        [['auto', 'Automatic'], ['none', 'Off (CPU only)'], ['vaapi', 'Intel / AMD GPU (VAAPI)'], ['nvenc', 'NVIDIA (NVENC)']].map(([v, l]) => h('option', { value: v, selected: v === s.hwEncoder }, l)))),
-    h('p', { class: 'note' }, 'Now: ' + hwi.note + ' Hardware encoding needs the GPU passed into the container (see the README). Videodyne tests it first and falls back to the CPU if it does not work. Applies from the next programme.'),
+        [['auto', 'Automatic'], ['none', 'Off (CPU only)'], ['vaapi', 'Intel / AMD GPU (VAAPI)'], ['qsv', 'Intel GPU (Quick Sync)'], ['nvenc', 'NVIDIA (NVENC)'], ['amf', 'AMD GPU (AMF)']].map(([v, l]) => h('option', { value: v, selected: v === s.hwEncoder }, l)))),
+    h('p', { class: 'note' }, 'Now: ' + hwi.note + ' Automatic tries what this machine has: VAAPI then NVENC in a container, NVENC, Quick Sync then AMF on Windows. Videodyne proves an encoder with a test encode first and falls back to the CPU if it does not work, so nothing here can break a channel. Applies from the next programme.'),
     h('h3', {}, 'Channel building'),
     numField(s, 'minChannelMinutes', 'Minimum channel size (minutes)', 'A studio/genre needs this much content to get its own channel. Lower = more channels. 0 = every studio.'),
     numField(s, 'minTrackSeconds', 'Shortest radio track (seconds)', 'Radio skips anything shorter: a sting, a skit, an intro. 45 by default.'),
@@ -792,6 +792,39 @@ async function tabSettings(body) {
     numField(s, 'movieStudioMinFilms', 'Films needed for a studio channel', '', { min: 1 }),
     boolField(s, 'movieDecadeChannels', 'Movie decade channels', 'e.g. 1990s Cinema.'),
     h('p', { class: 'note' }, 'Changes rebuild the channels and re-plan everything that has not aired yet. Stream quality is set with environment variables (VIDEODYNE_WIDTH, VIDEODYNE_HEIGHT, VIDEODYNE_CRF).'));
+}
+
+// ---- Diagnostics: what this server is, and what it is missing - the tab a person opens when a channel will not play ----------------------------------------------
+async function tabDiagnostics(body) {
+  const st = await api('/api/status');
+  const bins = st.binaries || {};
+  const row = (label, value, cls = '') => h('div', { class: 'row2' },
+    h('label', { style: 'width:280px' }, label), h('span', { class: cls }, value));
+  const found = (ok, what) => (ok ? 'found' : `missing - ${what}`);
+  const minutes = Math.round((st.uptimeSeconds || 0) / 60);
+  const fontOk = !!(st.font && st.font.exists);
+  body.append(
+    h('h3', { style: 'margin-top:0' }, 'Server'),
+    row('Version', `${st.version} · up ${minutes < 1 ? 'less than a minute' : `${minutes} min`} · ${st.memoryMB} MB`),
+    row('Listening on', st.host || 'unknown'),
+    row('CPU load', `${(st.load || []).join(' · ')} across ${st.cpus} cores`),
+    row('Database', st.sqlite === false ? 'node:sqlite cannot open a database' : 'node:sqlite is working', st.sqlite === false ? 'err' : ''),
+    h('h3', {}, 'Text and picture'),
+    row('Font', fontOk ? st.font.file : `${(st.font && st.font.file) || 'not set'} - idents and captions lose their text`, fontOk ? '' : 'err'),
+    row('Encoder', st.encoder || 'unknown'),
+    row('Stream height', `${st.streamHeight}p`),
+    h('h3', {}, 'Binaries'),
+    row('ffmpeg', found(bins.ffmpeg, 'nothing can play'), bins.ffmpeg ? '' : 'err'),
+    row('ffprobe', found(bins.ffprobe, 'media cannot be measured'), bins.ffprobe ? '' : 'err'),
+    row('yt-dlp', found(bins.ytdlp, 'adverts and music videos cannot download'), bins.ytdlp ? '' : 'note'),
+    row('Piper', found(bins.piper, 'announcements are skipped'), bins.piper ? '' : 'note'),
+    h('h3', {}, 'Right now'),
+    row('Scanning', st.scanning || 'idle'),
+    row('Channels on air', (st.broadcasters || []).length
+      ? st.broadcasters.map((c) => `${c.name} (${c.viewers} watching)`).join(', ')
+      : 'none'),
+    h('p', { class: 'note' }, 'Install a missing binary, or point FFMPEG_PATH, FFPROBE_PATH or YTDLP_PATH at it and restart: a missing one costs that one feature, never the channel. The encoder is chosen at start-up and proven with a real test encode, so the CPU is used whenever the GPU refuses the job.'),
+  );
 }
 
 const THEMES = [
