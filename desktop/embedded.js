@@ -28,6 +28,7 @@ function serverEnv(base, o = {}) {
   const env = { ...base };
   delete env.ELECTRON_RUN_AS_NODE;
   if (o.port) env.PORT = String(o.port);
+  if (o.host) env.VIDEODYNE_HOST = o.host; // the wizard's LAN answer; src/config.js:93 defaults to loopback
   if (o.configDir) env.VIDEODYNE_CONFIG = o.configDir;
   if (o.tmpDir) env.VIDEODYNE_TMP = o.tmpDir;
   if (o.browseRoots && o.browseRoots.length) env.VIDEODYNE_BROWSE_ROOTS = o.browseRoots.join(',');

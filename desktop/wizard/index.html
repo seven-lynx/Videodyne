@@ -1,0 +1,106 @@
+<!doctype html>
+<meta charset="utf-8"><title>Videodyne</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<style>
+  body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0d12;color:#e8eaf0;font:16px system-ui,sans-serif}
+  main{width:min(560px,92vw);display:grid;gap:14px;padding:24px 0}
+  h1{margin:0;font-size:30px;letter-spacing:.04em} h2{margin:6px 0 0;font-size:15px;text-transform:uppercase;letter-spacing:.08em;color:#9aa3b5}
+  p.sub{margin:0;color:#9aa3b5;font-size:14px}
+  fieldset{margin:0;border:0;padding:0;display:grid;gap:8px}
+  legend{padding:0;font-size:15px;font-weight:600;margin-bottom:6px}
+  label.opt{display:grid;gap:2px;padding:12px 14px;border:1px solid #2a3040;border-radius:8px;background:#151a24;cursor:pointer}
+  label.opt span{color:#9aa3b5;font-size:13px;line-height:1.45}
+  label.opt.on{border-color:#3b82f6;background:#16202f}
+  label.chk{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.45}
+  #list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+  #list li{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 10px;border:1px solid #2a3040;border-radius:8px;background:#151a24;font-size:14px}
+  #list li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  button{font:inherit;padding:10px 14px;border-radius:8px;border:1px solid #2a3040;background:#151a24;color:inherit;cursor:pointer}
+  button.primary{background:#3b82f6;border-color:#3b82f6;font-weight:600;justify-self:start;padding:12px 22px}
+  button[disabled]{opacity:.6;cursor:default} #list button{padding:4px 8px;font-size:13px}
+  .note{margin:0;color:#9aa3b5;font-size:13px;line-height:1.45} #err{color:#f87171;min-height:1.2em;font-size:14px}
+  #embedded{display:none;gap:10px}
+  #embedded.on{display:grid}
+</style>
+<main>
+  <h1>Videodyne</h1>
+  <p class="sub">Two questions, and the guide opens. Change either later with Ctrl+Shift+S or from Setup.</p>
+  <fieldset>
+    <legend>What should this app do?</legend>
+    <label class="opt" id="o-embedded">
+      <input type="radio" name="mode" value="embedded">
+      <b>Run the server on this PC</b>
+      <span>Your library plays from this machine, and the TVs and phones you allow can tune in over the network.</span>
+    </label>
+    <label class="opt" id="o-remote">
+      <input type="radio" name="mode" value="remote">
+      <b>Use a server already on my network</b>
+      <span>This app is only a window: it asks for the address instead of running anything here.</span>
+    </label>
+  </fieldset>
+  <section id="embedded">
+    <h2>Where are your videos?</h2>
+    <ul id="list"></ul>
+    <button type="button" id="add">Add a folder…</button>
+    <p class="note" id="hint"></p>
+    <label class="chk"><input type="checkbox" id="lan"> Let the TVs and phones on my network watch too</label>
+    <p class="note" id="fire"></p>
+  </section>
+  <button class="primary" id="go">Continue</button>
+  <div id="err"></div>
+</main>
+<script>
+  const w = videodyneDesktop.wizard;
+  const el = (id) => document.getElementById(id);
+  let roots = [];
+  let firewall = '';
+
+  function paint() {
+    const list = el('list');
+    list.textContent = '';
+    roots.forEach((p, i) => {
+      const li = document.createElement('li');
+      const span = document.createElement('span');
+      span.textContent = p;
+      const x = document.createElement('button');
+      x.type = 'button'; x.textContent = 'Remove';
+      x.onclick = () => { roots.splice(i, 1); paint(); };
+      li.append(span, x);
+      list.append(li);
+    });
+    el('hint').textContent = roots.length ? '' : 'Nothing yet - add at least one folder, or keep the one offered.';
+    el('fire').textContent = el('lan').checked ? firewall : '';
+  }
+
+  function mode() {
+    const on = el('o-embedded').querySelector('input').checked;
+    el('o-embedded').classList.toggle('on', on);
+    el('o-remote').classList.toggle('on', !on);
+    el('embedded').classList.toggle('on', on);
+    return on ? 'embedded' : 'remote';
+  }
+
+  for (const id of ['o-embedded', 'o-remote']) el(id).querySelector('input').onchange = mode;
+  el('lan').onchange = paint;
+  el('add').onclick = async () => {
+    const p = await w.browse();
+    if (p && !roots.includes(p)) { roots.push(p); paint(); }
+  };
+  el('go').onclick = async () => {
+    const go = el('go');
+    go.disabled = true;
+    el('err').textContent = '';
+    const r = await w.finish({ mode: mode(), browseRoots: roots, lan: el('lan').checked });
+    if (r && r.error) { el('err').textContent = r.error; go.disabled = false; return; }
+    go.textContent = 'Starting…';
+  };
+
+  w.current().then((s) => {
+    roots = (s.roots && s.roots.length ? s.roots : [s.videos]).filter(Boolean);
+    firewall = s.firewall || '';
+    el('lan').checked = !!s.lan;
+    (s.mode === 'remote' ? el('o-remote') : el('o-embedded')).querySelector('input').checked = true;
+    mode();
+    paint();
+  });
+</script>
