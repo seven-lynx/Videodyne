@@ -30,6 +30,7 @@ COPY tools ./tools
 
 ENV NODE_ENV=production \
     PORT=8080 \
+    VIDEODYNE_HOST=0.0.0.0 \
     VIDEODYNE_CONFIG=/config \
     VIDEODYNE_TMP=/tmp/videodyne \
     VIDEODYNE_BROWSE_ROOTS=/mnt,/media,/data

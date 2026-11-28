@@ -101,7 +101,7 @@ rewriting every path.
 | `mv_jobs` | one row per queued video | `DELETE /api/imvdb/jobs` clears done/failed/cancelled |
 | `config/covers` | one image per poster, capped at 300 downloads per scan | nothing |
 | `config/tts` | one audio file per announcement | `pruneCache`, 3 days, every 6 h |
-| `config/live/*` (tmpfs) | 4-second segments | the broadcaster's 25 s reaper and the boot-time wipe (`server.js:497`) |
+| `config/live/*` (tmpfs) | 4-second segments | the broadcaster's 25 s reaper and the boot-time wipe (`server.js:521`) |
 
 ## 6. Migrations that exist today
 

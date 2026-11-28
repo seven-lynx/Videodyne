@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { cfg } from './config.js';
+import { cfg, isNetworkPath } from './config.js';
 
 export const SCHEMA = `
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
@@ -84,7 +84,25 @@ CREATE INDEX IF NOT EXISTS idx_prog_item ON programmes(item_id);
 const DB_FILE = 'videodyne.db';
 const LEGACY_DB_FILE = 'wbtv.db';
 
+/**
+ * Can this runtime open a database at all? `node:sqlite` needs Node >= 22.13 and the module is still
+ * flagged experimental, so a stale runtime is a real deployment rather than a hypothetical one. The
+ * server asks once at boot and fails loudly, because every route behind it needs the database.
+ */
+export function sqliteProbe() {
+  try {
+    const probe = new DatabaseSync(':memory:');
+    probe.exec('CREATE TABLE probe (k TEXT)');
+    probe.close();
+    return true;
+  } catch { return false; }
+}
+
 export function openDb(dir) {
+  // SQLite over SMB corrupts under concurrent writes, so a config dir on a network share is refused
+  // before the first write rather than after the first damaged one. A mapped drive looks local and
+  // cannot be caught; the refusal names the share it saw (docs/ENVIRONMENT.md).
+  if (isNetworkPath(dir)) throw new Error(`refusing to open ${DB_FILE} on ${dir}: a network share corrupts SQLite under concurrent writes - point VIDEODYNE_CONFIG at local disk`);
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, DB_FILE);
   // The rename is the one upgrade a user could lose a library on, so it happens once, in place, and
@@ -163,7 +181,7 @@ const DEFAULTS = {
   signOffFrom: '03:00',
   signOffTo: '05:00',
   streamHeight: cfg.height, // the deploy-time height, read once in config.js: a stored setting wins and applyStreamSize clamps it to 480 | 576 | 720
-  hwEncoder: 'auto',       // auto | none | vaapi | nvenc (verified with a test encode, falls back to the CPU)
+  hwEncoder: 'auto',       // auto | none | vaapi | nvenc | qsv | amf (verified with a test encode, falls back to the CPU)
   pauseBufferMinutes: 10,  // how far back you can rewind / how long you can pause live TV (0 = off)
   autoScan: true,          // rescan libraries periodically
   scanIntervalMinutes: 60,
@@ -192,7 +210,7 @@ const RANGES = {
   breakEveryMinutes: [5, 180], breakLengthMinutes: [0.5, 15], minChannelMinutes: [0, 1000], movieStudioMinFilms: [1, 1000],
   minTrackSeconds: [0, 3600], maxTrackSeconds: [1, 86400],
 };
-const ENUMS = { hwEncoder: ['auto', 'none', 'vaapi', 'nvenc'], streamHeight: [480, 576, 720], subtitleMode: ['off', 'foreign', 'always'], radioStyle: ['classic', 'blur', 'bars'], language: ['eng', 'fre', 'ger', 'spa', 'ita', 'jpn', 'kor', 'chi', 'rus', 'por', 'dut', 'wel'] };
+const ENUMS = { hwEncoder: ['auto', 'none', 'vaapi', 'nvenc', 'qsv', 'amf'], streamHeight: [480, 576, 720], subtitleMode: ['off', 'foreign', 'always'], radioStyle: ['classic', 'blur', 'bars'], language: ['eng', 'fre', 'ger', 'spa', 'ita', 'jpn', 'kor', 'chi', 'rus', 'por', 'dut', 'wel'] };
 const TIMES = new Set(['signOffFrom', 'signOffTo']);
 /** The value to store/use for this setting, or undefined if what was given is not usable. */
 export function fitSetting(key, v) {

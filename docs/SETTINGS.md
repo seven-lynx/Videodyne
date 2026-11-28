@@ -36,7 +36,7 @@ that is not in `DEFAULTS` is not a setting: it is ignored on write and on read.
 | `signOffFrom` | `03:00` | `HH:MM` | start of the closedown window | `scheduler.js` |
 | `signOffTo` | `05:00` | `HH:MM` | end of it | `scheduler.js` |
 | `streamHeight` | `cfg.height` (720) | `480` `576` `720` | the encoded height; 576 costs roughly 30 % less CPU | `server.js`, `broadcaster.js` |
-| `hwEncoder` | `auto` | `auto` `none` `vaapi` `nvenc` | which encoder to try; a candidate is proven by a real test encode or the CPU is used | `hw.js` via `server.js` |
+| `hwEncoder` | `auto` | `auto` `none` `vaapi` `nvenc` `qsv` `amf` | which encoder to try; a candidate is proven by a real test encode or the CPU is used. `auto` tries what the platform has: NVENC, QSV then AMF on Windows, VAAPI then NVENC elsewhere | `hw.js` via `server.js` |
 | `pauseBufferMinutes` | `10` | 0–30 | how far back a viewer may rewind, and how long a pause survives; `0` turns the window off | `broadcaster.js` |
 | `autoScan` | `true` | bool | rescan libraries on a timer | `server.js` |
 | `scanIntervalMinutes` | `60` | 5–1440 | how often | `server.js` |
@@ -83,6 +83,6 @@ schedule rebuilt, and one waits for the encoder to restart:
 | `streamHeight`, `hwEncoder` | the next channel start; a running channel keeps its encoder until the last viewer leaves |
 | `language`, `subtitleMode`, `channelBug`, `radioStyle`, `lyrics` | the next *programme* on each channel, because the filtergraph is built per block |
 | `pauseBufferMinutes` | the next playlist sync — the buffer is a file window, not something the encoder knows |
-| `autoScan`, `scanIntervalMinutes`, `scanOnStartup` | the next minute — the scan ticker re-reads settings every 60 s (`server.js:515-519`) |
+| `autoScan`, `scanIntervalMinutes`, `scanOnStartup` | the next minute — the scan ticker re-reads settings every 60 s (`server.js:542-546`) |
 | `promoVoice` | the next announcement generated; audio already cached keeps its voice |
 
