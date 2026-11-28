@@ -1,15 +1,21 @@
 // Hardware video encoding (optional). Filters stay on the CPU (scaling, captions); only the final H.264 encode moves to the GPU.
-// Every choice is verified with a real test encode first, and we fall back to software x264 if it fails.
+// Every choice is verified with a real test encode first, and we fall back to software x264 if it fails. Which
+// candidates are worth trying is the platform's question: VAAPI is the container's, NVENC exists on both, and QSV/AMF
+// are what a Windows desktop actually has.
 import fs from 'node:fs';
 import { spawn } from 'node:child_process';
 import { cfg } from './config.js';
 
 const DRI = process.env.VIDEODYNE_VAAPI_DEVICE || process.env.WBTV_VAAPI_DEVICE || '/dev/dri/renderD128';
 
-/** What the broadcaster should use right now. `active` is 'software' | 'vaapi' | 'nvenc'. */
+/** What the broadcaster should use right now. `active` is 'software' | 'vaapi' | 'nvenc' | 'qsv' | 'amf'. */
 export const hw = { requested: 'auto', active: 'software', note: 'not checked yet', device: DRI };
 
 const KEYFRAMES = ['-force_key_frames', 'expr:gte(t,n_forced*4)'];
+const LABELS = { vaapi: 'VAAPI (Intel/AMD GPU)', nvenc: 'NVIDIA NVENC', qsv: 'QSV (Intel GPU)', amf: 'AMF (AMD GPU)' };
+
+/** The candidates `auto` tries, in the order most likely to work on this platform. */
+export const encodersFor = (platform = process.platform) => (platform === 'win32' ? ['nvenc', 'qsv', 'amf'] : ['vaapi', 'nvenc']);
 
 export function videoCodec(seg, preset = cfg.preset) {
   switch (hw.active) {
@@ -17,6 +23,12 @@ export function videoCodec(seg, preset = cfg.preset) {
       return ['-c:v', 'h264_vaapi', '-b:v', '3500k', '-maxrate', '5M', '-bufsize', '10M', '-profile:v', 'main', '-g', '100', ...KEYFRAMES];
     case 'nvenc':
       return ['-c:v', 'h264_nvenc', '-preset', 'p4', '-rc', 'vbr', '-cq', String(cfg.crf + 1), '-b:v', '0', '-maxrate', '5M', '-bufsize', '10M',
+        '-profile:v', 'main', '-g', '100', '-forced-idr', '1', ...KEYFRAMES];
+    case 'qsv':
+      return ['-c:v', 'h264_qsv', '-preset', 'veryfast', '-b:v', '3500k', '-maxrate', '5M', '-bufsize', '10M',
+        '-profile:v', 'main', '-g', '100', ...KEYFRAMES];
+    case 'amf':
+      return ['-c:v', 'h264_amf', '-b:v', '3500k', '-maxrate', '5M', '-bufsize', '10M',
         '-profile:v', 'main', '-g', '100', '-forced-idr', '1', ...KEYFRAMES];
     default:
       return ['-c:v', 'libx264', '-preset', preset, '-crf', String(cfg.crf), '-maxrate', '5M', '-bufsize', '10M', '-profile:v', 'main',
@@ -46,22 +58,26 @@ const tests = {
     return testEncode(['-vaapi_device', hw.device], 'format=nv12,hwupload', ['-c:v', 'h264_vaapi']);
   },
   nvenc: async () => {
-    if (!fs.existsSync('/dev/nvidiactl')) return 'no NVIDIA device (needs the NVIDIA container runtime)';
+    // the container needs the NVIDIA runtime's device node; a Windows desktop has the driver and no /dev
+    if (process.platform !== 'win32' && !fs.existsSync('/dev/nvidiactl')) return 'no NVIDIA device (needs the NVIDIA container runtime)';
     return testEncode([], 'format=yuv420p', ['-c:v', 'h264_nvenc']);
   },
+  // Windows' two built-in GPU encoders. Neither has a device file to look for, so the test encode *is* the check.
+  qsv: async () => testEncode([], 'format=nv12', ['-c:v', 'h264_qsv']),
+  amf: async () => testEncode([], 'format=nv12', ['-c:v', 'h264_amf']),
 };
 
-/** Choose an encoder. mode: 'auto' | 'none' | 'vaapi' | 'nvenc'. */
+/** Choose an encoder. mode: 'auto' | 'none' | 'vaapi' | 'nvenc' | 'qsv' | 'amf'. */
 export async function detectHw(mode = 'auto') {
   mode = process.env.VIDEODYNE_HWACCEL || process.env.WBTV_HWACCEL || mode || 'auto';
   hw.requested = mode;
   if (mode === 'none') { Object.assign(hw, { active: 'software', note: 'Hardware encoding is switched off.' }); return hw; }
-  const order = mode === 'auto' ? ['vaapi', 'nvenc'] : [mode];
+  const order = mode === 'auto' ? encodersFor() : [mode];
   const fails = [];
   for (const m of order) {
     if (!tests[m]) continue;
     const err = await tests[m]();
-    if (!err) { Object.assign(hw, { active: m, note: `Using ${m === 'vaapi' ? 'VAAPI (Intel/AMD GPU)' : 'NVIDIA NVENC'}.` }); console.log(`[hw] encoder: ${m}`); return hw; }
+    if (!err) { Object.assign(hw, { active: m, note: `Using ${LABELS[m] || m}.` }); console.log(`[hw] encoder: ${m}`); return hw; }
     fails.push(`${m}: ${err}`);
   }
   Object.assign(hw, { active: 'software', note: mode === 'auto' ? 'No usable GPU found, using the CPU (x264).' : `${fails.join('; ')}. Using the CPU (x264).` });

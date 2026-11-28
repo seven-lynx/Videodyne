@@ -28,7 +28,7 @@ Twenty names are read by the server. `Where` is the line that reads it — the f
 | `VIDEODYNE_FONT` | DejaVuSans-Bold (Linux), `arialbd.ttf` (Windows) | `config.js:102` | the font `drawtext` and the subtitles use |
 | `VIDEODYNE_SCAN_CONCURRENCY` | `24` | `config.js:103` | how many files are stat-ed/probed at once during a scan |
 | `VIDEODYNE_DEBUG` | off | `broadcaster.js:114,140` | logs every tune-in with its timing breakdown |
-| `VIDEODYNE_HWACCEL` | unset | `hw.js:56` | **overrides** the `hwEncoder` setting for the process |
+| `VIDEODYNE_HWACCEL` | unset | `hw.js:72` | **overrides** the `hwEncoder` setting for the process |
 | `VIDEODYNE_VAAPI_DEVICE` | `/dev/dri/renderD128` | `hw.js:7` | the render node VAAPI uses |
 | `IMVDB_BASE` | `https://imvdb.com/api/v1` | `imvdb.js:15` | the metadata host; set it only to point at a mirror |
 
@@ -45,7 +45,7 @@ Two of these are traps worth knowing:
 
 - **`VIDEODYNE_HEIGHT` is not a live knob.** It seeds `streamHeight` (`db.js:142`), which is then fitted to
   `480 | 576 | 720`. `VIDEODYNE_HEIGHT=1080` silently becomes 720. 1080p is not supported today.
-- **`VIDEODYNE_HWACCEL` beats the setting.** `hw.js:56` reads it over the value `server.js:532` passes, so a
+- **`VIDEODYNE_HWACCEL` beats the setting.** `hw.js:72` reads it over the value `server.js:532` passes, so a
   container left with `VIDEODYNE_HWACCEL=none` will ignore a user who selects VAAPI in the UI.
 
 Two facts about the defaults themselves:
@@ -77,8 +77,9 @@ several channels, not a limit anyone reaches.
 
 ## Hardware encoding
 
-`detectHw` proves a candidate with a real two-second test encode and falls back to x264 (`hw.js:31-67`).
-For VAAPI pass the device through:
+`detectHw` proves a candidate with a real two-second test encode and falls back to x264 (`hw.js:43-85`),
+and `auto` asks `encodersFor()` what the platform has (`hw.js:17-18`): NVENC, QSV then AMF on Windows,
+VAAPI then NVENC everywhere else. In a container, VAAPI needs the device passed through:
 
 ```yaml
 devices:
@@ -86,7 +87,9 @@ devices:
 ```
 
 NVENC needs the NVIDIA container runtime and `nvidia-smi` visible inside the container; the image
-ships no NVIDIA driver. `GET /api/hw` reports which encoder is active and why.
+ships no NVIDIA driver. A Windows desktop needs neither, because the driver is on the machine — there
+the test encode is the whole check. `GET /api/hw` reports which encoder is active and why, and the
+Diagnostics tab shows the same note.
 
 ## Optional binaries, and what happens without them
 

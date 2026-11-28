@@ -384,7 +384,7 @@ app.put('/api/settings', async (req) => {
   const body = { ...(req.body || {}) };
   if ('promoVoice' in body && !VOICES[body.promoVoice]) delete body.promoVoice;
   if ('streamHeight' in body && ![480, 576, 720].includes(Number(body.streamHeight))) delete body.streamHeight;
-  if ('hwEncoder' in body && !['auto', 'none', 'vaapi', 'nvenc'].includes(body.hwEncoder)) delete body.hwEncoder;
+  if ('hwEncoder' in body && !['auto', 'none', 'vaapi', 'nvenc', 'qsv', 'amf'].includes(body.hwEncoder)) delete body.hwEncoder;
   if ('signOffFrom' in body && !/^\d{1,2}:\d{2}$/.test(String(body.signOffFrom))) delete body.signOffFrom;
   if ('signOffTo' in body && !/^\d{1,2}:\d{2}$/.test(String(body.signOffTo))) delete body.signOffTo;
   if ('pauseBufferMinutes' in body) body.pauseBufferMinutes = Math.min(30, Math.max(0, Math.round(Number(body.pauseBufferMinutes) || 0)));

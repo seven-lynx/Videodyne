@@ -36,7 +36,7 @@ that is not in `DEFAULTS` is not a setting: it is ignored on write and on read.
 | `signOffFrom` | `03:00` | `HH:MM` | start of the closedown window | `scheduler.js` |
 | `signOffTo` | `05:00` | `HH:MM` | end of it | `scheduler.js` |
 | `streamHeight` | `cfg.height` (720) | `480` `576` `720` | the encoded height; 576 costs roughly 30 % less CPU | `server.js`, `broadcaster.js` |
-| `hwEncoder` | `auto` | `auto` `none` `vaapi` `nvenc` | which encoder to try; a candidate is proven by a real test encode or the CPU is used | `hw.js` via `server.js` |
+| `hwEncoder` | `auto` | `auto` `none` `vaapi` `nvenc` `qsv` `amf` | which encoder to try; a candidate is proven by a real test encode or the CPU is used. `auto` tries what the platform has: NVENC, QSV then AMF on Windows, VAAPI then NVENC elsewhere | `hw.js` via `server.js` |
 | `pauseBufferMinutes` | `10` | 0–30 | how far back a viewer may rewind, and how long a pause survives; `0` turns the window off | `broadcaster.js` |
 | `autoScan` | `true` | bool | rescan libraries on a timer | `server.js` |
 | `scanIntervalMinutes` | `60` | 5–1440 | how often | `server.js` |

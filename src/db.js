@@ -181,7 +181,7 @@ const DEFAULTS = {
   signOffFrom: '03:00',
   signOffTo: '05:00',
   streamHeight: cfg.height, // the deploy-time height, read once in config.js: a stored setting wins and applyStreamSize clamps it to 480 | 576 | 720
-  hwEncoder: 'auto',       // auto | none | vaapi | nvenc (verified with a test encode, falls back to the CPU)
+  hwEncoder: 'auto',       // auto | none | vaapi | nvenc | qsv | amf (verified with a test encode, falls back to the CPU)
   pauseBufferMinutes: 10,  // how far back you can rewind / how long you can pause live TV (0 = off)
   autoScan: true,          // rescan libraries periodically
   scanIntervalMinutes: 60,
@@ -210,7 +210,7 @@ const RANGES = {
   breakEveryMinutes: [5, 180], breakLengthMinutes: [0.5, 15], minChannelMinutes: [0, 1000], movieStudioMinFilms: [1, 1000],
   minTrackSeconds: [0, 3600], maxTrackSeconds: [1, 86400],
 };
-const ENUMS = { hwEncoder: ['auto', 'none', 'vaapi', 'nvenc'], streamHeight: [480, 576, 720], subtitleMode: ['off', 'foreign', 'always'], radioStyle: ['classic', 'blur', 'bars'], language: ['eng', 'fre', 'ger', 'spa', 'ita', 'jpn', 'kor', 'chi', 'rus', 'por', 'dut', 'wel'] };
+const ENUMS = { hwEncoder: ['auto', 'none', 'vaapi', 'nvenc', 'qsv', 'amf'], streamHeight: [480, 576, 720], subtitleMode: ['off', 'foreign', 'always'], radioStyle: ['classic', 'blur', 'bars'], language: ['eng', 'fre', 'ger', 'spa', 'ita', 'jpn', 'kor', 'chi', 'rus', 'por', 'dut', 'wel'] };
 const TIMES = new Set(['signOffFrom', 'signOffTo']);
 /** The value to store/use for this setting, or undefined if what was given is not usable. */
 export function fitSetting(key, v) {
