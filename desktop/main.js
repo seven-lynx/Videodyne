@@ -129,7 +129,7 @@ ipcMain.handle('wizard:save', async (_e, answers) => {
   }
   buildTray();
   await startEmbedded();
-  // the window is still the wizard, so 'ready' cannot open the guide itself (onServerState:161)
+  // the window is still the wizard, so 'ready' cannot open the guide itself (see onServerState)
   if (server && server.state.state === 'ready') {
     current = { origin: `http://127.0.0.1:${server.state.port}`, key: '' };
     await go(current);
