@@ -24,6 +24,13 @@ jobs:
     defaults:
       run:
         working-directory: desktop
+    # The rpm target's packager is the fpm 1.9.3 that app-builder 25.1.8 downloads, and the rpm 6.0.1 on
+    # ubuntu-latest reads a package's %files from a buildroot that 1.9.3 no longer fills: the tag run died
+    # two seconds into the rpm with "File not found" for every entry (fpm#2076, fixed in fpm 1.16.0).
+    # `USE_SYSTEM_FPM` is app-builder's own switch for running the fpm on PATH instead, so the Linux leg
+    # installs one below and this turns it on. The Windows leg never reaches fpm: portable and nsis only.
+    env:
+      USE_SYSTEM_FPM: 'true'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -37,6 +44,11 @@ jobs:
         working-directory: .
         run: npm ci
       - run: npm install --no-audit --no-fund
+      - name: fpm for the rpm target
+        if: matrix.script == 'dist:linux'
+        run: |
+          sudo gem install fpm --no-document -v '1.18.0'
+          fpm --version
       - run: npm run ${{ matrix.script }}
       - uses: actions/upload-artifact@v4
         with:
