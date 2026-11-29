@@ -149,7 +149,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             epgFrom = from.toDouble()
             nowSec = epg.now
             rebuildChannels()
-            status = if (ch.isEmpty()) "No channels yet — add a library in the WBTV web UI" else null
+            status = if (ch.isEmpty()) "No channels yet — add a library in the Videodyne web UI" else null
             if (initial) {
                 var idx = channels.indexOfFirst { it.id == prefs.lastChannel }
                 if (idx < 0 && allChannels.any { it.id == prefs.lastChannel }) { applyFilter(ChannelFilter.ALL); idx = channels.indexOfFirst { it.id == prefs.lastChannel } }
@@ -199,9 +199,9 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
 
     fun connect(newServer: String, newKey: String, onResult: (String?) -> Unit) = viewModelScope.launch {
         val candidate = Api(newServer, newKey.trim())
-        if (candidate.base.isEmpty()) { onResult("Enter your WBTV server address"); return@launch }
+        if (candidate.base.isEmpty()) { onResult("Enter your Videodyne server address"); return@launch }
         runCatching { candidate.channels() }.onFailure {
-            onResult(if (it.message?.contains("401") == true) "This server is password protected. Enter its access key (WBTV Setup > Settings > Security)." else "Can't reach ${candidate.base}: ${it.message}")
+            onResult(if (it.message?.contains("401") == true) "This server is password protected. Enter its access key (Videodyne Setup > Settings > Security)." else "Can't reach ${candidate.base}: ${it.message}")
             return@launch
         }
         val changed = candidate.base != api.base || candidate.key != api.key

@@ -312,7 +312,7 @@ registerGuide(app, db);
 
 // ---------------------------------------------------------------- live sources (IPTV playlists, streams, YouTube)
 const LIVE_PRESETS = [
-  { name: 'News channels (iptv-org)', url: 'https://iptv-org.github.io/iptv/categories/news.m3u', note: 'Community list of free public news streams. Hundreds of entries; many are dead, so WBTV health-checks them.' },
+  { name: 'News channels (iptv-org)', url: 'https://iptv-org.github.io/iptv/categories/news.m3u', note: 'Community list of free public news streams. Hundreds of entries; many are dead, so Videodyne health-checks them.' },
   { name: 'UK channels (iptv-org)', url: 'https://iptv-org.github.io/iptv/countries/uk.m3u', note: 'Free public UK streams, including news.' },
   { name: 'Music channels (iptv-org)', url: 'https://iptv-org.github.io/iptv/categories/music.m3u', note: 'Free public music TV and radio streams.' },
   { name: 'Free-TV curated list', url: 'https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8', note: 'Curated free-to-air channels from many countries.' },
