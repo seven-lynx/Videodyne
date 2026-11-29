@@ -44,13 +44,14 @@ test('the release is created on a tag, by a job allowed to write it', () => {
   assert.match(wf, /files: desktop\/dist\/Videodyne-Desktop-\*/, 'and it takes the built artefacts');
 });
 
-test('a tag attaches four names: the portable exe, the installer, the AppImage and the deb', () => {
+test('a tag attaches five names: the portable exe, the installer, the AppImage, the deb and the rpm', () => {
   const wf = read('.github/workflows/desktop.yml');
   const yml = read('packaging/electron-builder.yml');
   const glob = /files: desktop\/dist\/(Videodyne-Desktop-\*)/.exec(wf);
   assert.ok(glob, 'the release glob is where the names come from');
   // One artifactName per target group (#53 gave the two Windows targets one each), and the two legs upload
-  // into one release: two Windows names plus two Linux ones is the "four artifacts" DESK/R3 asks for.
+  // into one release: two Windows names plus three Linux ones is the "five artifacts" DESK/H1 asks for. The
+  // rpm rides the `linux` group, so it is the third file that group's single name already covers.
   const names = [...yml.matchAll(/artifactName: (\S+)/g)].map((m) => m[1]);
   assert.equal(names.length, 3, 'one name per group: portable, nsis, linux');
   const prefix = glob[1].replace('*', '');
@@ -58,8 +59,25 @@ test('a tag attaches four names: the portable exe, the installer, the AppImage a
   assert.deepEqual(outside, [], 'a name outside the glob is an artefact the release page never shows');
   const targets = (block) => (new RegExp(`${block}:\\n\\s+target:\\n((?:\\s+- \\w+\\n)+)`).exec(yml) || [, ''])[1]
     .split('\n').filter((l) => /- \w+/.test(l)).length;
-  const four = targets('win') + targets('linux');
-  assert.equal(four, 4, 'portable + nsis + AppImage + deb');
+  const five = targets('win') + targets('linux');
+  assert.equal(five, 5, 'portable + nsis + AppImage + deb + rpm');
+});
+
+test('a tag also publishes SHA-256 sums, computed from the released bytes after both legs', () => {
+  const wf = read('.github/workflows/desktop.yml');
+  const at = wf.indexOf('\n  sums:');
+  assert.ok(at > 0, 'the sums job exists beside `build`');
+  const job = wf.slice(at);
+  // A sums step inside either matrix leg would only see that leg's own two or three files, and the Windows
+  // leg finishes whenever it finishes; `needs: build` waits for every leg, so all five names are on the
+  // release before anything is hashed.
+  assert.match(job, /needs: build/, 'it runs after every matrix leg, not before');
+  assert.match(job, /startsWith\(github\.ref, 'refs\/tags\/'\)/, 'a manual run attaches no sums either');
+  assert.match(job, /gh release download "\$GITHUB_REF_NAME" --pattern 'Videodyne-Desktop-\*'/,
+    'the hashes cover the uploaded artefacts, not whatever is left in desktop/dist');
+  assert.match(job, /sha256sum Videodyne-Desktop-\* > SHA256SUMS\.txt/, 'one line per artefact');
+  assert.match(job, /gh release upload "\$GITHUB_REF_NAME" out\/SHA256SUMS\.txt --clobber/,
+    'a re-run replaces the sums instead of dying on a file that is already there');
 });
 
 test('the packaging workflow carries no Docker job, so a tag publishes no image', () => {

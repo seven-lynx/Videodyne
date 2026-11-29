@@ -1,6 +1,6 @@
 {
   "name": "videodyne-desktop",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Videodyne desktop client: your Videodyne server's channels in a window",
   "main": "main.js",
   "private": true,
@@ -10,7 +10,7 @@
   "scripts": {
     "start": "electron .",
     "dist:win": "electron-builder --config ../packaging/electron-builder.yml --win portable nsis",
-    "dist:linux": "electron-builder --config ../packaging/electron-builder.yml --linux AppImage deb"
+    "dist:linux": "electron-builder --config ../packaging/electron-builder.yml --linux AppImage deb rpm"
   },
   "devDependencies": {
     "electron": "^33.0.0",
