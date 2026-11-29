@@ -1,7 +1,7 @@
 name: Desktop
 
-# Builds the Windows (portable + installer) and Linux (AppImage + deb) desktop clients.
-# Push a tag like desktop-v0.1.0 to attach them to a GitHub release; otherwise run it by hand to get workflow artifacts.
+# Builds the Windows (portable + installer) and Linux (AppImage, deb + rpm) desktop clients.
+# Push a tag like desktop-v0.1.1 to attach them to a GitHub release; otherwise run it by hand to get workflow artifacts.
 on:
   push:
     tags:
@@ -48,3 +48,21 @@ jobs:
           files: desktop/dist/Videodyne-Desktop-*
           prerelease: true
           make_latest: false
+
+  # The sums have to cover every file both legs above uploaded, so neither leg can write them: this job
+  # downloads what the release actually carries and hashes those bytes. `--pattern` keeps a re-run from
+  # hashing the SHA256SUMS.txt it uploaded itself, and `--clobber` makes that re-run converge instead of fail.
+  # The global `permissions: contents: write` above is the whole authority it needs.
+  sums:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: mkdir -p out && gh release download "$GITHUB_REF_NAME" --pattern 'Videodyne-Desktop-*' --dir out
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: cd out && sha256sum Videodyne-Desktop-* > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - run: gh release upload "$GITHUB_REF_NAME" out/SHA256SUMS.txt --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}

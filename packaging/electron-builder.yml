@@ -50,10 +50,14 @@ nsis:
   allowToChangeInstallationDirectory: true
   artifactName: Videodyne-Desktop-${version}-win-setup.${ext}
 
+# rpm rides the same `linux` group, so it inherits the artifactName above and the release glob at
+# .github/workflows/desktop.yml:48 needs no new pattern. There is no `rpm.depends`: ruling 12's `ffmpeg` line
+# is the deb's, and an rpm keeps electron-builder's own list rather than a second one restated here.
 linux:
   target:
     - AppImage
     - deb
+    - rpm
   category: AudioVideo
   maintainer: seven-lynx
   artifactName: Videodyne-Desktop-${version}-linux.${ext}
