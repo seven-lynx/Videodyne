@@ -1,0 +1,113 @@
+{
+  "name": "Videodyne",
+  "onAir": "Videodyne Television",
+  "wordmark": {
+    "text": "Videodyne",
+    "caps": "a capital V and eight lowercase letters",
+    "style": "bold orange script, golden-yellow highlight along the tops, even dark outline"
+  },
+  "tagline": "Always something on.",
+  "palette": {
+    "art": {
+      "teal": "#0F4F5A",
+      "blue": "#14406E",
+      "aqua": "#6FD9D2",
+      "aquaGloss": "#CFF3EF",
+      "orange": "#F26B21",
+      "orangeShadow": "#D9561A",
+      "gold": "#FFC02E",
+      "outline": "#12212B",
+      "navyPlate": "#0A1030"
+    },
+    "chrome": {
+      "ground": "#0A1030",
+      "accent": "#FFD400"
+    }
+  },
+  "ident": {
+    "colours": [
+      "#1A3A9C",
+      "#7A1F5C",
+      "#0D6B5F",
+      "#8A3B12",
+      "#3B2A8A",
+      "#1D5E8A",
+      "#6B1F1F",
+      "#2F6B1F"
+    ],
+    "text": "#FFFFFF",
+    "accent": "#FFD400",
+    "closedown": "{channel} has closed down for the night",
+    "resume": "Programmes resume at {time}",
+    "liveRadio": "LIVE RADIO"
+  },
+  "assets": {
+    "hero": {
+      "master": "Images/Assets/1.png",
+      "copies": [],
+      "usedBy": ["README.md"]
+    },
+    "icon": {
+      "master": "Images/Assets/2.png",
+      "copies": [
+        "public/img/icon.png",
+        "android/app/src/main/res/drawable-nodpi/app_icon.png",
+        "desktop/build/icon.png"
+      ],
+      "usedBy": ["README.md"]
+    },
+    "logo": {
+      "master": "Images/Assets/3.png",
+      "copies": ["public/img/logo.png"],
+      "usedBy": ["README.md"]
+    },
+    "logoStripes": {
+      "master": "Images/Assets/4.png",
+      "copies": ["public/img/logo-stripes.png"],
+      "usedBy": []
+    },
+    "splash": {
+      "master": "Images/Assets/5.png",
+      "copies": [
+        "public/img/splash.png",
+        "android/app/src/main/res/drawable-nodpi/splash.png"
+      ],
+      "usedBy": []
+    },
+    "socialCard": {
+      "master": "Images/Assets/6.png",
+      "copies": [],
+      "usedBy": []
+    },
+    "card1": {
+      "master": "Images/Assets/7.png",
+      "copies": [],
+      "usedBy": []
+    },
+    "card2": {
+      "master": "Images/Assets/8.png",
+      "copies": [],
+      "usedBy": []
+    },
+    "card3": {
+      "master": "Images/Assets/9.png",
+      "copies": [],
+      "usedBy": []
+    },
+    "card4": {
+      "master": "Images/Assets/10.png",
+      "copies": [],
+      "usedBy": []
+    },
+    "featureStrip": {
+      "master": "Images/Assets/11.png",
+      "copies": [],
+      "usedBy": ["README.md"]
+    },
+    "banner": {
+      "master": null,
+      "copies": ["android/app/src/main/res/drawable-nodpi/banner.png"],
+      "usedBy": []
+    }
+  }
+}
