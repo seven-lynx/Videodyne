@@ -40,7 +40,7 @@ Four tests keep the documents honest, and they will fail the suite if you skip t
 | `test/docs-config.test.js` | a `DEFAULTS` key is missing from `docs/SETTINGS.md`, an environment name from `docs/ENVIRONMENT.md`, or `RANGES`/`ENUMS` names a key `DEFAULTS` does not declare |
 | `test/docs-index.test.js` | a document is not linked from `docs/README.md`, or a relative link points at nothing |
 
-## 3. Four checklists
+## 3. Five checklists
 
 **Add a route.** Register it in the module that owns the data (not in `server.js` if it can be a
 `register…` function — that is what makes it testable). Add a row to `docs/API.md`; the contract test
@@ -61,6 +61,15 @@ becomes), the type list in `docs/API.md` (enforced by the test), and `docs/FEATU
 `src/plex.js:1` are the models); `node:` prefixes; named exports only; no I/O at import time (the one
 sanctioned exception is `src/config.js`); no top-level `await`; imports acyclic, with `config.js`,
 `db.js` and `media.js` as the shared floor; a test file beside the behaviour it adds.
+
+**Replace a brand asset.** Draw the master into `Images/Assets/`, point its entry in
+[`brand/brand.json`](../brand/brand.json) at it, then run `node brand/export.mjs`: every copy a client
+loads is regenerated from that master, byte for byte where the entry gives no `width` and scaled to the
+`width` it does (`public/img/icon.png` 256 for the favicon, `public/img/logo.png` 400 for the header).
+Never hand-save a copy; both 1024 px icons had drifted into 60 KB heavier re-encodes of an older master
+where nothing was looking. `node brand/export.mjs --check` writes nothing and is the proof — `npm test`
+runs the same check, without needing a decoder — while regenerating needs `ffmpeg` on `PATH` or
+`FFMPEG_PATH`. An asset whose master is still `null` is reported rather than invented.
 
 ## 4. Style, as the tree actually is
 
