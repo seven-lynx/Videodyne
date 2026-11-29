@@ -235,6 +235,10 @@ async function resolveEncoders(profileDir) {
 }
 
 async function startEmbedded() {
+  // One supervisor at a time. The wizard can save twice while the first child is still inside its 30s
+  // gate, and a second `createEmbedded` used to leave the first child airing on the reserved port with
+  // nothing watching it: server.log, 2026-11-29, has two [starting] lines 3.6s apart and no [stopped].
+  if (server) { const old = server; server = null; await old.stop(); }
   const userData = app.getPath('userData');
   log = createLog(path.join(userData, 'server.log'));
   log.trim();
@@ -250,10 +254,13 @@ async function startEmbedded() {
   // the wizard's LAN answer is the only thing that binds more than loopback (wizard/rules.js)
   const { host } = wizardEnv(st);
   const encoders = await resolveEncoders(userData);
+  const tmpDir = path.join(app.getPath('temp'), 'videodyne');
   server = createEmbedded({
     root: runtime.root, command: runtime.command, args: runtime.args, cwd: runtime.root, port,
-    env: serverEnv(process.env, {
-      port, host, configDir: userData, tmpDir: path.join(app.getPath('temp'), 'videodyne'), browseRoots: roots,
+    // The child is told the port the probe actually got, not the one the profile asked for: an env
+    // built before the probe left a gate on the fallback port watching a child still on 8420.
+    makeEnv: (p) => serverEnv(process.env, {
+      port: p, host, configDir: userData, tmpDir, browseRoots: roots,
       fontFile: font, ffmpeg: encoders.ffmpeg, ffprobe: encoders.ffprobe,
     }),
     log,
