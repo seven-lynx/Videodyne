@@ -99,7 +99,7 @@ test('the ident record rebuilds the lines the broadcaster writes today', () => {
 test('every asset master, its copies and the surfaces that refer to it exist', () => {
   for (const [role, a] of Object.entries(brand.assets)) {
     if (a.master) assert.ok(exists(a.master), `${role}: no master at ${a.master}`);
-    for (const p of a.copies) assert.ok(exists(p), `${role}: nothing copied to ${p}`);
+    for (const c of a.copies) assert.ok(exists(c.to), `${role}: nothing copied to ${c.to}`);
     for (const p of a.usedBy) assert.ok(exists(p), `${role}: ${p} does not exist`);
   }
   // A master nothing claims, or a public image no master feeds, is an asset the regenerate step will
@@ -108,7 +108,7 @@ test('every asset master, its copies and the surfaces that refer to it exist', (
   assert.equal(new Set(masters).size, masters.length, 'no master is claimed twice');
   const pngs = (dir) => fs.readdirSync(path.join(root, dir)).filter((f) => f.endsWith('.png')).map((f) => `${dir}/${f}`);
   assert.deepEqual([...masters].sort(), pngs('Images/Assets').sort(), 'every master in Images/Assets is in the manifest');
-  const copies = new Set(Object.values(brand.assets).flatMap((a) => a.copies));
+  const copies = new Set(Object.values(brand.assets).flatMap((a) => a.copies.map((c) => c.to)));
   assert.deepEqual(pngs('public/img').filter((p) => !copies.has(p)), [], 'every public image is a copy of a master');
 });
 

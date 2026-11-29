@@ -50,27 +50,27 @@
     "icon": {
       "master": "Images/Assets/2.png",
       "copies": [
-        "public/img/icon.png",
-        "android/app/src/main/res/drawable-nodpi/app_icon.png",
-        "desktop/build/icon.png"
+        { "to": "public/img/icon.png", "width": 256 },
+        { "to": "android/app/src/main/res/drawable-nodpi/app_icon.png" },
+        { "to": "desktop/build/icon.png" }
       ],
       "usedBy": ["README.md"]
     },
     "logo": {
       "master": "Images/Assets/3.png",
-      "copies": ["public/img/logo.png"],
+      "copies": [{ "to": "public/img/logo.png", "width": 400 }],
       "usedBy": ["README.md"]
     },
     "logoStripes": {
       "master": "Images/Assets/4.png",
-      "copies": ["public/img/logo-stripes.png"],
+      "copies": [{ "to": "public/img/logo-stripes.png" }],
       "usedBy": []
     },
     "splash": {
       "master": "Images/Assets/5.png",
       "copies": [
-        "public/img/splash.png",
-        "android/app/src/main/res/drawable-nodpi/splash.png"
+        { "to": "public/img/splash.png" },
+        { "to": "android/app/src/main/res/drawable-nodpi/splash.png" }
       ],
       "usedBy": []
     },
@@ -106,7 +106,7 @@
     },
     "banner": {
       "master": null,
-      "copies": ["android/app/src/main/res/drawable-nodpi/banner.png"],
+      "copies": [{ "to": "android/app/src/main/res/drawable-nodpi/banner.png" }],
       "usedBy": []
     }
   }
