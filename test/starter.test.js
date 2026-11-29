@@ -10,7 +10,10 @@ import { downloadUrl } from '../src/archive.js';
 
 const BASES = new Set(['pd-us', 'cc-by', 'us-gov', 'artist-permitted']);
 const TYPES = new Set(['tv', 'movies', 'clips', 'talk_interviews']);
+// A spoken-word pack is a `talk` library: its items are MP3s, and the video ladder would refuse them.
+const AUDIO_TYPES = new Set(['talk_interviews']);
 const VIDEO = /\.(mp4|m4v|mkv|webm|ogv)$/i;
+const AUDIO = /\.(mp3|ogg|oga)$/i;
 // D7: a "restored", "colorized" or "HD" upload is a recent derivative work, not the public-domain
 // film it claims to be. A CC BY row may name a resolution (the uploader is the rights holder).
 const DERIVATIVE = /restored|colorized|remaster|upscal|4k|1080p|720p|blu-?ray|x265/i;
@@ -41,7 +44,7 @@ test('a pack id and an archive.org identifier are both unique', () => {
 test('a row can air: a real identifier, a pinned file, and a runtime the scheduler can place', () => {
   for (const { pack, it } of all) {
     assert.match(it.ia, /^[A-Za-z0-9._-]+$/, `${pack.id}: "${it.ia}" is not an archive.org identifier`);
-    assert.ok(it.file && VIDEO.test(it.file), `${pack.id}/${it.ia}: no playable file pinned`);
+    assert.ok(it.file && (AUDIO_TYPES.has(pack.type) ? AUDIO : VIDEO).test(it.file), `${pack.id}/${it.ia}: no playable file pinned`);
     assert.ok(Number.isInteger(it.runtime) && it.runtime > 60, `${pack.id}/${it.ia}: runtime ${it.runtime}`);
     assert.ok(it.title && it.title.length <= 120, `${pack.id}/${it.ia}: needs a title`);
     assert.doesNotMatch(it.title, /\(\d{4}\)\s*$/, `${pack.id}/${it.ia}: the year belongs in its own field`);

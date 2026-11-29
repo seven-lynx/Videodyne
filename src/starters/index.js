@@ -9,6 +9,7 @@ import bMovieBunker from './b-movie-bunker.js';
 import dragnet from './dragnet.js';
 import hillbillies from './hillbillies.js';
 import nightCustomers from './night-customers.js';
+import oldTimeRadio from './old-time-radio.js';
 import openMovies from './open-movies.js';
 import ozzie from './ozzie.js';
 import prelingerReel from './prelinger-reel.js';
@@ -16,5 +17,5 @@ import prelingerReel from './prelinger-reel.js';
 export { row };
 
 /** @type {Array<object>} */
-export const PACKS = [dragnet, hillbillies, ozzie, bMovieBunker, nightCustomers, prelingerReel, openMovies];
+export const PACKS = [dragnet, hillbillies, ozzie, bMovieBunker, nightCustomers, prelingerReel, openMovies, oldTimeRadio];
 

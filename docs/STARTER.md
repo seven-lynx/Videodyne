@@ -21,11 +21,17 @@ the only version of this that can be defended.
 | `night-customers` | Night Customers | movies | 9 | `pd-us` | `feature_films` |
 | `prelinger-reel` | Prelinger Reel | clips | 16 | `pd-us` | `prelinger` |
 | `open-movies` | Open Movies | clips | 8 | `cc-by` | `studio.blender.org` |
+| `old-time-radio` | Old-Time Radio | talk_interviews | 11 | `pd-us` | `oldtimeradio` |
 
 A `tv` pack is one show, played in manifest order; a `movies` or `clips` pack is a pool, shuffled.
 Both become exactly one channel, because a pack is a library whose channel is its own group - the
 existing inference in `src/channels.js` does that work, and `docs/CHANNELS.md` explains why these
 channels sit outside the roster.
+
+A `talk_interviews` pack is the same idea with spoken-word rows: one shuffled station named after the
+pack, playing one episode at a time. Its rows are MP3s rather than MP4s, which is where an audio pack
+differs - `src/archive.js` picks the playable audio copy (the longest derivative, never a lossless
+`.flac`) instead of the video one.
 
 ## What a basis means
 
@@ -50,8 +56,8 @@ material.
   in this catalog depends on it.
 - **Any DRM service.** No subscription, no player-only feed, no token.
 - **Restored or colorized transfers**, for the reason in the table above.
-- **Music and old-time radio.** A radio pack needs a `track`/`talk` decision per pack, and the
-  archive's audio items need a resolver the video path does not have yet.
+- **Music.** A music pack needs a per-pack `track` decision, and a music library the user already has
+  does that better; the archive's audio items are used here for spoken-word programmes only.
 
 ## Validating and growing the catalog
 
@@ -59,7 +65,11 @@ material.
 node tools/starter.mjs                      # every row, against archive.org
 node tools/starter.mjs --pack dragnet       # one pack
 node tools/starter.mjs --discover "title:(the big combo) AND mediatype:movies" --limit 10
+node tools/starter.mjs --discover "collection:oldtimeradio AND mediatype:audio" --audio --limit 20
 ```
+
+`--audio` reads the hits with the spoken-word resolver, so an MP3 item emits a row; without it a
+discover search only understands video.
 
 `--discover` prints rows in the exact shape `src/starters/row.js` takes, so growing a pack is: search,
 paste, then run the validator. It fails on an item that has gone dark, a file that moved, or a

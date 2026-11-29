@@ -9,13 +9,16 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-ao-'));
 // are exercised by the suite rather than only documented.
 process.env.VIDEODYNE_CONFIG = dir;
 const { openDb } = await import('../src/db.js');
-const { parseArchiveUrl, pickVideoFile, secondsOf, resolveItem, downloadUrl } = await import('../src/archive.js');
+const { parseArchiveUrl, pickVideoFile, pickAudioFile, secondsOf, resolveItem, resolveAudioItem, downloadUrl } = await import('../src/archive.js');
 const { addAdUrls, processAds, removeAd } = await import('../src/ads.js');
 const { guessAdYear } = await import('../src/daypart.js');
 
 // archive.org ads are streamed, never downloaded: these tests assert the item that gets picked (the small derivative,
 // not the master), the URL that is stored, and that no file appears in config/ads. The metadata response is a fixture —
 // the real endpoint answers the same JSON and was checked by hand while planning.
+//
+// The audio checks below cover the other reader of this module: a spoken-word starter item, whose playable copy is an
+// MP3 the video ladder would refuse. Same rule, different extension test.
 
 const FILES = [
   { name: 'x.mpeg', format: 'MPEG2', length: '600.0' }, // the 280 MB master: never chosen
@@ -41,6 +44,37 @@ test('the small h.264 copy is picked, never the master', () => {
   assert.equal(pickVideoFile([{ name: 'a.mpeg', format: 'MPEG2' }]), null);
   assert.equal(pickVideoFile([]), null);
   assert.equal(pickVideoFile(undefined), null);
+});
+
+const AUDIO_FILES = [
+  { name: 'x.mpeg', format: 'MPEG2', length: '1800.0' }, // a video file, so never an audio pick
+  { name: 'x.flac', format: 'Flac', length: '1800.0' }, // the lossless master: never streamed
+  { name: 'x_64kb.mp3', format: '64Kbps MP3', length: '1800.0' },
+  { name: 'x_vbr.mp3', format: 'VBR MP3', length: '1800.0' },
+  { name: 'x_sample.mp3', format: 'VBR MP3', length: '30.4' }, // a trailer, so never the programme
+];
+
+test('the longest audio copy is picked, and a lossless master never is', () => {
+  assert.equal(pickAudioFile(AUDIO_FILES).name, 'x_vbr.mp3'); // as long as the 64Kbps copy, higher up the ladder
+  const long = pickAudioFile([{ name: 'a.mp3', format: '64Kbps MP3', length: '600.0' }, { name: 'b.ogg', format: 'Ogg Vorbis', length: '1800.0' }]);
+  assert.equal(long.name, 'b.ogg', 'length beats the ladder, because the short copy is a sample');
+  assert.equal(pickAudioFile([{ name: 'a.flac', format: 'Flac', length: '600.0' }]), null, 'a lossless master is not a stream');
+  assert.equal(pickAudioFile([{ name: 'a.mp4', format: 'h.264', length: '600.0' }]), null);
+  assert.equal(pickAudioFile([]), null);
+  assert.equal(pickAudioFile(undefined), null);
+});
+
+test('an audio item resolves to its MP3, and the video path still refuses one', async () => {
+  const audio = fake({ metadata: { title: 'The Whistler', year: '1946' }, files: AUDIO_FILES });
+  const r = await resolveAudioItem('x', { doFetch: audio });
+  assert.equal(r.url, 'https://archive.org/download/x/x_vbr.mp3');
+  assert.equal(r.seconds, 1800);
+  assert.equal(r.title, 'The Whistler (1946)');
+  await assert.rejects(resolveItem('x', { doFetch: audio }), /no playable MP4/i, 'an archive.org ad still wants an MP4');
+  await assert.rejects(resolveAudioItem('x', { doFetch: fake(META) }), /no playable audio/i);
+  await assert.rejects(resolveAudioItem('x', { doFetch: fake({ files: [{ name: 'a.mp3', format: '64Kbps MP3' }] }) }), /how long/i);
+  const pinned = await resolveAudioItem('x', { prefer: 'x_64kb.mp3', doFetch: audio });
+  assert.equal(pinned.url, 'https://archive.org/download/x/x_64kb.mp3', 'a manifest-pinned file wins, as it does for video');
 });
 
 test('lengths are read as seconds and minutes, and an unreadable one is unknown, not zero', () => {
