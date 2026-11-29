@@ -7,13 +7,14 @@ Everything here runs from the repository root. Node 22.13+ (24 is what CI and th
 
 ```bash
 npm ci
-PORT=8099 WBTV_CONFIG=./cfg WBTV_TMP=./tmp WBTV_BROWSE_ROOTS=/path/to/media node src/server.js
+PORT=8099 VIDEODYNE_CONFIG=./cfg VIDEODYNE_TMP=./tmp VIDEODYNE_BROWSE_ROOTS=/path/to/media node src/server.js
 ```
 
-All three of `WBTV_CONFIG`, `WBTV_TMP` and `WBTV_BROWSE_ROOTS` must be set outside a container: their
-defaults are container paths (`/config`, `/tmp/wbtv`). `WBTV_FONT` needs pointing at a font that
-exists on your platform if you want captions and the channel bug. `WBTV_DEBUG=1` logs tune-in timings.
-See [ENVIRONMENT.md](ENVIRONMENT.md) for the full list.
+All three of `VIDEODYNE_CONFIG`, `VIDEODYNE_TMP` and `VIDEODYNE_BROWSE_ROOTS` must be set outside a
+container: their defaults are container paths (`/config`, `/tmp/videodyne`). `VIDEODYNE_FONT` needs
+pointing at a font that exists on your platform if you want captions and the channel bug.
+`VIDEODYNE_DEBUG=1` logs tune-in timings. Every name is also still read under its pre-rename `WBTV_`
+spelling, so an existing script keeps working. See [ENVIRONMENT.md](ENVIRONMENT.md) for the full list.
 
 ## 2. The test suite
 

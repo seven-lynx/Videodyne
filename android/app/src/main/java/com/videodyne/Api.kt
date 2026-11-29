@@ -10,7 +10,7 @@ import kotlinx.serialization.json.put
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** Tiny client for the WBTV server's JSON API. `key` is the access key when the server has a password set. */
+/** Tiny client for the Videodyne server's JSON API. `key` is the access key when the server has a password set. */
 class Api(rawBase: String, val key: String = "") {
     val base: String = normalise(rawBase)
 

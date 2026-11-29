@@ -151,7 +151,7 @@ private fun PlayerSurface(vm: AppVm, modifier: Modifier) {
 private fun TitleBar(vm: AppVm, t: WbtvTheme, u: Float, modifier: Modifier) {
     val fmt = remember { SimpleDateFormat("EEE d MMM  HH:mm", Locale.getDefault()) }
     Row(modifier.fillMaxWidth().background(t.panel).padding(horizontal = 18.dp * u), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(22.dp * u)) {
-        Text("WBTV", color = t.accent, fontSize = (17 * u).sp, fontWeight = FontWeight.Black)
+        Text("Videodyne", color = t.accent, fontSize = (17 * u).sp, fontWeight = FontWeight.Black)
         Text(fmt.format(Date((vm.nowSec * 1000).toLong())), color = t.txt, fontSize = (14 * u).sp)
         Text(vm.filter.label.uppercase(), color = t.txt, fontSize = (19 * u).sp, fontWeight = FontWeight.Bold)
     }
@@ -430,7 +430,7 @@ private fun SettingsScreen(vm: AppVm, t: WbtvTheme, u: Float) {
             // Close sits at the top-LEFT so that pressing Down always lands on the first theme button
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp * u)) {
                 if (!first) TvButton("✕  Close", false, t, u, Modifier.focusRequester(initialFocus)) { vm.showSettings = false }
-                Text(if (first) "Welcome to WBTV" else "Settings", color = t.txt, fontSize = (26 * u).sp, fontWeight = FontWeight.Bold)
+                Text(if (first) "Welcome to Videodyne" else "Settings", color = t.txt, fontSize = (26 * u).sp, fontWeight = FontWeight.Bold)
             }
 
             if (!first) {
@@ -444,7 +444,7 @@ private fun SettingsScreen(vm: AppVm, t: WbtvTheme, u: Float) {
                 Heading("Behaviour", t, u)
                 TvButton("Go fullscreen when selecting a programme:  ${onOff(vm.autoFullscreen)}", vm.autoFullscreen, t, u) { vm.updateAutoFullscreen(!vm.autoFullscreen) }
 
-                Heading("Server  (these change WBTV itself, for every screen)", t, u)
+                Heading("Server  (these change Videodyne itself, for every screen)", t, u)
                 if (vm.serverSettings == null) {
                     Text(vm.settingsNote ?: "Loading the server's settings…", color = t.dim, fontSize = (13 * u).sp)
                 } else {
@@ -489,7 +489,7 @@ private fun SettingsScreen(vm: AppVm, t: WbtvTheme, u: Float) {
                 }
             }
 
-            Heading(if (first) "Address of your WBTV server" else "Connection", t, u)
+            Heading(if (first) "Address of your Videodyne server" else "Connection", t, u)
             OutlinedTextField(value = address, onValueChange = { address = it; error = null }, singleLine = true, modifier = Modifier.fillMaxWidth())
             Text("Access key (only if you set a password on the server)", color = t.dim, fontSize = (12 * u).sp)
             OutlinedTextField(value = accessKey, onValueChange = { accessKey = it; error = null }, singleLine = true, modifier = Modifier.fillMaxWidth())
