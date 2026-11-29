@@ -126,7 +126,7 @@ test('every knob keeps the old name behind the new one, and the container agrees
 // `productName`, so the old one has to be read before the new one is written, and the release glob in
 // `desktop.yml` names the artefact from a second file. Both are pinned below.
 const DESKTOP = ['desktop/main.js', 'desktop/preload.js', 'desktop/connect.html', 'desktop/README.md',
-  'desktop/wizard/index.html', 'desktop/wizard/rules.js'];
+  'desktop/wizard/index.html', 'desktop/wizard/rules.js', 'desktop/ffmpeg.js'];
 // The pre-rename header is still sent on purpose - a server older than the wire-literal rename reads
 // only that one - and the pre-rename profile directory is still read on purpose. Same accepted-old-name
 // pattern as the theme keys above, so both are stripped before the scan.
@@ -135,9 +135,14 @@ const KEPT = /x-wbtv-key|(?:'|`)WBTV(?:'|`)/g;
 test('the desktop shell and its installer carry the new name', () => {
   const pkg = JSON.parse(read('desktop/package.json'));
   assert.equal(pkg.name, 'videodyne-desktop', 'the package is named after the product');
-  assert.equal(pkg.build.appId, 'com.videodyne.desktop', 'a new install identity, beside com.videodyne.tv');
-  assert.equal(pkg.build.productName, 'Videodyne');
-  assert.match(pkg.build.artifactName, /^Videodyne-Desktop-/, 'the artefact is named after the product');
+  // The installer's identity left the manifest for the build config in `packaging/` (D4), so it is read as
+  // text: a YAML parse would mean a dependency, which the four-dependency contract does not allow. The two
+  // `-win-` names are #53's fix and are pinned here because a release page shows only what CI uploaded.
+  const yml = read('packaging/electron-builder.yml');
+  assert.match(yml, /^appId: com\.videodyne\.desktop$/m, 'a new install identity, beside com.videodyne.tv');
+  assert.match(yml, /^productName: Videodyne$/m);
+  assert.match(yml, /artifactName: Videodyne-Desktop-\$\{version\}-win-portable\.\$\{ext\}/, 'the portable exe is named after the product');
+  assert.match(yml, /artifactName: Videodyne-Desktop-\$\{version\}-win-setup\.\$\{ext\}/, 'and so is the installer, under its own name');
   const stale = DESKTOP.filter((f) => /wbtv/i.test(read(f).replace(KEPT, '')));
   assert.deepEqual(stale, [], 'desktop files still naming the old product');
 });

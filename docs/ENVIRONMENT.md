@@ -20,8 +20,8 @@ Twenty names are read by the server. `Where` is the line that reads it — the f
 | `VIDEODYNE_HEIGHT` | `720` | `config.js:94` | encoded height, and the default for the `streamHeight` setting |
 | `VIDEODYNE_CRF` | `23` | `config.js:95` | x264 quality; lower is better and bigger |
 | `VIDEODYNE_PRESET` | `veryfast` | `config.js:96` | x264 preset |
-| `FFMPEG_PATH` | `ffmpeg` | `config.js:97` | the encoder binary |
-| `FFPROBE_PATH` | `ffprobe` | `config.js:98` | the probe binary |
+| `FFMPEG_PATH` | `ffmpeg` | `config.js:101` | the encoder binary; the desktop app exports the pair it resolved (what you exported, else its downloaded copy, else `PATH`) |
+| `FFPROBE_PATH` | `ffprobe` | `config.js:102` | the probe binary, resolved the same way beside the encoder |
 | `YTDLP_PATH` | `yt-dlp` | `config.js:99` | downloads for ads and music videos |
 | `PIPER_BIN` | `/opt/piper/piper`, or `<config>\piper\piper.exe` | `config.js:100` | the speech engine |
 | `PIPER_VOICES` | `/opt/piper/voices`, or `<config>\voices` | `config.js:101` | the built-in voices; extra ones install to `<config>/voices` |

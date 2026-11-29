@@ -1,0 +1,77 @@
+# The desktop build (D4, 2026-11-29), outside `desktop/package.json` because upstream owns that manifest
+# and every rebase meets it there. Every path below is relative to `desktop/`, which is the directory
+# electron-builder calls the project - not to this file's own directory.
+appId: com.videodyne.desktop
+productName: Videodyne
+copyright: Copyright © 2026 Videodyne
+
+directories:
+  # `build/` is where the icon lives (desktop/build/icon.png, 444 KB, brand-only per L1); electron-builder
+  # finds it by that name and derives the .ico from it, which is why no `icon:` key is set below.
+  buildResources: build
+  output: dist
+
+# Before the app is packed, packaging/prepare.js stages what electron-builder cannot name for itself:
+# plain Node (the server cannot run on Electron's own - desktop/embedded.js:1-5), the payload, and a font.
+# It requires no dependencies, so the four-dependency contract holds.
+beforePack: ../packaging/prepare.cjs
+
+# The window's own files. `wizard/` and `ffmpeg.js` are the two the old list in desktop/package.json
+# predated: main.js requires both, so omitting them packaged a window that died on a blank page.
+files:
+  - main.js
+  - preload.js
+  - connect.html
+  - embedded.js
+  - supervisor.js
+  - ffmpeg.js
+  - wizard/**/*
+  - package.json
+
+# The server the window can carry. `to: payload` is the layout desktop/embedded.js:78-84 resolves against
+# `resources/`, and `fonts/` is where main.js:226-229 looks for the DejaVu the drawtext filters need.
+extraResources:
+  - from: ../packaging/payload
+    to: payload
+
+win:
+  target:
+    - portable
+    - nsis
+
+# #53: one `artifactName` gave the portable exe and the installer the same file, so a release page kept only
+# the last upload. Both keep the `Videodyne-Desktop-` prefix .github/workflows/desktop.yml:37,41 globs,
+# and the release page now carries two names a reader can tell apart.
+portable:
+  artifactName: Videodyne-Desktop-${version}-win-portable.${ext}
+
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  artifactName: Videodyne-Desktop-${version}-win-setup.${ext}
+
+linux:
+  target:
+    - AppImage
+    - deb
+  category: AudioVideo
+  maintainer: seven-lynx
+  artifactName: Videodyne-Desktop-${version}-linux.${ext}
+
+# Ruling 12: the .deb takes the distribution's ffmpeg and the app skips its download, because a PATH hit is
+# preferred before the fetch (desktop/ffmpeg.js). `depends` REPLACES electron-builder's defaults instead of
+# adding to them - the `["default", "ffmpeg"]` form its documentation describes is expanded by neither the
+# app-builder 25.1.8 ships (its configureDependencies forwards the list verbatim) nor its JS - so the nine
+# defaults are spelled out here. A package missing libgtk-3-0 installs and then fails to start.
+deb:
+  depends:
+    - libgtk-3-0
+    - libnotify4
+    - libnss3
+    - libxss1
+    - libxtst6
+    - xdg-utils
+    - libatspi2.0-0
+    - libuuid1
+    - libsecret-1-0
+    - ffmpeg

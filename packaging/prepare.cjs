@@ -1,0 +1,110 @@
+// Stages what electron-builder cannot name for itself, before packaging/electron-builder.yml packs the app
+// (its `beforePack` hook). Three things are not in the installer by default and every one of them is a
+// failure at launch rather than at build time: a plain Node runtime (the server cannot open `node:sqlite`
+// on Electron's own Node - desktop/embedded.js:1-5), the server tree the window carries, and the DejaVu the
+// drawtext filters name. Requires no dependencies and no `electron`, so the four-dependency contract holds
+// and `node packaging/prepare.cjs --check` runs anywhere.
+//
+// It is `.cjs` because the repository root is `"type": "module"`: a `.js` file here would be ESM, and the
+// hook electron-builder requires (and this file's own `require`s) are CommonJS.
+//
+// `node packaging/prepare.cjs --check` prints the plan and copies nothing; with no argument it stages
+// `packaging/payload/`, which the yml takes as `resources/payload` (the layout desktop/embedded.js:78-84
+// resolves: `payload/bin/node`, `payload/src/server.js`, `payload/public`, `payload/node_modules`).
+const fs = require('node:fs');
+const path = require('node:path');
+
+const ROOT = path.resolve(__dirname, '..');
+const OUT = path.join(__dirname, 'payload');
+const NODE_NAME = process.platform === 'win32' ? 'node.exe' : 'node';
+// main.js:226-229 looks for this exact name, so a machine that has the font elsewhere can point at it.
+const FONT_NAME = 'DejaVuSans-Bold.ttf';
+const FONT_SOURCES = [
+  '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
+  '/usr/share/fonts/TTF/DejaVuSans-Bold.ttf',
+  '/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf',
+  '/Library/Fonts/DejaVuSans-Bold.ttf',
+];
+
+/**
+ * Everything the payload needs, as `{ what, from, to }` pairs. `from: null` is a piece this machine does
+ * not have - a font is the only optional one, and it is printed rather than assumed.
+ */
+function plan(o = {}) {
+  const root = o.root || ROOT;
+  const out = o.out || OUT;
+  const exists = o.exists || fs.existsSync;
+  const steps = [{ what: 'node', from: o.nodeBin || process.execPath, to: path.join(out, 'bin', NODE_NAME) }];
+  for (const dir of ['src', 'public', 'tools', 'node_modules']) {
+    steps.push({ what: dir, from: path.join(root, dir), to: path.join(out, dir) });
+  }
+  steps.push({ what: 'package.json', from: path.join(root, 'package.json'), to: path.join(out, 'package.json') });
+  const font = [o.fontSource, process.env.VIDEODYNE_FONT_SOURCE, ...FONT_SOURCES].filter(Boolean).find((f) => exists(f));
+  steps.push(font
+    ? { what: 'font', from: font, to: path.join(out, 'fonts', FONT_NAME) }
+    : { what: 'font', from: null, to: null, skipped: `no ${FONT_NAME} on this machine, so the window takes the system font (main.js:226-229)` });
+  return steps;
+}
+
+/** What the caller got wrong, in the words of the command that fixes it. */
+function missing(steps, exists) {
+  const needed = steps.filter((s) => s.from && ['src', 'public', 'tools', 'package.json', 'node_modules'].includes(s.what));
+  return needed.filter((s) => !exists(s.from)).map((s) => `${s.what}: ${s.from} is not there`
+    + (s.what === 'node_modules' ? ' - run `npm ci` at the repository root first' : ''));
+}
+
+/** Copy the plan onto disk. The output tree is cleared first, so a font or a file withdrawn from the plan is
+ *  not left behind in a payload that is otherwise a copy of today. */
+function stage(steps, o = {}) {
+  const out = o.out || OUT;
+  const rm = o.rm || fs.rmSync;
+  const mkdir = o.mkdir || fs.mkdirSync;
+  const cp = o.cp || fs.cpSync;
+  const say = o.say || ((line) => console.log(line));
+  rm(out, { recursive: true, force: true });
+  for (const step of steps) {
+    if (!step.from) {
+      say(`[prepare] ${step.what}: skipped - ${step.skipped}`);
+      continue;
+    }
+    mkdir(path.dirname(step.to), { recursive: true });
+    cp(step.from, step.to, { recursive: true, dereference: true });
+    say(`[prepare] ${step.what} -> ${path.relative(ROOT, step.to)}`);
+  }
+  return steps;
+}
+
+/** electron-builder's hook: it awaits this before it copies `files` and `extraResources`. */
+async function beforePack() {
+  if (process.versions.electron) {
+    throw new Error('[prepare] run me under Node, not Electron: process.execPath would be Electron itself');
+  }
+  const steps = plan();
+  const absent = missing(steps, fs.existsSync);
+  if (absent.length) throw new Error(`[prepare] cannot stage the payload\n  ${absent.join('\n  ')}`);
+  stage(steps);
+}
+
+module.exports = beforePack;
+module.exports.plan = plan;
+module.exports.missing = missing;
+module.exports.stage = stage;
+module.exports.beforePack = beforePack;
+module.exports.OUT = OUT;
+module.exports.FONT_NAME = FONT_NAME;
+
+if (require.main === module) {
+  const check = process.argv.includes('--check');
+  const steps = plan();
+  const absent = missing(steps, fs.existsSync);
+  for (const step of steps) {
+    const line = step.from ? `${step.what}: ${step.from} -> ${step.to}` : `${step.what}: skipped - ${step.skipped}`;
+    console.log(`[prepare] ${check ? 'would copy ' : 'copy '}${line}`);
+  }
+  if (absent.length) {
+    console.error(`[prepare] ${absent.join('\n[prepare] ')}`);
+    process.exit(1);
+  }
+  if (!check) beforePack().then(() => console.log(`[prepare] payload staged in ${path.relative(ROOT, OUT)}`))
+    .catch((e) => { console.error(e.message); process.exit(1); });
+}
