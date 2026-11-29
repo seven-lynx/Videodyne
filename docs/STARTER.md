@@ -1,0 +1,80 @@
+# Starter channels
+
+A first run should have something to watch before a library is added. The starter catalog is that
+content: a curated allowlist of public-domain and Creative Commons programmes on archive.org, held
+as data in `src/starters/` and validated by a tool. Nothing is downloaded - a starter item's `path`
+is the archive.org URL itself, which the broadcaster already knows how to read (`docs/BROADCAST.md`).
+
+The catalog is data, not a search. archive.org is a host, not a rights clearing house: a collection
+holds whatever its uploaders put there, including restorations of films that are public domain in
+their original form and copyrighted in the transfer. An allowlist with a recorded basis per row is
+the only version of this that can be defended.
+
+## The packs
+
+| Pack | Channel | Type | Rows | Basis | Source |
+|---|---|---|---|---|---|
+| `dragnet` | Dragnet | tv | 11 | `pd-us` | `classic_tv` |
+| `hillbillies` | The Beverly Hillbillies | tv | 12 | `pd-us` | `classic_tv` |
+| `ozzie` | Ozzie and Harriet | tv | 14 | `pd-us` | `classic_tv` |
+| `b-movie-bunker` | B-Movie Bunker | movies | 7 | `pd-us` | `feature_films` |
+| `night-customers` | Night Customers | movies | 9 | `pd-us` | `feature_films` |
+| `prelinger-reel` | Prelinger Reel | clips | 16 | `pd-us` | `prelinger` |
+| `open-movies` | Open Movies | clips | 8 | `cc-by` | `studio.blender.org` |
+
+A `tv` pack is one show, played in manifest order; a `movies` or `clips` pack is a pool, shuffled.
+Both become exactly one channel, because a pack is a library whose channel is its own group - the
+existing inference in `src/channels.js` does that work, and `docs/CHANNELS.md` explains why these
+channels sit outside the roster.
+
+## What a basis means
+
+| Basis | What it claims | What it requires |
+|---|---|---|
+| `pd-us` | the work is in the public domain in the United States (usually never renewed, or published without notice) | a plain transfer: never a "restored", "colorized", "HD" or "4K" upload, which is a new derivative work |
+| `cc-by` | the rights holder released it under Creative Commons Attribution | the credit travels with the work, so the row's description carries it |
+| `us-gov` | a work of the US federal government | nothing beyond keeping the source named |
+| `artist-permitted` | the performer or label permits the recording to be shared | the permission's terms, which the row's description states |
+
+The claim is per row, and `test/starter.test.js` refuses a row with no basis, a public-domain row
+whose name or file looks like a restoration, and any pack under three quarters of an hour of
+material.
+
+## What is deliberately not here
+
+- **Family Guy and The Simpsons.** Neither is public domain and neither has an official free feed.
+  Disney+ runs a 24/7 *Simpsons* stream and Family Guy lives on Hulu and Disney+; a marathon of
+  either is a marathon of copies the user already owns, through a folder or a media server.
+- **Official YouTube channels.** Bob Ross and Mystery Science Theater 3000 both publish full
+  episodes, but reading them means extracting the video, which is outside YouTube's terms. Nothing
+  in this catalog depends on it.
+- **Any DRM service.** No subscription, no player-only feed, no token.
+- **Restored or colorized transfers**, for the reason in the table above.
+- **Music and old-time radio.** A radio pack needs a `track`/`talk` decision per pack, and the
+  archive's audio items need a resolver the video path does not have yet.
+
+## Validating and growing the catalog
+
+```powershell
+node tools/starter.mjs                      # every row, against archive.org
+node tools/starter.mjs --pack dragnet       # one pack
+node tools/starter.mjs --discover "title:(the big combo) AND mediatype:movies" --limit 10
+```
+
+`--discover` prints rows in the exact shape `src/starters/row.js` takes, so growing a pack is: search,
+paste, then run the validator. It fails on an item that has gone dark, a file that moved, or a
+duration that drifted by more than 45 seconds - the three ways a channel would otherwise start
+showing the test card for a reason nobody can see.
+
+Every row pins the exact file inside its item, so a first boot needs no network and a pack cannot
+silently start airing a different cut.
+
+## Where this lives
+
+| Thing | Where |
+|---|---|
+| the packs, one module each | `src/starters/<pack>.js`, assembled in `src/starters/index.js` |
+| the row helper | `src/starters/row.js` |
+| the validator and the discovery aid | `tools/starter.mjs` |
+| the invariants | `test/starter.test.js` |
+| reading an archive.org item into a URL and a duration | `src/archive.js` |
