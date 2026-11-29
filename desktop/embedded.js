@@ -85,7 +85,9 @@ function resolveRuntime(o = {}) {
 
 /**
  * Start, watch and restart the server. `o` carries: root/command/args/cwd, env, port, log,
- * kill(child), onState(state), onLine(stream, text). Everything that reaches outside the process is
+ * kill(child), onState(state), onLine(stream, text) - and `makeEnv(port)`, the env built once the free
+ * port is known, which is the only way the child can be told the port the gate will watch. Everything
+ * that reaches outside the process is
  * injectable (spawnImpl, probe, fetchImpl, setTimeoutImpl, now), and every run is tokenised so an exit
  * that arrives after the run has already been judged cannot restart the server twice.
  */
@@ -138,10 +140,14 @@ function createEmbedded(o) {
       return say('gave-up', String(e.message || e));
     }
     if (mine !== run || stopping) return;
+    // The port was only picked just now, so the env is built just now: a busy 8420 hands over to 8421
+    // above, and a child still told 8420 listens where the health gate never looks - six attempts that
+    // each printed "listening on 0.0.0.0:8420" against a gate on 8421, then "could not start the server".
+    const env = typeof o.makeEnv === 'function' ? o.makeEnv(state.port) : o.env;
     try {
       child = spawnImpl(o.command, o.args, {
         cwd: o.cwd,
-        env: o.env,
+        env,
         stdio: ['ignore', 'pipe', 'pipe'],
         windowsHide: true,
         // its own process group on POSIX, so quitting can take the encoders down with it: a SIGTERM

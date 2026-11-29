@@ -163,6 +163,24 @@ test('a server that answers the gate is left running, on the port it was given',
   assert.equal(engine.state.pid, 7, 'the status dialog can name the process');
 });
 
+test('the child is told the port the probe got, not the port the profile asked for', async () => {
+  const picked = DEFAULT_PORT + 7;
+  const spawned = [];
+  const { engine } = fakeEngine({
+    probe: async (p) => p === picked,
+    makeEnv: (p) => ({ PORT: String(p) }),
+    fetchImpl: async () => ({ ok: true }),
+    spawnImpl: (cmd, args, opts) => {
+      spawned.push(opts);
+      return { pid: 7, exitCode: null, stdout: { on() {} }, stderr: { on() {} }, once() {} };
+    },
+  });
+  await engine.start();
+  assert.equal(engine.state.port, picked, 'a busy 8420 hands over to the next free port');
+  assert.equal(spawned[0].env.PORT, String(picked),
+    'a child told 8420 listens where the gate never looks: six attempts, then "could not start the server"');
+});
+
 test('stopping ends the child and says so, so Quit has something to wait for', async () => {
   const killed = [];
   const { engine } = fakeEngine({
