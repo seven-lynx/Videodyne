@@ -3,6 +3,9 @@
 // URL, so resolving it once (metadata) is enough and nothing is written to disk. The file is picked with the same ladder
 // the archive's own viewers use: the small h.264 derivative, not the 300 MB MPEG2 master.
 //
+// The second reader is a starter pack (`src/starters/`), whose spoken-word rows are MP3s: the metadata read is the same
+// one, and only the picker differs, which is why the two resolvers share `resolveWith`.
+//
 // Only metadata is read here, never a media byte: the duration comes from the item's own `length`, which the scheduler
 // needs to fit an ad into a break before it plays.
 const METADATA = 'https://archive.org/metadata/';
