@@ -152,4 +152,36 @@ test('the shell keeps the old header and the old profile, and CI follows the art
   assert.match(read('.github/workflows/desktop.yml'), /path: desktop\/dist\/Videodyne-Desktop-\*/, 'the uploaded artefact');
 });
 
+// The fork relationship is the one claim nothing in the suite read: `NOTICE` cannot join `SURFACES`,
+// because the upstream project's own name belongs in it and the `OWNED` strip would leave the scan
+// blind. So it is pinned here instead, where the assertion can be exact - and `docs/BRAND.md` is
+// compared against `brand/brand.json` rather than against a copy of it, so a repaint cannot leave the
+// page describing an identity the tree no longer has.
+test('the fork relationship is stated, and the licence keeps both holders', () => {
+  const notice = read('NOTICE');
+  assert.match(notice, /WB2024\/WBTV/, 'NOTICE names the project this fork came from');
+  assert.match(notice, /MIT/, 'and the licence both projects ship under');
+  assert.match(notice, /no continuity is claimed/i, 'and that the earlier name is not this project');
+  assert.match(notice, /endorsed by, sponsored by or affiliated with WB2024/i,
+    'and that nothing here implies endorsement');
+
+  const licence = read('LICENSE');
+  assert.match(licence, /Copyright \(c\) 2026 WB2024/, "the parent's copyright line is kept");
+  assert.match(licence, /Copyright \(c\) 2026 seven-lynx/, "the fork's line is appended");
+  // Appended, never rewritten: the parent's line has to come first, and the MIT body has to survive.
+  assert.ok(licence.indexOf('2026 WB2024') < licence.indexOf('2026 seven-lynx'),
+    'the parent comes first');
+  assert.match(licence, /Permission is hereby granted, free of charge/, 'and the MIT body survives');
+});
+
+test('the brand document carries no colour the brand file does not', () => {
+  const brandDoc = read('docs/BRAND.md');
+  assert.match(brandDoc, /brand\/brand\.json/, 'it names the file that is the source');
+  assert.match(brandDoc, /node brand\/export\.mjs/, 'and the one command that regenerates a copy');
+  assert.match(brandDoc, /NOTICE/, 'and where the attribution lives');
+  const declared = new Set((read('brand/brand.json').match(/#[0-9A-Fa-f]{6}/g) || []).map((c) => c.toUpperCase()));
+  const quoted = (brandDoc.match(/#[0-9A-Fa-f]{6}/g) || []).filter((c) => !declared.has(c.toUpperCase()));
+  assert.deepEqual(quoted, [], 'colours in the document that the brand file does not carry');
+});
+
 

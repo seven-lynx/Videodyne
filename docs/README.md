@@ -21,6 +21,7 @@ checked rather than believed.
 | use the command-line tools, or move them | [TOOLS.md](TOOLS.md) — the five scripts, and the two the server imports |
 | fix something at 9pm | [OPERATIONS.md](OPERATIONS.md) — status fields, log lines, symptom → cause → action, backup |
 | change the code | [DEVELOPMENT.md](DEVELOPMENT.md) — run it, test it, and the checklists for a route, a setting, a library type or a module |
+| change the name, the palette or a brand asset | [BRAND.md](BRAND.md) — the identity in one file, the one command that regenerates a copy, and where the attribution lives |
 | be sure what a word means | [GLOSSARY.md](GLOSSARY.md) — programme, block, segment, reel, ident, promo, horizon |
 | script it or build a client | [API.md](API.md) — every route, payload and authentication rule |
 | know how it compares with other tools | [COMPARISON.md](COMPARISON.md) |
