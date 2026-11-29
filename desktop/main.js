@@ -6,6 +6,7 @@ const path = require('node:path');
 const { createEmbedded, resolveRuntime, serverEnv, DEFAULT_PORT } = require('./embedded');
 const { killTree, createLog } = require('./supervisor');
 const { needsWizard, applyAnswers, wizardEnv, firewallNote } = require('./wizard/rules');
+const { plan: planEncoders, ensure: ensureEncoders } = require('./ffmpeg');
 
 
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
@@ -215,6 +216,24 @@ function onServerState(st) {
   }
 }
 
+// Ruling 12: the installer carries no encoder, so the pair is the shell's, the profile's, PATH's, or a
+// hash-checked download - in that order (desktop/ffmpeg.js). A download that fails is a missing binary the
+// Diagnostics tab reports, never a launch that stops: the answer the server already gives for a binary it
+// cannot find (docs/ENVIRONMENT.md, "Optional binaries").
+async function resolveEncoders(profileDir) {
+  try {
+    if (planEncoders({ profileDir }).source === 'fetch') {
+      log.write('[ffmpeg] no encoder on this machine: downloading the pinned ffmpeg/ffprobe pair into the profile (once)');
+    }
+    const step = await ensureEncoders({ profileDir });
+    if (step.source === 'fetched') log.write(`[ffmpeg] the pinned pair is in ${path.join(profileDir, 'ffmpeg')}`);
+    return { ffmpeg: step.ffmpeg, ffprobe: step.ffprobe };
+  } catch (e) {
+    log.write(`[ffmpeg] ${(e && e.message) || e}`);
+    return { ffmpeg: process.env.FFMPEG_PATH || '', ffprobe: process.env.FFPROBE_PATH || '' };
+  }
+}
+
 async function startEmbedded() {
   const userData = app.getPath('userData');
   log = createLog(path.join(userData, 'server.log'));
@@ -230,11 +249,12 @@ async function startEmbedded() {
   const port = Number(process.env.PORT) || DEFAULT_PORT;
   // the wizard's LAN answer is the only thing that binds more than loopback (wizard/rules.js)
   const { host } = wizardEnv(st);
+  const encoders = await resolveEncoders(userData);
   server = createEmbedded({
     root: runtime.root, command: runtime.command, args: runtime.args, cwd: runtime.root, port,
     env: serverEnv(process.env, {
       port, host, configDir: userData, tmpDir: path.join(app.getPath('temp'), 'videodyne'), browseRoots: roots,
-      fontFile: font, ffmpeg: process.env.FFMPEG_PATH || '', ffprobe: process.env.FFPROBE_PATH || '',
+      fontFile: font, ffmpeg: encoders.ffmpeg, ffprobe: encoders.ffprobe,
     }),
     log,
     kill: (child) => killTree(child),

@@ -4,7 +4,7 @@ A window around your Videodyne server's web UI, for a PC. Enter the server addre
 
 - **F11** fullscreen, **Ctrl+Shift+S** change server, **Ctrl+R** reload.
 - Links to other sites open in your normal browser.
-- Windows: `Videodyne-Desktop-<version>-win.exe` (portable) or the installer. Linux: the AppImage (`chmod +x` and run) or the `.deb`.
+- Windows: `Videodyne-Desktop-<version>-win-portable.exe` (one file, run it from anywhere) or `Videodyne-Desktop-<version>-win-setup.exe` (the installer: per-user, no admin prompt). Linux: the AppImage (`chmod +x` and run) or the `.deb`, which asks the distribution for `ffmpeg` instead of downloading its own.
 
 Download from the [releases](https://github.com/seven-lynx/Videodyne/releases) (tags starting `desktop-v`). The Windows build is not code-signed, so SmartScreen may ask you to click "More info, Run anyway".
 
@@ -32,7 +32,15 @@ these for the child instead:
 | `VIDEODYNE_TMP` | `videodyne` under the system temp directory |
 | `VIDEODYNE_BROWSE_ROOTS` | `browseRoots` from `settings.json`, else your Videos folder |
 | `VIDEODYNE_FONT` | the bundled DejaVu, or Arial Bold from the system fonts |
-| `FFMPEG_PATH`, `FFPROBE_PATH` | passed through from the environment when set |
+| `FFMPEG_PATH`, `FFPROBE_PATH` | what you exported, else the pair it downloaded into the profile, else the `ffmpeg` on your `PATH` |
+
+The installer carries no encoder: at about the size of a film, it is the one thing it downloads. The first
+run that finds neither `FFMPEG_PATH` nor `ffmpeg` on the `PATH` fetches a pinned, hash-checked
+`ffmpeg`/`ffprobe` pair into the profile (`ffmpeg/` beside the database) and passes it to the server as
+`FFMPEG_PATH`; every later run uses it without asking again. The `.deb` declares `ffmpeg` as a dependency,
+so on Linux the distribution's copy is what `PATH` finds and nothing is downloaded. A download that fails
+leaves the binaries missing, exactly as they are missing on a machine without ffmpeg: the channels degrade
+and the Diagnostics tab says which binary it cannot find.
 
 Each value can be overridden from the shell you launch it in. The server's output goes to `server.log` in the
 profile directory; the tray's **Server status…** shows its tail, and **Restart server…** stops and starts
@@ -66,3 +74,10 @@ npm start               # run it
 npm run dist:win        # on Windows
 npm run dist:linux      # on Linux
 ```
+
+The build configuration is `packaging/electron-builder.yml`, not a `build` block in this directory's
+`package.json` (which belongs to upstream). Before it packs anything, `packaging/prepare.cjs` stages what
+the installer cannot inherit: plain Node (`payload/bin/node`), the server tree the window can carry
+(`src/`, `public/`, `tools/`, `node_modules/`), and a DejaVu font when the machine building it has one. Run
+it on its own with `node packaging/prepare.cjs --check` to see the plan without copying anything - it needs
+`npm ci` at the repository root first, since that is where `node_modules/` comes from.

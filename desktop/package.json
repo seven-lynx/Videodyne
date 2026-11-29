@@ -9,21 +9,11 @@
   "license": "MIT",
   "scripts": {
     "start": "electron .",
-    "dist:win": "electron-builder --win portable nsis",
-    "dist:linux": "electron-builder --linux AppImage deb"
+    "dist:win": "electron-builder --config ../packaging/electron-builder.yml --win portable nsis",
+    "dist:linux": "electron-builder --config ../packaging/electron-builder.yml --linux AppImage deb"
   },
   "devDependencies": {
     "electron": "^33.0.0",
     "electron-builder": "^25.1.8"
-  },
-  "build": {
-    "appId": "com.videodyne.desktop",
-    "productName": "Videodyne",
-    "icon": "build/icon.png",
-    "files": ["main.js", "preload.js", "connect.html", "embedded.js", "supervisor.js", "package.json"],
-    "artifactName": "Videodyne-Desktop-${version}-${os}.${ext}",
-    "win": { "target": ["portable", "nsis"] },
-    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true },
-    "linux": { "target": ["AppImage", "deb"], "category": "AudioVideo", "maintainer": "seven-lynx" }
   }
 }

@@ -43,9 +43,11 @@ test('the name and the wordmark are the two spellings the clients already show',
   assert.ok(html.includes(`<title>${brand.name}</title>`), 'the document title names the product');
   const alts = [...html.matchAll(/alt="([^"]*)"/g)].map((m) => m[1]);
   assert.ok(alts.filter((a) => a === brand.name).length >= 2, 'the logo and the no-signal images name it');
-  const desktop = JSON.parse(read('desktop/package.json'));
-  assert.equal(desktop.build.productName, brand.name, 'the installer is named after the product');
-  assert.equal(desktop.build.appId.split('.')[1], brand.name.toLowerCase(), 'and so is the install id');
+  // The installer's identity is the build config in `packaging/` since D4, read as text: a YAML parse would
+  // mean a dependency, and the four the server carries are a contract.
+  const desktop = read('packaging/electron-builder.yml');
+  assert.match(desktop, new RegExp(`^productName: ${brand.name}$`, 'm'), 'the installer is named after the product');
+  assert.match(desktop, new RegExp(`^appId: com\\.${brand.name.toLowerCase()}\\.`, 'm'), 'and so is the install id');
   const android = read('android/app/src/main/res/values/strings.xml').match(/name="app_name">([^<]+)</);
   assert.equal(android && android[1], brand.name, 'the launcher label is the product name');
 });
