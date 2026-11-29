@@ -483,9 +483,13 @@ Not able to donate? A star on the repo and telling a friend helps just as much. 
 
 The demo clips in this README use *Big Buck Bunny* (&copy; 2008 Blender Foundation, [bigbuckbunny.org](https://peach.blender.org), licensed [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)). The Android TV and guide recordings were made on a real library.
 
+## This fork
+
+Videodyne is a fork of [WB2024's project](https://github.com/WB2024/WBTV), MIT licensed like this one. The name, the wordmark and the artwork are this fork's; there is no connection with any earlier company of the same name. [NOTICE](NOTICE) states the relationship in full, and [docs/UPSTREAM.md](docs/UPSTREAM.md) records what the fork changed and what it offered back.
+
 ## Licence
 
-[MIT](LICENSE). Piper (speech) and ffmpeg and yt-dlp are separate projects with their own licences; the container image bundles them.
+[MIT](LICENSE), with the fork's attribution in [NOTICE](NOTICE). Piper (speech) and ffmpeg and yt-dlp are separate projects with their own licences; the container image bundles them.
 
 <p align="center">
   <img src="Images/Assets/3.png" alt="Videodyne" width="160">
