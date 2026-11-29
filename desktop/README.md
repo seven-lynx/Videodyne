@@ -4,9 +4,9 @@ A window around your Videodyne server's web UI, for a PC. Enter the server addre
 
 - **F11** fullscreen, **Ctrl+Shift+S** change server, **Ctrl+R** reload.
 - Links to other sites open in your normal browser.
-- Windows: `Videodyne-Desktop-<version>-win-portable.exe` (one file, run it from anywhere) or `Videodyne-Desktop-<version>-win-setup.exe` (the installer: per-user, no admin prompt). Linux: the AppImage (`chmod +x` and run) or the `.deb`, which asks the distribution for `ffmpeg` instead of downloading its own.
+- Windows: `Videodyne-Desktop-<version>-win-portable.exe` (one file, run it from anywhere) or `Videodyne-Desktop-<version>-win-setup.exe` (the installer: per-user, no admin prompt). Linux: `Videodyne-Desktop-<version>-linux.AppImage` (`chmod +x` and run) or `Videodyne-Desktop-<version>-linux.deb`, which asks the distribution for `ffmpeg` instead of downloading its own.
 
-Download from the [releases](https://github.com/seven-lynx/Videodyne/releases) (tags starting `desktop-v`). The Windows build is not code-signed, so SmartScreen may ask you to click "More info, Run anyway".
+Download from the [releases](https://github.com/seven-lynx/Videodyne/releases): one `desktop-v*` tag attaches all four files named above. `desktop-v` is this app's tag family - the plain `v*` tags on the same repository are the server's, and they build no installer. The Windows build is not code-signed, so SmartScreen may ask you to click "More info, Run anyway".
 
 This is a separate application from the pre-rename `WBTV` desktop client: installing it does not upgrade that one, which stays where it is until you remove it. Your remembered server address is carried over on the first start, from the old profile directory.
 

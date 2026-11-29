@@ -28,7 +28,14 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
+      # The installer carries the server beside the window, and packaging/prepare.cjs stages that payload from
+      # the repository root - it refuses to pack when `<root>/node_modules` is not there. This job's default
+      # working directory is `desktop/`, so the root install has to say so; without it every tag fails inside
+      # the hook, after electron-builder has already begun, and the release page gets no artefact at all.
+      - name: Install the server's dependencies
+        working-directory: .
+        run: npm ci
       - run: npm install --no-audit --no-fund
       - run: npm run ${{ matrix.script }}
       - uses: actions/upload-artifact@v4
