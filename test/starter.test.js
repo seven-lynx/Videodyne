@@ -1,7 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { PACKS, row } from '../src/starters/index.js';
 import { downloadUrl } from '../src/archive.js';
+import { openDb } from '../src/db.js';
+import { inferChannels } from '../src/channels.js';
+import { syncStarterLibrary } from '../src/starter.js';
 
 // The catalog is data, so its tests are invariants rather than behaviour: a row that cannot air, a
 // duplicate identifier, or a licence claim nobody recorded is caught here rather than at 3am on a
@@ -83,3 +89,108 @@ test('row() keeps the manifest readable and lets a row override the pack basis',
   assert.deepEqual(r, { ia: 'an-item', file: 'a-file.mp4', runtime: 600, title: 'A Title', year: 1954, episode: 3, basis: 'cc-by' });
   assert.equal(row('an-item', 'a-file.mp4', 600, 'A Title', null).year, null);
 });
+
+// The sync is what makes the catalog into a library, and adding a pack is the one write it does not do:
+// the `libraries` row below is built the way the add route builds it (the pack's name as the channel
+// group, `group_mode='single'`), because `PUT /api/libraries` lets a user change that afterwards and a
+// scan must never write it back.
+function fresh() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-starter-'));
+  const db = openDb(dir);
+  return { db, done: () => { db.close?.(); fs.rmSync(dir, { recursive: true, force: true }); } };
+}
+
+function addPack(db, pack) {
+  return Number(db.prepare("INSERT INTO libraries(name,path,type,channel_group,group_mode) VALUES(?,?,'starter',?,'single')")
+    .run(pack.name, `starter://${pack.id}`, pack.name).lastInsertRowid);
+}
+
+// A pack's `libraries.type` is `starter` and its path is the pack's URL (`src/starters/index.js:4`): the
+// pack's own type (tv / movies / clips / talk_interviews) is what the item kind comes from, which is why a
+// scan must look the pack up rather than trust the row.
+const asLib = (pack, id) => ({ id, name: pack.name, path: `starter://${pack.id}`, type: 'starter' });
+const channels = (db) => db.prepare('SELECT key, kind, COALESCE(name_override, auto_name) AS name, item_count FROM channels WHERE item_count > 0 ORDER BY key').all();
+
+test('a pack becomes one channel, and every row of it is on that channel', () => {
+  const { db, done } = fresh();
+  try {
+    for (const p of PACKS) syncStarterLibrary(db, asLib(p, addPack(db, p)), {});
+    inferChannels(db);
+    const all = channels(db);
+    assert.equal(all.length, PACKS.length, `a first run should be one channel per pack, not genre or studio channels too: ${all.map((c) => c.name).join(', ')}`);
+    for (const p of PACKS) {
+      const named = all.filter((c) => c.name === p.name);
+      assert.equal(named.length, 1, `${p.id}: no single channel named ${p.name}`);
+      assert.equal(named[0].item_count, p.items.length, `${p.id}: the channel is missing rows`);
+    }
+  } finally { done(); }
+});
+
+test('a second sync writes nothing, so a rescan is free', () => {
+  const { db, done } = fresh();
+  try {
+    for (const p of PACKS) {
+      const lib = asLib(p, addPack(db, p));
+      syncStarterLibrary(db, lib, {});
+      const before = db.prepare('SELECT COUNT(*) AS n FROM items WHERE library_id=?').get(lib.id).n;
+      const again = {};
+      syncStarterLibrary(db, lib, again);
+      assert.equal(again.changed, 0, `${p.id}: re-reading the same manifest counted ${again.changed} changes`);
+      assert.equal(again.removed, undefined, `${p.id}: a rescan removed rows`);
+      assert.equal(db.prepare('SELECT COUNT(*) AS n FROM items WHERE library_id=?').get(lib.id).n, before, `${p.id}: a rescan changed the row count`);
+    }
+  } finally { done(); }
+});
+
+test('a row the catalog dropped leaves the library, and the channel with it', () => {
+  const { db, done } = fresh();
+  try {
+    const p = PACKS.find((x) => x.id === 'dragnet');
+    const lib = asLib(p, addPack(db, p));
+    syncStarterLibrary(db, lib, {});
+    const gone = p.items[0];
+    const fewer = PACKS.map((x) => (x.id === p.id ? { ...x, items: x.items.slice(1) } : x));
+
+    const prog = {};
+    syncStarterLibrary(db, lib, prog, fewer);
+    assert.equal(prog.removed, 1, 'the dropped row was not counted');
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM items WHERE path=?').get(downloadUrl(gone.ia, gone.file)).n, 0, 'a row the catalog dropped is still in the database');
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM items WHERE library_id=?').get(lib.id).n, p.items.length - 1);
+    inferChannels(db);
+    assert.equal(channels(db).find((c) => c.name === p.name).item_count, p.items.length - 1, 'the channel kept the dropped row');
+  } finally { done(); }
+});
+
+test('a TV pack is one show in manifest order, with the runtimes the scheduler places by', () => {
+  const { db, done } = fresh();
+  try {
+    const p = PACKS.find((x) => x.id === 'dragnet');
+    const lib = asLib(p, addPack(db, p));
+    syncStarterLibrary(db, lib, {});
+    const rows = db.prepare('SELECT show_id, episode, runtime, probed, path, title FROM items WHERE library_id=? ORDER BY episode').all(lib.id);
+    assert.equal(rows.length, p.items.length);
+    assert.equal(new Set(rows.map((r) => r.show_id)).size, 1, "every episode belongs to the pack's one show");
+    assert.deepEqual(rows.map((r) => r.episode), p.items.map((_, i) => i + 1), 'the manifest order is the running order');
+    assert.equal(rows.every((r) => r.probed === 1), true, 'a manifest row needs no ffprobe, because its duration is already known');
+    assert.deepEqual(rows.map((r) => r.runtime), p.items.map((it) => it.runtime), 'a row with no runtime is dropped by the channel planner');
+    assert.equal(rows.every((r, i) => r.title === p.items[i].title), true);
+    assert.equal(rows.every((r) => r.path.startsWith('https://archive.org/download/')), true, 'the path is the archive.org URL itself');
+    const show = db.prepare('SELECT title, plot, genres FROM shows WHERE library_id=?').get(lib.id);
+    assert.equal(show.title, p.show.title);
+    assert.equal(show.plot, p.show.plot);
+    assert.equal(show.genres, JSON.stringify(p.show.genres));
+  } finally { done(); }
+});
+
+test('a library whose pack the catalog does not have is left alone, not emptied', () => {
+  const { db, done } = fresh();
+  try {
+    const lib = { id: Number(db.prepare("INSERT INTO libraries(name,path,type,channel_group,group_mode) VALUES('Gone','starter://no-such-pack','movies','Gone','single')").run().lastInsertRowid),
+      name: 'Gone', path: 'starter://no-such-pack', type: 'movies' };
+    db.prepare("INSERT INTO items(library_id,kind,path,title,runtime,probed) VALUES(?,'movie','https://archive.org/download/x/y.mp4','Y',600,1)").run(lib.id);
+
+    assert.throws(() => syncStarterLibrary(db, lib, {}), /no pack in the catalog has/, 'a path no pack answers to must not read as an empty manifest');
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM items WHERE library_id=?').get(lib.id).n, 1, 'the guard deleted a row it could not verify');
+  } finally { done(); }
+});
+

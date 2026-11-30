@@ -26,7 +26,10 @@ the only version of this that can be defended.
 A `tv` pack is one show, played in manifest order; a `movies` or `clips` pack is a pool, shuffled.
 Both become exactly one channel, because a pack is a library whose channel is its own group - the
 existing inference in `src/channels.js` does that work, and `docs/CHANNELS.md` explains why these
-channels sit outside the roster.
+channels sit outside the roster. Concretely, adding a pack writes a `libraries` row whose
+`channel_group` is the pack's name and whose `group_mode` is `single`; the scan then only folds the
+manifest into items (`src/starter.js`), so nothing in the catalog has to know what a channel is. Each
+item's `runtime` is the manifest's own, so a first boot schedules without asking archive.org anything.
 
 A `talk_interviews` pack is the same idea with spoken-word rows: one shuffled station named after the
 pack, playing one episode at a time. Its rows are MP3s rather than MP4s, which is where an audio pack
@@ -86,5 +89,6 @@ silently start airing a different cut.
 | the packs, one module each | `src/starters/<pack>.js`, assembled in `src/starters/index.js` |
 | the row helper | `src/starters/row.js` |
 | the validator and the discovery aid | `tools/starter.mjs` |
+| turning a pack into items, once and again | `src/starter.js` (`syncStarterLibrary`, called from `src/scanner.js`) |
 | the invariants | `test/starter.test.js` |
 | reading an archive.org item into a URL and a duration | `src/archive.js` |
