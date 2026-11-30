@@ -53,6 +53,15 @@ test('a per-book channel plays its chapters in order and then loops from chapter
   for (let i = 0; i < seq.length; i++) assert.equal(seq[i], (i % 9) + 1, `position ${i}: ${seq.join(',')}`);
 });
 
+test('interviews are one station named after the library, whatever the albums say', () => {
+  const { db, lib, item } = fresh();
+  const i = lib('Old-Time Radio', 'talk_interviews');
+  for (let n = 1; n <= 3; n++) { item(i, 'X Minus One', n); item(i, 'Suspense', n); }
+  assert.equal(talkPerTitle(db, i, 'talk_interviews'), false, 'an interviews library is one station, never one per show');
+  inferChannels(db);
+  assert.deepEqual(radioChannels(db).map((c) => [c.name, c.item_count]), [['Old-Time Radio', 6]]);
+});
+
 test('a podcast show split into seasons by its tags is still one channel, named after its folder', () => {
   const db = openDb(fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-talk-')));
   const p = Number(db.prepare('INSERT INTO libraries(name,path,type) VALUES(?,?,?)').run('Podcasts', '/mnt/Podcasts', 'talk_podcasts').lastInsertRowid);
