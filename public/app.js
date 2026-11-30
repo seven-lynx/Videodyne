@@ -72,6 +72,18 @@ function renderToolbar() {
   $('#gname').textContent = (filters().find((f) => f[0] === S.filter) || FILTERS[0])[1].toUpperCase();
 }
 
+// A channel can exist before its schedule does: a fresh scan, a rebuild, a first run. `/api/epg` asks the
+// server to plan a channel it finds bare (src/guide.js), and the plan takes a moment, so ask again in
+// seconds instead of waiting for the five-minute refresh below.
+let guideRetry = null, guideTries = 0;
+const guideEmpty = () => S.allChannels.length > 0 && !S.allChannels.some((c) => progsFor(c).length);
+function retryEmptyGuide() {
+  clearTimeout(guideRetry);
+  if (!guideEmpty()) { guideTries = 0; return; }
+  if (guideTries >= 3) return; // the periodic refresh takes over from here
+  guideRetry = setTimeout(() => { guideTries++; loadGuide(true).catch(() => {}); }, [5000, 15000, 60000][guideTries]);
+}
+
 async function loadGuide(keepSel = true) {
   S.allChannels = await api('/api/channels');
   applyFilter();
@@ -82,6 +94,7 @@ async function loadGuide(keepSel = true) {
   renderGuide();
   if (!keepSel || !S.selProg) selectNow(S.selCh, true);
   else paintSel();
+  retryEmptyGuide();
 }
 
 function progsFor(ch) { return S.epg?.programmes[ch.id] || []; }
@@ -201,10 +214,47 @@ function leave() {
   if (S.playing != null) fetch(`/live/${S.playing}/stop?v=${viewer}`, { method: 'POST', keepalive: true }).catch(() => {});
   S.hls?.destroy(); S.hls = null;
 }
+/**
+ * Stop watching: leave the stream and go back to the "no signal" guide. This is the S key, the player's
+ * Stop button, and what the desktop window does when it is closed (desktop/session.js). `Back` and G keep
+ * the picture playing in the small player, which is how you browse the guide while watching.
+ */
+function stopPlaying() {
+  if (S.playing == null) return;
+  const wasPlaying = S.playing;
+  leave(); // still knows the channel id, so it asks the server to drop this viewer
+  S.playing = null;
+  // a detached <video> keeps painting its last frame, and keeps the audio going: drop the source too
+  video.pause();
+  video.removeAttribute('src');
+  video.load();
+  document.querySelectorAll('.chan').forEach((e) => e.classList.remove('playing'));
+  exitFullscreen();
+  hideOsd();
+  $('#nosignal').classList.remove('hidden');
+  const ci = S.channels.findIndex((c) => c.id === wasPlaying);
+  if (ci >= 0) selectNow(ci, false);
+}
 addEventListener('pagehide', leave);
+// the shell is closing this window down to the tray: stop playing here first (preload.js -> main.js)
+window.videodyneDesktop?.onLeave?.(() => stopPlaying());
+
+// ---- subtitles: burned into the picture at encode time, so the key is a shortcut for the setting
+// ("Language and subtitles" in Setup). It is one setting for the whole server, and it applies from the
+// next programme, because the running one was already encoded.
+let subsPrev = stored('subs', 'foreign');
+async function toggleSubtitles() {
+  let s;
+  try { s = await api('/api/settings'); } catch { return; }
+  const next = s.subtitleMode === 'off' ? subsPrev : 'off';
+  if (s.subtitleMode !== 'off') { subsPrev = s.subtitleMode; remember('subs', subsPrev); }
+  try { await put({ subtitleMode: next }); } catch (e) { say(`Subtitles: ${e.message}`); return; }
+  say(next === 'off' ? 'Subtitles off (the whole server), from the next programme'
+    : `Subtitles ${next === 'always' ? 'always' : 'only when the audio is not your language'} (the whole server), from the next programme`);
+}
 
 // ---- on-screen banner: channel, what's on with a progress bar + minutes left, what's next, and pause/rewind state
-let osdTimer, osdTick, osdDigits = '';
+let osdTimer, osdTick, osdDigits = '', osdSay = '';
 const playingChannel = () => S.allChannels.find((c) => c.id === S.playing);
 /** How far behind the live edge we are (seconds), e.g. after pausing or rewinding. */
 function behindSec() {
@@ -217,7 +267,8 @@ function renderOsd() {
   const osd = $('#osd');
   if (osdDigits) { osd.replaceChildren(h('span', { class: 'n' }, osdDigits + '_')); return; }
   const ch = playingChannel();
-  if (!ch) return;
+  if (!ch) { if (osdSay) osd.replaceChildren(h('div', { class: 'l now' }, osdSay)); return; }
+  const note = osdSay ? [h('div', { class: 'l now' }, osdSay)] : [];
   const behindRaw = behindSec(), behind = behindRaw > 20 ? behindRaw : 0; // a few seconds of live latency is normal
   const t = Date.now() / 1000 - behind;                                    // the broadcast time we are actually watching
   const cur = currentOf(ch, t), nxt = nextOf(ch, t);
@@ -229,6 +280,7 @@ function renderOsd() {
   const pct = cur ? Math.min(100, Math.max(0, ((t - from) / Math.max(1, to - from)) * 100)) : 0;
   const left = cur ? Math.max(1, Math.ceil((to - t) / 60)) : 0;
   osd.replaceChildren(
+    ...note,
     h('div', {}, h('span', { class: 'n' }, ch.number ?? ''), h('span', { class: 'nm' }, ch.name), state ? h('span', { class: 'st' }, state) : null),
     cur ? h('div', { class: 'l now' }, trk ? trk[2] : `${cur.title}${cur.subtitle ? ' – ' + cur.subtitle : ''}`) : h('div', { class: 'l now' }, 'Adverts and announcements'),
     cur ? h('div', { class: 'prog' }, h('div', { class: 'bar' }, h('i', { style: `width:${pct}%` })), h('span', {}, trk ? `${fmtClock(Math.max(0, to - t))} left · until ${fmtTime(to)}` : `${left} min left · until ${fmtTime(cur.end)}`)) : null,
@@ -242,7 +294,17 @@ function showOsd(ms = 4500) {
   osdTick = setInterval(renderOsd, 1000);
   if (!video.paused || osdDigits) osdTimer = setTimeout(hideOsd, ms); // stays up while paused
 }
-function hideOsd() { clearInterval(osdTick); $('#osd').classList.remove('show'); }
+function hideOsd() { clearInterval(osdTick); osdSay = ''; $('#osd').classList.remove('show'); }
+/** A one-line message in the banner for a key's effect (subtitles on/off), gone when the banner goes. */
+let sayTimer;
+function say(text, ms = 4500) {
+  osdSay = text;
+  showOsd(ms);
+  clearTimeout(sayTimer);
+  // with nothing playing the banner would stay up (showOsd keeps it while the video is paused), so the
+  // message carries its own timer
+  if (S.playing == null) sayTimer = setTimeout(hideOsd, ms);
+}
 video.addEventListener('pause', () => { if (S.playing != null && video.readyState > 0) showOsd(); });
 video.addEventListener('play', () => { if (S.playing != null) showOsd(3000); });
 
@@ -269,6 +331,7 @@ const exitFullscreen = () => { if (document.fullscreenElement) document.exitFull
 const toggleFullscreen = () => (document.fullscreenElement ? exitFullscreen() : goFullscreen());
 $('#video').addEventListener('dblclick', toggleFullscreen);
 $('#backBtn').addEventListener('click', exitFullscreen);
+$('#stopBtn').addEventListener('click', stopPlaying);
 document.addEventListener('fullscreenchange', () => {
   // back on the guide: highlight what is currently playing
   if (!document.fullscreenElement && S.playing != null) {
@@ -321,6 +384,8 @@ addEventListener('keydown', (e) => {
     case ']': cycleFilter(1); break;
     case 'f': case 'F': toggleFullscreen(); break;
     case 'g': case 'G': exitFullscreen(); break;
+    case 's': case 'S': stopPlaying(); break;
+    case 'c': case 'C': toggleSubtitles(); break;
     case 'm': case 'M': video.muted = !video.muted; break;
     case 'i': case 'I': if (S.playing != null) showOsd(); break;
     default:
@@ -777,8 +842,9 @@ async function tabSettings(body) {
     h('h3', {}, 'Video encoding'),
     h('div', { class: 'row2' }, h('label', { style: 'width:280px' }, 'Stream size'),
       h('select', { onchange: async (e) => { await put({ streamHeight: Number(e.target.value) }); renderSetup(); } },
-        [[720, '720p (best picture)'], [576, '576p (about 30% less CPU per channel)'], [480, '480p (lightest)']].map(([v, l]) => h('option', { value: v, selected: v === Number(s.streamHeight) }, l))),
-      h('span', { class: 'note' }, 'Lower this if channels are slow to start or the server is busy with other apps. Applies to channels as they start.')),
+        [[1080, '1080p (sharpest, about twice the CPU of 720p)'], [720, '720p (best picture)'], [576, '576p (about 30% less CPU per channel)'], [480, '480p (lightest)']].map(([v, l]) =>
+          h('option', { value: v, selected: v === Number(s.streamHeight) }, l))),
+      h('span', { class: 'note' }, 'Lower this if channels are slow to start or the server is busy with other apps (each step down is roughly a third less CPU per channel). 1080p needs a fast machine: plan on 6000 kbit/s per channel. Applies to channels as they start.')),
     h('div', { class: 'row2' }, h('label', { style: 'width:280px' }, 'Hardware encoding'),
       h('select', { onchange: async (e) => { await put({ hwEncoder: e.target.value }); renderSetup(); } },
         [['auto', 'Automatic'], ['none', 'Off (CPU only)'], ['vaapi', 'Intel / AMD GPU (VAAPI)'], ['qsv', 'Intel GPU (Quick Sync)'], ['nvenc', 'NVIDIA (NVENC)'], ['amf', 'AMD GPU (AMF)']].map(([v, l]) => h('option', { value: v, selected: v === s.hwEncoder }, l)))),

@@ -237,7 +237,7 @@ Big playlists (more than 80 streams) start with the first 80 *working* channels 
   <img src="Images/Screenshots/web-guide-filters.jpg" alt="Filter chips: Movies" width="80%">
 </p>
 
-**Web keys:** arrows to browse, Enter to watch, 0-9 for a channel number, Space to pause, Left/Right to rewind or skip in fullscreen, L to go back to live, F for fullscreen, G or Esc for the guide, `[` and `]` for the filter chips.
+**Web keys:** arrows to browse, Enter to watch, 0-9 for a channel number, Space to pause, **S** to stop watching, Left/Right to rewind or skip in fullscreen, L to go back to live, **C** to turn subtitles on or off, F for fullscreen, G or Esc for the guide, `[` and `]` for the filter chips.
 
 ### Find and download music videos (optional)
 
@@ -391,7 +391,7 @@ Scaling and on-screen captions still run on the CPU; only the H.264 encode moves
 | Environment variable | Default | |
 |---|---|---|
 | `TZ` | `UTC` | Your timezone, so the guide and day-parting match your clock |
-| `VIDEODYNE_WIDTH` / `VIDEODYNE_HEIGHT` | `1280` / `720` | Stream resolution (also in Settings > Stream size) |
+| `VIDEODYNE_WIDTH` / `VIDEODYNE_HEIGHT` | `1280` / `720` | Stream resolution, 480 / 576 / 720 / 1080 (also in Settings > Stream size) |
 | `VIDEODYNE_BROWSE_ROOTS` | `/mnt,/media,/data` | Folders the in-app folder browser may show |
 | `VIDEODYNE_DEBUG` | off | Log every channel start-up with timings |
 
