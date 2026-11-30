@@ -509,7 +509,7 @@ async function tabMusicVideos(body) {
 
 const LIB_TYPES = {
   tv: 'TV Shows', movies: 'Movies', music: 'Music videos', radio: 'Radio (music files)', talk_interviews: 'Radio: interviews', talk_podcasts: 'Radio: podcasts', talk_audiobooks: 'Radio: audiobooks', iptv: 'Live TV / IPTV',
-  ads_tv: 'Ads – TV channels only', ads_movies: 'Ads / trailers – Movie channels only', ads: 'Ads – any channel', ads_idents: 'Station idents / bumpers', clips: 'Clips / interviews (shuffled video)',
+  ads_tv: 'Ads – TV channels only', ads_movies: 'Ads / trailers – Movie channels only', ads: 'Ads – any channel', ads_idents: 'Station idents / bumpers', clips: 'Clips / interviews (shuffled video)', starter: 'Starter pack (archive.org)',
 };
 const isAdsLib = (l) => l.type.startsWith('ads');
 const isMediaLib = (l) => !isAdsLib(l) && l.type !== 'iptv';
@@ -544,7 +544,7 @@ function libTable(libs, reload, poll) {
   if (!libs.length) return h('p', { class: 'note' }, 'None yet.');
   return h('table', {},
     h('tr', {}, ['Name', 'Path', 'Type', 'Items', ''].map((t) => h('th', {}, t))),
-    libs.map((l) => h('tr', {}, h('td', {}, l.name, groupControls(l, reload), l.perTitle !== undefined ? h('div', { class: 'note' }, h('label', { title: 'Each show or book gets its own channel, always playing in order and looping. Off: one station for the whole library.' }, h('input', { type: 'checkbox', checked: !!l.perTitle, onchange: async (e) => { await api(`/api/libraries/${l.id}`, { method: 'PATCH', body: { perTitle: e.target.checked } }).catch((er) => alert(er.message)); reload(); } }), ' one channel per show / book')) : null), h('td', { style: 'word-break:break-all' }, l.path.startsWith('ms://') ? 'Media server library' : l.path), h('td', {}, LIB_TYPES[l.type] || l.type),
+    libs.map((l) => h('tr', {}, h('td', {}, l.name, groupControls(l, reload), l.perTitle !== undefined ? h('div', { class: 'note' }, h('label', { title: 'Each show or book gets its own channel, always playing in order and looping. Off: one station for the whole library.' }, h('input', { type: 'checkbox', checked: !!l.perTitle, onchange: async (e) => { await api(`/api/libraries/${l.id}`, { method: 'PATCH', body: { perTitle: e.target.checked } }).catch((er) => alert(er.message)); reload(); } }), ' one channel per show / book')) : null), h('td', { style: 'word-break:break-all' }, l.path.startsWith('ms://') ? 'Media server library' : l.path.startsWith('starter://') ? 'archive.org starter pack' : l.path), h('td', {}, LIB_TYPES[l.type] || l.type),
       h('td', {}, String(isAdsLib(l) ? l.ads : l.type === 'iptv' ? '' : l.items)),
       h('td', {}, h('button', { class: 'sm', onclick: async () => { await api('/api/scan', { method: 'POST', body: { libraryId: l.id } }); poll(); } }, 'Scan'), ' ',
         h('button', { class: 'sm danger', onclick: async () => { if (confirm(`Remove "${l.name}" from Videodyne? (files are not touched)`)) { await api(`/api/libraries/${l.id}`, { method: 'DELETE' }); reload(); } } }, 'Remove')))));
@@ -582,10 +582,30 @@ function addMediaServerForm(onAdded) {
   return h('div', {}, h('div', { class: 'row2' }, kind, url, key, user, pass, connect), out);
 }
 
+/** The starter catalog (`src/starters/index.js`): one row per pack, added or not. A first boot seeds them all (`src/starter.js`); a pack removed from the table above can be added back here. */
+function starterPacks(box, reload, poll) {
+  const medium = { tv: 'TV series', movies: 'films', clips: 'clips', talk_interviews: 'old-time radio' };
+  api('/api/starters').then(({ packs }) => box.replaceChildren(
+    h('h3', {}, 'Starter channels'),
+    h('p', { class: 'note' }, 'Public-domain and openly licensed programmes, one channel per pack, streamed from archive.org: no library of yours, no disk space. A first boot adds them all, and a pack you remove stays removed until you add it again.'),
+    h('table', {}, h('tr', {}, ['Channel', 'Programmes', ''].map((t) => h('th', {}, t))),
+      packs.map((p) => h('tr', {},
+        h('td', {}, p.name, h('div', { class: 'note' }, `${medium[p.type] || p.type} · about ${Math.max(1, Math.round(p.minutes / 60))} h`)),
+        h('td', {}, String(p.items)),
+        h('td', {}, p.added ? h('span', { class: 'note' }, 'Added')
+          : h('button', { class: 'sm', onclick: async (e) => {
+            e.target.disabled = true; e.target.textContent = 'Adding...';
+            try { await api('/api/starters', { method: 'POST', body: { id: p.id } }); reload(); poll(); }
+            catch (err) { e.target.textContent = err.message; e.target.disabled = false; }
+          } }, 'Add')))))))
+    .catch(() => box.replaceChildren());
+}
+
 async function tabLibraries(body) {
   const status = h('div', {});
   const list = h('div', {});
-  body.append(status, list, h('h3', {}, 'Add a library'), addLibraryForm(() => { reload(); poll(); }, ['tv', 'movies', 'music', 'clips', 'radio', 'talk_interviews', 'talk_podcasts', 'talk_audiobooks']),
+  const starters = h('div', {});
+  body.append(status, list, starters, h('h3', {}, 'Add a library'), addLibraryForm(() => { reload(); poll(); }, ['tv', 'movies', 'music', 'clips', 'radio', 'talk_interviews', 'talk_podcasts', 'talk_audiobooks']),
     h('h3', {}, 'Or read libraries from a media server'),
     h('p', { class: 'note' }, 'Jellyfin / Emby for TV, films and music videos, Navidrome for music. Videodyne reads titles, genres and pictures through the server API and plays the originals from it, so channels are built just like from folders. The key (or, for Navidrome, a login token; the password is not kept) stays on the Videodyne server. See the README for when folders are the better choice.'),
     addMediaServerForm(() => { reload(); poll(); }),
@@ -595,6 +615,7 @@ async function tabLibraries(body) {
     const libs = (await api('/api/libraries')).filter(isMediaLib);
     list.replaceChildren(libTable(libs, reload, poll),
       h('div', { class: 'row2' }, h('button', { onclick: async () => { await api('/api/scan', { method: 'POST', body: {} }); poll(); } }, 'Scan all libraries')));
+    starterPacks(starters, reload, poll);
   }
   reload(); poll();
 }
