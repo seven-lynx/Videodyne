@@ -41,7 +41,7 @@ else reading them is a consumer.
 | `libraries` | each scan root: `type` (13 values), `path`, `channel_group`, `group_mode` | `server.js` | deleting one cascades to `shows`, `items`, `live_streams`, `ads` |
 | `sources` | Jellyfin/Emby/Plex/Navidrome servers: `kind`, `url`, `token`, `salt` | `server.js:118-130` | **none** — the link to `libraries` is the `ms://<id>/` path prefix, so a source delete does it by hand (`server.js:134`) |
 | `mv_jobs` | the IMVDb download queue: `status` ∈ `queued`, `running`, `done`, `failed`, `cancelled` | `imvdb.js` | — |
-| `shows` | a series as its NFO describes it: studio, genre, poster | `scanner.js` | `items.show_id` cascades from it |
+| `shows` | a series as its NFO describes it: studio, genre, poster | `scanner.js`, `tracks.js` (`audio_pref`) | `items.show_id` cascades from it |
 | `items` | one playable file: `kind` ∈ `episode`, `movie`, `track`, `musicvideo`, `clip`, `talk`, `live` | `scanner.js` | cascades from `libraries` and `shows`; deleting one cascades to `channel_items`, `programmes`, `blocks` |
 | `live_streams` | one IPTV/HLS/YouTube source: `src_kind` ∈ `hls`, `youtube`, playlist entry, with `alive` and `checked` | `iptv.js` | cascades from `libraries` |
 | `channels` | one station: `key` (unique), `kind`, `auto_name`, `name_override`, `number`, `enabled`, `item_count`, `grp`, `network`, `number_locked` | `channels.js` | cascades to `channel_items`, `programmes`, `blocks` |

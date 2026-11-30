@@ -228,6 +228,7 @@ export class Broadcaster {
           file, stored: block.file, offset: block.in_point + (cursor - block.start), promo: block.kind === 'promo' ? block : null, elapsed: cursor - block.start, content: block.kind === 'content' && ['episode', 'movie'].includes(block.item_kind),
           meta: ['musicvideo', 'track', 'talk'].includes(block.item_kind)
             ? { kind: block.item_kind, title: block.m_title, artist: block.m_artist, album: block.m_album, year: block.m_year, poster: block.m_poster, runtime: block.m_runtime, label: firstOf(block.m_genres) } : null,
+          audioPref: block.show_audio || null, // the show's own language, carried by getBlockAt's join (src/tracks.js writes it)
         };
       } else {
         // a hole in the schedule, or an ad that has since been removed: fill with a real ad, not the test card
@@ -256,7 +257,7 @@ export class Broadcaster {
             ? await this.runPromo(plan, dur, info.hasAudio, burst)
             : ['track', 'talk'].includes(plan.meta?.kind)
               ? await this.runAudio(plan, dur, burst)
-              : await this.runContent(plan.file, plan.offset, dur, info.hasAudio, burst, plan.meta, plan.content ? selectStreams(plan.file, info, getSettings(this.db)) : null);
+              : await this.runContent(plan.file, plan.offset, dur, info.hasAudio, burst, plan.meta, plan.content ? selectStreams(plan.file, info, { ...getSettings(this.db), audioPref: plan.audioPref }) : null);
           ok = produced > 0.5;
         }
       }
@@ -287,19 +288,20 @@ export class Broadcaster {
   warmStreams(cursor) {
     try {
       if (getSettings(this.db).subtitleMode === 'off') return;
-      const rows = this.db.prepare(`SELECT i.path FROM blocks b JOIN items i ON i.id=b.item_id
+      const rows = this.db.prepare(`SELECT i.path, s.audio_pref AS show_audio FROM blocks b JOIN items i ON i.id=b.item_id
+        LEFT JOIN shows s ON s.id=i.show_id
         WHERE b.channel_id=? AND b.kind='content' AND i.kind IN ('episode','movie') AND b.end>? AND b.start<? ORDER BY b.start LIMIT 3`).all(this.id, cursor, cursor + 600);
       this.warmedFiles ||= new Set();
-      const warm = (file) => {
+      const warm = (file, pref) => {
         if (!file || this.stopped || this.warmedFiles.has(file)) return;
         this.warmedFiles.add(file);
-        probeFile(file).then((info) => { if (info && !this.stopped) selectStreams(file, info, getSettings(this.db)); }).catch(() => {});
+        probeFile(file).then((info) => { if (info && !this.stopped) selectStreams(file, info, { ...getSettings(this.db), audioPref: pref }); }).catch(() => {});
       };
-      for (const { path: stored } of rows) {
+      for (const { path: stored, show_audio } of rows) {
         // a `yt:` item has no file until YouTube's link is resolved, so it warms the URL the loop will
         // await (src/youtube.js) rather than resolving it twice
-        if (isYtPath(stored)) playableFor(this.db, stored).then(warm).catch(() => {});
-        else warm(resolveMedia(this.db, stored));
+        if (isYtPath(stored)) playableFor(this.db, stored).then((f) => warm(f, show_audio)).catch(() => {});
+        else warm(resolveMedia(this.db, stored), show_audio);
       }
     } catch { /* best effort */ }
   }
