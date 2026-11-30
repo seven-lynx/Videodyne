@@ -24,8 +24,9 @@ request is queued and runs afterwards:
 
 ## 2. Which scanner handles which library type
 
-All thirteen types are accepted by `POST /api/libraries` (`server.js:157`); the dispatch is
-`scanLibrary` (`scanner.js:63-67`).
+All fourteen types are accepted by `POST /api/libraries` (`server.js:159`); the dispatch is `scanLibrary`
+(`scanner.js:63-67`). `starter` is the one type no folder creates: `POST /api/starters` (or the first
+boot, `src/starter.js`) writes the row, and its `path` is `starter://<id>`.
 
 | Library type | Scanner | Produces |
 |---|---|---|
@@ -37,6 +38,7 @@ All thirteen types are accepted by `POST /api/libraries` (`server.js:157`); the 
 | `talk_interviews`, `talk_podcasts`, `talk_audiobooks` | the audio walk with `TALK` (`scanner.js:203-207`) | `talk` items |
 | `ads`, `ads_tv`, `ads_movies`, `ads_idents` | `scanAdsLibrary` | `ads` rows, `kind` from the library type |
 | `iptv` | `syncIptvLibrary` (`iptv.js`) | `live_streams` rows |
+| `starter` | `syncStarterLibrary` (`src/starter.js`) | `episode` / `movie` / `clip` / `talk` items from the pack's manifest: no filesystem walk, no `ffprobe`, no network |
 | any `ms://…` path | `scanMediaServer` (`mediaserver.js`) | `episode`/`movie`/`track` from a server |
 
 ## 3. The video walk

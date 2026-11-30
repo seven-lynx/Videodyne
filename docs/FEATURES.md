@@ -12,6 +12,7 @@ The complete feature list, by area. For what's new in each version see the [rele
   - **Radio** stations by genre and decade (*Jazz FM*, *1990s Radio*), numbered from 800.
   - **Spoken-word stations**: interviews, podcasts and audiobooks, one station per library.
   - **Live** channels (IPTV playlists, HLS links, YouTube live), numbered from 600.
+- **Starter channels on a first boot**: eight public-domain packs (*Dragnet*, *The Beverly Hillbillies*, *Ozzie and Harriet*, *Prelinger Reel*, *Old-Time Radio*...) arrive as ready-made channels before any folder is added. Add one back, or remove one, on the Libraries tab.
 - Duplicate station names are disambiguated automatically.
 - **Edit anything**: rename, renumber, switch channels on and off, upload a logo. Your edits survive rescans.
 - Minimum channel size, genre channels for every show, movie studio/decade channels and the films needed for a studio channel are all adjustable.

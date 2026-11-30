@@ -7,7 +7,7 @@ import { PACKS, row } from '../src/starters/index.js';
 import { downloadUrl } from '../src/archive.js';
 import { openDb } from '../src/db.js';
 import { inferChannels } from '../src/channels.js';
-import { syncStarterLibrary } from '../src/starter.js';
+import { syncStarterLibrary, ensureStarterPacks, addStarterPack, removeStarterPack, starterCatalog, SEEDED } from '../src/starter.js';
 
 // The catalog is data, so its tests are invariants rather than behaviour: a row that cannot air, a
 // duplicate identifier, or a licence claim nobody recorded is caught here rather than at 3am on a
@@ -191,6 +191,80 @@ test('a library whose pack the catalog does not have is left alone, not emptied'
 
     assert.throws(() => syncStarterLibrary(db, lib, {}), /no pack in the catalog has/, 'a path no pack answers to must not read as an empty manifest');
     assert.equal(db.prepare('SELECT COUNT(*) AS n FROM items WHERE library_id=?').get(lib.id).n, 1, 'the guard deleted a row it could not verify');
+  } finally { done(); }
+});
+
+// The seed is the first boot: an empty config dir must have something to air before a folder is added, and
+// it must never touch a library the owner built. `ensureStarterPacks` is synchronous and offline, and the
+// marker it writes on both paths is what keeps the second half true on the second boot.
+const seedMarker = (db) => db.prepare('SELECT value FROM settings WHERE key=?').get(SEEDED);
+
+test('a first boot seeds every pack as its own channel, and leaves the marker', () => {
+  const { db, done } = fresh();
+  try {
+    const r = ensureStarterPacks(db);
+    assert.equal(r.seeded, PACKS.length, 'the seed did not add every pack');
+    assert.equal(r.programmes, all.length, 'the seed counts the programmes it wrote');
+    const libs = db.prepare("SELECT name,channel_group,group_mode,path FROM libraries WHERE type='starter' ORDER BY id").all();
+    assert.deepEqual(libs.map((l) => l.path), PACKS.map((p) => `starter://${p.id}`), 'a pack is one library whose path is its id');
+    assert.equal(libs.every((l) => l.group_mode === 'single' && l.channel_group === l.name), true, 'without the group + single pair a pack becomes genre channels instead of one channel');
+    assert.ok(seedMarker(db), 'no marker was written, so the next boot seeds again');
+
+    inferChannels(db);
+    const chans = channels(db);
+    assert.equal(chans.length, PACKS.length, `a first boot should be one channel per pack: ${chans.map((c) => c.name).join(', ')}`);
+    for (const p of PACKS) assert.equal(chans.find((c) => c.name === p.name)?.item_count, p.items.length, `${p.id}: its channel is missing rows`);
+
+    const cat = starterCatalog(db);
+    assert.equal(cat.length, PACKS.length);
+    assert.equal(cat.every((p) => p.added && p.items === PACKS.find((x) => x.id === p.id).items.length), true, 'the catalog does not report the seeded packs as added');
+    assert.throws(() => addStarterPack(db, 'dragnet'), (e) => e.statusCode === 409, 'adding a pack twice must be refused, not duplicated');
+    assert.throws(() => addStarterPack(db, 'no-such-pack'), (e) => e.statusCode === 404);
+  } finally { done(); }
+});
+
+test('a second boot seeds nothing and writes nothing', () => {
+  const { db, done } = fresh();
+  try {
+    ensureStarterPacks(db);
+    const items = db.prepare('SELECT COUNT(*) AS n FROM items').get().n;
+    const libs = db.prepare('SELECT COUNT(*) AS n FROM libraries').get().n;
+    const again = ensureStarterPacks(db);
+    assert.equal(again.seeded, 0);
+    assert.match(again.reason, /already seeded/);
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM items').get().n, items, 'a second boot wrote items');
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM libraries').get().n, libs, 'a second boot wrote libraries');
+  } finally { done(); }
+});
+
+test('an install that already has a library gains no packs, now or later', () => {
+  const { db, done } = fresh();
+  try {
+    db.prepare("INSERT INTO libraries(name,path,type) VALUES('Mine','C:/media/films','movies')").run();
+    const r = ensureStarterPacks(db);
+    assert.equal(r.seeded, 0);
+    assert.match(r.reason, /already has a library/);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM libraries WHERE type='starter'").get().n, 0, 'an upgrade gained starter channels nobody asked for');
+    assert.ok(seedMarker(db), 'the marker was not written, so removing that library would seed packs on the next boot');
+    db.prepare('DELETE FROM libraries').run();
+    assert.equal(ensureStarterPacks(db).seeded, 0, 'the packs arrived after the owner removed their only library');
+  } finally { done(); }
+});
+
+test('a pack the owner removed does not come back on the next boot', () => {
+  const { db, done } = fresh();
+  try {
+    ensureStarterPacks(db);
+    inferChannels(db);
+    for (const p of PACKS) removeStarterPack(db, p.id);
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM libraries').get().n, 0, 'a removed pack left its library row');
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM items').get().n, 0, 'a removed pack left its items behind');
+    assert.throws(() => removeStarterPack(db, 'dragnet'), (e) => e.statusCode === 404);
+    assert.equal(starterCatalog(db).every((p) => !p.added), true, 'the catalog still reports a removed pack as added');
+
+    const again = ensureStarterPacks(db);
+    assert.equal(again.seeded, 0, 'a deleted pack came back on the next boot');
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM libraries').get().n, 0, 'the seed wrote a library after the packs were removed');
   } finally { done(); }
 });
 
