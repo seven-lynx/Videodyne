@@ -7,6 +7,9 @@ const EXTS = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' };
 export const MIME = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' };
 const dir = () => path.join(cfg.configDir, 'logos');
 
+/** Where the per-channel logo files live; `src/logodl.js` keeps its index cache beside them. */
+export function logoDir() { return dir(); }
+
 export function logoFile(id) {
   for (const ext of Object.values(EXTS)) {
     const f = path.join(dir(), `${Number(id)}.${ext}`);
@@ -22,7 +25,15 @@ export function saveLogo(id, buf, contentType) {
   const ext = EXTS[String(contentType || '').split(';')[0].trim()];
   if (!ext || !buf?.length) return false;
   fs.mkdirSync(dir(), { recursive: true });
+  const target = path.join(dir(), `${Number(id)}.${ext}`);
+  const part = `${target}.part`;
   removeLogo(id);
-  fs.writeFileSync(path.join(dir(), `${Number(id)}.${ext}`), buf);
+  try {
+    fs.writeFileSync(part, buf);
+    fs.renameSync(part, target);
+  } catch (e) {
+    fs.rmSync(part, { force: true });
+    throw e;
+  }
   return true;
 }

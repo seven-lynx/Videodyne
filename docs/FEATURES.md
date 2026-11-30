@@ -17,6 +17,7 @@ The complete feature list, by area. For what's new in each version see the [rele
 - Duplicate station names are disambiguated automatically.
 - **Edit anything**: rename, renumber, switch channels on and off, upload a logo. Your edits survive rescans.
 - **Switch a whole source off** (Setup > Libraries, the *On* box on any row): its channels stop airing while the library, its items and every channel name and number stay, so switching it back on restores the guide instead of rebuilding it. A pack, a folder or a whole live playlist you only want out of the way does not have to be removed - and a rescan cannot switch it back on.
+- **Station logos in one click**: Setup > Channels can fetch US, Canada and UK logos from [tv-logos](https://github.com/tv-logo/tv-logos) for your studio and group TV, movie and clips channels. The download runs in the background (close Setup and keep watching), an existing logo is never replaced, and IPTV, YouTube, starter, live, music, radio and roster channels are left alone.
 - Minimum channel size, genre channels for every show, movie studio/decade channels and the films needed for a studio channel are all adjustable.
 - Channel search box, and *Enable shown* for bulk switching. Empty channels (their library was removed) are marked *empty* and can be removed with one click.
 

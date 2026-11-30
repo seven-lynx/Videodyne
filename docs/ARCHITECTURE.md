@@ -40,6 +40,7 @@ config.js  ←  db.js  ←  …every stateful module
 | `daypart.js` | — | scheduler |
 | `hw.js` | config | broadcaster, server |
 | `logos.js` | config | broadcaster, iptvout, server |
+| `logodl.js` | `node:fs`, `node:path`, logos | server |
 | `streams.js` | config, media, lyrics | broadcaster |
 | `lyrics.js` | config, media | broadcaster, streams |
 | `tts.js` | config, media, promo, speech | broadcaster, scheduler, server |
@@ -59,7 +60,7 @@ config.js  ←  db.js  ←  …every stateful module
 | `auth.js` | `node:crypto` | server |
 | `fatal.js` | — | server |
 | `iptvout.js` | config, logos, scheduler | server |
-| `server.js` | the other 27 | — (the entry point) |
+| `server.js` | the modules above | — (the entry point) |
 
 ### Why each module exists
 
@@ -85,6 +86,7 @@ and the rest of this document cites those lines.
 | `lyrics.js` | sidecar or tag lyrics, into an `.ass` that libass can draw under the artwork |
 | `hw.js` | a GPU encoder is only used after it is proven by a real encode, and the CPU is the fallback |
 | `logos.js` | a channel logo is a file in `config/logos`, never a blob in the database |
+| `logodl.js` | downloads missing station logos from tv-logos in the background, with a cached name index and a worker pool |
 | `ads.js` | an advert is downloaded once and then local; an archive.org item is only resolved |
 | `archive.js` | picks the small h.264 copy of an Internet Archive item, and the ladder that makes it deterministic |
 | `stillcheck.js` | "is this a music video or an album cover with audio", asked before a download is kept |
@@ -115,7 +117,7 @@ growing another responsibility.
 |---|---|---|
 | **Request** | `server.js`, `guide.js`, `auth.js`, `iptvout.js`, `imvdb.js` (routes) | an HTTP answer: JSON, a playlist, an image, a segment |
 | **Library** | `scanner.js`, `nfo.js`, `media.js`, `mediaserver.js`, `navidrome.js`, `plex.js`, `iptv.js` | rows in `shows`, `items`, `live_streams` |
-| **Channels** | `channels.js`, `logos.js` | rows in `channels` and `channel_items` |
+| **Channels** | `channels.js`, `logos.js`, `logodl.js` | rows in `channels` and `channel_items`, and logo files in `config/logos` |
 | **Schedule** | `scheduler.js`, `daypart.js`, `promo.js`, `speech.js`, `tts.js` | rows in `programmes`, `blocks`, `promos` |
 | **Broadcast** | `broadcaster.js`, `streams.js`, `lyrics.js`, `hw.js`, `ads.js`, `archive.js` | an HLS stream on disk, one per watched channel |
 | **Clients** | `public/`, `android/`, `desktop/` | what a viewer sees |

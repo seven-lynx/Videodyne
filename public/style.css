@@ -172,6 +172,7 @@ textarea { width: 100%; min-height: 80px; }
 .chip.on { background: var(--sel); color: var(--sel-txt); border-color: var(--sel); font-weight: 700; }
 .chip small { margin-left: 7px; opacity: .7; font-size: .8em; }
 .toolbar .hint { margin-left: auto; color: var(--dim); font-size: .8em; }
+.logochip { margin-left: 8px; color: var(--accent); font-size: .8em; white-space: nowrap; }
 .guide { border-top: 0; }
 
 /* ---------- info banner: progress + minutes left, pause / rewind state ---------- */

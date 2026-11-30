@@ -34,6 +34,10 @@ const remember = (key, value) => localStorage.setItem(`videodyne-${key}`, value)
 const S = { allChannels: [], channels: [], epg: null, selCh: 0, selProg: null, playing: null, hls: null, detail: new Map(), digits: '', filter: stored('filter', 'all') };
 const video = $('#video');
 let epgFrom = 0;
+// station logos: one background job on the server (src/logodl.js), polled while it runs
+let logoJob = null;
+let logoTimer = null;
+const logoChipText = () => !logoJob?.running ? '' : `Logos ${logoJob.done}/${logoJob.total}${logoJob.current ? ` · ${logoJob.current}` : ''}`;
 
 // filter chips: which channels the guide lists
 const FILTERS = [
@@ -70,8 +74,69 @@ function cycleFilter(dir) {
 function renderToolbar() {
   $('#toolbar').replaceChildren(
     filters().filter(([id, , fn]) => id === 'all' || id === S.filter || S.allChannels.some(fn)).map(([id, label, fn]) => h('button', { class: `chip ${id === S.filter ? 'on' : ''}`, onclick: () => setFilter(id) }, label, h('small', {}, String(S.allChannels.filter(fn).length)))),
-    h('span', { class: 'hint' }, '[ ] to switch'));
+    h('span', { class: 'hint' }, '[ ] to switch'),
+    h('span', { class: 'logochip', id: 'logochip', hidden: !logoJob?.running }, logoChipText()));
   $('#gname').textContent = (filters().find((f) => f[0] === S.filter) || FILTERS[0])[1].toUpperCase();
+}
+
+// ------------------------------------------------------------------ station logos
+// The server owns the job (src/logodl.js); this only polls it. Closing Setup does not cancel it, and
+// the toolbar chip is what says it is still working while the guide plays.
+function logoStatusLine(s) {
+  if (!s) return '';
+  if (s.phase === 'error') return `Could not download logos: ${s.error || 'unknown error'}`;
+  if (s.running) return `${s.done}/${s.total}${s.current ? ` · ${s.current}` : ''}`;
+  if (s.phase === 'cancelled') return `Stopped after ${s.done}/${s.total}; ${s.added} added.`;
+  if (s.phase === 'done') return `${s.added} added${s.unmatched ? `, ${s.unmatched} no match` : ''}${s.failed ? `, ${s.failed} failed` : ''}.`;
+  return s.candidates ? `${s.candidates} channel${s.candidates === 1 ? '' : 's'} without a logo.` : 'Every channel has a logo.';
+}
+
+function drawLogoPanel(panel, s) {
+  const running = !!s?.running;
+  panel.replaceChildren(
+    h('div', { class: 'row2' },
+      h('button', { disabled: running || !s?.candidates, onclick: startLogoDownload }, running ? 'Downloading…' : `Download missing logos (${s?.candidates ?? 0})`),
+      running ? h('button', { class: 'danger', onclick: stopLogoDownload }, 'Stop') : null,
+      h('span', { class: 'note' }, 'US, Canada and UK station logos from tv-logos. IPTV, YouTube and starter channels are skipped, and a logo you added is never replaced.')),
+    running ? h('progress', { max: Math.max(1, s.total), value: s.done, style: 'width:240px' }) : null,
+    h('div', { class: 'note' }, logoStatusLine(s)));
+}
+
+async function startLogoDownload() {
+  try {
+    await api('/api/channels/logos', { method: 'POST' });
+    await refreshLogoJob();
+  } catch (e) { alert(e.message); }
+}
+
+async function stopLogoDownload() {
+  await api('/api/channels/logos/cancel', { method: 'POST' }).catch(() => {});
+  await refreshLogoJob();
+}
+
+async function refreshLogoJob() {
+  const s = await api('/api/channels/logos').catch(() => null);
+  if (!s) return;
+  const was = !!logoJob?.running;
+  logoJob = s;
+  const chip = $('#logochip');
+  if (chip) { chip.hidden = !s.running; chip.textContent = logoChipText(); }
+  const panel = $('#logoPanel');
+  if (panel) drawLogoPanel(panel, s);
+  if (s.running) {
+    if (!logoTimer) logoTimer = setInterval(() => refreshLogoJob().catch(() => {}), 1500);
+  } else if (logoTimer) {
+    clearInterval(logoTimer);
+    logoTimer = null;
+  }
+  if (was && !s.running) {
+    const line = s.phase === 'error' ? `Station logos: ${s.error || 'failed'}`
+      : s.phase === 'cancelled' ? `Station logos stopped after ${s.added} added`
+      : `Station logos: ${s.added} added${s.unmatched ? `, ${s.unmatched} no match` : ''}${s.failed ? `, ${s.failed} failed` : ''}`;
+    say(line);
+    if (setupTab === 'channels' && !$('#modal').classList.contains('hidden')) renderSetup();
+    else if (s.added) loadGuide(true).catch(() => {});
+  }
 }
 
 // A channel can exist before its schedule does: a fresh scan, a rebuild, a first run. `/api/epg` asks the
@@ -729,7 +794,11 @@ function logoCell(c) {
 }
 
 async function tabChannels(body) {
-  const chans = await api('/api/channels?all=1');
+  const [chans, logos] = await Promise.all([api('/api/channels?all=1'), api('/api/channels/logos').catch(() => null)]);
+  if (logos) logoJob = logos;
+  const logoPanel = h('div', { id: 'logoPanel' });
+  drawLogoPanel(logoPanel, logoJob);
+  if (logos?.running && !logoTimer) logoTimer = setInterval(() => refreshLogoJob().catch(() => {}), 1500);
   const rows = chans.map((c) => {
     const patch = (b) => api(`/api/channels/${c.id}`, { method: 'PATCH', body: b }).catch((e) => alert(e.message));
     return h('tr', { class: 'chrow', 'data-n': `${c.name} ${c.number} ${c.key}`.toLowerCase(), 'data-id': c.id, 'data-items': c.item_count, style: c.item_count ? '' : 'opacity:.45' },
@@ -751,6 +820,7 @@ async function tabChannels(body) {
     renderSetup();
   };
   body.append(
+    logoPanel,
     h('div', { class: 'row2' }, q, h('button', { onclick: bulk(true) }, 'Enable shown'), h('button', { onclick: bulk(false) }, 'Disable shown')),
     h('div', { class: 'row2' }, h('button', { onclick: async () => { await api('/api/channels/rebuild', { method: 'POST', body: {} }); renderSetup(); } }, 'Re-infer channels'),
       chans.some((c) => !c.item_count && c.kind !== 'live') ? h('button', { class: 'danger', title: 'Delete every channel that has nothing in it', onclick: async () => { if (confirm(`Remove ${chans.filter((c) => !c.item_count && c.kind !== 'live').length} empty channels?`)) { await api('/api/channels', { method: 'DELETE' }); renderSetup(); } } }, 'Remove empty channels') : null,
@@ -989,4 +1059,4 @@ async function gate() {
     setTimeout(() => pw.focus(), 50);
   });
 }
-gate().then(() => loadGuide(false)).catch((e) => { $('#guide').textContent = 'Failed to load guide: ' + e.message; });
+gate().then(async () => { await loadGuide(false); await refreshLogoJob().catch(() => {}); }).catch((e) => { $('#guide').textContent = 'Failed to load guide: ' + e.message; });
