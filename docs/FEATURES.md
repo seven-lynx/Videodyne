@@ -16,6 +16,7 @@ The complete feature list, by area. For what's new in each version see the [rele
 - **A YouTube channel, opt-in**: paste a channel URL on the Libraries tab and its uploads become one channel. Nothing is downloaded: each video's link is resolved with yt-dlp as it airs. Off until you add one, and the docs recommend public-domain and Creative Commons uploaders only.
 - Duplicate station names are disambiguated automatically.
 - **Edit anything**: rename, renumber, switch channels on and off, upload a logo. Your edits survive rescans.
+- **Switch a whole source off** (Setup > Libraries, the *On* box on any row): its channels stop airing while the library, its items and every channel name and number stay, so switching it back on restores the guide instead of rebuilding it. A pack, a folder or a whole live playlist you only want out of the way does not have to be removed - and a rescan cannot switch it back on.
 - Minimum channel size, genre channels for every show, movie studio/decade channels and the films needed for a studio channel are all adjustable.
 - Channel search box, and *Enable shown* for bulk switching. Empty channels (their library was removed) are marked *empty* and can be removed with one click.
 

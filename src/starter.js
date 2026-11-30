@@ -185,7 +185,7 @@ export function removeStarterPack(db, id) {
  * instead of offering "0 programmes".
  */
 export function starterCatalog(db, catalog = PACKS) {
-  const added = new Set(db.prepare("SELECT path FROM libraries WHERE type='starter'").all().map((r) => normalize(r.path)));
+  const added = new Map(db.prepare("SELECT id, path, enabled FROM libraries WHERE type='starter'").all().map((r) => [normalize(r.path), r]));
   const items = (p) => p.items || [];
   return catalog.map((p) => ({
     id: p.id,
@@ -197,6 +197,8 @@ export function starterCatalog(db, catalog = PACKS) {
     live: p.type === LIVE,
     optIn: !!p.optIn,
     added: added.has(packPath(p.id)),
+    libraryId: added.get(packPath(p.id))?.id ?? null, // so the tab can switch an added pack on or off
+    enabled: added.has(packPath(p.id)) ? added.get(packPath(p.id)).enabled !== 0 : false,
   }));
 }
 

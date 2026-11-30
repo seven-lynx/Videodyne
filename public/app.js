@@ -545,9 +545,10 @@ function groupControls(l, reload) {
 function libTable(libs, reload, poll) {
   if (!libs.length) return h('p', { class: 'note' }, 'None yet.');
   return h('table', {},
-    h('tr', {}, ['Name', 'Path', 'Type', 'Items', ''].map((t) => h('th', {}, t))),
+    h('tr', {}, ['Name', 'Path', 'Type', 'Items', 'On', ''].map((t) => h('th', {}, t))),
     libs.map((l) => h('tr', {}, h('td', {}, l.name, groupControls(l, reload), l.perTitle !== undefined ? h('div', { class: 'note' }, h('label', { title: 'Each show or book gets its own channel, always playing in order and looping. Off: one station for the whole library.' }, h('input', { type: 'checkbox', checked: !!l.perTitle, onchange: async (e) => { await api(`/api/libraries/${l.id}`, { method: 'PATCH', body: { perTitle: e.target.checked } }).catch((er) => alert(er.message)); reload(); } }), ' one channel per show / book')) : null), h('td', { style: 'word-break:break-all' }, l.path.startsWith('ms://') ? 'Media server library' : l.path.startsWith('starter://') ? 'archive.org starter pack' : l.path), h('td', {}, LIB_TYPES[l.type] || l.type),
       h('td', {}, String(isAdsLib(l) ? l.ads : l.type === 'iptv' ? '' : l.items)),
+      h('td', {}, h('input', { type: 'checkbox', checked: l.enabled !== 0, title: 'Off stops this source airing while keeping everything: its channels, their names and their numbers come back when you switch it on. Nothing is scanned, downloaded or deleted either way.', onchange: async (e) => { await api(`/api/libraries/${l.id}`, { method: 'PATCH', body: { enabled: e.target.checked } }).catch((er) => alert(er.message)); reload(); poll(); } })),
       h('td', {}, h('button', { class: 'sm', onclick: async () => { await api('/api/scan', { method: 'POST', body: { libraryId: l.id } }); poll(); } }, 'Scan'), ' ',
         h('button', { class: 'sm danger', onclick: async () => { if (confirm(`Remove "${l.name}" from Videodyne? (files are not touched)`)) { await api(`/api/libraries/${l.id}`, { method: 'DELETE' }); reload(); } } }, 'Remove')))));
 }
@@ -594,7 +595,9 @@ function starterPacks(box, reload, poll) {
       packs.map((p) => h('tr', {},
         h('td', {}, p.name, h('div', { class: 'note' }, p.live ? `${medium[p.type] || p.type} · no schedule, you join it` : `${medium[p.type] || p.type} · about ${Math.max(1, Math.round(p.minutes / 60))} h`)),
         h('td', {}, p.live ? 'live' : String(p.items)),
-        h('td', {}, p.added ? h('span', { class: 'note' }, 'Added')
+        h('td', {}, p.added
+          ? h('label', { class: 'note', title: 'Off keeps the pack and its channel and stops it airing: switch it back on here, or on the Libraries tab above.' },
+            h('input', { type: 'checkbox', checked: p.enabled, onchange: async (e) => { await api(`/api/libraries/${p.libraryId}`, { method: 'PATCH', body: { enabled: e.target.checked } }).catch((err) => alert(err.message)); reload(); poll(); } }), ' on')
           : h('button', { class: 'sm', onclick: async (e) => {
             e.target.disabled = true; e.target.textContent = 'Adding...';
             try { await api('/api/starters', { method: 'POST', body: { id: p.id } }); reload(); poll(); }

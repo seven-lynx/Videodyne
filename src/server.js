@@ -12,7 +12,7 @@ import { registerGuide } from './guide.js';
 import { registerTracks, trackState } from './tracks.js';
 import { scanLibrary } from './scanner.js';
 import { ensureStarterPacks, addStarterPack, removeStarterPack, starterCatalog } from './starter.js';
-import { inferChannels, syncLiveChannels, talkPerTitle, setChannelNumber, renumberBands, CHANNEL_COLUMNS } from './channels.js';
+import { inferChannels, syncLiveChannels, talkPerTitle, setChannelNumber, renumberBands, setLibraryEnabled, CHANNEL_COLUMNS } from './channels.js';
 import { checkStreams, isUrl } from './iptv.js';
 import { discover, forgetSource, normalizeUrl } from './mediaserver.js';
 import { discoverPlex, plexClientId } from './plex.js';
@@ -207,7 +207,7 @@ app.post('/api/libraries', async (req, reply) => {
 
 // choose how a spoken-word library becomes channels: one per show / book, or one station for the whole library
 app.patch('/api/libraries/:id', async (req, reply) => {
-  const lib = db.prepare('SELECT id, type FROM libraries WHERE id=?').get(req.params.id);
+  const lib = db.prepare('SELECT id, type, name FROM libraries WHERE id=?').get(req.params.id);
   if (!lib) return reply.code(404).send({ error: 'no such library' });
   if (req.body?.path !== undefined || req.body?.name !== undefined) { // re-point a library at another folder (its items are kept; the next scan sorts out what moved) or rename it
     if (req.body.name !== undefined && String(req.body.name).trim()) db.prepare('UPDATE libraries SET name=? WHERE id=?').run(String(req.body.name).trim().slice(0, 80), lib.id);
@@ -219,6 +219,13 @@ app.patch('/api/libraries/:id', async (req, reply) => {
       db.prepare('UPDATE libraries SET path=? WHERE id=?').run(real, lib.id);
       runScan([lib.id]);
     }
+  }
+  if (req.body?.enabled !== undefined) { // a whole source on or off: the library, its items and its channels' names and numbers all stay
+    const on = req.body.enabled ? 1 : 0;
+    const touched = setLibraryEnabled(db, lib.id, on);
+    console.log(`[libraries] switched ${on ? 'on' : 'off'} "${lib.name}" (${touched} channel(s))`);
+    await rescheduleFuture(db);
+    return { ok: true, touched };
   }
   if (req.body?.group === undefined && req.body?.groupMode === undefined && req.body?.perTitle === undefined) return { ok: true }; // only a rename / re-point was asked for: done
   if (req.body?.group !== undefined || req.body?.groupMode !== undefined) { // channel group and how it becomes channels
