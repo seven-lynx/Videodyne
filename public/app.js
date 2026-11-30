@@ -509,7 +509,7 @@ async function tabMusicVideos(body) {
 
 const LIB_TYPES = {
   tv: 'TV Shows', movies: 'Movies', music: 'Music videos', radio: 'Radio (music files)', talk_interviews: 'Radio: interviews', talk_podcasts: 'Radio: podcasts', talk_audiobooks: 'Radio: audiobooks', iptv: 'Live TV / IPTV',
-  ads_tv: 'Ads – TV channels only', ads_movies: 'Ads / trailers – Movie channels only', ads: 'Ads – any channel', ads_idents: 'Station idents / bumpers', clips: 'Clips / interviews (shuffled video)', starter: 'Starter pack (archive.org)',
+  ads_tv: 'Ads – TV channels only', ads_movies: 'Ads / trailers – Movie channels only', ads: 'Ads – any channel', ads_idents: 'Station idents / bumpers', clips: 'Clips / interviews (shuffled video)', starter: 'Starter pack (archive.org)', youtube: 'YouTube channel (opt-in)',
 };
 const isAdsLib = (l) => l.type.startsWith('ads');
 const isMediaLib = (l) => !isAdsLib(l) && l.type !== 'iptv';
@@ -606,6 +606,9 @@ async function tabLibraries(body) {
   const list = h('div', {});
   const starters = h('div', {});
   body.append(status, list, starters, h('h3', {}, 'Add a library'), addLibraryForm(() => { reload(); poll(); }, ['tv', 'movies', 'music', 'clips', 'radio', 'talk_interviews', 'talk_podcasts', 'talk_audiobooks']),
+    h('h3', {}, 'Or add a YouTube channel'),
+    h('p', { class: 'note' }, 'A channel URL, not a folder: its uploads become one channel and play from YouTube, resolved with yt-dlp as they air, so nothing is downloaded. Off until you add one, and the public-domain and Creative Commons uploaders in the starter guide are the ones its docs recommend.'),
+    addYoutubeForm(() => { reload(); poll(); }),
     h('h3', {}, 'Or read libraries from a media server'),
     h('p', { class: 'note' }, 'Jellyfin / Emby for TV, films and music videos, Navidrome for music. Videodyne reads titles, genres and pictures through the server API and plays the originals from it, so channels are built just like from folders. The key (or, for Navidrome, a login token; the password is not kept) stays on the Videodyne server. See the README for when folders are the better choice.'),
     addMediaServerForm(() => { reload(); poll(); }),
@@ -645,6 +648,25 @@ function addLibraryForm(onAdded, types) {
         catch (e) { msg.replaceChildren(h('span', { class: 'err' }, e.message)); }
       } }, 'Add')),
     msg);
+}
+
+/**
+ * A channel URL is the whole library (`type: 'youtube'`, docs/STARTER.md): there is no folder to browse
+ * and the route refuses a path, so the only thing this form can get wrong is the URL - which the server
+ * answers with a message that says what it wants.
+ */
+function addYoutubeForm(onAdded) {
+  const url = h('input', { type: 'text', placeholder: 'https://www.youtube.com/@name', style: 'flex:1;min-width:300px' });
+  const msg = h('span', { class: 'note' });
+  const add = async () => {
+    try {
+      await api('/api/libraries', { method: 'POST', body: { path: url.value.trim(), type: 'youtube' } });
+      url.value = '';
+      msg.className = 'note'; msg.textContent = 'Added — reading the channel…';
+      onAdded();
+    } catch (e) { msg.className = 'err'; msg.textContent = e.message; }
+  };
+  return h('div', { class: 'row2' }, url, h('button', { onclick: add }, 'Add'), msg);
 }
 
 async function tabLive(body) {
