@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { hw, videoCodec, videoTail, globalArgs, encodersFor, detectHw, hasDrawtext } from '../src/hw.js';
+import { hw, videoCodec, videoTail, globalArgs, encodersFor, detectHw, hasDrawtext, bitrateFor } from '../src/hw.js';
+import { cfg } from '../src/config.js';
 
 // A Windows desktop cannot use VAAPI (there is no `/dev/dri` to pass through) and a container has no
 // QSV or AMF device file to look for, so `auto` used to try the wrong list on one platform or the
@@ -69,3 +70,26 @@ test('drawtext is reported from the filter listing, and a listing without it is 
   assert.equal(hasDrawtext(''), false, 'no listing is not a yes');
   assert.equal(hasDrawtext(undefined), false);
 });
+
+// The picture size is a ladder, not one ceiling: a flat 5M was soft at 1080p and wasteful at 480p, and the
+// hardware encoders take a rate rather than a quality, so every branch has to follow the height the server
+// set (`applyStreamSize`). These read the args the encoder would get, never a real encode.
+test('the bitrate ladder follows the picture size in every encoder branch', () => {
+  const before = { height: cfg.height, active: hw.active };
+  try {
+    cfg.height = 1080;
+    assert.equal(bitrateFor().kbps, 6000);
+    for (const mode of ['vaapi', 'nvenc', 'qsv', 'amf', 'software']) {
+      hw.active = mode;
+      const args = videoCodec(4);
+      assert.equal(args[args.indexOf('-maxrate') + 1], '6000k', `${mode} takes the 1080p ceiling`);
+      assert.equal(args[args.indexOf('-bufsize') + 1], '12000k', 'and two seconds of buffer');
+    }
+    cfg.height = 480;
+    assert.equal(bitrateFor().rate, '1500k');
+    assert.equal(bitrateFor(576).kbps, 2000);
+    assert.equal(bitrateFor(720).kbps, 3000);
+  } finally { cfg.height = before.height; hw.active = before.active; }
+  assert.equal(bitrateFor(999).kbps, 3000, 'anything off the ladder is 720p, as applyStreamSize decides');
+});
+

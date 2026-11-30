@@ -388,7 +388,10 @@ export function ensureSchedule(db, now = Date.now() / 1000) {
   planning = (async () => {
     try {
       const ctx = planContext(db);
-      const chans = db.prepare("SELECT id, kind FROM channels WHERE enabled=1 AND item_count>0 AND kind<>'live'").all();
+      // channels with nothing ahead are planned first: a scan or a rebuild can leave several bare, and a
+      // guide that is already full must never delay the one channel a viewer is waiting on
+      const chans = db.prepare(`SELECT c.id, c.kind, EXISTS(SELECT 1 FROM programmes p WHERE p.channel_id=c.id AND p.end>?) AS ahead
+        FROM channels c WHERE c.enabled=1 AND c.item_count>0 AND c.kind<>'live' ORDER BY ahead, c.id`).all(now);
       for (const c of chans) {
         // one channel with odd data must never stop every channel after it from being planned
         try { extendOne(db, c, ctx, now); } catch (e) { console.error(`[plan] channel ${c.id} could not be planned: ${e?.message || e}`); }

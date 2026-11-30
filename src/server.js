@@ -46,7 +46,7 @@ app.addHook('onSend', async (req, reply, payload) => {
 const { getToken } = initAuth(app, db);
 /** Stream picture size: a lower one costs much less CPU per channel. Applies to streams as they start. */
 function applyStreamSize(h) {
-  cfg.height = [480, 576, 720].includes(Number(h)) ? Number(h) : 720;
+  cfg.height = [480, 576, 720, 1080].includes(Number(h)) ? Number(h) : 720;
   cfg.width = Math.round((cfg.height * 16) / 9 / 2) * 2;
 }
 applyStreamSize(getSettings(db).streamHeight);
@@ -308,7 +308,7 @@ app.patch('/api/channels/:id', async (req, reply) => {
 app.post('/api/channels/rebuild', async () => { inferChannels(db); await rescheduleFuture(db); return { ok: true }; });
 
 // The guide and the "what is on now" answer are one shape, built by src/guide.js from one row mapping
-registerGuide(app, db);
+registerGuide(app, db, { ensure: () => ensureSchedule(db).catch((e) => console.error('guide-triggered plan failed', e)) });
 
 // ---------------------------------------------------------------- live sources (IPTV playlists, streams, YouTube)
 const LIVE_PRESETS = [
@@ -389,7 +389,7 @@ app.put('/api/settings', async (req) => {
   const before = getSettings(db);
   const body = { ...(req.body || {}) };
   if ('promoVoice' in body && !VOICES[body.promoVoice]) delete body.promoVoice;
-  if ('streamHeight' in body && ![480, 576, 720].includes(Number(body.streamHeight))) delete body.streamHeight;
+  if ('streamHeight' in body && ![480, 576, 720, 1080].includes(Number(body.streamHeight))) delete body.streamHeight;
   if ('hwEncoder' in body && !['auto', 'none', 'vaapi', 'nvenc', 'qsv', 'amf'].includes(body.hwEncoder)) delete body.hwEncoder;
   if ('signOffFrom' in body && !/^\d{1,2}:\d{2}$/.test(String(body.signOffFrom))) delete body.signOffFrom;
   if ('signOffTo' in body && !/^\d{1,2}:\d{2}$/.test(String(body.signOffTo))) delete body.signOffTo;

@@ -34,6 +34,7 @@ test('booleans, enums and times are checked', () => {
   assert.equal(fitSetting('adsEnabled', true), true);
   assert.equal(fitSetting('adsEnabled', 'banana'), undefined);
   assert.equal(fitSetting('streamHeight', 576), 576);
+  assert.equal(fitSetting('streamHeight', 1080), 1080, '1080p is offered in Setup, so it has to survive validation');
   assert.equal(fitSetting('streamHeight', 999), undefined);
   assert.equal(fitSetting('hwEncoder', 'vaapi'), 'vaapi');
   assert.equal(fitSetting('hwEncoder', 'bogus'), undefined);
