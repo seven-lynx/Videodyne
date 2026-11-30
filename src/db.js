@@ -23,7 +23,8 @@ CREATE TABLE IF NOT EXISTS mv_jobs (
 CREATE TABLE IF NOT EXISTS shows (
   id INTEGER PRIMARY KEY, library_id INTEGER NOT NULL REFERENCES libraries(id) ON DELETE CASCADE,
   path TEXT NOT NULL UNIQUE, title TEXT, plot TEXT, year INTEGER, rating REAL, mpaa TEXT,
-  studios TEXT DEFAULT '[]', genres TEXT DEFAULT '[]', poster TEXT
+  studios TEXT DEFAULT '[]', genres TEXT DEFAULT '[]', poster TEXT,
+  audio_pref TEXT -- the audio language chosen for this show, so its next episode starts on the same track; NULL = the global setting
 );
 CREATE TABLE IF NOT EXISTS items (
   id INTEGER PRIMARY KEY, library_id INTEGER NOT NULL REFERENCES libraries(id) ON DELETE CASCADE,
@@ -165,6 +166,8 @@ export function migrate(db) {
   if (!db.prepare('PRAGMA table_info(ads)').all().some((c) => c.name === 'kind')) {
     db.exec("ALTER TABLE ads ADD COLUMN kind TEXT NOT NULL DEFAULT 'all'");
   }
+  // a language chosen for a whole show, so its next episode starts on the same track (NULL = the global setting)
+  if (!db.prepare('PRAGMA table_info(shows)').all().some((c) => c.name === 'audio_pref')) db.exec('ALTER TABLE shows ADD COLUMN audio_pref TEXT');
 }
 
 export const tx = (db, fn) => {
