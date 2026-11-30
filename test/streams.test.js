@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normLang, choose, subtitleFilter, filterPath } from '../src/streams.js';
+import { normLang, choose, select, subtitleFilter, filterPath } from '../src/streams.js';
 
 const A = (lang, title = '') => ({ lang, title });
 const S = (lang, codec = 'subrip', extra = {}) => ({ lang, codec, title: '', forced: false, ...extra });
@@ -55,6 +55,29 @@ test('files without stream information fall back to the first track', () => {
   const c = choose({}, { language: 'eng' });
   assert.equal(c.audio, 0);
   assert.equal(c.sub, null);
+});
+
+test("a show's own audio choice outranks the global language, and is fitted on read", () => {
+  const prefs = { language: 'eng', subtitleMode: 'foreign', audioPref: 'ja' };
+  const info = { audio: [A('eng'), A('jpn')], subs: [] };
+  const c = choose(info, prefs);
+  assert.equal(c.audio, 1);
+  assert.equal(c.used, 'jpn');
+  assert.equal(select('/media/x.mkv', info, prefs).track, 'jpn', 'and the pick is reported back for the status route');
+});
+
+test('a show preference this file does not carry falls back to the global language, and stays stored', () => {
+  const prefs = { language: 'eng', subtitleMode: 'foreign', audioPref: 'fre' };
+  const c = choose({ audio: [A('jpn'), A('eng')], subs: [] }, prefs);
+  assert.equal(c.audio, 1);
+  assert.equal(c.used, 'eng');
+  assert.equal(prefs.audioPref, 'fre', 'a miss does not clear what the show stored');
+});
+
+test('a commentary track is still skipped when the show prefers that language', () => {
+  const c = choose({ audio: [A('jpn', 'Director commentary'), A('jpn'), A('eng')] }, { language: 'eng', audioPref: 'jpn' });
+  assert.equal(c.audio, 1);
+  assert.equal(c.used, 'jpn');
 });
 
 test('the subtitle filter shifts timestamps for a mid-file start and not for the start', () => {

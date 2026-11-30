@@ -20,6 +20,11 @@ const OLD_LIBRARIES_CHECKED = `CREATE TABLE libraries (
   CHECK (type IN ('movies','tv','ads'))
 );`;
 const OLD_TABLES = `
+CREATE TABLE shows (
+  id INTEGER PRIMARY KEY, library_id INTEGER NOT NULL, path TEXT NOT NULL UNIQUE,
+  title TEXT, plot TEXT, year INTEGER, rating REAL, mpaa TEXT,
+  studios TEXT DEFAULT '[]', genres TEXT DEFAULT '[]', poster TEXT
+);
 CREATE TABLE channels (
   id INTEGER PRIMARY KEY, key TEXT NOT NULL UNIQUE, kind TEXT NOT NULL,
   auto_name TEXT NOT NULL, name_override TEXT, number INTEGER, enabled INTEGER DEFAULT 1,
@@ -62,6 +67,7 @@ function writeOldDb(dir, libraries = OLD_LIBRARIES) {
   db.prepare("INSERT INTO libraries(id,name,path,type,last_scan) VALUES(1,'Films','/media/films','movies',0)").run();
   db.prepare("INSERT INTO channels(id,key,kind,auto_name) VALUES(1,'films','movie','Films')").run();
   db.prepare("INSERT INTO items(id,library_id,kind,path,title) VALUES(1,1,'movie','/media/films/a.mkv','A Film')").run();
+  db.prepare("INSERT INTO shows(id,library_id,path,title) VALUES(1,1,'/media/films/a','A Show')").run();
   db.close();
   return dir;
 }
@@ -85,6 +91,7 @@ test('an old database gains the columns only migrate() knows about, and keeps it
     assert.ok(columns(db, 'ads').includes('kind'));
     assert.ok(columns(db, 'sources').includes('salt'));
     assert.ok(columns(db, 'mv_jobs').includes('force'));
+    assert.ok(columns(db, 'shows').includes('audio_pref'), 'a show written before the column existed gains it');
 
     const lib = db.prepare('SELECT name,path,group_mode FROM libraries WHERE id=1').get();
     assert.equal(lib.name, 'Films', 'the library survived the migration');
@@ -94,6 +101,7 @@ test('an old database gains the columns only migrate() knows about, and keeps it
     const item = db.prepare('SELECT title,path FROM items WHERE id=1').get();
     assert.equal(item.title, 'A Film');
     assert.equal(item.path, '/media/films/a.mkv');
+    assert.equal(db.prepare('SELECT title FROM shows WHERE id=1').get().title, 'A Show', 'and the show kept its row through the ALTER');
   } finally {
     db.close();
   }

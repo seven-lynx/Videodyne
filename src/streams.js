@@ -34,18 +34,24 @@ const SKIP_TITLE = /commentary|director|description|audio desc/i;
 
 /**
  * Which audio track, and which subtitle track (if any) to burn in.
- * info: { audio: [{lang,title,default}], subs: [{lang,title,codec,forced}] }; prefs: { language, subtitleMode: off | foreign | always }
- * -> { audio: 0-based index among audio streams, sub: 0-based index among subtitle streams | null, pref: 'eng' }
+ * info: { audio: [{lang,title,default}], subs: [{lang,title,codec,forced}] }; prefs: { language, subtitleMode: off | foreign | always, audioPref }
+ * -> { audio: 0-based index among audio streams, sub: 0-based index among subtitle streams | null, pref: 'eng', used: the language picked | null }
  */
 export function choose(info, prefs) {
   const pref = normLang(prefs.language) || 'eng';
   const audio = info?.audio || [], subs = info?.subs || [];
-  let ai = audio.findIndex((a) => normLang(a.lang) === pref && !SKIP_TITLE.test(a.title || ''));
-  if (ai < 0) ai = audio.findIndex((a) => normLang(a.lang) === pref);
+  // a show's own choice outranks the global language; a language this file does not carry falls through to the global one
+  const want = [...new Set([normLang(prefs.audioPref), pref].filter(Boolean))];
+  let ai = -1;
+  for (const lang of want) {
+    ai = audio.findIndex((a) => normLang(a.lang) === lang && !SKIP_TITLE.test(a.title || ''));
+    if (ai < 0) ai = audio.findIndex((a) => normLang(a.lang) === lang);
+    if (ai >= 0) break;
+  }
   const matched = ai >= 0;
   if (ai < 0) ai = 0;
-  const alang = normLang(audio[ai]?.lang);
-  const spoken = matched || !alang; // an untagged track is assumed to be fine rather than burning subtitles over it
+  const used = normLang(audio[ai]?.lang) || null;
+  const spoken = matched || !used; // an untagged track is assumed to be fine rather than burning subtitles over it
   let sub = null;
   const mode = prefs.subtitleMode || 'foreign';
   if (mode !== 'off') {
@@ -56,7 +62,7 @@ export function choose(info, prefs) {
     if (mode === 'always') sub = any >= 0 ? any : forced >= 0 ? forced : null;
     else sub = !spoken ? (any >= 0 ? any : forced >= 0 ? forced : null) : (forced >= 0 ? forced : null);
   }
-  return { audio: ai, sub: sub === -1 ? null : sub, pref, spoken };
+  return { audio: ai, sub: sub === -1 ? null : sub, pref, used, spoken };
 }
 
 // ---- subtitle files ---------------------------------------------------------------------------------------------------------
@@ -115,14 +121,14 @@ export function subtitleFile(file, size, choice, info) {
   } catch { return null; }
 }
 
-/** What to do for a piece of content: { audio, subs: path | null }. Never waits for an extraction. */
+/** What to do for a piece of content: { audio, subs: path | null, track }. Never waits for an extraction. */
 export function select(file, info, prefs) {
-  if (!info || (!info.audio?.length && !info.subs?.length)) return { audio: 0, subs: null };
+  if (!info || (!info.audio?.length && !info.subs?.length)) return { audio: 0, subs: null, track: null };
   const c = choose(info, prefs);
   let subs = null;
   const wanted = (prefs.subtitleMode || 'foreign') !== 'off' && (c.sub != null || !c.spoken || prefs.subtitleMode === 'always');
   if (wanted) subs = subtitleFile(file, info.size || 0, c, info);
-  return { audio: c.audio, subs };
+  return { audio: c.audio, subs, track: c.used };
 }
 
 /**
