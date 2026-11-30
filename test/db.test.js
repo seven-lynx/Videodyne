@@ -78,6 +78,7 @@ test('an old database gains the columns only migrate() knows about, and keeps it
     assert.ok(columns(db, 'libraries').includes('channel_group'));
     assert.ok(columns(db, 'libraries').includes('group_mode'));
     assert.ok(columns(db, 'channels').includes('grp'));
+    assert.ok(columns(db, 'channels').includes('number_locked'), 'a number set by hand survives as a lock');
     assert.ok(columns(db, 'items').includes('artist'));
     assert.ok(columns(db, 'items').includes('album'));
     assert.ok(columns(db, 'blocks').includes('promo_id'));

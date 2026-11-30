@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { openDb, setSettings } from '../src/db.js';
-import { inferChannels, setChannelNumber } from '../src/channels.js';
+import { inferChannels, setChannelNumber, renumberBands } from '../src/channels.js';
 
 // A channel name is a brand word, not a description of the medium: `Nightshade` is a network whose two
 // channels are `Nightshade` (shows) and `Nightshade Grindhouse` (films), and a music station is its
@@ -111,6 +111,71 @@ test('a guide number another channel holds is refused, and that channel keeps it
     assert.deepEqual(setChannelNumber(db, two, 9), { ok: true, held: null });
     assert.equal(db.prepare('SELECT number FROM channels WHERE id=?').get(two).number, 9);
     assert.equal(setChannelNumber(db, two, 9).ok, true, 'a channel keeping its own number is not a conflict');
+    assert.equal(db.prepare('SELECT number_locked FROM channels WHERE id=?').get(two).number_locked, 1, 'and the number is the owner\'s, so the band pass leaves it');
+  } finally { done(); }
+});
+
+// A guide number is a band, not a creation order: television is 1xx, its films 3xx, the music stations 5xx
+// and the radio 8xx, because that is legible from the number alone and because a network added later takes
+// the next free slot in its own band instead of renumbering everything below it.
+
+const numbersOf = (db) => Object.fromEntries(db.prepare('SELECT auto_name, number FROM channels').all().map((c) => [c.auto_name, c.number]));
+
+test('a roster channel takes the number its network reserves, not the next one free', () => {
+  const { db, lib, show, film, done } = fresh('wbtv-bands-');
+  try {
+    const shows = lib('Shows', 'tv'), films = lib('Films', 'movies');
+    show(shows, 'Spooky', 'horror');
+    film(films, 'Fright', 'horror');
+
+    inferChannels(db);
+    const nums = numbersOf(db);
+    assert.equal(nums.Nightshade, 110, 'the network reserves 110 for its television channel');
+    assert.equal(nums['Nightshade Grindhouse'], 310, 'and 310 for its films, 200 above - the pair a viewer learns');
+
+    assert.deepEqual(renumberBands(db), { moved: 0, done: true }, 'a channel already in its slot has nowhere to go');
+    inferChannels(db);
+    assert.deepEqual(numbersOf(db), nums, 'a rebuild keeps the numbers it gave');
+  } finally { done(); }
+});
+
+test('a music station and a radio station are allocated from their own bands', () => {
+  const { db, lib, track, video, done } = fresh('wbtv-bandkinds-');
+  try {
+    const radio = lib('Radio', 'radio'), vids = lib('Videos', 'music');
+    for (let i = 0; i < 3; i++) { track(radio, 'Jazz', i); video(vids, 'Jazz', i); }
+
+    inferChannels(db);
+    const nums = numbersOf(db);
+    assert.ok(nums['Cadence 103.2'] >= 800 && nums['Cadence 103.2'] <= 899, `the station is in the radio band: ${JSON.stringify(nums)}`);
+    assert.ok(nums.Cadence >= 500 && nums.Cadence <= 599, `and its video channel in the music band: ${JSON.stringify(nums)}`);
+    assert.ok(Object.values(nums).every((n) => n >= 110), 'nothing keeps the old 1-9 ordering');
+  } finally { done(); }
+});
+
+test('an install that predates the bands is laid out once, and keeps what the owner numbered', () => {
+  const { db, lib, show, film, done } = fresh('wbtv-reband-');
+  try {
+    const shows = lib('Shows', 'tv'), films = lib('Films', 'movies');
+    show(shows, 'Spooky', 'horror');
+    film(films, 'Fright', 'horror');
+    inferChannels(db);
+
+    // the old shape: creation order, and one number the owner had pinned by hand
+    const row = (name) => db.prepare('SELECT id, number, number_locked FROM channels WHERE auto_name=?').get(name);
+    db.prepare("UPDATE channels SET number=1 WHERE auto_name='Nightshade'").run();
+    const pinned = row('Nightshade Grindhouse');
+    assert.equal(setChannelNumber(db, pinned.id, 2).ok, true);
+
+    const first = renumberBands(db);
+    assert.equal(first.done, true);
+    assert.ok(first.moved >= 1, `the television channel moved: ${first.moved}`);
+    assert.equal(row('Nightshade').number, 110, 'into the slot its network reserves');
+    assert.equal(row('Nightshade Grindhouse').number, 2, 'and the hand-set number is exactly where the owner put it');
+    assert.equal(row('Nightshade Grindhouse').number_locked, 1);
+    assert.equal(db.prepare("SELECT value FROM settings WHERE key='numbers'").get().value, 'bands2', 'the marker is written');
+
+    assert.deepEqual(renumberBands(db), { moved: 0, done: false }, 'a second boot changes nothing');
   } finally { done(); }
 });
 

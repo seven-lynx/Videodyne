@@ -126,6 +126,34 @@ const NETWORKS = [
 const GENRE_CHANNELS = new Map();
 for (const n of NETWORKS) for (const c of n.channels) for (const g of c.genres) GENRE_CHANNELS.set(`${c.kind}\u0000${g}`, { network: n.id, name: c.name });
 
+// The guide is laid out in bands, so the medium is legible from the number alone - 1xx is television,
+// 3xx its films, 8xx the radio - and a network added later takes the next free slot in its own band
+// instead of the next number anywhere, which is what renumbered every channel below the insertion point.
+// Inside a band a roster channel sits where the roster reserves it (Nightshade 110, its films 310), and
+// only what the roster cannot place (a studio, a group, the catch-all) fills in around it.
+const BANDS = { tv: [110, 299], movie: [310, 449], clips: [450, 499], music: [500, 599], live: [600, 699], radio: [800, 899] };
+/** `channel name` -> the number the roster reserves for it; the map the one-time pass renumbers from. */
+const ROSTER_NUMBER = new Map();
+for (const n of NETWORKS) for (const c of n.channels) { const num = c.kind === 'tv' ? n.tv : n.film; if (num) ROSTER_NUMBER.set(c.name, num); }
+/** The band a kind is allocated from; a kind with no band of its own (a group of clips, an odd one) lands in the nearest. */
+const bandFor = (kind) => BANDS[kind] || BANDS.tv;
+/**
+ * Where a channel belongs: the number the roster reserves for its name, else the first free slot in its
+ * band. `taken` holds the numbers already spoken for, so the caller decides who has a claim - a number
+ * the owner set by hand claims its slot first and is never moved.
+ */
+function allocate(name, kind, taken) {
+  const want = ROSTER_NUMBER.get(name);
+  if (want != null && !taken.has(want)) return want;
+  const [from, to] = bandFor(kind);
+  for (let n = from; n <= to; n++) if (!taken.has(n)) return n;
+  // a band this full is a library of hundreds of channels: keep counting past the ceiling rather than
+  // hand out a number that is already in use.
+  let n = to + 1;
+  while (taken.has(n)) n++;
+  return n;
+}
+
 const title = (s) => s.replace(/\b\w/g, (c) => c.toUpperCase());
 
 /** The channel a genre airs on, or null when the roster has no row for it - the caller then falls back to the catch-all. */
@@ -220,10 +248,6 @@ export function songKey(artist, title) {
   const a = String(artist || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   return t ? `${a}|${t}` : '';
 }
-
-// Well-known UK ordering, used to hand out channel numbers where the name matches.
-const PREFERRED_NUMBERS = [[/^bbc one$/i, 1], [/^bbc two$/i, 2], [/^itv1$/i, 3], [/^channel 4$/i, 4], [/^channel 5$/i, 5],
-  [/^itv2$/i, 6], [/^bbc three$/i, 7], [/^bbc four$/i, 9], [/^e4$/i, 10]];
 
 // ---- inference ----------------------------------------------------------
 
@@ -397,9 +421,6 @@ export function inferChannels(db) {
   tx(db, () => {
     const existing = new Map(db.prepare('SELECT * FROM channels').all().map((c) => [c.key, c]));
     const taken = new Set([...existing.values()].map((c) => c.number).filter((n) => n != null));
-    let nextNum = Math.max(10, ...[...taken].filter((n) => n < 300), 0) + 1;
-    const BASE = { music: 400, live: 600, radio: 800 };
-    const freeFrom = (n) => { while (taken.has(n)) n++; return n; };
     const ins = db.prepare('INSERT INTO channels(key,kind,auto_name,number,enabled,item_count,network) VALUES(?,?,?,?,1,0,?)');
     const upd = db.prepare('UPDATE channels SET auto_name=?, item_count=?, kind=?, grp=?, network=? WHERE id=?'); // kind too: a group of films and shows is TV, whatever its first library was
     db.exec('DELETE FROM channel_items');
@@ -410,9 +431,7 @@ export function inferChannels(db) {
     for (const [key, c] of order) {
       let ch = existing.get(key);
       if (!ch) {
-        let num = null;
-        for (const [re, n] of PREFERRED_NUMBERS) if (re.test(c.name) && !taken.has(n)) num = n;
-        if (num == null) { if (BASE[c.kind]) num = freeFrom(BASE[c.kind]); else { nextNum = freeFrom(nextNum); num = nextNum++; } }
+        const num = allocate(c.name, c.kind, taken);
         taken.add(num);
         ch = { id: Number(ins.run(key, c.kind, c.name, num, c.network).lastInsertRowid) };
       }
@@ -467,16 +486,52 @@ export function syncLiveChannels(db) {
 }
 
 /**
+ * Lay an existing guide out in bands, once.
+ *
+ * `number` was handed out in creation order for thirteen releases, so a network's two channels were not
+ * 200 apart and a network added later shuffled everything below it. This moves every channel the owner
+ * has not numbered by hand to where the roster reserves it (or to the first free slot in its band), in
+ * one transaction, then writes `settings.numbers = 'bands2'` so it never runs again. Every move is
+ * logged: a guide that reorders is something the owner should be able to see, not discover.
+ *
+ * The marker is written straight into `settings` because `setSettings` skips a key that is not in
+ * `DEFAULTS` (`db.js:240,248`), which also keeps it out of `/api/settings` - the `starter_seeded`
+ * precedent in `src/starter.js`.
+ */
+export function renumberBands(db) {
+  const row = db.prepare("SELECT value FROM settings WHERE key='numbers'").get();
+  if (row && (row.value === 'bands2' || row.value === '"bands2"')) return { moved: 0, done: false };
+  const moved = [];
+  tx(db, () => {
+    const rows = db.prepare('SELECT id, auto_name, kind, number, number_locked FROM channels ORDER BY COALESCE(number, 1e9), id').all();
+    const taken = new Set();
+    for (const c of rows) if (c.number_locked && c.number != null) taken.add(c.number); // a hand-set number claims its slot first
+    const upd = db.prepare('UPDATE channels SET number=? WHERE id=?');
+    for (const c of rows) {
+      if (c.number_locked) continue;
+      const num = allocate(c.auto_name, c.kind, taken);
+      taken.add(num);
+      if (num !== c.number) { upd.run(num, c.id); moved.push(`${c.auto_name}: ${c.number == null ? '-' : c.number} -> ${num}`); }
+    }
+    db.prepare("INSERT INTO settings(key,value) VALUES('numbers','bands2') ON CONFLICT(key) DO UPDATE SET value='bands2'").run();
+  });
+  for (const m of moved) console.log(`[numbers] ${m}`);
+  return { moved: moved.length, done: true };
+}
+
+/**
  * Give a channel a guide number, or refuse it.
  *
  * Two channels cannot share a number, and the channel already holding it is not the one being edited.
  * The route used to clear the other row's number first ("last write wins"), which silently moved a
  * channel the user had not touched - and in a guide sorted by number, moved it for every viewer. The
  * caller answers 409 and names the holder, so the choice is visible instead of performed.
+ *
+ * A number set here is the owner's, so it is locked: `renumberBands` moves every channel but this one.
  */
 export function setChannelNumber(db, id, number) {
   const held = db.prepare('SELECT id, COALESCE(name_override, auto_name) AS name FROM channels WHERE number=? AND id<>?').get(number, id);
   if (held) return { ok: false, held };
-  db.prepare('UPDATE channels SET number=? WHERE id=?').run(number, id);
+  db.prepare('UPDATE channels SET number=?, number_locked=1 WHERE id=?').run(number, id);
   return { ok: true, held: null };
 }

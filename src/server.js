@@ -11,7 +11,7 @@ import { openDb, getSettings, setSettings, sqliteProbe, DB_FILE } from './db.js'
 import { registerGuide } from './guide.js';
 import { scanLibrary } from './scanner.js';
 import { ensureStarterPacks, addStarterPack, removeStarterPack, starterCatalog } from './starter.js';
-import { inferChannels, syncLiveChannels, talkPerTitle, setChannelNumber } from './channels.js';
+import { inferChannels, syncLiveChannels, talkPerTitle, setChannelNumber, renumberBands } from './channels.js';
 import { checkStreams, isUrl } from './iptv.js';
 import { discover, forgetSource, normalizeUrl } from './mediaserver.js';
 import { discoverPlex, plexClientId } from './plex.js';
@@ -584,6 +584,11 @@ if (starterSeed.seeded) {
   inferChannels(db);
   console.log(`[starters] seeded ${starterSeed.seeded} packs (${starterSeed.programmes} programmes): ${starterSeed.packs.join(', ')}`);
 }
+// An install that predates the number bands is laid out once, here, so the first guide the port answers is
+// already in order - and a channel whose number the owner set by hand is left where they put it. The
+// marker makes it once, and the pass after the seed sees the starter channels too (`docs/CHANNELS.md`).
+const renumbered = renumberBands(db);
+if (renumbered.moved) console.log(`[numbers] ${renumbered.moved} channel(s) moved into their band`);
 try { await app.listen({ port: cfg.port, host: cfg.host }); } catch (e) { console.error('cannot listen on', `${cfg.host}:${cfg.port}`, e); process.exit(1); }
 console.log(`Videodyne listening on ${cfg.host}:${cfg.port}`);
 
