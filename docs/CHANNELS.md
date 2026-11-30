@@ -67,6 +67,10 @@ Six more channels share a network without pairing with one:
 | Hearthside Kites | Hearthside | children, kids |
 | Inkwell Cel Frame | Inkwell | anime |
 
+The scheduler's station idents read the same slugs: a bumper whose file name carries a network
+(`bump-nightshade.mp4`, `Chortle Bump.mov`) plays before every programme on that network's channels,
+and a network with no bumper of its own keeps the random choice from the rest of the ident library.
+
 ## Film-only brands
 
 | Channel | Number | Genre |

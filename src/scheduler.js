@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { tx, getSettings } from './db.js';
 import { buildPromo } from './promo.js';
 import { ttsReady, voiceSpeed } from './tts.js';
@@ -106,6 +107,17 @@ function fillAds(ads, target, exact, state, year = null) {
 
 export const IDENT_SECONDS = 5;
 
+/** A name cut into `-words-`, so `bump-nightshade.mp4` and `Nightshade Bump` both answer `nightshade`. */
+const words = (s) => `-${String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')}-`;
+
+/** The idents that belong to a channel's network (`bump-nightshade.mp4` for `nightshade`); every ident when none is named for it. */
+function identsFor(idents, network) {
+  const want = network ? words(network) : '';
+  if (!want || want === '--') return idents;
+  const mine = idents.filter((a) => words(a.title).includes(want) || words(path.parse(a.file || '').name).includes(want));
+  return mine.length ? mine : idents; // the network has no bumper of its own: the choice stays random, as it was
+}
+
 /** How many parts a programme of D seconds is cut into: one ad break roughly every `everyMinutes`. Always finite, whatever the setting. */
 export function breakSegments(D, everyMinutes) {
   const every = (Number(everyMinutes) > 0 ? Number(everyMinutes) : 20) * 60;
@@ -162,6 +174,7 @@ function extendChannel(db, ch, settings, ads, now, horizon, idents = []) {
   const useAds = ads.length > 0;
   const align = Math.max(1, settings.alignMinutes) * 60;
   const adState = { lastAd: null };
+  const ownIdents = identsFor(idents, ch.network); // this network's bumpers, or all of them
 
   tx(db, () => {
     while (t < horizon) {
@@ -175,8 +188,9 @@ function extendChannel(db, ch, settings, ads, now, horizon, idents = []) {
 
       // Between programmes: [adverts to the next grid line] then the "coming up next" slot, so the programme still starts on the dot
       const wantPromo = promoOn && !firstOnChannel;
-      // a clip of the user's own (Ads tab > station idents) if there is one, otherwise the generated ident card
-      const custom = settings.identsEnabled && !firstOnChannel && idents.length ? idents[Math.floor(Math.random() * idents.length)] : null;
+      // a clip of the user's own (Ads tab > station idents) if there is one - the one named for this
+      // network first - otherwise the generated ident card
+      const custom = settings.identsEnabled && !firstOnChannel && ownIdents.length ? pickOne(ownIdents) : null;
       const identSecs = custom ? custom.duration : IDENT_SECONDS;
       const identLen = settings.identsEnabled && !firstOnChannel ? identSecs : 0;
       let identDone = false;
@@ -361,7 +375,7 @@ function planContext(db) {
     ? db.prepare("SELECT id, duration, kind, title, file FROM ads WHERE status='ready' AND duration >= 3").all().map((a) => ({ ...a, year: guessAdYear(`${a.title} ${a.file}`) }))
     : [];
   // the user's own station idents / bumpers (library type "ads_idents"): short clips played before programmes instead of the generated card
-  const idents = settings.identsEnabled ? db.prepare("SELECT id, duration FROM ads WHERE status='ready' AND kind='ident' AND duration BETWEEN 1 AND 20").all() : [];
+  const idents = settings.identsEnabled ? db.prepare("SELECT id, duration, title, file FROM ads WHERE status='ready' AND kind='ident' AND duration BETWEEN 1 AND 20").all() : [];
   return { settings, ads, idents };
 }
 function extendOne(db, c, ctx, now) {
@@ -377,7 +391,7 @@ function prune(db, now) {
 
 /** Synchronous, for ONE channel (used by a broadcaster that finds a hole in its schedule). */
 export function ensureChannelSchedule(db, channelId, now = Date.now() / 1000) {
-  const c = db.prepare("SELECT id, kind FROM channels WHERE id=? AND enabled=1 AND item_count>0 AND kind<>'live'").get(channelId);
+  const c = db.prepare("SELECT id, kind, network FROM channels WHERE id=? AND enabled=1 AND item_count>0 AND kind<>'live'").get(channelId);
   if (c) extendOne(db, c, planContext(db), now);
 }
 
@@ -390,7 +404,7 @@ export function ensureSchedule(db, now = Date.now() / 1000) {
       const ctx = planContext(db);
       // channels with nothing ahead are planned first: a scan or a rebuild can leave several bare, and a
       // guide that is already full must never delay the one channel a viewer is waiting on
-      const chans = db.prepare(`SELECT c.id, c.kind, EXISTS(SELECT 1 FROM programmes p WHERE p.channel_id=c.id AND p.end>?) AS ahead
+      const chans = db.prepare(`SELECT c.id, c.kind, c.network, EXISTS(SELECT 1 FROM programmes p WHERE p.channel_id=c.id AND p.end>?) AS ahead
         FROM channels c WHERE c.enabled=1 AND c.item_count>0 AND c.kind<>'live' ORDER BY ahead, c.id`).all(now);
       for (const c of chans) {
         // one channel with odd data must never stop every channel after it from being planned

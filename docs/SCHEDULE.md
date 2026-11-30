@@ -58,8 +58,9 @@ For every programme the planner emits (`extendChannel`, `scheduler.js:134-237`):
 2. **Before the programme**: adverts up to the next grid line (`alignMinutes`), then the "coming up
    next" announcement, then the station ident. The order is deliberate — the promise is that the
    programme starts on the grid line, so the filler goes before it, sized to fit.
-3. **The ident** is the user's own clip when an ident library has one of 1–20 s, otherwise a generated
-   card of `IDENT_SECONDS = 5` (`scheduler.js:107,178-183`).
+3. **The ident** is the user's own clip when an ident library has one of 1–20 s — the clip whose file
+   name carries the channel's network (`bump-nightshade.mp4`) when there is one, any of them
+   otherwise — else a generated card of `IDENT_SECONDS = 5` (`scheduler.js:108,191-193`).
 4. **The programme is split** only when adverts are on and it runs at least 15 minutes:
    `breakSegments(D, every) = clamp(round(D / everyMinutes), 2, 40)` parts (`scheduler.js:110-113`),
    each cut nudged by ±6 % of a part so breaks do not land on the same beat every time.
