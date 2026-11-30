@@ -25,7 +25,7 @@ import { installFatalHandlers } from './fatal.js';
 import { addAdUrls, processAds, removeAd } from './ads.js';
 import { initAuth } from './auth.js';
 import { logoFile, saveLogo, removeLogo, MIME } from './logos.js';
-import { hw, detectHw, caps, probeFilters } from './hw.js';
+import { hw, detectHw, caps, probeFilters, bufferVerdict } from './hw.js';
 import { registerIptvOut } from './iptvout.js';
 import { ttsStatus, sample, pruneCache, installVoice, speechQueue, VOICES } from './tts.js';
 
@@ -52,6 +52,17 @@ function applyStreamSize(h) {
   cfg.width = Math.round((cfg.height * 16) / 9 / 2) * 2;
 }
 applyStreamSize(getSettings(db).streamHeight);
+/** What the live buffer can hold: the segments live on `cfg.tmpDir` and nothing else does, so the size of
+ *  that filesystem is the pause/rewind ceiling (docs/ENVIRONMENT.md). Measured, never assumed - a desktop
+ *  writes them to an ordinary disk, and then the answer is that disk's size. */
+function bufferState() {
+  let bytes = 0;
+  try {
+    const stats = fs.statfsSync(cfg.tmpDir);
+    bytes = stats.bsize * stats.blocks;
+  } catch { /* the folder is created on the first broadcast; there is nothing to measure yet */ }
+  return bufferVerdict(bytes, { height: cfg.height, minutes: getSettings(db).pauseBufferMinutes });
+}
 app.addContentTypeParser(['image/png', 'image/jpeg', 'image/webp'], { parseAs: 'buffer', bodyLimit: 2 * 1024 * 1024 }, (req, body, done) => done(null, body));
 
 // ---------------------------------------------------------------- scanning
@@ -413,6 +424,9 @@ app.get('/api/status', async (req) => ({
   load: os.loadavg().map((n) => Number(n.toFixed(2))),
   cpus: os.cpus().length,
   streamHeight: cfg.height,
+  // The pause/rewind buffer is the tmpfs and a 1080p channel costs twice a 720p one, so what it holds at
+  // the height in use is measured rather than assumed; the Diagnostics tab renders this.
+  buffer: bufferState(),
   encoder: hw.active,
   host: cfg.host,
   port: cfg.port,
