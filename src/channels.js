@@ -154,6 +154,12 @@ function allocate(name, kind, taken) {
   return n;
 }
 
+// The columns a channel row is read with, and the one place they are listed: the API hands exactly this row
+// to the guide, and `network` is in it because the guide's Networks chip filters on that field - a field the
+// client is not given is a chip that cannot answer. Studio, group, talk and live channels are outside the
+// roster and carry no network, so they answer `null` there.
+export const CHANNEL_COLUMNS = 'id, key, kind, COALESCE(name_override, auto_name) AS name, auto_name, name_override, number, enabled, item_count, grp, network';
+
 const title = (s) => s.replace(/\b\w/g, (c) => c.toUpperCase());
 
 /** The channel a genre airs on, or null when the roster has no row for it - the caller then falls back to the catch-all. */

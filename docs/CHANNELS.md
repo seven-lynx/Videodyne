@@ -199,5 +199,7 @@ slots of their band rather than a reserved number.
 | the catch-alls | `src/channels.js:218-225` |
 | a starter pack's one channel | `channel_group` + `group_mode='single'` on its `libraries` row (`src/starter.js`) |
 | the `network` and `number_locked` columns | `src/db.js:46-50` (fresh), `src/db.js:153-158` (upgrade) |
+| the row the API sends, `network` included | `CHANNEL_COLUMNS` (`src/channels.js:157-161`) |
+| the guide's Networks chip, which filters that field | `FILTERS` (`public/app.js:39-49`) |
 | what a scan produces | `test/channelnames.test.js` |
 

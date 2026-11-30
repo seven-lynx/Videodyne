@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { openDb, setSettings } from '../src/db.js';
-import { inferChannels, setChannelNumber, renumberBands } from '../src/channels.js';
+import { inferChannels, setChannelNumber, renumberBands, CHANNEL_COLUMNS } from '../src/channels.js';
 
 // A channel name is a brand word, not a description of the medium: `Nightshade` is a network whose two
 // channels are `Nightshade` (shows) and `Nightshade Grindhouse` (films), and a music station is its
@@ -176,6 +176,33 @@ test('an install that predates the bands is laid out once, and keeps what the ow
     assert.equal(db.prepare("SELECT value FROM settings WHERE key='numbers'").get().value, 'bands2', 'the marker is written');
 
     assert.deepEqual(renumberBands(db), { moved: 0, done: false }, 'a second boot changes nothing');
+  } finally { done(); }
+});
+
+// The guide's Networks chip filters the rows `/api/channels` answers, so it can only filter a field those rows
+// carry. The column list is imported rather than restated here: drop `network` from the row the client is
+// given and this fails, instead of leaving a chip that quietly lists nothing while both halves look right.
+test('the channel row the client is given carries the network the guide filters on', () => {
+  const { db, lib, show, film, done } = fresh('wbtv-cols-');
+  try {
+    const shows = lib('Shows', 'tv'), films = lib('Films', 'movies');
+    show(shows, 'Spooky', 'horror');
+    film(films, 'Fright', 'horror');
+    inferChannels(db);
+    // a third channel the roster does not name: a studio is a brand, but it is not a network
+    db.prepare("INSERT INTO channels(key,kind,auto_name,number,item_count) VALUES('tv:studio:indie','tv','Indie',900,1)").run();
+
+    const rows = db.prepare(`SELECT ${CHANNEL_COLUMNS} FROM channels ORDER BY number`).all();
+    const row = (n) => rows.find((c) => c.auto_name === n);
+    const tv = row('Nightshade'), movie = row('Nightshade Grindhouse'), studio = row('Indie');
+    assert.ok(tv && movie && studio, `every channel answers a row: ${rows.map((c) => c.auto_name)}`);
+    assert.equal(tv.network, 'nightshade', 'the television channel names its network');
+    assert.equal(movie.network, tv.network, 'its film sibling answers the same one, so one network is one filter');
+    assert.equal(studio.network, null, 'a studio channel is outside the roster and carries no network');
+    assert.deepEqual(
+      ['id', 'key', 'kind', 'name', 'number', 'enabled', 'item_count', 'network'].filter((c) => !(c in tv)),
+      [], 'and the row the guide reads is the one the API documents',
+    );
   } finally { done(); }
 });
 
