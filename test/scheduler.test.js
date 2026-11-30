@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { openDb } from '../src/db.js';
-import { rescheduleFuture } from '../src/scheduler.js';
+import { openDb, setSettings } from '../src/db.js';
+import { rescheduleFuture, ensureChannelSchedule } from '../src/scheduler.js';
 
 // `rescheduleFuture(db, now, [ids])` is the only thing that deletes part of the guide, so an id
 // landing in another channel's `IN (...)` list would wipe a schedule nobody asked about. Both
@@ -65,3 +65,33 @@ test('an id that is not a number deletes nothing instead of building IN (NaN)', 
   assert.equal(future(1), 1);
   assert.equal(future(2), 1);
 });
+
+// A bumper is chosen at random from the ident library, which on a multi-network roster means a
+// Nightshade bumper could open a Gavel programme. A clip named for the network answers first; a
+// network with no bumper of its own keeps the random choice rather than losing its ident.
+test('the bumper named for the channel network plays, and a network without one still gets a bumper', () => {
+  const db = openDb(fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-ident-')));
+  setSettings(db, { identsEnabled: true });
+  db.prepare("INSERT INTO libraries(id,name,path,type) VALUES(1,'Films','/media/films','movies')").run();
+  const item = db.prepare("INSERT INTO items(library_id,kind,path,title,runtime,probed) VALUES(1,'movie',?,?,600,1)");
+  const chan = db.prepare("INSERT INTO channels(key,kind,auto_name,enabled,item_count,network) VALUES(?,'movie',?,1,3,?)");
+  const link = db.prepare('INSERT INTO channel_items(channel_id,item_id) VALUES(?,?)');
+  const [night, gavel] = [['night', 'nightshade'], ['gavel', 'gavel']].map(([key, network]) => {
+    const id = Number(chan.run(key, key, network).lastInsertRowid);
+    for (let n = 1; n <= 3; n++) link.run(id, Number(item.run(`/media/films/${key}${n}.mkv`, `${key} ${n}`).lastInsertRowid));
+    return id;
+  });
+  const ad = db.prepare("INSERT INTO ads(title,source,file,duration,status,kind) VALUES(?,?,?,5,'ready','ident')");
+  const shade = Number(ad.run('bump-nightshade', '/idents/bump-nightshade.mp4', '/idents/bump-nightshade.mp4').lastInsertRowid);
+  const chortle = Number(ad.run('bump-chortle', '/idents/bump-chortle.mp4', '/idents/bump-chortle.mp4').lastInsertRowid);
+  ensureChannelSchedule(db, night, NOW);
+  ensureChannelSchedule(db, gavel, NOW);
+  const idents = (c) => db.prepare("SELECT ad_id FROM blocks WHERE channel_id=? AND kind='ident'").all(c).map((r) => r.ad_id);
+  const own = idents(night);
+  assert.ok(own.length > 0, 'the network channel plays no bumper at all');
+  assert.deepEqual([...new Set(own)], [shade], 'a bumper not named for this network played');
+  const other = idents(gavel);
+  assert.ok(other.length > 0, 'a channel whose network has no bumper lost its ident');
+  assert.ok(other.every((id) => id === shade || id === chortle), `picked outside the ready idents: ${other}`);
+});
+

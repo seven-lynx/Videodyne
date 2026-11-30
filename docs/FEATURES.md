@@ -71,7 +71,7 @@ The complete feature list, by area. For what's new in each version see the [rele
   - **Era-matched adverts**: the year is read from an ad's title or folder name (`1994`, `1990s`, `80s`) and ads from the programme's era are preferred.
   - Videodyne ships with no ads; they come from you.
 - **Channel logos / name bug** on programmes (upload a logo or fall back to the channel name).
-- **Station idents**: a short ident before each programme: a generated card (big channel number and name), or **your own clips** from a folder added as *Station idents / bumpers* (up to 20 seconds each, chosen at random).
+- **Station idents**: a short ident before each programme: a generated card (big channel number and name), or **your own clips** from a folder added as *Station idents / bumpers* (up to 20 seconds each; the one named for the channel's network plays first, otherwise one at random).
 - **Closedown**: an overnight test card ("Off air") in a time window you choose, shown in the guide too.
 - All of the above are individually switchable in Settings.
 
