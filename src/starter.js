@@ -1,6 +1,7 @@
 import { PACKS } from './starters/index.js';
 import { downloadUrl } from './archive.js';
 import { tx } from './db.js';
+import { isUrl, isYoutube } from './iptv.js';
 
 // A pack is a `libraries` row of type `starter` whose path is `starter://<id>`. The catalog pins each
 // row's archive.org identifier and the exact file inside it, so this sync writes the same bytes every
@@ -10,9 +11,20 @@ import { tx } from './db.js';
 // The `libraries` row is made by `addStarterPack` below, never by the sync. Its name, its channel group
 // and `group_mode='single'` are what make the pack one channel, and the libraries route lets a user change
 // them, so a scan that wrote them back would quietly undo that choice on the hour.
+//
+// One pack has no manifest: a `live` pack (`nasa`, `src/starters/nasa.js`) is a single stream URL, and
+// its sync writes the `live_streams` row an `iptv` library writes for a pasted link. Everything after
+// that - the channel, the guide entry, the health check that marks it dead - already exists, so the
+// catalog needed a pack type and not a second mechanism.
 
 /** The `items.kind` a pack's rows become, keyed by the pack's library type (`src/channels.js` does the rest). */
 const KIND = { tv: 'episode', movies: 'movie', clips: 'clip', talk_interviews: 'talk' };
+/**
+ * A pack with no manifest: one stream URL, the row an `iptv` library writes for a single link
+ * (`src/iptv.js:55-56`). It is a pack type like any other in the catalog, so `starterCatalog` and the
+ * Libraries tab need no new concept - only this module does, because there is nothing to fold.
+ */
+const LIVE = 'live';
 
 const normalize = (p) => String(p || '').replace(/\/+$/, '');
 const same = (a, b) => (a ?? null) === (b ?? null);
@@ -25,12 +37,15 @@ const withStatus = (statusCode, message) => Object.assign(new Error(message), { 
  * Fold one pack's manifest into its library: insert a row the manifest added, update one whose fields
  * moved in the catalog, delete one it dropped, and leave the library alone if none of that happened.
  * `progress` is the scan's counters, so a rescan reports what it did like every other library does.
+ *
+ * A `live` pack has no manifest to fold - it is one stream, so it hands over to `syncLivePack` below.
  */
 export function syncStarterLibrary(db, lib, progress, catalog = PACKS) {
   const pack = catalog.find((p) => normalize(`starter://${p.id}`) === normalize(lib.path));
   // A typo'd path, or an id a later catalog dropped, must not read as "every row vanished" and empty
   // the library - the same reason the folder walk keeps its rows when a share looks offline.
   if (!pack) throw new Error(`[starter] "${lib.name}" points at ${lib.path}, which no pack in the catalog has`);
+  if (pack.type === LIVE) return syncLivePack(db, lib, pack, progress);
   const kind = KIND[pack.type];
   if (!kind) throw new Error(`[starter] ${pack.id}: a ${pack.type} library has no item kind`);
   if (!pack.items?.length) throw new Error(`[starter] ${pack.id} is empty, which would leave its library with nothing to air`);
@@ -99,8 +114,38 @@ export function syncStarterLibrary(db, lib, progress, catalog = PACKS) {
   db.prepare('UPDATE libraries SET last_scan=? WHERE id=?').run(Date.now(), lib.id);
 }
 
-// ---------------------------------------------------------------- the library row, and the first boot
+/**
+ * A live pack is one `live_streams` row rather than a manifest, so `syncLiveChannels` (`src/channels.js`)
+ * makes its channel the way it makes one for any pasted URL and the catalog still knows nothing about
+ * channels. The row's identity is `(library_id, url)`: a rescan of an unchanged pack writes nothing, and
+ * a URL the catalog moves replaces the row instead of leaving a second one behind.
+ */
+function syncLivePack(db, lib, pack, progress) {
+  const url = String(pack.url || '').trim();
+  // A pack that names no stream would otherwise become a library that silently airs nothing: refuse it
+  // the way an empty manifest is refused, so a catalog edit cannot ship a channel nobody can tune to.
+  if (!isUrl(url)) throw new Error(`[starter] ${pack.id} is a live pack with no stream URL to air`);
+  const src = isYoutube(url) ? 'youtube' : 'hls';
+  const have = db.prepare('SELECT id,url,name,grp,src_kind FROM live_streams WHERE library_id=?').all(lib.id);
+  let changed = 0;
+  tx(db, () => {
+    for (const r of have) if (r.url !== url) { db.prepare('DELETE FROM live_streams WHERE id=?').run(r.id); changed++; }
+    const row = have.find((r) => r.url === url);
+    if (!row) {
+      db.prepare('INSERT INTO live_streams(library_id,name,url,grp,logo,tvg_id,src_kind) VALUES(?,?,?,?,?,?,?)')
+        .run(lib.id, pack.name, url, pack.name, '', '', src);
+      changed++;
+    } else if (row.name !== pack.name || row.grp !== pack.name || row.src_kind !== src) {
+      db.prepare('UPDATE live_streams SET name=?, grp=?, src_kind=? WHERE id=?').run(pack.name, pack.name, src, row.id);
+      changed++;
+    }
+    db.prepare('UPDATE libraries SET last_scan=? WHERE id=?').run(Date.now(), lib.id);
+  });
+  progress.files = (progress.files || 0) + 1;
+  progress.changed = (progress.changed || 0) + changed;
+}
 
+// ---------------------------------------------------------------- the library row, and the first boot
 /**
  * The settings key that says the packs were offered once. Internal on purpose: it is not in `DEFAULTS`,
  * so `getSettings`/`setSettings` (`src/db.js:237-253`) neither show it on the Settings tab nor let a
@@ -134,26 +179,37 @@ export function removeStarterPack(db, id) {
   return row.id;
 }
 
-/** What the Libraries tab lists: every pack in the catalog, and whether this install already has it. */
+/**
+ * What the Libraries tab lists: every pack in the catalog, and whether this install already has it.
+ * A `live` pack reports `live` and no rows, because there is nothing to count - the tab says so
+ * instead of offering "0 programmes".
+ */
 export function starterCatalog(db, catalog = PACKS) {
   const added = new Set(db.prepare("SELECT path FROM libraries WHERE type='starter'").all().map((r) => normalize(r.path)));
+  const items = (p) => p.items || [];
   return catalog.map((p) => ({
     id: p.id,
     name: p.name,
     type: p.type,
     title: p.show?.title || p.name,
-    items: p.items.length,
-    minutes: Math.round(p.items.reduce((n, it) => n + it.runtime, 0) / 60),
+    items: items(p).length,
+    minutes: Math.round(items(p).reduce((n, it) => n + it.runtime, 0) / 60),
+    live: p.type === LIVE,
+    optIn: !!p.optIn,
     added: added.has(packPath(p.id)),
   }));
 }
 
 /**
- * First boot: a config dir with no library and no marker gets every pack, synced, so the guide has
- * something to air before anything is added. The marker is written on **both** paths - an install that
- * already has a library must not gain eight starter channels on its next boot, and a pack the owner
- * deletes must stay deleted. Deciding what a channel is stays with the caller: this module never plans
- * channels, so the seed is one `inferChannels` away and nothing here knows what a guide is.
+ * First boot: a config dir with no library and no marker gets every pack it may seed, synced, so the
+ * guide has something to air before anything is added. A pack that needs the network to air says
+ * `optIn` and is offered in the catalog instead of seeded - a first boot must not depend on a request
+ * that can be refused, and the eight archive.org packs are offline from their manifests alone.
+ *
+ * The marker is written on **both** paths - an install that already has a library must not gain eight
+ * starter channels on its next boot, and a pack the owner deletes must stay deleted. Deciding what a
+ * channel is stays with the caller: this module never plans channels, so the seed is one
+ * `inferChannels` away and nothing here knows what a guide is.
  */
 export function ensureStarterPacks(db, catalog = PACKS) {
   const seeded = db.prepare('SELECT value FROM settings WHERE key=?').get(SEEDED);
@@ -161,11 +217,12 @@ export function ensureStarterPacks(db, catalog = PACKS) {
     if (!seeded) markSeeded(db);
     return { seeded: 0, packs: [], programmes: 0, reason: seeded ? 'already seeded' : 'this install already has a library' };
   }
+  const seedable = catalog.filter((p) => !p.optIn);
   let programmes = 0;
-  for (const pack of catalog) {
+  for (const pack of seedable) {
     syncStarterLibrary(db, addStarterPack(db, pack.id, catalog), { files: 0, changed: 0, removed: 0 }, catalog);
-    programmes += pack.items.length;
+    programmes += (pack.items || []).length;
   }
   markSeeded(db);
-  return { seeded: catalog.length, packs: catalog.map((p) => p.id), programmes, reason: 'first boot' };
+  return { seeded: seedable.length, packs: seedable.map((p) => p.id), programmes, reason: 'first boot' };
 }

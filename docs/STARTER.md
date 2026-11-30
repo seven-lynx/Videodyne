@@ -22,6 +22,7 @@ the only version of this that can be defended.
 | `prelinger-reel` | Prelinger Reel | clips | 16 | `pd-us` | `prelinger` |
 | `open-movies` | Open Movies | clips | 8 | `cc-by` | `studio.blender.org` |
 | `old-time-radio` | Old-Time Radio | talk_interviews | 11 | `pd-us` | `oldtimeradio` |
+| `nasa` | NASA TV | live | - | `us-gov` | `youtube.com/@NASA/live` |
 
 A `tv` pack is one show, played in manifest order; a `movies` or `clips` pack is a pool, shuffled.
 Both become exactly one channel, because a pack is a library whose channel is its own group - the
@@ -36,6 +37,14 @@ pack, playing one episode at a time. Its rows are MP3s rather than MP4s, which i
 differs - `src/archive.js` picks the playable audio copy (the longest derivative, never a lossless
 `.flac`) instead of the video one.
 
+One pack has no catalogue inside it: `nasa` is a **live** pack, a single stream URL with nothing
+pinned. Its sync writes one `live_streams` row - the row a pasted YouTube link writes - so
+`syncLiveChannels` makes the channel, `/api/epg` gives it a rolling two-hour entry, and the stream check
+marks it dead rather than airing a test card. `yt-dlp` is what turns the URL into something ffmpeg
+opens, so on a host without it the channel is listed and plays nothing. It is `optIn`: a first boot
+seeds the eight archive.org packs and only offers this one, because nothing about a live feed can be
+proved offline.
+
 ## What a basis means
 
 | Basis | What it claims | What it requires |
@@ -47,16 +56,19 @@ differs - `src/archive.js` picks the playable audio copy (the longest derivative
 
 The claim is per row, and `test/starter.test.js` refuses a row with no basis, a public-domain row
 whose name or file looks like a restoration, and any pack under three quarters of an hour of
-material.
+material. A `live` pack has no rows to add up, so that last rule has nothing to say about it - what
+it has instead is a URL that must be one, and a viewer to prove it answers.
 
 ## What is deliberately not here
 
 - **Family Guy and The Simpsons.** Neither is public domain and neither has an official free feed.
   Disney+ runs a 24/7 *Simpsons* stream and Family Guy lives on Hulu and Disney+; a marathon of
   either is a marathon of copies the user already owns, through a folder or a media server.
-- **Official YouTube channels.** Bob Ross and Mystery Science Theater 3000 both publish full
-  episodes, but reading them means extracting the video, which is outside YouTube's terms. Nothing
-  in this catalog depends on it.
+- **Official YouTube channels, with one exception.** Bob Ross and Mystery Science Theater 3000 both
+  publish full episodes, but reading them means extracting the video, which is outside YouTube's
+  terms. Nothing here stores a YouTube video. The exception is `nasa`: a live relay of NASA's own
+  channel, kept as a URL and never as a copy, and added only if the owner asks for it (`optIn`) - the
+  same act as pasting a YouTube live link, and the same judgement.
 - **Any DRM service.** No subscription, no player-only feed, no token.
 - **Restored or colorized transfers**, for the reason in the table above.
 - **Music.** A music pack needs a per-pack `track` decision, and a music library the user already has

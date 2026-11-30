@@ -8,6 +8,7 @@ import { row } from './row.js';
 import bMovieBunker from './b-movie-bunker.js';
 import dragnet from './dragnet.js';
 import hillbillies from './hillbillies.js';
+import nasa from './nasa.js';
 import nightCustomers from './night-customers.js';
 import oldTimeRadio from './old-time-radio.js';
 import openMovies from './open-movies.js';
@@ -16,6 +17,11 @@ import prelingerReel from './prelinger-reel.js';
 
 export { row };
 
-/** @type {Array<object>} */
-export const PACKS = [dragnet, hillbillies, ozzie, bMovieBunker, nightCustomers, prelingerReel, openMovies, oldTimeRadio];
+/**
+ * The catalog, in the order the Libraries tab lists it. Every pack but the last is a manifest of
+ * pinned archive.org rows; `nasa` is a `live` pack - one stream URL and nothing to pin - and it is
+ * `optIn`, so the first boot offers it without seeding it (`src/starter.js`).
+ * @type {Array<object>}
+ */
+export const PACKS = [dragnet, hillbillies, ozzie, bMovieBunker, nightCustomers, prelingerReel, openMovies, oldTimeRadio, nasa];
 

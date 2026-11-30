@@ -147,12 +147,17 @@ default (`movieDecadeChannels`, and the radio decades are always on, `docs/SETTI
 
 ## Starter packs
 
-The eight starters (`docs/STARTER.md`) are `libraries` rows of type `starter` whose path is
+The eight archive.org starters (`docs/STARTER.md`) are `libraries` rows of type `starter` whose path is
 `starter://<id>`, each carrying its own name as `channel_group` with `group_mode='single'`
 (`src/starter.js`). That pair is the whole mechanism: `src/channels.js:324-326` gives the pack one
 channel named after it and keeps it out of the genre, studio and decade channels - the same rule a
 hand-made "one channel" library gets. So a pack is curated the way a group channel is, and nothing in
 `src/channels.js` knows what a starter is.
+
+One pack has no catalogue to fold: `nasa` is a `live` pack, so its sync writes a single `live_streams`
+row - the row a pasted YouTube link writes - and `syncLiveChannels` (`src/channels.js:432-467`) makes its
+channel the way it makes any other live one. That is why the guide gives it a rolling entry instead of a
+schedule, and why it needs `yt-dlp` to play. It is `optIn`, so a first boot offers it and does not add it.
 
 ## Numbers
 
