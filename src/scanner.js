@@ -8,6 +8,7 @@ import { probe, probeTags, run } from './media.js';
 import { syncIptvLibrary } from './iptv.js';
 import { isRemote, scanMediaServer } from './mediaserver.js';
 import { syncStarterLibrary } from './starter.js';
+import { scanYoutubeLibrary } from './youtube.js';
 
 const VIDEO = new Set(['.mkv', '.mp4', '.avi', '.m4v', '.mov', '.wmv', '.ts', '.m2ts', '.mpg', '.mpeg', '.flv', '.webm', '.divx', '.vob', '.ogm']);
 const EXTRA_FILE = /(^|[-_. ])(trailer|sample|featurette|behindthescenes|deleted|interview|clip)\.[^.]+$/i;
@@ -67,6 +68,7 @@ export async function scanLibrary(db, lib, progress) {
   if (lib.type === 'iptv') return syncIptvLibrary(db, lib, progress);
   if (lib.type === 'radio' || TALK[lib.type]) return scanRadio(db, lib, progress);
   if (lib.type === 'starter') return syncStarterLibrary(db, lib, progress); // a catalog pack: its manifest is the library, so there is no folder to walk
+  if (lib.type === 'youtube') return scanYoutubeLibrary(db, lib, progress); // a channel URL, listed by yt-dlp into `yt:` videos
   const io = new Pool(cfg.scanConcurrency);
   const readdir = (d) => io.run(() => fs.readdir(d, { withFileTypes: true }));
   const stat = (p) => io.run(() => fs.stat(p)).catch(() => null);

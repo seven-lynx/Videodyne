@@ -156,7 +156,7 @@ app.post('/api/libraries', async (req, reply) => {
       return reply.code(500).send({ error: 'could not add the library: ' + (e?.message || e) });
     }
   }
-  if (!['movies', 'tv', 'music', 'clips', 'radio', 'talk_interviews', 'talk_podcasts', 'talk_audiobooks', 'iptv', 'ads', 'ads_tv', 'ads_movies', 'ads_idents', 'starter'].includes(type)) return reply.code(400).send({ error: 'invalid library type' });
+  if (!['movies', 'tv', 'music', 'clips', 'radio', 'talk_interviews', 'talk_podcasts', 'talk_audiobooks', 'iptv', 'ads', 'ads_tv', 'ads_movies', 'ads_idents', 'starter', 'youtube'].includes(type)) return reply.code(400).send({ error: 'invalid library type' });
   if (type === 'starter') { // a catalog pack, not a folder: the path is the pack's id and no directory is asked for
     try {
       const lib = addStarterPack(db, String(p || '').replace(/^starter:\/\//, ''));
@@ -168,7 +168,16 @@ app.post('/api/libraries', async (req, reply) => {
   }
   let real;
   let label;
-  if (type === 'iptv') {
+  if (type === 'youtube') {
+    // a channel URL, never a folder: the scan hands this exact string to yt-dlp, so nothing is resolved
+    // against a media root and no directory is ever asked for
+    const v = String(p || '').trim();
+    let host = '';
+    try { host = new URL(v).hostname; } catch { /* not a URL at all */ }
+    if (!isUrl(v) || !/^(www\.|m\.)?(youtube\.com|youtu\.be)$/i.test(host)) return reply.code(400).send({ error: 'enter a YouTube channel URL, e.g. https://www.youtube.com/@NASA' });
+    real = v;
+    label = v.replace(/^https?:\/\/(www\.|m\.)?/i, '').replace(/[?#].*$/, '').replace(/\/+$/, '').slice(0, 60);
+  } else if (type === 'iptv') {
     // a playlist / stream / YouTube URL, or a playlist file inside an allowed folder
     const v = String(p || '').trim();
     if (isUrl(v)) { real = v; try { label = new URL(v).hostname; } catch { label = v; } }
