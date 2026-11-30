@@ -11,7 +11,7 @@ import { openDb, getSettings, setSettings, sqliteProbe, DB_FILE } from './db.js'
 import { registerGuide } from './guide.js';
 import { scanLibrary } from './scanner.js';
 import { ensureStarterPacks, addStarterPack, removeStarterPack, starterCatalog } from './starter.js';
-import { inferChannels, syncLiveChannels, talkPerTitle, setChannelNumber, renumberBands } from './channels.js';
+import { inferChannels, syncLiveChannels, talkPerTitle, setChannelNumber, renumberBands, CHANNEL_COLUMNS } from './channels.js';
 import { checkStreams, isUrl } from './iptv.js';
 import { discover, forgetSource, normalizeUrl } from './mediaserver.js';
 import { discoverPlex, plexClientId } from './plex.js';
@@ -297,11 +297,10 @@ app.get('/api/browse', async (req, reply) => {
 });
 
 // ---------------------------------------------------------------- channels / EPG
-const channelRow = `id, key, kind, COALESCE(name_override, auto_name) AS name, auto_name, name_override, number, enabled, item_count, grp`;
 
 app.get('/api/channels', (req) => {
   const all = req.query.all === '1';
-  return db.prepare(`SELECT ${channelRow} FROM channels ${all ? '' : 'WHERE enabled=1 AND item_count>0'} ORDER BY number, id`).all()
+  return db.prepare(`SELECT ${CHANNEL_COLUMNS} FROM channels ${all ? '' : 'WHERE enabled=1 AND item_count>0'} ORDER BY number, id`).all()
     .map((c) => ({ ...c, logo: !!logoFile(c.id) }));
 });
 
@@ -345,7 +344,7 @@ app.patch('/api/channels/:id', async (req, reply) => {
     db.prepare('UPDATE channels SET enabled=? WHERE id=?').run(enabled ? 1 : 0, id);
     if (enabled) ensureChannelSchedule(db, Number(id));
   }
-  return db.prepare(`SELECT ${channelRow} FROM channels WHERE id=?`).get(id);
+  return db.prepare(`SELECT ${CHANNEL_COLUMNS} FROM channels WHERE id=?`).get(id);
 });
 
 app.post('/api/channels/rebuild', async () => { inferChannels(db); await rescheduleFuture(db); return { ok: true }; });
