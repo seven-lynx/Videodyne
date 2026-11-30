@@ -1,0 +1,145 @@
+import { cfg } from './config.js';
+import { run } from './media.js';
+import { tx } from './db.js';
+import { isUrl } from './iptv.js';
+import { resolveMedia } from './mediaserver.js';
+
+// A YouTube channel as a library (`type: 'youtube'`): the `libraries.path` is the channel URL and what
+// the channel holds is asked for with `yt-dlp --flat-playlist`, once per scan. Every item is stored as
+// `yt:<videoId>` - an address, not bytes - because a resolved YouTube link expires; the broadcaster
+// turns one into a stream URL just before it airs, cached the way `openLive` caches a live stream
+// (`src/iptv.js:94-117`) and warmed by its lookahead so the resolve is not paid at air time.
+//
+// Nothing here downloads, and nothing here decides whether a channel may be watched: that is the
+// uploader's licence and the viewer's call, which is why the library is opt-in and `docs/STARTER.md`
+// names whose call an official channel is.
+
+const YT = 'yt:';
+/** How many videos one scan reads: a channel is a channel at 500, and a listing of everything is not. */
+const LIMIT = 500;
+/**
+ * The `items.kind` a channel's videos become. Uploads are unrelated to each other, so they are clips -
+ * shuffled, no show to invent - and `src/channels.js` builds the channel from that.
+ */
+const KIND = 'clip';
+
+/** A stored item path for one YouTube video, and the test for it (`items.path` is the address). */
+export const ytPath = (id) => YT + String(id);
+export const isYtPath = (p) => typeof p === 'string' && p.startsWith(YT);
+const videoId = (p) => String(p).slice(YT.length);
+
+/**
+ * The items a channel holds, from one `yt-dlp -J --flat-playlist` answer.
+ *
+ * A live or upcoming entry is left out, and so is one with no duration: the scheduler places a
+ * programme by its runtime and a stream has none, so airing one would put a hole in the channel. A
+ * repeated id is one item, and the order is yt-dlp's (newest first), which the channel shuffles anyway.
+ */
+export function entriesFrom(json) {
+  const list = Array.isArray(json?.entries) ? json.entries : [];
+  const out = [];
+  const seen = new Set();
+  for (const e of list) {
+    const id = String(e?.id || '').trim();
+    const runtime = Math.round(Number(e?.duration));
+    // a YouTube id is 11 characters of base64url; anything shorter is not a video in a listing
+    if (!/^[\w-]{8,}$/.test(id) || seen.has(id)) continue;
+    if (e.is_live || e.live_status === 'is_live' || e.live_status === 'is_upcoming') continue;
+    if (!Number.isFinite(runtime) || runtime < 1) continue;
+    seen.add(id);
+    out.push({ path: ytPath(id), title: String(e.title || id).replace(/\s+/g, ' ').trim().slice(0, 200), runtime });
+  }
+  return out;
+}
+
+/**
+ * Fold one channel's listing into its library: insert a video that is new, update one whose title or
+ * runtime moved, delete one the channel dropped - and write nothing when none of that happened, so a
+ * rescan is free. `progress` is the scan's counters, so this reports what it did like any other library.
+ *
+ * A listing that comes back empty throws instead of emptying the library: a sign-in wall, a renamed
+ * channel and a network that answered with nothing all look like "every video was deleted", and the
+ * channel would go dark for a reason nobody could see. `exec` is injected so a test needs no yt-dlp.
+ */
+export async function scanYoutubeLibrary(db, lib, progress, { exec = run, limit = LIMIT } = {}) {
+  const url = String(lib.path || '').trim();
+  if (!isUrl(url)) throw new Error(`[youtube] "${lib.name}" points at ${url}, which is not a channel URL`);
+  const r = await exec(cfg.ytdlp, ['-J', '--flat-playlist', '--no-warnings', '--ignore-errors', '--playlist-end', String(limit), url], { timeout: 180000 });
+  if (r.code !== 0) {
+    const err = String(r.err || '').trim();
+    const why = /ENOENT|not recognized|not found/i.test(err)
+      ? 'yt-dlp is not installed: put it on PATH or set YTDLP_PATH (docs/ENVIRONMENT.md)'
+      : err.split('\n').filter(Boolean).pop();
+    throw new Error(`[youtube] "${lib.name}": yt-dlp could not read ${url}${why ? `: ${why}` : ''}`);
+  }
+  let json;
+  try { json = JSON.parse(r.out); } catch { throw new Error(`[youtube] "${lib.name}": yt-dlp's answer for ${url} was not JSON`); }
+  const items = entriesFrom(json);
+  if (!items.length) throw new Error(`[youtube] "${lib.name}": ${url} listed no playable video, so the library was left as it was`);
+
+  const existing = new Map();
+  for (const row of db.prepare('SELECT id,path,title,runtime FROM items WHERE library_id=?').all(lib.id)) existing.set(row.path, row);
+  const owner = db.prepare('SELECT library_id FROM items WHERE path=?');
+  const insItem = db.prepare("INSERT INTO items(library_id,kind,path,title,plot,year,aired,runtime,probed,genres) VALUES (?,?,?,?,'',NULL,NULL,?,1,'[]')");
+  const updItem = db.prepare('UPDATE items SET title=?,runtime=?,probed=1 WHERE id=?');
+  const delItem = db.prepare('DELETE FROM items WHERE path=? AND library_id=?');
+
+  const seen = new Set();
+  let changed = 0, removed = 0, shared = 0;
+
+  tx(db, () => {
+    for (const it of items) {
+      seen.add(it.path);
+      const ex = existing.get(it.path);
+      if (!ex) {
+        // the same video on two channels is one `items.path`; the row the other library owns stays its own
+        if (owner.get(it.path)) { shared++; continue; }
+        changed++;
+        insItem.run(lib.id, KIND, it.path, it.title, it.runtime);
+        continue;
+      }
+      if (ex.title === it.title && ex.runtime === it.runtime) continue;
+      changed++;
+      updItem.run(it.title, it.runtime, ex.id);
+    }
+    for (const p of existing.keys()) if (!seen.has(p)) { delItem.run(p, lib.id); removed++; }
+  });
+
+  progress.files = (progress.files || 0) + items.length;
+  progress.changed = (progress.changed || 0) + changed;
+  if (removed) progress.removed = (progress.removed || 0) + removed;
+  if (shared) console.log(`[youtube] "${lib.name}": ${shared} video(s) already belong to another library and were left there`);
+  db.prepare('UPDATE libraries SET last_scan=? WHERE id=?').run(Date.now(), lib.id);
+}
+
+// ---------------------------------------------------------------- playing one video
+
+const playCache = new Map(); // video id -> { at, url }
+const FAIL_TTL = 10 * 1000;
+const PLAY_TTL = 20 * 60 * 1000; // a resolved link lasts hours; a short cache makes a re-tune instant
+/** A run of this video failed: do not trust the cached link, but do not re-resolve it more than once every few seconds. */
+export const forgetYt = (ref) => playCache.set(videoId(ref), { at: Date.now(), url: null });
+
+/**
+ * The stream URL to play one video from right now, or null when YouTube offers nothing this server can
+ * read as one input.
+ *
+ * A programme is one ffmpeg input (`runContent`), so the ladder asks for a *combined* format under the
+ * stream height and refuses an answer with two URLs: YouTube serves some videos only as separate video
+ * and audio tracks, and playing the first line alone would air a picture with no sound.
+ */
+export async function resolveYt(ref, { exec = run } = {}) {
+  const id = videoId(ref);
+  const hit = playCache.get(id);
+  if (hit && Date.now() - hit.at < (hit.url ? PLAY_TTL : FAIL_TTL)) return hit.url;
+  const r = await exec(cfg.ytdlp, ['-g', '--no-warnings', '--no-playlist', '--js-runtimes', 'node', '-f', 'b[height<=720]/b', `https://www.youtube.com/watch?v=${id}`], { timeout: 45000 });
+  const urls = String(r.out || '').split('\n').map((s) => s.trim()).filter((s) => isUrl(s));
+  const url = r.code === 0 && urls.length === 1 ? urls[0] : null;
+  if (!url && r.code === 0 && urls.length > 1) console.error(`[youtube] ${id} has no combined format at 720p or below; leaving it out`);
+  playCache.set(id, { at: Date.now(), url });
+  if (playCache.size > 500) playCache.delete(playCache.keys().next().value);
+  return url;
+}
+
+/** The URL ffmpeg should read for a stored item path: a file or media-server path as before, a `yt:` video resolved. */
+export const playableFor = (db, stored, opts) => (isYtPath(stored) ? resolveYt(stored, opts) : Promise.resolve(resolveMedia(db, stored)));

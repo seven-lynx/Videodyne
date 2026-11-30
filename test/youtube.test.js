@@ -1,0 +1,168 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { openDb } from '../src/db.js';
+import { inferChannels } from '../src/channels.js';
+import { entriesFrom, ytPath, isYtPath, scanYoutubeLibrary, resolveYt, forgetYt, playableFor } from '../src/youtube.js';
+
+// A YouTube channel is a library of addresses: the scan reads a listing and stores `yt:<videoId>`, and
+// playing one resolves a link at air time. yt-dlp is injected into both halves, so no test here spawns
+// it and none needs the network - the end-to-end run is the container's, which is where yt-dlp exists
+// (docs/STARTER.md). What a fixture cannot prove is that YouTube still serves a channel; what it can is
+// that a listing of any shape becomes the right rows.
+
+const URL = 'https://www.youtube.com/@a-channel';
+
+// One channel as yt-dlp describes it: a plain video, a live stream, an upcoming premiere, an entry with
+// no duration, a repeated id and something that is not a video id at all.
+const LISTING = {
+  id: 'UCnot-a-real-channel',
+  title: 'A Channel',
+  entries: [
+    { id: 'aaaaaaaaaaa', title: 'The  First  Video ', duration: 601 },
+    { id: 'bbbbbbbbbbb', title: 'A live one', duration: 0, is_live: true },
+    { id: 'ccccccccccc', title: 'An upcoming one', duration: null, live_status: 'is_upcoming' },
+    { id: 'ddddddddddd', title: 'No duration', duration: null },
+    { id: 'aaaaaaaaaaa', title: 'The First Video (repeat)', duration: 601 },
+    { id: 'eeeeeeeeeee', title: 'A second video', duration: 120.4 },
+    { id: 'short', title: 'not a video id', duration: 300 },
+  ],
+};
+
+const listOf = (...entries) => ({ entries });
+const execOf = (json) => async () => ({ code: 0, out: JSON.stringify(json), err: '' });
+
+function fresh() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-youtube-'));
+  const db = openDb(dir);
+  return { db, done: () => { db.close?.(); fs.rmSync(dir, { recursive: true, force: true }); } };
+}
+
+/** The `libraries` row the add route writes for a channel: its path is the URL, and no folder is involved. */
+const addLib = (db) => Number(db.prepare("INSERT INTO libraries(name,path,type) VALUES('a-channel',?,'youtube')").run(URL).lastInsertRowid);
+const asLib = (id) => ({ id, name: 'a-channel', path: URL, type: 'youtube' });
+
+test('a flat listing becomes yt: items, and the unplayable entries stay out', () => {
+  const items = entriesFrom(LISTING);
+  assert.deepEqual(items.map((i) => i.path), ['yt:aaaaaaaaaaa', 'yt:eeeeeeeeeee'], 'a live, upcoming or duration-less entry cannot be placed on a channel');
+  assert.deepEqual(items.map((i) => i.runtime), [601, 120], 'the runtime is the listing\'s own duration, rounded');
+  assert.equal(items[0].title, 'The First Video', 'a guide shows a title on one line, so runs of whitespace collapse');
+  assert.equal(isYtPath(items[0].path), true);
+  assert.equal(isYtPath('https://archive.org/download/x/y.mp4'), false);
+  assert.equal(ytPath('x'), 'yt:x');
+  assert.deepEqual(entriesFrom({ entries: null }), [], 'a channel with nothing in it is an empty listing, not a crash');
+  assert.deepEqual(entriesFrom({}), []);
+});
+
+test('a scan writes the videos, and a second scan of the same listing writes nothing', async () => {
+  const { db, done } = fresh();
+  try {
+    const lib = asLib(addLib(db));
+    const first = {};
+    await scanYoutubeLibrary(db, lib, first, { exec: execOf(LISTING) });
+    const rows = db.prepare('SELECT kind,path,title,runtime,probed FROM items WHERE library_id=? ORDER BY path').all(lib.id);
+    assert.equal(rows.length, 2);
+    assert.equal(rows.every((r) => r.kind === 'clip'), true, 'a channel of unrelated uploads is clips, not episodes of a show nobody made');
+    assert.equal(rows.every((r) => r.probed === 1), true, 'the listing already gave the runtime, so no ffprobe is needed');
+    assert.deepEqual(rows.map((r) => r.runtime), [601, 120]);
+    assert.equal(first.files, 2);
+
+    const again = {};
+    await scanYoutubeLibrary(db, lib, again, { exec: execOf(LISTING) });
+    assert.equal(again.changed, 0, 'a rescan of the same channel counted changes');
+    assert.equal(again.removed, undefined, 'a rescan removed rows');
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM items WHERE library_id=?').get(lib.id).n, 2);
+  } finally { done(); }
+});
+
+test('a title that moved is updated, and a video the channel dropped leaves', async () => {
+  const { db, done } = fresh();
+  try {
+    const lib = asLib(addLib(db));
+    await scanYoutubeLibrary(db, lib, {}, { exec: execOf(LISTING) });
+    const prog = {};
+    await scanYoutubeLibrary(db, lib, prog, { exec: execOf(listOf(
+      { id: 'aaaaaaaaaaa', title: 'Renamed', duration: 601 },
+      { id: 'fffffffffff', title: 'Brand new', duration: 60 },
+    )) });
+    const rows = db.prepare('SELECT path,title FROM items WHERE library_id=? ORDER BY path').all(lib.id).map((r) => ({ path: r.path, title: r.title }));
+    assert.deepEqual(rows, [{ path: 'yt:aaaaaaaaaaa', title: 'Renamed' }, { path: 'yt:fffffffffff', title: 'Brand new' }]);
+    assert.equal(prog.changed, 2, 'the rename and the new video are both changes');
+    assert.equal(prog.removed, 1, 'a video the channel dropped was left behind');
+  } finally { done(); }
+});
+
+test('a listing that comes back empty leaves the library alone', async () => {
+  const { db, done } = fresh();
+  try {
+    const lib = asLib(addLib(db));
+    await scanYoutubeLibrary(db, lib, {}, { exec: execOf(LISTING) });
+    // a sign-in wall, a renamed channel and an offline network all answer with nothing: believing them
+    // would empty the channel for a reason nobody watching it could see
+    await assert.rejects(scanYoutubeLibrary(db, lib, {}, { exec: execOf({ entries: [] }) }), /listed no playable video/);
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM items WHERE library_id=?').get(lib.id).n, 2, 'an empty listing emptied the channel');
+  } finally { done(); }
+});
+
+test('a channel with no yt-dlp, or one yt-dlp refuses, says why', async () => {
+  const { db, done } = fresh();
+  try {
+    const lib = asLib(addLib(db));
+    const missing = async () => ({ code: -1, out: '', err: 'spawn yt-dlp ENOENT' });
+    await assert.rejects(scanYoutubeLibrary(db, lib, {}, { exec: missing }), /yt-dlp is not installed/, 'a missing binary must name itself and the setting that fixes it');
+    const refused = async () => ({ code: 1, out: '', err: 'WARNING: something\nERROR: [youtube] @a-channel: This channel does not exist' });
+    await assert.rejects(scanYoutubeLibrary(db, lib, {}, { exec: refused }), /This channel does not exist/, "the last line of yt-dlp's error is the one worth showing");
+    const notJson = async () => ({ code: 0, out: 'not json', err: '' });
+    await assert.rejects(scanYoutubeLibrary(db, lib, {}, { exec: notJson }), /was not JSON/);
+  } finally { done(); }
+});
+
+test('a video is resolved once, and an answer with two URLs is refused', async () => {
+  const calls = [];
+  const one = async (cmd, args) => { calls.push(args[args.length - 1]); return { code: 0, out: 'https://rr1.googlevideo.com/a\n', err: '' }; };
+  assert.equal(await resolveYt('yt:ggggggggggg', { exec: one }), 'https://rr1.googlevideo.com/a');
+  assert.equal(await resolveYt('yt:ggggggggggg', { exec: one }), 'https://rr1.googlevideo.com/a');
+  assert.equal(calls.length, 1, 'a second tune-in re-resolved the link instead of using the cache');
+  assert.match(calls[0], /watch\?v=ggggggggggg$/, 'the resolved address is the video id, never the stored path');
+
+  // YouTube serves some videos only as a video track plus an audio track, and a programme is one ffmpeg
+  // input: playing the first line alone would air a picture with no sound
+  const two = async () => ({ code: 0, out: 'https://rr1.googlevideo.com/v\nhttps://rr1.googlevideo.com/a\n', err: '' });
+  assert.equal(await resolveYt('yt:hhhhhhhhhhh', { exec: two }), null);
+
+  const dead = async () => ({ code: 1, out: '', err: 'ERROR: Video unavailable' });
+  assert.equal(await resolveYt('yt:iiiiiiiiiii', { exec: dead }), null);
+  assert.equal(await resolveYt('yt:iiiiiiiiiii', { exec: () => { throw new Error('resolved a video that just failed'); } }), null, 'a failure is remembered briefly, so a loop cannot hammer yt-dlp');
+});
+
+test('forgetYt is what a failed run asks for, and the next answer is held back briefly', async () => {
+  const ok = async () => ({ code: 0, out: 'https://rr1.googlevideo.com/k\n', err: '' });
+  assert.equal(await resolveYt('yt:kkkkkkkkkkk', { exec: ok }), 'https://rr1.googlevideo.com/k');
+  forgetYt('yt:kkkkkkkkkkk');
+  assert.equal(await resolveYt('yt:kkkkkkkkkkk', { exec: () => { throw new Error('re-resolved the moment a run failed'); } }), null);
+});
+
+test('a plain path is passed straight through, so only a yt: item costs a resolve', async () => {
+  const { db, done } = fresh();
+  try {
+    const file = path.join('media', 'A Film.mkv');
+    assert.equal(await playableFor(db, file, { exec: () => { throw new Error('resolved a local file'); } }), file);
+    const ok = async () => ({ code: 0, out: 'https://rr1.googlevideo.com/z\n', err: '' });
+    assert.equal(await playableFor(db, 'yt:jjjjjjjjjjj', { exec: ok }), 'https://rr1.googlevideo.com/z');
+  } finally { done(); }
+});
+
+test('a channel library becomes one channel, with its videos on it', async () => {
+  const { db, done } = fresh();
+  try {
+    const lib = asLib(addLib(db));
+    await scanYoutubeLibrary(db, lib, {}, { exec: execOf(LISTING) });
+    inferChannels(db);
+    const rows = db.prepare('SELECT kind, item_count FROM channels WHERE item_count > 0').all();
+    assert.equal(rows.length, 1, 'a clips library is a channel of its own, never a genre or decade split');
+    assert.equal(rows[0].kind, 'clips');
+    assert.equal(rows[0].item_count, 2);
+  } finally { done(); }
+});

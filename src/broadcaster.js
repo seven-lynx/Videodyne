@@ -12,6 +12,7 @@ import { findLyrics, buildAss, fontFamily, parseLyrics } from './lyrics.js';
 import { resolveMedia, isRemote, remoteLyrics } from './mediaserver.js';
 import { select as selectStreams, subtitleFilter, filterPath } from './streams.js';
 import { openLive, forgetLive, isUrl } from './iptv.js';
+import { isYtPath, playableFor, forgetYt } from './youtube.js';
 import { getBlockAt, ensureChannelSchedule } from './scheduler.js';
 
 const SEG_SECONDS = 4;
@@ -220,8 +221,11 @@ export class Broadcaster {
       if (block && (block.kind !== 'ad' || block.file)) {
         dur = block.end - cursor;
         if (dur < 0.05) { cursor = block.end + 0.01; continue; }
+        // a `yt:` item is an address, not a file: the link has to be resolved before ffmpeg can open it,
+        // and `warmStreams` has usually already paid for it by the time the block airs
+        const file = await playableFor(this.db, block.file);
         plan = {
-          file: resolveMedia(this.db, block.file), stored: block.file, offset: block.in_point + (cursor - block.start), promo: block.kind === 'promo' ? block : null, elapsed: cursor - block.start, content: block.kind === 'content' && ['episode', 'movie'].includes(block.item_kind),
+          file, stored: block.file, offset: block.in_point + (cursor - block.start), promo: block.kind === 'promo' ? block : null, elapsed: cursor - block.start, content: block.kind === 'content' && ['episode', 'movie'].includes(block.item_kind),
           meta: ['musicvideo', 'track', 'talk'].includes(block.item_kind)
             ? { kind: block.item_kind, title: block.m_title, artist: block.m_artist, album: block.m_album, year: block.m_year, poster: block.m_poster, runtime: block.m_runtime, label: firstOf(block.m_genres) } : null,
         };
@@ -260,7 +264,7 @@ export class Broadcaster {
       if (this.stopped) return;
       // a piece that keeps dying after a second or two (damaged file) must not respawn ffmpeg in a tight loop: give up on it
       if (ok && produced < Math.min(dur - 1.2, 3)) this.shortRuns = (this.shortRuns || 0) + 1; else this.shortRuns = 0;
-      if (this.shortRuns >= 3) { this.shortRuns = 0; ok = false; console.error(`[ch${this.id}] a piece keeps failing, showing the test card instead: ${hideKeys(plan?.file || 'generated')}`); }
+      if (this.shortRuns >= 3) { this.shortRuns = 0; ok = false; if (plan && isYtPath(plan.stored)) forgetYt(plan.stored); console.error(`[ch${this.id}] a piece keeps failing, showing the test card instead: ${hideKeys(plan?.file || 'generated')}`); }
       if (ok) {
         cursor += produced >= dur - 1.2 ? dur : produced;
       } else {
@@ -286,11 +290,16 @@ export class Broadcaster {
       const rows = this.db.prepare(`SELECT i.path FROM blocks b JOIN items i ON i.id=b.item_id
         WHERE b.channel_id=? AND b.kind='content' AND i.kind IN ('episode','movie') AND b.end>? AND b.start<? ORDER BY b.start LIMIT 3`).all(this.id, cursor, cursor + 600);
       this.warmedFiles ||= new Set();
-      for (const { path: stored } of rows) {
-        const file = resolveMedia(this.db, stored);
-        if (this.warmedFiles.has(file)) continue;
+      const warm = (file) => {
+        if (!file || this.stopped || this.warmedFiles.has(file)) return;
         this.warmedFiles.add(file);
         probeFile(file).then((info) => { if (info && !this.stopped) selectStreams(file, info, getSettings(this.db)); }).catch(() => {});
+      };
+      for (const { path: stored } of rows) {
+        // a `yt:` item has no file until YouTube's link is resolved, so it warms the URL the loop will
+        // await (src/youtube.js) rather than resolving it twice
+        if (isYtPath(stored)) playableFor(this.db, stored).then(warm).catch(() => {});
+        else warm(resolveMedia(this.db, stored));
       }
     } catch { /* best effort */ }
   }
