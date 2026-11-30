@@ -14,8 +14,10 @@ This is a separate application from the pre-rename `WBTV` desktop client: instal
 
 The same window can carry Videodyne instead of reaching for it. In that mode it starts
 `src/server.js` as a child process, waits for `GET /healthz` to answer, and then opens the guide on it.
-Closing the window hides it and the server keeps airing for the TVs; **Quit** stops the server and the
-ffmpeg processes it started.
+Closing the window stops what it was watching, then hides it: the server keeps airing for the TVs, and
+**Quit** stops the server and the ffmpeg processes it started. (Only this window's viewer leaves - a TV on
+the same channel is untouched. The `S` key or the player's **Stop watching** button does the same thing
+without closing the window.)
 
 It is off by default. Turn it on with `"embedded": true` in the app's `settings.json`, or with
 `VIDEODYNE_EMBEDDED=1`, then run `npm start` as below. The child is a plain Node runtime -

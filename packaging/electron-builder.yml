@@ -21,11 +21,15 @@ beforePack: ../packaging/prepare.cjs
 files:
   - main.js
   - preload.js
+  - session.js
   - connect.html
   - embedded.js
   - supervisor.js
   - ffmpeg.js
   - wizard/**/*
+  # the tray's own image. `build/` is buildResources and is not packed (it names the .exe icon), so a
+  # tray built from `build/icon.png` was an empty image at runtime and a blank space on the taskbar.
+  - assets/**/*
   - package.json
 
 # The server the window can carry. `to: payload` is the layout desktop/embedded.js:78-84 resolves against
