@@ -8,5 +8,8 @@ contextBridge.exposeInMainWorld('videodyneDesktop', {
     browse: () => ipcRenderer.invoke('wizard:browse'),
     finish: (answers) => ipcRenderer.invoke('wizard:save', answers),
   },
+  // The window is being closed down to the tray: main.js sends this before it hides, so the page can
+  // stop its own stream first (desktop/session.js explains why hiding alone is not enough).
+  onLeave: (cb) => { if (typeof cb === 'function') ipcRenderer.on('videodyne:leave', () => cb()); },
 });
 

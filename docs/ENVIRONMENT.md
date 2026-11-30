@@ -44,7 +44,8 @@ use local time. `NODE_ENV=production` is set in the image and changes nothing in
 Two of these are traps worth knowing:
 
 - **`VIDEODYNE_HEIGHT` is not a live knob.** It seeds `streamHeight` (`db.js:142`), which is then fitted to
-  `480 | 576 | 720`. `VIDEODYNE_HEIGHT=1080` silently becomes 720. 1080p is not supported today.
+  `480 | 576 | 720 | 1080`. A value off that ladder (say `VIDEODYNE_HEIGHT=900`) silently becomes 720.
+  1080p costs about twice the CPU of 720p, so it is a deliberate choice rather than a default.
 - **`VIDEODYNE_HWACCEL` beats the setting.** `hw.js:72` reads it over the value `server.js:532` passes, so a
   container left with `VIDEODYNE_HWACCEL=none` will ignore a user who selects VAAPI in the UI.
 

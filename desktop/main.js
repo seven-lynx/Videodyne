@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createEmbedded, resolveRuntime, serverEnv, DEFAULT_PORT } = require('./embedded');
 const { killTree, createLog } = require('./supervisor');
+const { LEAVE_CHANNEL, closeAction } = require('./session');
 const { needsWizard, applyAnswers, wizardEnv, firewallNote } = require('./wizard/rules');
 const { plan: planEncoders, ensure: ensureEncoders } = require('./ffmpeg');
 
@@ -65,8 +66,14 @@ function create() {
   if (st.max) win.maximize();
   const remember = () => { if (win.isDestroyed()) return; const b = win.getNormalBounds(); save({ ...load(), w: b.width, h: b.height, max: win.isMaximized() }); };
   win.on('close', remember);
-  // a window that carries the server hides instead of closing: the guide keeps airing for the TVs
-  win.on('close', (e) => { if (!server || quitting) return; e.preventDefault(); win.hide(); });
+  // a window that carries the server hides instead of closing: the guide keeps airing for the TVs,
+  // but this window's own viewer leaves first - hiding alone left the stream playing, sound and all
+  win.on('close', (e) => {
+    if (closeAction({ embedded: !!server, quitting }) === 'close') return;
+    e.preventDefault();
+    if (!win.webContents.isDestroyed()) win.webContents.send(LEAVE_CHANNEL);
+    win.hide();
+  });
 
   // links to other sites open in the real browser; the window stays on the server (or the connect page)
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/i.test(url)) shell.openExternal(url); return { action: 'deny' }; });
@@ -194,10 +201,27 @@ function updateTray() {
   ]));
 }
 
+// The tray's own image. `assets/tray.png` is 32x32 and part of the package (`files:` in
+// packaging/electron-builder.yml), which `build/icon.png` is deliberately not: `build/` is the
+// buildResources directory, so the icon there names the .exe's icon and never reaches app.asar. Reading
+// it with `fs` rather than nativeImage.createFromPath is what makes it work inside the asar too.
+function trayImage() {
+  const size = process.platform === 'darwin' ? 22 : 16;
+  try {
+    return nativeImage.createFromBuffer(fs.readFileSync(path.join(__dirname, 'assets', 'tray.png'))).resize({ width: size, height: size });
+  } catch {
+    // a source tree that predates the asset: the big icon still reads once scaled down
+    try { return nativeImage.createFromPath(path.join(__dirname, 'build', 'icon.png')).resize({ width: size, height: size }); } catch { return null; }
+  }
+}
+
 function buildTray() {
   try {
-    tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'build', 'icon.png')).resize({ width: 16, height: 16 }));
+    const image = trayImage();
+    if (!image || image.isEmpty()) throw new Error('no tray image');
+    tray = new Tray(image);
     tray.on('click', showWindow);
+    tray.on('double-click', showWindow);
     updateTray();
   } catch { tray = null; /* a desktop with no tray: the app still runs, it just loses the menu */ }
 }

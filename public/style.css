@@ -83,6 +83,8 @@ button, input, select, textarea { font: inherit; color: inherit; text-transform:
 .backbtn { position: absolute; top: 16px; left: 16px; z-index: 5; opacity: 0; pointer-events: none; transition: opacity .25s; padding: 8px 16px; font-size: 1em; }
 .player:fullscreen:hover .backbtn { opacity: 1; pointer-events: auto; }
 .player:not(:fullscreen) .backbtn { display: none; }
+/* the player's second control: "stop watching" sits opposite Back, and leaves the stream the way S does */
+.stopbtn { left: auto; right: 16px; }
 
 .info { flex: 1; min-width: 0; display: flex; gap: 14px; }
 .info img { height: 150px; border-radius: var(--radius); border: 2px solid var(--frame); align-self: flex-start; background: #000; }

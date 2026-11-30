@@ -14,24 +14,35 @@ export const hw = { requested: 'auto', active: 'software', note: 'not checked ye
 const KEYFRAMES = ['-force_key_frames', 'expr:gte(t,n_forced*4)'];
 const LABELS = { vaapi: 'VAAPI (Intel/AMD GPU)', nvenc: 'NVIDIA NVENC', qsv: 'QSV (Intel GPU)', amf: 'AMF (AMD GPU)' };
 
+// What a picture size costs per channel. The hardware encoders take a bitrate rather than a quality, and one
+// flat 5M ceiling was both soft at 1080p and wasteful at 480p; the CPU path's CRF still decides its own rate
+// and only takes the ceiling, so the ladder sets the ceiling for every branch. `buf` is two seconds' worth.
+const BITRATE = { 480: 1500, 576: 2000, 720: 3000, 1080: 6000 };
+/** `{ kbps, rate, buf }` for a height (any other value means 720p, as `applyStreamSize` does). */
+export const bitrateFor = (height = cfg.height) => {
+  const kbps = BITRATE[Number(height)] || BITRATE[720];
+  return { kbps, rate: `${kbps}k`, buf: `${kbps * 2}k` };
+};
+
 /** The candidates `auto` tries, in the order most likely to work on this platform. */
 export const encodersFor = (platform = process.platform) => (platform === 'win32' ? ['nvenc', 'qsv', 'amf'] : ['vaapi', 'nvenc']);
 
 export function videoCodec(seg, preset = cfg.preset) {
+  const { rate, buf } = bitrateFor();
   switch (hw.active) {
     case 'vaapi':
-      return ['-c:v', 'h264_vaapi', '-b:v', '3500k', '-maxrate', '5M', '-bufsize', '10M', '-profile:v', 'main', '-g', '100', ...KEYFRAMES];
+      return ['-c:v', 'h264_vaapi', '-b:v', rate, '-maxrate', rate, '-bufsize', buf, '-profile:v', 'main', '-g', '100', ...KEYFRAMES];
     case 'nvenc':
-      return ['-c:v', 'h264_nvenc', '-preset', 'p4', '-rc', 'vbr', '-cq', String(cfg.crf + 1), '-b:v', '0', '-maxrate', '5M', '-bufsize', '10M',
+      return ['-c:v', 'h264_nvenc', '-preset', 'p4', '-rc', 'vbr', '-cq', String(cfg.crf + 1), '-b:v', '0', '-maxrate', rate, '-bufsize', buf,
         '-profile:v', 'main', '-g', '100', '-forced-idr', '1', ...KEYFRAMES];
     case 'qsv':
-      return ['-c:v', 'h264_qsv', '-preset', 'veryfast', '-b:v', '3500k', '-maxrate', '5M', '-bufsize', '10M',
+      return ['-c:v', 'h264_qsv', '-preset', 'veryfast', '-b:v', rate, '-maxrate', rate, '-bufsize', buf,
         '-profile:v', 'main', '-g', '100', ...KEYFRAMES];
     case 'amf':
-      return ['-c:v', 'h264_amf', '-b:v', '3500k', '-maxrate', '5M', '-bufsize', '10M',
+      return ['-c:v', 'h264_amf', '-b:v', rate, '-maxrate', rate, '-bufsize', buf,
         '-profile:v', 'main', '-g', '100', '-forced-idr', '1', ...KEYFRAMES];
     default:
-      return ['-c:v', 'libx264', '-preset', preset, '-crf', String(cfg.crf), '-maxrate', '5M', '-bufsize', '10M', '-profile:v', 'main',
+      return ['-c:v', 'libx264', '-preset', preset, '-crf', String(cfg.crf), '-maxrate', rate, '-bufsize', buf, '-profile:v', 'main',
         '-g', '100', '-keyint_min', '100', '-sc_threshold', '0', '-force_key_frames', `expr:gte(t,n_forced*${seg})`];
   }
 }

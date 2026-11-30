@@ -42,9 +42,20 @@ function guideEntry(r, now, tracks) {
   };
 }
 
-export function registerGuide(app, db) {
+/**
+ * `o.ensure` is the server's own planner (scheduler.ensureSchedule). The guide reads, it never plans, so a
+ * channel that exists before its schedule does answers an empty row until something plans it - and the only
+ * other planner that reached such a channel was the broadcaster, at tune-in. Called, never awaited.
+ */
+export function registerGuide(app, db, o = {}) {
+  const ensure = typeof o.ensure === 'function' ? o.ensure : () => {};
   const trackRows = db.prepare("SELECT i.id AS item, i.artist, i.title, b.start, b.end FROM blocks b JOIN items i ON i.id=b.item_id WHERE b.programme_id=? AND b.kind='content' ORDER BY b.start");
   const trackChannel = (kind) => kind === 'music' || kind === 'radio';
+  // an enabled channel with media and nothing in this window has not been planned yet: a fresh scan, a
+  // rebuild, a first run. Life channels roll their own entries, so they are not part of the question.
+  const bareStmt = db.prepare(`SELECT COUNT(*) AS n FROM channels c
+    WHERE c.enabled=1 AND c.item_count>0 AND c.kind<>'live'
+      AND NOT EXISTS (SELECT 1 FROM programmes p WHERE p.channel_id=c.id AND p.end > ? AND p.start < ?)`);
 
   app.get('/api/epg', (req) => {
     const slim = req.query.slim === '1';
@@ -81,6 +92,9 @@ export function registerGuide(app, db) {
       (programmes[b.ch] ||= []).push(slim ? thin(e, true) : e);
     }
     for (const k of Object.keys(programmes)) programmes[k].sort((x, y) => x.start - y.start);
+    // A plan already in flight is deduped by the scheduler's own guard, so a guide that is full never pays
+    // for this and a guide that is empty fills in on the client's next refresh, seconds later.
+    if (bareStmt.get(from, to).n > 0) ensure();
     return { now, from, to, programmes };
   });
 
