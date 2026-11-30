@@ -47,8 +47,8 @@ Every client implements the same shape, because they render the same `/api/epg` 
 - **channel surfing**: number entry, channel up/down, last channel;
 - nine themes (Classic, Vintage, 90s, Modern, Aero, Teletext, Synthwave, and two Satellite looks).
 
-The web UI additionally has keyboard control (arrows, Enter, 0–9, Space, `L`, `F`, `G`/`Esc`, `[` `]`)
-and an optional fullscreen-on-select mode.
+The web UI additionally has keyboard control (arrows, Enter, 0–9, Space, `S` to stop watching, `C` for
+subtitles, `L`, `F`, `G`/`Esc`, `[` `]`) and an optional fullscreen-on-select mode.
 
 ## Building and running each one
 
@@ -67,7 +67,9 @@ and an optional fullscreen-on-select mode.
 - **The desktop app is a shell around the web UI**, not a fourth UI. It can point at another machine's
   server, or carry one itself: `src/server.js` runs as a child of the window (`desktop/embedded.js`),
   on port 8420 or the next free one, and is restarted with a backoff if it dies. Closing the window
-  leaves it airing for the TVs; **Quit** stops it and every encoder it started. Embedded mode is a flag
+  stops that window's own viewer and hides it, and the server keeps airing for the TVs; **Quit** stops it
+  and every encoder it started. Leaving the stream is `/live/:id/stop` for this viewer alone, so a TV
+  watching the same channel is untouched. Embedded mode is a flag
   in the profile (`"embedded": true`, or `VIDEODYNE_EMBEDDED=1`) until the first-run wizard offers it.
   It binds every interface rather than loopback only, because `server.js:509` still hardcodes `0.0.0.0`.
 - **A client feature is a server feature only if the API grows.** Adding a control to one client means

@@ -52,7 +52,7 @@ The complete feature list, by area. For what's new in each version see the [rele
 - **Info banner** with a progress bar, "N min left", what's next, and how far behind live you are. On radio the banner follows the *track* you are watching.
 - **Channel surfing**: number entry (0-9), last channel, channel up/down.
 - **Nine themes**: Classic, Vintage, 90s, Modern, Aero, Teletext, Synthwave, and two Satellite looks (classic and HD) inspired by the early-2000s UK satellite guide. Web and Android TV.
-- **Keyboard control** on the web (arrows, Enter, 0-9, Space, L, F, G/Esc, `[` `]`).
+- **Keyboard control** on the web (arrows, Enter, 0-9, Space, **S** to stop watching, **C** for subtitles, L, F, G/Esc, `[` `]`).
 - **Fullscreen on select** option.
 
 ## Authentic TV presentation
@@ -147,7 +147,7 @@ Two apps from one module, and they install side by side: the **TV** one for a re
 ## Performance
 
 - **One shared encode per watched channel**, stopped about 25 seconds after the last viewer leaves.
-- **Stream size** setting (720p / 576p / 480p); 576p uses roughly 30% less CPU per channel.
+- **Stream size** setting (1080p / 720p / 576p / 480p); each step down costs roughly a third less CPU per channel, and 1080p asks for a fast machine (6000 kbit/s per channel).
 - **Hardware encoding**: Intel/AMD VAAPI and NVIDIA NVENC, with a real self-test and automatic CPU fallback.
 - **Incremental scans** that lean on NFO data (including `durationinseconds`, so ffprobe is rarely needed), run automatically on a timer, on startup, or on demand.
 - Cold-start protection: a cap on simultaneous channel starts and abandoned tune-ins start nothing, so channel-surfing can't swamp the server. Voice generation runs at low priority and skips channels you've left.
