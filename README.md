@@ -215,7 +215,7 @@ Rename, renumber or switch off anything in **Setup**. Your edits survive rescans
 
 | Add this | Library type | What you get |
 |---|---|---|
-| Music video folder | **Music videos** | Channels by genre/decade, numbered from 400, lower-third per track |
+| Music video folder | **Music videos** | Channels by genre/decade, numbered from 500, lower-third per track |
 | Audio folder (mp3/flac/m4a...) | **Radio** | Stations by genre/decade, numbered from 800, cover art, lyrics and a live waveform |
 | Interview recordings | **Radio: interviews** | One station named after the library, shuffled |
 | Podcast folders (one folder per show) | **Radio: podcasts** | **One channel per show**, episodes oldest first, looping (or switch the library to one station that rotates between shows) |

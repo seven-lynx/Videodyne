@@ -8,7 +8,7 @@ The complete feature list, by area. For what's new in each version see the [rele
   - TV shows go on a channel named after their `<studio>` (BBC One, ITV1, Channel 4...). A show can sit on several studio channels.
   - Shows with no (big enough) studio land on themed **genre channels**, e.g. *The Spooky Channel* for Horror.
   - Movie libraries feed movie channels only: **genre** (*Fright Night Cinema*), **studio** and **decade** (*1990s Cinema*) channels.
-  - **Music videos** become genre and decade channels (*Pop Videos*, *Rock Box*, *1990s Music TV*), numbered from 400.
+  - **Music videos** become genre and decade channels (*Pop Videos*, *Rock Box*, *1990s Music TV*), numbered from 500.
   - **Radio** stations by genre and decade (*Jazz FM*, *1990s Radio*), numbered from 800.
   - **Spoken-word stations**: interviews, podcasts and audiobooks, one station per library.
   - **Live** channels (IPTV playlists, HLS links, YouTube live), numbered from 600.

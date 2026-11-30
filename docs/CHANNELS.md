@@ -161,23 +161,43 @@ schedule, and why it needs `yt-dlp` to play. It is `optIn`, so a first boot offe
 
 ## Numbers
 
-`number` is assigned once, when the channel is created (`src/channels.js:407-421`); a channel that
-exists keeps the number it has, and `src/server.js:293-296` lets the owner pin one by hand. The number in
-the tables above is the block the roster reserves for the network, which is why a network's two numbers
-are 200 apart and why the bands are not shared: a network added later takes the next free slot in its
-band and renumbers nobody.
+A guide number is a band, so the medium is legible from the number alone and a network added later takes
+the next free slot in its own band instead of renumbering every channel below it.
 
-Studio, group, talk and live channels are outside the roster and carry no `network`.
+| Band | What sits in it |
+|---|---|
+| `110-299` | television: a roster channel on the number the roster reserves for it (Nightshade 110), with studios, groups and the catch-all filling the free slots around them |
+| `310-449` | films, 200 above their television sibling (Nightshade Grindhouse 310); the film-only networks sit here as well |
+| `450-499` | a group of clips |
+| `500-599` | the music video channels (`Cadence`), whose station carries its dial position in its name rather than its number |
+| `600-699` | live channels, one per stream |
+| `800-899` | the radio stations (`Cadence 103.2`) |
+
+`number` is assigned when the channel is created (`src/channels.js:145-155`, used at `:434`), and a
+channel that exists keeps the number it has. `PUT /api/channels/:id` (`src/server.js:330-349`) lets the
+owner pin one by hand, and that number is **locked** (`channels.number_locked`): the pass below moves
+every other channel and never that one.
+
+An install that predates the bands is laid out once, at boot and before the port opens (`renumberBands`,
+`src/channels.js:488-520`): every unlocked channel moves to the number the roster reserves for it or to
+the first free slot in its band, each move is logged as `[numbers] <name>: <old> -> <new>`, and
+`settings.numbers = 'bands2'` keeps it to one run. A guide that reorders is something the owner can read
+in the log rather than discover.
+
+Studio, group, talk and live channels are outside the roster and carry no `network`, so they take the free
+slots of their band rather than a reserved number.
 
 ## Where this lives
 
 | Thing | Where |
 |---|---|
-| the roster, and which genre reaches which channel | `src/channels.js:15-134` |
-| the music families and the station dial positions | `src/channels.js:136-165` |
-| the era table | `src/channels.js:167-186` |
-| the catch-alls | `src/channels.js:188-195` |
+| the roster, and which genre reaches which channel | `src/channels.js:15-127` |
+| the bands, and the number a network reserves | `src/channels.js:129-155` |
+| the one-time pass that lays an existing guide out | `src/channels.js:488-520` |
+| the music families and the station dial positions | `src/channels.js:168-190` |
+| the era table | `src/channels.js:198-211` |
+| the catch-alls | `src/channels.js:218-225` |
 | a starter pack's one channel | `channel_group` + `group_mode='single'` on its `libraries` row (`src/starter.js`) |
-| the `network` column | `src/db.js:47-51` (fresh), `src/db.js:129-130` (upgrade) |
+| the `network` and `number_locked` columns | `src/db.js:46-50` (fresh), `src/db.js:153-158` (upgrade) |
 | what a scan produces | `test/channelnames.test.js` |
 
