@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { openDb, setSettings } from '../src/db.js';
-import { rescheduleFuture, ensureChannelSchedule } from '../src/scheduler.js';
+import { getBlockAt, rescheduleFuture, ensureChannelSchedule } from '../src/scheduler.js';
 
 // `rescheduleFuture(db, now, [ids])` is the only thing that deletes part of the guide, so an id
 // landing in another channel's `IN (...)` list would wipe a schedule nobody asked about. Both
@@ -93,5 +93,25 @@ test('the bumper named for the channel network plays, and a network without one 
   const other = idents(gavel);
   assert.ok(other.length > 0, 'a channel whose network has no bumper lost its ident');
   assert.ok(other.every((id) => id === shade || id === chortle), `picked outside the ready idents: ${other}`);
+});
+
+test("a block carries the show's own audio choice, and a film carries none", () => {
+  // The broadcaster hands this to the stream picker, and the track route reads it to answer `saved`, so
+  // it has to come from the one block lookup rather than a second query that could disagree.
+  const db = openDb(fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-block-')));
+  db.prepare("INSERT INTO libraries(id,name,path,type) VALUES(1,'TV','/media/tv','tv')").run();
+  db.prepare("INSERT INTO shows(id,library_id,path,title,audio_pref) VALUES(5,1,'/media/tv/show','Show','jpn')").run();
+  db.prepare("INSERT INTO items(id,library_id,show_id,kind,path,title,runtime,probed) VALUES(9,1,5,'episode','/media/tv/show/e1.mkv','E1',1400,1)").run();
+  db.prepare("INSERT INTO items(id,library_id,kind,path,title,runtime,probed) VALUES(10,1,'movie','/media/tv/film.mkv','Film',5400,1)").run();
+  db.prepare("INSERT INTO channels(id,key,kind,auto_name,enabled) VALUES(1,'tv:one','tv','One',1)").run();
+  db.prepare("INSERT INTO blocks(channel_id,programme_id,kind,item_id,start,end) VALUES(1,NULL,'content',9,?,?),(1,NULL,'content',10,?,?)")
+    .run(NOW, NOW + 600, NOW + 600, NOW + 1200);
+
+  const episode = getBlockAt(db, 1, NOW + 60);
+  assert.equal(episode.item_show, 5);
+  assert.equal(episode.show_audio, 'jpn');
+  const film = getBlockAt(db, 1, NOW + 660);
+  assert.equal(film.item_show, null);
+  assert.equal(film.show_audio, null); // no show, so no language can be claimed for it
 });
 

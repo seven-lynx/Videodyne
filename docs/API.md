@@ -38,6 +38,7 @@ A missing or wrong credential returns `401 {"error":"login required"}`.
 | `POST /api/channels/rebuild` | Re-infer channels and re-plan |
 | `GET /api/epg?from=&to=` | Unix seconds. `{now, from, to, programmes: {channelId: [{id, item, start, end, title, subtitle, plot, season, episode, year, genres, ...}]}}`. A channel with media and nothing in the window has not been planned yet, so the guide starts a plan for it and answers from the table as it is: the next request carries the rows |
 | `GET /api/channels/:id/now` | `{now, programme}`: `programme` is the object `/api/epg` lists for that channel at that instant (title, subtitle, plot, genres and the rest), or `null` when nothing is scheduled — a live channel has no programme row, so it answers `null` too |
+| `POST /api/channels/:id/track` / `DELETE /api/channels/:id/track` | `{track:"jpn"}`: the audio language this channel should sound in, fitted the way every language is (`ja`, `jpn` and `Japanese` are one). Answers `{track, saved}`, where `saved` is `show` when the choice is stored on that programme's show — so its next episode starts on the same track — and `once` for a film, which has no show to remember it on and leaves it to that viewing. `409` with `{error, tracks}` when the airing file carries no such track, `404` when nothing with an audio choice is airing. `DELETE` forgets the show's choice and answers `{forgotten}` |
 | `GET /api/items/:id` | Full metadata for a programme's item |
 | `GET /api/art/:id` | Poster / cover image |
 
@@ -75,7 +76,7 @@ A missing or wrong credential returns `401 {"error":"login required"}`.
 | Method & path | Notes |
 |---|---|
 | `GET /api/settings`, `PUT /api/settings` | Partial update, e.g. `{adsEnabled:true}`. Credentials are never included |
-| `GET /api/status` | What the server is doing now: version, uptime, memory, CPU load, the address and port it bound, the Node version it is running on, the database file, the font it found, each binary it looked for, whether `node:sqlite` works and whether this ffmpeg build has `drawtext`, running channels with viewer counts, voice-over queue. Useful when something feels slow, and it is what the Diagnostics tab renders |
+| `GET /api/status` | What the server is doing now: version, uptime, memory, CPU load, the address and port it bound, the Node version it is running on, the database file, the font it found, each binary it looked for, whether `node:sqlite` works and whether this ffmpeg build has `drawtext`, running channels with viewer counts, voice-over queue. `?channel=<id>` adds `audio: {track, saved}` for that channel — the language it is broadcasting in and whether the show pins it, as the track rows above describe — and `audio` is absent without it, because the rest of the answer is install-wide. Useful when something feels slow, and it is what the Diagnostics tab renders |
 | `GET /api/hw` | Which video encoder is active (`software`, `vaapi`, `nvenc`) and why |
 | `GET /api/ads`, `POST /api/ads`, `DELETE /api/ads/:id` | Ad URLs (`POST {urls, kind}`) |
 | `GET /api/promo/status`, `GET /api/promo/sample?voice=` | "Coming up next" voices |

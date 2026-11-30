@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { cfg, binFound } from './config.js';
 import { openDb, getSettings, setSettings, sqliteProbe, DB_FILE } from './db.js';
 import { registerGuide } from './guide.js';
+import { registerTracks, trackState } from './tracks.js';
 import { scanLibrary } from './scanner.js';
 import { ensureStarterPacks, addStarterPack, removeStarterPack, starterCatalog } from './starter.js';
 import { inferChannels, syncLiveChannels, talkPerTitle, setChannelNumber, renumberBands, CHANNEL_COLUMNS } from './channels.js';
@@ -351,6 +352,8 @@ app.post('/api/channels/rebuild', async () => { inferChannels(db); await resched
 
 // The guide and the "what is on now" answer are one shape, built by src/guide.js from one row mapping
 registerGuide(app, db, { ensure: () => ensureSchedule(db).catch((e) => console.error('guide-triggered plan failed', e)) });
+// The audio track a channel is broadcasting in, and whether the choice is pinned to its show (src/tracks.js)
+registerTracks(app, db);
 
 // ---------------------------------------------------------------- live sources (IPTV playlists, streams, YouTube)
 const LIVE_PRESETS = [
@@ -400,8 +403,10 @@ app.get('/api/art/:id', async (req, reply) => {
 // ---------------------------------------------------------------- settings & ads
 app.get('/api/settings', () => getSettings(db));
 app.get('/api/hw', () => hw);
-// What the server is doing right now: handy when something feels slow
-app.get('/api/status', () => ({
+// What the server is doing right now: handy when something feels slow. `?channel=` adds the audio
+// language that channel is broadcasting in and whether its show pins that choice (src/tracks.js);
+// without it the answer stays install-wide, because an unkeyed language would describe no channel.
+app.get('/api/status', async (req) => ({
   version: JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version,
   uptimeSeconds: Math.round(process.uptime()),
   memoryMB: Math.round(process.memoryUsage().rss / 1048576),
@@ -426,6 +431,7 @@ app.get('/api/status', () => ({
   broadcasters: [...live.values()].filter((b) => !b.stopped).map((b) => ({
     channel: b.id, name: b.chInfo().name, viewers: b.viewers.size, segments: b.segs.length, ageSeconds: Math.round((Date.now() - b.startedAt) / 1000),
   })),
+  ...(req.query.channel ? { audio: await trackState(db, req.query.channel) } : {}),
 }));
 app.put('/api/settings', async (req) => {
   const before = getSettings(db);
