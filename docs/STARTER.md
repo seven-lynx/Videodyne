@@ -66,13 +66,33 @@ it has instead is a URL that must be one, and a viewer to prove it answers.
   either is a marathon of copies the user already owns, through a folder or a media server.
 - **Official YouTube channels, with one exception.** Bob Ross and Mystery Science Theater 3000 both
   publish full episodes, but reading them means extracting the video, which is outside YouTube's
-  terms. Nothing here stores a YouTube video. The exception is `nasa`: a live relay of NASA's own
-  channel, kept as a URL and never as a copy, and added only if the owner asks for it (`optIn`) - the
-  same act as pasting a YouTube live link, and the same judgement.
+  terms. Nothing in this catalog depends on it: a channel of official uploads is a `youtube` library
+  the viewer adds by hand, never a pack (see below). The exception is `nasa`: a live relay of NASA's
+  own channel, kept as a URL and never as a copy, and added only if the owner asks for it (`optIn`) -
+  the same act as pasting a YouTube live link, and the same judgement.
 - **Any DRM service.** No subscription, no player-only feed, no token.
 - **Restored or colorized transfers**, for the reason in the table above.
 - **Music.** A music pack needs a per-pack `track` decision, and a music library the user already has
   does that better; the archive's audio items are used here for spoken-word programmes only.
+
+## A YouTube channel, opt-in
+
+A pack is a file in this repository; a channel is read at runtime, so it is not a pack and never arrives
+on a first boot. On the Libraries tab, paste a channel URL (`https://www.youtube.com/@name`) and add it
+as a **YouTube channel**: `POST /api/libraries {type: 'youtube', path: <url>}`. The scan asks
+`yt-dlp --flat-playlist` what the channel holds and stores each upload as `yt:<videoId>` - an address,
+not a copy - and when one airs its link is resolved with yt-dlp and cached for as long as the link lasts
+(`src/youtube.js`). The stream plays from YouTube; nothing is downloaded to disk.
+
+A listing that comes back empty, a channel yt-dlp cannot read and a missing yt-dlp all leave the
+library as it was and say so in the scan, because "every video was deleted" and "a sign-in wall" look
+identical from here.
+
+What that means for the licence: an upload is not public domain by being on YouTube. The table above is
+what this catalog vouches for. An official channel of a programme you already own, or an uploader who
+publishes under Creative Commons, is the viewer's own call, and it has to be theirs because nothing here
+can check it. Reading a channel means yt-dlp and YouTube's terms, and the library is off until somebody
+adds one - that is the whole of the opt-in.
 
 ## Validating and growing the catalog
 
@@ -106,3 +126,6 @@ Every row pins the exact file inside its item, so a first boot seeds the catalog
 | the catalog the Libraries tab lists, and the routes behind it | `starterCatalog` in `src/starter.js`; `GET`/`POST /api/starters` and `DELETE /api/starters/:id` in `src/server.js` |
 | the invariants | `test/starter.test.js` |
 | reading an archive.org item into a URL and a duration | `src/archive.js` |
+| a YouTube channel as a library (`type: 'youtube'`), its `yt:` items and their links | `src/youtube.js` (`scanYoutubeLibrary`, `resolveYt`, `playableFor`) |
+| the link a `yt:` item plays through, warmed before it airs | `src/broadcaster.js` (`warmStreams`, and the plan the loop builds) |
+| the invariants of all of it | `test/youtube.test.js` |

@@ -24,9 +24,10 @@ request is queued and runs afterwards:
 
 ## 2. Which scanner handles which library type
 
-All fourteen types are accepted by `POST /api/libraries` (`server.js:159`); the dispatch is `scanLibrary`
-(`scanner.js:63-67`). `starter` is the one type no folder creates: `POST /api/starters` (or the first
-boot, `src/starter.js`) writes the row, and its `path` is `starter://<id>`.
+All fifteen types are accepted by `POST /api/libraries` (`server.js:159`); the dispatch is `scanLibrary`
+(`scanner.js:64-71`). `starter` is the one type no folder creates: `POST /api/starters` (or the first
+boot, `src/starter.js`) writes the row, and its `path` is `starter://<id>`. `youtube` is a channel URL
+and nothing else: the route refuses a path, and the scan hands the URL to yt-dlp.
 
 | Library type | Scanner | Produces |
 |---|---|---|
@@ -39,6 +40,7 @@ boot, `src/starter.js`) writes the row, and its `path` is `starter://<id>`.
 | `ads`, `ads_tv`, `ads_movies`, `ads_idents` | `scanAdsLibrary` | `ads` rows, `kind` from the library type |
 | `iptv` | `syncIptvLibrary` (`iptv.js`) | `live_streams` rows |
 | `starter` | `syncStarterLibrary` (`src/starter.js`) | `episode` / `movie` / `clip` / `talk` items from the pack's manifest: no filesystem walk, no `ffprobe`, no network. A `live` pack has no manifest, so it writes one `live_streams` row instead (a `youtube` or `hls` single URL) |
+| `youtube` | `scanYoutubeLibrary` (`src/youtube.js`) | `clip` items, one per upload, whose path is `yt:<videoId>`: no filesystem walk, no `ffprobe`, one yt-dlp listing per scan |
 | any `ms://…` path | `scanMediaServer` (`mediaserver.js`) | `episode`/`movie`/`track` from a server |
 
 ## 3. The video walk

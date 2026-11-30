@@ -22,7 +22,7 @@ Twenty names are read by the server. `Where` is the line that reads it — the f
 | `VIDEODYNE_PRESET` | `veryfast` | `config.js:96` | x264 preset |
 | `FFMPEG_PATH` | `ffmpeg` | `config.js:101` | the encoder binary; the desktop app exports the pair it resolved (what you exported, else its downloaded copy, else `PATH`) |
 | `FFPROBE_PATH` | `ffprobe` | `config.js:102` | the probe binary, resolved the same way beside the encoder |
-| `YTDLP_PATH` | `yt-dlp` | `config.js:99` | downloads for ads and music videos |
+| `YTDLP_PATH` | `yt-dlp` | `config.js:99` | downloads for ads and music videos, and the `youtube` library |
 | `PIPER_BIN` | `/opt/piper/piper`, or `<config>\piper\piper.exe` | `config.js:100` | the speech engine |
 | `PIPER_VOICES` | `/opt/piper/voices`, or `<config>\voices` | `config.js:101` | the built-in voices; extra ones install to `<config>/voices` |
 | `VIDEODYNE_FONT` | DejaVuSans-Bold (Linux), `arialbd.ttf` (Windows) | `config.js:102` | the font `drawtext` and the subtitles use |
@@ -96,7 +96,7 @@ Diagnostics tab shows the same note.
 
 | Missing | Consequence |
 |---|---|
-| `yt-dlp` | IMVDb downloads and non-archive ad downloads fail with a message in `ads.error` / `mv_jobs.error`; channels are unaffected |
+| `yt-dlp` | IMVDb downloads and non-archive ad downloads fail with a message in `ads.error` / `mv_jobs.error`; a `youtube` library's scan and playback need it too, and the scan says so; every other channel is unaffected |
 | Piper or a voice | announcements are skipped, the programme plays |
 | `ffmpeg` | nothing plays — the test card is also produced by ffmpeg, so this is fatal in practice |
 | a GPU | x264 |
