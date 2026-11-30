@@ -2,7 +2,8 @@
 
 Deploy-time facts, read once at start-up (`src/config.js:84-103`) or in the one place that needs them
 (`hw.js`, `imvdb.js`, `broadcaster.js`). A change here needs a restart; everything a user toggles is in
-[SETTINGS.md](SETTINGS.md).
+[SETTINGS.md](SETTINGS.md). `.env.example` at the root is the copy-paste template: every name below
+with the default it falls back to, and no value.
 
 ## The variables
 
