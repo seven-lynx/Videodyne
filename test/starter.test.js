@@ -6,16 +6,19 @@ import path from 'node:path';
 import { PACKS, row } from '../src/starters/index.js';
 import { downloadUrl } from '../src/archive.js';
 import { openDb } from '../src/db.js';
-import { inferChannels } from '../src/channels.js';
+import { inferChannels, syncLiveChannels } from '../src/channels.js';
 import { syncStarterLibrary, ensureStarterPacks, addStarterPack, removeStarterPack, starterCatalog, SEEDED } from '../src/starter.js';
 
 // The catalog is data, so its tests are invariants rather than behaviour: a row that cannot air, a
 // duplicate identifier, or a licence claim nobody recorded is caught here rather than at 3am on a
 // channel that has stopped. Nothing in this file touches the network - `tools/starter.mjs` is what
 // asks archive.org, and it is a tool precisely because a test must not.
+//
+// One pack has no rows to check at all: `nasa` is a `live` pack (one stream URL, nothing pinned), and
+// it is `optIn`, so it is offered in the catalog and never seeded. Both are asserted below.
 
 const BASES = new Set(['pd-us', 'cc-by', 'us-gov', 'artist-permitted']);
-const TYPES = new Set(['tv', 'movies', 'clips', 'talk_interviews']);
+const TYPES = new Set(['tv', 'movies', 'clips', 'talk_interviews', 'live']);
 // A spoken-word pack is a `talk` library: its items are MP3s, and the video ladder would refuse them.
 const AUDIO_TYPES = new Set(['talk_interviews']);
 const VIDEO = /\.(mp4|m4v|mkv|webm|ogv)$/i;
@@ -23,7 +26,10 @@ const AUDIO = /\.(mp3|ogg|oga)$/i;
 // D7: a "restored", "colorized" or "HD" upload is a recent derivative work, not the public-domain
 // film it claims to be. A CC BY row may name a resolution (the uploader is the rights holder).
 const DERIVATIVE = /restored|colorized|remaster|upscal|4k|1080p|720p|blu-?ray|x265/i;
-const all = PACKS.flatMap((p) => p.items.map((it) => ({ pack: p, it })));
+const ITEM_PACKS = PACKS.filter((p) => p.type !== 'live');
+// The packs a first boot may seed: an `optIn` one is offered in the catalog and added by the owner.
+const SEEDABLE = PACKS.filter((p) => !p.optIn);
+const all = ITEM_PACKS.flatMap((p) => p.items.map((it) => ({ pack: p, it })));
 
 test('every pack declares what a channel and a licence need', () => {
   assert.ok(PACKS.length >= 6, 'a first run should have a choice of channels');
@@ -78,7 +84,7 @@ test('a TV pack names its show and plays in an order; a film or clip pack does n
 });
 
 test('every pack can run for a while before it repeats', () => {
-  for (const p of PACKS) {
+  for (const p of ITEM_PACKS) {
     const seconds = p.items.reduce((n, it) => n + it.runtime, 0);
     assert.ok(seconds >= 45 * 60, `${p.id} loops after ${Math.round(seconds / 60)} minutes`);
   }
@@ -114,11 +120,11 @@ const channels = (db) => db.prepare('SELECT key, kind, COALESCE(name_override, a
 test('a pack becomes one channel, and every row of it is on that channel', () => {
   const { db, done } = fresh();
   try {
-    for (const p of PACKS) syncStarterLibrary(db, asLib(p, addPack(db, p)), {});
+    for (const p of ITEM_PACKS) syncStarterLibrary(db, asLib(p, addPack(db, p)), {});
     inferChannels(db);
     const all = channels(db);
-    assert.equal(all.length, PACKS.length, `a first run should be one channel per pack, not genre or studio channels too: ${all.map((c) => c.name).join(', ')}`);
-    for (const p of PACKS) {
+    assert.equal(all.length, ITEM_PACKS.length, `a first run should be one channel per pack, not genre or studio channels too: ${all.map((c) => c.name).join(', ')}`);
+    for (const p of ITEM_PACKS) {
       const named = all.filter((c) => c.name === p.name);
       assert.equal(named.length, 1, `${p.id}: no single channel named ${p.name}`);
       assert.equal(named[0].item_count, p.items.length, `${p.id}: the channel is missing rows`);
@@ -199,25 +205,29 @@ test('a library whose pack the catalog does not have is left alone, not emptied'
 // marker it writes on both paths is what keeps the second half true on the second boot.
 const seedMarker = (db) => db.prepare('SELECT value FROM settings WHERE key=?').get(SEEDED);
 
-test('a first boot seeds every pack as its own channel, and leaves the marker', () => {
+test('a first boot seeds every pack it may seed as its own channel, and leaves the marker', () => {
   const { db, done } = fresh();
   try {
     const r = ensureStarterPacks(db);
-    assert.equal(r.seeded, PACKS.length, 'the seed did not add every pack');
+    assert.equal(r.seeded, SEEDABLE.length, 'the seed did not add every pack it may seed');
     assert.equal(r.programmes, all.length, 'the seed counts the programmes it wrote');
     const libs = db.prepare("SELECT name,channel_group,group_mode,path FROM libraries WHERE type='starter' ORDER BY id").all();
-    assert.deepEqual(libs.map((l) => l.path), PACKS.map((p) => `starter://${p.id}`), 'a pack is one library whose path is its id');
+    assert.deepEqual(libs.map((l) => l.path), SEEDABLE.map((p) => `starter://${p.id}`), 'a pack is one library whose path is its id');
     assert.equal(libs.every((l) => l.group_mode === 'single' && l.channel_group === l.name), true, 'without the group + single pair a pack becomes genre channels instead of one channel');
     assert.ok(seedMarker(db), 'no marker was written, so the next boot seeds again');
 
     inferChannels(db);
     const chans = channels(db);
-    assert.equal(chans.length, PACKS.length, `a first boot should be one channel per pack: ${chans.map((c) => c.name).join(', ')}`);
-    for (const p of PACKS) assert.equal(chans.find((c) => c.name === p.name)?.item_count, p.items.length, `${p.id}: its channel is missing rows`);
+    assert.equal(chans.length, SEEDABLE.length, `a first boot should be one channel per pack: ${chans.map((c) => c.name).join(', ')}`);
+    for (const p of SEEDABLE) assert.equal(chans.find((c) => c.name === p.name)?.item_count, p.items.length, `${p.id}: its channel is missing rows`);
 
     const cat = starterCatalog(db);
-    assert.equal(cat.length, PACKS.length);
-    assert.equal(cat.every((p) => p.added && p.items === PACKS.find((x) => x.id === p.id).items.length), true, 'the catalog does not report the seeded packs as added');
+    assert.equal(cat.length, PACKS.length, 'the catalog lists the packs it may not seed too');
+    assert.equal(cat.filter((p) => p.added).every((p) => p.items === PACKS.find((x) => x.id === p.id).items.length), true, 'the catalog does not report the seeded packs as added');
+    // A first boot must not depend on a request that can be refused, so an `optIn` pack is offered
+    // here and added by the owner - the ruling on Q6 (2026-11-29) is what `nasa` is.
+    for (const p of PACKS.filter((x) => x.optIn)) assert.equal(cat.find((x) => x.id === p.id)?.added, false, `${p.id} is opt-in and a first boot added it anyway`);
+    assert.equal(cat.find((p) => p.id === 'nasa')?.live, true, 'the catalog does not mark the live pack as live');
     assert.throws(() => addStarterPack(db, 'dragnet'), (e) => e.statusCode === 409, 'adding a pack twice must be refused, not duplicated');
     assert.throws(() => addStarterPack(db, 'no-such-pack'), (e) => e.statusCode === 404);
   } finally { done(); }
@@ -256,7 +266,7 @@ test('a pack the owner removed does not come back on the next boot', () => {
   try {
     ensureStarterPacks(db);
     inferChannels(db);
-    for (const p of PACKS) removeStarterPack(db, p.id);
+    for (const p of SEEDABLE) removeStarterPack(db, p.id);
     assert.equal(db.prepare('SELECT COUNT(*) AS n FROM libraries').get().n, 0, 'a removed pack left its library row');
     assert.equal(db.prepare('SELECT COUNT(*) AS n FROM items').get().n, 0, 'a removed pack left its items behind');
     assert.throws(() => removeStarterPack(db, 'dragnet'), (e) => e.statusCode === 404);
@@ -267,4 +277,59 @@ test('a pack the owner removed does not come back on the next boot', () => {
     assert.equal(db.prepare('SELECT COUNT(*) AS n FROM libraries').get().n, 0, 'the seed wrote a library after the packs were removed');
   } finally { done(); }
 });
+
+// One pack is a stream rather than a manifest. `src/starter.js` writes the `live_streams` row an `iptv`
+// library writes for a pasted link, and `syncLiveChannels` makes the channel; everything after that -
+// the guide entry, the health check, the player - is what a pasted YouTube link already uses. So what is
+// provable here is the row and the channel: whether the feed answers is a viewer's question, and on a
+// host without `yt-dlp` the channel is listed and plays nothing, which is the same degradation.
+const livePack = () => PACKS.find((p) => p.type === 'live');
+
+test('a live pack is one stream, one live channel, and nothing to fold', () => {
+  const { db, done } = fresh();
+  try {
+    const p = livePack();
+    assert.ok(p, 'the catalog has no live pack');
+    assert.match(p.url, /^https:\/\//, `${p.id}: a live pack needs the URL to air`);
+    const lib = asLib(p, addPack(db, p));
+    syncStarterLibrary(db, lib, {});
+
+    // node:sqlite hands back null-prototype rows, so they are spread before a deepEqual against an object.
+    assert.deepEqual(db.prepare('SELECT name,url,grp,src_kind FROM live_streams WHERE library_id=?').all(lib.id).map((r) => ({ ...r })),
+      [{ name: p.name, url: p.url, grp: p.name, src_kind: 'youtube' }], 'the pack did not become one YouTube live stream');
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM items WHERE library_id=?').get(lib.id).n, 0, 'a live pack wrote items');
+
+    syncLiveChannels(db);
+    assert.deepEqual(db.prepare("SELECT auto_name,kind,item_count,enabled FROM channels WHERE kind='live'").all().map((r) => ({ ...r })),
+      [{ auto_name: p.name, kind: 'live', item_count: 1, enabled: 1 }], 'the pack is not one live channel with one programme');
+    // `/api/epg` gives a live channel a rolling two-hour entry only for `item_count > 0` (`src/guide.js:76-82`),
+    // so this row is what puts the pack in the guide; the entry itself belongs to that function's own test.
+    assert.ok(db.prepare("SELECT 1 FROM channels WHERE kind='live' AND enabled=1 AND item_count>0").get(), 'the guide will not list the pack');
+
+    const again = {};
+    syncStarterLibrary(db, lib, again);
+    assert.equal(again.changed, 0, 'a rescan of an unchanged live pack wrote a row');
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM live_streams WHERE library_id=?').get(lib.id).n, 1, 'a rescan duplicated the stream');
+  } finally { done(); }
+});
+
+test('a live pack whose URL the catalog moves replaces its stream, and one with no URL is refused', () => {
+  const { db, done } = fresh();
+  try {
+    const p = livePack();
+    const lib = asLib(p, addPack(db, p));
+    syncStarterLibrary(db, lib, {});
+
+    const moved = PACKS.map((x) => (x.id === p.id ? { ...x, url: 'https://example.test/live.m3u8' } : x));
+    const prog = {};
+    syncStarterLibrary(db, lib, prog, moved);
+    assert.deepEqual(db.prepare('SELECT url,src_kind FROM live_streams WHERE library_id=?').all(lib.id).map((r) => ({ ...r })),
+      [{ url: 'https://example.test/live.m3u8', src_kind: 'hls' }], 'the catalog moved the URL and the pack still airs the old stream');
+    assert.ok(prog.changed >= 1, 'the rescan did not report the move');
+
+    const broken = PACKS.map((x) => (x.id === p.id ? { ...x, url: '' } : x));
+    assert.throws(() => syncStarterLibrary(db, lib, {}, broken), /no stream URL to air/, 'a live pack with no URL became a library that airs nothing');
+  } finally { done(); }
+});
+
 

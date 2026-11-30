@@ -584,14 +584,14 @@ function addMediaServerForm(onAdded) {
 
 /** The starter catalog (`src/starters/index.js`): one row per pack, added or not. A first boot seeds them all (`src/starter.js`); a pack removed from the table above can be added back here. */
 function starterPacks(box, reload, poll) {
-  const medium = { tv: 'TV series', movies: 'films', clips: 'clips', talk_interviews: 'old-time radio' };
+  const medium = { tv: 'TV series', movies: 'films', clips: 'clips', talk_interviews: 'old-time radio', live: 'live stream' };
   api('/api/starters').then(({ packs }) => box.replaceChildren(
     h('h3', {}, 'Starter channels'),
-    h('p', { class: 'note' }, 'Public-domain and openly licensed programmes, one channel per pack, streamed from archive.org: no library of yours, no disk space. A first boot adds them all, and a pack you remove stays removed until you add it again.'),
+    h('p', { class: 'note' }, 'Public-domain and openly licensed programmes, one channel per pack, streamed from archive.org: no library of yours, no disk space. A first boot adds them all, and a pack you remove stays removed until you add it again. NASA TV is a live stream rather than a catalogue of files: it is offered here, never added for you, and it plays through yt-dlp like any YouTube live link.'),
     h('table', {}, h('tr', {}, ['Channel', 'Programmes', ''].map((t) => h('th', {}, t))),
       packs.map((p) => h('tr', {},
-        h('td', {}, p.name, h('div', { class: 'note' }, `${medium[p.type] || p.type} · about ${Math.max(1, Math.round(p.minutes / 60))} h`)),
-        h('td', {}, String(p.items)),
+        h('td', {}, p.name, h('div', { class: 'note' }, p.live ? `${medium[p.type] || p.type} · no schedule, you join it` : `${medium[p.type] || p.type} · about ${Math.max(1, Math.round(p.minutes / 60))} h`)),
+        h('td', {}, p.live ? 'live' : String(p.items)),
         h('td', {}, p.added ? h('span', { class: 'note' }, 'Added')
           : h('button', { class: 'sm', onclick: async (e) => {
             e.target.disabled = true; e.target.textContent = 'Adding...';

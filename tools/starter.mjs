@@ -67,6 +67,14 @@ async function validate(packs) {
   for (const p of packs) {
     if (!p.name || !p.type) { console.log(`FAIL ${p.id}: a pack needs a name and a type`); bad++; }
     if (!p.basis) { console.log(`FAIL ${p.id}: a pack needs a basis ("pd-us", "cc-by", "us-gov")`); bad++; }
+    // A live pack is one stream URL: there is no identifier, no file and no runtime for the archive to
+    // confirm, so the only thing left to check is that the URL is one - what proves the rest is a viewer.
+    if (p.type === 'live') {
+      if (!/^https:\/\//.test(String(p.url || ''))) { console.log(`FAIL ${p.id}: a live pack needs the stream URL to air`); bad++; }
+      else console.log(`SKIP ${p.id}: a live stream (${p.url}) - archive.org has nothing to resolve`);
+      continue;
+    }
+    if (!p.items?.length) { console.log(`FAIL ${p.id}: a pack with no rows airs nothing`); bad++; continue; }
     const pick = resolverFor(p.type);
     await mapLimit(p.items, 6, async (it, i) => {
       rows++;
