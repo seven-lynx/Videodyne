@@ -294,15 +294,17 @@ export function inferChannels(db) {
   const trackMax = Math.max(st.minTrackSeconds, st.maxTrackSeconds);
 
   const rows = db.prepare(`
-    SELECT i.id, i.kind, i.title AS i_title, i.show_id, i.year, i.runtime, i.studios, i.genres, i.artist, i.album, i.path, i.library_id, l.name AS lib_name, l.type AS lib_type, l.path AS lib_path, l.channel_group AS grp, l.group_mode AS gmode,
+    SELECT i.id, i.kind, i.title AS i_title, i.show_id, i.year, i.runtime, i.studios, i.genres, i.artist, i.album, i.path, i.library_id, l.name AS lib_name, l.type AS lib_type, l.path AS lib_path, l.channel_group AS grp, l.group_mode AS gmode, l.enabled AS lib_enabled,
       s.studios AS s_studios, s.genres AS s_genres
     FROM items i LEFT JOIN shows s ON s.id = i.show_id LEFT JOIN libraries l ON l.id = i.library_id WHERE i.runtime > 0 AND (i.kind <> 'track' OR i.runtime BETWEEN ? AND ?) ORDER BY i.year IS NULL, i.year, i.id`).all(trackMin, trackMax); // radio: no clips of a few seconds, no hour-long mixes (both adjustable); the oldest release of a song comes first
 
   // A "unit" is a whole show (all its episodes stay together) or a single movie.
   const units = new Map();
   const idGrp = new Map(); // item id -> its library's channel group
+  const offIds = new Set(); // items from a library the owner switched off: a channel made only of them starts off
   const songs = new Set(); // the same song on several releases (album, single, greatest hits, remaster) is played once
   for (const r of rows) {
+    if (r.lib_enabled === 0) offIds.add(r.id);
     if (r.kind === 'track') {
       const k = songKey(r.artist, r.i_title);
       if (k) { if (songs.has(k)) continue; songs.add(k); }
@@ -427,7 +429,7 @@ export function inferChannels(db) {
   tx(db, () => {
     const existing = new Map(db.prepare('SELECT * FROM channels').all().map((c) => [c.key, c]));
     const taken = new Set([...existing.values()].map((c) => c.number).filter((n) => n != null));
-    const ins = db.prepare('INSERT INTO channels(key,kind,auto_name,number,enabled,item_count,network) VALUES(?,?,?,?,1,0,?)');
+    const ins = db.prepare('INSERT INTO channels(key,kind,auto_name,number,enabled,item_count,network) VALUES(?,?,?,?,?,0,?)');
     const upd = db.prepare('UPDATE channels SET auto_name=?, item_count=?, kind=?, grp=?, network=? WHERE id=?'); // kind too: a group of films and shows is TV, whatever its first library was
     db.exec('DELETE FROM channel_items');
     const link = db.prepare('INSERT OR IGNORE INTO channel_items(channel_id,item_id) VALUES(?,?)');
@@ -439,7 +441,10 @@ export function inferChannels(db) {
       if (!ch) {
         const num = allocate(c.name, c.kind, taken);
         taken.add(num);
-        ch = { id: Number(ins.run(key, c.kind, c.name, num, c.network).lastInsertRowid) };
+        // a channel every one of whose programmes comes from a switched-off library starts switched off, so a
+        // re-plan cannot undo what the owner switched off (`libraries.enabled`)
+        const off = c.ids.size > 0 && [...c.ids].every((id) => offIds.has(id));
+        ch = { id: Number(ins.run(key, c.kind, c.name, num, off ? 0 : 1, c.network).lastInsertRowid) };
       }
       const gc = new Map(); for (const id of c.ids) { const g = idGrp.get(id); if (g) gc.set(g, (gc.get(g) || 0) + 1); }
       const top = [...gc.entries()].sort((a, b) => b[1] - a[1])[0]; // the group most of its programmes belong to
@@ -456,7 +461,9 @@ export function inferChannels(db) {
  */
 export function syncLiveChannels(db) {
   const CAP = 80;
-  const streams = db.prepare('SELECT s.*, (SELECT COUNT(*) FROM live_streams x WHERE x.library_id=s.library_id) AS total FROM live_streams s ORDER BY s.library_id, s.grp, s.name').all();
+  const streams = db.prepare(`SELECT s.*, (SELECT COUNT(*) FROM live_streams x WHERE x.library_id=s.library_id) AS total,
+      COALESCE(l.enabled, 1) AS lib_enabled FROM live_streams s LEFT JOIN libraries l ON l.id=s.library_id
+    ORDER BY s.library_id, s.grp, s.name`).all();
   tx(db, () => {
     const existing = new Map(db.prepare("SELECT * FROM channels WHERE key LIKE 'live:%'").all().map((c) => [c.key, c]));
     const taken = new Set(db.prepare('SELECT number FROM channels WHERE number IS NOT NULL').all().map((r) => r.number));
@@ -472,7 +479,7 @@ export function syncLiveChannels(db) {
       if (!ch) {
         while (taken.has(n)) n++;
         taken.add(n);
-        ch = { id: Number(ins.run(key, st.name, n, st.total <= CAP ? 1 : 0, count).lastInsertRowid) };
+        ch = { id: Number(ins.run(key, st.name, n, st.lib_enabled === 0 ? 0 : st.total <= CAP ? 1 : 0, count).lastInsertRowid) };
       } else upd.run(st.name, count, ch.id);
       link.run(ch.id, st.id);
       if (st.alive === 1) aliveIds.set(st.library_id, [...(aliveIds.get(st.library_id) || []), ch.id]);
@@ -480,7 +487,8 @@ export function syncLiveChannels(db) {
     const flag = db.prepare('SELECT 1 FROM settings WHERE key=?');
     for (const [lib, ids] of aliveIds) {
       const total = streams.find((x) => x.library_id === lib)?.total || 0;
-      if (total <= CAP || flag.get(`live_autoenabled_${lib}`) || streams.some((x) => x.library_id === lib && x.alive == null)) continue;
+      if (total <= CAP || flag.get(`live_autoenabled_${lib}`) || streams.some((x) => x.library_id === lib && x.alive == null)
+        || streams.some((x) => x.library_id === lib && x.lib_enabled === 0)) continue; // a switched-off source is not auto-enabled
       for (const id of ids.slice(0, CAP)) db.prepare('UPDATE channels SET enabled=1 WHERE id=?').run(id);
       db.prepare('INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)').run(`live_autoenabled_${lib}`, '1');
     }
@@ -489,6 +497,36 @@ export function syncLiveChannels(db) {
     // in Setup > Channels and keep their channel numbers for ever
     for (const [key, ch] of existing) if (!keep.has(key)) db.prepare('DELETE FROM channels WHERE id=?').run(ch.id);
   });
+}
+
+/**
+ * Switch one library's channels on or off, keeping everything: the library row, its items, and every channel
+ * name, number and logo stay, so switching it back on restores the guide instead of rebuilding it. This is the
+ * answer to "some of these packs crowd my screen" without deleting a pack and re-adding it.
+ *
+ * Off is the careful direction: a channel is switched off only when every library still contributing to it is off
+ * too, so a genre channel shared by a films library and a TV library does not go dark because one of them was
+ * switched off. On is not careful - this library's contributions are exactly what the owner just asked for.
+ *
+ * A switched-off library's channels also come back off after a re-plan (`planChannels`, `syncLiveChannels`), so a
+ * scan cannot quietly undo it. Returns how many channels the switch touched.
+ */
+export function setLibraryEnabled(db, libraryId, on) {
+  const id = Number(libraryId);
+  db.prepare('UPDATE libraries SET enabled=? WHERE id=?').run(on ? 1 : 0, id);
+  // Off takes every stream with it. On does not wake a dead one: the health check is the authority on what can
+  // air, and this switch is not.
+  const live = on
+    ? db.prepare('UPDATE channels SET enabled=1 WHERE id IN (SELECT channel_id FROM live_streams WHERE library_id=? AND channel_id IS NOT NULL AND alive IS NOT 0)')
+    : db.prepare('UPDATE channels SET enabled=0 WHERE id IN (SELECT channel_id FROM live_streams WHERE library_id=? AND channel_id IS NOT NULL)');
+  let touched = live.run(id).changes;
+  if (on) {
+    touched += db.prepare('UPDATE channels SET enabled=1 WHERE id IN (SELECT channel_id FROM channel_items WHERE item_id IN (SELECT id FROM items WHERE library_id=?))').run(id).changes;
+    return touched;
+  }
+  return touched + db.prepare(`UPDATE channels SET enabled=0 WHERE key NOT LIKE 'live:%' AND id IN (
+    SELECT channel_id FROM channel_items GROUP BY channel_id
+    HAVING SUM(CASE WHEN item_id IN (SELECT i.id FROM items i JOIN libraries l ON l.id=i.library_id WHERE l.enabled=1) THEN 1 ELSE 0 END)=0)`).run().changes;
 }
 
 /**
