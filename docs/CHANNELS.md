@@ -145,6 +145,15 @@ default (`movieDecadeChannels`, and the radio decades are always on, `docs/SETTI
 | music video | The B-Side | `the-b-side` | the same, for music videos |
 | radio | Frequency | `frequency` | the same, for tracks |
 
+## Starter packs
+
+The eight starters (`docs/STARTER.md`) are `libraries` rows of type `starter` whose path is
+`starter://<id>`, each carrying its own name as `channel_group` with `group_mode='single'`
+(`src/starter.js`). That pair is the whole mechanism: `src/channels.js:324-326` gives the pack one
+channel named after it and keeps it out of the genre, studio and decade channels - the same rule a
+hand-made "one channel" library gets. So a pack is curated the way a group channel is, and nothing in
+`src/channels.js` knows what a starter is.
+
 ## Numbers
 
 `number` is assigned once, when the channel is created (`src/channels.js:407-421`); a channel that
@@ -163,6 +172,7 @@ Studio, group, talk and live channels are outside the roster and carry no `netwo
 | the music families and the station dial positions | `src/channels.js:136-165` |
 | the era table | `src/channels.js:167-186` |
 | the catch-alls | `src/channels.js:188-195` |
+| a starter pack's one channel | `channel_group` + `group_mode='single'` on its `libraries` row (`src/starter.js`) |
 | the `network` column | `src/db.js:47-51` (fresh), `src/db.js:129-130` (upgrade) |
 | what a scan produces | `test/channelnames.test.js` |
 

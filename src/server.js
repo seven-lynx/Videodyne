@@ -10,6 +10,7 @@ import { cfg, binFound } from './config.js';
 import { openDb, getSettings, setSettings, sqliteProbe, DB_FILE } from './db.js';
 import { registerGuide } from './guide.js';
 import { scanLibrary } from './scanner.js';
+import { ensureStarterPacks, addStarterPack, removeStarterPack, starterCatalog } from './starter.js';
 import { inferChannels, syncLiveChannels, talkPerTitle, setChannelNumber } from './channels.js';
 import { checkStreams, isUrl } from './iptv.js';
 import { discover, forgetSource, normalizeUrl } from './mediaserver.js';
@@ -155,7 +156,16 @@ app.post('/api/libraries', async (req, reply) => {
       return reply.code(500).send({ error: 'could not add the library: ' + (e?.message || e) });
     }
   }
-  if (!['movies', 'tv', 'music', 'clips', 'radio', 'talk_interviews', 'talk_podcasts', 'talk_audiobooks', 'iptv', 'ads', 'ads_tv', 'ads_movies', 'ads_idents'].includes(type)) return reply.code(400).send({ error: 'invalid library type' });
+  if (!['movies', 'tv', 'music', 'clips', 'radio', 'talk_interviews', 'talk_podcasts', 'talk_audiobooks', 'iptv', 'ads', 'ads_tv', 'ads_movies', 'ads_idents', 'starter'].includes(type)) return reply.code(400).send({ error: 'invalid library type' });
+  if (type === 'starter') { // a catalog pack, not a folder: the path is the pack's id and no directory is asked for
+    try {
+      const lib = addStarterPack(db, String(p || '').replace(/^starter:\/\//, ''));
+      runScan([lib.id]);
+      return { id: lib.id };
+    } catch (e) {
+      return reply.code(e.statusCode || 500).send({ error: e.message });
+    }
+  }
   let real;
   let label;
   if (type === 'iptv') {
@@ -224,6 +234,30 @@ app.delete('/api/libraries/:id', async (req) => {
   inferChannels(db);
   syncLiveChannels(db); await rescheduleFuture(db);
   return { ok: true };
+});
+
+// ---- starter packs (`src/starters/index.js`): the catalog the first boot seeds, and the add / remove a user asks for afterwards
+app.get('/api/starters', () => ({ packs: starterCatalog(db) }));
+app.post('/api/starters', async (req, reply) => {
+  try {
+    const lib = addStarterPack(db, req.body?.id);
+    console.log(`[starters] added "${lib.name}" (${lib.path})`);
+    runScan([lib.id]); // fire and forget: the pack's sync is the scan (src/scanner.js)
+    return { id: lib.id };
+  } catch (e) {
+    return reply.code(e.statusCode || 500).send({ error: e.message });
+  }
+});
+app.delete('/api/starters/:id', async (req, reply) => {
+  try {
+    removeStarterPack(db, req.params.id);
+    console.log(`[starters] removed pack "${req.params.id}"`);
+    inferChannels(db);
+    syncLiveChannels(db); await rescheduleFuture(db);
+    return { ok: true };
+  } catch (e) {
+    return reply.code(e.statusCode || 500).send({ error: e.message });
+  }
 });
 
 app.post('/api/scan', async (req) => ({ started: await runScan(req.body?.libraryId ? [req.body.libraryId] : null) }));
@@ -532,6 +566,15 @@ fs.rmSync(path.join(cfg.tmpDir, 'live'), { recursive: true, force: true });
 // no channel has started yet.)
 const stopAll = () => { for (const b of live.values()) b.stop(); };
 installFatalHandlers({ stop: stopAll });
+// A first boot has nothing to watch, so the starter packs are seeded before the port is open: the first
+// request already finds the channels, and the guide below has something to plan. Synchronous and offline
+// (every row is a URL, already resolved) - `src/starter.js` carries the marker that keeps a settled
+// install from gaining them later, or a removed pack from coming back.
+const starterSeed = ensureStarterPacks(db);
+if (starterSeed.seeded) {
+  inferChannels(db);
+  console.log(`[starters] seeded ${starterSeed.seeded} packs (${starterSeed.programmes} programmes): ${starterSeed.packs.join(', ')}`);
+}
 try { await app.listen({ port: cfg.port, host: cfg.host }); } catch (e) { console.error('cannot listen on', `${cfg.host}:${cfg.port}`, e); process.exit(1); }
 console.log(`Videodyne listening on ${cfg.host}:${cfg.port}`);
 

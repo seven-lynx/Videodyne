@@ -79,8 +79,8 @@ paste, then run the validator. It fails on an item that has gone dark, a file th
 duration that drifted by more than 45 seconds - the three ways a channel would otherwise start
 showing the test card for a reason nobody can see.
 
-Every row pins the exact file inside its item, so a first boot needs no network and a pack cannot
-silently start airing a different cut.
+Every row pins the exact file inside its item, so a first boot seeds the catalog without a network call
+(playing a row does reach the archive), and a pack cannot silently start airing a different cut.
 
 ## Where this lives
 
@@ -90,5 +90,7 @@ silently start airing a different cut.
 | the row helper | `src/starters/row.js` |
 | the validator and the discovery aid | `tools/starter.mjs` |
 | turning a pack into items, once and again | `src/starter.js` (`syncStarterLibrary`, called from `src/scanner.js`) |
+| making a pack a library, and seeding them all on a first boot | `src/starter.js` (`addStarterPack`, `removeStarterPack`, `ensureStarterPacks`, and the `starter_seeded` marker that stops a settled install gaining them) |
+| the catalog the Libraries tab lists, and the routes behind it | `starterCatalog` in `src/starter.js`; `GET`/`POST /api/starters` and `DELETE /api/starters/:id` in `src/server.js` |
 | the invariants | `test/starter.test.js` |
 | reading an archive.org item into a URL and a duration | `src/archive.js` |
