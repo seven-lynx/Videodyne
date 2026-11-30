@@ -23,8 +23,8 @@
 <p align="center"><b>Videodyne is free, open source and always will be. If it brings you joy, a coffee keeps the updates coming. ☕</b></p>
 
 <p align="center">
-  <img src="Images/Screenshots/guide-browse.gif" alt="The Videodyne guide: a Freeview-style grid built from your own library, with filters for TV, Movies, Music, Radio, Live and Networks" width="900"><br>
-  <sub>The guide, browsing and filtering a real library: TV, Movies, Music, Radio, Live and Networks.</sub>
+  <img src="Images/Screenshots/guide-browse.gif" alt="The Videodyne guide: a Freeview-style grid built from your own library, with filters for TV, Movies, Radio, Live, Networks and Genres" width="900"><br>
+  <sub>The guide, browsing and filtering a real library: TV, Movies, Radio, Live, Networks and Genres.</sub>
 </p>
 
 ## Quick start: one container, one volume
