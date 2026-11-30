@@ -43,7 +43,9 @@ const FILTERS = [
   ['music', 'Music', (c) => c.kind === 'music'],
   ['radio', 'Radio', (c) => c.kind === 'radio'],
   ['live', 'Live', (c) => c.kind === 'live'],
-  ['network', 'Networks', (c) => (c.key || '').startsWith('tv:studio:')],
+  // a roster channel names the network it shares with its siblings (`network`, sent with every row); a studio
+  // channel is outside the roster and has no network, but is a brand too, so it keeps the place it had here
+  ['network', 'Networks', (c) => !!c.network || (c.key || '').startsWith('tv:studio:')],
   ['genre', 'Genres', (c) => (c.key || '').includes(':genre:')],
 ];
 // one chip per channel group (set on a library in Setup), added to the fixed ones above
