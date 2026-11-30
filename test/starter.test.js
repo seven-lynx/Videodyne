@@ -101,11 +101,14 @@ function fresh() {
 }
 
 function addPack(db, pack) {
-  return Number(db.prepare("INSERT INTO libraries(name,path,type,channel_group,group_mode) VALUES(?,?,?,?,'single')")
-    .run(pack.name, `starter://${pack.id}`, pack.type, pack.name).lastInsertRowid);
+  return Number(db.prepare("INSERT INTO libraries(name,path,type,channel_group,group_mode) VALUES(?,?,'starter',?,'single')")
+    .run(pack.name, `starter://${pack.id}`, pack.name).lastInsertRowid);
 }
 
-const asLib = (pack, id) => ({ id, name: pack.name, path: `starter://${pack.id}`, type: pack.type });
+// A pack's `libraries.type` is `starter` and its path is the pack's URL (`src/starters/index.js:4`): the
+// pack's own type (tv / movies / clips / talk_interviews) is what the item kind comes from, which is why a
+// scan must look the pack up rather than trust the row.
+const asLib = (pack, id) => ({ id, name: pack.name, path: `starter://${pack.id}`, type: 'starter' });
 const channels = (db) => db.prepare('SELECT key, kind, COALESCE(name_override, auto_name) AS name, item_count FROM channels WHERE item_count > 0 ORDER BY key').all();
 
 test('a pack becomes one channel, and every row of it is on that channel', () => {
