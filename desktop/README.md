@@ -2,7 +2,9 @@
 
 A window around your Videodyne server's web UI, for a PC. Enter the server address once (for example `192.168.1.110:8420`, or `192.168.1.110:8420?key=YOURKEY` if it has a password) and it opens straight to the guide next time.
 
-- **F11** fullscreen, **Ctrl+Shift+S** change server, **Ctrl+R** reload.
+- **F11** fullscreen, **Esc** out of it, **Ctrl+Shift+S** change server, **Ctrl+R** reload. Whichever put the
+  window in fullscreen - a channel tuned with *fullscreen when I select a programme*, or F11 - Esc brings the
+  title bar and the resize border back.
 - Links to other sites open in your normal browser.
 - Windows: `Videodyne-Desktop-<version>-win-portable.exe` (one file, run it from anywhere) or `Videodyne-Desktop-<version>-win-setup.exe` (the installer: per-user, no admin prompt). Linux: `Videodyne-Desktop-<version>-linux.AppImage` (`chmod +x` and run) or `Videodyne-Desktop-<version>-linux.deb`, which asks the distribution for `ffmpeg` instead of downloading its own. `Videodyne-Desktop-<version>-linux.rpm` is that same package for Fedora and RHEL, minus the `ffmpeg` dependency - a machine without it downloads its own on the first start.
 
