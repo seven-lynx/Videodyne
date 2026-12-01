@@ -44,9 +44,11 @@ const FILTERS = [
   ['radio', 'Radio', (c) => c.kind === 'radio'],
   ['live', 'Live', (c) => c.kind === 'live'],
   // a roster channel names the network it shares with its siblings (`network`, sent with every row); a studio
-  // channel is outside the roster and has no network, but is a brand too, so it keeps the place it had here
-  ['network', 'Networks', (c) => !!c.network || (c.key || '').startsWith('tv:studio:')],
-  ['genre', 'Genres', (c) => (c.key || '').includes(':genre:')],
+  // channel is outside the roster and has no network, but is a brand too, so it keeps the place it had here.
+  // Radio answers neither chip: a station carries its brand as its `network` and its genre as `radio:genre:*`,
+  // so without the kind check the two video chips listed the stations as well, and Radio listed them alone.
+  ['network', 'Networks', (c) => c.kind !== 'radio' && (!!c.network || (c.key || '').startsWith('tv:studio:'))],
+  ['genre', 'Genres', (c) => c.kind !== 'radio' && (c.key || '').includes(':genre:')],
 ];
 // one chip per channel group (set on a library in Setup), added to the fixed ones above
 const filters = () => [...FILTERS, ...[...new Set((S.allChannels || []).map((c) => c.grp).filter(Boolean))].sort((a, b) => a.localeCompare(b)).map((g) => [`g:${g}`, g, (c) => c.grp === g])];
