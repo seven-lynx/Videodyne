@@ -151,7 +151,7 @@ Two apps from one module, and they install side by side: the **TV** one for a re
 ## Performance
 
 - **One shared encode per watched channel**, stopped about 25 seconds after the last viewer leaves.
-- **Stream size** setting (1080p / 720p / 576p / 480p); each step down costs roughly a third less CPU per channel, and 1080p asks for a fast machine (6000 kbit/s per channel).
+- **Stream size** setting (1080p / 720p / 576p / 480p); each step down costs less CPU per channel, and 1080p asks for a fast machine (6000 kbit/s per channel). Measured on a 2-minute sample of one 1080p episode (23.976 fps) with a 6-core i5-12400 and ffmpeg 2026-10-04 (gyan.dev, libx264, `veryfast`, CRF 23): 12.9 s of wall clock at 1080p against 7.7 s at 720p — **1.7× in total, 2.0× once the shared 2.7 s decode is taken out** — for 17.1 MB of segments against 10.9 MB per 2 minutes.
 - **Hardware encoding**: Intel/AMD VAAPI and NVIDIA NVENC, with a real self-test and automatic CPU fallback.
 - **Incremental scans** that lean on NFO data (including `durationinseconds`, so ffprobe is rarely needed), run automatically on a timer, on startup, or on demand.
 - Cold-start protection: a cap on simultaneous channel starts and abandoned tune-ins start nothing, so channel-surfing can't swamp the server. Voice generation runs at low priority and skips channels you've left.

@@ -370,7 +370,7 @@ adb install -r app/build/outputs/apk/tv/debug/app-tv-debug.apk
 Every channel you watch is encoded live (ffmpeg, H.264), and everyone watching the same channel shares one encode. A channel stops about 25 seconds after its last viewer leaves.
 Rough guide: **one CPU core per channel being watched at 720p**. If the machine also runs other apps, in **Setup > Settings > Video encoding**:
 
-- **Stream size:** 576p uses roughly 30% less CPU per channel than 720p; 480p is the lightest.
+- **Stream size:** 1080p costs about **1.7× the CPU per channel of 720p** — measured on a 6-core i5-12400 with ffmpeg 2026-10-04 (libx264): 12.9 s against 7.7 s for the same 2-minute 1080p episode; 576p uses roughly 30% less CPU per channel than 720p; 480p is the lightest.
 - **Hardware encoding:** see below, if the server has a GPU.
 - **Announcement voices:** the high-quality voices sound best but need about three times the CPU to generate. The default voices are light.
 
