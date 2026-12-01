@@ -652,15 +652,15 @@ function addMediaServerForm(onAdded) {
   return h('div', {}, h('div', { class: 'row2' }, kind, url, key, user, pass, connect), out);
 }
 
-/** The starter catalog (`src/starters/index.js`): one row per pack, added or not. A first boot seeds them all (`src/starter.js`); a pack removed from the table above can be added back here. */
+/** The starter catalog (`src/starters/index.js`): one row per pack, added or not. A first boot seeds the core packs (`src/starter.js`); an optional pack or a removed pack can be added back here. */
 function starterPacks(box, reload, poll) {
   const medium = { tv: 'TV series', movies: 'films', clips: 'clips', talk_interviews: 'old-time radio', live: 'live stream' };
   api('/api/starters').then(({ packs }) => box.replaceChildren(
     h('h3', {}, 'Starter channels'),
-    h('p', { class: 'note' }, 'Public-domain and openly licensed programmes, one channel per pack, streamed from archive.org: no library of yours, no disk space. A first boot adds them all, and a pack you remove stays removed until you add it again. The live packs - NASA TV, FilmRise, The Bill and the music channels the labels run themselves - are streams rather than catalogues of files: they are offered here, never added for you, and they play through yt-dlp like any YouTube live link.'),
+    h('p', { class: 'note' }, 'Public-domain and openly licensed programmes, one channel per pack, streamed from archive.org: no library of yours, no disk space. A first boot adds the core packs; optional archive packs and live streams are offered here and added only when you ask. A pack you remove stays removed until you add it again. The live packs - NASA TV, FilmRise, The Bill and the music channels the labels run themselves - are streams rather than catalogues of files: they are offered here, never added for you, and they play through yt-dlp like any YouTube live link.'),
     h('table', {}, h('tr', {}, ['Channel', 'Programmes', ''].map((t) => h('th', {}, t))),
       packs.map((p) => h('tr', {},
-        h('td', {}, p.name, h('div', { class: 'note' }, p.live ? `${medium[p.type] || p.type} · no schedule, you join it` : `${medium[p.type] || p.type} · about ${Math.max(1, Math.round(p.minutes / 60))} h`)),
+        h('td', {}, p.name, h('div', { class: 'note' }, (p.optIn && !p.live ? 'optional · ' : '') + (p.live ? `${medium[p.type] || p.type} · no schedule, you join it` : `${medium[p.type] || p.type} · about ${Math.max(1, Math.round(p.minutes / 60))} h`))),
         h('td', {}, p.live ? 'live' : String(p.items)),
         h('td', {}, p.added
           ? h('label', { class: 'note', title: 'Off keeps the pack and its channel and stops it airing: switch it back on here, or on the Libraries tab above.' },
@@ -679,7 +679,7 @@ async function tabLibraries(body) {
   const starters = h('div', {});
   body.append(status, list, starters, h('h3', {}, 'Add a library'), addLibraryForm(() => { reload(); poll(); }, ['tv', 'movies', 'music', 'clips', 'radio', 'talk_interviews', 'talk_podcasts', 'talk_audiobooks']),
     h('h3', {}, 'Or add a YouTube channel'),
-    h('p', { class: 'note' }, 'A channel URL, not a folder: its uploads become one channel and play from YouTube, resolved with yt-dlp as they air, so nothing is downloaded. Off until you add one, and the public-domain and Creative Commons uploaders in the starter guide are the ones its docs recommend.'),
+    h('p', { class: 'note' }, 'A channel URL, not a folder: its uploads become one channel and play from YouTube, resolved with yt-dlp as they air, so nothing is downloaded. Tick full-length to keep only videos 40 minutes or longer, which turns a highlights feed into a replay channel stored as films. Off until you add one, and the public-domain and Creative Commons uploaders in the starter guide are the ones its docs recommend.'),
     addYoutubeForm(() => { reload(); poll(); }),
     h('h3', {}, 'Or read libraries from a media server'),
     h('p', { class: 'note' }, 'Jellyfin / Emby for TV, films and music videos, Navidrome for music. Videodyne reads titles, genres and pictures through the server API and plays the originals from it, so channels are built just like from folders. The key (or, for Navidrome, a login token; the password is not kept) stays on the Videodyne server. See the README for when folders are the better choice.'),
@@ -729,23 +729,27 @@ function addLibraryForm(onAdded, types) {
  */
 function addYoutubeForm(onAdded) {
   const url = h('input', { type: 'text', placeholder: 'https://www.youtube.com/@name', style: 'flex:1;min-width:300px' });
+  const name = h('input', { type: 'text', placeholder: 'Channel name (optional)', style: 'width:200px' });
+  const full = h('input', { type: 'checkbox' });
   const msg = h('span', { class: 'note' });
   const add = async () => {
     try {
-      await api('/api/libraries', { method: 'POST', body: { path: url.value.trim(), type: 'youtube' } });
-      url.value = '';
-      msg.className = 'note'; msg.textContent = 'Added — reading the channel…';
+      await api('/api/libraries', { method: 'POST', body: { path: url.value.trim(), name: name.value.trim() || undefined, type: full.checked ? 'youtube_games' : 'youtube' } });
+      url.value = ''; name.value = '';
+      msg.className = 'note'; msg.textContent = full.checked ? 'Added — reading full-length videos…' : 'Added — reading the channel…';
       onAdded();
     } catch (e) { msg.className = 'err'; msg.textContent = e.message; }
   };
-  return h('div', { class: 'row2' }, url, h('button', { onclick: add }, 'Add'), msg);
+  return h('div', {},
+    h('div', { class: 'row2' }, url, name, h('label', { class: 'note', title: 'A 40-minute minimum leaves highlights and shorts out, so a channel of full games becomes a replay channel.' }, full, ' Full-length videos only (40 min or more)'), h('button', { onclick: add }, 'Add')),
+    msg);
 }
 
 async function tabLive(body) {
   const [presets, sum, libs] = await Promise.all([api('/api/live/presets'), api('/api/live/summary'), api('/api/libraries')]);
   const status = h('div', {});
   const name = h('input', { type: 'text', placeholder: 'Name (optional)', style: 'width:200px' });
-  const url = h('input', { type: 'text', placeholder: 'Playlist (.m3u/.m3u8), single stream, or YouTube live link', style: 'flex:1;min-width:300px' });
+  const url = h('input', { type: 'text', placeholder: 'Playlist (.m3u/.m3u8), single stream, YouTube live or Twitch channel link', style: 'flex:1;min-width:300px' });
   const msg = h('span', { class: 'note' });
   const add = async (u, n) => {
     try { await api('/api/libraries', { method: 'POST', body: { path: u, type: 'iptv', name: n || undefined } }); msg.textContent = 'Added. Fetching and testing streams…'; scanStatus(status, () => setTimeout(renderSetup, 800)); }
@@ -754,13 +758,13 @@ async function tabLive(body) {
   const have = new Set(libs.map((l) => l.path));
   body.append(
     status,
-    h('p', { class: 'note' }, 'Live channels (news, music TV, radio stations, any HLS stream) have no schedule: you join what is on right now. Videodyne re-encodes them to match everything else and tests each stream so dead ones are hidden.'),
+    h('p', { class: 'note' }, 'Live channels (news, music TV, radio stations, any HLS stream) have no schedule: you join what is on right now. Videodyne re-encodes them to match everything else and tests each stream so dead ones are hidden. A Twitch channel is a live event: it stays listed and shows Off air between broadcasts, so you do not lose it after the first check.'),
     h('h3', { style: 'margin-top:0' }, 'Add a playlist or stream'),
     h('div', { class: 'row2' }, name, url, h('button', { onclick: () => add(url.value.trim(), name.value.trim()) }, 'Add')), msg,
     h('h3', {}, 'Suggested sources'),
     h('table', {}, presets.map((p) => h('tr', {}, h('td', {}, h('b', {}, p.name), h('div', { class: 'note' }, p.note)),
       h('td', { style: 'width:90px' }, have.has(p.url) ? h('span', { class: 'ok' }, 'added') : h('button', { class: 'sm', onclick: () => add(p.url, p.name) }, 'Add'))))),
-    h('p', { class: 'note' }, 'These are public community lists of free streams, not run by Videodyne; availability changes and some streams are dead or region-locked. You can also paste a YouTube live URL (e.g. a news channel\'s live stream).'),
+    h('p', { class: 'note' }, 'These are public community lists of free streams, not run by Videodyne; availability changes and some streams are dead or region-locked. You can also paste a YouTube live URL (e.g. a news channel\'s live stream) or a Twitch channel URL; both are resolved with yt-dlp.'),
     h('h3', {}, 'Your live sources'),
     sum.length ? h('table', {}, h('tr', {}, ['Name', 'Streams', 'Working', 'Dead', 'On air', ''].map((t) => h('th', {}, t))),
       sum.map((l) => h('tr', {}, h('td', { style: 'word-break:break-all' }, l.name), h('td', {}, String(l.total)),
