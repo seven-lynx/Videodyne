@@ -22,6 +22,13 @@ the only version of this that can be defended.
 | `prelinger-reel` | Prelinger Reel | clips | 25 | `pd-us` | `prelinger` |
 | `open-movies` | Open Movies | clips | 11 | `cc-by` | `studio.blender.org` |
 | `old-time-radio` | Old-Time Radio | talk_interviews | 22 | `pd-us` | `oldtimeradio` |
+| `lone-ranger` | The Lone Ranger | tv | 9 | `pd-us` | `classic_tv` |
+| `annie-oakley` | Annie Oakley | tv | 5 | `pd-us` | `classic_tv` |
+| `cisco-kid` | The Cisco Kid | tv | 3 | `pd-us` | `classic_tv` |
+| `silent-era` | Silent Era | movies | 8 | `pd-us` | `silent_films` |
+| `lone-star-westerns` | Lone Star Westerns | movies | 7 | `pd-us` | `feature_films` |
+| `superman-cartoons` | Superman Cartoons | clips | 12 | `pd-us` | `animationandcartoons` |
+| `radio-comedy` | Radio Comedy | talk_interviews | 12 | `pd-us` | `oldtimeradio` |
 | `nasa` | NASA TV | live | - | `us-gov` | `youtube.com/@NASA/live` |
 
 A `tv` pack is one show, played in manifest order; a `movies` or `clips` pack is a pool, shuffled.

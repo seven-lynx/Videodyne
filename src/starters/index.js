@@ -5,15 +5,22 @@
 // pack's `name` - the existing `group_mode='single'` and `clips` inference in `src/channels.js`
 // does the rest, which is why nothing here knows what a channel is.
 import { row } from './row.js';
+import annieOakley from './annie-oakley.js';
 import bMovieBunker from './b-movie-bunker.js';
+import ciscoKid from './cisco-kid.js';
 import dragnet from './dragnet.js';
 import hillbillies from './hillbillies.js';
+import loneRanger from './lone-ranger.js';
+import loneStarWesterns from './lone-star-westerns.js';
 import nasa from './nasa.js';
 import nightCustomers from './night-customers.js';
 import oldTimeRadio from './old-time-radio.js';
 import openMovies from './open-movies.js';
 import ozzie from './ozzie.js';
 import prelingerReel from './prelinger-reel.js';
+import radioComedy from './radio-comedy.js';
+import silentEra from './silent-era.js';
+import supermanCartoons from './superman-cartoons.js';
 
 export { row };
 
@@ -24,5 +31,8 @@ export { row };
  * live pack is the one entry the catalog cannot fold from a manifest.
  * @type {Array<object>}
  */
-export const PACKS = [dragnet, hillbillies, ozzie, bMovieBunker, nightCustomers, prelingerReel, openMovies, oldTimeRadio, nasa];
+export const PACKS = [
+  dragnet, hillbillies, ozzie, bMovieBunker, nightCustomers, prelingerReel, openMovies, oldTimeRadio,
+  loneRanger, annieOakley, ciscoKid, silentEra, loneStarWesterns, supermanCartoons, radioComedy, nasa,
+];
 
