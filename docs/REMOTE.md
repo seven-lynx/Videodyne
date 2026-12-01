@@ -1,0 +1,220 @@
+# Watching away from home
+
+The server is designed for a home network, and two of its defaults say so: it binds loopback only, and
+it has no login. Both are right for a television in the next room and both are wrong for a phone on a
+train, so getting it out of the house means changing two things and choosing a third.
+
+This page covers the three layers, three routes, and what each route exposes. It is about **reaching**
+the server; where the media comes from is a different question, answered in
+[FEATURES.md](FEATURES.md) and the README's *Folders or a media server?* section.
+
+## 1. The three layers
+
+All three have to be right, and they fail differently, so it helps to know which one is wrong.
+
+| Layer | What it decides | Where it is set |
+|---|---|---|
+| **Bind** | whether the server can be reached from another machine at all | `VIDEODYNE_HOST` (`src/config.js:93`), loopback by default |
+| **Reach** | whether that machine is your home network or the internet | your router, a VPN, or a tunnel - nothing in this repository |
+| **Lock** | who may read the guide and watch a channel | Setup > Settings > Security (`src/auth.js:107-121`) |
+
+The first one is a knob, the second is your network, and the third is the only one this program owns.
+A phone that cannot see the server on the same wifi has a bind problem. A phone that sees it on the
+same wifi and not on mobile data has a reach problem. A phone that gets `401` has a lock problem.
+
+## 2. Open the bind
+
+Loopback is the default, so a phone cannot reach the server even on the same network until you say so.
+On a workstation:
+
+```powershell
+$env:VIDEODYNE_HOST = '0.0.0.0'
+npm start
+```
+
+or, keeping it in the file `.env.example` describes:
+
+```powershell
+node --env-file=.env src/server.js
+```
+
+The container needs nothing: the image already sets `VIDEODYNE_HOST=0.0.0.0` (`Dockerfile:33`) and
+publishes 8420 -> 8080, which is why `http://<your-server>:8420` works from the LAN on a first run. The
+desktop app opens it too, when the first-run wizard is answered "let other devices on my network
+connect" (`desktop/wizard/rules.js:44-50`) and Windows then asks once about the firewall - **allow it on
+private networks**, or the TVs cannot reach it.
+
+Check what actually bound rather than what you meant to bind: `GET /api/status` answers `host` and
+`port`, and `host` is the address to type into a phone.
+
+## 3. Choose a route
+
+Once the server answers on the LAN, the remaining problem is distance. Three routes, and the first
+column is the one people under-rate.
+
+| Route | Each viewer installs | Opens a port | TLS | Works behind carrier-grade NAT |
+|---|---|---|---|---|
+| **A** Mesh VPN (Tailscale, WireGuard) | an app, on every device | no | the VPN's own | yes |
+| **B** Tunnel (Cloudflare Tunnel, ngrok) | nothing | no | at the tunnel | yes |
+| **C** Port forward + reverse proxy | nothing | **yes** | at the proxy | no |
+
+"A" is the one to use if the people watching will install something once. "B" is the one to use if they
+will not, because a tunnel gives them a URL and nothing else. "C" is the traditional answer and the one
+the README's security note describes.
+
+### Route A - a mesh VPN
+
+Install the VPN on the machine running the server and on the phone, sign both in to the same network,
+and then treat the VPN address exactly like the LAN address: the phone app's Server address field takes
+`100.x.y.z:8420` or the machine name, and nothing else changes. The server does not know the difference.
+
+The traffic is already encrypted by the VPN, so plain `http` inside it is not the risk it would be on
+the open internet, and the Android app permits it (`android/app/src/main/res/xml/network_security_config.xml`).
+The cost is honest and social rather than technical: every person who wants to watch installs an app
+and joins your network, which is a bigger ask than a URL.
+
+### Route B - a tunnel
+
+A tunnel is an outbound connection from the server to a relay, and the relay answers on a public
+hostname. Nothing is forwarded at the router, so it works behind carrier-grade NAT, and a viewer needs
+no software: they get `https://<name>.<their-domain>` and open it.
+
+Give the tunnel `http://127.0.0.1:8420` as its local target - the address the server bound - and take
+the hostname it hands back. Both of the tools named above document a throwaway tunnel for a test and a
+named one on your own domain for anything you intend to keep; use their documentation for the exact
+form, because the syntax belongs to them and changes.
+
+Two things make a tunnel different from a VPN:
+
+- **The URL is public.** Anyone who learns the hostname reaches the login gate, so the password in step
+  4 is not optional here. If the tunnel provider offers its own access policy (Cloudflare Access is the
+  common one), put it in front as well: that gives you a real login page, per person, with no second app
+  to install - the closest thing to "just a URL" that is also secure.
+- **`GET /api/*` and `GET /live/*` answer `Access-Control-Allow-Origin: *`** (`src/server.js:37`). That
+  is deliberate - it lets an IPTV web player on another origin read your guide - and it means a page on
+  any website can read the guide and pull a stream if it knows the hostname. Treat the hostname as a
+  secret, or put the provider's access policy in front, and do not publish it.
+
+### Route C - port forward and a reverse proxy
+
+Forward one port at the router to the machine, and put Caddy, Nginx Proxy Manager or the equivalent in
+front of it so the connection is `https`. This is the route the README's security note describes, and
+it is the only one where the certificate and the exposure are yours to get right.
+
+The proxy must pass `X-Forwarded-Proto` and `X-Forwarded-Host`. The server reads them when it builds
+every URL it advertises (`src/iptvout.js:18-20`), so with them set the M3U playlist, the XMLTV guide, the
+channel logos and the tuner lineup all come out as `https://` instead of `http://` - without them a
+remote IPTV player is handed addresses it cannot use. Caddy sets both by default:
+
+```text
+videodyne.example.com {
+    reverse_proxy 127.0.0.1:8420
+}
+```
+
+Two details worth getting right:
+
+- **Do not log the query string**, or at least not for `/iptv/`: when a password is set, the access key
+  travels in `?key=` on those URLs, because that is the only form a player that cannot log in can
+  present, and a proxy log is a file that outlives the intent.
+- The session cookie is `HttpOnly; SameSite=Lax` and **not** `Secure` (`src/auth.js:57`), so it will
+  travel over a plain-http request if one is made. Terminating TLS at the proxy is what keeps it on
+  https in practice; do not answer on port 80 as well.
+
+## 4. Lock it
+
+Setup > Settings > Security. Set a password (four characters is the minimum, and not a target), and the
+page then shows the **access key** an app or a script uses instead of logging in.
+
+| Caller | Presents | Notes |
+|---|---|---|
+| A browser | the session cookie from `POST /api/auth/login` | 30 days, `HttpOnly; SameSite=Lax` |
+| The Android apps | the access key | stored on the device, sent as a header |
+| An IPTV player, a tuner, a script | `?key=`, `x-videodyne-key:`, or `Authorization: Bearer` | `?key=` is the only one a URL can carry |
+
+What the password covers (`src/auth.js:11`): everything under `/api/`, `/live/`, `/iptv/`, `/auto/`,
+`/lineup*`, `/discover.json` and `/device.xml`. What it does not cover: the web UI's own files, served
+from `public/` at `/` (`src/server.js:563`), and `/healthz`. A stranger who reaches the port therefore
+gets the shell of the page and a `401` on the data behind it - the password protects the library and the
+streams, not the fact that a server is there. A wrong password costs the next attempt 0.6 s, capped at
+3 s, and the delay decays after a quiet minute (`src/auth.js:21-23`): a speed bump, not a defence, which
+is the practical reason a tunnel wants the provider's access policy in front of it.
+
+Change or withdraw the key on the same page. Withdrawing it is how a lost phone stops watching.
+
+## 5. Point the phone
+
+The phone app opens on its settings screen when it has no server yet. Two fields (`PhoneScreens.kt:476-480`):
+
+| Field | What to type |
+|---|---|
+| **Server address** | `192.168.1.110:8420`, a VPN address such as `100.x.y.z:8420`, or a tunnel hostname. `http://` is assumed; type `https://` for a proxied host (`Api.kt:82-84`) |
+| **Access key** | only if the server has a password - the key from Setup > Settings > Security |
+
+The same address works in the phone's browser, which gets the full web guide and the setup screens. An
+IPTV player that takes a playlist wants the M3U, which is the one place a key goes in the URL:
+
+```text
+http://<your-server>:8420/iptv/playlist.m3u?key=<access key>
+http://<your-server>:8420/iptv/epg.xml?key=<access key>
+```
+
+## 6. Tune it for a mobile link
+
+Away from home the limit is usually your **upload**, not the phone's download, and one setting decides
+how much of it a channel costs.
+
+| Setting | Value | What it does over a mobile link |
+|---|---|---|
+| `streamHeight` | 480 / 576 / 720 / 1080 | sets the encoded height and its bitrate ceiling: 1500 / 2000 / 3000 / 6000 kbit/s (`src/hw.js:20`) |
+| `pauseBufferMinutes` | 10 by default, 0-30 | how far back a viewer may rewind; the window lives on the server, so rewinding costs no extra upstream |
+
+| Height | Ceiling | Throughput per hour, at the ceiling |
+|---|---|---|
+| 480 | 1500 kbit/s | about 0.7 GB |
+| 576 | 2000 kbit/s | about 0.9 GB |
+| 720 | 3000 kbit/s | about 1.35 GB |
+| 1080 | 6000 kbit/s | about 2.7 GB |
+
+A real source usually lands below its ceiling - the ceiling is the most it may cost - so treat these as
+the worst case and watch the first hour of a new setup. Four things follow from how the server works:
+
+- **Viewers share one encoder.** Everyone watching a channel pulls the same stream, so a second remote
+  viewer costs upload and no CPU. One channel at 720p needs roughly 3 Mbit/s of upstream, two remote
+  viewers of *different* channels need twice that, and the CPU cost is one core per channel being watched.
+- **Changing `streamHeight` waits for the channel.** It applies the next time a channel starts, and a
+  channel that already has a viewer keeps its encoder until the last one leaves.
+- **Expect to be seconds behind live.** Segments are four seconds and the playlist advertises six
+  (`src/broadcaster.js:18,30`), so a tune-in takes a moment and the picture sits roughly 10-20 seconds
+  behind the channel's clock. That is the pause window doing its job, not a fault.
+- **Leaving the app stops your encoder.** The phone calls `/live/:id/stop` on the way out, and the server
+  stops encoding 25 s after the last viewer leaves. Closing a browser tab hard may not send it, so a
+  channel can linger until the timeout.
+
+## 7. Plex and Jellyfin: a source, not a route
+
+A media server and remote access are unrelated questions, and they are easy to confuse because both are
+called "server". Both of these are worth knowing about and **neither gets a phone onto your server**:
+
+| Direction | Set up as | What it actually does |
+|---|---|---|
+| A media server as a **source** | Setup > Libraries > *Read TV, films and music videos from...* | The library lives in Plex / Jellyfin / Emby / Navidrome and the files are read from it over HTTP, at the original quality, only when ffmpeg needs them (`src/mediaserver.js:81-89`, `src/plex.js:75-76`). It changes where a file comes from, not how a phone reaches the server |
+| Videodyne as a **tuner** | Add an HDHomeRun tuner in Plex, Jellyfin or Emby at `http://<your-server>:8420` | Those apps gain the channels as Live TV. Plex needs Plex Pass for that, and **while a password is set the tuner cannot pair, so the device reports offline** - see [API.md](API.md) section *Tuner*, issue #33 |
+
+So the tuner is a fine way to watch the channels in an app you already own *on the LAN*, and a media
+server is the right choice when the machine running this program cannot see the files. For a phone on
+mobile data, use one of the routes above - the simplest one for someone who already has Plex is Plex's
+own remote access carrying a tuner, once pairing works with a password.
+
+## 8. When it does not work
+
+| What happens | Most likely cause | Where to look |
+|---|---|---|
+| the phone cannot connect at all, even on the same wifi | the bind is still loopback | `host` in `/api/status`; step 2 |
+| the page loads but every panel is empty | the API answered `401`: no access key in this client | the key in the app's settings; `videodyne_session` in a browser |
+| it works on wifi and not on mobile data | no route: the LAN is not the internet | step 3 |
+| it starts and then stalls or drops every few seconds | upstream is below the bitrate ceiling | lower `streamHeight`; step 6 |
+| `401` only from an IPTV player or a tuner | the key is missing from the URL, or the tuner cannot send one | `?key=`; step 5, and #33 for tuners |
+| the login page appears but the password is rejected | a throttle from earlier wrong attempts, or a stale cookie | wait; clear the site's cookies |
+| a proxy serves `http://` URLs to a remote player | `X-Forwarded-Proto` is not being passed | step 3, Route C |
+

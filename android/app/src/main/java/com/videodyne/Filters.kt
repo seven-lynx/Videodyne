@@ -13,7 +13,8 @@ class ChannelFilter(val id: String, val label: String, val test: (Channel) -> Bo
         val RADIO = ChannelFilter("radio", "Radio") { it.kind == "radio" }
         val LIVE = ChannelFilter("live", "Live") { it.kind == "live" }
         val NETWORKS = ChannelFilter("network", "Networks") { it.key.startsWith("tv:studio:") }
-        val GENRES = ChannelFilter("genre", "Genres") { it.key.contains(":genre:") }
+        // a station's genre key is `radio:genre:*`, so the chip filters the kind as the web guide does: Radio is its own chip
+        val GENRES = ChannelFilter("genre", "Genres") { it.kind != "radio" && it.key.contains(":genre:") }
 
         /** The fixed chips; the server's channel groups are added after them (see [group]). */
         val entries = listOf(ALL, TV, MOVIES, MUSIC, RADIO, LIVE, NETWORKS, GENRES)

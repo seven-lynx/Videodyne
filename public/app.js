@@ -48,9 +48,11 @@ const FILTERS = [
   ['radio', 'Radio', (c) => c.kind === 'radio'],
   ['live', 'Live', (c) => c.kind === 'live'],
   // a roster channel names the network it shares with its siblings (`network`, sent with every row); a studio
-  // channel is outside the roster and has no network, but is a brand too, so it keeps the place it had here
-  ['network', 'Networks', (c) => !!c.network || (c.key || '').startsWith('tv:studio:')],
-  ['genre', 'Genres', (c) => (c.key || '').includes(':genre:')],
+  // channel is outside the roster and has no network, but is a brand too, so it keeps the place it had here.
+  // Radio answers neither chip: a station carries its brand as its `network` and its genre as `radio:genre:*`,
+  // so without the kind check the two video chips listed the stations as well, and Radio listed them alone.
+  ['network', 'Networks', (c) => c.kind !== 'radio' && (!!c.network || (c.key || '').startsWith('tv:studio:'))],
+  ['genre', 'Genres', (c) => c.kind !== 'radio' && (c.key || '').includes(':genre:')],
 ];
 // one chip per channel group (set on a library in Setup), added to the fixed ones above
 const filters = () => [...FILTERS, ...[...new Set((S.allChannels || []).map((c) => c.grp).filter(Boolean))].sort((a, b) => a.localeCompare(b)).map((g) => [`g:${g}`, g, (c) => c.grp === g])];
@@ -987,6 +989,11 @@ async function tabDiagnostics(body) {
   const found = (ok, what) => (ok ? 'found' : `missing - ${what}`);
   const minutes = Math.round((st.uptimeSeconds || 0) / 60);
   const fontOk = !!(st.font && st.font.exists);
+  // What the pause/rewind buffer holds at the height in use: a 1080p channel costs twice a 720p one, so
+  // the count is the thing worth reading before blaming the channel (src/hw.js `bufferVerdict`).
+  const buf = st.buffer;
+  const bufferText = !buf ? 'not measured'
+    : `${buf.channels == null ? 'rewind off' : `${buf.channels} channel${buf.channels === 1 ? '' : 's'} for a ${buf.minutes}-minute rewind`} at ${buf.height}p · ${Math.round(buf.bytes / 1048576)} MB of buffer space`;
   body.append(
     h('h3', { style: 'margin-top:0' }, 'Server'),
     row('Version', `${st.version} · up ${minutes < 1 ? 'less than a minute' : `${minutes} min`} · ${st.memoryMB} MB`),
@@ -1002,6 +1009,7 @@ async function tabDiagnostics(body) {
     st.drawtext === false ? 'err' : st.drawtext ? '' : 'note'),
     row('Encoder', st.encoder || 'unknown'),
     row('Stream height', `${st.streamHeight}p`),
+    row('Live buffer', bufferText, buf && !buf.note ? '' : 'note'),
     h('h3', {}, 'Binaries'),
     row('ffmpeg', found(bins.ffmpeg, 'nothing can play'), bins.ffmpeg ? '' : 'err'),
     row('ffprobe', found(bins.ffprobe, 'media cannot be measured'), bins.ffprobe ? '' : 'err'),
@@ -1014,6 +1022,7 @@ async function tabDiagnostics(body) {
       : 'none'),
     h('p', { class: 'note' }, 'Install a missing binary, or point FFMPEG_PATH, FFPROBE_PATH or YTDLP_PATH at it and restart: a missing one costs that one feature, never the channel. The encoder is chosen at start-up and proven with a real test encode, so the CPU is used whenever the GPU refuses the job.'),
   );
+  if (buf && buf.note) body.append(h('p', { class: 'note' }, buf.note));
 }
 
 const THEMES = [

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { openDb, setSettings } from '../src/db.js';
-import { inferChannels, setChannelNumber, renumberBands, CHANNEL_COLUMNS } from '../src/channels.js';
+import { inferChannels, setChannelNumber, renumberBands, syncLiveChannels, CHANNEL_COLUMNS } from '../src/channels.js';
 
 // A channel name is a brand word, not a description of the medium: `Nightshade` is a network whose two
 // channels are `Nightshade` (shows) and `Nightshade Grindhouse` (films), and a music station is its
@@ -205,4 +205,71 @@ test('the channel row the client is given carries the network the guide filters 
     );
   } finally { done(); }
 });
+
+// A big library creates its studio channels before any genre channel exists, and `allocate` used to hand the
+// first free slot to whichever channel asked first - so a studio took 110, the number Nightshade is promised,
+// and every roster channel behind it was pushed off its slot. A reserved number belongs to its channel from
+// the start, and is not free to a studio filling in around it.
+test('a studio channel does not take a number the roster reserves for a network that is not funded yet', () => {
+  const { db, lib, show, film, done } = fresh('wbtv-reserve-');
+  try {
+    const ins = db.prepare('INSERT INTO channels(key,kind,auto_name,number,item_count) VALUES(?,?,?,?,1)');
+    ins.run('tv:studio:bbc', 'tv', 'BBC One', 1);
+    ins.run('movie:studio:universal', 'movie', 'Universal Pictures', 2);
+
+    renumberBands(db);
+    const opened = numbersOf(db);
+    assert.notEqual(opened['BBC One'], 110, 'the studio did not take the slot Nightshade is promised');
+    assert.notEqual(opened['Universal Pictures'], 310, 'nor the one its film sibling is promised');
+
+    const shows = lib('Shows', 'tv'), films = lib('Films', 'movies');
+    show(shows, 'Spooky', 'horror');
+    film(films, 'Fright', 'horror');
+    inferChannels(db);
+
+    const nums = numbersOf(db);
+    assert.equal(nums.Nightshade, 110, 'the network arrived later and still sits where the roster promises');
+    assert.equal(nums['Nightshade Grindhouse'], 310, 'with its films 200 above it');
+    assert.equal(nums['BBC One'], opened['BBC One'], 'and the studio keeps the slot it was given');
+  } finally { done(); }
+});
+
+// The radio band is a band like any other: a source of hundreds of streams fills 6xx and the gap after it, and
+// never 8xx - the number a listener reads off the guide for a station.
+test('a source of hundreds of streams skips the radio band instead of taking a station number', () => {
+  const { db, lib, track, done } = fresh('wbtv-liveband-');
+  try {
+    db.prepare("INSERT INTO libraries(id,name,path,type) VALUES(1,'News','http://example.test/list.m3u','iptv')").run();
+    const ins = db.prepare("INSERT INTO channels(key,kind,auto_name,number,item_count) VALUES(?,'live',?,?,1)");
+    for (let n = 600; n <= 799; n++) ins.run(`live:${n}`, `Stream ${n}`, n);
+    db.prepare("INSERT INTO live_streams(library_id,name,url,src_kind,alive) VALUES(1,'Late','http://example.test/late.m3u8','hls',1)").run();
+
+    syncLiveChannels(db);
+    assert.equal(db.prepare("SELECT number FROM channels WHERE auto_name='Late'").get().number, 900,
+      'the stream continues past the radio band rather than onto it');
+
+    const radio = lib('Radio', 'radio');
+    for (let i = 0; i < 3; i++) track(radio, 'Jazz', i);
+    inferChannels(db);
+    assert.equal(db.prepare("SELECT number FROM channels WHERE kind='radio'").get().number, 800,
+      'and the station keeps the first number of its own band');
+  } finally { done(); }
+});
+
+// The guide's video chips filter `network` and `:genre:`, and a station answers both - which is why the chips
+// check the kind too (`test/guide-chips.test.js`). This is the row they are checking against.
+test('a radio station answers the fields the video chips filter on, which is why they check the kind', () => {
+  const { db, lib, track, channels, done } = fresh('wbtv-radiokey-');
+  try {
+    const radio = lib('Radio', 'radio');
+    for (let i = 0; i < 3; i++) track(radio, 'Jazz', i);
+    inferChannels(db);
+
+    const station = channels().find((c) => c.kind === 'radio');
+    assert.ok(station, 'the station exists');
+    assert.ok(station.network, 'it names its brand as a network, like a television channel does');
+    assert.match(station.key, /^radio:genre:/, 'and its key carries the genre the Genres chip matches on');
+  } finally { done(); }
+});
+
 

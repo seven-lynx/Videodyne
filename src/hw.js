@@ -18,10 +18,32 @@ const LABELS = { vaapi: 'VAAPI (Intel/AMD GPU)', nvenc: 'NVIDIA NVENC', qsv: 'QS
 // flat 5M ceiling was both soft at 1080p and wasteful at 480p; the CPU path's CRF still decides its own rate
 // and only takes the ceiling, so the ladder sets the ceiling for every branch. `buf` is two seconds' worth.
 const BITRATE = { 480: 1500, 576: 2000, 720: 3000, 1080: 6000 };
+/** The ladder's height for a value: anything off it is 720p, as `applyStreamSize` decides. */
+export const heightFor = (height = cfg.height) => (BITRATE[Number(height)] ? Number(height) : 720);
 /** `{ kbps, rate, buf }` for a height (any other value means 720p, as `applyStreamSize` does). */
 export const bitrateFor = (height = cfg.height) => {
-  const kbps = BITRATE[Number(height)] || BITRATE[720];
+  const kbps = BITRATE[heightFor(height)];
   return { kbps, rate: `${kbps}k`, buf: `${kbps * 2}k` };
+};
+/** What one channel-hour of live segments costs at a height: kbps * 1000 / 8 * 3600. */
+export const bytesPerChannelHour = (height = cfg.height) => bitrateFor(height).kbps * 450000;
+
+/**
+ * What the live buffer can hold. The segments are the only thing on `cfg.tmpDir` and the tmpfs's size is
+ * the pause/rewind ceiling, so its bytes against the ladder's per-channel cost say how many channels keep
+ * a full window. `null` when there is nothing to measure. `note` is the sentence a screen shows, or null
+ * when there is nothing to warn about - a height below 720p holds more, not fewer, so it says nothing.
+ */
+export const bufferVerdict = (bytes, { height = cfg.height, minutes = 10 } = {}) => {
+  if (!(bytes > 0)) return null;
+  const h = heightFor(height);
+  const window = Math.max(0, Number(minutes) || 0);
+  const channelsAt = (at) => Math.floor(bytes / (bytesPerChannelHour(at) * (window / 60)));
+  const channels = window ? channelsAt(h) : null;
+  let note = null;
+  if (channels === 0) note = `the live buffer cannot hold one ${window}-minute window at ${h}p: raise the tmpfs, lower the stream height, or shorten the pause buffer`;
+  else if (channels != null && channels < channelsAt(720)) note = `${channels} channel${channels === 1 ? '' : 's'} keep a ${window}-minute rewind at ${h}p: 720p keeps ${channelsAt(720)}`;
+  return { bytes, height: h, kbps: bitrateFor(h).kbps, minutes: window, channels, note };
 };
 
 /** The candidates `auto` tries, in the order most likely to work on this platform. */
