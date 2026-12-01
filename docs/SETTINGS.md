@@ -31,7 +31,6 @@ that is not in `DEFAULTS` is not a setting: it is ignored on write and on read.
 | `language` | `eng` | 12 ISO codes | the audio track preferred, and the subtitle language burned in when that audio is absent | `streams.js` |
 | `subtitleMode` | `foreign` | `off` `foreign` `always` | when subtitles are burned into the picture; the web UI's `C` key toggles it between `off` and the value it had | `streams.js` |
 | `channelBug` | `true` | bool | the channel logo or name in the corner | `broadcaster.js` |
-| `normaliseLoudness` | `true` | bool | matches each programme to -23 LUFS from the scan's measurement, moving it at most 12 dB and limiting at -0.45 dBFS; off plays the file as encoded | `broadcaster.js` |
 | `identsEnabled` | `false` | bool | a station ident before each programme — a generated card, or a clip from an ident library, the clip named for the channel's network first | `scheduler.js` |
 | `signOffEnabled` | `false` | bool | closedown: a test card in the window below | `scheduler.js` |
 | `signOffFrom` | `03:00` | `HH:MM` | start of the closedown window | `scheduler.js` |

@@ -149,32 +149,3 @@ export function subtitleFilter(assFile, offset) {
   const post = shift > 0.05 ? `,setpts=PTS-${shift.toFixed(3)}/TB` : '';
   return `${pre}subtitles=filename=${f}:fontsdir=${font}:force_style='${style}'${post}`;
 }
-
-// ---- loudness -------------------------------------------------------------------------------------------------------------
-// Programme audio is matched to one level, so a quiet 1960s print and a loud modern master do not differ by 12 dB depending
-// on which channel is on. The measurement is L1's, stored per item (`items.lufs`, src/media.js `measureLoudness`); this is
-// what turns it into the gain the programme path applies. -23 LUFS is EBU R128 for broadcast (Q1), the clamp bounds what a
-// wrong measurement can do to a real programme (D4), and a file nobody measured plays exactly as it was encoded rather
-// than being guessed at.
-export const PROGRAM_LUFS = -23;
-export const MAX_GAIN_DB = 12;
-
-/** The gain, in dB, that brings a measured programme to the target: 0 when nothing was measured, clamped to +-MAX_GAIN_DB. */
-export function gainFor(lufs, target = PROGRAM_LUFS) {
-  if (lufs === null || lufs === undefined || lufs === '') return 0;
-  const measured = Number(lufs);
-  if (!Number.isFinite(measured)) return 0;
-  const gain = Math.min(MAX_GAIN_DB, Math.max(-MAX_GAIN_DB, target - measured));
-  return Math.round(gain * 10) / 10;
-}
-
-/**
- * The audio filter for a programme. `enabled === false` (the `normaliseLoudness` setting) returns the chain this path sent
- * before loudness existed, byte for byte, so switching it off is a real switch and not a 0 dB gain with a limiter on it.
- */
-export function contentAudio(lufs, enabled = true) {
-  const base = 'aresample=48000:async=1:first_pts=0,aformat=channel_layouts=stereo';
-  const gain = enabled === false ? 0 : gainFor(lufs);
-  return gain ? `${base},volume=${gain}dB,alimiter=limit=0.95` : base;
-}
-

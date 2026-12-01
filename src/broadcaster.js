@@ -10,7 +10,7 @@ import { logoFile } from './logos.js';
 import { prepare as prepareNarration, cached as cachedNarration } from './tts.js';
 import { findLyrics, buildAss, fontFamily, parseLyrics } from './lyrics.js';
 import { resolveMedia, isRemote, remoteLyrics } from './mediaserver.js';
-import { select as selectStreams, subtitleFilter, filterPath, contentAudio } from './streams.js';
+import { select as selectStreams, subtitleFilter, filterPath } from './streams.js';
 import { openLive, forgetLive, isUrl } from './iptv.js';
 import { isYtPath, playableFor, forgetYt } from './youtube.js';
 import { getBlockAt, ensureChannelSchedule } from './scheduler.js';
@@ -229,7 +229,6 @@ export class Broadcaster {
           meta: ['musicvideo', 'track', 'talk'].includes(block.item_kind)
             ? { kind: block.item_kind, title: block.m_title, artist: block.m_artist, album: block.m_album, year: block.m_year, poster: block.m_poster, runtime: block.m_runtime, label: firstOf(block.m_genres) } : null,
           audioPref: block.show_audio || null, // the show's own language, carried by getBlockAt's join (src/tracks.js writes it)
-          lufs: block.m_lufs ?? null, // L1's measurement, carried the same way; the gain is worked out in runContent
         };
       } else {
         // a hole in the schedule, or an ad that has since been removed: fill with a real ad, not the test card
@@ -258,7 +257,7 @@ export class Broadcaster {
             ? await this.runPromo(plan, dur, info.hasAudio, burst)
             : ['track', 'talk'].includes(plan.meta?.kind)
               ? await this.runAudio(plan, dur, burst)
-              : await this.runContent(plan.file, plan.offset, dur, info.hasAudio, burst, plan.meta, plan.content ? selectStreams(plan.file, info, { ...getSettings(this.db), audioPref: plan.audioPref }) : null, plan.lufs);
+              : await this.runContent(plan.file, plan.offset, dur, info.hasAudio, burst, plan.meta, plan.content ? selectStreams(plan.file, info, { ...getSettings(this.db), audioPref: plan.audioPref }) : null);
           ok = produced > 0.5;
         }
       }
@@ -412,7 +411,7 @@ export class Broadcaster {
     return filterPath(f);
   }
 
-  runContent(file, offset, dur, hasAudio, burst, meta, pick = null, lufs = null) {
+  runContent(file, offset, dur, hasAudio, burst, meta, pick = null) {
     const e = this.encodeArgs();
     let vf = e.vf;
     // preferred-language audio track, and subtitles burned in when the file has no audio in that language (see streams.js)
@@ -433,7 +432,7 @@ export class Broadcaster {
       '-ss', offset.toFixed(3), '-readrate', '1', '-readrate_initial_burst', burst.toFixed(1), ...net, '-i', file];
     if (!hasAudio) args.push('-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo');
     args.push('-t', dur.toFixed(3), '-map', '0:v:0', '-map', hasAudio ? `0:a:${pick?.audio || 0}` : '1:a:0',
-      '-vf', this.withBug(vf, e.tail), '-af', contentAudio(lufs, getSettings(this.db).normaliseLoudness), ...e.codec);
+      '-vf', this.withBug(vf, e.tail), '-af', 'aresample=48000:async=1:first_pts=0,aformat=channel_layouts=stereo', ...e.codec);
     return this.runFfmpeg(args);
   }
 
