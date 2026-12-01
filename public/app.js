@@ -890,11 +890,17 @@ async function tabAnnounce(body) {
   const installed = st.voices.filter((v) => v.installed);
   const voiceSel = h('select', { onchange: (e) => put({ promoVoice: e.target.value }) }, installed.map((v) => h('option', { value: v.id, selected: v.id === s.promoVoice }, v.label)));
   const sampleMsg = h('span', { class: 'note' });
+  const volOut = h('span', { class: 'note' }, `${s.promoVolume}%`);
+  const volIn = h('input', { type: 'range', min: 10, max: 100, step: 5, value: s.promoVolume, style: 'width:200px',
+    oninput: (e) => { volOut.textContent = `${e.target.value}%`; },
+    onchange: (e) => put({ promoVolume: Number(e.target.value) }) });
   body.append(
     st.available && installed.length ? '' : h('p', { class: 'err' }, 'The speech engine (Piper) is not installed in this container, so announcements are switched off.'),
     boolField(s, 'promosEnabled', 'Announce what is coming up next', 'Between programmes: a clip from the next programme, with a voice reading out what is on next and after that.'),
     h('div', { class: 'row2' }, h('label', { style: 'width:280px' }, 'Announcer voice'), voiceSel,
-      h('button', { onclick: () => { sampleMsg.textContent = 'Loading…'; const a = new Audio('/api/promo/sample?voice=' + voiceSel.value); a.onplaying = () => (sampleMsg.textContent = ''); a.onerror = () => (sampleMsg.textContent = 'Could not play the sample'); a.play().catch(() => {}); } }, '▶ Play sample'), sampleMsg),
+      h('button', { onclick: () => { sampleMsg.textContent = 'Loading…'; const a = new Audio('/api/promo/sample?voice=' + voiceSel.value); a.volume = Number(volIn.value) / 100; a.onplaying = () => (sampleMsg.textContent = ''); a.onerror = () => (sampleMsg.textContent = 'Could not play the sample'); a.play().catch(() => {}); } }, '▶ Play sample'), sampleMsg),
+    h('div', { class: 'row2' }, h('label', { style: 'width:280px' }, 'Announcer volume'), volIn, volOut,
+      h('span', { class: 'note' }, 'How loud the voice sits over the programme clip, and the sample plays at this level too. 100% is the level the voice is generated at. The next announcement follows it, whether its speech is already cached or not.')),
     moreVoices(st),
     numField(s, 'promoCount', 'Programmes to mention', 'Up next, after that, later… (1 to 4). Short gaps automatically mention fewer.', { min: 1 }),
     boolField(s, 'promoReadPlots', 'Read out descriptions', 'Uses the plot from each NFO; falls back to the title, genre and year when there is none.'),
@@ -944,7 +950,6 @@ async function tabSettings(body) {
     boolField(s, 'eraAds', 'Match adverts to the era', 'A 1990s programme gets 1990s adverts more often. Videodyne reads the year from the ad title or folder name ("1994", "1990s", "80s"). Ads with no year are unaffected.'),
     h('h3', {}, 'Presentation'),
     boolField(s, 'channelBug', 'Channel bug on programmes', 'A small channel logo (add logos in the Channels tab) or, without one, the channel name, in the top-right corner.'),
-    boolField(s, 'normaliseLoudness', 'Even out the volume between programmes', 'Matches every programme to the same level (-23 LUFS, EBU R128) from what the scan measured, moving it by at most 12 dB. Off: each file plays at the level it was encoded at. Takes effect from the next programme on each channel.'),
     boolField(s, 'lyrics', 'Show lyrics on music radio', 'Uses a .lrc (time-synced), .srt or .txt file with the same name as the track, or lyrics stored in the file tags. Plain text is paged across the song as an estimate.'),
     boolField(s, 'identsEnabled', 'Station idents', 'A short ident before each programme: by default a generated 5 second card (big channel number and name), or your own clips if you add a Station idents folder in the Ads tab. Re-plans the schedule.'),
     boolField(s, 'signOffEnabled', 'Closedown overnight', 'TV and movie channels show a test card and tone between these times, then start up again. The guide shows "Off air".'),

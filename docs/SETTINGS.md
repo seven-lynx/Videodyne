@@ -31,7 +31,6 @@ that is not in `DEFAULTS` is not a setting: it is ignored on write and on read.
 | `language` | `eng` | 12 ISO codes | the audio track preferred, and the subtitle language burned in when that audio is absent | `streams.js` |
 | `subtitleMode` | `foreign` | `off` `foreign` `always` | when subtitles are burned into the picture; the web UI's `C` key toggles it between `off` and the value it had | `streams.js` |
 | `channelBug` | `true` | bool | the channel logo or name in the corner | `broadcaster.js` |
-| `normaliseLoudness` | `true` | bool | matches each programme to -23 LUFS from the scan's measurement, moving it at most 12 dB and limiting at -0.45 dBFS; off plays the file as encoded | `broadcaster.js` |
 | `identsEnabled` | `false` | bool | a station ident before each programme — a generated card, or a clip from an ident library, the clip named for the channel's network first | `scheduler.js` |
 | `signOffEnabled` | `false` | bool | closedown: a test card in the window below | `scheduler.js` |
 | `signOffFrom` | `03:00` | `HH:MM` | start of the closedown window | `scheduler.js` |
@@ -44,6 +43,7 @@ that is not in `DEFAULTS` is not a setting: it is ignored on write and on read.
 | `scanOnStartup` | `true` | bool | one scan 20 s after boot | `server.js` |
 | `promosEnabled` | `true` | bool | "coming up next" announcements between programmes | `scheduler.js` |
 | `promoVoice` | `alan` | a voice id | which installed Piper voice reads them | `scheduler.js`, `broadcaster.js` |
+| `promoVolume` | `70` | 10–100 | how loud the announcer sits over the programme clip, as a percentage of the level its voice is generated at | `broadcaster.js` |
 
 | `promoCount` | `3` | 1–4 | how many upcoming programmes to mention | `scheduler.js` |
 | `promoMaxSeconds` | `60` | 15–120 | the longest an announcement slot may run | `scheduler.js` |
@@ -86,4 +86,5 @@ schedule rebuilt, and one waits for the encoder to restart:
 | `pauseBufferMinutes` | the next playlist sync — the buffer is a file window, not something the encoder knows |
 | `autoScan`, `scanIntervalMinutes`, `scanOnStartup` | the next minute — the scan ticker re-reads settings every 60 s (`server.js:542-546`) |
 | `promoVoice` | the next announcement generated; audio already cached keeps its voice |
+| `promoVolume` | the next announcement, cached or not — the level is applied when the slot airs, so speech already generated follows it |
 

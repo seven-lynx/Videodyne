@@ -95,15 +95,13 @@ test('the bumper named for the channel network plays, and a network without one 
   assert.ok(other.every((id) => id === shade || id === chortle), `picked outside the ready idents: ${other}`);
 });
 
-test("a block carries the show's own audio choice and the programme's loudness, and a film carries neither", () => {
+test("a block carries the show's own audio choice, and a film carries none", () => {
   // The broadcaster hands this to the stream picker, and the track route reads it to answer `saved`, so
-  // it has to come from the one block lookup rather than a second query that could disagree. The loudness
-  // measurement rides along for the same reason: a gain read from a second query could disagree with the
-  // block that actually aired.
+  // it has to come from the one block lookup rather than a second query that could disagree.
   const db = openDb(fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-block-')));
   db.prepare("INSERT INTO libraries(id,name,path,type) VALUES(1,'TV','/media/tv','tv')").run();
   db.prepare("INSERT INTO shows(id,library_id,path,title,audio_pref) VALUES(5,1,'/media/tv/show','Show','jpn')").run();
-  db.prepare("INSERT INTO items(id,library_id,show_id,kind,path,title,runtime,lufs,probed) VALUES(9,1,5,'episode','/media/tv/show/e1.mkv','E1',1400,-27.4,1)").run();
+  db.prepare("INSERT INTO items(id,library_id,show_id,kind,path,title,runtime,probed) VALUES(9,1,5,'episode','/media/tv/show/e1.mkv','E1',1400,1)").run();
   db.prepare("INSERT INTO items(id,library_id,kind,path,title,runtime,probed) VALUES(10,1,'movie','/media/tv/film.mkv','Film',5400,1)").run();
   db.prepare("INSERT INTO channels(id,key,kind,auto_name,enabled) VALUES(1,'tv:one','tv','One',1)").run();
   db.prepare("INSERT INTO blocks(channel_id,programme_id,kind,item_id,start,end) VALUES(1,NULL,'content',9,?,?),(1,NULL,'content',10,?,?)")
@@ -112,10 +110,8 @@ test("a block carries the show's own audio choice and the programme's loudness, 
   const episode = getBlockAt(db, 1, NOW + 60);
   assert.equal(episode.item_show, 5);
   assert.equal(episode.show_audio, 'jpn');
-  assert.equal(episode.m_lufs, -27.4); // L1's measurement, so the programme path can apply the gain
   const film = getBlockAt(db, 1, NOW + 660);
   assert.equal(film.item_show, null);
   assert.equal(film.show_audio, null); // no show, so no language can be claimed for it
-  assert.equal(film.m_lufs, null); // never measured: the film plays at the level it was encoded at
 });
 

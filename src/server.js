@@ -19,7 +19,7 @@ import { discoverPlex, plexClientId } from './plex.js';
 import { subsonicDiscover } from './navidrome.js';
 import { registerImvdb } from './imvdb.js';
 import { ensureSchedule, ensureChannelSchedule, rescheduleFuture } from './scheduler.js';
-import { probePending, loudnessPending } from './media.js';
+import { probePending } from './media.js';
 import { Broadcaster, hideKeys } from './broadcaster.js';
 import { installFatalHandlers } from './fatal.js';
 import { addAdUrls, processAds, removeAd } from './ads.js';
@@ -67,12 +67,12 @@ function bufferState() {
 app.addContentTypeParser(['image/png', 'image/jpeg', 'image/webp'], { parseAs: 'buffer', bodyLimit: 2 * 1024 * 1024 }, (req, body, done) => done(null, body));
 
 // ---------------------------------------------------------------- scanning
-const scan = { running: false, phase: 'idle', library: null, dirs: 0, files: 0, changed: 0, removed: 0, probe: null, loud: null, started: 0, finished: 0, error: null, auto: false };
+const scan = { running: false, phase: 'idle', library: null, dirs: 0, files: 0, changed: 0, removed: 0, probe: null, started: 0, finished: 0, error: null, auto: false };
 
 const scanQueue = new Set(); // library ids requested while a scan was already running ('all' = everything)
 async function runScan(libraryIds, auto = false) {
   if (scan.running) { for (const id of libraryIds || ['all']) scanQueue.add(id); return false; }
-  Object.assign(scan, { running: true, phase: 'scanning', dirs: 0, files: 0, changed: 0, removed: 0, probe: null, loud: null, started: Date.now(), error: null, auto });
+  Object.assign(scan, { running: true, phase: 'scanning', dirs: 0, files: 0, changed: 0, removed: 0, probe: null, started: Date.now(), error: null, auto });
   const upcoming = () => new Map(db.prepare('SELECT channel_id AS c, COUNT(*) AS n FROM programmes WHERE end > ? GROUP BY channel_id').all(Date.now() / 1000).map((r) => [r.c, r.n]));
   const before = upcoming();
   try {
@@ -88,9 +88,6 @@ async function runScan(libraryIds, auto = false) {
     if (failed.length) scan.error = `Could not scan: ${failed.join(', ')}`;
     scan.phase = 'reading durations';
     await probePending(db, (done, total) => { scan.probe = `${done}/${total}`; });
-    // loudness rides on the same scan, after the durations: it is not needed to build a channel, only to air one at a level
-    scan.phase = 'measuring loudness';
-    await loudnessPending(db, (done, total) => { scan.loud = `${done}/${total}`; });
     scan.phase = 'building channels';
     // Channel inference is heavy (over a second of blocked server on a large library), so only redo it when the scan actually
     // found something new or gone; the usual hourly rescan of an unchanged library then costs nothing.
@@ -479,10 +476,11 @@ app.put('/api/settings', async (req) => {
   if ('pauseBufferMinutes' in body) body.pauseBufferMinutes = Math.min(30, Math.max(0, Math.round(Number(body.pauseBufferMinutes) || 0)));
   if ('promoCount' in body) body.promoCount = Math.min(4, Math.max(1, Math.round(Number(body.promoCount) || 3)));
   if ('promoMaxSeconds' in body) body.promoMaxSeconds = Math.min(120, Math.max(15, Math.round(Number(body.promoMaxSeconds) || 60)));
+  if ('promoVolume' in body) body.promoVolume = Math.min(100, Math.max(10, Math.round(Number(body.promoVolume) || 70)));
   const after = setSettings(db, body);
   if (before.hwEncoder !== after.hwEncoder) await detectHw(after.hwEncoder);
   if (before.streamHeight !== after.streamHeight) applyStreamSize(after.streamHeight);
-  const scanKeys = ['autoScan', 'scanIntervalMinutes', 'scanOnStartup', 'hwEncoder', 'channelBug', 'lyrics', 'radioStyle', 'streamHeight', 'language', 'subtitleMode', 'normaliseLoudness']; // these never need a re-plan
+  const scanKeys = ['autoScan', 'scanIntervalMinutes', 'scanOnStartup', 'hwEncoder', 'channelBug', 'lyrics', 'radioStyle', 'streamHeight', 'language', 'subtitleMode', 'promoVolume']; // these never need a re-plan
   const plan = (s) => JSON.stringify(Object.entries(s).filter(([k]) => !scanKeys.includes(k)));
   if (plan(before) !== plan(after)) {
     const inferKeys = ['minChannelMinutes', 'minTrackSeconds', 'maxTrackSeconds', 'tvGenreChannelsForAll', 'movieStudioChannels', 'movieStudioMinFilms', 'movieDecadeChannels'];
