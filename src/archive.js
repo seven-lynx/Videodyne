@@ -68,6 +68,14 @@ export function secondsOf(v) {
 export const downloadUrl = (identifier, name) =>
   `https://archive.org/download/${encodeURIComponent(identifier)}/${String(name).split('/').map(encodeURIComponent).join('/')}`;
 
+/**
+ * The item's own page, which is what an ad pack pins as a row's `source`. That makes it the address
+ * membership is decided by: `ads.source` is UNIQUE and `parseArchiveUrl` reads it back, so one spot
+ * belongs to one pack and removing that pack can name exactly the rows it wrote.
+ */
+export const archiveDetailsUrl = (identifier) => `https://archive.org/details/${encodeURIComponent(identifier)}`;
+
+
 const yearOf = (meta) => {
   const y = Number(String(meta?.year || '').trim());
   if (Number.isFinite(y) && y > 1800) return y;
