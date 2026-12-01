@@ -1,8 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { AD_PACKS, packById, packSources } from '../src/adpacks/index.js';
-import { archiveDetailsUrl, parseArchiveUrl } from '../src/archive.js';
-import { guessAdYear } from '../src/daypart.js';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+// A directory of its own before anything that reads `cfg` is imported: `src/ads.js` pulls `config.js`,
+// which settles its paths at import time, so everything below is a dynamic import rather than a static
+// one. Same shape as `test/archive.test.js`, which owns the same hazard for the same module.
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-ap-'));
+process.env.VIDEODYNE_CONFIG = dir;
+const { AD_PACKS, packById, packSources } = await import('../src/adpacks/index.js');
+const { archiveDetailsUrl, parseArchiveUrl } = await import('../src/archive.js');
+const { guessAdYear } = await import('../src/daypart.js');
+const { openDb } = await import('../src/db.js');
+const { addAdPack, addAdUrls, removeAdPack, adPackStatus, adPlayable } = await import('../src/ads.js');
 
 // An ad pack is a manifest of pinned archive.org spots, and nothing at boot asks the archive whether a
 // row is still real: `node tools/adpacks.mjs --verify` does that, by hand, when the catalog changes.
@@ -105,4 +116,96 @@ test('a pack is found by its id, and an unknown one is null rather than a miss',
   assert.equal(packById(AD_PACKS[0].id), AD_PACKS[0]);
   assert.equal(packById('ads-nope'), null);
 });
+
+// ---- the pool a pack writes ---------------------------------------------------------------------
+// Adding a pack is a database write and nothing else: no download, no resolve, no file. What the rows
+// have to be is what `scheduler.js` reads out of the pool - `ready`, a duration, and a year in the
+// title - and what a removal has to leave behind is the airtime the spot had already been placed in.
+
+const freshDb = () => openDb(fs.mkdtempSync(path.join(dir, 'db-')));
+
+/** A channel and one placed ad block, written the way the scheduler writes them. */
+function placeBlock(db, adId) {
+  db.prepare("INSERT INTO channels(key, kind, auto_name) VALUES('t', 'tv', 'Test')").run();
+  const ch = db.prepare("SELECT id FROM channels WHERE key='t'").get().id;
+  db.prepare('INSERT INTO blocks(channel_id, kind, ad_id, start, end) VALUES(?, ?, ?, ?, ?)').run(ch, 'ad', adId, 100, 130);
+}
+
+test('adding a pack writes its whole pool as ready, streamed, dated ads', () => {
+  const db = freshDb();
+  const pack = AD_PACKS[0];
+  const d = decade(pack.era);
+  assert.equal(addAdPack(db, pack.id), pack.items.length);
+  const rows = db.prepare("SELECT * FROM ads WHERE status='ready' ORDER BY id").all();
+  assert.equal(rows.length, pack.items.length);
+  for (const [i, r] of rows.entries()) {
+    const it = pack.items[i];
+    assert.match(r.file, /^https:\/\/archive\.org\/download\//, `${r.title} is not streamed`);
+    assert.equal(r.duration, it.runtime, `${r.title} lost its runtime`);
+    assert.equal(r.kind, pack.kind);
+    assert.equal(r.source, archiveDetailsUrl(it.ia));
+    assert.equal(r.title, it.year ? `${it.title} (${it.year})` : it.title);
+    const y = guessAdYear(r.title);
+    assert.ok(y >= d.from && y <= d.to, `${r.title} reads back as ${y}`);
+  }
+  // Nothing became work for `processAds`, and nothing was written to disk.
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM ads WHERE status<>'ready'").get().n, 0);
+  assert.equal(fs.existsSync(path.join(dir, 'ads')), false);
+});
+
+test('adding the same pack twice adds nothing the second time', () => {
+  const db = freshDb();
+  addAdPack(db, AD_PACKS[0].id);
+  assert.equal(addAdPack(db, AD_PACKS[0].id), 0);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM ads').get().n, AD_PACKS[0].items.length);
+});
+
+test('the status says what a pack holds and how much of it the pool already has', () => {
+  const db = freshDb();
+  const pack = AD_PACKS[0];
+  const seconds = pack.items.reduce((n, it) => n + it.runtime, 0);
+  assert.deepEqual(adPackStatus(db, [pack]), [{ id: pack.id, spots: pack.items.length, added: 0, seconds }]);
+  addAdPack(db, pack.id);
+  assert.deepEqual(adPackStatus(db, [pack]), [{ id: pack.id, spots: pack.items.length, added: pack.items.length, seconds }]);
+  // An ad someone added by hand belongs to no pack, so it counts towards none of them.
+  addAdUrls(db, ['https://example.com/spot.mp4']);
+  assert.equal(adPackStatus(db, [pack])[0].added, pack.items.length);
+});
+
+test('removing a pack takes its pool and leaves the airtime it was placed in', () => {
+  const db = freshDb();
+  const pack = AD_PACKS[0];
+  addAdPack(db, pack.id);
+  const ad = db.prepare('SELECT * FROM ads ORDER BY id LIMIT 1').get();
+  placeBlock(db, ad.id);
+  assert.equal(removeAdPack(db, pack.id), pack.items.length);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM ads').get().n, 0);
+  // `blocks.ad_id` cascades, so deleting the ad first would have deleted the break with it.
+  const kept = db.prepare('SELECT * FROM blocks').all();
+  assert.equal(kept.length, 1, 'the planned break went with the ad');
+  assert.equal(kept[0].ad_id, null);
+  assert.equal(kept[0].end - kept[0].start, 30);
+});
+
+test('a pack that does not exist adds and removes nothing', () => {
+  const db = freshDb();
+  addAdPack(db, AD_PACKS[0].id);
+  assert.equal(addAdPack(db, 'ads-nope'), 0);
+  assert.equal(removeAdPack(db, 'ads-nope'), 0);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM ads').get().n, AD_PACKS[0].items.length);
+});
+
+test('a streamed ad is playable with no file, and a downloaded one only with its file', () => {
+  assert.equal(adPlayable('https://archive.org/download/x/y.mp4'), true);
+  assert.equal(adPlayable('http://example.com/a.mp4'), true);
+  assert.equal(adPlayable(''), false);
+  assert.equal(adPlayable(null), false);
+  assert.equal(adPlayable(undefined), false);
+  // The case `pickFiller` used to refuse outright: a file that has gone since it was downloaded.
+  assert.equal(adPlayable(path.join(dir, 'gone.mp4')), false);
+  const here = path.join(dir, 'here.mp4');
+  fs.writeFileSync(here, 'x');
+  assert.equal(adPlayable(here), true);
+});
+
 
