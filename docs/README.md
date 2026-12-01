@@ -9,6 +9,7 @@ checked rather than believed.
 | I want to… | Read |
 |---|---|
 | install it, add libraries and watch something | [FEATURES.md](FEATURES.md) — every user-visible feature, by area |
+| watch it when I'm not at home | [REMOTE.md](REMOTE.md) — the bind, three routes, what each one exposes, and the phone |
 | understand how the code fits together | [ARCHITECTURE.md](ARCHITECTURE.md) — the process, the module graph, startup, the channel lifecycle |
 | know what the database holds | [DATA-MODEL.md](DATA-MODEL.md) — every table, column and invariant |
 | know what a channel is called, and why | [CHANNELS.md](CHANNELS.md) — the roster: every network, its channels, the eras and the catch-alls |
