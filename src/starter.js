@@ -12,10 +12,10 @@ import { isUrl, isYoutube } from './iptv.js';
 // and `group_mode='single'` are what make the pack one channel, and the libraries route lets a user change
 // them, so a scan that wrote them back would quietly undo that choice on the hour.
 //
-// One pack has no manifest: a `live` pack (`nasa`, `src/starters/nasa.js`) is a single stream URL, and
-// its sync writes the `live_streams` row an `iptv` library writes for a pasted link. Everything after
-// that - the channel, the guide entry, the health check that marks it dead - already exists, so the
-// catalog needed a pack type and not a second mechanism.
+// Fourteen packs have no manifest: a `live` pack (`src/starters/nasa.js` is the reference for them) is a
+// single stream URL, and its sync writes the `live_streams` row an `iptv` library writes for a pasted
+// link. Everything after that - the channel, the guide entry, the health check that marks it dead -
+// already exists, so the catalog needed a pack type and not a second mechanism.
 
 /** The `items.kind` a pack's rows become, keyed by the pack's library type (`src/channels.js` does the rest). */
 const KIND = { tv: 'episode', movies: 'movie', clips: 'clip', talk_interviews: 'talk' };
@@ -208,8 +208,8 @@ export function starterCatalog(db, catalog = PACKS) {
  * `optIn` and is offered in the catalog instead of seeded - a first boot must not depend on a request
  * that can be refused, and the archive.org packs are offline from their manifests alone.
  *
- * The marker is written on **both** paths - an install that already has a library must not gain eight
- * starter channels on its next boot, and a pack the owner deletes must stay deleted. Deciding what a
+ * The marker is written on **both** paths - an install that already has a library must not gain a
+ * shelf of starter channels on its next boot, and a pack the owner deletes must stay deleted. Deciding what a
  * channel is stays with the caller: this module never plans channels, so the seed is one
  * `inferChannels` away and nothing here knows what a guide is.
  */

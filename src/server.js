@@ -25,6 +25,7 @@ import { installFatalHandlers } from './fatal.js';
 import { addAdUrls, processAds, removeAd } from './ads.js';
 import { initAuth } from './auth.js';
 import { logoFile, saveLogo, removeLogo, MIME } from './logos.js';
+import { registerLogodl } from './logodl.js';
 import { hw, detectHw, caps, probeFilters, bufferVerdict } from './hw.js';
 import { registerIptvOut } from './iptvout.js';
 import { ttsStatus, sample, pruneCache, installVoice, speechQueue, VOICES } from './tts.js';
@@ -372,6 +373,8 @@ app.post('/api/channels/rebuild', async () => { inferChannels(db); await resched
 registerGuide(app, db, { ensure: () => ensureSchedule(db).catch((e) => console.error('guide-triggered plan failed', e)) });
 // The audio track a channel is broadcasting in, and whether the choice is pinned to its show (src/tracks.js)
 registerTracks(app, db);
+// Station logos from tv-logos, fetched in the background (src/logodl.js)
+registerLogodl(app, db);
 
 // ---------------------------------------------------------------- live sources (IPTV playlists, streams, YouTube)
 const LIVE_PRESETS = [

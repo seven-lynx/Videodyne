@@ -37,6 +37,14 @@ trades - no continuity, and nothing endorsed, sponsored by or affiliated with WB
 [`LICENSE`](../LICENSE) keeps the parent's copyright line and appends this fork's beneath it; the MIT
 text itself is never rewritten.
 
+### Third-party channel logos
+
+Logos downloaded by **Setup > Channels > Download missing logos** are third-party artwork from
+[tv-logo/tv-logos](https://github.com/tv-logo/tv-logos), used under CC BY-SA / CC BY-NC-SA. Each mark
+remains the trademark of its holder and is offered there as a convenience for lawful use. They are
+downloaded into the owner's `config/logos` and are not part of this repository, the image or the
+installer.
+
 ## Changing the identity
 
 1. Change the value in `brand/brand.json`, not in the surface that shows it.

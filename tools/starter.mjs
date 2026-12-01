@@ -6,11 +6,13 @@
 //   node tools/starter.mjs --pack dragnet       validate one pack
 //   node tools/starter.mjs --discover "<query>" [--limit 12] [--audio] [--pd-mark]
 //                                               resolve archive.org search hits into rows
+//   node tools/starter.mjs --live [--pack nasa] ask each live pack's feed whether it is airing (yt-dlp)
 //
 // Nothing here runs at boot: `src/starter.js` trusts the manifest, so the manifest is what gets
 // proved - by hand, when the catalog changes. A row whose item has gone dark, whose file moved, or
 // whose duration has drifted fails loudly here instead of becoming a channel that shows the test
 // card for a reason nobody can see.
+import { spawnSync } from 'node:child_process';
 import { resolveAudioItem, resolveItem } from '../src/archive.js';
 import { PACKS } from '../src/starters/index.js';
 
@@ -104,11 +106,46 @@ async function validate(packs) {
   return bad === 0;
 }
 
+/**
+ * Ask each live pack's own feed whether it is airing. A live pack has no identifier and no duration for
+ * the archive to confirm, so this is the only check it can have: `yt-dlp` opens the channel's page and
+ * `live_status` says whether what is there is on air, upcoming, or gone. It needs `yt-dlp` and a network,
+ * which is why it is here and not in the suite - the `verified` date in each pack is when this last ran.
+ */
+async function checkLive(packs) {
+  const live = packs.filter((p) => p.type === 'live');
+  if (!live.length) { console.log('no live packs in that selection'); return true; }
+  let bad = 0;
+  for (const p of live) {
+    const r = spawnSync('yt-dlp', ['--no-warnings', '--simulate', '--print', '%(live_status)s|%(title)s', p.url],
+      { encoding: 'utf8', timeout: 90000 });
+    // Nothing but yt-dlp can open a YouTube live page, so a host without it cannot answer this at all:
+    // say that once, and do not report fourteen feeds as broken when the tool is what is missing.
+    if (r.error?.code === 'ENOENT') {
+      console.log('SKIP every live pack: yt-dlp is not on PATH, and nothing else can open the feed');
+      return null;
+    }
+    const out = String(r.stdout || '').trim().split('\n').filter(Boolean).pop() || '';
+    const [status, title] = out.split('|');
+    if (r.status === 0 && status === 'is_live') console.log(`LIVE ${p.id}: ${title}`);
+    else if (status === 'is_upcoming') { console.log(`WAIT ${p.id}: scheduled rather than airing (${title})`); bad++; }
+    else { console.log(`DEAD ${p.id}: ${p.url} answered ${status || r.error?.message || `exit ${r.status}`}`); bad++; }
+  }
+  console.log(`${live.length} live pack(s): ${bad} not airing`);
+  return bad === 0;
+}
+
 const query = opt('--discover');
 if (query) {
   // `process.exitCode`, never `process.exit()`: the fetch sockets are still closing, and exiting
   // underneath them trips a libuv assertion on Windows.
   await discover(query, Number(opt('--limit')) || 12, args.includes('--audio'), args.includes('--pd-mark')).catch((e) => { console.error(e.message); process.exitCode = 1; });
+} else if (args.includes('--live')) {
+  // Same `--pack` filter as the validator, so re-checking one feed after an outage is one command.
+  const only = opt('--pack');
+  const packs = only ? PACKS.filter((p) => p.id === only) : PACKS;
+  if (!packs.length) { console.error(only ? `no pack named '${only}'` : 'no packs in src/starters/index.js'); process.exitCode = 1; }
+  else process.exitCode = (await checkLive(packs)) === false ? 1 : 0;
 } else {
   const only = opt('--pack');
   const packs = only ? PACKS.filter((p) => p.id === only) : PACKS;

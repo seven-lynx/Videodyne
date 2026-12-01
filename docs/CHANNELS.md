@@ -159,10 +159,54 @@ channel named after it and keeps it out of the genre, studio and decade channels
 hand-made "one channel" library gets. So a pack is curated the way a group channel is, and nothing in
 `src/channels.js` knows what a starter is.
 
-One pack has no catalogue to fold: `nasa` is a `live` pack, so its sync writes a single `live_streams`
-row - the row a pasted YouTube link writes - and `syncLiveChannels` (`src/channels.js:471-510`) makes its
-channel the way it makes any other live one. That is why the guide gives it a rolling entry instead of a
-schedule, and why it needs `yt-dlp` to play. It is `optIn`, so a first boot offers it and does not add it.
+One pack has no catalogue to fold: a `live` pack (`nasa`, then the thirteen channels that follow it) has
+its sync write a single `live_streams` row - the row a pasted YouTube link writes - and `syncLiveChannels`
+(`src/channels.js:471-510`) makes its channel the way it makes any other live one. That is why the guide
+gives it a rolling entry instead of a schedule, and why it needs `yt-dlp` to play. They are all `optIn`,
+so a first boot offers them and does not add them.
+
+## Logos
+
+A channel can wear a logo in the corner of every programme. It is one file per channel in
+`config/logos/<channelId>.png|jpg|webp` (`src/logos.js`); the broadcaster scales it to 7.5% of the
+picture height and overlays it at 75% opacity, and a channel without one falls back to its name
+(`src/broadcaster.js`). The file is not a database blob, so it survives a rescan and is not carried by
+a database backup alone.
+
+Setup > Channels has two ways to set one:
+
+- **Add / Change** uploads a PNG, JPEG or WebP up to 2 MB. It wins: the download below never replaces
+  a logo the owner added.
+- **Download missing logos (N)** fetches station logos from
+  [tv-logo/tv-logos](https://github.com/tv-logo/tv-logos) for the channels that have none. The job runs
+  on the server with four downloads in flight; Setup can be closed and the guide keeps playing, and the
+  toolbar says `Logos 12/48` until it finishes. The Channels tab shows the same progress with **Stop**.
+
+Only the owner's own media is touched: television, film and clips channels that are a studio or group
+channel (named after something in the library) and whose items come from a library that is not `iptv`,
+`youtube` or `starter`. Live channels, IPTV playlists, YouTube channels, starter packs, talk stations,
+music/radio channels, the roster brands and the catch-alls are skipped - a television network's mark on
+a radio station or on Nightshade is the wrong answer, and tv-logos has no catalogue for either. A
+channel that already has a logo is skipped, so a run is safe to repeat.
+
+The catalogue is organised by country and three folders are used: `united-states` (790 files),
+`united-kingdom` (747) and `canada` (291). A channel name is matched against a file's base name
+(`abc-us.png` -> `abc`, `bbc-one-uk.png` -> `bbc-one`), with `&` read as `and` and `+` as `plus`
+(`A&E` -> `a-and-e`, `Disney+` -> `disney-plus`), and with dashes ignored when that is the only way to
+match (`ITV1` -> `itv-1`), and a few short names are read as their long form (`CW` -> `the-cw`,
+`Nat Geo` -> `national-geographic`). A base that exists in two countries without a hint in the name
+(BBC/ITV/Sky are UK; CBC/CTV/Citytv/TSN are Canadian) is left for a manual upload rather than guessed.
+Local affiliates and call signs are not guessed either.
+
+The listing is cached for seven days at `config/logos/tv-logos.json` (names only, three GitHub
+requests), so a repeat run with the same channels is just the logo downloads; if GitHub is unreachable
+the stale cache is used, and a run with no cache at all reports the error instead of failing silently.
+The artwork is **not bundled** with Videodyne: tv-logos is CC BY-SA / CC BY-NC-SA and every mark
+belongs to its holder, so a downloaded logo is for the owner's own screen and is never redistributed
+by the app (`BRAND.md`).
+
+A logo appears on the channel's next programme, not mid-programme: the broadcaster builds the
+filtergraph for one item at a time, so no viewer's stream is restarted to add one.
 
 ## Numbers
 

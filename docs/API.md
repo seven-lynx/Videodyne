@@ -68,6 +68,9 @@ A missing or wrong credential returns `401 {"error":"login required"}`.
 | `GET /api/channels/:id/logo` | The channel's logo image; `404` when it has none |
 | `PUT /api/channels/:id/logo` | Upload one: a PNG, JPEG or WebP body, max 2 MB |
 | `DELETE /api/channels/:id/logo` | Drop the logo and go back to the generated card |
+| `GET /api/channels/logos` | Progress of the station-logo download: `{running, phase, total, done, added, skipped, unmatched, failed, current, started, finished, error, candidates}`. `phase` is `idle`, `index`, `download`, `done`, `cancelled` or `error`; `candidates` is how many eligible channels still have no logo |
+| `POST /api/channels/logos` | Start downloading US, Canada and UK logos from [tv-logo/tv-logos](https://github.com/tv-logo/tv-logos) for the owner's studio and group TV, movie and clips channels. Answers `{started, total}` at once and runs in the background. An existing logo is never replaced; IPTV, YouTube, starter, live, music, radio and roster channels are skipped |
+| `POST /api/channels/logos/cancel` | Stop a running download; answers `{cancelled}`. Files already written stay |
 | `DELETE /api/channels/:id` | Delete a channel — only an **empty** one, and never a live channel, which would be rebuilt by the next re-plan |
 | `DELETE /api/channels` | Delete every empty channel; answers `{removed}` |
 
