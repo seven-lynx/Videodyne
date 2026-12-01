@@ -10,7 +10,7 @@ export default {
   type: 'tv',
   basis: 'pd-us',
   source: 'https://archive.org/details/classic_tv',
-  verified: '2026-11-29',
+  verified: '2026-11-30',
   show: { title: 'The Beverly Hillbillies', year: 1962, plot: 'The Clampetts strike oil in the Ozarks and move to a mansion in Beverly Hills, to the alarm of their neighbours.', genres: ['comedy', 'family'] },
   items: [
     row('Beverly_Hillbillies_Ep01_The_Clampetts_Strike_Oil', 'BH01_The_Clampetts_Strike_Oil.mp4', 1492, 'The Clampetts Strike Oil', 1962),
@@ -25,5 +25,12 @@ export default {
     row('TheBeverlyHillbillies-TheClampettsInCourt-Ep1x32', 'TheBeverlyHillbillies132-TheClampettsInCourt_512kb.mp4', 1529, 'The Clampetts in Court', 1963),
     row('TheBeverlyHillbillies-EllyNeedsAMaw-Ep2x12', 'TheBeverlyHillbillies212-EllyNeedsAMaw_512kb.mp4', 1517, 'Elly Needs a Maw', 1963),
     row('TheBeverlyHillbilliesMeanwhileBackAtTheCabin', 'The Beverly Hillbillies - Meanwhile, Back at the Cabin.mp4', 1479, 'Meanwhile, Back at the Cabin', 1963),
+    row('Beverly_Hillbillies_Ep29_The_Clampetts_And_The_Dodgers', 'BH29_The_Clampetts_And_The_Dodgers.mp4', 1501, 'The Clampetts and the Dodgers'),
+    row('Beverly_Hillbillies_Ep31_The_Clampetts_Entertain', 'BH31_The_Clampetts_Entertain.mp4', 1507, 'The Clampetts Entertain'),
+    row('Beverly_Hillbillies_Ep33_The_Clampetts_Get_Psychoanalyzed', 'BH33_The_Clampetts_Get_Psychoanalyzed.mp4', 1511, 'The Clampetts Get Psychoanalyzed'),
+    row('Beverly_Hillbillies_Ep44_The_Clampetts_Are_Overdrawn', 'BH44_The_Clampetts_Are_Overdrawn.mp4', 1496, 'The Clampetts Are Overdrawn'),
+    row('Beverly_Hillbillies_Ep45_The_Clampetts_Go_Hollywood', 'Beverly_Hillbillies_Ep45_The_Clampetts_Go_Hollywood.mp4', 1488, 'The Clampetts Go Hollywood'),
+    row('Beverly_Hillbillies_Ep49_The_Clampetts_Get_Culture', 'Beverly_Hillbillies_Ep49_The_Clampetts_Get_Culture.mp4', 1504, 'The Clampetts Get Culture'),
+    row('Beverly_Hillbillies_Ep50__Christmas_At_The_Clampetts', 'Beverly_Hillbillies_Ep50__Christmas_At_The_Clampetts.mp4', 1495, 'Christmas at the Clampetts'),
   ],
 };

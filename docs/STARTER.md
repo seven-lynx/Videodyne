@@ -14,14 +14,14 @@ the only version of this that can be defended.
 
 | Pack | Channel | Type | Rows | Basis | Source |
 |---|---|---|---|---|---|
-| `dragnet` | Dragnet | tv | 11 | `pd-us` | `classic_tv` |
-| `hillbillies` | The Beverly Hillbillies | tv | 12 | `pd-us` | `classic_tv` |
-| `ozzie` | Ozzie and Harriet | tv | 14 | `pd-us` | `classic_tv` |
-| `b-movie-bunker` | B-Movie Bunker | movies | 7 | `pd-us` | `feature_films` |
-| `night-customers` | Night Customers | movies | 9 | `pd-us` | `feature_films` |
-| `prelinger-reel` | Prelinger Reel | clips | 16 | `pd-us` | `prelinger` |
-| `open-movies` | Open Movies | clips | 8 | `cc-by` | `studio.blender.org` |
-| `old-time-radio` | Old-Time Radio | talk_interviews | 11 | `pd-us` | `oldtimeradio` |
+| `dragnet` | Dragnet | tv | 20 | `pd-us` | `classic_tv` |
+| `hillbillies` | The Beverly Hillbillies | tv | 19 | `pd-us` | `classic_tv` |
+| `ozzie` | Ozzie and Harriet | tv | 23 | `pd-us` | `classic_tv` |
+| `b-movie-bunker` | B-Movie Bunker | movies | 16 | `pd-us` | `feature_films` |
+| `night-customers` | Night Customers | movies | 15 | `pd-us` | `feature_films` |
+| `prelinger-reel` | Prelinger Reel | clips | 25 | `pd-us` | `prelinger` |
+| `open-movies` | Open Movies | clips | 11 | `cc-by` | `studio.blender.org` |
+| `old-time-radio` | Old-Time Radio | talk_interviews | 22 | `pd-us` | `oldtimeradio` |
 | `nasa` | NASA TV | live | - | `us-gov` | `youtube.com/@NASA/live` |
 
 A `tv` pack is one show, played in manifest order; a `movies` or `clips` pack is a pool, shuffled.

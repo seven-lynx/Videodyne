@@ -9,7 +9,7 @@ export default {
   type: 'tv',
   basis: 'pd-us',
   source: 'https://archive.org/details/classic_tv',
-  verified: '2026-11-29',
+  verified: '2026-11-30',
   show: { title: 'The Adventures of Ozzie and Harriet', year: 1952, plot: 'Ozzie and Harriet Nelson raise two sons and a steady supply of misunderstandings in their own living room.', genres: ['comedy', 'family'] },
   items: [
     row('the-adventures-of-ozzie-and-harriet-season-one', 'The Adventures of Ozzie and Harriet - S01E01 The Rivals.ia.mp4', 1496, 'The Rivals'),
@@ -26,5 +26,14 @@ export default {
     row('OzzieNelsonInLaws', 'AlmostInLawsDavidNelson.ia.mp4', 1689, "David's Almost In-Laws", 1960),
     row('OZZIE_AND_HARRIET_An_Evening_With_Hamlet', 'OZZIE_AND_HARRIET_An_Evening_With_Hamlet.mp4', 1488, 'An Evening with Hamlet'),
     row('AdventuresOfOzzieAndHarriet-ARoseADay', 'AdventuresOfOzzieAndHarriet-ARoseADay.mp4', 1324, 'A Rose a Day'),
+    row('the-adventures-of-ozzie-and-harriet-season-two', 'The Adventures of Ozzie and Harriet - S02E01 - The New Chairs.ia.mp4', 1744, 'The New Chairs'),
+    row('the-adventures-of-ozzie-and-harriet-season-three', 'The Adventures of Ozzie and Harriet - S03E01 - Wedding Anniversary.ia.mp4', 1258, 'Wedding Anniversary'),
+    row('Ozzie-Harriet_Be_on_Time', '02-31_Be_on_Time.mp4', 1199, 'Be on Time', 1954),
+    row('Ozzie-Harriet--Oscillating_Ozzie', '01-39_Oscillating_Ozzie.mp4', 1433, 'Oscillating Ozzie', 1953),
+    row('OzziePajamas', 'OzzieHarriet_Pajama.ia.mp4', 1764, 'The Pajama Game', 1956),
+    row('OzzieHarrietIsApprovedByKingKai', 'TheOddBoltOzzieNelson.mp4', 1747, 'The Odd Bolt'),
+    row('Sweater1960', 'SweaterforRick.ia.mp4', 1752, 'A Sweater for Rick', 1960),
+    row('BarkingDog1961', 'BarkingDog.ia.mp4', 1745, 'The Barking Dog', 1961),
+    row('the-adventures-of-ozzie-and-harriet-season-8-to-14', 'The Adventures of Ozzie and Harriet - S10E03 - The Newlyweds Get Settled.ia.mp4', 1756, 'The Newlyweds Get Settled'),
   ],
 };
