@@ -978,6 +978,41 @@ async function tabSettings(body) {
     numField(s, 'movieStudioMinFilms', 'Films needed for a studio channel', '', { min: 1 }),
     boolField(s, 'movieDecadeChannels', 'Movie decade channels', 'e.g. 1990s Cinema.'),
     h('p', { class: 'note' }, 'Changes rebuild the channels and re-plan everything that has not aired yet. Stream quality is set with environment variables (VIDEODYNE_WIDTH, VIDEODYNE_HEIGHT, VIDEODYNE_CRF).'));
+  if (desktopUpdates) body.append(desktopUpdatesBlock());
+}
+
+// ---- the desktop app's own update channel ---------------------------------------------------------
+// A browser tab has no shell to update, so nothing is drawn unless the window's preload bridge is there
+// (desktop/preload.js). The sentence and the label of the one button come from the shell, which asks
+// desktop/update.js - the wording is written once, where a test can read it, not twice.
+const desktopUpdates = (window.videodyneDesktop && window.videodyneDesktop.updates) || null;
+let drawDesktopUpdates = null; // the block on screen, fed by one subscription for the life of the page
+if (desktopUpdates) desktopUpdates.onChange((snap) => { if (drawDesktopUpdates) drawDesktopUpdates(snap); });
+
+function desktopUpdatesBlock() {
+  const note = h('span', { class: 'note' }, '');
+  const button = h('button', {});
+  let snap = null;
+  const draw = (next) => {
+    if (next) snap = next;
+    if (!snap) return;
+    note.textContent = snap.panel.line;
+    button.textContent = snap.panel.label || '';
+    button.style.display = snap.panel.label ? '' : 'none';
+    button.disabled = !!snap.panel.busy;
+  };
+  button.onclick = async () => {
+    if (!snap || snap.panel.busy) return;
+    button.disabled = true;
+    const call = snap.panel.action === 'install' ? desktopUpdates.install
+      : snap.panel.action === 'open' ? desktopUpdates.open : desktopUpdates.check;
+    try { draw(await call()); } catch (e) { note.textContent = e.message; button.disabled = false; }
+  };
+  desktopUpdates.state().then(draw).catch((e) => { note.textContent = e.message; });
+  drawDesktopUpdates = draw;
+  return h('div', {}, h('h3', {}, 'Desktop app'),
+    h('div', { class: 'row2' }, h('label', { style: 'width:280px' }, 'Updates'), note),
+    h('div', { class: 'row2' }, button));
 }
 
 // ---- Diagnostics: what this server is, and what it is missing - the tab a person opens when a channel will not play ----------------------------------------------

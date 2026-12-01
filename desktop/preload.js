@@ -11,5 +11,15 @@ contextBridge.exposeInMainWorld('videodyneDesktop', {
   // The window is being closed down to the tray: main.js sends this before it hides, so the page can
   // stop its own stream first (desktop/session.js explains why hiding alone is not enough).
   onLeave: (cb) => { if (typeof cb === 'function') ipcRenderer.on('videodyne:leave', () => cb()); },
+  // Updates: Setup ▸ Settings shows what the last check found and offers the one action that follows from
+  // it. main.js pushes the same snapshot whenever a check or a download changes it, so a download that
+  // lands in the background is a sentence on screen rather than a dialog nobody is looking at.
+  updates: {
+    state: () => ipcRenderer.invoke('update:get'),
+    check: () => ipcRenderer.invoke('update:check'),
+    install: () => ipcRenderer.invoke('update:install'),
+    open: () => ipcRenderer.invoke('update:open'),
+    onChange: (cb) => { if (typeof cb === 'function') ipcRenderer.on('videodyne:update', (_e, snap) => cb(snap)); },
+  },
 });
 

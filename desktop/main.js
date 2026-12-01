@@ -9,7 +9,7 @@ const { killTree, createLog } = require('./supervisor');
 const { LEAVE_CHANNEL, closeAction, escapeAction } = require('./session');
 const { needsWizard, applyAnswers, wizardEnv, firewallNote } = require('./wizard/rules');
 const { plan: planEncoders, ensure: ensureEncoders } = require('./ffmpeg');
-const { ability, feed, manualUrl, versionNote, SELF, MANUAL, OFF } = require('./update');
+const { ability, feed, manualUrl, versionNote, panel, SELF, MANUAL, OFF } = require('./update');
 const { checkBuild, installPlan } = require('./localbuild');
 
 
@@ -50,6 +50,9 @@ let quitting = false;
 let updater = null;
 let updateState = { mode: OFF, why: '' };
 const pending = { available: null, downloaded: null };
+// What the last check said, for the screen that has no dialog to answer into: Setup ▸ Settings asks the
+// same question the menu does, and reads the outcome rather than dismissing a message box.
+const asked = { checked: false, checking: false, error: '' };
 const showConnect = () => { if (win && !win.isDestroyed()) win.loadFile(path.join(__dirname, 'connect.html')); };
 
 async function go(s) {
@@ -351,10 +354,11 @@ function setupUpdater() {
   autoUpdater.on('update-available', (info) => {
     pending.available = info;
     say(versionNote(app.getVersion(), info.version));
+    tellUpdate();
   });
-  autoUpdater.on('update-not-available', () => { pending.available = null; });
-  autoUpdater.on('update-downloaded', (info) => { pending.downloaded = info; updateTray(); promptRestart(info); });
-  autoUpdater.on('error', (e) => say((e && e.message) || e));
+  autoUpdater.on('update-not-available', () => { pending.available = null; tellUpdate(); });
+  autoUpdater.on('update-downloaded', (info) => { pending.downloaded = info; updateTray(); promptRestart(info); tellUpdate(); });
+  autoUpdater.on('error', (e) => { asked.error = (e && e.message) || String(e); say(asked.error); tellUpdate(); });
   if (process.env.VIDEODYNE_NO_UPDATE_CHECK === '1') {
     say('no check on start (VIDEODYNE_NO_UPDATE_CHECK=1)');
     return;
@@ -363,13 +367,41 @@ function setupUpdater() {
   setTimeout(() => checkForUpdates({ quiet: true }), 15000);
 }
 
-async function checkForUpdates({ quiet = false } = {}) {
-  if (!updater) { if (!quiet) notUpdatable(); return; }
+// Everything the guide's Settings tab draws, in one object: what this copy may do, what the last check
+// found, and the sentence and the button that follow from it (desktop/update.js `panel`). The page is
+// served without a bundler, so it cannot read that module - it receives the answer instead.
+function updateSnapshot() {
+  const state = {
+    mode: updateState.mode, why: updateState.why, version: app.getVersion(),
+    available: pending.available ? pending.available.version : null,
+    downloaded: pending.downloaded ? pending.downloaded.version : null,
+    checked: asked.checked, checking: asked.checking, error: asked.error,
+  };
+  return { ...state, panel: panel(state) };
+}
+
+const tellUpdate = () => { if (win && !win.isDestroyed()) win.webContents.send('videodyne:update', updateSnapshot()); };
+
+// The check with no dialog in front of it: the menu adds a dialog, the Settings button reads the answer.
+// One path, so the two can never disagree about what the last check found.
+async function askReleaseLine() {
+  if (!updater) return updateSnapshot();
+  asked.checking = true; asked.error = ''; tellUpdate();
   try {
     await updater.checkForUpdates();
   } catch (e) {
-    log.write(`[update] ${(e && e.message) || e}`);
-    if (!quiet) dialog.showErrorBox('Could not check for updates', `${(e && e.message) || e}\n\nLog: ${log.file}`);
+    asked.error = (e && e.message) || String(e);
+    log.write(`[update] ${asked.error}`);
+  }
+  asked.checking = false; asked.checked = true; tellUpdate();
+  return updateSnapshot();
+}
+
+async function checkForUpdates({ quiet = false } = {}) {
+  if (!updater) { if (!quiet) notUpdatable(); return; }
+  await askReleaseLine();
+  if (asked.error) {
+    if (!quiet) dialog.showErrorBox('Could not check for updates', `${asked.error}\n\nLog: ${log.file}`);
     return;
   }
   if (quiet || pending.downloaded) return; // a download announces itself when it lands
@@ -418,6 +450,14 @@ async function installUpdate() {
   log.write(`[update] installing ${pending.downloaded.version}`);
   updater.quitAndInstall(false, true);
 }
+
+// The four channels the window's preload bridge exposes (desktop/preload.js). They are registered here,
+// beside the state they read, rather than with the server's handlers: each answers with the snapshot
+// above instead of a dialog, because it is the guide's Settings tab that asked.
+ipcMain.handle('update:get', () => updateSnapshot());
+ipcMain.handle('update:check', () => askReleaseLine());
+ipcMain.handle('update:install', async () => { await installUpdate(); return updateSnapshot(); });
+ipcMain.handle('update:open', async () => { await shell.openExternal(manualUrl()); return updateSnapshot(); });
 
 // A build made a minute ago, from this copy. An update only ever moves forward to a published version,
 // so this is the one path that shows an untagged change in the installed app - and the reason

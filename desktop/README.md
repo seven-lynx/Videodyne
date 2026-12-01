@@ -72,7 +72,10 @@ losing the folders you chose.
 
 An installed copy keeps itself current from the [releases](https://github.com/seven-lynx/Videodyne/releases)
 page: it checks about fifteen seconds after it starts, and **Videodyne ▸ Check for updates…** asks at
-any time.
+any time. **Setup ▸ Settings ▸ Desktop app** shows what the last check found as one sentence with one
+button beside it - *Check for updates*, *Restart and update* once a build has finished downloading, or
+*Open the download page* for a copy that cannot replace itself. A browser tab has no shell to update, so
+the block is not drawn there at all.
 
 - **Windows installer, Linux AppImage** - the update downloads in the background and a dialog offers
   **Restart and update**. Every channel stops for about ten seconds first, because the new version
