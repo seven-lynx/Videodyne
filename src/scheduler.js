@@ -79,6 +79,28 @@ function makePicker(db, ch, items, settings) {
   };
 }
 
+/**
+ * A replay channel (`youtube_games`) is a newest-first queue rather than a shuffle: the upload date
+ * is the whole reason the scan stores it, and a full game from last week is more useful than a classic
+ * from 2018. The recent history still prevents an immediate repeat when the queue wraps.
+ */
+function makeReplayPicker(db, ch, items) {
+  const hist = db.prepare('SELECT item_id FROM programmes WHERE channel_id=? ORDER BY start DESC LIMIT 400')
+    .all(ch.id).map((r) => r.item_id).reverse();
+  const order = items.slice().sort((a, b) => String(b.aired || '').localeCompare(String(a.aired || '')) || b.id - a.id);
+  const recent = new Set(hist.slice(-Math.min(Math.max(order.length - 1, 0), 100)));
+  let at = 0;
+  return () => {
+    for (let k = 0; k < order.length; k += 1) {
+      const it = order[(at + k) % order.length];
+      if (!recent.has(it.id)) { at = (at + k + 1) % order.length; recent.add(it.id); return it; }
+    }
+    const it = order[at];
+    at = (at + 1) % order.length;
+    return it;
+  };
+}
+
 export const REEL = 600; // ads longer than this are "reels" (recorded ad breaks): we play a random chunk of one
 
 /** Ad blocks filling `target` seconds. exact=true trims the last piece so the gap closes precisely. */
@@ -149,9 +171,9 @@ function extendChannel(db, ch, settings, ads, now, horizon, idents = []) {
   if (t == null || t < floorHist) t = Math.floor(floorHist / 300) * 300;
   if (t >= horizon) return;
 
-  const items = db.prepare(`SELECT i.id, i.kind, i.show_id, i.season, i.episode, i.path, i.runtime, i.title, i.plot, i.year, i.genres, i.artist, i.album, i.aired, i.mpaa, i.library_id,
+  const items = db.prepare(`SELECT i.id, i.kind, i.show_id, i.season, i.episode, i.path, i.runtime, i.title, i.plot, i.year, i.genres, i.artist, i.album, i.aired, i.mpaa, i.library_id, l.type AS lib_type,
       s.title AS show_title, s.plot AS show_plot, s.year AS show_year, s.genres AS show_genres, s.mpaa AS show_mpaa
-    FROM items i JOIN channel_items ci ON ci.item_id=i.id LEFT JOIN shows s ON s.id=i.show_id
+    FROM items i JOIN channel_items ci ON ci.item_id=i.id LEFT JOIN shows s ON s.id=i.show_id LEFT JOIN libraries l ON l.id=i.library_id
     WHERE ci.channel_id=? AND i.runtime>0`).all(ch.id);
   if (!items.length) return;
   if (items[0].kind === 'talk') {
@@ -159,7 +181,7 @@ function extendChannel(db, ch, settings, ads, now, horizon, idents = []) {
     return extendTalk(db, ch, items, t, horizon, lib?.type || 'talk_interviews');
   }
   if (ch.kind === 'music' || ch.kind === 'clips' || ch.kind === 'radio') return extendRotation(db, ch, items, t, horizon);
-  const pick = makePicker(db, ch, items, settings);
+  const pick = items.some((i) => i.lib_type === 'youtube_games') ? makeReplayPicker(db, ch, items) : makePicker(db, ch, items, settings);
 
   // "coming up next" announcements need to know the next few programmes, so we plan a few items ahead
   const promoOn = settings.promosEnabled && ttsReady(settings.promoVoice);

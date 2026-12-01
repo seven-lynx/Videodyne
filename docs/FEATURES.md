@@ -12,8 +12,8 @@ The complete feature list, by area. For what's new in each version see the [rele
   - **Radio** stations by genre and decade (*Jazz FM*, *1990s Radio*), numbered from 800.
   - **Spoken-word stations**: interviews, podcasts and audiobooks, one station per library.
   - **Live** channels (IPTV playlists, HLS links, YouTube live), numbered from 600.
-- **Starter channels on a first boot**: public-domain and Creative Commons packs (*Dragnet*, *The Beverly Hillbillies*, *Ozzie and Harriet*, *Prelinger Reel*, *Old-Time Radio*...) arrive as ready-made channels before any folder is added. Add one back, or remove one, on the Libraries tab. Fourteen **live** packs are offered as an opt-in addition: NASA TV, two film and television channels (*FilmRise Television*, *The Bill*) and eleven music channels the labels, stations and curators run themselves (*Nuclear Blast*, *Spinnin' Records*, *Hospital Records*, *Lofi Girl*, *Ninja Tune*...). They are streams rather than catalogues, so they are never added for you, and they play through yt-dlp like any YouTube live link.
-- **A YouTube channel, opt-in**: paste a channel URL on the Libraries tab and its uploads become one channel. Nothing is downloaded: each video's link is resolved with yt-dlp as it airs. Off until you add one, and the docs recommend public-domain and Creative Commons uploaders only.
+- **Starter channels on a first boot**: public-domain and Creative Commons packs (*Dragnet*, *The Beverly Hillbillies*, *Ozzie and Harriet*, *Prelinger Reel*, *Old-Time Radio*...) arrive as ready-made channels before any folder is added. Add one back, or remove one, on the Libraries tab. Eight optional archive packs are offered without being seeded: *Sherlock Holmes*, *The Adventures of Robin Hood*, *The Roy Rogers Show*, *Cliffhanger*, *Slapstick*, *Midnight Gothic*, *Screwball* and *Matinee*. Fourteen **live** packs are offered as an opt-in addition too: NASA TV, two film and television channels (*FilmRise Television*, *The Bill*) and eleven music channels the labels, stations and curators run themselves (*Nuclear Blast*, *Spinnin' Records*, *Hospital Records*, *Lofi Girl*, *Ninja Tune*...). They are streams rather than catalogues, so they are never added for you, and they play through yt-dlp like any YouTube live link.
+- **A YouTube channel, opt-in**: paste a channel URL on the Libraries tab and its uploads become one channel. Nothing is downloaded: each video's link is resolved with yt-dlp as it airs. Tick **Full-length videos only** to keep just videos 40 minutes or longer, stored as films with their upload date and played newest first - the replay-channel shape for an official full-game feed. Off until you add one, and the docs recommend public-domain and Creative Commons uploaders only.
 - Duplicate station names are disambiguated automatically.
 - **Edit anything**: rename, renumber, switch channels on and off, upload a logo. Your edits survive rescans.
 - **Switch a whole source off** (Setup > Libraries, the *On* box on any row): its channels stop airing while the library, its items and every channel name and number stay, so switching it back on restores the guide instead of rebuilding it. A pack, a folder or a whole live playlist you only want out of the way does not have to be removed - and a rescan cannot switch it back on.
@@ -101,9 +101,9 @@ The complete feature list, by area. For what's new in each version see the [rele
 
 ## Live TV and IPTV
 
-- Add an **M3U/M3U8 playlist** (URL or file), a **single HLS stream** or a **YouTube live link**; each stream becomes a channel in the same guide, with pause/rewind and the same themes.
-- **Health checks** hide dead streams; one-click suggestions for public community lists (e.g. iptv-org news) are built in.
-- YouTube live (including separate video and audio streams) is resolved with yt-dlp each time you tune in.
+- Add an **M3U/M3U8 playlist** (URL or file), a **single HLS stream**, a **YouTube live link** or a **Twitch channel URL**; each stream becomes a channel in the same guide, with pause/rewind and the same themes.
+- **Health checks** hide dead streams; one-click suggestions for public community lists (e.g. iptv-org news) are built in. A Twitch event is the exception: it stays listed and says **Off air** between broadcasts, so a Thursday channel is still there on Friday.
+- YouTube live and Twitch are resolved with yt-dlp each time you tune in; Twitch picture and sound arrive in one playlist.
 - Large playlists start with the first 80 working channels enabled; enable more in bulk.
 
 ## Jellyfin, Emby and Plex as a source

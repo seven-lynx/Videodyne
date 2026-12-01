@@ -34,8 +34,10 @@ const videoId = (p) => String(p).slice(YT.length);
  * A live or upcoming entry is left out, and so is one with no duration: the scheduler places a
  * programme by its runtime and a stream has none, so airing one would put a hole in the channel. A
  * repeated id is one item, and the order is yt-dlp's (newest first), which the channel shuffles anyway.
+ * `minRuntime` keeps only full-length uploads, which is what turns a highlights feed into a replay
+ * channel; `aired` is the upload date, so a replay channel can be ordered recent-first.
  */
-export function entriesFrom(json) {
+export function entriesFrom(json, { minRuntime = 0 } = {}) {
   const list = Array.isArray(json?.entries) ? json.entries : [];
   const out = [];
   const seen = new Set();
@@ -45,9 +47,11 @@ export function entriesFrom(json) {
     // a YouTube id is 11 characters of base64url; anything shorter is not a video in a listing
     if (!/^[\w-]{8,}$/.test(id) || seen.has(id)) continue;
     if (e.is_live || e.live_status === 'is_live' || e.live_status === 'is_upcoming') continue;
-    if (!Number.isFinite(runtime) || runtime < 1) continue;
+    if (!Number.isFinite(runtime) || runtime < 1 || runtime < minRuntime) continue;
+    const stamp = Number(e.timestamp ?? e.release_timestamp);
+    const aired = Number.isFinite(stamp) && stamp > 0 ? new Date(stamp * 1000).toISOString().slice(0, 10) : null;
     seen.add(id);
-    out.push({ path: ytPath(id), title: String(e.title || id).replace(/\s+/g, ' ').trim().slice(0, 200), runtime });
+    out.push({ path: ytPath(id), title: String(e.title || id).replace(/\s+/g, ' ').trim().slice(0, 200), runtime, aired });
   }
   return out;
 }
@@ -61,7 +65,7 @@ export function entriesFrom(json) {
  * channel and a network that answered with nothing all look like "every video was deleted", and the
  * channel would go dark for a reason nobody could see. `exec` is injected so a test needs no yt-dlp.
  */
-export async function scanYoutubeLibrary(db, lib, progress, { exec = run, limit = LIMIT } = {}) {
+export async function scanYoutubeLibrary(db, lib, progress, { exec = run, limit = LIMIT, minRuntime = 0, kind = KIND } = {}) {
   const url = String(lib.path || '').trim();
   if (!isUrl(url)) throw new Error(`[youtube] "${lib.name}" points at ${url}, which is not a channel URL`);
   const r = await exec(cfg.ytdlp, ['-J', '--flat-playlist', '--no-warnings', '--ignore-errors', '--playlist-end', String(limit), url], { timeout: 180000 });
@@ -74,14 +78,14 @@ export async function scanYoutubeLibrary(db, lib, progress, { exec = run, limit 
   }
   let json;
   try { json = JSON.parse(r.out); } catch { throw new Error(`[youtube] "${lib.name}": yt-dlp's answer for ${url} was not JSON`); }
-  const items = entriesFrom(json);
+  const items = entriesFrom(json, { minRuntime });
   if (!items.length) throw new Error(`[youtube] "${lib.name}": ${url} listed no playable video, so the library was left as it was`);
 
   const existing = new Map();
-  for (const row of db.prepare('SELECT id,path,title,runtime FROM items WHERE library_id=?').all(lib.id)) existing.set(row.path, row);
+  for (const row of db.prepare('SELECT id,path,title,runtime,aired FROM items WHERE library_id=?').all(lib.id)) existing.set(row.path, row);
   const owner = db.prepare('SELECT library_id FROM items WHERE path=?');
-  const insItem = db.prepare("INSERT INTO items(library_id,kind,path,title,plot,year,aired,runtime,probed,genres) VALUES (?,?,?,?,'',NULL,NULL,?,1,'[]')");
-  const updItem = db.prepare('UPDATE items SET title=?,runtime=?,probed=1 WHERE id=?');
+  const insItem = db.prepare("INSERT INTO items(library_id,kind,path,title,plot,year,aired,runtime,probed,genres) VALUES (?,?,?,?,'',NULL,?,?,1,'[]')");
+  const updItem = db.prepare('UPDATE items SET title=?,runtime=?,aired=?,probed=1 WHERE id=?');
   const delItem = db.prepare('DELETE FROM items WHERE path=? AND library_id=?');
 
   const seen = new Set();
@@ -95,12 +99,12 @@ export async function scanYoutubeLibrary(db, lib, progress, { exec = run, limit 
         // the same video on two channels is one `items.path`; the row the other library owns stays its own
         if (owner.get(it.path)) { shared++; continue; }
         changed++;
-        insItem.run(lib.id, KIND, it.path, it.title, it.runtime);
+        insItem.run(lib.id, kind, it.path, it.title, it.aired, it.runtime);
         continue;
       }
-      if (ex.title === it.title && ex.runtime === it.runtime) continue;
+      if (ex.title === it.title && ex.runtime === it.runtime && ex.aired === it.aired) continue;
       changed++;
-      updItem.run(it.title, it.runtime, ex.id);
+      updItem.run(it.title, it.runtime, it.aired, ex.id);
     }
     for (const p of existing.keys()) if (!seen.has(p)) { delItem.run(p, lib.id); removed++; }
   });

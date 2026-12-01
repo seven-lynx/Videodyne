@@ -13,7 +13,7 @@ import { registerTracks, trackState } from './tracks.js';
 import { scanLibrary } from './scanner.js';
 import { ensureStarterPacks, addStarterPack, removeStarterPack, starterCatalog } from './starter.js';
 import { inferChannels, syncLiveChannels, talkPerTitle, setChannelNumber, renumberBands, setLibraryEnabled, clearPackChips, CHANNEL_COLUMNS } from './channels.js';
-import { checkStreams, isUrl } from './iptv.js';
+import { checkStreams, isUrl, isTwitch } from './iptv.js';
 import { discover, forgetSource, normalizeUrl } from './mediaserver.js';
 import { discoverPlex, plexClientId } from './plex.js';
 import { subsonicDiscover } from './navidrome.js';
@@ -172,7 +172,7 @@ app.post('/api/libraries', async (req, reply) => {
       return reply.code(500).send({ error: 'could not add the library: ' + (e?.message || e) });
     }
   }
-  if (!['movies', 'tv', 'music', 'clips', 'radio', 'talk_interviews', 'talk_podcasts', 'talk_audiobooks', 'iptv', 'ads', 'ads_tv', 'ads_movies', 'ads_idents', 'starter', 'youtube'].includes(type)) return reply.code(400).send({ error: 'invalid library type' });
+  if (!['movies', 'tv', 'music', 'clips', 'radio', 'talk_interviews', 'talk_podcasts', 'talk_audiobooks', 'iptv', 'ads', 'ads_tv', 'ads_movies', 'ads_idents', 'starter', 'youtube', 'youtube_games'].includes(type)) return reply.code(400).send({ error: 'invalid library type' });
   if (type === 'starter') { // a catalog pack, not a folder: the path is the pack's id and no directory is asked for
     try {
       const lib = addStarterPack(db, String(p || '').replace(/^starter:\/\//, ''));
@@ -184,7 +184,7 @@ app.post('/api/libraries', async (req, reply) => {
   }
   let real;
   let label;
-  if (type === 'youtube') {
+  if (type === 'youtube' || type === 'youtube_games') {
     // a channel URL, never a folder: the scan hands this exact string to yt-dlp, so nothing is resolved
     // against a media root and no directory is ever asked for
     const v = String(p || '').trim();
@@ -196,8 +196,13 @@ app.post('/api/libraries', async (req, reply) => {
   } else if (type === 'iptv') {
     // a playlist / stream / YouTube URL, or a playlist file inside an allowed folder
     const v = String(p || '').trim();
-    if (isUrl(v)) { real = v; try { label = new URL(v).hostname; } catch { label = v; } }
-    else { real = safePath(v); if (!real || !fs.existsSync(real) || !fs.statSync(real).isFile()) return reply.code(400).send({ error: 'enter an http(s) URL, or a playlist file path' }); label = path.basename(real); }
+    if (isUrl(v)) {
+      real = v;
+      // A Twitch page is named after its channel, not its host: "primevision" reads better than
+      // "www.twitch.tv" in the guide, and the owner can rename it afterwards.
+      if (isTwitch(v)) label = v.replace(/^https?:\/\/(www\.|m\.)?twitch\.tv\//i, '').replace(/[?#].*$/, '').replace(/\/+$/, '') || 'Twitch';
+      else { try { label = new URL(v).hostname; } catch { label = v; } }
+    } else { real = safePath(v); if (!real || !fs.existsSync(real) || !fs.statSync(real).isFile()) return reply.code(400).send({ error: 'enter an http(s) URL, or a playlist file path' }); label = path.basename(real); }
   } else {
     real = safePath(p);
     if (!real || !fs.existsSync(real) || !fs.statSync(real).isDirectory()) return reply.code(400).send({ error: 'folder not found / not allowed' });
@@ -207,9 +212,12 @@ app.post('/api/libraries', async (req, reply) => {
     const r = db.prepare('INSERT INTO libraries(name,path,type) VALUES(?,?,?)').run(name || label, real, type);
     const id = Number(r.lastInsertRowid);
     console.log(`[libraries] added library ${id} "${name || label}" (${type}, ${real})`);
-    if (req.body?.group || req.body?.groupMode) { // a channel group given at creation, so no extra channel re-plan is needed
-      const mode = ['inferred', 'single', 'both'].includes(req.body.groupMode) ? req.body.groupMode : 'inferred';
-      db.prepare('UPDATE libraries SET channel_group=?, group_mode=? WHERE id=?').run(String(req.body.group || '').trim().slice(0, 60) || null, mode, id);
+    if (req.body?.group || req.body?.groupMode || type === 'youtube_games') { // a channel group given at creation, so no extra channel re-plan is needed
+      // A replay channel is one channel by definition, so its default is the channel the owner named
+      // rather than the genre split a mixed YouTube library would get.
+      const group = req.body?.group || (type === 'youtube_games' ? (name || label) : null);
+      const mode = ['inferred', 'single', 'both'].includes(req.body?.groupMode) ? req.body.groupMode : (type === 'youtube_games' ? 'single' : 'inferred');
+      db.prepare('UPDATE libraries SET channel_group=?, group_mode=? WHERE id=?').run(String(group || '').trim().slice(0, 60) || null, mode, id);
     }
     runScan([id]); // fire and forget
     return { id };

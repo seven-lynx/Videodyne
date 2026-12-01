@@ -73,13 +73,15 @@ export function registerGuide(app, db, o = {}) {
       // music/radio entries carry a generated track list as their description; everything else the app fetches per programme
       (programmes[r.ch] ||= []).push(slim ? thin(entry, tracks.has(r.id)) : entry);
     }
-    // live channels have no schedule: give them rolling two-hour "live" entries so they sit in the guide like everything else
-    const live = db.prepare("SELECT c.id, COALESCE(c.name_override, c.auto_name) AS name, s.grp FROM channels c LEFT JOIN live_streams s ON s.channel_id=c.id WHERE c.kind='live' AND c.enabled=1 AND c.item_count>0").all();
+    // live channels have no schedule: give them rolling two-hour "live" entries so they sit in the guide like everything else.
+    // A Twitch event is off air most of the week, so it says so rather than vanishing; `syncLiveChannels` keeps its count at 1.
+    const live = db.prepare("SELECT c.id, COALESCE(c.name_override, c.auto_name) AS name, s.grp, s.alive FROM channels c LEFT JOIN live_streams s ON s.channel_id=c.id WHERE c.kind='live' AND c.enabled=1 AND c.item_count>0").all();
     for (const c of live) {
       const list = [];
+      const off = c.alive === 0;
       for (let t = Math.floor(from / 7200) * 7200; t < to; t += 7200) {
-        const e = { id: -(c.id * 1000 + list.length + 1), item: 0, start: t, end: t + 7200, movie: false, title: c.name, subtitle: c.grp || 'Live', season: null, episode: null,
-          year: null, plot: 'Live stream. There is no schedule: you join whatever is on right now.', rating: null, mpaa: '', genres: c.grp ? [c.grp] : [] };
+        const e = { id: -(c.id * 1000 + list.length + 1), item: 0, start: t, end: t + 7200, movie: false, title: c.name, subtitle: off ? 'Off air' : (c.grp || 'Live'), season: null, episode: null,
+          year: null, plot: off ? 'This live event is off air. It returns for the next scheduled game.' : 'Live stream. There is no schedule: you join whatever is on right now.', rating: null, mpaa: '', genres: c.grp ? [c.grp] : [] };
         list.push(slim ? thin(e, true) : e);
       }
       programmes[c.id] = list;

@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { openDb } from '../src/db.js';
 import { inferChannels } from '../src/channels.js';
+import { ensureChannelSchedule } from '../src/scheduler.js';
 import { entriesFrom, ytPath, isYtPath, scanYoutubeLibrary, resolveYt, forgetYt, playableFor } from '../src/youtube.js';
 
 // A YouTube channel is a library of addresses: the scan reads a listing and stores `yt:<videoId>`, and
@@ -54,6 +55,39 @@ test('a flat listing becomes yt: items, and the unplayable entries stay out', ()
   assert.equal(ytPath('x'), 'yt:x');
   assert.deepEqual(entriesFrom({ entries: null }), [], 'a channel with nothing in it is an empty listing, not a crash');
   assert.deepEqual(entriesFrom({}), []);
+});
+
+test('a long-video listing keeps only full games, and dates them', () => {
+  const listing = {
+    entries: [
+      { id: 'ggggggggggg', title: 'A full game', duration: 7200, timestamp: 1700000000 },
+      { id: 'hhhhhhhhhhh', title: 'Highlights', duration: 600, timestamp: 1700000000 },
+    ],
+  };
+  const items = entriesFrom(listing, { minRuntime: 40 * 60 });
+  assert.deepEqual(items.map((i) => i.path), ['yt:ggggggggggg'], 'a 40-minute minimum let a highlights clip into a replay channel');
+  assert.equal(items[0].aired, '2023-11-14', 'the upload date is what orders a replay channel');
+  assert.equal(entriesFrom(listing)[0].aired, '2023-11-14', 'the default listing loses the upload date');
+  assert.equal(entriesFrom({ entries: [{ id: 'iiiiiiiiiii', title: 'No date', duration: 7200 }] })[0].aired, null);
+});
+
+test('a replay scan writes films, not clips, and a rescan is free', async () => {
+  const { db, done } = fresh();
+  try {
+    const lib = asLib(addLib(db));
+    const listing = execOf({
+      entries: [
+        { id: 'ggggggggggg', title: 'A full game', duration: 7200, timestamp: 1700000000 },
+        { id: 'hhhhhhhhhhh', title: 'Highlights', duration: 600, timestamp: 1700000000 },
+      ],
+    });
+    await scanYoutubeLibrary(db, lib, {}, { exec: listing, minRuntime: 40 * 60, kind: 'movie' });
+    const rows = db.prepare('SELECT kind,path,title,runtime,aired FROM items WHERE library_id=?').all(lib.id).map((r) => ({ ...r }));
+    assert.deepEqual(rows, [{ kind: 'movie', path: 'yt:ggggggggggg', title: 'A full game', runtime: 7200, aired: '2023-11-14' }], 'a replay channel kept a highlight or stored the game as a clip');
+    const again = {};
+    await scanYoutubeLibrary(db, lib, again, { exec: listing, minRuntime: 40 * 60, kind: 'movie' });
+    assert.equal(again.changed, 0, 'a rescan of the same replay listing counted changes');
+  } finally { done(); }
 });
 
 test('a scan writes the videos, and a second scan of the same listing writes nothing', async () => {
@@ -151,6 +185,44 @@ test('a plain path is passed straight through, so only a yt: item costs a resolv
     assert.equal(await playableFor(db, file, { exec: () => { throw new Error('resolved a local file'); } }), file);
     const ok = async () => ({ code: 0, out: 'https://rr1.googlevideo.com/z\n', err: '' });
     assert.equal(await playableFor(db, 'yt:jjjjjjjjjjj', { exec: ok }), 'https://rr1.googlevideo.com/z');
+  } finally { done(); }
+});
+
+test('a replay library is one channel and adds no chip of its own', async () => {
+  const { db, done } = fresh();
+  try {
+    const id = Number(db.prepare("INSERT INTO libraries(name,path,type,channel_group,group_mode) VALUES('NFL Replays',?,'youtube_games','NFL Replays','single')").run(URL).lastInsertRowid);
+    const lib = { id, name: 'NFL Replays', path: URL, type: 'youtube_games' };
+    await scanYoutubeLibrary(db, lib, {}, {
+      exec: execOf({ entries: [{ id: 'ggggggggggg', title: 'A full game', duration: 7200, timestamp: 1700000000 }] }),
+      minRuntime: 40 * 60,
+      kind: 'movie',
+    });
+    inferChannels(db);
+    const rows = db.prepare('SELECT auto_name,kind,item_count,grp FROM channels WHERE item_count > 0').all().map((r) => ({ ...r }));
+    assert.deepEqual(rows, [{ auto_name: 'NFL Replays', kind: 'movie', item_count: 1, grp: null }], 'a replay channel became a chip or a genre channel');
+  } finally { done(); }
+});
+
+test('a replay channel plays the newest upload first', async () => {
+  const { db, done } = fresh();
+  try {
+    const id = Number(db.prepare("INSERT INTO libraries(name,path,type,channel_group,group_mode) VALUES('NFL Replays',?,'youtube_games','NFL Replays','single')").run(URL).lastInsertRowid);
+    const lib = { id, name: 'NFL Replays', path: URL, type: 'youtube_games' };
+    await scanYoutubeLibrary(db, lib, {}, {
+      exec: execOf({ entries: [
+        { id: 'ggggggggggg', title: 'Newest game', duration: 7200, timestamp: 1700000000 },
+        { id: 'hhhhhhhhhhh', title: 'Older game', duration: 7200, timestamp: 1690000000 },
+        { id: 'iiiiiiiiiii', title: 'Oldest game', duration: 7200, timestamp: 1680000000 },
+      ] }),
+      minRuntime: 40 * 60,
+      kind: 'movie',
+    });
+    inferChannels(db);
+    const ch = db.prepare("SELECT id FROM channels WHERE auto_name='NFL Replays'").get();
+    ensureChannelSchedule(db, ch.id);
+    const first = db.prepare('SELECT i.title FROM programmes p JOIN items i ON i.id=p.item_id WHERE p.channel_id=? ORDER BY p.start LIMIT 1').get(ch.id);
+    assert.equal(first.title, 'Newest game', 'a replay channel did not start with the most recent upload');
   } finally { done(); }
 });
 

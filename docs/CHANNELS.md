@@ -159,9 +159,10 @@ channel named after it and keeps it out of the genre, studio and decade channels
 hand-made "one channel" library gets. So a pack is curated the way a group channel is.
 
 What that group does not do is add a chip. One chip per group would give every pack a tab holding the
-single channel the TV, Movies or Radio chip already lists, so the planner never puts a `starter`
-library's group on `channels.grp` (`src/channels.js:331-334`) - the one thing `src/channels.js` knows
-about a starter. A group the owner sets on a library of their own is a chip as before, and
+single channel the TV, Movies or Radio chip already lists, so the planner never puts a `starter` or
+`youtube_games` library's group on `channels.grp` (`src/channels.js:331-335`) - the one thing
+`src/channels.js` knows about a curated one-channel library. A group the owner sets on a library of
+their own is a chip as before, and
 `clearPackChips` (`src/channels.js:470-488`) takes back a pack chip on boot, for a guide that was
 planned before the rule.
 
@@ -169,7 +170,9 @@ One pack has no catalogue to fold: a `live` pack (`nasa`, then the thirteen chan
 its sync write a single `live_streams` row - the row a pasted YouTube link writes - and `syncLiveChannels`
 (`src/channels.js:494-533`) makes its channel the way it makes any other live one. That is why the guide
 gives it a rolling entry instead of a schedule, and why it needs `yt-dlp` to play. They are all `optIn`,
-so a first boot offers them and does not add them.
+so a first boot offers them and does not add them. A Twitch source is a live event rather than a 24/7
+stream: `syncLiveChannels` keeps it at one programme even when the check says it is off air, and the
+guide says `Off air` instead of dropping the channel.
 
 ## Logos
 
@@ -190,7 +193,8 @@ Setup > Channels has two ways to set one:
 
 Only the owner's own media is touched: television, film and clips channels that are a studio or group
 channel (named after something in the library) and whose items come from a library that is not `iptv`,
-`youtube` or `starter`. Live channels, IPTV playlists, YouTube channels, starter packs, talk stations,
+`youtube`, `youtube_games` or `starter`. Live channels, IPTV playlists, YouTube channels, replay
+channels, starter packs, talk stations,
 music/radio channels, the roster brands and the catch-alls are skipped - a television network's mark on
 a radio station or on Nightshade is the wrong answer, and tv-logos has no catalogue for either. A
 channel that already has a logo is skipped, so a run is safe to repeat.
@@ -255,7 +259,7 @@ hundreds of live streams fill `600-799` and then `900` and up, never a number a 
 | the music families and the station dial positions | `src/channels.js:183-208` |
 | the era table | `src/channels.js:210-229` |
 | the catch-alls | `src/channels.js:233-238` |
-| a starter pack's one channel, and the chip it is not | `channel_group` + `group_mode='single'` on its `libraries` row (`src/starter.js`); `src/channels.js:331-334`, `clearPackChips` (`:470-488`) |
+| a starter pack's one channel, and the chip it is not | `channel_group` + `group_mode='single'` on its `libraries` row (`src/starter.js`); `src/channels.js:331-335`, `clearPackChips` (`:470-488`) |
 | the `network` and `number_locked` columns | `src/db.js:46-50` (fresh), `src/db.js:153-158` (upgrade) |
 | the row the API sends, `network` included | `CHANNEL_COLUMNS` (`src/channels.js:166-170`) |
 | the guide's Networks and Genres chips, which filter that field for video | `FILTERS` (`public/app.js:43-56`) |
