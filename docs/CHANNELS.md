@@ -137,8 +137,9 @@ An era is its own identity; it is not "the old-film channel of a brand".
 | 2020s | Now | Loop | Airwave |
 
 A dash is a medium that has no channel for that era: a 1960s music video stays on its genre station
-rather than being filed under a name nobody chose. Era channels are off for films and music videos by
-default (`movieDecadeChannels`, and the radio decades are always on, `docs/SETTINGS.md`).
+rather than being filed under a name nobody chose. Era channels are on for films by default
+(`movieDecadeChannels`; switching it off folds a film back into its genre channel) and always on for
+music videos and radio (`docs/SETTINGS.md`).
 
 ## Catch-alls
 
@@ -153,13 +154,13 @@ default (`movieDecadeChannels`, and the radio decades are always on, `docs/SETTI
 
 The eight archive.org starters (`docs/STARTER.md`) are `libraries` rows of type `starter` whose path is
 `starter://<id>`, each carrying its own name as `channel_group` with `group_mode='single'`
-(`src/starter.js`). That pair is the whole mechanism: `src/channels.js:324-326` gives the pack one
+(`src/starter.js`). That pair is the whole mechanism: `src/channels.js:364-366` gives the pack one
 channel named after it and keeps it out of the genre, studio and decade channels - the same rule a
 hand-made "one channel" library gets. So a pack is curated the way a group channel is, and nothing in
 `src/channels.js` knows what a starter is.
 
 One pack has no catalogue to fold: `nasa` is a `live` pack, so its sync writes a single `live_streams`
-row - the row a pasted YouTube link writes - and `syncLiveChannels` (`src/channels.js:432-467`) makes its
+row - the row a pasted YouTube link writes - and `syncLiveChannels` (`src/channels.js:471-510`) makes its
 channel the way it makes any other live one. That is why the guide gives it a rolling entry instead of a
 schedule, and why it needs `yt-dlp` to play. It is `optIn`, so a first boot offers it and does not add it.
 
@@ -177,33 +178,36 @@ the next free slot in its own band instead of renumbering every channel below it
 | `600-699` | live channels, one per stream |
 | `800-899` | the radio stations (`Cadence 103.2`) |
 
-`number` is assigned when the channel is created (`src/channels.js:145-155`, used at `:434`), and a
+`number` is assigned when the channel is created (`src/channels.js:147-164`, used at `:451`), and a
 channel that exists keeps the number it has. `PUT /api/channels/:id` (`src/server.js:330-349`) lets the
 owner pin one by hand, and that number is **locked** (`channels.number_locked`): the pass below moves
 every other channel and never that one.
 
 An install that predates the bands is laid out once, at boot and before the port opens (`renumberBands`,
-`src/channels.js:488-520`): every unlocked channel moves to the number the roster reserves for it or to
+`src/channels.js:555-574`): every unlocked channel moves to the number the roster reserves for it or to
 the first free slot in its band, each move is logged as `[numbers] <name>: <old> -> <new>`, and
 `settings.numbers = 'bands2'` keeps it to one run. A guide that reorders is something the owner can read
 in the log rather than discover.
 
 Studio, group, talk and live channels are outside the roster and carry no `network`, so they take the free
-slots of their band rather than a reserved number.
+slots of their band rather than a reserved number - and a reserved number is held for its channel even while
+that channel does not exist yet, so a studio cannot sit on it and keep it when the library that funds the
+network arrives. A band that runs out of slots continues past its ceiling and then past the bands after it:
+hundreds of live streams fill `600-799` and then `900` and up, never a number a station owns in `800-899`.
 
 ## Where this lives
 
 | Thing | Where |
 |---|---|
 | the roster, and which genre reaches which channel | `src/channels.js:15-127` |
-| the bands, and the number a network reserves | `src/channels.js:129-155` |
-| the one-time pass that lays an existing guide out | `src/channels.js:488-520` |
-| the music families and the station dial positions | `src/channels.js:168-190` |
-| the era table | `src/channels.js:198-211` |
-| the catch-alls | `src/channels.js:218-225` |
+| the bands, and the number a network reserves | `src/channels.js:129-164` |
+| the one-time pass that lays an existing guide out | `src/channels.js:555-574` |
+| the music families and the station dial positions | `src/channels.js:183-208` |
+| the era table | `src/channels.js:210-229` |
+| the catch-alls | `src/channels.js:233-238` |
 | a starter pack's one channel | `channel_group` + `group_mode='single'` on its `libraries` row (`src/starter.js`) |
 | the `network` and `number_locked` columns | `src/db.js:46-50` (fresh), `src/db.js:153-158` (upgrade) |
-| the row the API sends, `network` included | `CHANNEL_COLUMNS` (`src/channels.js:157-161`) |
-| the guide's Networks chip, which filters that field | `FILTERS` (`public/app.js:39-50`) |
+| the row the API sends, `network` included | `CHANNEL_COLUMNS` (`src/channels.js:166-170`) |
+| the guide's Networks and Genres chips, which filter that field for video | `FILTERS` (`public/app.js:43-56`) |
 | what a scan produces | `test/channelnames.test.js` |
 

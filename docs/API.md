@@ -33,7 +33,7 @@ A missing or wrong credential returns `401 {"error":"login required"}`.
 
 | Method & path | Notes |
 |---|---|
-| `GET /api/channels` | Enabled channels: `id, key, kind, name, number, enabled, item_count, network`. `kind` is `tv`, `movie`, `music`, `radio`, `clips` or `live`. `network` is the roster brand the guide's Networks chip filters on (`nightshade` for `Nightshade` and `Nightshade Grindhouse`), and `null` for a studio, group, talk or live channel, which the roster does not name. `?all=1` includes disabled ones |
+| `GET /api/channels` | Enabled channels: `id, key, kind, name, number, enabled, item_count, network`. `kind` is `tv`, `movie`, `music`, `radio`, `clips` or `live`. `network` is the roster brand the guide's Networks chip filters on (`nightshade` for `Nightshade` and `Nightshade Grindhouse`), and `null` for a studio, group, talk or live channel, which the roster does not name. A radio station carries its brand here too, so the Networks and Genres chips check `kind` and leave a station to its own chip. `?all=1` includes disabled ones |
 | `PATCH /api/channels/:id` | `{name?, number?, enabled?}`. A `number` another channel already holds is refused with `409` and `{ error, channel }`, and the other channel keeps its number |
 | `POST /api/channels/rebuild` | Re-infer channels and re-plan |
 | `GET /api/epg?from=&to=` | Unix seconds. `{now, from, to, programmes: {channelId: [{id, item, start, end, title, subtitle, plot, season, episode, year, genres, ...}]}}`. A channel with media and nothing in the window has not been planned yet, so the guide starts a plan for it and answers from the table as it is: the next request carries the rows |

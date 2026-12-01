@@ -130,27 +130,36 @@ for (const n of NETWORKS) for (const c of n.channels) for (const g of c.genres) 
 // 3xx its films, 8xx the radio - and a network added later takes the next free slot in its own band
 // instead of the next number anywhere, which is what renumbered every channel below the insertion point.
 // Inside a band a roster channel sits where the roster reserves it (Nightshade 110, its films 310), and
-// only what the roster cannot place (a studio, a group, the catch-all) fills in around it.
+// only what the roster cannot place (a studio, a group, the catch-all) fills in around it. A reserved slot
+// is held even while the channel that owns it is not in the guide yet, so a studio channel created first -
+// by a library that arrived before the horror shows did - cannot sit on the number a network is promised.
 const BANDS = { tv: [110, 299], movie: [310, 449], clips: [450, 499], music: [500, 599], live: [600, 699], radio: [800, 899] };
-/** `channel name` -> the number the roster reserves for it; the map the one-time pass renumbers from. */
+/** `kind` + name -> the number the roster reserves for it; the map the one-time pass renumbers from. Keyed by
+ * kind because a film studio and a television studio can share a name, and a live stream can carry one too. */
 const ROSTER_NUMBER = new Map();
-for (const n of NETWORKS) for (const c of n.channels) { const num = c.kind === 'tv' ? n.tv : n.film; if (num) ROSTER_NUMBER.set(c.name, num); }
+for (const n of NETWORKS) for (const c of n.channels) { const num = c.kind === 'tv' ? n.tv : n.film; if (num) ROSTER_NUMBER.set(`${c.kind}\u0000${c.name}`, num); }
+/** Every number the roster reserves, whoever is asking: a slot belongs to its channel before that channel exists. */
+const RESERVED = new Set(ROSTER_NUMBER.values());
 /** The band a kind is allocated from; a kind with no band of its own (a group of clips, an odd one) lands in the nearest. */
 const bandFor = (kind) => BANDS[kind] || BANDS.tv;
+/** Which kind's band holds a number, or undefined in the gaps between the bands. */
+const bandOwner = (n) => Object.keys(BANDS).find((k) => n >= BANDS[k][0] && n <= BANDS[k][1]);
 /**
- * Where a channel belongs: the number the roster reserves for its name, else the first free slot in its
- * band. `taken` holds the numbers already spoken for, so the caller decides who has a claim - a number
- * the owner set by hand claims its slot first and is never moved.
+ * Where a channel belongs: the number the roster reserves for its kind and name, else the first free slot in
+ * its band. `taken` holds the numbers already spoken for, so the caller decides who has a claim - a number
+ * the owner set by hand claims its slot first and is never moved - and a slot the roster reserves for a
+ * channel that does not exist yet is not free to anyone else.
  */
 function allocate(name, kind, taken) {
-  const want = ROSTER_NUMBER.get(name);
+  const want = ROSTER_NUMBER.get(`${kind}\u0000${name}`);
   if (want != null && !taken.has(want)) return want;
   const [from, to] = bandFor(kind);
-  for (let n = from; n <= to; n++) if (!taken.has(n)) return n;
-  // a band this full is a library of hundreds of channels: keep counting past the ceiling rather than
-  // hand out a number that is already in use.
+  for (let n = from; n <= to; n++) if (!taken.has(n) && !RESERVED.has(n)) return n;
+  // a band this full is a library of hundreds of channels: keep counting past the ceiling rather than hand
+  // out a number that is already in use - and past the bands it walks into, so a source of hundreds of streams
+  // cannot push the radio stations out of 8xx, the number a listener reads off the guide.
   let n = to + 1;
-  while (taken.has(n)) n++;
+  while (taken.has(n) || RESERVED.has(n) || (bandOwner(n) ?? kind) !== kind) n++;
   return n;
 }
 
@@ -471,15 +480,16 @@ export function syncLiveChannels(db) {
     const upd = db.prepare('UPDATE channels SET auto_name=?, item_count=? WHERE id=?');
     const link = db.prepare('UPDATE live_streams SET channel_id=? WHERE id=?');
     const aliveIds = new Map();
-    let n = 600;
     for (const st of streams) {
       const key = `live:${st.id}`;
       const count = st.alive === 0 ? 0 : 1;
       let ch = existing.get(key);
       if (!ch) {
-        while (taken.has(n)) n++;
-        taken.add(n);
-        ch = { id: Number(ins.run(key, st.name, n, st.lib_enabled === 0 ? 0 : st.total <= CAP ? 1 : 0, count).lastInsertRowid) };
+        // the live band, and past it rather than into the radio band: a source of hundreds of streams must not
+        // push a station out of 8xx, the number a listener reads off the guide (`allocate` skips reserved slots)
+        const num = allocate(st.name, 'live', taken);
+        taken.add(num);
+        ch = { id: Number(ins.run(key, st.name, num, st.lib_enabled === 0 ? 0 : st.total <= CAP ? 1 : 0, count).lastInsertRowid) };
       } else upd.run(st.name, count, ch.id);
       link.run(ch.id, st.id);
       if (st.alive === 1) aliveIds.set(st.library_id, [...(aliveIds.get(st.library_id) || []), ch.id]);
