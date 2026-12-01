@@ -134,6 +134,12 @@ export function adPackStatus(db, catalog) {
     const sources = packSources(p);
     return {
       id: p.id,
+      name: p.name,
+      era: p.era,
+      kind: p.kind,
+      // The claim the pack rests on, carried to the reader: the catalog cannot make that claim for the
+      // material, so the UI shows whose it is rather than a rights-free silence.
+      basis: p.basis,
       spots: sources.length,
       added: sources.filter((s) => held.has(s)).length,
       seconds: p.items.reduce((n, it) => n + it.runtime, 0),

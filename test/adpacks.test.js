@@ -163,10 +163,17 @@ test('adding the same pack twice adds nothing the second time', () => {
 test('the status says what a pack holds and how much of it the pool already has', () => {
   const db = freshDb();
   const pack = AD_PACKS[0];
-  const seconds = pack.items.reduce((n, it) => n + it.runtime, 0);
-  assert.deepEqual(adPackStatus(db, [pack]), [{ id: pack.id, spots: pack.items.length, added: 0, seconds }]);
+  const [before] = adPackStatus(db, [pack]);
+  assert.equal(before.added, 0);
+  assert.equal(before.spots, pack.items.length);
+  assert.equal(before.seconds, pack.items.reduce((n, it) => n + it.runtime, 0));
+  // The labels the Ads tab renders come from here, so they are asserted with the counts.
+  assert.equal(before.name, pack.name);
+  assert.equal(before.era, pack.era);
+  assert.equal(before.kind, pack.kind);
+  assert.equal(before.basis, pack.basis);
   addAdPack(db, pack.id);
-  assert.deepEqual(adPackStatus(db, [pack]), [{ id: pack.id, spots: pack.items.length, added: pack.items.length, seconds }]);
+  assert.equal(adPackStatus(db, [pack])[0].added, pack.items.length);
   // An ad someone added by hand belongs to no pack, so it counts towards none of them.
   addAdUrls(db, ['https://example.com/spot.mp4']);
   assert.equal(adPackStatus(db, [pack])[0].added, pack.items.length);

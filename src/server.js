@@ -23,7 +23,7 @@ import { probePending, loudnessPending } from './media.js';
 import { Broadcaster, hideKeys } from './broadcaster.js';
 import { installFatalHandlers } from './fatal.js';
 import { addAdPack, addAdUrls, adPackStatus, processAds, removeAd, removeAdPack } from './ads.js';
-import { packById } from './adpacks/index.js';
+import { AD_PACKS, packById, packSources } from './adpacks/index.js';
 import { initAuth } from './auth.js';
 import { logoFile, saveLogo, removeLogo, MIME } from './logos.js';
 import { registerLogodl } from './logodl.js';
@@ -493,7 +493,12 @@ app.put('/api/settings', async (req) => {
   return after;
 });
 
-app.get('/api/ads', () => db.prepare('SELECT id,title,source,duration,status,error,library_id,kind FROM ads ORDER BY id DESC').all());
+// Which pack a pool row came from, resolved once: a pack owns the rows whose `source` is one of its
+// items' pages (`src/adpacks/`), so this is a static lookup and needs no column in `ads`. `file` is
+// selected because it is the only thing that says whether a row streams or plays from disk.
+const packNames = new Map(AD_PACKS.flatMap((p) => packSources(p).map((s) => [s, p.name])));
+app.get('/api/ads', () => db.prepare('SELECT id,title,source,file,duration,status,error,library_id,kind FROM ads ORDER BY id DESC').all()
+  .map((a) => ({ ...a, pack: packNames.get(a.source) || null })));
 app.post('/api/ads', async (req) => {
   const urls = String(req.body?.urls || '').split(/\s+/);
   const added = addAdUrls(db, urls, req.body?.kind);
