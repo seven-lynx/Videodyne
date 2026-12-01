@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { openDb } from '../src/db.js';
-import { probePending } from '../src/media.js';
+import { probePending, loudnessPending } from '../src/media.js';
 
 // A file `ffprobe` cannot read used to be marked `probed=2` for ever: an unmounted share, a file
 // still being copied or a wedged probe lost its duration and never came back, even when the scan
@@ -14,14 +14,15 @@ import { probePending } from '../src/media.js';
 const T = 1_700_000_000; // epoch seconds; `probe_checked` is stored in seconds, like programmes do
 const clock = (s) => () => s * 1000;
 
-function setup({ probed = 0, runtime = 0, attempts = 0, checked = null } = {}) {
+function setup({ probed = 0, runtime = 0, attempts = 0, checked = null, mtime = null } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-probe-'));
   const db = openDb(dir);
   db.prepare("INSERT INTO libraries(id,name,path,type) VALUES(1,'Films','/media/films','movies')").run();
-  db.prepare("INSERT INTO items(id,library_id,kind,path,title,runtime,probed,probe_attempts,probe_checked) VALUES(1,1,'movie','/media/films/a.mkv','A',?,?,?,?)")
-    .run(runtime, probed, attempts, checked);
+  db.prepare("INSERT INTO items(id,library_id,kind,path,title,runtime,probed,probe_attempts,probe_checked,mtime) VALUES(1,1,'movie','/media/films/a.mkv','A',?,?,?,?,?)")
+    .run(runtime, probed, attempts, checked, mtime);
   const row = () => db.prepare('SELECT runtime, probed, probe_attempts, probe_checked FROM items WHERE id=1').get();
-  return { db, dir, row };
+  const loud = () => db.prepare('SELECT lufs, true_peak, lufs_at, mtime FROM items WHERE id=1').get();
+  return { db, dir, row, loud };
 }
 
 test('an item whose NFO had no duration is probed and its duration recorded', async () => {
@@ -117,4 +118,52 @@ test('a database written before the columns existed gains them, and its old fail
   } finally {
     again.close();
   }
+});
+
+// Loudness is measured once and cached against the file's mtime, so the hourly rescan of an unchanged
+// library costs no ffmpeg at all. Same discipline as above: an injected `measure`, an injected `log`,
+// and the `items` row is the assertion -- L2 reads `lufs` and treats NULL as unity gain.
+test('a loudness pass records lufs, true peak and the mtime it was measured at', async () => {
+  const { db, loud } = setup({ mtime: 1000 });
+  const calls = [];
+  await loudnessPending(db, null, { measure: async (p) => (calls.push(p), { lufs: -23.4, truePeak: -1.2 }) });
+  assert.deepEqual(calls, ['/media/films/a.mkv']);
+  const r = loud();
+  assert.equal(r.lufs, -23.4);
+  assert.equal(r.true_peak, -1.2);
+  assert.equal(r.lufs_at, 1000, 'the measurement is filed against the mtime it was taken at');
+  db.close();
+});
+
+test('an unchanged file is measured once, and a file replaced on disk is measured again', async () => {
+  const { db, loud } = setup({ mtime: 1000 });
+  let calls = 0;
+  const measure = async () => (++calls, { lufs: -20, truePeak: -2 });
+  await loudnessPending(db, null, { measure });
+  await loudnessPending(db, null, { measure });
+  assert.equal(calls, 1, 'a second scan of an unchanged file measures nothing');
+  db.prepare('UPDATE items SET mtime=2000 WHERE id=1').run();
+  await loudnessPending(db, null, { measure });
+  assert.equal(calls, 2, 'a file that changed on disk is due again');
+  assert.equal(loud().lufs_at, 2000);
+  db.close();
+});
+
+test('a file that cannot be measured records the attempt and is left unmeasured', async () => {
+  const { db, loud } = setup({ mtime: 1000 });
+  let calls = 0;
+  const logs = [];
+  const measure = async () => (++calls, undefined); // what measureLoudness() returns for an unreadable or silent file
+  const log = (m) => logs.push(m);
+  await loudnessPending(db, null, { measure, log });
+  const r = loud();
+  assert.equal(r.lufs, null, 'an unmeasured row keeps NULL, which the mixer reads as unity gain');
+  assert.equal(r.true_peak, null);
+  assert.equal(r.lufs_at, 1000, 'the attempt is filed against the mtime, so it is not retried every scan');
+  assert.equal(logs.length, 1);
+  assert.match(logs[0], /a\.mkv/, 'the line names the file a person has to look at');
+  await loudnessPending(db, null, { measure, log });
+  assert.equal(calls, 1, 'a later scan does not pay for the same broken file again');
+  assert.equal(logs.length, 1, 'and does not repeat the line');
+  db.close();
 });

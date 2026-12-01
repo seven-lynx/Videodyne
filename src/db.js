@@ -34,7 +34,8 @@ CREATE TABLE IF NOT EXISTS items (
   runtime REAL DEFAULT 0, probed INTEGER DEFAULT 0,
   studios TEXT DEFAULT '[]', genres TEXT DEFAULT '[]', actors TEXT DEFAULT '[]',
   poster TEXT, mtime REAL, size REAL, nfo_mtime REAL, artist TEXT, album TEXT,
-  probe_attempts INTEGER DEFAULT 0, probe_checked REAL -- how many ffprobes failed on this file and when the last one ran
+  probe_attempts INTEGER DEFAULT 0, probe_checked REAL, -- how many ffprobes failed on this file and when the last one ran
+  lufs REAL, true_peak REAL, lufs_at REAL -- EBU R128 integrated loudness and true peak in dBFS, and the mtime they were measured at
 );
 CREATE TABLE IF NOT EXISTS live_streams (
   id INTEGER PRIMARY KEY, library_id INTEGER NOT NULL REFERENCES libraries(id) ON DELETE CASCADE,
@@ -143,6 +144,11 @@ export function migrate(db) {
   // older DBs: a file ffprobe could not read, and when it was last tried -- so one failure is a retry, not a verdict
   if (!icols.includes('probe_attempts')) db.exec('ALTER TABLE items ADD COLUMN probe_attempts INTEGER DEFAULT 0');
   if (!icols.includes('probe_checked')) db.exec('ALTER TABLE items ADD COLUMN probe_checked REAL');
+  // older DBs: loudness, filled by an `ebur128` pass over the file. `lufs_at` is the mtime the pass ran
+  // against, so an unchanged file is measured once and a file replaced on disk is measured again.
+  if (!icols.includes('lufs')) db.exec('ALTER TABLE items ADD COLUMN lufs REAL');
+  if (!icols.includes('true_peak')) db.exec('ALTER TABLE items ADD COLUMN true_peak REAL');
+  if (!icols.includes('lufs_at')) db.exec('ALTER TABLE items ADD COLUMN lufs_at REAL');
   // older DBs: items.channel_id was written by nothing - membership is `channel_items` - and it carried
   // an index on the largest table. The index goes first, because SQLite refuses to drop an indexed column.
   if (icols.includes('channel_id')) {
