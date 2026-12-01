@@ -14,6 +14,7 @@ const { archiveDetailsUrl, parseArchiveUrl } = await import('../src/archive.js')
 const { guessAdYear } = await import('../src/daypart.js');
 const { openDb } = await import('../src/db.js');
 const { addAdPack, addAdUrls, removeAdPack, adPackStatus, adPlayable } = await import('../src/ads.js');
+const { Broadcaster } = await import('../src/broadcaster.js');
 
 // An ad pack is a manifest of pinned archive.org spots, and nothing at boot asks the archive whether a
 // row is still real: `node tools/adpacks.mjs --verify` does that, by hand, when the catalog changes.
@@ -213,6 +214,25 @@ test('a streamed ad is playable with no file, and a downloaded one only with its
   const here = path.join(dir, 'here.mp4');
   fs.writeFileSync(here, 'x');
   assert.equal(adPlayable(here), true);
+});
+
+test('a hole in the schedule can be filled by a streamed ad, not only a downloaded one', () => {
+  const db = freshDb();
+  db.prepare("INSERT INTO channels(key, kind, auto_name) VALUES('real', 'tv', 'Real')").run();
+  const ch = db.prepare("SELECT id FROM channels WHERE key='real'").get().id;
+  addAdPack(db, AD_PACKS[0].id);
+  // Every row of a pack is streamed, so `pickFiller` filtered on `fs.existsSync` found nothing here and
+  // the broadcaster covered the hole with nothing at all - the one place a mostly-remote pool broke.
+  const filled = new Broadcaster(db, ch).pickFiller(30);
+  assert.ok(filled, 'a hole went unfilled with only streamed ads in the pool');
+  assert.match(filled.file, /^https:\/\/archive\.org\/download\//);
+  assert.ok(filled.dur > 0 && filled.dur <= 30, `filled ${filled.dur}s of a 30s hole`);
+  assert.equal(filled.offset, 0, 'a spot is short enough to play whole, so it starts at zero');
+  // A local ad whose file has gone is still refused: the predicate did not become a rubber stamp.
+  removeAdPack(db, AD_PACKS[0].id);
+  db.prepare("INSERT INTO ads(title, source, file, duration, status, kind) VALUES('gone', 'https://example.com/g.mp4', ?, 30, 'ready', 'tv')")
+    .run(path.join(dir, 'never-existed.mp4'));
+  assert.equal(new Broadcaster(db, ch).pickFiller(30), null);
 });
 
 
