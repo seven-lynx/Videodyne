@@ -1,0 +1,259 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import Fastify from 'fastify';
+import { SCHEMA } from '../src/db.js';
+import { buildLookup, createLogoDownload, eligibleChannels, matchLogo, normalizeName, registerLogodl } from '../src/logodl.js';
+
+// The station-logo download is a background job with a network edge, so every edge is injected: the
+// index listing, the PNG bytes, the clock and the logo store. Nothing here binds a port, reaches
+// GitHub or writes to the owner's config directory, and `whenIdle()` is the seam that lets a test
+// wait for the job the route deliberately does not wait for.
+//
+// The fixture has one channel of each shape the rule cares about: a user's TV library, a YouTube
+// library, an IPTV library, a starter pack, a live channel, a radio station, a roster channel with a
+// `network`, and an existing logo. Only the first kind may be touched.
+
+const FIXED = 1_700_000_000_000;
+const GH = 'https://api.github.com/repos/tv-logo/tv-logos/contents/countries/';
+const RAW = 'https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/';
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+const LISTING = {
+  'united-states': ['abc-us.png', 'abc-news-us.png', 'abc-news-hz-us.png', 'a-and-e-us.png', 'disney-plus-us.png', 'national-geographic-us.png', 'the-cw-us.png'],
+  'united-kingdom': ['bbc-one-uk.png', 'channel-4-uk.png', 'itv-1-uk.png', 'sky-one-uk.png'],
+  canada: ['cbc-ca.png', 'city-tv-ca.png', 'ctv-ca.png'],
+};
+
+function fixture() {
+  const db = new DatabaseSync(':memory:');
+  db.exec(SCHEMA);
+  const lib = db.prepare('INSERT INTO libraries (id,name,path,type) VALUES (?,?,?,?)');
+  lib.run(1, 'TV', '/media/tv', 'tv');
+  lib.run(2, 'YouTube', '/media/yt', 'youtube');
+  lib.run(3, 'IPTV', '/media/iptv', 'iptv');
+  lib.run(4, 'Starter', 'starter://pack', 'starter');
+  const item = db.prepare('INSERT INTO items (id,library_id,kind,path,title,runtime) VALUES (?,?,?,?,?,?)');
+  item.run(101, 1, 'episode', '/media/tv/a.mkv', 'A', 1200);
+  item.run(102, 1, 'movie', '/media/tv/b.mkv', 'B', 5400);
+  item.run(201, 2, 'clip', '/media/yt/c.mp4', 'C', 60);
+  item.run(301, 3, 'episode', '/media/iptv/d.mkv', 'D', 1200);
+  item.run(401, 4, 'movie', '/media/starter/e.mkv', 'E', 5400);
+  const ch = db.prepare('INSERT INTO channels (id,key,kind,auto_name,enabled,item_count) VALUES (?,?,?,?,1,1)');
+  ch.run(1, 'tv:studio:abc', 'tv', 'ABC');
+  ch.run(2, 'tv:studio:netflix', 'tv', 'Netflix');
+  ch.run(3, 'group:bbc', 'tv', 'BBC One');
+  ch.run(4, 'tv:studio:disney', 'tv', 'Disney+');
+  ch.run(5, 'live:1', 'live', 'BBC One Live');
+  ch.run(6, 'group:youtube', 'clips', 'YouTube Stuff');
+  ch.run(7, 'group:starter', 'movie', 'Starter Stuff');
+  ch.run(8, 'radio:genre:jazz', 'radio', 'Cadence 103.2');
+  ch.run(9, 'movie:genre:mystery', 'movie', 'Herringbone');
+  db.prepare("INSERT INTO channels (id,key,kind,auto_name,enabled,item_count,network) VALUES (10,'tv:genre:horror','tv','Nightshade',1,1,'nightshade')").run();
+  const link = db.prepare('INSERT INTO channel_items (channel_id,item_id) VALUES (?,?)');
+  link.run(1, 101); link.run(2, 101); link.run(3, 101); link.run(4, 101);
+  link.run(5, 301); link.run(6, 201); link.run(7, 401); link.run(8, 101); link.run(9, 102); link.run(10, 102);
+  return db;
+}
+
+const tempCache = (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'videodyne-logos-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  return path.join(dir, 'tv-logos.json');
+};
+
+const writeIndex = (cacheFile, listing = LISTING, fetchedAt = FIXED) => {
+  fs.mkdirSync(path.dirname(cacheFile), { recursive: true });
+  fs.writeFileSync(cacheFile, JSON.stringify({ fetchedAt, countries: listing }));
+};
+
+function fetcher(o = {}) {
+  const calls = [];
+  const fn = async (url, init = {}) => {
+    calls.push(url);
+    if (url.startsWith(GH)) {
+      if (o.indexError) throw new Error(o.indexError);
+      const slug = url.match(/\/countries\/([^?]+)/)[1];
+      return { ok: true, status: 200, json: async () => (o.listing || LISTING)[slug].map((name) => ({ name, type: 'file' })) };
+    }
+    if (url.startsWith(RAW)) {
+      if (o.failOne && url.endsWith(`/${o.failOne}`)) return { ok: false, status: 500 };
+      if (o.init) o.init(init);
+      return { ok: true, status: 200, arrayBuffer: async () => PNG };
+    }
+    throw new Error(`unexpected ${url}`);
+  };
+  return { fn, calls };
+}
+
+function makeDownloader(o = {}) {
+  const saved = [];
+  const written = o.written || new Set();
+  const dl = createLogoDownload({
+    now: () => FIXED,
+    log: { warn() {} },
+    ...o,
+    hasLogo: o.hasLogo || ((id) => written.has(id)),
+    save: o.save || ((id, buf, type) => { written.add(id); saved.push({ id, buf, type }); return true; }),
+  });
+  return { dl, saved, written };
+}
+
+test('names match the catalogue the way television names are written', () => {
+  const lookup = buildLookup(LISTING);
+  assert.equal(normalizeName('Disney+'), 'disney-plus');
+  assert.equal(normalizeName('A&E'), 'a-and-e');
+  assert.equal(normalizeName('ITV1'), 'itv1');
+  assert.equal(matchLogo('ABC', lookup).file, 'abc-us.png');
+  assert.equal(matchLogo('BBC One', lookup).file, 'bbc-one-uk.png');
+  assert.equal(matchLogo('ITV1', lookup).file, 'itv-1-uk.png', 'compact matching is what finds itv-1');
+  assert.equal(matchLogo('Channel 4', lookup).file, 'channel-4-uk.png');
+  assert.equal(matchLogo('The CW', lookup).file, 'the-cw-us.png');
+  assert.equal(matchLogo('CW', lookup).file, 'the-cw-us.png', 'the short name is an alias for the long one');
+  assert.equal(matchLogo('Nat Geo', lookup).file, 'national-geographic-us.png');
+  assert.equal(matchLogo('National Geographic', lookup).file, 'national-geographic-us.png');
+  assert.equal(matchLogo('A&E', lookup).file, 'a-and-e-us.png');
+  assert.equal(matchLogo('Disney+', lookup).file, 'disney-plus-us.png');
+  assert.equal(matchLogo('City TV', lookup).file, 'city-tv-ca.png');
+  assert.equal(matchLogo('Citytv', lookup).file, 'city-tv-ca.png');
+  assert.equal(matchLogo('Netflix', lookup), null);
+  // A horizontal variant is a different key, never the canonical file.
+  assert.equal(matchLogo('ABC News', lookup).file, 'abc-news-us.png');
+});
+
+test('a base in two countries is skipped unless the name says which one', () => {
+  const both = buildLookup({ 'united-states': ['cbc-us.png'], canada: ['cbc-ca.png'] });
+  assert.equal(matchLogo('Foo', buildLookup({ 'united-states': ['foo-us.png'], canada: ['foo-ca.png'] })), null);
+  assert.equal(matchLogo('CBC', both).file, 'cbc-ca.png');
+  assert.equal(matchLogo('CBC', buildLookup({ 'united-states': ['cbc-us.png'] })).file, 'cbc-us.png');
+});
+
+test('only the owner’s own library channels are eligible', () => {
+  const db = fixture();
+  const rows = eligibleChannels(db);
+  assert.deepEqual(rows.map((c) => c.id), [1, 2, 3, 4, 9]);
+  assert.deepEqual(rows.map((c) => c.name), ['ABC', 'Netflix', 'BBC One', 'Disney+', 'Herringbone']);
+  assert.equal(rows.some((c) => c.id === 10), false, 'a roster brand keeps its own art');
+});
+
+test('a run downloads the matches, keeps an existing logo and skips optional channels', async (t) => {
+  const cacheFile = tempCache(t);
+  const db = fixture();
+  const { fn, calls } = fetcher();
+  const written = new Set();
+  const { dl, saved } = makeDownloader({ cacheFile, written, fetch: fn, hasLogo: (id) => id === 4 || written.has(id) });
+  assert.equal(dl.status(db).candidates, 4, 'Disney+ already has a logo');
+  const started = dl.start(db);
+  assert.deepEqual({ started: started.started, total: started.total }, { started: true, total: 4 });
+  await dl.whenIdle();
+  const s = dl.status(db);
+  assert.equal(s.phase, 'done');
+  assert.equal(s.added, 2);
+  assert.equal(s.unmatched, 2);
+  assert.equal(s.failed, 0);
+  assert.equal(s.done, 4);
+  assert.deepEqual(saved.map((x) => x.id).sort(), [1, 3]);
+  assert.equal(saved[0].type, 'image/png');
+  assert.equal(calls.filter((u) => u.startsWith(GH)).length, 3);
+  assert.equal(calls.filter((u) => u.startsWith(RAW)).length, 2);
+  assert.equal(s.candidates, 2, 'Netflix and Herringbone are still missing');
+  assert.ok(fs.existsSync(cacheFile), 'the index is cached for the next run');
+});
+
+test('one failed download does not stop the others', async (t) => {
+  const cacheFile = tempCache(t);
+  const { fn } = fetcher({ failOne: 'bbc-one-uk.png' });
+  const { dl, saved } = makeDownloader({ cacheFile, fetch: fn, hasLogo: (id) => id === 4 });
+  dl.start(fixture());
+  await dl.whenIdle();
+  const s = dl.status();
+  assert.equal(s.phase, 'done');
+  assert.equal(s.added, 1);
+  assert.equal(s.failed, 1);
+  assert.equal(s.unmatched, 2);
+  assert.deepEqual(saved.map((x) => x.id), [1]);
+});
+
+test('no cache and no network is an error the UI can show', async (t) => {
+  const cacheFile = tempCache(t);
+  const { fn } = fetcher({ indexError: 'offline' });
+  const { dl } = makeDownloader({ cacheFile, fetch: fn, hasLogo: () => false });
+  dl.start(fixture());
+  await dl.whenIdle();
+  const s = dl.status();
+  assert.equal(s.phase, 'error');
+  assert.match(s.error, /could not reach tv-logos/);
+  assert.equal(s.added, 0);
+});
+
+test('a stale cache is still usable when GitHub is unreachable', async (t) => {
+  const cacheFile = tempCache(t);
+  writeIndex(cacheFile, LISTING, FIXED - 8 * 24 * 60 * 60 * 1000);
+  const { fn } = fetcher({ indexError: 'offline' });
+  const { dl, saved } = makeDownloader({ cacheFile, fetch: fn, hasLogo: (id) => id === 4 });
+  dl.start(fixture());
+  await dl.whenIdle();
+  assert.equal(dl.status().phase, 'done');
+  assert.equal(saved.length, 2);
+});
+
+test('a fresh cache means no listing request at all', async (t) => {
+  const cacheFile = tempCache(t);
+  writeIndex(cacheFile, LISTING, FIXED);
+  const { fn, calls } = fetcher({ indexError: 'must not be called' });
+  const { dl } = makeDownloader({ cacheFile, fetch: fn, hasLogo: (id) => id === 4 });
+  dl.start(fixture());
+  await dl.whenIdle();
+  assert.equal(dl.status().phase, 'done');
+  assert.equal(calls.filter((u) => u.startsWith(GH)).length, 0);
+});
+
+test('cancel stops a job in flight and reports it as cancelled', async (t) => {
+  const cacheFile = tempCache(t);
+  const slow = async (url, init = {}) => {
+    if (url.startsWith(GH)) {
+      const slug = url.match(/\/countries\/([^?]+)/)[1];
+      return { ok: true, status: 200, json: async () => LISTING[slug].map((name) => ({ name, type: 'file' })) };
+    }
+    return new Promise((resolve, reject) => {
+      const abort = () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+      if (init.signal?.aborted) abort();
+      else init.signal?.addEventListener('abort', abort, { once: true });
+    });
+  };
+  const { dl } = makeDownloader({ cacheFile, fetch: slow, hasLogo: () => false });
+  dl.start(fixture());
+  for (let i = 0; i < 40 && dl.status().phase !== 'download'; i++) await new Promise((r) => setTimeout(r, 5));
+  assert.equal(dl.status().phase, 'download');
+  assert.equal(dl.cancel().cancelled, true);
+  await dl.whenIdle();
+  assert.equal(dl.status().phase, 'cancelled');
+  assert.equal(dl.cancel().cancelled, false);
+});
+
+test('the three routes start, report and cancel the same job', async (t) => {
+  const cacheFile = tempCache(t);
+  const { fn } = fetcher();
+  const written = new Set();
+  const { dl } = makeDownloader({ cacheFile, written, fetch: fn, hasLogo: (id) => id === 4 || written.has(id) });
+  const app = Fastify();
+  registerLogodl(app, fixture(), { downloader: dl });
+  t.after(() => app.close());
+  const idle = await app.inject({ method: 'GET', url: '/api/channels/logos' });
+  assert.equal(idle.statusCode, 200);
+  assert.equal(idle.json().phase, 'idle');
+  assert.equal(idle.json().candidates, 4);
+  const started = await app.inject({ method: 'POST', url: '/api/channels/logos' });
+  assert.deepEqual(started.json(), { started: true, total: 4 });
+  await dl.whenIdle();
+  const done = await app.inject({ method: 'GET', url: '/api/channels/logos' });
+  assert.equal(done.json().phase, 'done');
+  assert.equal(done.json().added, 2);
+  assert.equal(done.json().candidates, 2);
+  const cancel = await app.inject({ method: 'POST', url: '/api/channels/logos/cancel' });
+  assert.deepEqual(cancel.json(), { cancelled: false });
+});
+
+
