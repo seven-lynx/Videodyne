@@ -4,6 +4,7 @@
 //
 //   node tools/starter.mjs                      validate every pack against the archive
 //   node tools/starter.mjs --pack dragnet       validate one pack
+//   node tools/starter.mjs --where "<title>"    ask the catalog whether that work is already a channel
 //   node tools/starter.mjs --discover "<query>" [--limit 12] [--audio] [--pd-mark]
 //                                               resolve archive.org search hits into rows
 //   node tools/starter.mjs --live [--pack nasa] ask each live pack's feed whether it is airing (yt-dlp)
@@ -68,6 +69,26 @@ async function discover(query, limit, audio = false, pdMark = false) {
   });
   for (const [ia, res] of out) console.log(emit(ia, res));
   console.log(`// ${out.length} of ${docs.length} hits are ${pdMark ? 'playable and public-domain marked' : 'playable'}`);
+}
+
+/**
+ * Whether the catalog already airs a work, read from the packs and not from the network - so it answers
+ * on a pack that is half written. A pack asks this first: the same film reaches the archive more than
+ * once, and an institution like the Library of Congress serves its own copy, so a second row would put
+ * one programme on two channels. Matches part of a title or an exact archive.org identifier, and always
+ * reads every pack: `--pack` would hide the very duplicate being looked for.
+ */
+function where(term) {
+  const key = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '');
+  const want = key(term);
+  if (!want) { console.log(`--where needs letters or digits, and "${term}" has none`); return; }
+  const hits = [];
+  for (const p of PACKS) {
+    if (p.type === 'live') continue;
+    for (const it of p.items) if (key(it.title).includes(want) || key(it.ia) === want) hits.push(`${p.id}: ${it.title}`);
+  }
+  for (const h of hits) console.log(h);
+  console.log(hits.length ? `${hits.length} row(s) of ${term} already air` : `not in the catalog: ${term}`);
 }
 
 async function validate(packs) {
@@ -136,7 +157,14 @@ async function checkLive(packs) {
 }
 
 const query = opt('--discover');
-if (query) {
+// Presence of the flag, not its value: `--where ""` must answer locally too, rather than falling through
+// to the validator and asking archive.org about 252 rows because a shell dropped an argument.
+const ask = args.includes('--where') ? (opt('--where') ?? '') : null;
+if (ask !== null) {
+  // No network and no validation: this reads the packs themselves, so it answers while a pack is
+  // half written - which is when the duplicate would otherwise be introduced.
+  where(ask);
+} else if (query) {
   // `process.exitCode`, never `process.exit()`: the fetch sockets are still closing, and exiting
   // underneath them trips a libuv assertion on Windows.
   await discover(query, Number(opt('--limit')) || 12, args.includes('--audio'), args.includes('--pd-mark')).catch((e) => { console.error(e.message); process.exitCode = 1; });

@@ -55,6 +55,21 @@ test('a pack id and an archive.org identifier are both unique', () => {
   }
 });
 
+// An identifier is one way to address a work, not the work itself. The archive holds the same film more
+// than once, and a Library of Congress row would carry no archive.org identifier at all - so a pack could
+// pin `Duck and Cover` a second time from the Library's own copy and the guard above would see nothing.
+// The title is what a viewer reads off the guide, so the title is the key: one work, one channel.
+test('no work airs on two channels, however it is addressed', () => {
+  const key = (s) => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '');
+  const seen = new Map();
+  for (const { pack, it } of all) {
+    const k = key(it.title);
+    assert.ok(k, `${pack.id}: "${it.title}" has nothing to compare, so a duplicate could not be seen`);
+    if (seen.has(k)) assert.fail(`"${it.title}" is in both ${seen.get(k)} and ${pack.id}`);
+    seen.set(k, pack.id);
+  }
+});
+
 test('a row can air: a real identifier, a pinned file, and a runtime the scheduler can place', () => {
   for (const { pack, it } of all) {
     assert.match(it.ia, /^[A-Za-z0-9._-]+$/, `${pack.id}: "${it.ia}" is not an archive.org identifier`);

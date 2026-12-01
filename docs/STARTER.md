@@ -101,8 +101,9 @@ collection" is not evidence. The three gated packs (`one-step-beyond`, `flash-go
 `commercial-break`) are held that way.
 
 The claim is per row, and `test/starter.test.js` refuses a row with no basis, a public-domain row
-whose name or file looks like a restoration, and any pack under three quarters of an hour of
-material. A `live` pack has no rows to add up, so that last rule has nothing to say about it - what
+whose name or file looks like a restoration, any pack under three quarters of an hour of material,
+and a second row for a work another pack already airs - whichever address that row came from. A
+`live` pack has no rows to add up, so that last rule has nothing to say about it - what
 it has instead is a URL that must be one, an `optIn` mark that keeps it off a first boot, and
 `node tools/starter.mjs --live` to ask whether the feed is airing right now.
 
@@ -156,6 +157,7 @@ adds one - that is the whole of the opt-in.
 ```powershell
 node tools/starter.mjs                      # every row, against archive.org
 node tools/starter.mjs --pack dragnet       # one pack
+node tools/starter.mjs --where "duck and cover"   # is that work already a channel?
 node tools/starter.mjs --discover "title:(the big combo) AND mediatype:movies" --limit 10
 node tools/starter.mjs --discover "collection:oldtimeradio AND mediatype:audio" --audio --limit 20
 node tools/starter.mjs --discover "collection:classic_tv_commercials AND licenseurl:*publicdomain* AND year:[1950 TO 1963]" --pd-mark --limit 30
@@ -175,6 +177,14 @@ maintainer rather than by a viewer. It needs `yt-dlp` and a network and is not p
 paste, then run the validator. It fails on an item that has gone dark, a file that moved, or a
 duration that drifted by more than 45 seconds - the three ways a channel would otherwise start
 showing the test card for a reason nobody can see.
+
+`--where` is the question a new pack asks first, and it reads the catalog rather than the archive, so it
+answers while the pack is still half written. It matches part of a title or an exact identifier, and it
+always reads every pack. That matters because an identifier is one address for a work, not the work:
+**Duck and Cover** sits on the archive more than once and the Library of Congress serves its own copy of
+it, so a pack written from the second address would put one film on two channels whose names a viewer has
+to tell apart. The suite holds the same line, refusing two rows with one title for the same reason it
+refuses two rows with one identifier.
 
 Every row pins the exact file inside its item, so a first boot seeds the catalog without a network call
 (playing a row does reach the archive), and a pack cannot silently start airing a different cut.
