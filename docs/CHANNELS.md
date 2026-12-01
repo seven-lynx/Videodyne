@@ -154,14 +154,20 @@ music videos and radio (`docs/SETTINGS.md`).
 
 The archive.org starters (`docs/STARTER.md`) are `libraries` rows of type `starter` whose path is
 `starter://<id>`, each carrying its own name as `channel_group` with `group_mode='single'`
-(`src/starter.js`). That pair is the whole mechanism: `src/channels.js:364-366` gives the pack one
+(`src/starter.js`). That pair is the whole mechanism: `src/channels.js:367-369` gives the pack one
 channel named after it and keeps it out of the genre, studio and decade channels - the same rule a
-hand-made "one channel" library gets. So a pack is curated the way a group channel is, and nothing in
-`src/channels.js` knows what a starter is.
+hand-made "one channel" library gets. So a pack is curated the way a group channel is.
+
+What that group does not do is add a chip. One chip per group would give every pack a tab holding the
+single channel the TV, Movies or Radio chip already lists, so the planner never puts a `starter`
+library's group on `channels.grp` (`src/channels.js:331-334`) - the one thing `src/channels.js` knows
+about a starter. A group the owner sets on a library of their own is a chip as before, and
+`clearPackChips` (`src/channels.js:470-488`) takes back a pack chip on boot, for a guide that was
+planned before the rule.
 
 One pack has no catalogue to fold: a `live` pack (`nasa`, then the thirteen channels that follow it) has
 its sync write a single `live_streams` row - the row a pasted YouTube link writes - and `syncLiveChannels`
-(`src/channels.js:471-510`) makes its channel the way it makes any other live one. That is why the guide
+(`src/channels.js:494-533`) makes its channel the way it makes any other live one. That is why the guide
 gives it a rolling entry instead of a schedule, and why it needs `yt-dlp` to play. They are all `optIn`,
 so a first boot offers them and does not add them.
 
@@ -222,13 +228,13 @@ the next free slot in its own band instead of renumbering every channel below it
 | `600-699` | live channels, one per stream |
 | `800-899` | the radio stations (`Cadence 103.2`) |
 
-`number` is assigned when the channel is created (`src/channels.js:147-164`, used at `:451`), and a
+`number` is assigned when the channel is created (`src/channels.js:147-164`, used at `:454`), and a
 channel that exists keeps the number it has. `PUT /api/channels/:id` (`src/server.js:330-349`) lets the
 owner pin one by hand, and that number is **locked** (`channels.number_locked`): the pass below moves
 every other channel and never that one.
 
 An install that predates the bands is laid out once, at boot and before the port opens (`renumberBands`,
-`src/channels.js:555-574`): every unlocked channel moves to the number the roster reserves for it or to
+`src/channels.js:578-597`): every unlocked channel moves to the number the roster reserves for it or to
 the first free slot in its band, each move is logged as `[numbers] <name>: <old> -> <new>`, and
 `settings.numbers = 'bands2'` keeps it to one run. A guide that reorders is something the owner can read
 in the log rather than discover.
@@ -245,11 +251,11 @@ hundreds of live streams fill `600-799` and then `900` and up, never a number a 
 |---|---|
 | the roster, and which genre reaches which channel | `src/channels.js:15-127` |
 | the bands, and the number a network reserves | `src/channels.js:129-164` |
-| the one-time pass that lays an existing guide out | `src/channels.js:555-574` |
+| the one-time pass that lays an existing guide out | `src/channels.js:578-597` |
 | the music families and the station dial positions | `src/channels.js:183-208` |
 | the era table | `src/channels.js:210-229` |
 | the catch-alls | `src/channels.js:233-238` |
-| a starter pack's one channel | `channel_group` + `group_mode='single'` on its `libraries` row (`src/starter.js`) |
+| a starter pack's one channel, and the chip it is not | `channel_group` + `group_mode='single'` on its `libraries` row (`src/starter.js`); `src/channels.js:331-334`, `clearPackChips` (`:470-488`) |
 | the `network` and `number_locked` columns | `src/db.js:46-50` (fresh), `src/db.js:153-158` (upgrade) |
 | the row the API sends, `network` included | `CHANNEL_COLUMNS` (`src/channels.js:166-170`) |
 | the guide's Networks and Genres chips, which filter that field for video | `FILTERS` (`public/app.js:43-56`) |
