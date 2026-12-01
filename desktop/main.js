@@ -3,11 +3,14 @@
 const { app, BrowserWindow, Menu, Tray, dialog, ipcMain, shell, session, nativeImage } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
+const { spawn } = require('node:child_process');
 const { createEmbedded, resolveRuntime, serverEnv, DEFAULT_PORT } = require('./embedded');
 const { killTree, createLog } = require('./supervisor');
 const { LEAVE_CHANNEL, closeAction, escapeAction } = require('./session');
 const { needsWizard, applyAnswers, wizardEnv, firewallNote } = require('./wizard/rules');
 const { plan: planEncoders, ensure: ensureEncoders } = require('./ffmpeg');
+const { ability, feed, manualUrl, versionNote, SELF, MANUAL, OFF } = require('./update');
+const { checkBuild, installPlan } = require('./localbuild');
 
 
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
@@ -42,6 +45,11 @@ let server = null; // the embedded server, when this window carries one instead 
 let tray = null;
 let log = null;
 let quitting = false;
+// updates: what this copy can do with a newer release (desktop/update.js), what the last check found,
+// and what is waiting for a restart
+let updater = null;
+let updateState = { mode: OFF, why: '' };
+const pending = { available: null, downloaded: null };
 const showConnect = () => { if (win && !win.isDestroyed()) win.loadFile(path.join(__dirname, 'connect.html')); };
 
 async function go(s) {
@@ -218,6 +226,9 @@ function updateTray() {
     { label: 'Open in browser', click: () => shell.openExternal(`http://127.0.0.1:${st.port}/`) },
     { label: 'Server status…', click: showStatus },
     { label: 'Restart server…', click: restartServer },
+    // the same two things the menu offers, where a tray-only user will look for them
+    { label: pending.downloaded ? `Restart to update to ${pending.downloaded.version}` : 'Check for updates…',
+      click: () => (pending.downloaded ? installUpdate() : checkForUpdates({ quiet: false })) },
     { type: 'separator' },
     { label: 'Quit', click: () => app.quit() },
   ]));
@@ -286,8 +297,9 @@ async function startEmbedded() {
   // nothing watching it: server.log, 2026-11-29, has two [starting] lines 3.6s apart and no [stopped].
   if (server) { const old = server; server = null; await old.stop(); }
   const userData = app.getPath('userData');
-  log = createLog(path.join(userData, 'server.log'));
-  log.trim();
+  // whenReady opens it first, so an update that failed before the server started is already in the
+  // same file; a second supervisor start reuses the handle rather than opening a second one to it
+  if (!log) { log = createLog(path.join(userData, 'server.log')); log.trim(); }
   const runtime = resolveRuntime({ packaged: app.isPackaged, resourcesPath: process.resourcesPath, env: process.env });
   const st = load();
   // the wizard writes browseRoots; Videos is the fallback for a profile that predates it
@@ -317,19 +329,156 @@ async function startEmbedded() {
   await server.start();
 }
 
+// ---- updates ---------------------------------------------------------------------------------
+// An installed copy gets new code from the `desktop-v*` releases. desktop/update.js decides what this
+// particular artefact may do with one - an installer and an AppImage replace themselves, a portable exe
+// and a .deb cannot - and electron-updater does the work. Nothing here runs in a checkout: `ability`
+// answers `off` before electron-updater is even loaded.
+function setupUpdater() {
+  updateState = ability({ packaged: app.isPackaged, platform: process.platform, env: process.env });
+  if (updateState.mode === OFF) return;
+  const { autoUpdater } = require('electron-updater');
+  updater = autoUpdater;
+  // the updater's own lines land in the log Server status… already tails, so a failed check is a
+  // sentence in a file rather than a mystery
+  const say = (m) => log.write(`[update] ${m}`);
+  autoUpdater.logger = { info: say, warn: say, error: say, debug: () => { /* tracing nothing here reads */ } };
+  // a .deb has nothing to download into, and no installer may run while the server holds its files
+  autoUpdater.autoDownload = updateState.mode === SELF;
+  autoUpdater.autoInstallOnAppQuit = false;
+  autoUpdater.disableWebInstaller = true; // the release carries the full installer, never a web one
+  Object.assign(autoUpdater, feed());
+  autoUpdater.on('update-available', (info) => {
+    pending.available = info;
+    say(versionNote(app.getVersion(), info.version));
+  });
+  autoUpdater.on('update-not-available', () => { pending.available = null; });
+  autoUpdater.on('update-downloaded', (info) => { pending.downloaded = info; updateTray(); promptRestart(info); });
+  autoUpdater.on('error', (e) => say((e && e.message) || e));
+  if (process.env.VIDEODYNE_NO_UPDATE_CHECK === '1') {
+    say('no check on start (VIDEODYNE_NO_UPDATE_CHECK=1)');
+    return;
+  }
+  // after the guide has had a chance to answer, never in front of the first viewer
+  setTimeout(() => checkForUpdates({ quiet: true }), 15000);
+}
+
+async function checkForUpdates({ quiet = false } = {}) {
+  if (!updater) { if (!quiet) notUpdatable(); return; }
+  try {
+    await updater.checkForUpdates();
+  } catch (e) {
+    log.write(`[update] ${(e && e.message) || e}`);
+    if (!quiet) dialog.showErrorBox('Could not check for updates', `${(e && e.message) || e}\n\nLog: ${log.file}`);
+    return;
+  }
+  if (quiet || pending.downloaded) return; // a download announces itself when it lands
+  if (!pending.available) {
+    dialog.showMessageBox({
+      type: 'info', title: 'Updates', message: 'You have the newest release', detail: `Videodyne ${app.getVersion()}.`,
+    });
+    return;
+  }
+  // `self`: autoDownload is already fetching it and `update-downloaded` asks for the restart. Anything
+  // else has no copy to replace, so the answer is the page the build came from.
+  if (updateState.mode === MANUAL) {
+    const { response } = await dialog.showMessageBox({
+      type: 'info', title: 'Update available', message: versionNote(app.getVersion(), pending.available.version),
+      detail: `${updateState.why}.`,
+      buttons: ['Open the download page', 'Later'], defaultId: 0, cancelId: 1,
+    });
+    if (response === 0) shell.openExternal(manualUrl());
+  }
+}
+
+function notUpdatable() {
+  dialog.showMessageBox({
+    type: 'info', title: 'Updates', message: `This copy does not update itself (${app.getVersion()})`,
+    detail: `${updateState.why}. The newest build is on the release page.`,
+    buttons: ['Open the release page', 'Close'], defaultId: 1, cancelId: 1,
+  }).then(({ response }) => { if (response === 0) shell.openExternal(manualUrl()); });
+}
+
+async function promptRestart(info) {
+  const { response } = await dialog.showMessageBox({
+    type: 'info', title: 'Update ready', message: `Videodyne ${info.version} is ready to install`,
+    detail: 'Every channel stops for about ten seconds while the new version installs, then it opens again.',
+    buttons: ['Restart and update', 'Later'], defaultId: 0, cancelId: 1,
+  });
+  if (response === 0) await installUpdate();
+}
+
+// The installer replaces resources/payload, so the child must be gone first: a running node.exe and the
+// ffmpeg processes it started hold files Windows will not replace. `quitting` is what stops the
+// before-quit handler below from fighting this quit.
+async function installUpdate() {
+  if (!updater || !pending.downloaded) return;
+  quitting = true;
+  if (server) await server.stop();
+  log.write(`[update] installing ${pending.downloaded.version}`);
+  updater.quitAndInstall(false, true);
+}
+
+// A build made a minute ago, from this copy. An update only ever moves forward to a published version,
+// so this is the one path that shows an untagged change in the installed app - and the reason
+// `npm run dist:win` is worth its two minutes while working on one.
+async function installLocalBuild() {
+  const opts = {
+    title: 'Install a build', properties: ['openFile'],
+    filters: [{ name: 'Videodyne build', extensions: ['exe', 'AppImage', 'deb'] }],
+  };
+  const r = win && !win.isDestroyed() ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
+  if (r.canceled || !r.filePaths.length) return;
+  const checked = checkBuild(r.filePaths[0]);
+  if (checked.error) { dialog.showErrorBox('Cannot install that build', checked.error); return; }
+  const plan = installPlan({ file: checked.file, platform: process.platform, execPath: process.execPath });
+  const { response } = await dialog.showMessageBox({
+    type: 'warning', title: 'Install a build', message: `Install ${path.basename(checked.file)}?`,
+    detail: 'Every channel stops while it replaces this copy, then the window closes.',
+    buttons: ['Install', 'Cancel'], defaultId: 1, cancelId: 1,
+  });
+  if (response !== 0) return;
+  log.write(`[build] installing ${checked.file}`);
+  quitting = true;
+  if (server) await server.stop();
+  if (plan.action === 'open') {
+    // a .deb belongs to the package manager and an AppImage is just run: the desktop finishes it
+    const failed = await shell.openPath(checked.file);
+    if (failed) log.write(`[build] ${failed}`);
+  } else {
+    try {
+      // detached, so the installer outlives this process and replaces a folder nothing here holds open
+      spawn(plan.command, plan.args, { detached: true, stdio: 'ignore' }).unref();
+    } catch (e) {
+      quitting = false;
+      dialog.showErrorBox('Could not start the installer', String((e && e.message) || e));
+      return;
+    }
+  }
+  app.quit();
+}
 app.on('second-instance', () => {
   if (win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
 });
 app.whenReady().then(async () => {
   carryOver();
+  // opened here rather than in startEmbedded, so an update that fails before the server has ever
+  // started still has somewhere to say so (Server status… tails this file)
+  log = createLog(path.join(app.getPath('userData'), 'server.log'));
+  log.trim();
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: 'Videodyne', submenu: [
       { label: 'Change server…', accelerator: 'CmdOrCtrl+Shift+S', click: showConnect },
       { label: 'Reload', accelerator: 'CmdOrCtrl+R', click: () => win && !win.isDestroyed() && win.webContents.reload() },
       { label: 'Fullscreen', accelerator: 'F11', click: () => win && !win.isDestroyed() && win.setFullScreen(!win.isFullScreen()) },
+      { type: 'separator' },
+      { label: 'Check for updates…', click: () => checkForUpdates({ quiet: false }) },
+      // only an installed copy has a copy to replace: a checkout *is* the code being edited
+      ...(app.isPackaged ? [{ label: 'Install a local build…', click: installLocalBuild }] : []),
       { type: 'separator' }, { role: 'quit' },
     ] },
   ]));
+  setupUpdater();
   // a first run asks what to start before it starts anything: no tray, no child, no address yet (D3)
   if (needsWizard(load())) { create(); return; }
   if (!embeddedWanted()) { create(); return; }

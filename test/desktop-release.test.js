@@ -41,13 +41,16 @@ test('the release is created on a tag, by a job allowed to write it', () => {
   const wf = read('.github/workflows/desktop.yml');
   assert.match(wf, /permissions:\n\s+contents: write/, 'attaching assets needs a writable token');
   assert.match(wf, /startsWith\(github\.ref, 'refs\/tags\/'\)/, 'the release step is skipped on a manual run');
-  assert.match(wf, /files: desktop\/dist\/Videodyne-Desktop-\*/, 'and it takes the built artefacts');
+  // the update metadata rides beside the artefacts: an installed copy reads latest.yml to find them, so a
+  // release without it is a release the app cannot see
+  assert.match(wf, /files: \|\n\s+desktop\/dist\/Videodyne-Desktop-\*\n\s+desktop\/dist\/latest\*\.yml/,
+    'and it takes the built artefacts plus the metadata that points at them');
 });
 
 test('a tag attaches five names: the portable exe, the installer, the AppImage, the deb and the rpm', () => {
   const wf = read('.github/workflows/desktop.yml');
   const yml = read('packaging/electron-builder.yml');
-  const glob = /files: desktop\/dist\/(Videodyne-Desktop-\*)/.exec(wf);
+  const glob = /files: \|\n\s+desktop\/dist\/(Videodyne-Desktop-\*)/.exec(wf);
   assert.ok(glob, 'the release glob is where the names come from');
   // One artifactName per target group (#53 gave the two Windows targets one each), and the two legs upload
   // into one release: two Windows names plus three Linux ones is the "five artifacts" DESK/H1 asks for. The
@@ -73,9 +76,10 @@ test('a tag also publishes SHA-256 sums, computed from the released bytes after 
   // release before anything is hashed.
   assert.match(job, /needs: build/, 'it runs after every matrix leg, not before');
   assert.match(job, /startsWith\(github\.ref, 'refs\/tags\/'\)/, 'a manual run attaches no sums either');
-  assert.match(job, /gh release download "\$GITHUB_REF_NAME" --pattern 'Videodyne-Desktop-\*'/,
-    'the hashes cover the uploaded artefacts, not whatever is left in desktop/dist');
-  assert.match(job, /sha256sum Videodyne-Desktop-\* > SHA256SUMS\.txt/, 'one line per artefact');
+  assert.match(job, /gh release download "\$GITHUB_REF_NAME" --pattern 'Videodyne-Desktop-\*' --pattern 'latest\*\.yml'/,
+    'the hashes cover the uploaded artefacts and the metadata an installed copy reads, not whatever is left in desktop/dist');
+  assert.match(job, /sha256sum Videodyne-Desktop-\* latest\*\.yml > SHA256SUMS\.txt/,
+    'one line per artefact, and one for latest.yml / latest-linux.yml');
   assert.match(job, /gh release upload "\$GITHUB_REF_NAME" out\/SHA256SUMS\.txt --clobber/,
     'a re-run replaces the sums instead of dying on a file that is already there');
 });
