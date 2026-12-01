@@ -49,14 +49,11 @@ export { row };
  */
 export const PACKS = [
   dragnet, hillbillies, ozzie, bMovieBunker, nightCustomers, prelingerReel, openMovies, oldTimeRadio,
-export const PACKS = [
-  dragnet, hillbillies, ozzie, bMovieBunker, nightCustomers, prelingerReel, openMovies, oldTimeRadio,
   loneRanger, annieOakley, ciscoKid, silentEra, loneStarWesterns, supermanCartoons, radioComedy,
   oneStepBeyond, flashGordon, commercialBreak,
   // `nasa` heads the live packs: it is the one the live-pack invariants read (`test/starter.test.js`).
   nasa, filmRise, theBill,
   nuclearBlast, spinninRecords, hospitalRecords, fixt, ninjaTune, stateOfTrance, anjunadeep,
   corgiRecords, nightrideFm, lofiGirl, bootlegBoy,
-];
 ];
 
