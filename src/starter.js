@@ -206,10 +206,10 @@ export function starterCatalog(db, catalog = PACKS) {
  * First boot: a config dir with no library and no marker gets every pack it may seed, synced, so the
  * guide has something to air before anything is added. A pack that needs the network to air says
  * `optIn` and is offered in the catalog instead of seeded - a first boot must not depend on a request
- * that can be refused, and the eight archive.org packs are offline from their manifests alone.
+ * that can be refused, and the archive.org packs are offline from their manifests alone.
  *
- * The marker is written on **both** paths - an install that already has a library must not gain eight
- * starter channels on its next boot, and a pack the owner deletes must stay deleted. Deciding what a
+ * The marker is written on **both** paths - an install that already has a library must not gain a
+ * shelf of starter channels on its next boot, and a pack the owner deletes must stay deleted. Deciding what a
  * channel is stays with the caller: this module never plans channels, so the seed is one
  * `inferChannels` away and nothing here knows what a guide is.
  */

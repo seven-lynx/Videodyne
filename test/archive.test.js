@@ -96,6 +96,14 @@ test('an item resolves to a direct URL, its duration and a year the scheduler ca
   assert.equal(downloadUrl('a b', 'c d/e f.mp4'), 'https://archive.org/download/a%20b/c%20d/e%20f.mp4');
 });
 
+test('an item reports the licence its uploader set, so a pack can require one', async () => {
+  const marked = fake({ metadata: { ...META.metadata, licenseurl: 'http://creativecommons.org/publicdomain/mark/1.0/' }, files: FILES });
+  const r = await resolveItem('x', { doFetch: marked });
+  assert.equal(r.license, 'http://creativecommons.org/publicdomain/mark/1.0/');
+  const plain = await resolveItem('x', { doFetch: fake(META) });
+  assert.equal(plain.license, '', 'an item with no licence says so rather than inventing one');
+});
+
 test('a named file in the URL wins, and a broken item says why', async () => {
   const r = await resolveItem('x', { prefer: 'x_512kb.mp4', doFetch: fake(META) });
   assert.equal(r.url, 'https://archive.org/download/x/x_512kb.mp4');

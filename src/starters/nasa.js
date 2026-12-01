@@ -10,7 +10,7 @@
 //
 // `yt-dlp` is what turns the URL into something ffmpeg can open, so on a host without it the pack is
 // listed and answers nothing - the same degradation a YouTube live link pasted into Setup has. That,
-// and the network call it needs, is why it is `optIn`: the eight archive.org packs air offline from a
+// and the network call it needs, is why it is `optIn`: the archive.org packs air offline from a
 // manifest, and a first boot must not depend on a request that can be refused.
 export default {
   id: 'nasa',

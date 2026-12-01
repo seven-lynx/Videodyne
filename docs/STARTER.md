@@ -15,14 +15,24 @@ the only version of this that can be defended.
 
 | Pack | Channel | Type | Rows | Basis | Source |
 |---|---|---|---|---|---|
-| `dragnet` | Dragnet | tv | 11 | `pd-us` | `classic_tv` |
-| `hillbillies` | The Beverly Hillbillies | tv | 12 | `pd-us` | `classic_tv` |
-| `ozzie` | Ozzie and Harriet | tv | 14 | `pd-us` | `classic_tv` |
-| `b-movie-bunker` | B-Movie Bunker | movies | 7 | `pd-us` | `feature_films` |
-| `night-customers` | Night Customers | movies | 9 | `pd-us` | `feature_films` |
-| `prelinger-reel` | Prelinger Reel | clips | 16 | `pd-us` | `prelinger` |
-| `open-movies` | Open Movies | clips | 8 | `cc-by` | `studio.blender.org` |
-| `old-time-radio` | Old-Time Radio | talk_interviews | 11 | `pd-us` | `oldtimeradio` |
+| `dragnet` | Dragnet | tv | 20 | `pd-us` | `classic_tv` |
+| `hillbillies` | The Beverly Hillbillies | tv | 19 | `pd-us` | `classic_tv` |
+| `ozzie` | Ozzie and Harriet | tv | 23 | `pd-us` | `classic_tv` |
+| `b-movie-bunker` | B-Movie Bunker | movies | 16 | `pd-us` | `feature_films` |
+| `night-customers` | Night Customers | movies | 15 | `pd-us` | `feature_films` |
+| `prelinger-reel` | Prelinger Reel | clips | 25 | `pd-us` | `prelinger` |
+| `open-movies` | Open Movies | clips | 11 | `cc-by` | `studio.blender.org` |
+| `old-time-radio` | Old-Time Radio | talk_interviews | 22 | `pd-us` | `oldtimeradio` |
+| `lone-ranger` | The Lone Ranger | tv | 9 | `pd-us` | `classic_tv` |
+| `annie-oakley` | Annie Oakley | tv | 5 | `pd-us` | `classic_tv` |
+| `cisco-kid` | The Cisco Kid | tv | 3 | `pd-us` | `classic_tv` |
+| `silent-era` | Silent Era | movies | 8 | `pd-us` | `silent_films` |
+| `lone-star-westerns` | Lone Star Westerns | movies | 7 | `pd-us` | `feature_films` |
+| `superman-cartoons` | Superman Cartoons | clips | 12 | `pd-us` | `animationandcartoons` |
+| `radio-comedy` | Radio Comedy | talk_interviews | 12 | `pd-us` | `oldtimeradio` |
+| `one-step-beyond` | One Step Beyond | tv | 4 | `pd-us` + `pdMark` | `classic_tv` |
+| `flash-gordon` | Flash Gordon | tv | 8 | `pd-us` + `pdMark` | `classic_tv` |
+| `commercial-break` | Commercial Break | clips | 33 | `pd-us` + `pdMark` | `classic_tv_commercials` |
 | `nasa` | NASA TV | live | - | `us-gov` | `youtube.com/@NASA/live` |
 | `filmrise` | FilmRise Television | live | - | `official` | `youtube.com/@FilmRiseTelevision/live` |
 | `the-bill` | The Bill | live | - | `official` | `youtube.com/@TheBillOfficial/live` |
@@ -56,7 +66,7 @@ pinned. Its sync writes one `live_streams` row - the row a pasted YouTube link w
 `syncLiveChannels` makes the channel, `/api/epg` gives it a rolling two-hour entry, and the stream check
 marks it dead rather than airing a test card. `yt-dlp` is what turns the URL into something ffmpeg
 opens, so on a host without it the channel is listed and plays nothing. All fourteen are `optIn`: a
-first boot seeds the eight archive.org packs and only offers these, because nothing about a live feed can
+first boot seeds the archive.org packs and only offers these, because nothing about a live feed can
 be proved offline.
 
 `nasa` is the oldest of them and the reference for the rest: a relay of NASA's own channel, kept because
@@ -79,6 +89,12 @@ answered, not what it was airing.
 | `us-gov` | a work of the US federal government | nothing beyond keeping the source named |
 | `artist-permitted` | the performer or label permits the recording to be shared | the permission's terms, which the row's description states |
 | `official` | the pack relays a 24/7 live feed that the channel's own owner publishes - a studio, label, station, show or curator | that it is that owner's own stream: nothing is extracted, nothing is re-published, and the channel is answerable for the rights in what it airs |
+
+A pack whose rights rest on the item rather than on a series-wide claim sets `pdMark: true`. The
+validator then requires every row's item to carry a public-domain mark or CC0 in its own
+`licenseurl`, and a row without one fails instead of shipping - because "it is in a public-domain
+collection" is not evidence. The three gated packs (`one-step-beyond`, `flash-gordon` and
+`commercial-break`) are held that way.
 
 The claim is per row, and `test/starter.test.js` refuses a row with no basis, a public-domain row
 whose name or file looks like a restoration, and any pack under three quarters of an hour of
@@ -138,11 +154,13 @@ node tools/starter.mjs                      # every row, against archive.org
 node tools/starter.mjs --pack dragnet       # one pack
 node tools/starter.mjs --discover "title:(the big combo) AND mediatype:movies" --limit 10
 node tools/starter.mjs --discover "collection:oldtimeradio AND mediatype:audio" --audio --limit 20
+node tools/starter.mjs --discover "collection:classic_tv_commercials AND licenseurl:*publicdomain* AND year:[1950 TO 1963]" --pd-mark --limit 30
 node tools/starter.mjs --live               # every live feed, against the feed itself
 ```
 
 `--audio` reads the hits with the spoken-word resolver, so an MP3 item emits a row; without it a
-discover search only understands video.
+discover search only understands video. `--pd-mark` drops any hit whose item carries no public-domain
+mark or CC0, which is how a gated pack is generated.
 
 `--live` is the only check a live pack can have: it asks `yt-dlp` for the feed's `live_status` and
 prints `LIVE`, `WAIT` or `DEAD` per pack, so a channel that has gone dark or moved is caught by a

@@ -4,7 +4,7 @@
 //
 //   node tools/starter.mjs                      validate every pack against the archive
 //   node tools/starter.mjs --pack dragnet       validate one pack
-//   node tools/starter.mjs --discover "<query>" [--limit 12] [--audio]
+//   node tools/starter.mjs --discover "<query>" [--limit 12] [--audio] [--pd-mark]
 //                                               resolve archive.org search hits into rows
 //   node tools/starter.mjs --live [--pack nasa] ask each live pack's feed whether it is airing (yt-dlp)
 //
@@ -17,6 +17,8 @@ import { resolveAudioItem, resolveItem } from '../src/archive.js';
 import { PACKS } from '../src/starters/index.js';
 
 const TOLERANCE = 45; // seconds: a re-encode shifts `length` slightly, a wrong row shifts it a lot
+/** A public-domain mark or CC0, as an item's own `licenseurl` states it. */
+const PD_MARK = /creativecommons\.org\/(licenses\/publicdomain|publicdomain\/(mark|zero))/i;
 const SEARCH = 'https://archive.org/advancedsearch.php';
 const args = process.argv.slice(2);
 const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : null; };
@@ -47,7 +49,7 @@ async function mapLimit(list, n, fn) {
   }));
 }
 
-async function discover(query, limit, audio = false) {
+async function discover(query, limit, audio = false, pdMark = false) {
   const pick = audio ? resolveAudioItem : resolveItem;
   const url = `${SEARCH}?q=${encodeURIComponent(query)}&fl[]=identifier&fl[]=title&fl[]=year` +
     `&rows=${limit}&page=1&output=json&sort[]=downloads desc`;
@@ -57,10 +59,15 @@ async function discover(query, limit, audio = false) {
   if (!docs.length) throw new Error('that search found nothing');
   const out = [];
   await mapLimit(docs, 6, async (d) => {
-    try { out.push([d.identifier, await resolve(d.identifier, null, pick)]); } catch { /* nothing playable here: skip it */ }
+    try {
+      const res = await resolve(d.identifier, null, pick);
+      // A gated pack may only use an item whose own metadata carries the mark.
+      if (pdMark && !PD_MARK.test(res.license || '')) return;
+      out.push([d.identifier, res]);
+    } catch { /* nothing playable here: skip it */ }
   });
   for (const [ia, res] of out) console.log(emit(ia, res));
-  console.log(`// ${out.length} of ${docs.length} hits are playable`);
+  console.log(`// ${out.length} of ${docs.length} hits are ${pdMark ? 'playable and public-domain marked' : 'playable'}`);
 }
 
 async function validate(packs) {
@@ -88,7 +95,8 @@ async function validate(packs) {
       if (!it.basis && !p.basis) { console.log(`FAIL ${where}: no basis`); bad++; }
       try {
         const r = await resolve(it.ia, it.file || null, pick);
-        if (r.file !== it.file) { console.log(`FAIL ${where}: file is now ${quote(r.file)}, manifest pins ${quote(it.file)}`); bad++; }
+        if (p.pdMark && !PD_MARK.test(r.license || '')) { console.log(`FAIL ${where}: the pack requires a public-domain mark, the item carries ${r.license ? quote(r.license) : 'none'}`); bad++; }
+        else if (r.file !== it.file) { console.log(`FAIL ${where}: file is now ${quote(r.file)}, manifest pins ${quote(it.file)}`); bad++; }
         else if (Math.abs(r.seconds - it.runtime) > TOLERANCE) { console.log(`FAIL ${where}: manifest says ${it.runtime}s, the archive says ${r.seconds}s`); bad++; }
         else if ((it.basis || p.basis) === 'pd-us' && it.year && it.year > 1963) { console.log(`WARN ${where}: ${it.year} is after 1963 - check that basis`); warn++; }
       } catch (e) { console.log(`FAIL ${where}: ${e.message}`); bad++; }
@@ -131,7 +139,7 @@ const query = opt('--discover');
 if (query) {
   // `process.exitCode`, never `process.exit()`: the fetch sockets are still closing, and exiting
   // underneath them trips a libuv assertion on Windows.
-  await discover(query, Number(opt('--limit')) || 12, args.includes('--audio')).catch((e) => { console.error(e.message); process.exitCode = 1; });
+  await discover(query, Number(opt('--limit')) || 12, args.includes('--audio'), args.includes('--pd-mark')).catch((e) => { console.error(e.message); process.exitCode = 1; });
 } else if (args.includes('--live')) {
   // Same `--pack` filter as the validator, so re-checking one feed after an outage is one command.
   const only = opt('--pack');

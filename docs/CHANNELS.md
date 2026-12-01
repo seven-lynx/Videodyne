@@ -152,7 +152,7 @@ music videos and radio (`docs/SETTINGS.md`).
 
 ## Starter packs
 
-The eight archive.org starters (`docs/STARTER.md`) are `libraries` rows of type `starter` whose path is
+The archive.org starters (`docs/STARTER.md`) are `libraries` rows of type `starter` whose path is
 `starter://<id>`, each carrying its own name as `channel_group` with `group_mode='single'`
 (`src/starter.js`). That pair is the whole mechanism: `src/channels.js:364-366` gives the pack one
 channel named after it and keeps it out of the genre, studio and decade channels - the same rule a

@@ -11,7 +11,7 @@ export default {
   type: 'clips',
   basis: 'pd-us',
   source: 'https://archive.org/details/prelinger',
-  verified: '2026-11-29',
+  verified: '2026-11-30',
   items: [
     row('AboutBan1935', 'AboutBan1935.mp4', 664, 'About Bananas', 1935),
     row('ParkCons1938', 'ParkCons1938.mp4', 462, 'Park Conscious', 1938),
@@ -29,5 +29,14 @@ export default {
     row('Sniffles1955', 'Sniffles1955.mp4', 583, 'Sniffles and Sneezes', 1955),
     row('bacteria_friend_and_foe', 'bacteria_friend_and_foe.mp4', 615, 'Bacteria: Friend and Foe'),
     row('HaveITol1958', 'HaveITol1958.mp4', 901, 'Have I Told You Lately That I Love You?', 1958),
+    row('SpotNews1937', 'SpotNews1937.mp4', 555, 'Spot News', 1937),
+    row('WartimeN1943', 'WartimeN1943.mp4', 622, 'Wartime Nutrition', 1943),
+    row('DuckandC1951', 'DuckandC1951.ia.mp4', 555, 'Duck and Cover', 1951),
+    row('GoodEati1951', 'GoodEati1951.mp4', 586, 'Good Eating Habits', 1951),
+    row('Achievem1955', 'Achievem1955.mp4', 615, 'Achievement USA', 1955),
+    row('Personal1950', 'Personal1950.mp4', 897, 'Personal Hygiene, Part 1', 1950),
+    row('babies_and_breadwinners_2', 'babies_and_breadwinners_2.mp4', 597, 'Babies and Breadwinners, Part 2'),
+    row('right_to_health_1', 'right_to_health_1.mp4', 936, 'A Right to Health, Part 1'),
+    row('breath_takers_2', 'breath_takers_2_512kb.mp4', 987, 'The Breath-Takers, Part 2'),
   ],
 };
