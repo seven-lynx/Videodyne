@@ -590,7 +590,7 @@ function starterPacks(box, reload, poll) {
   const medium = { tv: 'TV series', movies: 'films', clips: 'clips', talk_interviews: 'old-time radio', live: 'live stream' };
   api('/api/starters').then(({ packs }) => box.replaceChildren(
     h('h3', {}, 'Starter channels'),
-    h('p', { class: 'note' }, 'Public-domain and openly licensed programmes, one channel per pack, streamed from archive.org: no library of yours, no disk space. A first boot adds them all, and a pack you remove stays removed until you add it again. NASA TV is a live stream rather than a catalogue of files: it is offered here, never added for you, and it plays through yt-dlp like any YouTube live link.'),
+    h('p', { class: 'note' }, 'Public-domain and openly licensed programmes, one channel per pack, streamed from archive.org: no library of yours, no disk space. A first boot adds them all, and a pack you remove stays removed until you add it again. The live packs - NASA TV, FilmRise, The Bill and the music channels the labels run themselves - are streams rather than catalogues of files: they are offered here, never added for you, and they play through yt-dlp like any YouTube live link.'),
     h('table', {}, h('tr', {}, ['Channel', 'Programmes', ''].map((t) => h('th', {}, t))),
       packs.map((p) => h('tr', {},
         h('td', {}, p.name, h('div', { class: 'note' }, p.live ? `${medium[p.type] || p.type} · no schedule, you join it` : `${medium[p.type] || p.type} · about ${Math.max(1, Math.round(p.minutes / 60))} h`)),

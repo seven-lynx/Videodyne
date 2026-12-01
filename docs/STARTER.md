@@ -1,9 +1,10 @@
 # Starter channels
 
 A first run should have something to watch before a library is added. The starter catalog is that
-content: a curated allowlist of public-domain and Creative Commons programmes on archive.org, held
-as data in `src/starters/` and validated by a tool. Nothing is downloaded - a starter item's `path`
-is the archive.org URL itself, which the broadcaster already knows how to read (`docs/BROADCAST.md`).
+content: a curated allowlist of public-domain and Creative Commons programmes on archive.org, plus the
+24/7 channels their own owners run, held as data in `src/starters/` and validated by a tool. Nothing is
+downloaded - a starter item's `path` is the archive.org URL itself, and a live pack is a stream URL,
+both of which the broadcaster already knows how to read (`docs/BROADCAST.md`).
 
 The catalog is data, not a search. archive.org is a host, not a rights clearing house: a collection
 holds whatever its uploaders put there, including restorations of films that are public domain in
@@ -23,6 +24,19 @@ the only version of this that can be defended.
 | `open-movies` | Open Movies | clips | 8 | `cc-by` | `studio.blender.org` |
 | `old-time-radio` | Old-Time Radio | talk_interviews | 11 | `pd-us` | `oldtimeradio` |
 | `nasa` | NASA TV | live | - | `us-gov` | `youtube.com/@NASA/live` |
+| `filmrise` | FilmRise Television | live | - | `official` | `youtube.com/@FilmRiseTelevision/live` |
+| `the-bill` | The Bill | live | - | `official` | `youtube.com/@TheBillOfficial/live` |
+| `nuclear-blast` | Nuclear Blast | live | - | `official` | `youtube.com/@NuclearBlastRecords/live` |
+| `spinnin-records` | Spinnin' Records | live | - | `official` | `youtube.com/@SpinninRecords/live` |
+| `hospital-records` | Hospital Records | live | - | `official` | `youtube.com/@hospitalrecords/live` |
+| `fixt` | FiXT | live | - | `official` | `youtube.com/@FiXT/live` |
+| `ninja-tune` | Ninja Tune | live | - | `official` | `youtube.com/@NinjaTune/live` |
+| `state-of-trance` | A State of Trance | live | - | `official` | `youtube.com/@astateoftrance/live` |
+| `anjunadeep` | Anjunadeep | live | - | `official` | `youtube.com/@anjunadeep/live` |
+| `corgi-records` | Corgi Records | live | - | `official` | `youtube.com/@CorgiRecords/live` |
+| `nightride-fm` | Nightride FM | live | - | `official` | `youtube.com/@NightrideFM/live` |
+| `lofi-girl` | Lofi Girl | live | - | `official` | `youtube.com/@LofiGirl/live` |
+| `bootleg-boy` | The Bootleg Boy | live | - | `official` | `youtube.com/@thebootlegboy/live` |
 
 A `tv` pack is one show, played in manifest order; a `movies` or `clips` pack is a pool, shuffled.
 Both become exactly one channel, because a pack is a library whose channel is its own group - the
@@ -37,13 +51,24 @@ pack, playing one episode at a time. Its rows are MP3s rather than MP4s, which i
 differs - `src/archive.js` picks the playable audio copy (the longest derivative, never a lossless
 `.flac`) instead of the video one.
 
-One pack has no catalogue inside it: `nasa` is a **live** pack, a single stream URL with nothing
+Fourteen packs have no catalogue inside them: a **live** pack is a single stream URL with nothing
 pinned. Its sync writes one `live_streams` row - the row a pasted YouTube link writes - so
 `syncLiveChannels` makes the channel, `/api/epg` gives it a rolling two-hour entry, and the stream check
 marks it dead rather than airing a test card. `yt-dlp` is what turns the URL into something ffmpeg
-opens, so on a host without it the channel is listed and plays nothing. It is `optIn`: a first boot
-seeds the eight archive.org packs and only offers this one, because nothing about a live feed can be
-proved offline.
+opens, so on a host without it the channel is listed and plays nothing. All fourteen are `optIn`: a
+first boot seeds the eight archive.org packs and only offers these, because nothing about a live feed can
+be proved offline.
+
+`nasa` is the oldest of them and the reference for the rest: a relay of NASA's own channel, kept because
+the agency retired the HLS feeds it used to publish (`ntv1`, `ntv2` and `ntv3` all stopped answering on
+2026-11-29). The thirteen beside it are the same act on channels verified live on 2026-11-30 - two film
+and television feeds (**FilmRise Television**, **The Bill**) and eleven music feeds run by the labels,
+stations and curators themselves (**Nuclear Blast**, **Spinnin' Records**, **Hospital Records**,
+**FiXT**, **Ninja Tune**, **A State of Trance**, **Anjunadeep**, **Corgi Records**, **Nightride FM**,
+**Lofi Girl**, **The Bootleg Boy**). Each is one channel under its own name, and the name says whose feed
+it is before a viewer adds it. A live pack names a channel rather than a programme: the stream it holds
+is whatever the owner is running when you tune in, and its `verified` date says when the feed last
+answered, not what it was airing.
 
 ## What a basis means
 
@@ -53,27 +78,39 @@ proved offline.
 | `cc-by` | the rights holder released it under Creative Commons Attribution | the credit travels with the work, so the row's description carries it |
 | `us-gov` | a work of the US federal government | nothing beyond keeping the source named |
 | `artist-permitted` | the performer or label permits the recording to be shared | the permission's terms, which the row's description states |
+| `official` | the pack relays a 24/7 live feed that the channel's own owner publishes - a studio, label, station, show or curator | that it is that owner's own stream: nothing is extracted, nothing is re-published, and the channel is answerable for the rights in what it airs |
 
 The claim is per row, and `test/starter.test.js` refuses a row with no basis, a public-domain row
 whose name or file looks like a restoration, and any pack under three quarters of an hour of
 material. A `live` pack has no rows to add up, so that last rule has nothing to say about it - what
-it has instead is a URL that must be one, and a viewer to prove it answers.
+it has instead is a URL that must be one, an `optIn` mark that keeps it off a first boot, and
+`node tools/starter.mjs --live` to ask whether the feed is airing right now.
 
 ## What is deliberately not here
 
 - **Family Guy and The Simpsons.** Neither is public domain and neither has an official free feed.
   Disney+ runs a 24/7 *Simpsons* stream and Family Guy lives on Hulu and Disney+; a marathon of
   either is a marathon of copies the user already owns, through a folder or a media server.
-- **Official YouTube channels, with one exception.** Bob Ross and Mystery Science Theater 3000 both
-  publish full episodes, but reading them means extracting the video, which is outside YouTube's
-  terms. Nothing in this catalog depends on it: a channel of official uploads is a `youtube` library
-  the viewer adds by hand, never a pack (see below). The exception is `nasa`: a live relay of NASA's
-  own channel, kept as a URL and never as a copy, and added only if the owner asks for it (`optIn`) -
-  the same act as pasting a YouTube live link, and the same judgement.
+- **Official uploads.** Bob Ross and Mystery Science Theater 3000 both publish full episodes, but
+  reading them means extracting the video - a `watch?v=` address, pulled down and re-served - which is
+  outside YouTube's terms. So a channel of uploads is a `youtube` library the viewer adds by hand,
+  never a pack (see below). What a pack *can* be is a channel's own live feed: a URL, relayed while the
+  rights holder airs it, never a copy. That is what the fourteen `live` packs are, they carry the URL
+  and not a single video's address, and each is added only if the owner asks for it (`optIn`) - the same
+  act as pasting a YouTube live link.
 - **Any DRM service.** No subscription, no player-only feed, no token.
 - **Restored or colorized transfers**, for the reason in the table above.
-- **Music.** A music pack needs a per-pack `track` decision, and a music library the user already has
-  does that better; the archive's audio items are used here for spoken-word programmes only.
+- **Scheduled music.** A music *manifest* needs a `track` decision this catalog cannot make for the
+  viewer, and a music library the user already has does that better; the archive's audio items are used
+  here for spoken-word programmes only. A **live** music channel has no such decision to make:
+  `kind='live'` goes to `openLive` (`src/broadcaster.js:124`) and never reaches the track picker, so
+  eleven of the live packs are music.
+- **A music-video pack.** The MTV-shaped channels - one video per song, a presenter between them - are
+  not the rights holders' own YouTube feeds: they run as free FAST channels, and a pack pinning one
+  broadcaster's HLS endpoint would rot the week it changed. Those belong through the Live TV tab's
+  *Music channels (iptv-org)* suggestion (`LIVE_PRESETS` in `src/server.js`), which is health-checked
+  like any other community list. A live music pack is the label's own stream, which is a different
+  thing and does not pretend otherwise.
 
 ## A YouTube channel, opt-in
 
@@ -101,10 +138,16 @@ node tools/starter.mjs                      # every row, against archive.org
 node tools/starter.mjs --pack dragnet       # one pack
 node tools/starter.mjs --discover "title:(the big combo) AND mediatype:movies" --limit 10
 node tools/starter.mjs --discover "collection:oldtimeradio AND mediatype:audio" --audio --limit 20
+node tools/starter.mjs --live               # every live feed, against the feed itself
 ```
 
 `--audio` reads the hits with the spoken-word resolver, so an MP3 item emits a row; without it a
 discover search only understands video.
+
+`--live` is the only check a live pack can have: it asks `yt-dlp` for the feed's `live_status` and
+prints `LIVE`, `WAIT` or `DEAD` per pack, so a channel that has gone dark or moved is caught by a
+maintainer rather than by a viewer. It needs `yt-dlp` and a network and is not part of the suite; the
+`verified` date in each pack is when it last ran, and `--pack` narrows it to one feed.
 
 `--discover` prints rows in the exact shape `src/starters/row.js` takes, so growing a pack is: search,
 paste, then run the validator. It fails on an item that has gone dark, a file that moved, or a

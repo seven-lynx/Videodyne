@@ -14,10 +14,10 @@ import { syncStarterLibrary, ensureStarterPacks, addStarterPack, removeStarterPa
 // channel that has stopped. Nothing in this file touches the network - `tools/starter.mjs` is what
 // asks archive.org, and it is a tool precisely because a test must not.
 //
-// One pack has no rows to check at all: `nasa` is a `live` pack (one stream URL, nothing pinned), and
-// it is `optIn`, so it is offered in the catalog and never seeded. Both are asserted below.
+// Fourteen packs have no rows to check at all: a `live` pack is one stream URL and nothing pinned, and
+// every one of them is `optIn`, so it is offered in the catalog and never seeded. Both are asserted below.
 
-const BASES = new Set(['pd-us', 'cc-by', 'us-gov', 'artist-permitted']);
+const BASES = new Set(['pd-us', 'cc-by', 'us-gov', 'artist-permitted', 'official']);
 const TYPES = new Set(['tv', 'movies', 'clips', 'talk_interviews', 'live']);
 // A spoken-word pack is a `talk` library: its items are MP3s, and the video ladder would refuse them.
 const AUDIO_TYPES = new Set(['talk_interviews']);
@@ -329,6 +329,44 @@ test('a live pack whose URL the catalog moves replaces its stream, and one with 
 
     const broken = PACKS.map((x) => (x.id === p.id ? { ...x, url: '' } : x));
     assert.throws(() => syncStarterLibrary(db, lib, {}, broken), /no stream URL to air/, 'a live pack with no URL became a library that airs nothing');
+  } finally { done(); }
+});
+
+// The other half of a live pack is what it costs a first boot. A relay needs yt-dlp and a network call,
+// so a pack is offered rather than seeded, and the URL it holds is a channel's own feed rather than one
+// video - a `watch?v=` address is gone the moment that video ends, while `/live` follows the channel.
+const livePacks = () => PACKS.filter((p) => p.type === 'live');
+
+test('every live pack is offered rather than seeded, and airs a channel feed', () => {
+  const live = livePacks();
+  assert.ok(live.length >= 2, 'the catalog should carry more than one live pack');
+  for (const p of live) {
+    assert.equal(p.optIn, true, `${p.id}: a first boot must not wait on a request, so a live pack is offered only`);
+    assert.deepEqual(p.items, [], `${p.id}: a live pack has nothing to fold`);
+    assert.equal(p.url, p.source, `${p.id}: the source is the URL it airs`);
+    assert.match(p.url, /^https:\/\/www\.youtube\.com\/@[A-Za-z0-9._-]+\/live$/, `${p.id}: ${p.url} is not a channel's live feed`);
+  }
+});
+
+// Two packs are two libraries, so two live streams and two channels: nothing in the catalog shares a
+// stream between channels, and a key collision here would show one channel's picture under another's name.
+test('two live packs are two channels of their own, not one shared stream', () => {
+  const { db, done } = fresh();
+  try {
+    const [a, b] = livePacks();
+    const la = asLib(a, addPack(db, a));
+    const lb = asLib(b, addPack(db, b));
+    syncStarterLibrary(db, la, {});
+    syncStarterLibrary(db, lb, {});
+    assert.deepEqual(db.prepare('SELECT name,url FROM live_streams').all().map((r) => `${r.name} ${r.url}`).sort(),
+      [a, b].map((p) => `${p.name} ${p.url}`).sort(), 'two packs wrote one stream between them');
+
+    syncLiveChannels(db);
+    const chans = db.prepare("SELECT key,auto_name,item_count,enabled FROM channels WHERE kind='live'").all().map((r) => ({ ...r }));
+    assert.equal(chans.length, 2, `two live packs became ${chans.length} live channel(s)`);
+    assert.deepEqual(chans.map((c) => c.auto_name).sort(), [a.name, b.name].sort(), 'a live pack airs under its own name');
+    assert.equal(new Set(chans.map((c) => c.key)).size, 2, 'the two live packs share a channel key, so one would shadow the other');
+    assert.equal(chans.every((c) => c.item_count === 1 && c.enabled === 1), true, 'a live channel needs its one programme, and to be on for the guide');
   } finally { done(); }
 });
 
