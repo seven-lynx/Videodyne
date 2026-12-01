@@ -9,6 +9,10 @@ import session from '../desktop/session.js';
 // sound - and the only way to end it was Quit, which also took the guide off air for every TV. The rule is
 // one line (desktop/session.js), and the three places that have to agree with it are read here as text: a
 // pure module cannot reach into main.js, and a window needs Electron to exist at all.
+//
+// The same seam carries the fullscreen rule: the player takes the whole window fullscreen on a tune, Windows
+// takes the caption and the resize border with it, and `Esc` - the exit every browser gives - was one the
+// shell never had.
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8').replace(/\r\n/g, '\n');
@@ -45,4 +49,30 @@ test('the tray image ships in the package that loads it', () => {
   assert.ok(fs.existsSync(path.join(ROOT, 'desktop', 'assets', 'tray.png')), 'and the image is in the tree');
   assert.match(read('desktop/main.js'), /createFromBuffer\(fs\.readFileSync\(path\.join\(__dirname, 'assets', 'tray\.png'\)\)\)/,
     'read through fs: nativeImage.createFromPath does not reach inside an asar');
+});
+
+test('Escape leaves whatever fullscreen the shell is in', () => {
+  assert.equal(session.escapeAction(), 'none', 'nothing fullscreen: Escape is the page\'s (it closes the Setup overlay)');
+  assert.equal(session.escapeAction({ windowFullscreen: true }), 'window',
+    'F11: there is no page fullscreen to release, so only the shell can bring the title bar back');
+  assert.equal(session.escapeAction({ pageFullscreen: true }), 'page',
+    'the player: its own exit is the one that also releases the window');
+  assert.equal(session.escapeAction({ windowFullscreen: true, pageFullscreen: true }), 'page',
+    'a page fullscreen IS a window fullscreen in Electron - one exit, not two');
+});
+
+test('the shell wires Escape, and the window follows the page out of fullscreen', () => {
+  const main = read('desktop/main.js');
+  // Tuning a channel enters fullscreen by itself (fullscreen-on-select, the default), and the page's own G
+  // and F only ever release a `#player` fullscreen: a window F11 took fullscreen had no exit on screen at
+  // all, and the caption - the close button - goes with it.
+  assert.match(main, /win\.webContents\.on\('leave-html-full-screen', \(\) => \{\n\s+htmlFullscreen = false;\n\s+if \(!win\.isDestroyed\(\) && win\.isFullScreen\(\)\) win\.setFullScreen\(false\);/,
+    'a page that leaves on its own must not leave the window borderless');
+  assert.match(main, /let htmlFullscreen = false;/, 'main tracks the page\'s fullscreen, to tell the two apart');
+  const at = main.indexOf("on('before-input-event'");
+  assert.ok(at > 0, 'the shell sees Escape before the page does');
+  const handler = main.slice(at, at + 500);
+  assert.match(handler, /escapeAction\(\{ windowFullscreen: win\.isFullScreen\(\), pageFullscreen: htmlFullscreen \}\)/,
+    'the rule decides, not an inline condition');
+  assert.doesNotMatch(handler, /preventDefault/, 'the page still gets its own Escape');
 });

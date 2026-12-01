@@ -72,5 +72,7 @@ subtitles, `L`, `F`, `G`/`Esc`, `[` `]`) and an optional fullscreen-on-select mo
   watching the same channel is untouched. Embedded mode is a flag
   in the profile (`"embedded": true`, or `VIDEODYNE_EMBEDDED=1`) until the first-run wizard offers it.
   It binds every interface rather than loopback only, because `server.js:509` still hardcodes `0.0.0.0`.
+  Fullscreen is always escapable: `Esc` leaves it whether the player asked for it or `F11` did, and the
+  window comes back with its title bar and resize border (`desktop/session.js`, `escapeAction`).
 - **A client feature is a server feature only if the API grows.** Adding a control to one client means
   a route in `docs/API.md` and a note in this table; anything else is presentation.

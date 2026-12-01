@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createEmbedded, resolveRuntime, serverEnv, DEFAULT_PORT } = require('./embedded');
 const { killTree, createLog } = require('./supervisor');
-const { LEAVE_CHANNEL, closeAction } = require('./session');
+const { LEAVE_CHANNEL, closeAction, escapeAction } = require('./session');
 const { needsWizard, applyAnswers, wizardEnv, firewallNote } = require('./wizard/rules');
 const { plan: planEncoders, ensure: ensureEncoders } = require('./ffmpeg');
 
@@ -73,6 +73,28 @@ function create() {
     e.preventDefault();
     if (!win.webContents.isDestroyed()) win.webContents.send(LEAVE_CHANNEL);
     win.hide();
+  });
+
+  // Fullscreen belongs to the page as much as to F11, and Windows takes the close button and the resize
+  // border with it: a channel tuned with fullscreen-on-select on (the default) leaves a screen-filling window
+  // with no title bar and nothing on screen saying how to get one back - `G` only ever exits a `#player`
+  // fullscreen, never a window one. Chromium answers Escape itself while the page holds fullscreen (measured
+  // on Electron 33.4.11: its fullscreen controller takes the key before `before-input-event` sees it, and the
+  // window follows the page out), so the state with no exit was F11's window-only fullscreen. That is what
+  // the rule below adds, and `leave-html-full-screen` adds the other half: a page that leaves on its own can
+  // never strand a borderless window. session.js decides which of the two an Escape is.
+  let htmlFullscreen = false;
+  win.webContents.on('enter-html-full-screen', () => { htmlFullscreen = true; });
+  win.webContents.on('leave-html-full-screen', () => {
+    htmlFullscreen = false;
+    if (!win.isDestroyed() && win.isFullScreen()) win.setFullScreen(false);
+  });
+  // the shell never consumes the key, so the page keeps its own Escape (the Setup overlay closes on it)
+  win.webContents.on('before-input-event', (_e, input) => {
+    if (input.type !== 'keyDown' || input.key !== 'Escape') return;
+    const action = escapeAction({ windowFullscreen: win.isFullScreen(), pageFullscreen: htmlFullscreen });
+    if (action === 'window') win.setFullScreen(false);
+    else if (action === 'page') win.webContents.executeJavaScript('document.fullscreenElement ? document.exitFullscreen() : null').catch(() => {});
   });
 
   // links to other sites open in the real browser; the window stays on the server (or the connect page)

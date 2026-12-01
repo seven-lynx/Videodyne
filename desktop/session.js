@@ -18,4 +18,22 @@ function closeAction({ embedded = false, quitting = false } = {}) {
   return embedded && !quitting ? 'hide-and-leave' : 'close';
 }
 
-module.exports = { LEAVE_CHANNEL, closeAction };
+/**
+ * What Escape does while something is fullscreen, as a rule.
+ *
+ * `'page'` - the player is the fullscreen element: its own `document.exitFullscreen()` is the exit, and the
+ *   window follows it out. Chromium takes the key itself before the shell sees it (desktop/main.js), so this
+ *   is the fallback for a platform that asks the shell first.
+ * `'window'` - only the window is fullscreen (`F11`, or the menu): nothing on the page can release it, so
+ *   the shell has to.
+ * `'none'` - nothing is fullscreen, so Escape belongs to the page (it closes the Setup overlay).
+ *
+ * A page fullscreen IS a window fullscreen in Electron, so the two are never separate problems: when the
+ * player is the fullscreen element, the page's exit is the whole answer.
+ */
+function escapeAction({ windowFullscreen = false, pageFullscreen = false } = {}) {
+  if (pageFullscreen) return 'page';
+  return windowFullscreen ? 'window' : 'none';
+}
+
+module.exports = { LEAVE_CHANNEL, closeAction, escapeAction };
