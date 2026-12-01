@@ -10,6 +10,7 @@ import annieOakley from './annie-oakley.js';
 import bMovieBunker from './b-movie-bunker.js';
 import bootlegBoy from './bootleg-boy.js';
 import ciscoKid from './cisco-kid.js';
+import cliffhanger from './cliffhanger.js';
 import commercialBreak from './commercial-break.js';
 import corgiRecords from './corgi-records.js';
 import dragnet from './dragnet.js';
@@ -21,6 +22,8 @@ import hospitalRecords from './hospital-records.js';
 import lofiGirl from './lofi-girl.js';
 import loneRanger from './lone-ranger.js';
 import loneStarWesterns from './lone-star-westerns.js';
+import matinee from './matinee.js';
+import midnightGothic from './midnight-gothic.js';
 import nasa from './nasa.js';
 import nightCustomers from './night-customers.js';
 import nightrideFm from './nightride-fm.js';
@@ -32,7 +35,12 @@ import openMovies from './open-movies.js';
 import ozzie from './ozzie.js';
 import prelingerReel from './prelinger-reel.js';
 import radioComedy from './radio-comedy.js';
+import robinHood from './robin-hood.js';
+import royRogers from './roy-rogers.js';
+import screwball from './screwball.js';
+import sherlockHolmes from './sherlock-holmes.js';
 import silentEra from './silent-era.js';
+import slapstick from './slapstick.js';
 import spinninRecords from './spinnin-records.js';
 import stateOfTrance from './state-of-trance.js';
 import supermanCartoons from './superman-cartoons.js';
@@ -51,6 +59,9 @@ export const PACKS = [
   dragnet, hillbillies, ozzie, bMovieBunker, nightCustomers, prelingerReel, openMovies, oldTimeRadio,
   loneRanger, annieOakley, ciscoKid, silentEra, loneStarWesterns, supermanCartoons, radioComedy,
   oneStepBeyond, flashGordon, commercialBreak,
+  // Optional archive packs: offered in the catalog, never seeded, so a first boot stays at the
+  // eighteen core channels and an existing install can add them without a migration.
+  sherlockHolmes, robinHood, royRogers, cliffhanger, slapstick, midnightGothic, screwball, matinee,
   // `nasa` heads the live packs: it is the one the live-pack invariants read (`test/starter.test.js`).
   nasa, filmRise, theBill,
   nuclearBlast, spinninRecords, hospitalRecords, fixt, ninjaTune, stateOfTrance, anjunadeep,

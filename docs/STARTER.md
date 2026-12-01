@@ -33,6 +33,14 @@ the only version of this that can be defended.
 | `one-step-beyond` | One Step Beyond | tv | 4 | `pd-us` + `pdMark` | `classic_tv` |
 | `flash-gordon` | Flash Gordon | tv | 8 | `pd-us` + `pdMark` | `classic_tv` |
 | `commercial-break` | Commercial Break | clips | 33 | `pd-us` + `pdMark` | `classic_tv_commercials` |
+| `sherlock-holmes` | Sherlock Holmes | tv | 6 | `pd-us` | `classic_tv` |
+| `robin-hood` | The Adventures of Robin Hood | tv | 4 | `pd-us` | `classic_tv` |
+| `roy-rogers` | The Roy Rogers Show | tv | 2 | `pd-us` | `classic_tv` |
+| `cliffhanger` | Cliffhanger | clips | 6 | `pd-us` | `serials` |
+| `slapstick` | Slapstick | clips | 6 | `pd-us` | `silent_films` |
+| `midnight-gothic` | Midnight Gothic | movies | 3 | `pd-us` | `feature_films` |
+| `screwball` | Screwball | movies | 2 | `pd-us` | `feature_films` |
+| `matinee` | Matinee | movies | 3 | `pd-us` | `silent_films` |
 | `nasa` | NASA TV | live | - | `us-gov` | `youtube.com/@NASA/live` |
 | `filmrise` | FilmRise Television | live | - | `official` | `youtube.com/@FilmRiseTelevision/live` |
 | `the-bill` | The Bill | live | - | `official` | `youtube.com/@TheBillOfficial/live` |
@@ -56,6 +64,11 @@ channels sit outside the roster. Concretely, adding a pack writes a `libraries` 
 manifest into items (`src/starter.js`), so nothing in the catalog has to know what a channel is. Each
 item's `runtime` is the manifest's own, so a first boot schedules without asking archive.org anything.
 
+The eight packs after `commercial-break` are `optIn` for a reason of their own: they are a second
+shelf, not a first-run necessity, so a first boot seeds the eighteen core packs and only offers these.
+That keeps an upgrade from growing a library nobody asked for while still making the classics one
+click away on the Libraries tab.
+
 That group names the channel and is not a filter chip: the guide's chips are categories, and a chip per
 pack would be a row of tabs holding one channel each, beside the TV or Movies chip that already lists
 it. So a pack channel appears under its category like any other channel (`docs/CHANNELS.md`).
@@ -70,8 +83,9 @@ pinned. Its sync writes one `live_streams` row - the row a pasted YouTube link w
 `syncLiveChannels` makes the channel, `/api/epg` gives it a rolling two-hour entry, and the stream check
 marks it dead rather than airing a test card. `yt-dlp` is what turns the URL into something ffmpeg
 opens, so on a host without it the channel is listed and plays nothing. All fourteen are `optIn`: a
-first boot seeds the archive.org packs and only offers these, because nothing about a live feed can
-be proved offline.
+first boot seeds the core archive packs and only offers these, because nothing about a live feed can
+be proved offline. The eight optional archive packs above are `optIn` for a different reason - a second
+shelf, not a first-run necessity - and are offered on the same table.
 
 `nasa` is the oldest of them and the reference for the rest: a relay of NASA's own channel, kept because
 the agency retired the HLS feeds it used to publish (`ntv1`, `ntv2` and `ntv3` all stopped answering on
@@ -117,7 +131,13 @@ it has instead is a URL that must be one, an `optIn` mark that keeps it off a fi
   never a pack (see below). What a pack *can* be is a channel's own live feed: a URL, relayed while the
   rights holder airs it, never a copy. That is what the fourteen `live` packs are, they carry the URL
   and not a single video's address, and each is added only if the owner asks for it (`optIn`) - the same
-  act as pasting a YouTube live link.
+  act as pasting a YouTube live link. A `youtube_games` library is the replay version of that choice:
+  the same official channel, filtered to uploads of 40 minutes or more, stored as films.
+- **Live NFL games as a pack.** There is no free, legal, DRM-free feed of every game. The NFL's own
+  free channels carry shows, replays and highlights, not live games; the games are over-the-air or
+  paid and DRM-protected. A legally free Twitch channel can be added as a Live TV source, and an
+  official YouTube channel of full games can be added as a `youtube_games` library - both are the
+  owner's choice, not a pack. A pack that relayed a game would be an unlicensed re-stream.
 - **Any DRM service.** No subscription, no player-only feed, no token.
 - **Restored or colorized transfers**, for the reason in the table above.
 - **Scheduled music.** A music *manifest* needs a `track` decision this catalog cannot make for the
@@ -140,6 +160,12 @@ as a **YouTube channel**: `POST /api/libraries {type: 'youtube', path: <url>}`. 
 `yt-dlp --flat-playlist` what the channel holds and stores each upload as `yt:<videoId>` - an address,
 not a copy - and when one airs its link is resolved with yt-dlp and cached for as long as the link lasts
 (`src/youtube.js`). The stream plays from YouTube; nothing is downloaded to disk.
+
+Tick **Full-length videos only** and the library is `youtube_games` instead: the same listing, but
+uploads shorter than 40 minutes are dropped and the rest are stored as films with their upload date,
+newest first. That is what turns an official channel of full games into a replay channel rather than a
+shuffle of highlights. The minimum is a scanner option (`src/youtube.js`), not a setting: a channel that
+posts no long video is left as it was, with the scan saying why.
 
 A listing that comes back empty, a channel yt-dlp cannot read and a missing yt-dlp all leave the
 library as it was and say so in the scan, because "every video was deleted" and "a sign-in wall" look

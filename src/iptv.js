@@ -9,6 +9,8 @@ import { run } from './media.js';
 
 export const isUrl = (s) => /^https?:\/\//i.test(String(s || '').trim());
 export const isYoutube = (u) => /^https?:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//i.test(String(u || ''));
+/** A Twitch channel page. The live stream itself is resolved by `resolveTwitch`, like a YouTube link. */
+export const isTwitch = (u) => /^https?:\/\/(www\.|m\.)?twitch\.tv\/[A-Za-z0-9_]/i.test(String(u || '').trim());
 
 /** 'list' = a channel list (#EXTINF entries); 'stream' = a single HLS stream playlist. */
 export function classifyPlaylist(text) {
@@ -54,6 +56,10 @@ export async function syncIptvLibrary(db, lib, progress) {
   let entries;
   if (isYoutube(lib.path)) {
     entries = [{ name: lib.name, url: lib.path, group: 'YouTube', logo: '', tvgId: '', kind: 'youtube' }];
+  } else if (isTwitch(lib.path)) {
+    // A Twitch channel is one live page, not a playlist: fetching its HTML would only be rejected as
+    // "no channels found". `resolveTwitch` turns the page into a playable HLS URL at tune-in.
+    entries = [{ name: lib.name, url: lib.path, group: 'Twitch', logo: '', tvgId: '', kind: 'twitch' }];
   } else {
     const text = await readSource(lib.path);
     if (isUrl(lib.path) && classifyPlaylist(text) === 'stream') entries = [{ name: lib.name, url: lib.path, group: '', logo: '', tvgId: '', kind: 'hls' }];
@@ -91,6 +97,18 @@ export async function resolveYoutube(url) {
   return r.code === 0 && urls.length ? urls : null;
 }
 
+/**
+ * yt-dlp turns a Twitch channel page into the HLS URL of what is airing now. Twitch serves the
+ * picture and sound in one playlist, so one URL is the normal answer; two is handled like YouTube's
+ * separate tracks. A channel that is off air answers nothing, which is why a Twitch source is an
+ * event rather than a 24/7 feed (`checkStreams`).
+ */
+export async function resolveTwitch(url, { exec = run } = {}) {
+  const r = await exec(cfg.ytdlp, ['-g', '--no-warnings', '--no-playlist', url], { timeout: 45000 });
+  const urls = String(r.out || '').split('\n').map((s) => s.trim()).filter((s) => isUrl(s)).slice(0, 2);
+  return r.code === 0 && urls.length ? urls : null;
+}
+
 const openCache = new Map(); // url -> { at, val }
 const FAIL_TTL = 10 * 1000;
 const OPEN_TTL = 20 * 60 * 1000; // resolved YouTube links last hours; a short cache makes re-tuning instant
@@ -105,7 +123,9 @@ export async function openLive(st, timeoutMs = 20000) {
   const hit = openCache.get(st.url);
   // a failure is remembered briefly too, so a viewer sitting on a dead stream does not make us hammer YouTube / the source every few seconds
   if (hit && Date.now() - hit.at < (hit.val ? OPEN_TTL : FAIL_TTL)) return hit.val;
-  const urls = st.src_kind === 'youtube' ? await resolveYoutube(st.url) : [st.url];
+  const urls = st.src_kind === 'youtube' ? await resolveYoutube(st.url)
+    : st.src_kind === 'twitch' ? await resolveTwitch(st.url)
+    : [st.url];
   let val = null;
   if (urls) {
     const info = await probeLive(urls[0], timeoutMs);
@@ -129,12 +149,19 @@ export async function probeLive(url, timeoutMs = 20000) {
 
 /** Background health check so dead streams don't clutter the guide. */
 export async function checkStreams(db, libraryId = null, onProgress) {
+  // A Twitch channel is a scheduled event, not a 24/7 feed: it is off air most of the week, so a
+  // dead answer must not delete its channel (`syncLiveChannels` keeps it listed) and it must be
+  // asked again rather than once. Everything else keeps the cheap `alive IS NULL` rule.
+  const EVENT_KINDS = ['twitch'];
+  const EVENT_RECHECK_MS = 10 * 60 * 1000;
   // the id is bound, not spliced; an id that is not a number drops the filter instead of asking
   // SQLite for a column called NaN
   const libId = Number(libraryId);
   const scoped = Boolean(libraryId) && Number.isFinite(libId);
   const filter = scoped ? ' AND library_id=?' : '';
-  const rows = db.prepare(`SELECT id,url,src_kind FROM live_streams WHERE alive IS NULL${filter}`).all(...(scoped ? [libId] : []));
+  const rows = db.prepare(`SELECT id,url,src_kind FROM live_streams
+    WHERE (alive IS NULL OR (src_kind IN (${EVENT_KINDS.map(() => '?').join(',')}) AND (checked IS NULL OR checked < ?)))${filter}`)
+    .all(...EVENT_KINDS, Date.now() - EVENT_RECHECK_MS, ...(scoped ? [libId] : []));
   let i = 0, done = 0;
   const upd = db.prepare('UPDATE live_streams SET alive=?, checked=? WHERE id=?');
   await Promise.all(Array.from({ length: 6 }, async () => {

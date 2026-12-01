@@ -256,7 +256,7 @@ test('a first boot seeds every pack it may seed as its own channel, and leaves t
   try {
     const r = ensureStarterPacks(db);
     assert.equal(r.seeded, SEEDABLE.length, 'the seed did not add every pack it may seed');
-    assert.equal(r.programmes, all.length, 'the seed counts the programmes it wrote');
+    assert.equal(r.programmes, SEEDABLE.reduce((n, p) => n + p.items.length, 0), 'the seed counts the programmes it wrote');
     const libs = db.prepare("SELECT name,channel_group,group_mode,path FROM libraries WHERE type='starter' ORDER BY id").all();
     assert.deepEqual(libs.map((l) => l.path), SEEDABLE.map((p) => `starter://${p.id}`), 'a pack is one library whose path is its id');
     assert.equal(libs.every((l) => l.group_mode === 'single' && l.channel_group === l.name), true, 'without the group + single pair a pack becomes genre channels instead of one channel');
@@ -270,8 +270,9 @@ test('a first boot seeds every pack it may seed as its own channel, and leaves t
     const cat = starterCatalog(db);
     assert.equal(cat.length, PACKS.length, 'the catalog lists the packs it may not seed too');
     assert.equal(cat.filter((p) => p.added).every((p) => p.items === PACKS.find((x) => x.id === p.id).items.length), true, 'the catalog does not report the seeded packs as added');
-    // A first boot must not depend on a request that can be refused, so an `optIn` pack is offered
-    // here and added by the owner - the ruling on Q6 (2026-11-29) is what `nasa` is.
+    // A first boot must not depend on a request that can be refused, so a live pack is offered
+    // here and added by the owner. An optional archive pack is offered for the same reason: the
+    // owner may not want another shelf, and the catalog must not grow a first boot behind their back.
     for (const p of PACKS.filter((x) => x.optIn)) assert.equal(cat.find((x) => x.id === p.id)?.added, false, `${p.id} is opt-in and a first boot added it anyway`);
     assert.equal(cat.find((p) => p.id === 'nasa')?.live, true, 'the catalog does not mark the live pack as live');
     assert.throws(() => addStarterPack(db, 'dragnet'), (e) => e.statusCode === 409, 'adding a pack twice must be refused, not duplicated');
@@ -321,6 +322,28 @@ test('a pack the owner removed does not come back on the next boot', () => {
     const again = ensureStarterPacks(db);
     assert.equal(again.seeded, 0, 'a deleted pack came back on the next boot');
     assert.equal(db.prepare('SELECT COUNT(*) AS n FROM libraries').get().n, 0, 'the seed wrote a library after the packs were removed');
+  } finally { done(); }
+});
+
+test('an optional archive pack is offered but not seeded, and becomes one chip-less channel when added', () => {
+  const { db, done } = fresh();
+  try {
+    const optional = ITEM_PACKS.find((p) => p.optIn);
+    assert.ok(optional, 'the catalog has an optional archive pack');
+    const r = ensureStarterPacks(db);
+    assert.equal(r.packs.includes(optional.id), false, 'a first boot seeded an optional pack');
+    assert.equal(db.prepare('SELECT 1 FROM libraries WHERE path=?').get(`starter://${optional.id}`), undefined, 'an optional pack wrote a library on first boot');
+    const cat = starterCatalog(db).find((p) => p.id === optional.id);
+    assert.equal(cat.added, false, 'the catalog reports an optional pack as added');
+    assert.equal(cat.optIn, true, 'the catalog does not expose the opt-in flag');
+
+    const lib = asLib(optional, addPack(db, optional));
+    syncStarterLibrary(db, lib, {});
+    inferChannels(db);
+    const ch = channels(db).find((c) => c.name === optional.name);
+    assert.ok(ch, 'an optional pack did not become a channel when added');
+    assert.equal(ch.item_count, optional.items.length, 'an optional pack channel is missing rows');
+    assert.equal(db.prepare('SELECT grp FROM channels WHERE auto_name=?').get(optional.name).grp, null, 'an optional pack added a chip of its own');
   } finally { done(); }
 });
 

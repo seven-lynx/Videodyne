@@ -69,6 +69,9 @@ export async function scanLibrary(db, lib, progress) {
   if (lib.type === 'radio' || TALK[lib.type]) return scanRadio(db, lib, progress);
   if (lib.type === 'starter') return syncStarterLibrary(db, lib, progress); // a catalog pack: its manifest is the library, so there is no folder to walk
   if (lib.type === 'youtube') return scanYoutubeLibrary(db, lib, progress); // a channel URL, listed by yt-dlp into `yt:` videos
+  // A replay channel: the same listings, but only full-length uploads, stored as films so they schedule
+  // like a movie channel rather than a shuffled clip feed (a highlights upload is not a game).
+  if (lib.type === 'youtube_games') return scanYoutubeLibrary(db, lib, progress, { minRuntime: 40 * 60, kind: 'movie' });
   const io = new Pool(cfg.scanConcurrency);
   const readdir = (d) => io.run(() => fs.readdir(d, { withFileTypes: true }));
   const stat = (p) => io.run(() => fs.stat(p)).catch(() => null);

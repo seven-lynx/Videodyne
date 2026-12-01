@@ -111,7 +111,7 @@ export function eligibleChannels(db) {
         SELECT 1 FROM channel_items ci
         JOIN items i ON i.id = ci.item_id
         JOIN libraries l ON l.id = i.library_id
-        WHERE ci.channel_id = c.id AND l.type NOT IN ('iptv', 'youtube', 'starter')
+        WHERE ci.channel_id = c.id AND l.type NOT IN ('iptv', 'youtube', 'youtube_games', 'starter')
       )
     ORDER BY c.number, c.id`).all();
 }

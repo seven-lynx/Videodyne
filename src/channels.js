@@ -328,10 +328,11 @@ export function inferChannels(db) {
       units.set(key, u);
     }
     u.ids.push(r.id); u.seconds += r.runtime;
-    // only a real channel group makes a chip; a label on an ordinary library does not. A pack's group names its one
-    // curated channel and is no category of its own: it would be a chip holding a single channel, next to the TV or
-    // Movies chip that already lists it (`clearPackChips` takes back one written before this rule)
-    if (r.grp && r.lib_type !== 'starter' && String(r.grp).trim() && (r.kind === 'clip' || r.gmode === 'single' || r.gmode === 'both')) idGrp.set(r.id, String(r.grp).trim());
+    // only a real channel group makes a chip; a label on an ordinary library does not. A curated one-channel
+    // library - a starter pack, a replay channel - names its channel with its group and is no category of its
+    // own: it would be a chip holding a single channel, next to the TV or Movies chip that already lists it
+    // (`clearPackChips` takes back one written before this rule)
+    if (r.grp && r.lib_type !== 'starter' && r.lib_type !== 'youtube_games' && String(r.grp).trim() && (r.kind === 'clip' || r.gmode === 'single' || r.gmode === 'both')) idGrp.set(r.id, String(r.grp).trim());
     const studios = [...JSON.parse(r.s_studios || '[]'), ...JSON.parse(r.studios || '[]')];
     const genres = [...JSON.parse(r.s_genres || '[]'), ...JSON.parse(r.genres || '[]')];
     for (const s of new Set(studios)) { const n = normStudio(s); if (!u.studios.has(n.norm)) u.studios.set(n.norm, n); }
@@ -488,8 +489,10 @@ export function clearPackChips(db) {
 }
 
 /**
- * One channel per live stream (IPTV entries, single HLS streams, YouTube live). They have no schedule, so item_count is just
- * 1 (on air) or 0 (the health check found it dead). Big playlists start switched off, then the first working ones are enabled.
+ * One channel per live stream (IPTV entries, single HLS streams, YouTube live, Twitch events). They
+ * have no schedule, so item_count is just 1 (on air) or 0 (the health check found it dead) - except a
+ * Twitch event, which is off air most of the week and stays listed at 1 so its channel does not
+ * disappear between games. Big playlists start switched off, then the first working ones are enabled.
  */
 export function syncLiveChannels(db) {
   const CAP = 80;
@@ -505,7 +508,7 @@ export function syncLiveChannels(db) {
     const aliveIds = new Map();
     for (const st of streams) {
       const key = `live:${st.id}`;
-      const count = st.alive === 0 ? 0 : 1;
+      const count = st.alive === 0 && st.src_kind !== 'twitch' ? 0 : 1;
       let ch = existing.get(key);
       if (!ch) {
         // the live band, and past it rather than into the radio band: a source of hundreds of streams must not
