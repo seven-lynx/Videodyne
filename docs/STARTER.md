@@ -29,6 +29,9 @@ the only version of this that can be defended.
 | `lone-star-westerns` | Lone Star Westerns | movies | 7 | `pd-us` | `feature_films` |
 | `superman-cartoons` | Superman Cartoons | clips | 12 | `pd-us` | `animationandcartoons` |
 | `radio-comedy` | Radio Comedy | talk_interviews | 12 | `pd-us` | `oldtimeradio` |
+| `one-step-beyond` | One Step Beyond | tv | 4 | `pd-us` + `pdMark` | `classic_tv` |
+| `flash-gordon` | Flash Gordon | tv | 8 | `pd-us` + `pdMark` | `classic_tv` |
+| `commercial-break` | Commercial Break | clips | 33 | `pd-us` + `pdMark` | `classic_tv_commercials` |
 | `nasa` | NASA TV | live | - | `us-gov` | `youtube.com/@NASA/live` |
 
 A `tv` pack is one show, played in manifest order; a `movies` or `clips` pack is a pool, shuffled.
@@ -64,7 +67,8 @@ proved offline.
 A pack whose rights rest on the item rather than on a series-wide claim sets `pdMark: true`. The
 validator then requires every row's item to carry a public-domain mark or CC0 in its own
 `licenseurl`, and a row without one fails instead of shipping - because "it is in a public-domain
-collection" is not evidence.
+collection" is not evidence. The three gated packs (`one-step-beyond`, `flash-gordon` and
+`commercial-break`) are held that way.
 
 The claim is per row, and `test/starter.test.js` refuses a row with no basis, a public-domain row
 whose name or file looks like a restoration, and any pack under three quarters of an hour of

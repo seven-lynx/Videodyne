@@ -8,13 +8,16 @@ import { row } from './row.js';
 import annieOakley from './annie-oakley.js';
 import bMovieBunker from './b-movie-bunker.js';
 import ciscoKid from './cisco-kid.js';
+import commercialBreak from './commercial-break.js';
 import dragnet from './dragnet.js';
+import flashGordon from './flash-gordon.js';
 import hillbillies from './hillbillies.js';
 import loneRanger from './lone-ranger.js';
 import loneStarWesterns from './lone-star-westerns.js';
 import nasa from './nasa.js';
 import nightCustomers from './night-customers.js';
 import oldTimeRadio from './old-time-radio.js';
+import oneStepBeyond from './one-step-beyond.js';
 import openMovies from './open-movies.js';
 import ozzie from './ozzie.js';
 import prelingerReel from './prelinger-reel.js';
@@ -33,6 +36,7 @@ export { row };
  */
 export const PACKS = [
   dragnet, hillbillies, ozzie, bMovieBunker, nightCustomers, prelingerReel, openMovies, oldTimeRadio,
-  loneRanger, annieOakley, ciscoKid, silentEra, loneStarWesterns, supermanCartoons, radioComedy, nasa,
+  loneRanger, annieOakley, ciscoKid, silentEra, loneStarWesterns, supermanCartoons, radioComedy,
+  oneStepBeyond, flashGordon, commercialBreak, nasa,
 ];
 
