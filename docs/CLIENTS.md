@@ -74,5 +74,12 @@ subtitles, `L`, `F`, `G`/`Esc`, `[` `]`) and an optional fullscreen-on-select mo
   It binds every interface rather than loopback only, because `server.js:509` still hardcodes `0.0.0.0`.
   Fullscreen is always escapable: `Esc` leaves it whether the player asked for it or `F11` did, and the
   window comes back with its title bar and resize border (`desktop/session.js`, `escapeAction`).
+- **The desktop app updates itself, and says which copies cannot.** An installed copy reads
+  `latest.yml` from the `desktop-v*` releases (`desktop/update.js`): the Windows installer and the Linux
+  AppImage replace their own files, while a portable exe and a `.deb`/`.rpm` are told where to download,
+  because a portable exe would get a second copy installed beside it and a system package needs root.
+  The version it compares is `desktop/package.json`'s, not the server's - no route, no field and no
+  database is involved. **Videodyne ▸ Install a local build…** does the same thing for a build that has
+  not been tagged yet, which is how a change is reviewed in the installed app.
 - **A client feature is a server feature only if the API grows.** Adding a control to one client means
   a route in `docs/API.md` and a note in this table; anything else is presentation.

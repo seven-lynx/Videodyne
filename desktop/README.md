@@ -8,7 +8,7 @@ A window around your Videodyne server's web UI, for a PC. Enter the server addre
 - Links to other sites open in your normal browser.
 - Windows: `Videodyne-Desktop-<version>-win-portable.exe` (one file, run it from anywhere) or `Videodyne-Desktop-<version>-win-setup.exe` (the installer: per-user, no admin prompt). Linux: `Videodyne-Desktop-<version>-linux.AppImage` (`chmod +x` and run) or `Videodyne-Desktop-<version>-linux.deb`, which asks the distribution for `ffmpeg` instead of downloading its own. `Videodyne-Desktop-<version>-linux.rpm` is that same package for Fedora and RHEL, minus the `ffmpeg` dependency - a machine without it downloads its own on the first start.
 
-Download from the [releases](https://github.com/seven-lynx/Videodyne/releases): one `desktop-v*` tag attaches all five files named above, plus `SHA256SUMS.txt` - download them into one directory and `sha256sum -c SHA256SUMS.txt` tells you the bytes arrived intact. `desktop-v` is this app's tag family - the plain `v*` tags on the same repository are the server's, and they build no installer. The Windows build is not code-signed, so SmartScreen may ask you to click "More info, Run anyway".
+Download from the [releases](https://github.com/seven-lynx/Videodyne/releases): one `desktop-v*` tag attaches all five files named above, plus `SHA256SUMS.txt` - whose lines cover the five artefacts **and** the `latest.yml` / `latest-linux.yml` the app's updater reads - and `sha256sum -c SHA256SUMS.txt` tells you the bytes arrived intact. `desktop-v` is this app's tag family - the plain `v*` tags on the same repository are the server's, and they build no installer. The Windows build is not code-signed, so SmartScreen may ask you to click "More info, Run anyway".
 
 This is a separate application from the pre-rename `WBTV` desktop client: installing it does not upgrade that one, which stays where it is until you remove it. Your remembered server address is carried over on the first start, from the old profile directory.
 
@@ -67,6 +67,44 @@ a server this app started: it wins over a `VIDEODYNE_HOST` you export before lau
 Everything it decided is in `settings.json` in the profile directory (`setup`, `embedded`, `browseRoots`,
 `lan`), so a reset is deleting that file. `Ctrl+Shift+S` points the window at another machine without
 losing the folders you chose.
+
+## Updates
+
+An installed copy keeps itself current from the [releases](https://github.com/seven-lynx/Videodyne/releases)
+page: it checks about fifteen seconds after it starts, and **Videodyne ▸ Check for updates…** asks at
+any time.
+
+- **Windows installer, Linux AppImage** - the update downloads in the background and a dialog offers
+  **Restart and update**. Every channel stops for about ten seconds first, because the new version
+  replaces the `resources/payload` this one is running from.
+- **Windows portable exe, `.deb`, `.rpm`** - these do not replace themselves, and the app says so: a
+  portable exe would get a second copy installed beside it, and a `.deb`/`.rpm` belongs to the package
+  that installed it, which needs root. A check tells you the newer version exists and opens the page.
+
+The check is one HTTPS request to `api.github.com` for the release list; nothing about your library,
+your channels or your settings leaves the machine. **`VIDEODYNE_NO_UPDATE_CHECK=1`** turns it off
+entirely, and `server.log` in the profile (whose tail **Server status…** shows) records what the last
+check found.
+
+Desktop releases are published as **prereleases**, so the check asks for those explicitly
+(`desktop/update.js`); a plain "latest" lookup would find nothing at all. The version compared is
+`desktop/package.json`'s, not the server's.
+
+The Windows build is not code-signed, and electron-updater only compares a publisher name when the
+package carries one - so the update's integrity rests on the SHA-512 in `latest.yml` (over HTTPS from
+GitHub) and on `SHA256SUMS.txt` beside it, not on the installer's author. Signing is what closes that,
+and it is a decision about the release line rather than about this code. A copy installed before this
+feature existed has no updater in it: install the first build that carries one by hand, once.
+
+### Reviewing a build you just made
+
+An update only ever moves forward to a *published* version, so an untagged change arrives through
+**Videodyne ▸ Install a local build…**: run `npm run dist:win` (or `dist:linux`), pick
+`dist/Videodyne-Desktop-<version>-win-setup.exe` in that dialog, and the app stops its server, hands over
+to the installer and closes. On Windows the installer runs silently into the folder this copy is
+installed in, so it replaces it instead of landing beside it; on Linux the artefact goes to the desktop
+(an AppImage is run, a `.deb` belongs to the package manager) and the window closes. The menu item is
+there only in an installed copy - `npm start` in a checkout already *is* the code being edited.
 
 
 ## Build it yourself

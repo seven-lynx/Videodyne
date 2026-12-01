@@ -154,7 +154,8 @@ test('the shell keeps the old header and the old profile, and CI follows the art
   assert.match(main, /\{ 'x-videodyne-key': s\.key, 'x-wbtv-key': s\.key \}/, 'the status probe carries both too');
   assert.match(main, /appData'\), 'WBTV', 'settings\.json'/, 'the profile moved with productName, so the old one is read');
   assert.match(main, /catch \{ \/\* unreadable profile/, 'carrying the profile over may not stop the launch');
-  assert.match(read('.github/workflows/desktop.yml'), /path: desktop\/dist\/Videodyne-Desktop-\*/, 'the uploaded artefact');
+  // the checkout may hand this file CRLF endings, so the line break is optional in the pattern
+  assert.match(read('.github/workflows/desktop.yml'), /path: \|\r?\n\s+desktop\/dist\/Videodyne-Desktop-\*/, 'the uploaded artefact');
 });
 
 // The fork relationship is the one claim nothing in the suite read: `NOTICE` cannot join `SURFACES`,

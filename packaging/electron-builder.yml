@@ -26,6 +26,10 @@ files:
   - embedded.js
   - supervisor.js
   - ffmpeg.js
+  # the two the update work added: main.js requires both, so omitting one packs a window that dies on a
+  # blank page at launch - the same failure `wizard/` and `ffmpeg.js` had before D4
+  - update.js
+  - localbuild.js
   - wizard/**/*
   # the tray's own image. `build/` is buildResources and is not packed (it names the .exe icon), so a
   # tray built from `build/icon.png` was an empty image at runtime and a blank space on the taskbar.
@@ -37,6 +41,16 @@ files:
 extraResources:
   - from: ../packaging/payload
     to: payload
+
+# Where an installed copy looks for a newer one, and the reason `latest.yml` / `latest-linux.yml` are
+# written beside the artefacts at all: electron-builder bakes this into `resources/app-update.yml` inside
+# the package, and electron-updater reads nothing else. `--publish never` in desktop/package.json keeps
+# both dist scripts from uploading - the tag run publishes through .github/workflows/desktop.yml's own
+# step, which is the one thing that has been proved to work.
+publish:
+  provider: github
+  owner: seven-lynx
+  repo: Videodyne
 
 win:
   target:

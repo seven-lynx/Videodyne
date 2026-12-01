@@ -50,14 +50,20 @@ jobs:
           sudo gem install fpm --no-document -v '1.18.0'
           fpm --version
       - run: npm run ${{ matrix.script }}
+      # latest.yml (and latest-linux.yml) is what an installed copy reads to find a newer one, so it has
+      # to reach the release beside the artefacts it describes; each leg writes its own platform's file.
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-${{ matrix.os }}
-          path: desktop/dist/Videodyne-Desktop-*
+          path: |
+            desktop/dist/Videodyne-Desktop-*
+            desktop/dist/latest*.yml
       - if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: desktop/dist/Videodyne-Desktop-*
+          files: |
+            desktop/dist/Videodyne-Desktop-*
+            desktop/dist/latest*.yml
           prerelease: true
           make_latest: false
 
@@ -71,10 +77,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: mkdir -p out && gh release download "$GITHUB_REF_NAME" --pattern 'Videodyne-Desktop-*' --dir out
+      # the update metadata is hashed too: latest.yml is the file an installed copy trusts for the
+      # installer's SHA-512, so the sums are the human check on exactly those bytes
+      - run: mkdir -p out && gh release download "$GITHUB_REF_NAME" --pattern 'Videodyne-Desktop-*' --pattern 'latest*.yml' --dir out
         env:
           GH_TOKEN: ${{ github.token }}
-      - run: cd out && sha256sum Videodyne-Desktop-* > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - run: cd out && sha256sum Videodyne-Desktop-* latest*.yml > SHA256SUMS.txt && cat SHA256SUMS.txt
       - run: gh release upload "$GITHUB_REF_NAME" out/SHA256SUMS.txt --clobber
         env:
           GH_TOKEN: ${{ github.token }}
