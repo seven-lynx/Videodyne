@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { hw, videoCodec, videoTail, globalArgs, encodersFor, detectHw, hasDrawtext, bitrateFor } from '../src/hw.js';
+import { hw, videoCodec, videoTail, globalArgs, encodersFor, detectHw, hasDrawtext, bitrateFor, bytesPerChannelHour, bufferVerdict } from '../src/hw.js';
 import { cfg } from '../src/config.js';
 
 // A Windows desktop cannot use VAAPI (there is no `/dev/dri` to pass through) and a container has no
@@ -91,5 +91,36 @@ test('the bitrate ladder follows the picture size in every encoder branch', () =
     assert.equal(bitrateFor(720).kbps, 3000);
   } finally { cfg.height = before.height; hw.active = before.active; }
   assert.equal(bitrateFor(999).kbps, 3000, 'anything off the ladder is 720p, as applyStreamSize decides');
+});
+
+// The live segments are the only thing on the tmpfs, so its size is the pause/rewind ceiling - and it is a
+// ceiling a 1080p install reaches: at the ladder's rate a 10-minute window costs 225 MB per channel at 720p
+// and twice that at 1080p, so a 2 GB buffer holds 9 channels or 4. `docs/ENVIRONMENT.md` claimed hours
+// across several channels; the arithmetic is what the Diagnostics tab now shows instead of the claim.
+test('the live buffer counts the channels that keep a full rewind window', () => {
+  const TWO_GB = 2 * 1024 ** 3;
+  assert.equal(bytesPerChannelHour(720), 1350000000, '3000 kbps for an hour, in bytes');
+  const at720 = bufferVerdict(TWO_GB, { height: 720, minutes: 10 });
+  assert.equal(at720.kbps, 3000);
+  assert.equal(at720.channels, 9);
+  assert.equal(at720.note, null, '720p is the height the count is compared against, so it warns about nothing');
+  const at1080 = bufferVerdict(TWO_GB, { height: 1080, minutes: 10 });
+  assert.equal(at1080.kbps, 6000);
+  assert.equal(at1080.channels, 4, 'twice the rate is half the channels');
+  assert.match(at1080.note, /4 channels keep a 10-minute rewind at 1080p: 720p keeps 9/);
+  assert.equal(bufferVerdict(TWO_GB, { height: 1080, minutes: 30 }).channels, 1, 'a longer rewind holds fewer');
+  assert.equal(bufferVerdict(TWO_GB, { height: 480, minutes: 10 }).note, null, 'a smaller picture holds more, so nothing to warn about');
+});
+
+test('a buffer that cannot hold one window says so instead of reporting zero channels as fine', () => {
+  const small = bufferVerdict(100 * 1024 ** 2, { height: 1080, minutes: 10 });
+  assert.equal(small.channels, 0);
+  assert.match(small.note, /cannot hold one 10-minute window at 1080p/);
+  assert.equal(bufferVerdict(0), null, 'nothing measured is no verdict, never zero channels');
+  assert.equal(bufferVerdict(undefined), null);
+  const off = bufferVerdict(2 * 1024 ** 3, { height: 999, minutes: 10 });
+  assert.equal(off.height, 720, 'an off-ladder height reads as 720p, as bitrateFor already does');
+  assert.equal(bufferVerdict(2 * 1024 ** 3, { height: 1080, minutes: 0 }).channels, null, 'rewind off means no window to hold');
+  assert.equal(bufferVerdict(2 * 1024 ** 3, { height: 1080, minutes: 0 }).note, null);
 });
 

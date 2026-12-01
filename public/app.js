@@ -917,6 +917,11 @@ async function tabDiagnostics(body) {
   const found = (ok, what) => (ok ? 'found' : `missing - ${what}`);
   const minutes = Math.round((st.uptimeSeconds || 0) / 60);
   const fontOk = !!(st.font && st.font.exists);
+  // What the pause/rewind buffer holds at the height in use: a 1080p channel costs twice a 720p one, so
+  // the count is the thing worth reading before blaming the channel (src/hw.js `bufferVerdict`).
+  const buf = st.buffer;
+  const bufferText = !buf ? 'not measured'
+    : `${buf.channels == null ? 'rewind off' : `${buf.channels} channel${buf.channels === 1 ? '' : 's'} for a ${buf.minutes}-minute rewind`} at ${buf.height}p · ${Math.round(buf.bytes / 1048576)} MB of buffer space`;
   body.append(
     h('h3', { style: 'margin-top:0' }, 'Server'),
     row('Version', `${st.version} · up ${minutes < 1 ? 'less than a minute' : `${minutes} min`} · ${st.memoryMB} MB`),
@@ -932,6 +937,7 @@ async function tabDiagnostics(body) {
     st.drawtext === false ? 'err' : st.drawtext ? '' : 'note'),
     row('Encoder', st.encoder || 'unknown'),
     row('Stream height', `${st.streamHeight}p`),
+    row('Live buffer', bufferText, buf && !buf.note ? '' : 'note'),
     h('h3', {}, 'Binaries'),
     row('ffmpeg', found(bins.ffmpeg, 'nothing can play'), bins.ffmpeg ? '' : 'err'),
     row('ffprobe', found(bins.ffprobe, 'media cannot be measured'), bins.ffprobe ? '' : 'err'),
@@ -944,6 +950,7 @@ async function tabDiagnostics(body) {
       : 'none'),
     h('p', { class: 'note' }, 'Install a missing binary, or point FFMPEG_PATH, FFPROBE_PATH or YTDLP_PATH at it and restart: a missing one costs that one feature, never the channel. The encoder is chosen at start-up and proven with a real test encode, so the CPU is used whenever the GPU refuses the job.'),
   );
+  if (buf && buf.note) body.append(h('p', { class: 'note' }, buf.note));
 }
 
 const THEMES = [

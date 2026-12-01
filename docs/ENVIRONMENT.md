@@ -73,9 +73,12 @@ Two facts about the defaults themselves:
 | command | `node --disable-warning=ExperimentalWarning src/server.js` | `Dockerfile:41` |
 
 The compose file publishes **8420 → 8080**, mounts `./config` and the media read-only, and gives
-`/tmp/videodyne` a 2 GB tmpfs (`docker-compose.yml:7-23`). The tmpfs size is the pause/rewind ceiling: a
-720p stream at this bitrate costs roughly 1 MB/s per watched channel, so 2 GB is hours of buffer across
-several channels, not a limit anyone reaches.
+`/tmp/videodyne` a 2 GB tmpfs (`docker-compose.yml:7-23`). The tmpfs size is the pause/rewind ceiling, and
+the encoder's rate is what spends it: 3000 kbps at 720p is 375 kB/s, so a 10-minute rewind window costs
+225 MB per watched channel, and 450 MB at 1080p where the ladder doubles the rate. 2 GB therefore holds
+nine channels at 720p and four at 1080p - so `/api/status` reports the count for the height and the pause
+buffer this install is actually using, and the Diagnostics tab shows it, rather than leaving it to be
+estimated.
 
 ## Hardware encoding
 
