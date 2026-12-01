@@ -99,6 +99,9 @@ GitHub) and on `SHA256SUMS.txt` beside it, not on the installer's author. Signin
 and it is a decision about the release line rather than about this code. A copy installed before this
 feature existed has no updater in it: install the first build that carries one by hand, once.
 
+Every file on a `desktop-v*` release also carries a build attestation, because it is the one check that
+does not depend on the release page being honest. `gh attestation verify Videodyne-Desktop-<version>-win-setup.exe --repo seven-lynx/Videodyne` proves the bytes came out of this repository's own workflow run and are the bytes that were published; it covers the five artefacts, the two `latest*.yml` files and `SHA256SUMS.txt`. It is provenance and not Authenticode - it gives the installer no publisher name, so the SmartScreen sentence above still stands.
+
 ### Reviewing a build you just made
 
 An update only ever moves forward to a *published* version, so an untagged change arrives through
