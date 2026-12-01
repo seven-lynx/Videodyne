@@ -80,7 +80,10 @@ subtitles, `L`, `F`, `G`/`Esc`, `[` `]`) and an optional fullscreen-on-select mo
   AppImage replace their own files, while a portable exe and a `.deb`/`.rpm` are told where to download,
   because a portable exe would get a second copy installed beside it and a system package needs root.
   The version it compares is `desktop/package.json`'s, not the server's - no route, no field and no
-  database is involved. **Videodyne ▸ Install a local build…** does the same thing for a build that has
-  not been tagged yet, which is how a change is reviewed in the installed app.
+  database is involved. **Setup ▸ Settings ▸ Desktop app** is the same answer on a screen the guide
+  already draws: the sentence, and the one button that follows from it (the four `update:*` channels of
+  `desktop/preload.js`), and nothing at all in a browser tab. **Videodyne ▸ Install a local build…** does
+  the same thing for a build that has not been tagged yet, which is how a change is reviewed in the
+  installed app.
 - **A client feature is a server feature only if the API grows.** Adding a control to one client means
   a route in `docs/API.md` and a note in this table; anything else is presentation.

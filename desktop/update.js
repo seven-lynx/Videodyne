@@ -48,4 +48,34 @@ function versionNote(current, next) {
   return next ? `${next} is available (you have ${current})` : `you have ${current}`;
 }
 
-module.exports = { SELF, MANUAL, OFF, RELEASES, ability, feed, manualUrl, versionNote };
+/**
+ * The one line Setup ▸ Settings shows, and the one button beside it.
+ *
+ * The window is the guide, which cannot read this file: `public/` is served without a bundler and never
+ * sees `desktop/`. So `main.js` sends the answer of this function along with the state, and the page only
+ * places two strings - which is also what keeps the wording in one place a test can reach. `action` is
+ * what the button does: `check` asks the release line, `install` restarts into a build already
+ * downloaded, `open` sends a copy that cannot replace itself to the page the build came from.
+ *
+ * The order matters. A downloaded update outranks an available one (same version, already on disk), and
+ * `checking` outranks both, because that is the only state in which the button must not be pressed again.
+ */
+function panel({
+  mode = OFF, why = '', version = '', available = null, downloaded = null,
+  checked = false, checking = false, error = '',
+} = {}) {
+  const v = version ? `Videodyne ${version}` : 'This copy';
+  const at = version || 'an unknown version';
+  const ask = (line) => ({ line, action: 'check', label: 'Check for updates', busy: false });
+  if (error) return { line: `Could not check for updates: ${error}`, action: 'check', label: 'Try again', busy: false };
+  if (checking) return { line: 'Checking the release line…', action: 'check', label: 'Check for updates', busy: true };
+  if (downloaded) return { line: `${downloaded} is downloaded: restart to install it.`, action: 'install', label: 'Restart and update', busy: false };
+  if (mode === OFF) return { line: `${v} does not update itself: ${why}.`, action: 'open', label: 'Open the release page', busy: false };
+  if (available && mode === SELF) return ask(`${versionNote(at, available)}, downloading in the background.`);
+  if (available) return { line: `${versionNote(at, available)} - ${why}.`, action: 'open', label: 'Open the download page', busy: false };
+  if (checked) return ask(`You have the newest release (${v}).`);
+  return ask(`${v} - check the release line for a newer build.`);
+}
+
+module.exports = { SELF, MANUAL, OFF, RELEASES, ability, feed, manualUrl, versionNote, panel };
+
