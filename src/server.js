@@ -22,7 +22,8 @@ import { ensureSchedule, ensureChannelSchedule, rescheduleFuture } from './sched
 import { probePending, loudnessPending } from './media.js';
 import { Broadcaster, hideKeys } from './broadcaster.js';
 import { installFatalHandlers } from './fatal.js';
-import { addAdUrls, processAds, removeAd } from './ads.js';
+import { addAdPack, addAdUrls, adPackStatus, processAds, removeAd, removeAdPack } from './ads.js';
+import { packById } from './adpacks/index.js';
 import { initAuth } from './auth.js';
 import { logoFile, saveLogo, removeLogo, MIME } from './logos.js';
 import { registerLogodl } from './logodl.js';
@@ -500,6 +501,25 @@ app.post('/api/ads', async (req) => {
   return { added };
 });
 app.delete('/api/ads/:id', async (req) => { removeAd(db, req.params.id); await rescheduleFuture(db); return { ok: true }; });
+
+// Ad packs (`src/adpacks/`): a pinned catalog of archive.org commercials, added and taken away whole.
+// Both writes re-plan behind `adsEnabled`, the way the single-URL routes above do, so a break that was
+// already planned airs from the new pool instead of waiting for the next plan.
+app.get('/api/adpacks', () => ({ packs: adPackStatus(db) }));
+app.post('/api/adpacks', async (req, reply) => {
+  const id = String(req.body?.id || '');
+  if (!packById(id)) return reply.code(404).send({ error: 'no such ad pack' });
+  const added = addAdPack(db, id);
+  if (getSettings(db).adsEnabled) await rescheduleFuture(db);
+  return { added };
+});
+app.delete('/api/adpacks/:id', async (req, reply) => {
+  const id = String(req.params.id || '');
+  if (!packById(id)) return reply.code(404).send({ error: 'no such ad pack' });
+  const removed = removeAdPack(db, id);
+  if (getSettings(db).adsEnabled) await rescheduleFuture(db);
+  return { removed };
+});
 
 // ---------------------------------------------------------------- announcements (text-to-speech)
 app.get('/api/promo/status', () => ttsStatus());
