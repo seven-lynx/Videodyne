@@ -63,7 +63,7 @@ The complete feature list, by area. For what's new in each version see the [rele
 
 - **"Coming up next" announcements**: after each programme a continuity slot plays a clip from inside the next programme while a voice reads what's on next and after that, with UP NEXT / AFTER THAT / LATER captions. Uses each programme's description, with sensible fallbacks.
   - **Generated locally and offline** with [Piper](https://github.com/rhasspy/piper): free, no AI service, nothing leaves your network.
-  - Two British voices built in; **more voices (British and American, including high-quality ones) install with one click** from Setup > Announcements, with a sample button.
+  - Two British voices built in; **more voices (British and American, including high-quality ones) install with one click** from Setup > Announcements, with a sample button and a volume slider for how loud the announcer sits over the programme.
   - **Natural speech**: years ("nineteen eighty-nine"), episode codes ("season four, episode ten"), abbreviations, numbers and punctuation pauses are said the way a person would say them.
   - Choose how many programmes to mention and how long the slot may run; announcements never hold up a tune-in.
 - **Classic ad breaks**: mid-programme breaks of a length and frequency you set.

@@ -149,3 +149,15 @@ export function subtitleFilter(assFile, offset) {
   const post = shift > 0.05 ? `,setpts=PTS-${shift.toFixed(3)}/TB` : '';
   return `${pre}subtitles=filename=${f}:fontsdir=${font}:force_style='${style}'${post}`;
 }
+
+// ---- the announcer's level -------------------------------------------------------------------------------------------------
+// The voice-over is the piece a viewer notices first, so how loud it sits is a setting (`promoVolume`, 10-100 in Setup >
+// Announcements) rather than a literal in the filter graph. ffmpeg's `volume` filter and an <audio> element both take a
+// linear factor, so a percentage is the only conversion either surface needs.
+const VOICE_PERCENT = 70; // the `promoVolume` default in db.js, for a caller that hands over something unusable
+
+/** A percentage (10-100) as the linear factor a `volume` filter takes: 70 -> 0.7. Clamped, never thrown. */
+export function announceVolume(percent) {
+  const p = Number(percent);
+  return Math.round(Math.min(100, Math.max(10, Number.isFinite(p) && p > 0 ? p : VOICE_PERCENT))) / 100;
+}

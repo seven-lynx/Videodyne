@@ -10,7 +10,7 @@ import { logoFile } from './logos.js';
 import { prepare as prepareNarration, cached as cachedNarration } from './tts.js';
 import { findLyrics, buildAss, fontFamily, parseLyrics } from './lyrics.js';
 import { resolveMedia, isRemote, remoteLyrics } from './mediaserver.js';
-import { select as selectStreams, subtitleFilter, filterPath } from './streams.js';
+import { select as selectStreams, subtitleFilter, filterPath, announceVolume } from './streams.js';
 import { openLive, forgetLive, isUrl } from './iptv.js';
 import { isYtPath, playableFor, forgetYt } from './youtube.js';
 import { getBlockAt, ensureChannelSchedule } from './scheduler.js';
@@ -368,11 +368,12 @@ export class Broadcaster {
     }
     v += e.tail + '[v]';
 
-    // sound: preview clip quietly underneath, announcer on top
+    // sound: preview clip quietly underneath, announcer on top at the level set in Setup > Announcements
     const fmt = 'aresample=48000,aformat=channel_layouts=stereo';
+    const vol = announceVolume(getSettings(this.db).promoVolume);
     let a;
-    if (narr && hasAudio) a = `[0:a:0]volume=0.18,${fmt}[a0];[1:a]${fmt},volume=0.85,apad[a1];[a0][a1]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95[a]`;
-    else if (narr) a = `[1:a]${fmt},volume=0.85,apad,alimiter=limit=0.95[a]`;
+    if (narr && hasAudio) a = `[0:a:0]volume=0.18,${fmt}[a0];[1:a]${fmt},volume=${vol},apad[a1];[a0][a1]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95[a]`;
+    else if (narr) a = `[1:a]${fmt},volume=${vol},apad,alimiter=limit=0.95[a]`;
     else if (hasAudio) a = `[0:a:0]volume=0.5,${fmt}[a]`;
     else { args.push('-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo'); a = `[${narr ? 2 : 1}:a]${fmt}[a]`; }
 

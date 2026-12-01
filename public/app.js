@@ -890,11 +890,17 @@ async function tabAnnounce(body) {
   const installed = st.voices.filter((v) => v.installed);
   const voiceSel = h('select', { onchange: (e) => put({ promoVoice: e.target.value }) }, installed.map((v) => h('option', { value: v.id, selected: v.id === s.promoVoice }, v.label)));
   const sampleMsg = h('span', { class: 'note' });
+  const volOut = h('span', { class: 'note' }, `${s.promoVolume}%`);
+  const volIn = h('input', { type: 'range', min: 10, max: 100, step: 5, value: s.promoVolume, style: 'width:200px',
+    oninput: (e) => { volOut.textContent = `${e.target.value}%`; },
+    onchange: (e) => put({ promoVolume: Number(e.target.value) }) });
   body.append(
     st.available && installed.length ? '' : h('p', { class: 'err' }, 'The speech engine (Piper) is not installed in this container, so announcements are switched off.'),
     boolField(s, 'promosEnabled', 'Announce what is coming up next', 'Between programmes: a clip from the next programme, with a voice reading out what is on next and after that.'),
     h('div', { class: 'row2' }, h('label', { style: 'width:280px' }, 'Announcer voice'), voiceSel,
-      h('button', { onclick: () => { sampleMsg.textContent = 'Loading…'; const a = new Audio('/api/promo/sample?voice=' + voiceSel.value); a.onplaying = () => (sampleMsg.textContent = ''); a.onerror = () => (sampleMsg.textContent = 'Could not play the sample'); a.play().catch(() => {}); } }, '▶ Play sample'), sampleMsg),
+      h('button', { onclick: () => { sampleMsg.textContent = 'Loading…'; const a = new Audio('/api/promo/sample?voice=' + voiceSel.value); a.volume = Number(volIn.value) / 100; a.onplaying = () => (sampleMsg.textContent = ''); a.onerror = () => (sampleMsg.textContent = 'Could not play the sample'); a.play().catch(() => {}); } }, '▶ Play sample'), sampleMsg),
+    h('div', { class: 'row2' }, h('label', { style: 'width:280px' }, 'Announcer volume'), volIn, volOut,
+      h('span', { class: 'note' }, 'How loud the voice sits over the programme clip, and the sample plays at this level too. 100% is the level the voice is generated at. The next announcement follows it, whether its speech is already cached or not.')),
     moreVoices(st),
     numField(s, 'promoCount', 'Programmes to mention', 'Up next, after that, later… (1 to 4). Short gaps automatically mention fewer.', { min: 1 }),
     boolField(s, 'promoReadPlots', 'Read out descriptions', 'Uses the plot from each NFO; falls back to the title, genre and year when there is none.'),

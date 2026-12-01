@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normLang, choose, select, subtitleFilter, filterPath } from '../src/streams.js';
+import { normLang, choose, select, subtitleFilter, filterPath, announceVolume } from '../src/streams.js';
 
 const A = (lang, title = '') => ({ lang, title });
 const S = (lang, codec = 'subrip', extra = {}) => ({ lang, codec, title: '', forced: false, ...extra });
@@ -94,3 +94,18 @@ test('a filter path escapes the drive colon for both filter levels and leaves a 
   assert.equal(filterPath('/config/subs/a.ass'), '/config/subs/a.ass');
   assert.ok(subtitleFilter('C:\\cfg\\subs\\a.ass', 0).includes('subtitles=filename=C\\\\:/cfg/subs/a.ass'));
 });
+
+// The announcer used to be a literal (0.85) in the filter graph, so "too loud" had no answer but a code change. It is a
+// percentage now, and the sample button and ffmpeg both want a linear factor: one conversion, clamped, so a value that
+// reaches the graph can never silence the voice-over or drive it into the limiter.
+test('the announcer is mixed at the level the setting names, and a useless value falls back to 70 %', () => {
+  assert.equal(announceVolume(70), 0.7);
+  assert.equal(announceVolume(35), 0.35); // the slider's step is 5, so 35 is a value a person can pick
+  assert.equal(announceVolume(100), 1);
+  assert.equal(announceVolume(5), 0.1, 'below the slider\'s floor is clamped up, not passed through');
+  assert.equal(announceVolume(150), 1, 'above full scale is clamped down: silence would be promosEnabled off');
+  for (const nothing of [null, undefined, '', 0, 'loud', Number.NaN]) {
+    assert.equal(announceVolume(nothing), 0.7, `a ${JSON.stringify(nothing)} level must not reach ffmpeg`);
+  }
+});
+

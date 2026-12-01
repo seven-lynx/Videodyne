@@ -197,6 +197,7 @@ const DEFAULTS = {
   scanOnStartup: true,
   promosEnabled: true,     // "coming up next" announcements between programmes
   promoVoice: 'alan',
+  promoVolume: 70,         // how loud the announcer sits, in percent of the level its voice is generated at (10-100)
   promoCount: 3,           // how many upcoming programmes to mention
   promoMaxSeconds: 60,
   promoReadPlots: true,
@@ -216,6 +217,7 @@ const DEFAULTS = {
 // ---- settings are validated on the way in AND on the way out, so one bad value (a blank box, "0", NaN) can never reach the scheduler
 const RANGES = {
   pauseBufferMinutes: [0, 30], scanIntervalMinutes: [5, 1440], promoCount: [1, 4], promoMaxSeconds: [15, 120], alignMinutes: [1, 60],
+  promoVolume: [10, 100],
   breakEveryMinutes: [5, 180], breakLengthMinutes: [0.5, 15], minChannelMinutes: [0, 1000], movieStudioMinFilms: [1, 1000],
   minTrackSeconds: [0, 3600], maxTrackSeconds: [1, 86400],
 };

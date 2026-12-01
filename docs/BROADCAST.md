@@ -49,7 +49,7 @@ to catch up after a slow seek. A URL input (`ms://` resolved, archive.org, a liv
 |---|---|---|
 | content | `runContent` (`:403-426`) | the file, with the preferred audio track selected, subtitles burned in when needed, the channel bug, and a lower-third for a music video |
 | a radio track | `runAudio` + `audioVisual` (`:428-476`) | generated background, cover art, now-playing text, a live waveform, and synced lyrics when the track has them |
-| an announcement | `runPromo` (`:300-370`) | a clip from inside the next programme at 0.18 volume under the announcer at 0.85, with UP NEXT / AFTER THAT captions in a bar at the bottom |
+| an announcement | `runPromo` (`:300-370`) | a clip from inside the next programme at 0.18 volume under the announcer at `promoVolume` (70 % unless it is changed), with UP NEXT / AFTER THAT captions in a bar at the bottom |
 | a station ident | `runIdent` (`:553-572`) | a solid colour chosen by channel id, the channel number and name, a fade, and a 659 Hz sting |
 | closedown | `runSignoff` (`:534-550`) | `pal75bars` with a caption — "has closed down for the night" and when programmes resume — over a quiet 1 kHz tone |
 | a failure slate | `runSlate` (`:574-581`) | `smptebars` and a tone: what a viewer sees when there is nothing playable |

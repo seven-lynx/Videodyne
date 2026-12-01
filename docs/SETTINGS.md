@@ -43,6 +43,7 @@ that is not in `DEFAULTS` is not a setting: it is ignored on write and on read.
 | `scanOnStartup` | `true` | bool | one scan 20 s after boot | `server.js` |
 | `promosEnabled` | `true` | bool | "coming up next" announcements between programmes | `scheduler.js` |
 | `promoVoice` | `alan` | a voice id | which installed Piper voice reads them | `scheduler.js`, `broadcaster.js` |
+| `promoVolume` | `70` | 10–100 | how loud the announcer sits over the programme clip, as a percentage of the level its voice is generated at | `broadcaster.js` |
 
 | `promoCount` | `3` | 1–4 | how many upcoming programmes to mention | `scheduler.js` |
 | `promoMaxSeconds` | `60` | 15–120 | the longest an announcement slot may run | `scheduler.js` |
@@ -85,4 +86,5 @@ schedule rebuilt, and one waits for the encoder to restart:
 | `pauseBufferMinutes` | the next playlist sync — the buffer is a file window, not something the encoder knows |
 | `autoScan`, `scanIntervalMinutes`, `scanOnStartup` | the next minute — the scan ticker re-reads settings every 60 s (`server.js:542-546`) |
 | `promoVoice` | the next announcement generated; audio already cached keeps its voice |
+| `promoVolume` | the next announcement, cached or not — the level is applied when the slot airs, so speech already generated follows it |
 
