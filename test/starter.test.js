@@ -40,6 +40,8 @@ test('every pack declares what a channel and a licence need', () => {
     assert.ok(BASES.has(p.basis), `${p.id}: basis must be one of ${[...BASES].join(', ')}`);
     assert.match(p.source, /^https:\/\//, `${p.id} must name where it came from`);
     assert.match(p.verified, /^\d{4}-\d{2}-\d{2}$/, `${p.id} needs the date it was verified`);
+    assert.ok(p.pdMark == null || typeof p.pdMark === 'boolean', `${p.id}: pdMark must be a boolean when present`);
+    if (p.pdMark) assert.equal(p.basis, 'pd-us', `${p.id}: pdMark is a public-domain claim, so its basis must be pd-us`);
   }
 });
 

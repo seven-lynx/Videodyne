@@ -98,7 +98,11 @@ async function resolveWith(identifier, { prefer = null, doFetch = fetch, pick, m
   if (!(seconds > 0)) throw new Error('that archive.org item does not say how long it is'); // the scheduler could not place it
   const year = yearOf(j.metadata);
   const title = String(j.metadata?.title || id).replace(/\s+/g, ' ').trim().slice(0, 180);
-  return { url: downloadUrl(id, file.name), seconds, title: year ? `${title} (${year})` : title, year };
+  // The uploader's own licence mark, when there is one. A pack that cannot rest on a series-wide
+  // public-domain claim (a commercial, a doubtful episode) sets `pdMark`, and `tools/starter.mjs`
+  // refuses any row whose item carries no mark, so the evidence travels with the row.
+  const license = String(j.metadata?.licenseurl || '').trim();
+  return { url: downloadUrl(id, file.name), seconds, title: year ? `${title} (${year})` : title, year, license };
 }
 
 /** A video item — an ad, a starter programme: the playable MP4 for it. */

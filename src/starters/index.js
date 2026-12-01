@@ -18,9 +18,10 @@ import prelingerReel from './prelinger-reel.js';
 export { row };
 
 /**
- * The catalog, in the order the Libraries tab lists it. Every pack but the last is a manifest of
+ * The catalog, in the order the Libraries tab lists it. Every pack but `nasa` is a manifest of
  * pinned archive.org rows; `nasa` is a `live` pack - one stream URL and nothing to pin - and it is
- * `optIn`, so the first boot offers it without seeding it (`src/starter.js`).
+ * `optIn`, so the first boot offers it without seeding it (`src/starter.js`). It stays last so the
+ * live pack is the one entry the catalog cannot fold from a manifest.
  * @type {Array<object>}
  */
 export const PACKS = [dragnet, hillbillies, ozzie, bMovieBunker, nightCustomers, prelingerReel, openMovies, oldTimeRadio, nasa];

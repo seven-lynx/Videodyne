@@ -42,7 +42,7 @@ pinned. Its sync writes one `live_streams` row - the row a pasted YouTube link w
 `syncLiveChannels` makes the channel, `/api/epg` gives it a rolling two-hour entry, and the stream check
 marks it dead rather than airing a test card. `yt-dlp` is what turns the URL into something ffmpeg
 opens, so on a host without it the channel is listed and plays nothing. It is `optIn`: a first boot
-seeds the eight archive.org packs and only offers this one, because nothing about a live feed can be
+seeds the archive.org packs and only offers this one, because nothing about a live feed can be
 proved offline.
 
 ## What a basis means
@@ -53,6 +53,11 @@ proved offline.
 | `cc-by` | the rights holder released it under Creative Commons Attribution | the credit travels with the work, so the row's description carries it |
 | `us-gov` | a work of the US federal government | nothing beyond keeping the source named |
 | `artist-permitted` | the performer or label permits the recording to be shared | the permission's terms, which the row's description states |
+
+A pack whose rights rest on the item rather than on a series-wide claim sets `pdMark: true`. The
+validator then requires every row's item to carry a public-domain mark or CC0 in its own
+`licenseurl`, and a row without one fails instead of shipping - because "it is in a public-domain
+collection" is not evidence.
 
 The claim is per row, and `test/starter.test.js` refuses a row with no basis, a public-domain row
 whose name or file looks like a restoration, and any pack under three quarters of an hour of
@@ -101,10 +106,12 @@ node tools/starter.mjs                      # every row, against archive.org
 node tools/starter.mjs --pack dragnet       # one pack
 node tools/starter.mjs --discover "title:(the big combo) AND mediatype:movies" --limit 10
 node tools/starter.mjs --discover "collection:oldtimeradio AND mediatype:audio" --audio --limit 20
+node tools/starter.mjs --discover "collection:classic_tv_commercials AND licenseurl:*publicdomain* AND year:[1950 TO 1963]" --pd-mark --limit 30
 ```
 
 `--audio` reads the hits with the spoken-word resolver, so an MP3 item emits a row; without it a
-discover search only understands video.
+discover search only understands video. `--pd-mark` drops any hit whose item carries no public-domain
+mark or CC0, which is how a gated pack is generated.
 
 `--discover` prints rows in the exact shape `src/starters/row.js` takes, so growing a pack is: search,
 paste, then run the validator. It fails on an item that has gone dark, a file that moved, or a
