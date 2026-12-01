@@ -19,7 +19,7 @@ import { discoverPlex, plexClientId } from './plex.js';
 import { subsonicDiscover } from './navidrome.js';
 import { registerImvdb } from './imvdb.js';
 import { ensureSchedule, ensureChannelSchedule, rescheduleFuture } from './scheduler.js';
-import { probePending } from './media.js';
+import { probePending, loudnessPending } from './media.js';
 import { Broadcaster, hideKeys } from './broadcaster.js';
 import { installFatalHandlers } from './fatal.js';
 import { addAdUrls, processAds, removeAd } from './ads.js';
@@ -67,12 +67,12 @@ function bufferState() {
 app.addContentTypeParser(['image/png', 'image/jpeg', 'image/webp'], { parseAs: 'buffer', bodyLimit: 2 * 1024 * 1024 }, (req, body, done) => done(null, body));
 
 // ---------------------------------------------------------------- scanning
-const scan = { running: false, phase: 'idle', library: null, dirs: 0, files: 0, changed: 0, removed: 0, probe: null, started: 0, finished: 0, error: null, auto: false };
+const scan = { running: false, phase: 'idle', library: null, dirs: 0, files: 0, changed: 0, removed: 0, probe: null, loud: null, started: 0, finished: 0, error: null, auto: false };
 
 const scanQueue = new Set(); // library ids requested while a scan was already running ('all' = everything)
 async function runScan(libraryIds, auto = false) {
   if (scan.running) { for (const id of libraryIds || ['all']) scanQueue.add(id); return false; }
-  Object.assign(scan, { running: true, phase: 'scanning', dirs: 0, files: 0, changed: 0, removed: 0, probe: null, started: Date.now(), error: null, auto });
+  Object.assign(scan, { running: true, phase: 'scanning', dirs: 0, files: 0, changed: 0, removed: 0, probe: null, loud: null, started: Date.now(), error: null, auto });
   const upcoming = () => new Map(db.prepare('SELECT channel_id AS c, COUNT(*) AS n FROM programmes WHERE end > ? GROUP BY channel_id').all(Date.now() / 1000).map((r) => [r.c, r.n]));
   const before = upcoming();
   try {
@@ -88,6 +88,9 @@ async function runScan(libraryIds, auto = false) {
     if (failed.length) scan.error = `Could not scan: ${failed.join(', ')}`;
     scan.phase = 'reading durations';
     await probePending(db, (done, total) => { scan.probe = `${done}/${total}`; });
+    // loudness rides on the same scan, after the durations: it is not needed to build a channel, only to air one at a level
+    scan.phase = 'measuring loudness';
+    await loudnessPending(db, (done, total) => { scan.loud = `${done}/${total}`; });
     scan.phase = 'building channels';
     // Channel inference is heavy (over a second of blocked server on a large library), so only redo it when the scan actually
     // found something new or gone; the usual hourly rescan of an unchanged library then costs nothing.
