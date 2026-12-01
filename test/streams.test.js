@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normLang, choose, select, subtitleFilter, filterPath } from '../src/streams.js';
+import { normLang, choose, select, subtitleFilter, filterPath, gainFor, contentAudio } from '../src/streams.js';
 
 const A = (lang, title = '') => ({ lang, title });
 const S = (lang, codec = 'subrip', extra = {}) => ({ lang, codec, title: '', forced: false, ...extra });
@@ -93,4 +93,30 @@ test('a filter path escapes the drive colon for both filter levels and leaves a 
   assert.equal(filterPath('C:\\cfg\\subs\\a.ass'), 'C\\\\:/cfg/subs/a.ass');
   assert.equal(filterPath('/config/subs/a.ass'), '/config/subs/a.ass');
   assert.ok(subtitleFilter('C:\\cfg\\subs\\a.ass', 0).includes('subtitles=filename=C\\\\:/cfg/subs/a.ass'));
+});
+
+test('the gain is what brings a measured programme to -23 LUFS, and nothing else', () => {
+  assert.equal(gainFor(-33), 10); // a quiet print comes up
+  assert.equal(gainFor(-13), -10); // a loud master comes down
+  assert.equal(gainFor(-23), 0);
+  assert.equal(gainFor(-27.4), 4.4); // rounded to 0.1 dB, so the filter string is stable
+});
+
+test('a measurement is clamped, and one that never happened leaves the audio alone', () => {
+  // -60 LUFS would ask for +37 dB; the clamp is what stops a bad measurement from clipping a real programme
+  assert.equal(gainFor(-60), 12);
+  assert.equal(gainFor(0), -12);
+  for (const nothing of [null, undefined, '', 'loud', Number.NaN, {}]) {
+    assert.equal(gainFor(nothing), 0, `a ${JSON.stringify(nothing)} measurement must not move the audio`);
+  }
+});
+
+test('the programme filter carries the gain, and switching it off restores the untouched chain', () => {
+  const base = 'aresample=48000:async=1:first_pts=0,aformat=channel_layouts=stereo';
+  assert.equal(contentAudio(-27.4), `${base},volume=4.4dB,alimiter=limit=0.95`);
+  // Off - and a programme nobody measured - send the chain this path sent before loudness existed, byte for byte:
+  // a real switch, not a 0 dB gain with a limiter left on it.
+  assert.equal(contentAudio(-27.4, false), base);
+  assert.equal(contentAudio(null), base);
+  assert.equal(contentAudio(-23), base);
 });

@@ -191,6 +191,7 @@ const DEFAULTS = {
   language: 'eng',         // preferred language: its audio track is used, and its subtitles are burned in when a file has no audio in it
   subtitleMode: 'foreign', // off | foreign (only when there is no audio in your language, plus forced subtitles) | always
   channelBug: true,        // small channel logo (or name) in the corner of programmes
+  normaliseLoudness: true, // match every programme to -23 LUFS from the scan's measurement; a file nobody measured plays unchanged
   identsEnabled: false,    // a short generated station ident before each programme
   signOffEnabled: false,   // "closedown": a test card overnight, like old TV
   signOffFrom: '03:00',
