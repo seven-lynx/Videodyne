@@ -437,7 +437,7 @@ export function getBlockAt(db, channelId, t) {
   // language from one query rather than two that could disagree (src/tracks.js)
   return db.prepare(`SELECT b.*, COALESCE(i.path, a.file) AS file, i.kind AS item_kind, i.show_id AS item_show, s.audio_pref AS show_audio,
       i.title AS m_title, i.artist AS m_artist, i.album AS m_album,
-      i.poster AS m_poster, i.runtime AS m_runtime, i.year AS m_year, i.genres AS m_genres FROM blocks b
+      i.poster AS m_poster, i.runtime AS m_runtime, i.lufs AS m_lufs, i.year AS m_year, i.genres AS m_genres FROM blocks b
     LEFT JOIN items i ON i.id = b.item_id LEFT JOIN ads a ON a.id = b.ad_id LEFT JOIN shows s ON s.id = i.show_id
     WHERE b.channel_id=? AND b.start<=? AND b.end>? ORDER BY b.start DESC LIMIT 1`).get(channelId, t, t);
 }
