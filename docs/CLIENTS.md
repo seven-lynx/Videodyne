@@ -41,7 +41,8 @@ Every client implements the same shape, because they render the same `/api/epg` 
 
 - a Freeview-style grid with a now/next column and poster, plot, cast, year, rating and genres;
 - **filter chips**: All / TV / Movies / Music / Radio / Live / Networks / Genres, plus one chip per
-  channel group that owns a channel;
+  channel group the owner set that owns a channel (a starter pack's group names its channel and adds
+  none);
 - **pause and rewind** inside the server's window, with a "return to live" action;
 - an info banner with a progress bar, "N min left", what is next, and how far behind live the viewer is;
 - **channel surfing**: number entry, channel up/down, last channel;

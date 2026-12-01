@@ -328,7 +328,10 @@ export function inferChannels(db) {
       units.set(key, u);
     }
     u.ids.push(r.id); u.seconds += r.runtime;
-    if (r.grp && String(r.grp).trim() && (r.kind === 'clip' || r.gmode === 'single' || r.gmode === 'both')) idGrp.set(r.id, String(r.grp).trim()); // only a real channel group makes a chip; a label on an ordinary library does not
+    // only a real channel group makes a chip; a label on an ordinary library does not. A pack's group names its one
+    // curated channel and is no category of its own: it would be a chip holding a single channel, next to the TV or
+    // Movies chip that already lists it (`clearPackChips` takes back one written before this rule)
+    if (r.grp && r.lib_type !== 'starter' && String(r.grp).trim() && (r.kind === 'clip' || r.gmode === 'single' || r.gmode === 'both')) idGrp.set(r.id, String(r.grp).trim());
     const studios = [...JSON.parse(r.s_studios || '[]'), ...JSON.parse(r.studios || '[]')];
     const genres = [...JSON.parse(r.s_genres || '[]'), ...JSON.parse(r.genres || '[]')];
     for (const s of new Set(studios)) { const n = normStudio(s); if (!u.studios.has(n.norm)) u.studios.set(n.norm, n); }
@@ -462,6 +465,26 @@ export function inferChannels(db) {
     }
     for (const [key, ch] of existing) if (!assign.has(key) && !key.startsWith('live:')) upd.run(ch.auto_name, 0, ch.kind, null, ch.network, ch.id); // emptied channels (live ones: syncLiveChannels)
   });
+}
+
+/**
+ * Take back a chip a starter pack was given before `inferChannels` stopped giving one.
+ *
+ * A pack is one curated channel, so its `channel_group` names that channel and is not a filter chip of its
+ * own: a guide with a chip per pack is a row of tabs holding one channel each, beside the TV, Movies or Radio
+ * chip that already lists the same channel. The rule lives in `inferChannels`, which only runs on a scan or a
+ * setting change, so an installed guide keeps the chips it was planned with - this clears them on boot, in
+ * one statement, rather than asking the owner to rebuild. A group name the owner also gives an ordinary
+ * library, on a channel that library feeds, keeps its chip.
+ */
+export function clearPackChips(db) {
+  const { changes } = db.prepare(`UPDATE channels SET grp=NULL WHERE grp IS NOT NULL
+    AND EXISTS (SELECT 1 FROM libraries WHERE type='starter' AND TRIM(COALESCE(channel_group,''))=TRIM(channels.grp))
+    AND NOT EXISTS (SELECT 1 FROM channel_items ci JOIN items i ON i.id=ci.item_id JOIN libraries l ON l.id=i.library_id
+      WHERE ci.channel_id=channels.id AND l.type<>'starter' AND TRIM(COALESCE(l.channel_group,''))=TRIM(channels.grp))`).run();
+  const cleared = Number(changes || 0);
+  if (cleared) console.log(`[channels] ${cleared} pack channel(s) left the chip row: a pack names its channel, it is no category`);
+  return { cleared };
 }
 
 /**

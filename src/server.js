@@ -12,7 +12,7 @@ import { registerGuide } from './guide.js';
 import { registerTracks, trackState } from './tracks.js';
 import { scanLibrary } from './scanner.js';
 import { ensureStarterPacks, addStarterPack, removeStarterPack, starterCatalog } from './starter.js';
-import { inferChannels, syncLiveChannels, talkPerTitle, setChannelNumber, renumberBands, setLibraryEnabled, CHANNEL_COLUMNS } from './channels.js';
+import { inferChannels, syncLiveChannels, talkPerTitle, setChannelNumber, renumberBands, setLibraryEnabled, clearPackChips, CHANNEL_COLUMNS } from './channels.js';
 import { checkStreams, isUrl } from './iptv.js';
 import { discover, forgetSource, normalizeUrl } from './mediaserver.js';
 import { discoverPlex, plexClientId } from './plex.js';
@@ -616,6 +616,9 @@ if (starterSeed.seeded) {
 // An install that predates the number bands is laid out once, here, so the first guide the port answers is
 // already in order - and a channel whose number the owner set by hand is left where they put it. The
 // marker makes it once, and the pass after the seed sees the starter channels too (`docs/CHANNELS.md`).
+// Before it, the chips: a guide planned before a pack stopped being a chip of its own still carries one per
+// pack, and the boot is the only place an install that never re-plans would lose them (`clearPackChips`).
+clearPackChips(db);
 const renumbered = renumberBands(db);
 if (renumbered.moved) console.log(`[numbers] ${renumbered.moved} channel(s) moved into their band`);
 try { await app.listen({ port: cfg.port, host: cfg.host }); } catch (e) { console.error('cannot listen on', `${cfg.host}:${cfg.port}`, e); process.exit(1); }

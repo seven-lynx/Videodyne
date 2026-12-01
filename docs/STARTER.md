@@ -56,6 +56,10 @@ channels sit outside the roster. Concretely, adding a pack writes a `libraries` 
 manifest into items (`src/starter.js`), so nothing in the catalog has to know what a channel is. Each
 item's `runtime` is the manifest's own, so a first boot schedules without asking archive.org anything.
 
+That group names the channel and is not a filter chip: the guide's chips are categories, and a chip per
+pack would be a row of tabs holding one channel each, beside the TV or Movies chip that already lists
+it. So a pack channel appears under its category like any other channel (`docs/CHANNELS.md`).
+
 A `talk_interviews` pack is the same idea with spoken-word rows: one shuffled station named after the
 pack, playing one episode at a time. Its rows are MP3s rather than MP4s, which is where an audio pack
 differs - `src/archive.js` picks the playable audio copy (the longest derivative, never a lossless
