@@ -1,5 +1,5 @@
 // NASA TV (US, live). A pack whose source is a live stream rather than an archive.org manifest, and the
-// reference for the fourteen that follow it (`src/starters/index.js`).
+// reference for the thirteen that follow it (`src/starters/index.js`).
 //
 // It is here because NASA retired the HLS channel it used to publish (`ntv1`, `ntv2`, `ntv3` all
 // stopped answering on 2026-11-29) for NASA+, and its own YouTube channel is the feed that still does.
