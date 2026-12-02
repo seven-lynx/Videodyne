@@ -17,20 +17,32 @@ security all live in it. Both Android apps carry a settings screen for the serve
 
 Measured from the source, not from intent:
 
-| Route | Web | Android (both) |
-|---|---|---|
-| `GET /api/channels` | ✓ | ✓ |
-| `GET /api/epg` | ✓ | ✓ (`slim=1`) |
-| `GET /api/items/:id` | ✓ | ✓ |
-| `GET /api/art/:id` | ✓ | ✓ |
-| `GET /live/:id/index.m3u8` + segments | ✓ | ✓ |
-| `POST /live/:id/stop` | ✓ | ✓ |
-| `GET /api/settings`, `PUT /api/settings` | ✓ | ✓ |
-| `GET /api/scan`, `POST /api/scan` | ✓ | ✓ |
-| `GET /api/libraries`, `/api/browse`, `/api/sources` | ✓ | — |
-| `GET /api/ads`, `POST /api/ads`, `DELETE /api/ads/:id` | ✓ | — |
-| `/api/auth/*` | ✓ | access key only |
-| `/api/imvdb/*`, `/api/promo/*`, `/api/hw`, `/api/live/*` | ✓ | — |
+| Route | Web | Desktop | Android TV | Android phone | Roku |
+|---|---|---|---|---|---|
+| `GET /api/channels` | ✓ | ✓ | ✓ | ✓ | - no app |
+| `GET /api/epg` | ✓ | ✓ | ✓ (`slim=1`) | ✓ (`slim=1`) | - no app |
+| `GET /api/items/:id` | ✓ | ✓ | ✓ | ✓ | - no app |
+| `GET /api/art/:id` | ✓ | ✓ | ✓ | ✓ | - no app |
+| `GET /live/:id/index.m3u8` + segments | ✓ | ✓ | ✓ | ✓ | - no app |
+| `POST /live/:id/stop` | ✓ | ✓ | ✓ | ✓ | - no app |
+| `GET /api/settings`, `PUT /api/settings` | ✓ | ✓ | ✓ | ✓ | - no app |
+| `GET /api/scan`, `POST /api/scan` | ✓ | ✓ | ✓ | ✓ | - no app |
+| `GET /api/libraries`, `/api/browse`, `/api/sources` | ✓ | ✓ | - setup | - setup | - no app |
+| `GET /api/ads`, `POST /api/ads`, `DELETE /api/ads/:id` | ✓ | ✓ | - setup | - setup | - no app |
+| `/api/auth/*` | ✓ | ✓ | ✓ | ✓ | - no app |
+| `/api/imvdb/*`, `/api/promo/*`, `/api/hw`, `/api/live/*` | ✓ | ✓ | - setup | - setup | - no app |
+
+Two rectangles of `-` and one reason each. **Desktop** answers every row the web UI answers, because the
+window loads the same pages (`desktop/main.js:31`) - a viewing difference between them is a defect, not a
+divergence, and the shell's own surfaces (tray, updates, "Install a local build...") are not client
+capabilities. **`setup`** is the web UI's job: libraries, sources, adverts and the music-video tools are
+one settings screen on one surface, and a phone or TV copy would be a second screen to keep in step.
+**`no app`** is the Roku column: there is no Roku app yet, so the column is filled in as that client is
+built, and a `-` without a reason is the drift this table exists to catch.
+
+Both Android flavours authenticate with the access key in the URL (`?key=`, `src/auth.js:70`) rather than
+a cookie, which is also the only form a Roku's own `Video` node can carry; the web UI logs in and holds a
+cookie, and the desktop window carries the key as a header (`desktop/main.js:51`).
 
 Android asks for the guide with `slim=1` (`Api.kt`), which is the same payload with empty fields
 removed — the difference between a comfortable and an uncomfortable response on a TV box.
