@@ -62,8 +62,13 @@ they belong against. The reason is recorded at `src/adpacks/index.js:22`.
 - **A hole in the schedule can be filled from a pack.** `pickFiller` (`src/broadcaster.js:391`) asks
   `adPlayable` (`src/ads.js:155`) rather than checking for a local file, which is what lets a streamed
   spot cover a gap.
-- **It is only on the channels it names.** A pack declares `kind` (`tv`), and the pool query keeps the
-  spots off movie channels. There is no movie-trailer pack yet; the column is there for one.
+- **A spot made for television is television wherever it airs.** A pack declares `kind` (`tv`), and
+  `AD_KINDS` (`src/scheduler.js:168`) decides which kinds accept it: a `tv` spot airs on TV, clips and
+  film channels alike, a `movie`-kind trailer stays on film channels, and `all` airs anywhere. There is
+  no movie-trailer pack yet; the column is there for one.
+- **Every channel that can break does.** A TV and a film channel break mid-programme, a clips channel
+  breaks after each 30-minute rotation entry, and a spoken-word station breaks between two programmes.
+  A music or radio station plays back to back and never breaks (`docs/SCHEDULE.md` §5).
 
 ## Adding and removing
 

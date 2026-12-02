@@ -165,6 +165,16 @@ export function signOffEnd(settings, t) {
   return end.getTime() / 1000;
 }
 
+/**
+ * Which spots a channel kind may air. A spot made for television (`'tv'`, the kind every shipped pack
+ * carries) is television wherever it airs, so a clips channel - television material played back to back -
+ * and a movie channel take it too; a trailer (`'movie'`) stays on film channels. `'all'` is the Ads tab's
+ * own "any channel" and matches everywhere. This table is the whole of the rule: `extendOne` keeps the
+ * pool, and only `extendChannel` decides whether a kind breaks at all (`extendRotation` is passed a pool
+ * for clips alone, because a music or radio station is a jukebox).
+ */
+const AD_KINDS = { tv: ['tv', 'all'], clips: ['tv', 'all'], movie: ['movie', 'tv', 'all'], music: ['all'], radio: ['tv', 'all'] };
+
 function extendChannel(db, ch, settings, ads, now, horizon, idents = []) {
   let t = db.prepare('SELECT MAX(end) AS m FROM blocks WHERE channel_id=?').get(ch.id).m;
   const floorHist = now - HISTORY_HOURS * 3600;
@@ -178,9 +188,14 @@ function extendChannel(db, ch, settings, ads, now, horizon, idents = []) {
   if (!items.length) return;
   if (items[0].kind === 'talk') {
     const lib = db.prepare('SELECT type FROM libraries WHERE id=?').get(items[0].library_id);
-    return extendTalk(db, ch, items, t, horizon, lib?.type || 'talk_interviews');
+    return extendTalk(db, ch, items, t, horizon, lib?.type || 'talk_interviews', ads, settings);
   }
-  if (ch.kind === 'music' || ch.kind === 'clips' || ch.kind === 'radio') return extendRotation(db, ch, items, t, horizon);
+  if (ch.kind === 'music' || ch.kind === 'clips' || ch.kind === 'radio') {
+    // A music or radio station plays back to back and stays that way; a clips channel is television
+    // whose programmes happen to be short, so it takes a break between rotation entries like any other
+    // channel. That is the difference the pool below is passed on: everything, or nothing.
+    return extendRotation(db, ch, items, t, horizon, ch.kind === 'clips' ? ads : [], settings);
+  }
   const pick = items.some((i) => i.lib_type === 'youtube_games') ? makeReplayPicker(db, ch, items) : makePicker(db, ch, items, settings);
 
   // "coming up next" announcements need to know the next few programmes, so we plan a few items ahead
@@ -275,16 +290,23 @@ function extendChannel(db, ch, settings, ads, now, horizon, idents = []) {
 const ROTATION = 30 * 60; // music/radio: one guide entry per half hour of non-stop tracks
 
 /**
- * Music video and radio channels play back to back, with no adverts or announcements. Each guide entry is a ~30 minute
- * rotation made of many tracks (one block per track), so the guide stays readable and the stream shows what is playing.
+ * Music video and radio channels play back to back, with no adverts or announcements; a clips channel
+ * gets `ads` passed in and takes a break after each rotation entry, the way a channel of short
+ * television programmes does. Each guide entry is a ~30 minute rotation made of many tracks (one block
+ * per track), so the guide stays readable and the stream shows what is playing.
  */
-function extendRotation(db, ch, items, t, horizon) {
+function extendRotation(db, ch, items, t, horizon, ads = [], settings = null) {
   items = items.filter((i) => i.runtime >= 1); // a zero-length file would otherwise add thousands of blocks to fill the half hour
   if (!items.length) return;
   const recent = db.prepare("SELECT item_id FROM blocks WHERE channel_id=? AND kind='content' ORDER BY start DESC LIMIT 400").all(ch.id).map((r) => r.item_id).reverse();
   const byId = new Map(items.map((i) => [i.id, i]));
   const insProg = db.prepare('INSERT INTO programmes(channel_id,item_id,start,end) VALUES(?,?,?,?)');
   const insBlock = db.prepare("INSERT INTO blocks(channel_id,programme_id,kind,item_id,ad_id,in_point,start,end) VALUES(?,?,'content',?,NULL,0,?,?)");
+  // a break is not part of a programme: it sits between two rotation entries, exactly like the stray
+  // breaks `rescheduleFuture` clears, so no guide entry ever claims its airtime
+  const insAd = db.prepare("INSERT INTO blocks(channel_id,programme_id,kind,item_id,ad_id,in_point,start,end) VALUES(?,NULL,'ad',NULL,?,?,?,?)");
+  const adState = { lastAd: null };
+  const useAds = ads.length > 0 && !!settings;
   let lastArtist = recent.length ? byId.get(recent[recent.length - 1])?.artist : null;
   const memory = Math.min(Math.floor(items.length / 2), 200);
 
@@ -309,6 +331,13 @@ function extendRotation(db, ch, items, t, horizon) {
         insBlock.run(ch.id, progId, tr.id, t, t + tr.runtime); t += tr.runtime;
       }
       db.prepare('UPDATE programmes SET item_id=?, end=? WHERE id=?').run(first.id, t, progId);
+      // the break after a rotation entry; `fillAds` with exact=false plays whole spots
+      if (useAds) {
+        for (const { ad, len, inPoint } of fillAds(ads, settings.breakLengthMinutes * 60 * rand(0.7, 1.2), false, adState, null)) {
+          insAd.run(ch.id, ad.id, inPoint, t, t + len);
+          t += len;
+        }
+      }
     }
   });
 }
@@ -322,13 +351,15 @@ export function episodeOrder(a, b) {
 }
 
 /**
- * Spoken-word stations (interviews, podcasts, audiobooks). Every guide entry is one item, with no adverts or announcements.
+ * Spoken-word stations (interviews, podcasts, audiobooks). Every guide entry is one item; a break goes
+ * between two programmes when the channel has spots to fill it (`ads` is passed in, as it is to a
+ * television channel), which is where an Old-Time Radio half-hour's sponsor spot belongs.
  *  - interviews: shuffled, avoiding recent repeats
  *  - podcasts:   rotate between shows; each show's episodes go out in order, oldest first, then start over
  *  - audiobooks: one book at a time, chapters in order; when a book ends, another begins
  * Where a show or book got to is read back from what already aired, so the story carries on after a restart.
  */
-export function extendTalk(db, ch, items, t, horizon, mode) {
+export function extendTalk(db, ch, items, t, horizon, mode, ads = [], settings = null) {
   const groups = new Map();
   if (mode !== 'talk_interviews') {
     for (const it of items) {
@@ -381,12 +412,22 @@ export function extendTalk(db, ch, items, t, horizon, mode) {
 
   const insProg = db.prepare('INSERT INTO programmes(channel_id,item_id,start,end) VALUES(?,?,?,?)');
   const insBlock = db.prepare("INSERT INTO blocks(channel_id,programme_id,kind,item_id,ad_id,in_point,start,end) VALUES(?,?,'content',?,NULL,0,?,?)");
+  // the same break shape a rotation channel uses: between programmes, claimed by no guide entry
+  const insAd = db.prepare("INSERT INTO blocks(channel_id,programme_id,kind,item_id,ad_id,in_point,start,end) VALUES(?,NULL,'ad',NULL,?,?,?,?)");
+  const adState = { lastAd: null };
+  const useAds = ads.length > 0 && !!settings;
   tx(db, () => {
     while (t < horizon) {
       const it = next();
       const progId = Number(insProg.run(ch.id, it.id, t, t + it.runtime).lastInsertRowid);
       insBlock.run(ch.id, progId, it.id, t, t + it.runtime);
       t += it.runtime;
+      if (useAds && t < horizon) {
+        for (const { ad, len, inPoint } of fillAds(ads, settings.breakLengthMinutes * 60 * rand(0.7, 1.2), false, adState, null)) {
+          insAd.run(ch.id, ad.id, inPoint, t, t + len);
+          t += len;
+        }
+      }
     }
   });
 }
@@ -401,7 +442,10 @@ function planContext(db) {
   return { settings, ads, idents };
 }
 function extendOne(db, c, ctx, now) {
-  const pool = ctx.ads.filter((a) => a.kind === 'all' || a.kind === c.kind); // TV ads on TV channels, trailers on movie channels
+  // the spots this kind may air (`AD_KINDS`): a television spot is television on TV, clips and film
+  // channels alike, while a trailer stays on the film channels it was made for
+  const kinds = AD_KINDS[c.kind] || ['all'];
+  const pool = ctx.ads.filter((a) => kinds.includes(a.kind));
   extendChannel(db, c, ctx.settings, pool, now, now + HORIZON_HOURS * 3600, ctx.idents);
 }
 function prune(db, now) {

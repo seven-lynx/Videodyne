@@ -78,6 +78,11 @@ pack, playing one episode at a time. Its rows are MP3s rather than MP4s, which i
 differs - `src/archive.js` picks the playable audio copy (the longest derivative, never a lossless
 `.flac`) instead of the video one.
 
+When ad breaks are switched on, these channels take them like any other: a `tv` or `movies` pack breaks
+mid-programme, a `clips` pack after each half-hour rotation, and a `talk_interviews` pack between two
+episodes. Nothing airs until the owner switches ad breaks on and adds a pack, a folder or a link, so a
+first boot is still advert-free (`docs/ADPACKS.md`).
+
 Fourteen packs have no catalogue inside them: a **live** pack is a single stream URL with nothing
 pinned. Its sync writes one `live_streams` row - the row a pasted YouTube link writes - so
 `syncLiveChannels` makes the channel, `/api/epg` gives it a rolling two-hour entry, and the stream check
