@@ -142,7 +142,7 @@ Rename, renumber or switch off anything in **Setup**. Your edits survive rescans
 
 **Authentic presentation**
 - 🗣️ **"Coming up next" announcements**: a clip from the next programme with a voice reading what's on next and after that, generated **locally and offline** (Piper), with natural pronunciation of years, episode codes and abbreviations. More voices install in one click
-- 📼 **Classic ad breaks** from YouTube, archive.org, direct links or local folders, **matched to each programme's era**, with separate pools for TV and movie channels
+- 📼 **Classic ad breaks**: 960+ curated commercials from the 1950s to the 2000s in one click, or your own from YouTube, archive.org, direct links or local folders, **matched to each programme's era**, with separate pools for TV and movie channels
 - 🌙 **Station idents (generated, or your own clips), channel logos and an overnight closedown test card**
 - 💬 **Audio language and subtitles**: the track in your language is used, and subtitles are burned in when a file has no audio in it (anime, foreign films), including forced subtitles for foreign dialogue
 - 🧠 **Smart dayparting** from your genres and age ratings: cartoons on Saturday morning, mature and horror late
@@ -206,7 +206,7 @@ Rename, renumber or switch off anything in **Setup**. Your edits survive rescans
 1. **Libraries**: add a folder and say what's in it: *TV Shows*, *Movies*, *Music videos*, *Radio* (and the spoken-word types) feed channels; *Ads* folders feed ad breaks.
 2. **Live TV**: add an IPTV playlist, a stream or a YouTube live link.
 3. **Channels**: check what was built (there is a search box), rename or renumber things, switch channels on and off, upload a logo.
-4. **Ads** (optional): turn on ad breaks, set how long and how often, add ad folders or links.
+4. **Ads** (optional): turn on ad breaks, set how long and how often, add a whole decade of commercials in one click, or your own ad folders and links.
 5. **Announcements**: switch the voice-overs on or off, pick the voice (with a sample button) or install more, and choose how many programmes to mention.
 6. **Settings**: automatic rescans, the pause/rewind buffer, how many channels get created, presentation (logos, idents, closedown, dayparting, lyrics), video encoding, and security.
 7. **Appearance**: pick a theme, and whether selecting a programme jumps straight to fullscreen.
