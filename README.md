@@ -23,8 +23,8 @@
 <p align="center"><b>Videodyne is free, open source and always will be. If it brings you joy, a coffee keeps the updates coming. ☕</b></p>
 
 <p align="center">
-  <img src="Images/Screenshots/guide-browse.gif" alt="The Videodyne guide: a Freeview-style grid built from your own library, with filters for TV, Movies, Radio, Live, Networks and Genres" width="900"><br>
-  <sub>The guide, browsing and filtering a real library: TV, Movies, Radio, Live, Networks and Genres.</sub>
+  <img src="Images/Screenshots/guide-browse.gif" alt="The guide in the satellite-hd theme: a Freeview-style grid built from your own library, stepping through the filter chips - every channel, then TV, Movies, Radio, Live, Networks and Genres, then each group of channels you made" width="900"><br>
+  <sub>The guide, browsing and filtering a real library: every channel, then TV, Movies, Radio, Live, Networks and Genres, then the groups you made.</sub>
 </p>
 
 ## Quick start: one container, one volume
@@ -193,7 +193,7 @@ Rename, renumber or switch off anything in **Setup**. Your edits survive rescans
 </p>
 <p align="center">
   <img src="Images/Screenshots/web-setup-livetv.jpg" alt="Live TV: playlists, streams and YouTube live" width="48%">
-  <img src="Images/Screenshots/web-setup-ads.jpg" alt="Ads: break timing, folders and links" width="48%">
+  <img src="Images/Screenshots/web-setup-ads.jpg" alt="Ads: break timing, ad packs from archive.org added a whole pack at a time, folders and links" width="48%">
 </p>
 <p align="center">
   <img src="Images/Screenshots/web-setup-announcements.jpg" alt="Announcements: voices and what gets read out" width="48%">
