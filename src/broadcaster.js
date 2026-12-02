@@ -6,6 +6,7 @@ import { cfg } from './config.js';
 import { probe } from './media.js';
 import { REEL } from './scheduler.js';
 import { getSettings } from './db.js';
+import { adPlayable } from './ads.js';
 import { logoFile } from './logos.js';
 import { prepare as prepareNarration, cached as cachedNarration } from './tts.js';
 import { findLyrics, buildAss, fontFamily, parseLyrics } from './lyrics.js';
@@ -384,8 +385,10 @@ export class Broadcaster {
   /** Pick an ad (matching this channel's type) to cover `gap` seconds of schedule hole. */
   pickFiller(gap) {
     const kind = this.db.prepare('SELECT kind FROM channels WHERE id=?').get(this.id)?.kind;
+    // `adPlayable`, not `fs.existsSync`: a streamed ad lives on archive.org and has no file of ours, so
+    // a pool of packs would otherwise fill every hole with nothing.
     const ads = this.db.prepare("SELECT file, duration FROM ads WHERE status='ready' AND file IS NOT NULL AND (kind='all' OR kind=?)").all(kind)
-      .filter((a) => fs.existsSync(a.file));
+      .filter((a) => adPlayable(a.file));
     if (!ads.length) return null;
     const ad = ads[Math.floor(Math.random() * ads.length)];
     const dur = Math.min(gap, ad.duration);

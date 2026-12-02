@@ -68,10 +68,11 @@ The complete feature list, by area. For what's new in each version see the [rele
   - Choose how many programmes to mention and how long the slot may run; announcements never hold up a tune-in.
 - **Classic ad breaks**: mid-programme breaks of a length and frequency you set.
   - Sources: YouTube, archive.org, direct links (downloaded once with yt-dlp), or **local folders** tagged *TV* or *Movies* so trailers only play on movie channels.
+  - **Ad packs**: commercials from archive.org already curated by decade — the 1950s to the 2000s, 962 spots, plus 84 whole recorded breaks — added or removed whole from Setup > Ads. Nothing is downloaded, every pack is opt-in, and each one says which claim it rests on ([ADPACKS.md](ADPACKS.md)).
   - **archive.org items are streamed, not downloaded**: paste a `archive.org/details/...` or `/download/...` address and Videodyne reads its metadata once, then plays the file straight from archive.org as it airs, so nothing is added to `config/ads`. The small h.264 copy is chosen (never the MPEG2 master), and the item's year goes into its title so era-matching works. Everything else is still downloaded once by yt-dlp.
   - **Long ad-break compilations** supported: each break plays a random chunk, like joining a recorded break in progress.
   - **Era-matched adverts**: the year is read from an ad's title or folder name (`1994`, `1990s`, `80s`) and ads from the programme's era are preferred.
-  - Videodyne ships with no ads; they come from you.
+  - No pack is added for you and no advert airs until ad breaks are switched on: the catalog is an offer, not a default, and your own folders and links work the same way.
 - **Channel logos / name bug** on programmes (upload a logo or fall back to the channel name).
 - **Station idents**: a short ident before each programme: a generated card (big channel number and name), or **your own clips** from a folder added as *Station idents / bumpers* (up to 20 seconds each; the one named for the channel's network plays first, otherwise one at random).
 - **Closedown**: an overnight test card ("Off air") in a time window you choose, shown in the guide too.

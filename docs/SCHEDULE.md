@@ -105,6 +105,9 @@ The position comes from the last 400 rows of `programmes`, so a restart resumes 
   morning, horror and mature content late.
 - `guessAdYear(text)` reads a year out of an ad's title or folder (`1994`, `1990s`, `80s`);
   `programmeYear(item)` answers the programme's; `eraWeight` prefers the near ones.
+- A pool can come from a pack: `src/adpacks/` holds the curated archive.org spots grouped by decade
+  ([ADPACKS.md](ADPACKS.md)), and each row's year arrives in its title for exactly this reason. One
+  rule follows: no year may survive inside a manifest title, or `guessAdYear` reads that one instead.
 
 Both are *soft*: no item is ever excluded, and `pickWeighted` (`daypart.js`) only changes how often
 something comes up.

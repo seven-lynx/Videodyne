@@ -840,33 +840,68 @@ const numField = (s, key, label, note, { min = 0, step = 1 } = {}) => h('div', {
 const boolField = (s, key, label, note) => h('div', { class: 'row2' }, h('label', {}, h('input', { type: 'checkbox', checked: !!s[key], onchange: (e) => put({ [key]: e.target.checked }) }), ' ' + label),
   h('span', { class: 'note' }, note));
 
+/** What a pack's `basis` means, in one line: the catalog states the claim, and this table repeats it. */
+const AD_BASIS = {
+  'pd-us': 'public domain (before 1964)',
+  'uploader-claim': "the uploader's claim, rights unverified",
+  'cc-by': 'Creative Commons',
+  'us-gov': 'US government work',
+};
+
 async function tabAds(body) {
-  const [s, ads, libs] = await Promise.all([api('/api/settings'), api('/api/ads'), api('/api/libraries')]);
+  const [s, ads, libs, packRes] = await Promise.all([api('/api/settings'), api('/api/ads'), api('/api/libraries'), api('/api/adpacks')]);
   const adLibs = libs.filter(isAdsLib);
+  const packs = packRes.packs;
   const ta = h('textarea', { placeholder: 'One link per line — YouTube, archive.org / Wayback Machine, or a direct video URL' });
   const kindSel = h('select', {}, h('option', { value: 'tv' }, 'TV channels'), h('option', { value: 'movie' }, 'Movie channels (trailers)'), h('option', { value: 'all' }, 'Any channel'));
   const msg = h('span', { class: 'note' });
   const status = h('div', {});
+  const packMsg = h('span', { class: 'note' });
   const kindName = { all: 'Any', tv: 'TV', movie: 'Movies', ident: 'Idents' };
+  // Where a pool row came from, in the terms it was set up in. `pack` is the server's own join
+  // (`src/server.js`), so this is not a client-side guess at what a row is.
+  const sourceOf = (a) => a.pack || (a.library_id ? 'Folder' : /^https?:\/\//i.test(a.file || '') ? 'Streamed link' : 'Downloaded link');
+  // One pack, one button: adding and removing are whole-pack operations, so there is no half state to
+  // offer - a partly removed pack simply offers to add the rest back.
+  const packAction = (p) => (p.added >= p.spots
+    ? h('button', { class: 'sm', onclick: async (e) => {
+      e.target.disabled = true;
+      try { const r = await api(`/api/adpacks/${p.id}`, { method: 'DELETE' }); packMsg.textContent = `${r.removed} spots removed — the breaks they were in keep their slot`; reload(); }
+      catch (err) { e.target.textContent = err.message; e.target.disabled = false; }
+    } }, 'Remove')
+    : h('button', { class: 'sm', onclick: async (e) => {
+      e.target.disabled = true; e.target.textContent = 'Adding…';
+      try { const r = await api('/api/adpacks', { method: 'POST', body: { id: p.id } }); packMsg.textContent = `${r.added} spots added`; reload(); }
+      catch (err) { e.target.textContent = err.message; e.target.disabled = false; }
+    } }, p.added ? 'Add the rest' : 'Add'));
   body.append(
     status,
-    boolField(s, 'adsEnabled', 'Enable ad breaks', 'Mid-programme breaks, and programmes start on the time grid. Needs some ads below.'),
+    boolField(s, 'adsEnabled', 'Enable ad breaks', 'Mid-programme breaks, and programmes start on the time grid. Needs some ads: a pack, a folder or a link below.'),
     h('h3', {}, 'Ad break timing'),
     numField(s, 'breakLengthMinutes', 'Length of each ad break (minutes)', 'Target length; ads play whole, so a break can run a little over.', { min: 0.5, step: 0.5 }),
     numField(s, 'breakEveryMinutes', 'Ad break roughly every (minutes)', 'Programmes under 15 minutes never get a mid-break.', { min: 5 }),
     boolField(s, 'fillGaps', 'Fill the gap between programmes with ads', 'So the next programme starts exactly on the time grid.'),
     numField(s, 'alignMinutes', 'Programme start grid (minutes)', '5 = :00, :05, :10… ; 30 is very authentic. Also the longest gap-filler.', { min: 1 }),
-    h('h3', {}, 'Add ad folders'),
+    h('h3', {}, 'Ad packs'), packMsg,
+    h('p', { class: 'note' }, 'Commercials from archive.org, grouped by decade and streamed straight from the archive as they air: nothing is downloaded, nothing is stored on your disk, and adding a pack costs no network at all because every spot in it is already pinned. A spot is matched to the age of the programme before it, so a 1989 show gets 1980s adverts (Match adverts to the era, in Settings). A pack is added whole and removed whole, and removing one leaves a break it had been placed in to another ad rather than to nothing.'),
+    h('table', {}, h('tr', {}, ['Pack', 'Spots', 'Length', ''].map((t) => h('th', {}, t))),
+      packs.map((p) => h('tr', {},
+        h('td', {}, p.name, h('div', { class: 'note' }, `${AD_BASIS[p.basis] || p.basis}${p.added > 0 && p.added < p.spots ? ` · ${p.added} of ${p.spots} in the pool` : ''}`)),
+        h('td', {}, String(p.spots)),
+        h('td', {}, `about ${Math.max(1, Math.round(p.seconds / 60))} min`),
+        h('td', {}, packAction(p))))),
+    h('h3', {}, 'Ad folders'),
     addLibraryForm(() => { reload(); scanStatus(status, reload); }, ['ads_tv', 'ads_movies', 'ads', 'ads_idents']),
     h('p', { class: 'note' }, 'Tag a folder as TV and its ads only appear on TV channels; tag one as Movies (adverts + trailers) for movie channels. A folder of short clips (up to 20 seconds) tagged Station idents is played before programmes instead of the generated ident card (turn idents on in Settings).'),
     h('div', {}, libTable(adLibs, reload, () => scanStatus(status, reload))),
-    h('h3', {}, 'Add ads from links'), ta,
+    h('h3', {}, 'Ads from links'), ta,
     h('div', { class: 'row2' }, h('span', {}, 'Show on:'), kindSel,
       h('button', { onclick: async () => { const r = await api('/api/ads', { method: 'POST', body: { urls: ta.value, kind: kindSel.value } }); msg.textContent = `${r.added} queued — downloading in the background`; ta.value = ''; setTimeout(reload, 2000); } }, 'Add'), msg),
-    h('p', { class: 'note' }, 'Links are downloaded once (via yt-dlp) and then played from local storage.'),
+    h('p', { class: 'note' }, 'YouTube and other links are downloaded once (via yt-dlp) and then played from local storage; an archive.org link is streamed from the archive instead, the way a pack is, so it never takes any of your disk.'),
     h('h3', {}, `Ad pool (${ads.filter((a) => a.status === 'ready').length} ready)`),
-    ads.length ? h('table', {}, h('tr', {}, ['Title', 'Length', 'Channels', 'Status', ''].map((t) => h('th', {}, t))),
+    ads.length ? h('table', {}, h('tr', {}, ['Title', 'Length', 'Channels', 'Source', 'Status', ''].map((t) => h('th', {}, t))),
       ads.map((a) => h('tr', {}, h('td', { style: 'word-break:break-all' }, a.title || a.source), h('td', {}, a.duration ? `${Math.round(a.duration)}s` : ''), h('td', {}, kindName[a.kind] || a.kind),
+        h('td', { class: 'note' }, sourceOf(a)),
         h('td', { class: a.status === 'error' ? 'err' : '', title: a.error || '' }, a.status),
         h('td', {}, h('button', { class: 'sm danger', onclick: async () => { await api(`/api/ads/${a.id}`, { method: 'DELETE' }); reload(); } }, '✕'))))) : h('p', { class: 'note' }, 'No ads yet.'));
   function reload() { if (setupTab === 'ads') renderSetup(); }

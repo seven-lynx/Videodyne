@@ -22,7 +22,8 @@ import { ensureSchedule, ensureChannelSchedule, rescheduleFuture } from './sched
 import { probePending } from './media.js';
 import { Broadcaster, hideKeys } from './broadcaster.js';
 import { installFatalHandlers } from './fatal.js';
-import { addAdUrls, processAds, removeAd } from './ads.js';
+import { addAdPack, addAdUrls, adPackStatus, processAds, removeAd, removeAdPack } from './ads.js';
+import { AD_PACKS, packById, packSources } from './adpacks/index.js';
 import { initAuth } from './auth.js';
 import { logoFile, saveLogo, removeLogo, MIME } from './logos.js';
 import { registerLogodl } from './logodl.js';
@@ -490,7 +491,12 @@ app.put('/api/settings', async (req) => {
   return after;
 });
 
-app.get('/api/ads', () => db.prepare('SELECT id,title,source,duration,status,error,library_id,kind FROM ads ORDER BY id DESC').all());
+// Which pack a pool row came from, resolved once: a pack owns the rows whose `source` is one of its
+// items' pages (`src/adpacks/`), so this is a static lookup and needs no column in `ads`. `file` is
+// selected because it is the only thing that says whether a row streams or plays from disk.
+const packNames = new Map(AD_PACKS.flatMap((p) => packSources(p).map((s) => [s, p.name])));
+app.get('/api/ads', () => db.prepare('SELECT id,title,source,file,duration,status,error,library_id,kind FROM ads ORDER BY id DESC').all()
+  .map((a) => ({ ...a, pack: packNames.get(a.source) || null })));
 app.post('/api/ads', async (req) => {
   const urls = String(req.body?.urls || '').split(/\s+/);
   const added = addAdUrls(db, urls, req.body?.kind);
@@ -498,6 +504,25 @@ app.post('/api/ads', async (req) => {
   return { added };
 });
 app.delete('/api/ads/:id', async (req) => { removeAd(db, req.params.id); await rescheduleFuture(db); return { ok: true }; });
+
+// Ad packs (`src/adpacks/`): a pinned catalog of archive.org commercials, added and taken away whole.
+// Both writes re-plan behind `adsEnabled`, the way the single-URL routes above do, so a break that was
+// already planned airs from the new pool instead of waiting for the next plan.
+app.get('/api/adpacks', () => ({ packs: adPackStatus(db) }));
+app.post('/api/adpacks', async (req, reply) => {
+  const id = String(req.body?.id || '');
+  if (!packById(id)) return reply.code(404).send({ error: 'no such ad pack' });
+  const added = addAdPack(db, id);
+  if (getSettings(db).adsEnabled) await rescheduleFuture(db);
+  return { added };
+});
+app.delete('/api/adpacks/:id', async (req, reply) => {
+  const id = String(req.params.id || '');
+  if (!packById(id)) return reply.code(404).send({ error: 'no such ad pack' });
+  const removed = removeAdPack(db, id);
+  if (getSettings(db).adsEnabled) await rescheduleFuture(db);
+  return { removed };
+});
 
 // ---------------------------------------------------------------- announcements (text-to-speech)
 app.get('/api/promo/status', () => ttsStatus());

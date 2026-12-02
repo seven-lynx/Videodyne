@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { cfg } from './config.js';
 import { run, probe } from './media.js';
-import { parseArchiveUrl, resolveItem } from './archive.js';
+import { archiveDetailsUrl, downloadUrl, parseArchiveUrl, resolveItem } from './archive.js';
+import { AD_PACKS, packSources } from './adpacks/index.js';
 
 /**
  * Ads can be added as URLs (YouTube, archive.org/Wayback, direct links...). Two ways in:
@@ -75,4 +76,83 @@ export function removeAd(db, id) {
   if (!ad.library_id && ad.file && !/^https?:\/\//i.test(ad.file)) fs.rm(ad.file, () => {}); // a streamed ad has no file of ours to remove
   db.prepare('UPDATE blocks SET ad_id=NULL WHERE ad_id=?').run(id); // keep the slot; the broadcaster fills it with another ad
   db.prepare('DELETE FROM ads WHERE id=?').run(id);
+}
+
+// ---- ad packs ----------------------------------------------------------------------------------
+// A pack (`src/adpacks/`) is a manifest of archive.org spots, and adding one writes `ads` rows that are
+// ready on arrival: every URL is pinned, so nothing is downloaded, nothing is resolved, and
+// `processAds` never sees them. A row's `source` is its item's own page, which is what makes membership
+// derivable rather than stored - `ads.source` is UNIQUE, so the rows a pack owns are exact, and
+// removing it needs no marker of its own and no migration.
+
+/** The pack named `id` out of the catalog given (the real one by default), or null. */
+const findPack = (id, catalog) => (catalog || AD_PACKS).find((p) => p.id === id) || null;
+
+/**
+ * Add every spot of a pack as a `ready` ad, and say how many were new. `OR IGNORE` against the UNIQUE
+ * `source` is what makes re-adding a partly removed pack whole again without duplicating the rest.
+ */
+export function addAdPack(db, id, catalog) {
+  const pack = findPack(id, catalog);
+  if (!pack) return 0;
+  const ins = db.prepare("INSERT OR IGNORE INTO ads(title, source, file, duration, status, kind) VALUES(?, ?, ?, ?, 'ready', ?)");
+  let added = 0;
+  for (const it of pack.items) {
+    // The year is folded into the title exactly as `archive.js` does it for a single URL, because that
+    // is the only thing the scheduler dates an ad by (`daypart.js` guessAdYear).
+    const title = it.year ? `${it.title} (${it.year})` : it.title;
+    added += Number(ins.run(title, archiveDetailsUrl(it.ia), downloadUrl(it.ia, it.file), it.runtime, pack.kind).changes);
+  }
+  return added;
+}
+
+/**
+ * Remove every row a pack owns, and say how many went. A block that had already been placed keeps its
+ * slot with no ad (`ad_id` NULL) rather than being deleted with the row - `blocks.ad_id` cascades, so
+ * deleting first would delete airtime - and nothing is unlinked, because a streamed ad has no file of
+ * ours. A pack is 30-150 rows, so this stays far below SQLite's parameter limit.
+ */
+export function removeAdPack(db, id, catalog) {
+  const pack = findPack(id, catalog);
+  if (!pack) return 0;
+  const marks = pack.items.map(() => '?').join(',');
+  const ids = db.prepare(`SELECT id FROM ads WHERE source IN (${marks})`).all(...packSources(pack)).map((r) => r.id);
+  if (!ids.length) return 0;
+  const im = ids.map(() => '?').join(',');
+  db.prepare(`UPDATE blocks SET ad_id=NULL WHERE ad_id IN (${im})`).run(...ids);
+  return Number(db.prepare(`DELETE FROM ads WHERE id IN (${im})`).run(...ids).changes);
+}
+
+/**
+ * What each pack would put in the pool, and how much of it is already there - one read of every source,
+ * intersected in JS. Naming a pack's rows as SQL placeholders instead would cap a pack at the parameter
+ * limit, which is the sort of ceiling a catalog only discovers a year later.
+ */
+export function adPackStatus(db, catalog) {
+  const held = new Set(db.prepare('SELECT source FROM ads').all().map((r) => r.source));
+  return (catalog || AD_PACKS).map((p) => {
+    const sources = packSources(p);
+    return {
+      id: p.id,
+      name: p.name,
+      era: p.era,
+      kind: p.kind,
+      // The claim the pack rests on, carried to the reader: the catalog cannot make that claim for the
+      // material, so the UI shows whose it is rather than a rights-free silence.
+      basis: p.basis,
+      spots: sources.length,
+      added: sources.filter((s) => held.has(s)).length,
+      seconds: p.items.reduce((n, it) => n + it.runtime, 0),
+    };
+  });
+}
+
+/**
+ * Can this ad actually air? A streamed one is an `http(s)` URL and needs no file at all; a downloaded
+ * one is a path that has to still be on disk. `pickFiller` asks this of every candidate before it fills
+ * a gap, so an ad whose file was deleted outside the app cannot break a break.
+ */
+export function adPlayable(file) {
+  if (typeof file !== 'string' || !file) return false;
+  return /^https?:\/\//i.test(file) ? true : fs.existsSync(file);
 }
