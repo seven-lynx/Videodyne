@@ -49,6 +49,61 @@ class Pool {
   }
 }
 
+/**
+ * The filesystem the folder walks read, and the seam that lets a test hand them a tree instead.
+ * `stat` answers null rather than throwing, because a symbolic link is the one entry whose very nature
+ * has to be asked for and a link whose target is gone must not fail a scan.
+ */
+const DIR_IO = {
+  readdir: (d) => fs.readdir(d, { withFileTypes: true }),
+  stat: (p) => fs.stat(p).catch(() => null),
+  realpath: (p) => fs.realpath(p).catch(() => p),
+};
+
+/**
+ * One folder's entries, with a symbolic link resolved to what it points at. `readdir` answers a link as
+ * neither a file nor a folder, so a library a user assembled from links - the normal shape on a NAS or
+ * Unraid, and the only way to use one media tree twice - scanned as empty and reported success (issue
+ * #35). A link is followed by one `stat`; a broken one keeps the answer `readdir` gave, so it is ignored
+ * exactly as before. `real` is the path the link resolves to: the walk's loop guard keys on it.
+ */
+export async function listEntries(dir, io = DIR_IO) {
+  const entries = await io.readdir(dir);
+  return Promise.all(entries.map(async (e) => {
+    if (!e.isSymbolicLink()) return e;
+    const full = path.join(dir, e.name);
+    const st = await io.stat(full);
+    if (!st) return e;
+    return { name: e.name, real: await io.realpath(full), isFile: () => st.isFile(), isDirectory: () => st.isDirectory() };
+  }));
+}
+
+/**
+ * Every folder under `root`, depth first with siblings in parallel: the walk the two library scans and
+ * the ad scan share. A folder is entered once, keyed on the path a link resolves to, so a link that
+ * points back up ends the walk instead of running for ever. `onDir` gets the folder, its entries and
+ * what its children inherit, and returns what they inherit in turn - which is how a `tvshow.nfo` found
+ * in one folder still describes the folders below it. Returns the folders that could not be listed:
+ * what is under them is unknown, not gone (`safeRemovals`).
+ */
+export async function walkDirs(root, { io = DIR_IO, skip = () => false, onDir = () => {} } = {}) {
+  const unreadable = [];
+  const entered = new Set();
+  const walk = async (dir, through, inherit) => {
+    const key = path.resolve(through ?? dir);
+    if (entered.has(key)) return inherit; // a link pointing back into a folder already walked
+    entered.add(key);
+    let entries;
+    try { entries = await listEntries(dir, io); } catch { unreadable.push(dir); return inherit; }
+    const next = (await onDir(dir, entries, inherit)) ?? inherit;
+    const subs = entries.filter((e) => e.isDirectory() && !skip(e.name));
+    await Promise.all(subs.map((d) => walk(path.join(dir, d.name), d.real, next)));
+    return next;
+  };
+  await walk(root, null, null);
+  return unreadable;
+}
+
 const cleanName = (s) => s.replace(/\s*[[(]\d{4}[\])]\s*$/, '').replace(/[._]+/g, ' ').trim();
 const yearOf = (s) => { const m = s.match(/[[(](\d{4})[\])]\s*$/); return m ? Number(m[1]) : null; };
 const j = (v) => JSON.stringify(v || []);
@@ -76,11 +131,11 @@ export async function scanLibrary(db, lib, progress) {
   const readdir = (d) => io.run(() => fs.readdir(d, { withFileTypes: true }));
   const stat = (p) => io.run(() => fs.stat(p)).catch(() => null);
   const read = (p) => io.run(() => fs.readFile(p, 'utf8')).catch(() => null);
+  const dirs = { readdir, stat, realpath: (p) => io.run(() => fs.realpath(p)).catch(() => p) }; // the walk's filesystem, under the same pool
 
   const existing = new Map();
   for (const r of db.prepare('SELECT path,mtime,size,nfo_mtime FROM items WHERE library_id=?').all(lib.id)) existing.set(r.path, r);
   const seen = new Set();
-  const unreadable = []; // folders we could not list this scan: what is under them is not "gone", just unknown
   let batch = [];
 
   const upsertItem = db.prepare(`INSERT INTO items
@@ -168,28 +223,27 @@ export async function scanLibrary(db, lib, progress) {
     }
   }
 
-  async function visit(dir, show) {
-    let entries;
-    try { entries = await readdir(dir); } catch { unreadable.push(dir); return; }
-    progress.dirs++;
-    const names = new Map(entries.filter((e) => e.isFile()).map((e) => [e.name.toLowerCase(), e.name]));
-    if (lib.type === 'tv' && names.has('tvshow.nfo')) show = await loadShow(dir, names);
+  const unreadable = await walkDirs(lib.path, {
+    io: dirs,
+    skip: (name) => EXTRA_DIR.test(name),
+    onDir: async (dir, entries, show) => {
+      progress.dirs++;
+      const names = new Map(entries.filter((e) => e.isFile()).map((e) => [e.name.toLowerCase(), e.name]));
+      if (lib.type === 'tv' && names.has('tvshow.nfo')) show = await loadShow(dir, names);
 
-    const videos = entries.filter((e) => e.isFile() && VIDEO.has(path.extname(e.name).toLowerCase()) && !EXTRA_FILE.test(e.name));
-    if (videos.length) {
-      let ctx = { videoCount: videos.length, show };
-      if (lib.type === 'tv' && !show) {
-        const root = SEASON_DIR.test(path.basename(dir)) ? path.dirname(dir) : dir;
-        const rootNames = root === dir ? names : new Map((await readdir(root).catch(() => [])).filter((e) => e.isFile()).map((e) => [e.name.toLowerCase(), e.name]));
-        ctx = { videoCount: videos.length, show: await loadShow(root, rootNames) };
+      const videos = entries.filter((e) => e.isFile() && VIDEO.has(path.extname(e.name).toLowerCase()) && !EXTRA_FILE.test(e.name));
+      if (videos.length) {
+        let ctx = { videoCount: videos.length, show };
+        if (lib.type === 'tv' && !show) {
+          const root = SEASON_DIR.test(path.basename(dir)) ? path.dirname(dir) : dir;
+          const rootNames = root === dir ? names : new Map((await listEntries(root, dirs).catch(() => [])).filter((e) => e.isFile()).map((e) => [e.name.toLowerCase(), e.name]));
+          ctx = { videoCount: videos.length, show: await loadShow(root, rootNames) };
+        }
+        await Promise.all(videos.map((v) => handleVideo(dir, v.name, names, ctx)));
       }
-      await Promise.all(videos.map((v) => handleVideo(dir, v.name, names, ctx)));
-    }
-    const subs = entries.filter((e) => e.isDirectory() && !EXTRA_DIR.test(e.name));
-    await Promise.all(subs.map((d) => visit(path.join(dir, d.name), show)));
-  }
-
-  await visit(lib.path, null);
+      return show; // the show a folder settles on is what the folders below it inherit
+    },
+  });
   flush();
 
   // remove vanished files (only reached if the walk completed)
@@ -255,7 +309,6 @@ async function scanRadio(db, lib, progress) {
   const kind = talk ? 'talk' : 'track';
   const existing = new Map(db.prepare('SELECT path,mtime,size FROM items WHERE library_id=?').all(lib.id).map((r) => [r.path, r]));
   const seen = new Set();
-  const unreadable = [];
   const probes = new Pool(8);
   const ins = db.prepare(`INSERT INTO items (library_id,kind,path,title,year,runtime,probed,genres,actors,poster,mtime,size,artist,album,studios,plot,season,episode,aired)
     VALUES (?,?,?,?,?,?,1,?,'[]',?,?,?,?,?,'[]',?,?,?,?) ON CONFLICT(path) DO UPDATE SET kind=excluded.kind,title=excluded.title,year=excluded.year,runtime=excluded.runtime,
@@ -266,9 +319,7 @@ async function scanRadio(db, lib, progress) {
   const albumArt = new Map();
   const skipDir = talk ? /^(@eadir|#recycle|\..*)$/i : EXTRA_DIR; // an "Interviews" folder is exactly what a talk library is made of
 
-  async function visit(dir, depth) {
-    let entries;
-    try { entries = await fs.readdir(dir, { withFileTypes: true }); } catch { unreadable.push(dir); return; }
+  async function visit(dir, entries) {
     progress.dirs++;
     const names = new Map(entries.filter((e) => e.isFile()).map((e) => [e.name.toLowerCase(), e.name]));
     const cover = COVERS.flatMap((c) => IMG.map((x) => c + x)).map((n) => names.get(n)).find(Boolean);
@@ -308,9 +359,8 @@ async function scanRadio(db, lib, progress) {
       }
       if (batch.length >= 300) flush();
     }));
-    await Promise.all(entries.filter((e) => e.isDirectory() && !skipDir.test(e.name)).map((d) => visit(path.join(dir, d.name), depth + 1)));
   }
-  await visit(lib.path, 0);
+  const unreadable = await walkDirs(lib.path, { skip: (name) => skipDir.test(name), onDir: visit });
   flush();
   const gone = safeRemovals(db, lib, [...existing.keys()].filter((p) => !seen.has(p)), existing.size, seen.size, unreadable);
   if (gone.length) { const del = db.prepare('DELETE FROM items WHERE path=?'); tx(db, () => { for (const p of gone) del.run(p); }); progress.removed = (progress.removed || 0) + gone.length; }
@@ -360,16 +410,11 @@ async function scanAdsLibrary(db, lib, progress) {
   const kind = { ads_tv: 'tv', ads_movies: 'movie', ads_idents: 'ident' }[lib.type] || 'all';
   db.prepare('UPDATE ads SET kind=? WHERE library_id=?').run(kind, lib.id);
   const files = [];
-  const unreadable = [];
-  async function walk(d) {
-    let es; try { es = await fs.readdir(d, { withFileTypes: true }); } catch { unreadable.push(d); return; }
-    for (const e of es) {
-      const p = path.join(d, e.name);
-      if (e.isDirectory()) await walk(p);
-      else if (VIDEO.has(path.extname(e.name).toLowerCase())) files.push(p);
-    }
-  }
-  await walk(lib.path);
+  const unreadable = await walkDirs(lib.path, {
+    onDir: (dir, entries) => {
+      for (const e of entries) if (e.isFile() && VIDEO.has(path.extname(e.name).toLowerCase())) files.push(path.join(dir, e.name));
+    },
+  });
   progress.files = files.length;
   const known = new Map(db.prepare('SELECT source,id FROM ads WHERE library_id=?').all(lib.id).map((r) => [r.source, r.id]));
   const knownTotal = known.size;
