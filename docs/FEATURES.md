@@ -53,7 +53,7 @@ The complete feature list, by area. For what's new in each version see the [rele
 - **Live preview** in the guide.
 - **Filter chips**: All channels, TV, Movies, Music, Radio, Live, Networks and Genres, plus **one chip for every channel group you set** that has its own channel (chips with nothing in them are hidden; a starter pack's group names its one channel and adds no chip). Networks and Genres are the video guide's chips, so a radio station answers Radio alone. On Android TV, Up from the top row reaches the chips, and Rewind / Fast-forward step through them from anywhere in the guide.
 - **Pause, rewind, skip and return to live**, on a rolling server-side buffer (10 minutes by default, adjustable).
-- **Info banner** with a progress bar, "N min left", what's next, and how far behind live you are. On radio the banner follows the *track* you are watching.
+- **Info banner** with a progress bar, "N min left", what's next, and how far behind live you are. On radio the banner follows the *track* you are watching. In fullscreen the same key also opens a card over the picture: the channel's number, name and medium, then the poster, title and a two-line description of what is airing.
 - **Channel surfing**: number entry (0-9), last channel, channel up/down.
 - **Nine themes**: Classic, Vintage, 90s, Modern, Aero, Teletext, Synthwave, and two Satellite looks (classic and HD) inspired by the early-2000s UK satellite guide. Web and Android TV.
 - **Keyboard control** on the web (arrows, Enter, 0-9, Space, **S** to stop watching, **C** for subtitles, L, F, G/Esc, `[` `]`).

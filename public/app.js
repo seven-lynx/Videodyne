@@ -232,22 +232,34 @@ function paintSel(scrollTo = true) {
   showInfo(p, S.channels[S.selCh]);
 }
 
-async function showInfo(p, ch) {
-  const info = $('#info');
-  // a music slot is half an hour of tracks: the picture and description belong to the track playing now, not the slot's first track
-  const nowT = Date.now() / 1000, tr = p.trk?.find((x) => x[0] <= nowT && x[1] > nowT);
-  if (tr?.[3] && tr[3] !== p.item) p = { ...p, item: tr[3], title: tr[2], plot: '' };
-  const live = p.start <= Date.now() / 1000 && p.end > Date.now() / 1000;
-  const tag = live ? h('span', { class: 'badge' }, 'NOW') : p.end <= Date.now() / 1000 ? h('span', { class: 'badge' }, 'EARLIER') : h('span', { class: 'badge' }, 'NEXT');
-  const body = (d) => h('div', { style: 'min-width:0' },
+const art = (item) => h('img', { src: `/api/art/${item}`, onerror: (e) => (e.target.style.display = 'none') });
+
+/**
+ * One programme as both the guide header and the info card describe it: title, subtitle, a meta line and the
+ * plot, plus what the detail request adds (genres, cast, studio). They draw the same row from the same
+ * source, so a viewer who presses I reads the same words the guide was already showing.
+ * `o.channel: false` drops the "110 Name · " lead - the card's own channel line says it above.
+ */
+function entryBody(p, ch, d, o = {}) {
+  const now = Date.now() / 1000;
+  const tag = p.start <= now && p.end > now ? h('span', { class: 'badge' }, 'NOW') : p.end <= now ? h('span', { class: 'badge' }, 'EARLIER') : h('span', { class: 'badge' }, 'NEXT');
+  const lead = o.channel === false ? '' : `${ch?.number ?? ''} ${ch?.name ?? ''} · `;
+  return h('div', { style: 'min-width:0' },
     h('h2', {}, p.title), p.subtitle ? h('div', { class: 'sub' }, `${p.season != null && p.episode != null ? `S${p.season} E${p.episode} – ` : ''}${p.subtitle}`) : null,
-    h('div', { class: 'meta' }, tag, `${ch?.number ?? ''} ${ch?.name ?? ''} · ${fmtTime(p.start)}–${fmtTime(p.end)}`,
+    h('div', { class: 'meta' }, tag, `${lead}${fmtTime(p.start)}–${fmtTime(p.end)}`,
       p.year ? ` · ${p.year}` : '', p.mpaa ? ` · ${p.mpaa}` : '', p.rating ? ` · ★ ${p.rating.toFixed(1)}` : '',
       (d?.genres?.length ? ` · ${d.genres.join(', ')}` : p.genres.length ? ` · ${p.genres.join(', ')}` : '')),
     h('div', { class: 'plot' }, d?.plot || p.plot || ''),
     d?.actors?.length ? h('div', { class: 'cast' }, 'Starring: ' + d.actors.slice(0, 6).map((a) => a.name).join(', ')) : null,
     d?.studios?.length ? h('div', { class: 'cast' }, 'Studio: ' + d.studios.join(', ')) : null);
-  const render = (d) => info.replaceChildren(h('img', { src: `/api/art/${p.item}`, onerror: (e) => (e.target.style.display = 'none') }), body(d));
+}
+
+async function showInfo(p, ch) {
+  const info = $('#info');
+  // a music slot is half an hour of tracks: the picture and description belong to the track playing now, not the slot's first track
+  const nowT = Date.now() / 1000, tr = p.trk?.find((x) => x[0] <= nowT && x[1] > nowT);
+  if (tr?.[3] && tr[3] !== p.item) p = { ...p, item: tr[3], title: tr[2], plot: '' };
+  const render = (d) => info.replaceChildren(art(p.item), entryBody(p, ch, d));
   render(S.detail.get(p.item));
   if (!S.detail.has(p.item)) {
     const d = await api(`/api/items/${p.item}`).catch(() => null);
@@ -277,6 +289,7 @@ async function tune(ci) {
       else if (d.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError();
     });
   } else { video.src = url; video.play().catch(() => {}); }
+  closeInfoCard(); // it described the channel we just left
   showOsd();
 }
 function leave() {
@@ -358,12 +371,78 @@ function renderOsd() {
 }
 function showOsd(ms = 4500) {
   renderOsd();
+  // a seek or a re-tune moves what the card describes; it stays the same programme otherwise
+  if ($('#infocard').classList.contains('show')) renderInfoCard(true);
   $('#osd').classList.add('show');
   clearTimeout(osdTimer); clearInterval(osdTick);
   osdTick = setInterval(renderOsd, 1000);
   if (!video.paused || osdDigits) osdTimer = setTimeout(hideOsd, ms); // stays up while paused
 }
-function hideOsd() { clearInterval(osdTick); osdSay = ''; $('#osd').classList.remove('show'); }
+function hideOsd() { clearInterval(osdTick); osdSay = ''; $('#osd').classList.remove('show'); closeInfoCard(); }
+
+// ---- the info card: what the guide header says, over the picture. The I key toggles it, and it is
+// fullscreen only (style.css) - the windowed player is 400px wide and the header beside it already says this.
+let cardKey = '';
+const KIND_WORD = { tv: 'Series', movie: 'Films', music: 'Music', radio: 'Radio', live: 'Live', talk: 'Talk' };
+
+/** Close the card without touching the banner. A channel change retires it, because it describes one programme. */
+function closeInfoCard() {
+  $('#infocard')?.classList.remove('show');
+  cardKey = '';
+}
+
+/**
+ * What a channel is airing at the broadcast time we are actually watching. On a music or radio channel that
+ * is the track being heard, not the half-hour slot the guide entry stands for.
+ */
+function nowEntry(ch, t) {
+  const cur = ch ? currentOf(ch, t) : null;
+  const trk = cur?.trk?.find((x) => x[0] <= t && x[1] > t);
+  return trk?.[3] && trk[3] !== cur.item ? { ...cur, item: trk[3], title: trk[2], plot: '', subtitle: '', trk: null } : cur;
+}
+
+/**
+ * `force` redraws even when the programme has not changed - a detail request landing, or a seek that moves
+ * which track is airing. Everything else is keyed on the programme, so the artwork does not flash each time
+ * showOsd() refreshes the banner.
+ */
+function renderInfoCard(force) {
+  const el = $('#infocard');
+  const ch = playingChannel();
+  if (!el || !ch) return;
+  const behindRaw = behindSec(), t = Date.now() / 1000 - (behindRaw > 20 ? behindRaw : 0); // as renderOsd: a few seconds of live latency is normal
+  const p = nowEntry(ch, t);
+  const key = `${ch.id}:${p?.id ?? 0}:${p?.item ?? 0}`;
+  if (!force && key === cardKey) return;
+  cardKey = key;
+  const d = p?.item ? S.detail.get(p.item) : null;
+  // the channel line is derived, never authored: what the channel is, and what it is about
+  const genres = (d?.genres?.length ? d.genres : p?.genres || []).slice(0, 2).join(' · ');
+  const line = h('div', { class: 'chline' },
+    h('span', { class: 'n' }, ch.number ?? ''), h('span', { class: 'nm' }, ch.name),
+    h('span', { class: 'kind' }, [KIND_WORD[ch.kind] || 'Channel', genres].filter(Boolean).join(' · ')));
+  const body = p ? entryBody(p, ch, d, { channel: false }) : h('div', { style: 'min-width:0' }, h('div', { class: 'plot' }, 'Adverts and announcements'));
+  el.replaceChildren(line, h('div', { class: 'body' }, p?.item ? art(p.item) : null, body));
+  if (p?.item && !S.detail.has(p.item)) {
+    // the guide answers plot and cast per programme, and the card wants them for the one airing now
+    api(`/api/items/${p.item}`).then((x) => {
+      S.detail.set(p.item, x);
+      if (cardKey === key) renderInfoCard(true); // still the same programme: the plot and cast have landed
+    }).catch(() => {});
+  }
+}
+
+/** The I key: the banner and the card, or neither when the card is already up. */
+function toggleInfo() {
+  // in a window there is nowhere for the card to go (style.css shows it in fullscreen only) and the header
+  // beside the player already carries the description, so the key stays the banner it has always been
+  if (!document.fullscreenElement) { showOsd(); return; }
+  const card = $('#infocard');
+  if (card.classList.contains('show')) { hideOsd(); return; }
+  renderInfoCard(true);
+  showOsd(9000); // a plot needs longer than the banner's 4.5s; the card is still hidden, so this draws it once
+  card.classList.add('show');
+}
 /** A one-line message in the banner for a key's effect (subtitles on/off), gone when the banner goes. */
 let sayTimer;
 function say(text, ms = 4500) {
@@ -456,7 +535,7 @@ addEventListener('keydown', (e) => {
     case 's': case 'S': stopPlaying(); break;
     case 'c': case 'C': toggleSubtitles(); break;
     case 'm': case 'M': video.muted = !video.muted; break;
-    case 'i': case 'I': if (S.playing != null) showOsd(); break;
+    case 'i': case 'I': if (S.playing != null) toggleInfo(); break;
     default:
       if (/^\d$/.test(e.key)) {
         S.digits = (S.digits + e.key).slice(-3);
