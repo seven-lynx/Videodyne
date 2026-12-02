@@ -4,14 +4,15 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { openDb, setSettings } from '../src/db.js';
-import { CUSTOM_CHIP, INCLUDED_CHIP, createCustomChannel, inferChannels, setCustomChannelSources, syncLiveChannels } from '../src/channels.js';
+import { ANTENNA_CHIP, CUSTOM_CHIP, INCLUDED_CHIP, createCustomChannel, inferChannels, setCustomChannelSources, syncLiveChannels } from '../src/channels.js';
 
 // The guide's filter chips are declared in the clients and one of them is built per distinct
 // `channels.grp` (`public/app.js:58`, `android/.../AppVm.kt:75-76`), so the *server* decides what the chip
 // row looks like. The rule this file pins: a chip names a category, never a single channel. A group that
-// holds one channel - a starter pack, a custom channel, a replay channel - carries one of two set labels
-// instead, so a viewer can filter to "what came with it" or "what I made" without a tab per channel.
-const LABELS = [INCLUDED_CHIP, CUSTOM_CHIP];
+// holds one channel - a starter pack, a custom channel, a replay channel - carries one of the set labels
+// instead, so a viewer can filter to "what came with it", "what I made" or "the place I installed" without
+// a tab per channel.
+const LABELS = [INCLUDED_CHIP, CUSTOM_CHIP, ANTENNA_CHIP];
 
 function setup() {
   const db = openDb(fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-sets-')));

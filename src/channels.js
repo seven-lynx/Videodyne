@@ -296,14 +296,16 @@ export function talkPerTitle(db, libId, libType) {
 const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
 
 /**
- * The chip label for the starter packs - the channels that came with Videodyne - and the one for a channel
- * the owner made. `channels.grp` carries them, which is why no client needed a new field: both guides already
- * build one chip per distinct `grp` and drop a chip with nothing in it (`public/app.js:58`,
- * `android/app/src/main/java/com/videodyne/AppVm.kt:75-76`). Both are reserved names - `createCustomChannel`
- * refuses them as a channel, because two channels one name would merge on the next scan.
+ * The chip labels the guide filters on: the starter packs (the channels that came with Videodyne), a channel
+ * the owner made, and the local channels of a place they installed - a country, a broadcast area or a city
+ * (`src/places.js`). `channels.grp` carries them, which is why no client needed a new field: both guides
+ * already build one chip per distinct `grp` and drop a chip with nothing in it (`public/app.js:58`,
+ * `android/app/src/main/java/com/videodyne/AppVm.kt:75-76`). All three are reserved names -
+ * `createCustomChannel` refuses them as a channel, because two channels one name would merge on the next scan.
  */
 export const INCLUDED_CHIP = 'Included';
 export const CUSTOM_CHIP = 'Custom';
+export const ANTENNA_CHIP = 'Antenna';
 
 /** A channel fed by starter packs only: every library behind it is a pack. */
 function stampIncluded(db) {
@@ -527,15 +529,20 @@ export function inferChannels(db) {
  * One channel per live stream (IPTV entries, single HLS streams, YouTube live, Twitch events). They
  * have no schedule, so item_count is just 1 (on air) or 0 (the health check found it dead) - except a
  * Twitch event, which is off air most of the week and stays listed at 1 so its channel does not
- * disappear between games. Big playlists start switched off, then the first working ones are enabled.
+ * disappear between games. Big playlists start switched off, then the first working ones are enabled:
+ * an antenna source (`libraries.antenna`) is the exception, because the owner asked for one place rather
+ * than for a list to prune, so every one of its channels is switched on and a dead stream simply shows
+ * nothing.
  *
- * A live channel carries a set chip for the same reason a scheduled one does: a pack's stream is
- * `Included`, and a stream the owner picked out of a playlist (`libraries.live_pick`) is `Custom`.
+ * A live channel carries a set chip for the same reason a scheduled one does: the local channels of an
+ * installed place are `Antenna`, a pack's stream is `Included`, and a stream the owner picked out of a
+ * playlist (`libraries.live_pick`) is `Custom`.
  */
 export function syncLiveChannels(db) {
   const CAP = 80;
   const streams = db.prepare(`SELECT s.*, (SELECT COUNT(*) FROM live_streams x WHERE x.library_id=s.library_id) AS total,
-      COALESCE(l.enabled, 1) AS lib_enabled, l.type AS lib_type, l.live_pick AS lib_pick FROM live_streams s LEFT JOIN libraries l ON l.id=s.library_id
+      COALESCE(l.enabled, 1) AS lib_enabled, l.type AS lib_type, l.live_pick AS lib_pick, l.antenna AS lib_antenna
+      FROM live_streams s LEFT JOIN libraries l ON l.id=s.library_id
     ORDER BY s.library_id, s.grp, s.name`).all();
   tx(db, () => {
     const existing = new Map(db.prepare("SELECT * FROM channels WHERE key LIKE 'live:%'").all().map((c) => [c.key, c]));
@@ -547,14 +554,17 @@ export function syncLiveChannels(db) {
     for (const st of streams) {
       const key = `live:${st.id}`;
       const count = st.alive === 0 && st.src_kind !== 'twitch' ? 0 : 1;
-      const set = st.lib_type === 'starter' ? INCLUDED_CHIP : st.lib_pick ? CUSTOM_CHIP : null;
+      // a place the owner installed is not a list to prune, and its chip comes before the other two: it is
+      // the reason the source exists, so it wins over a pack's `Included` and a pick's `Custom`
+      const cap = st.lib_antenna ? Number.POSITIVE_INFINITY : CAP;
+      const set = st.lib_antenna ? ANTENNA_CHIP : st.lib_type === 'starter' ? INCLUDED_CHIP : st.lib_pick ? CUSTOM_CHIP : null;
       let ch = existing.get(key);
       if (!ch) {
         // the live band, and past it rather than into the radio band: a source of hundreds of streams must not
         // push a station out of 8xx, the number a listener reads off the guide (`allocate` skips reserved slots)
         const num = allocate(st.name, 'live', taken);
         taken.add(num);
-        ch = { id: Number(ins.run(key, st.name, num, st.lib_enabled === 0 ? 0 : st.total <= CAP ? 1 : 0, count, set).lastInsertRowid) };
+        ch = { id: Number(ins.run(key, st.name, num, st.lib_enabled === 0 ? 0 : st.total <= cap ? 1 : 0, count, set).lastInsertRowid) };
       } else upd.run(st.name, count, set, ch.id);
       link.run(ch.id, st.id);
       if (st.alive === 1) aliveIds.set(st.library_id, [...(aliveIds.get(st.library_id) || []), ch.id]);
@@ -562,9 +572,12 @@ export function syncLiveChannels(db) {
     const flag = db.prepare('SELECT 1 FROM settings WHERE key=?');
     for (const [lib, ids] of aliveIds) {
       const total = streams.find((x) => x.library_id === lib)?.total || 0;
-      if (total <= CAP || flag.get(`live_autoenabled_${lib}`) || streams.some((x) => x.library_id === lib && x.alive == null)
+      // an antenna source is uncapped in the same way: its channels were switched on as they were mirrored,
+      // and a dead one leaving the guide is `item_count`, not the switch
+      const cap = streams.some((x) => x.library_id === lib && x.lib_antenna) ? Number.POSITIVE_INFINITY : CAP;
+      if (total <= cap || flag.get(`live_autoenabled_${lib}`) || streams.some((x) => x.library_id === lib && x.alive == null)
         || streams.some((x) => x.library_id === lib && x.lib_enabled === 0)) continue; // a switched-off source is not auto-enabled
-      for (const id of ids.slice(0, CAP)) db.prepare('UPDATE channels SET enabled=1 WHERE id=?').run(id);
+      for (const id of ids.slice(0, cap)) db.prepare('UPDATE channels SET enabled=1 WHERE id=?').run(id);
       db.prepare('INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)').run(`live_autoenabled_${lib}`, '1');
     }
     const keep = new Set(streams.map((x) => `live:${x.id}`));
@@ -726,9 +739,9 @@ export function createCustomChannel(db, { name, kind = 'tv', libraryIds = [], fo
   const type = CUSTOM_LIB_TYPE[kind];
   if (!type) throw withStatus(400, 'a custom channel is TV, films or clips');
   if (!slug(label)) throw withStatus(400, 'that name has no letters or numbers in it');
-  // the two set chips are labels `channels.grp` carries, so a channel of that name would be a second `Custom`
-  // chip on the next scan
-  const reserved = [INCLUDED_CHIP, CUSTOM_CHIP].find((r) => sameGroup(r, label));
+  // the three set labels are labels `channels.grp` carries, so a channel of that name would be a second
+  // `Custom` (or `Antenna`) chip on the next scan
+  const reserved = [INCLUDED_CHIP, CUSTOM_CHIP, ANTENNA_CHIP].find((r) => sameGroup(r, label));
   if (reserved) throw withStatus(409, `"${reserved}" is the name of a guide chip: choose another`);
   const taken = db.prepare("SELECT name FROM libraries WHERE TRIM(COALESCE(channel_group,''))<>'' AND lower(TRIM(channel_group))=lower(?) LIMIT 1").get(label);
   if (taken) throw withStatus(409, `"${taken.name}" already uses "${label}" as its channel group`);

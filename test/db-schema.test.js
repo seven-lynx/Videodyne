@@ -24,16 +24,18 @@ test('SCHEMA builds the columns that used to live only in migrate()', () => {
     assert.ok(columns(db, 'libraries').includes('group_mode'));
     assert.ok(columns(db, 'libraries').includes('enabled'));
     assert.ok(columns(db, 'libraries').includes('live_pick'));
+    assert.ok(columns(db, 'libraries').includes('antenna'));
     assert.ok(columns(db, 'channels').includes('grp'));
     assert.ok(columns(db, 'channels').includes('number_locked'));
     // At the end of each block, so a fresh table's order is what migrate() leaves on an old one.
-    assert.deepEqual(columns(db, 'libraries').slice(-4), ['channel_group', 'group_mode', 'enabled', 'live_pick']);
+    assert.deepEqual(columns(db, 'libraries').slice(-5), ['channel_group', 'group_mode', 'enabled', 'live_pick', 'antenna']);
     assert.deepEqual(columns(db, 'channels').slice(-4), ['grp', 'network', 'number_locked', 'ads']);
     assert.deepEqual(columns(db, 'shows').slice(-1), ['audio_pref'], 'a show keeps the track the viewer chose, at the end of the block like the ALTER leaves it');
     db.prepare("INSERT INTO libraries(id,name,path,type) VALUES(1,'Films','/media/films','movies')").run();
     assert.equal(db.prepare('SELECT group_mode FROM libraries WHERE id=1').get().group_mode, 'inferred', 'the NOT NULL default is half the fix');
     assert.equal(db.prepare('SELECT enabled FROM libraries WHERE id=1').get().enabled, 1, 'a new source is on');
     assert.equal(db.prepare('SELECT live_pick FROM libraries WHERE id=1').get().live_pick, null, 'and mirrors every entry of a playlist until a channel picks one');
+    assert.equal(db.prepare('SELECT antenna FROM libraries WHERE id=1').get().antenna, null, 'a folder is not a place iptv-org publishes');
     db.prepare("INSERT INTO channels(id,key,kind,auto_name) VALUES(1,'tv:misc','tv','Catch-all')").run();
     assert.equal(db.prepare('SELECT ads FROM channels WHERE id=1').get().ads, 1, 'a channel takes advert breaks until its owner says otherwise');
   } finally {

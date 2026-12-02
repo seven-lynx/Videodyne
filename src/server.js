@@ -13,7 +13,8 @@ import { registerTracks, trackState } from './tracks.js';
 import { scanLibrary } from './scanner.js';
 import { ensureStarterPacks, addStarterPack, removeStarterPack, starterCatalog } from './starter.js';
 import { inferChannels, syncLiveChannels, talkPerTitle, setChannelNumber, renumberBands, setLibraryEnabled, stampChannelSets, channelSources, createCustomChannel, setCustomChannelSources, finishCustomChannel, CHANNEL_COLUMNS } from './channels.js';
-import { checkStreams, isUrl, isTwitch, previewSource, ensurePickLibrary, parsePick, syncIptvLibrary } from './iptv.js';
+import { checkStreams, isUrl, isTwitch, previewSource, ensurePickLibrary, parsePick, syncIptvLibrary, installAntenna } from './iptv.js';
+import { loadPlaces, placeByCode } from './places.js';
 import { discover, forgetSource, normalizeUrl } from './mediaserver.js';
 import { discoverPlex, plexClientId } from './plex.js';
 import { subsonicDiscover } from './navidrome.js';
@@ -502,6 +503,33 @@ app.post('/api/live/:lib/enable', async (req) => {
   const on = req.body?.enabled ? 1 : 0;
   const r = db.prepare("UPDATE channels SET enabled=? WHERE id IN (SELECT channel_id FROM live_streams WHERE library_id=? AND alive IS NOT 0)").run(on, req.params.lib);
   return { changed: Number(r.changes) };
+});
+
+// ---- local channels by broadcast area (iptv-org) ------------------------------------------------
+// The picker is three lists out of one catalogue (`src/places.js`): a country, its broadcast areas (ISO
+// 3166-2 subdivisions) and their cities. Every entry in it is a playlist that exists, so nothing is
+// offered that would 404 a moment later, and an address is built from the entry rather than from what
+// was asked for, which is what keeps a code from becoming a path.
+app.get('/api/live/places', async (req, reply) => {
+  try {
+    const { entries, at, cached, stale } = await loadPlaces({ refresh: req.query?.refresh === '1' });
+    return { at, cached, stale: Boolean(stale), count: entries.length, places: entries };
+  } catch (e) { return reply.code(502).send({ error: e.message }); }
+});
+
+app.post('/api/live/antenna', async (req, reply) => {
+  try {
+    const code = String(req.body?.code || '').trim().toLowerCase();
+    const { entries } = await loadPlaces();
+    const place = placeByCode(entries, code);
+    if (!place) return reply.code(400).send({ error: 'choose a country, an area or a city from the list' });
+    const lib = await installAntenna(db, place);
+    syncLiveChannels(db); // one channel per stream, under the Antenna chip and switched on by its source
+    runScan([lib.id]); // the health check and the number pass, on the path POST /api/libraries takes
+    const streams = db.prepare('SELECT COUNT(*) AS n FROM live_streams WHERE library_id=?').get(lib.id).n;
+    console.log(`[channels] antenna: ${place.name} (${place.level}) - ${streams} stream(s) in "${lib.name}"`);
+    return { libraryId: lib.id, name: lib.name, code: place.code, level: place.level, place: place.name, streams };
+  } catch (e) { return reply.code(400).send({ error: e.message }); }
 });
 
 app.get('/api/items/:id', async (req, reply) => {
