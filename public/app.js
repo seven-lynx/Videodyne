@@ -824,9 +824,65 @@ function addYoutubeForm(onAdded) {
     msg);
 }
 
+/**
+ * Local channels for a place: a country, a broadcast area (a state or province) or a city, as iptv-org
+ * publishes them (`src/places.js` answers the catalogue, `POST /api/live/antenna` installs one). Three
+ * lists, each with an "all of" entry, so a whole country is one press rather than a hundred: the areas of
+ * a country with none are hidden, and so are the cities of an area with none.
+ */
+function antennaPicker(places, onInstalled, msg) {
+  const nameOf = (code) => places.find((p) => p.code === code)?.name || code;
+  const at = (level, parent) => places.filter((p) => p.level === level && p.parent === parent);
+  const countries = places.filter((p) => p.level === 'country');
+  const country = h('select', { onchange: () => fill() }, countries.map((p) => h('option', { value: p.code }, `${p.flag ? `${p.flag} ` : ''}${p.name}`)));
+  const area = h('select', { onchange: () => fill() });
+  const city = h('select', { onchange: () => tell() });
+  const areaRow = h('label', {}, 'Area ', area);
+  const cityRow = h('label', {}, 'City ', city);
+  const where = h('span', { class: 'note' });
+  let areas = [];
+  let cities = [];
+  const chosen = () => cities.find((p) => p.code === city.value) || areas.find((p) => p.code === area.value) || countries.find((p) => p.code === country.value) || null;
+  function tell() {
+    const p = chosen();
+    where.textContent = p ? `${p.name} — ${p.level === 'country' ? 'the whole country' : p.level === 'subdivision' ? 'a state or province' : 'a city'}` : '';
+  }
+  function fill() {
+    areas = at('subdivision', country.value);
+    const keepArea = areas.some((p) => p.code === area.value) ? area.value : '';
+    area.replaceChildren(h('option', { value: '' }, `All of ${nameOf(country.value)}`), ...areas.map((p) => h('option', { value: p.code }, p.name)));
+    area.value = keepArea;
+    areaRow.style.display = areas.length ? '' : 'none';
+    // a city that belongs to no listed area is offered under its country, which is how the catalogue nests one
+    cities = at('city', areas.length && area.value ? area.value : country.value);
+    const keepCity = cities.some((p) => p.code === city.value) ? city.value : '';
+    city.replaceChildren(h('option', { value: '' }, `All of ${nameOf(areas.length && area.value ? area.value : country.value)}`), ...cities.map((p) => h('option', { value: p.code }, p.name)));
+    city.value = keepCity;
+    cityRow.style.display = cities.length ? '' : 'none';
+    tell();
+  }
+  const go = h('button', { onclick: async () => {
+    const p = chosen();
+    if (!p) return;
+    go.disabled = true;
+    msg.className = 'note';
+    msg.textContent = `Installing ${p.name}…`;
+    try {
+      const r = await api('/api/live/antenna', { method: 'POST', body: { code: p.code } });
+      msg.textContent = `${r.name}: ${r.streams} stream${r.streams === 1 ? '' : 's'}, all switched on while they are tested.`;
+      onInstalled();
+    } catch (e) { msg.className = 'err'; msg.textContent = e.message; }
+    finally { go.disabled = false; }
+  } }, 'Install');
+  fill();
+  return h('div', {}, h('div', { class: 'row2' }, h('label', {}, 'Country ', country), areaRow, cityRow, go), h('div', {}, where), msg);
+}
+
 async function tabLive(body) {
-  const [presets, sum, libs] = await Promise.all([api('/api/live/presets'), api('/api/live/summary'), api('/api/libraries')]);
+  const [presets, sum, libs, catalog] = await Promise.all([api('/api/live/presets'), api('/api/live/summary'), api('/api/libraries'),
+    api('/api/live/places').catch((e) => ({ error: e.message }))]); // no index, no picker: the rest of the tab still renders
   const status = h('div', {});
+  const antennaMsg = h('span', { class: 'note' });
   const name = h('input', { type: 'text', placeholder: 'Name (optional)', style: 'width:200px' });
   const url = h('input', { type: 'text', placeholder: 'Playlist (.m3u/.m3u8), single stream, YouTube live or Twitch channel link', style: 'flex:1;min-width:300px' });
   const msg = h('span', { class: 'note' });
@@ -838,7 +894,12 @@ async function tabLive(body) {
   body.append(
     status,
     h('p', { class: 'note' }, 'Live channels (news, music TV, radio stations, any HLS stream) have no schedule: you join what is on right now. Videodyne re-encodes them to match everything else and tests each stream so dead ones are hidden. A Twitch channel is a live event: it stays listed and shows Off air between broadcasts, so you do not lose it after the first check.'),
-    h('h3', { style: 'margin-top:0' }, 'Add a playlist or stream'),
+    h('h3', { style: 'margin-top:0' }, 'Local channels by broadcast area'),
+    catalog.error
+      ? h('p', { class: 'err' }, `Could not read the iptv-org playlist index: ${catalog.error} `, h('button', { class: 'sm', onclick: () => renderSetup() }, 'Try again'))
+      : antennaPicker(catalog.places, () => scanStatus(status, () => setTimeout(renderSetup, 800)), antennaMsg),
+    h('p', { class: 'note' }, 'Pick where you are and Videodyne installs every free channel iptv-org lists there: a whole country, a state or province, or just your city. They arrive as one source under the Antenna chip, with every channel switched on - the dead ones drop out as they are tested - and removing the source takes them all away again.'),
+    h('h3', {}, 'Add a playlist or stream'),
     h('div', { class: 'row2' }, name, url, h('button', { onclick: () => add(url.value.trim(), name.value.trim()) }, 'Add')), msg,
     h('h3', {}, 'Suggested sources'),
     h('table', {}, presets.map((p) => h('tr', {}, h('td', {}, h('b', {}, p.name), h('div', { class: 'note' }, p.note)),
@@ -853,7 +914,7 @@ async function tabLive(body) {
           h('button', { class: 'sm', onclick: async () => { await api('/api/scan', { method: 'POST', body: { libraryId: l.id } }); scanStatus(status, () => setTimeout(renderSetup, 800)); } }, 'Refresh'), ' ',
           h('button', { class: 'sm danger', onclick: async () => { if (confirm('Remove this source and its channels?')) { await api(`/api/libraries/${l.id}`, { method: 'DELETE' }); renderSetup(); } } }, 'Remove'))))) : h('p', { class: 'note' }, 'None yet.'),
     h('div', { class: 'row2' }, h('button', { onclick: async () => { await api('/api/live/recheck', { method: 'POST', body: {} }); msg.textContent = 'Re-testing dead streams in the background…'; setTimeout(renderSetup, 4000); } }, 'Re-test dead streams'),
-      h('span', { class: 'note' }, 'Big playlists start with the first 80 working channels on. Switch more on in the Channels tab (use the search box).')));
+      h('span', { class: 'note' }, 'Big playlists start with the first 80 working channels on. Switch more on in the Channels tab (use the search box). An antenna source is not capped: every channel it holds is on.')));
   if (sum.some((l) => l.unchecked)) pollTimer = setInterval(() => { if (setupTab === 'live') renderSetup(); }, 6000);
 }
 

@@ -104,9 +104,10 @@ The complete feature list, by area. For what's new in each version see the [rele
 ## Live TV and IPTV
 
 - Add an **M3U/M3U8 playlist** (URL or file), a **single HLS stream**, a **YouTube live link** or a **Twitch channel URL**; each stream becomes a channel in the same guide, with pause/rewind and the same themes.
+- **Local channels by broadcast area**: pick a **country**, a **state or province** or a **city** out of [iptv-org](https://github.com/iptv-org/iptv)'s own index and every free channel listed for that place is installed as one source. They gather under an **Antenna** chip in the guide, all switched on from the start, and the dead ones drop out as they are tested.
 - **Health checks** hide dead streams; one-click suggestions for public community lists (e.g. iptv-org news) are built in. A Twitch event is the exception: it stays listed and says **Off air** between broadcasts, so a Thursday channel is still there on Friday.
 - YouTube live and Twitch are resolved with yt-dlp each time you tune in; Twitch picture and sound arrive in one playlist.
-- Large playlists start with the first 80 working channels enabled; enable more in bulk.
+- Large playlists start with the first 80 working channels enabled; enable more in bulk. An **antenna** source is the exception: it is one place rather than a list to prune, so every channel it holds is on.
 
 ## Jellyfin, Emby and Plex as a source
 

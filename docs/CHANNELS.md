@@ -162,12 +162,13 @@ What that group does not do is add a chip of its own. One chip per group would g
 holding the single channel the TV, Movies or Radio chip already lists, so a group of one channel never
 reaches `channels.grp` as its name (`src/channels.js:331-336`): it carries a **set label** instead.
 `stampChannelSets` (`src/channels.js:298-346`) writes `Included` on a channel fed by starter packs only
-and `Custom` on one built from a group the owner named, which is exactly the pair of chips a guide needs
-- one per set, and no chip at all when a set is empty. Both clients build a chip per distinct `grp` and
-drop an empty one, so nothing in the web guide or the Android app had to change.
+and `Custom` on one built from a group the owner named, and `syncLiveChannels` writes `Antenna` on the
+channels of a place the owner installed from iptv-org (a country, a broadcast area or a city, `Antenna`
+below) - one chip per set, and no chip at all when a set is empty. Both clients build a chip per distinct
+`grp` and drop an empty one, so nothing in the web guide or the Android app had to change.
 
 A group that also keeps its genre channels (`group_mode='both'`) is a category, not a set: it keeps a
-chip of its own name, beside the set labels. The two labels are reserved - `createCustomChannel` refuses
+chip of its own name, beside the set labels. All three labels are reserved - `createCustomChannel` refuses
 them as a channel name, because a channel of that name would put its own group on the chip row.
 
 One pack has no catalogue to fold: a `live` pack (`nasa`, then the thirteen channels that follow it) has
@@ -197,8 +198,8 @@ the next scan.
 
 A custom channel is not a chip of its own: every one of them is under the **Custom** chip, so fifty
 channels you made are still one tab in the guide. The name is reserved - `createCustomChannel` refuses
-`Custom` and `Included` as a channel name - and a channel that loses every folder keeps no chip at all,
-so the Custom chip disappears again when the last one is emptied.
+`Custom`, `Included` and `Antenna` as a channel name - and a channel that loses every folder keeps no chip
+at all, so the Custom chip disappears again when the last one is emptied.
 
 It also starts with **advert breaks off** (`channels.ads = 0`): a channel you made is your broadcast, so
 a break is a choice rather than a default. The tick is on the create form and in the **Ads** column of
@@ -208,6 +209,26 @@ A custom channel with a playlist behind it is a live channel instead, because a 
 plan: `POST /api/live/preview` reads the list, the owner ticks an entry, and the picked URLs go into
 `libraries.live_pick` so a rescan mirrors only those (`src/iptv.js`). One playlist is one library - `path`
 is `UNIQUE` - so two custom channels from one city list share it and each keeps its own entry.
+
+## Antenna
+
+Setup > Live TV installs a **place** rather than a list: pick a country, a broadcast area (an ISO 3166-2
+subdivision - a US state, a Spanish province) or a city, and every free channel iptv-org publishes for it
+arrives as one `iptv` library. The catalogue is iptv-org's own `PLAYLISTS.md` (`src/places.js`): it is the
+index of the playlists that exist, nested country > area > city, so a pick cannot 404 a moment later -
+which a list built from their JSON city database, most of which has no playlist, could.
+
+The library row carries the place's code in `libraries.antenna` (`us`, `us-ca`, `uslax`), and that one
+column is the whole difference between an antenna and a pasted playlist:
+
+- its channels wear the **Antenna** chip, ahead of `Included` and `Custom`;
+- they are all switched on, with no 80-channel cap. The owner asked for one place, not for a list to prune,
+  and the health check takes a dead stream off the guide on its own (`item_count`), so nothing has to be
+  switched off to hide it.
+
+Installing a place whose playlist was already added by hand adopts that library rather than adding a
+second (`libraries.path` is `UNIQUE`) and keeps the name the owner gave it; a playlist that cannot be read
+leaves no source behind. Removing the source removes its channels, as it does for any live source.
 
 ## Logos
 
@@ -294,7 +315,9 @@ hundreds of live streams fill `600-799` and then `900` and up, never a number a 
 | the music families and the station dial positions | `src/channels.js:183-208` |
 | the era table | `src/channels.js:210-229` |
 | the catch-alls | `src/channels.js:233-238` |
-| a starter pack's one channel, and the set chip it is under instead | `channel_group` + `group_mode='single'` on its `libraries` row (`src/starter.js`); `src/channels.js:331-336`, `stampChannelSets` (`:298-346`) |
+| a starter pack's one channel, and the set chip it is under instead | `channel_group` + `group_mode='single'` on its `libraries` row (`src/starter.js`); `src/channels.js:331-336`, `stampChannelSets` (`:339-348`) |
+| the place an antenna source was installed for, and the chip and cap it changes | `libraries.antenna` (`src/db.js:15`), `installAntenna` (`src/iptv.js:176-192`), `ANTENNA_CHIP` + `syncLiveChannels` (`src/channels.js:308`, `:541-588`) |
+| the countries, broadcast areas and cities a source can be installed for | `src/places.js` (the parse, the cache and the address), `GET /api/live/places`, `POST /api/live/antenna` (`src/server.js:513-533`) |
 | the `network` and `number_locked` columns | `src/db.js:46-50` (fresh), `src/db.js:153-158` (upgrade) |
 | the row the API sends, `network` included | `CHANNEL_COLUMNS` (`src/channels.js:166-170`) |
 | the guide's Networks and Genres chips, which filter that field for video | `FILTERS` (`public/app.js:43-56`) |

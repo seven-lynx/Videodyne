@@ -78,11 +78,12 @@ test('a custom channel starts without advert breaks, and the form can ask for th
   assert.equal(loud.ads, 1, 'asking for advert breaks on the form did not switch them on');
 });
 
-test('the two set chip names are reserved', () => {
+test('the three set chip names are reserved', () => {
   const { db, lib, item } = setup();
   const a = lib('Films', 'movies'); item(a, 'movie', 'A Film');
   assert.throws(() => createCustomChannel(db, { name: 'Custom', kind: 'movies', libraryIds: [a] }), (e) => e.statusCode === 409);
   assert.throws(() => createCustomChannel(db, { name: 'included', kind: 'movies', libraryIds: [a] }), (e) => e.statusCode === 409);
+  assert.throws(() => createCustomChannel(db, { name: 'Antenna', kind: 'movies', libraryIds: [a] }), (e) => e.statusCode === 409 && /guide chip/.test(e.message));
 });
 
 test('a channel built from a folder that had to be scanned still starts without advert breaks', () => {

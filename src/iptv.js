@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { cfg } from './config.js';
 import { run } from './media.js';
+import { playlistUrl } from './places.js';
 
 /**
  * Live sources: M3U/M3U8 channel lists (IPTV), single HLS streams and YouTube live links.
@@ -53,7 +54,7 @@ export async function readSource(src, doFetch = fetch) {
 }
 
 /** Fetch/parse the library's source and mirror it into live_streams. */
-export async function syncIptvLibrary(db, lib, progress) {
+export async function syncIptvLibrary(db, lib, progress, { doFetch = fetch } = {}) {
   let entries;
   if (isYoutube(lib.path)) {
     entries = [{ name: lib.name, url: lib.path, group: 'YouTube', logo: '', tvgId: '', kind: 'youtube' }];
@@ -62,7 +63,7 @@ export async function syncIptvLibrary(db, lib, progress) {
     // "no channels found". `resolveTwitch` turns the page into a playable HLS URL at tune-in.
     entries = [{ name: lib.name, url: lib.path, group: 'Twitch', logo: '', tvgId: '', kind: 'twitch' }];
   } else {
-    const text = await readSource(lib.path);
+    const text = await readSource(lib.path, doFetch);
     if (isUrl(lib.path) && classifyPlaylist(text) === 'stream') entries = [{ name: lib.name, url: lib.path, group: '', logo: '', tvgId: '', kind: 'hls' }];
     else entries = parseM3u(text).map((e) => ({ ...e, kind: isYoutube(e.url) ? 'youtube' : 'hls' }));
   }
@@ -153,6 +154,41 @@ export function ensurePickLibrary(db, url, pick, label) {
   // this pick creates is switched on by the route that asked for it
   db.prepare('UPDATE libraries SET live_pick=? WHERE id=?').run(JSON.stringify(keep), lib.id);
   return db.prepare('SELECT * FROM libraries WHERE id=?').get(lib.id);
+}
+
+// ---- local channels by broadcast area ---------------------------------------------------------------
+// A whole place at once, where a custom channel is one entry out of a playlist: the country, the broadcast
+// area (an ISO 3166-2 subdivision, e.g. a US state) or the city the owner lives in. `src/places.js` lists
+// them and builds the address, so a city list is the owner's local stations and a country list is
+// everything that country broadcasts free.
+
+/**
+ * Install a place's playlist as an `iptv` library and stamp `libraries.antenna` with its code. The stamp is
+ * what gives that source's channels the `Antenna` chip and lifts them out of the 80-channel starting cap
+ * (`syncLiveChannels`): an antenna is not a big playlist the owner has to prune, it is the channels next
+ * door, and the health check hides the dead ones by itself.
+ *
+ * An address that is already a library is adopted rather than added twice (`libraries.path` is unique), so
+ * pressing Install on a country whose playlist was pasted in by hand gives that source the chip. The list
+ * is read before the stamp is written, and a source this call created is dropped again when it cannot be
+ * read, so a pick that cannot be served leaves nothing behind in Setup > Live TV.
+ */
+export async function installAntenna(db, place, { doFetch = fetch } = {}) {
+  const url = playlistUrl(place);
+  if (!url) throw new Error('choose a country, an area or a city');
+  const have = db.prepare('SELECT * FROM libraries WHERE path=?').get(url);
+  if (have && have.type !== 'iptv') throw new Error('that address is already a library of another kind');
+  const name = `Antenna · ${String(place.name || place.code).trim()}`.slice(0, 80);
+  const id = have?.id ?? Number(db.prepare("INSERT INTO libraries(name,path,type) VALUES(?,?,'iptv')").run(name, url).lastInsertRowid);
+  try {
+    await syncIptvLibrary(db, db.prepare('SELECT * FROM libraries WHERE id=?').get(id), { files: 0, changed: 0 }, { doFetch });
+  } catch (e) {
+    if (!have) db.prepare('DELETE FROM libraries WHERE id=?').run(id); // a place that cannot be read is not a source
+    throw e;
+  }
+  // the whole place is the point of an antenna, so a pick kept for a single custom channel is cleared
+  db.prepare('UPDATE libraries SET live_pick=NULL, antenna=? WHERE id=?').run(place.code, id);
+  return db.prepare('SELECT * FROM libraries WHERE id=?').get(id);
 }
 
 /**
