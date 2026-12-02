@@ -50,14 +50,14 @@ The complete feature list, by area. For what's new in each version see the [rele
 
 ## Guide and watching
 
-- **EPG grid** (Freeview-style): what's on now, what was on, what's next, with poster, plot, cast, studio, year, rating and genres.
+- **EPG grid** (Freeview-style): what's on now, what was on, what's next, with poster, plot, cast, studio, year, rating and genres. A click on a programme opens its card over the guide — the channel, title, times, poster and a two-line description — and Enter inside the card watches that programme, Esc closes it. Clicking the channel's own name still tunes it in one click.
 - **Live preview** in the guide.
 - **Filter chips**: All channels, TV, Movies, Music, Radio, Live, Networks and Genres, plus **one chip for every channel group you set** that is a category (its genre channels exist beside it), **Included** for the starter channels that came with Videodyne, and **Custom** for the channels you made. A chip with nothing in it is hidden, so a guide with no packs or no custom channels shows neither. A one-channel group is never a chip of its own. Networks and Genres are the video guide's chips, so a radio station answers Radio alone. On Android TV, Up from the top row reaches the chips, and Rewind / Fast-forward step through them from anywhere in the guide.
 - **Pause, rewind, skip and return to live**, on a rolling server-side buffer (10 minutes by default, adjustable).
 - **Info banner** with a progress bar, "N min left", what's next, and how far behind live you are. On radio the banner follows the *track* you are watching. In fullscreen the same key also opens a card over the picture: the channel's number, name and medium, then the poster, title and a two-line description of what is airing.
 - **Channel surfing**: number entry (0-9), last channel, channel up/down.
 - **Nine themes**: Classic, Vintage, 90s, Modern, Aero, Teletext, Synthwave, and two Satellite looks (classic and HD) inspired by the early-2000s UK satellite guide. Web and Android TV.
-- **Keyboard control** on the web (arrows, Enter, 0-9, Space, **S** to stop watching, **C** for subtitles, L, F, G/Esc, `[` `]`).
+- **Keyboard control** on the web, reading like a remote: **↑**/**↓** for the volume, **←**/**→** to change channel (with nothing playing they still browse the guide), `,`/`.` to seek, Enter (open the programme the guide is on, and watch it from the card), **Esc** (close the card), 0-9, Space, **S** to stop watching, **C** for subtitles, L, F, G, `[` `]`.
 - **Fullscreen on select** option.
 
 ## Authentic TV presentation

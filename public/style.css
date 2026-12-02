@@ -81,8 +81,9 @@ button, input, select, textarea { font: inherit; color: inherit; text-transform:
 .osd .l { color: var(--dim); font-size: .9em; margin-top: 2px; }
 .player:fullscreen .osd { font-size: 1.4em; }
 /* the info card (I): the channel, then the poster and description of what is airing, over the picture.
-   Fullscreen only - the windowed player is 400px wide and the header beside it already carries all of this,
-   so a card there would be a cramped copy of it rather than news. */
+   The I key in fullscreen, and a guide row in a window (K2) - the windowed player is 400px wide and the
+   header beside it already carries all of this, so the window's card is positioned over the guide instead
+   of inside the player: `.guide`, at the end of this block. */
 .infocard { position: absolute; left: 4%; right: 34%; top: 5%; display: none; padding: 10px 16px 12px; border-radius: var(--radius); background: color-mix(in srgb, var(--panel) 92%, transparent); border: 1px solid var(--frame); transition: opacity .3s; opacity: 0; pointer-events: none; }
 .player:fullscreen .infocard { display: block; font-size: 1.15em; }
 .infocard.show { opacity: 1; }
@@ -97,6 +98,11 @@ button, input, select, textarea { font: inherit; color: inherit; text-transform:
 .infocard .meta { color: var(--dim); font-size: .9em; margin-bottom: 6px; }
 .infocard .plot { max-height: 4.2em; overflow: hidden; }
 .infocard .cast { color: var(--dim); font-size: .85em; margin-top: 6px; }
+/* K2: a guide row opens the same card, for the programme it stands for, and Enter inside it watches that
+   programme. `position: fixed` because the player this element lives in is 400px wide and clips it; nothing
+   above it is transformed, so it lands over the guide. Under the setup dialog (z-index 50), and it takes no
+   clicks itself - the pointer passes through to the guide, so clicking another row moves the card. */
+.infocard.guide { position: fixed; left: 50%; top: 50%; right: auto; transform: translate(-50%, -50%); width: min(680px, 88vw); max-height: 84vh; overflow: hidden; display: block; z-index: 45; box-shadow: 0 18px 60px rgba(0, 0, 0, .6); }
 .backbtn { position: absolute; top: 16px; left: 16px; z-index: 5; opacity: 0; pointer-events: none; transition: opacity .25s; padding: 8px 16px; font-size: 1em; }
 .player:fullscreen:hover .backbtn { opacity: 1; pointer-events: auto; }
 .player:not(:fullscreen) .backbtn { display: none; }
