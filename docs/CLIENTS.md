@@ -44,7 +44,7 @@ Every client implements the same shape, because they render the same `/api/epg` 
   channel group the owner set that owns a channel (a starter pack's group names its channel and adds
   none);
 - **pause and rewind** inside the server's window, with a "return to live" action;
-- an info banner with a progress bar, "N min left", what is next, and how far behind live the viewer is;
+- an info banner with a progress bar, "N min left", what is next, and how far behind live the viewer is (the web UI and the desktop window also open a card over the picture, in fullscreen: poster, title and a two-line description);
 - **channel surfing**: number entry, channel up/down, last channel;
 - nine themes (Classic, Vintage, 90s, Modern, Aero, Teletext, Synthwave, and two Satellite looks).
 
