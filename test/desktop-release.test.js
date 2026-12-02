@@ -84,6 +84,24 @@ test('a tag also publishes SHA-256 sums, computed from the released bytes after 
     'a re-run replaces the sums instead of dying on a file that is already there');
 });
 
+test('a tag also attests the bytes it publishes, from a job allowed to sign', () => {
+  const wf = read('.github/workflows/desktop.yml');
+  const job = wf.slice(wf.indexOf('\n  sums:'));
+  assert.ok(job.length > 0, 'the sums job is where the released bytes are last seen');
+  // A job-level `permissions:` replaces the workflow-level one rather than adding to it, so the uploads
+  // `gh release` makes would lose `contents: write` the moment this block is written without it, and an
+  // attestation without an OIDC token fails after both legs have already built and uploaded.
+  assert.match(job, /permissions:\n\s+contents: write\n\s+id-token: write\n\s+attestations: write/,
+    'the job may upload, may vouch for what it uploaded, and has the token to do it with');
+  const sums = job.indexOf('sha256sum Videodyne-Desktop-* latest*.yml');
+  const attest = job.indexOf('uses: actions/attest-build-provenance@');
+  const upload = job.indexOf('gh release upload');
+  assert.ok(attest > 0, 'the release carries an attestation for what a user downloads');
+  assert.ok(attest > sums, 'taken after the sums are written, so SHA256SUMS.txt is covered too');
+  assert.ok(attest < upload, 'and before the upload: the subjects are the files that reach the release page');
+  assert.match(job, /subject-path: out\/\*/, 'every file in the release, not whatever desktop/dist still holds');
+});
+
 test('the packaging workflow carries no Docker job, so a tag publishes no image', () => {
   const wf = read('.github/workflows/desktop.yml');
   const actions = [...wf.matchAll(/uses: (\S+)/g)].map((m) => m[1]);
