@@ -23,6 +23,7 @@ Measured from the source, not from intent:
 | `GET /api/epg` | ✓ | ✓ | ✓ (`slim=1`) | ✓ (`slim=1`) | - no app |
 | `GET /api/items/:id` | ✓ | ✓ | ✓ | ✓ | - no app |
 | `GET /api/art/:id` | ✓ | ✓ | ✓ | ✓ | - no app |
+| `GET /api/ondemand`, `GET /api/shows/:id` | ✓ | ✓ | - no app yet | - no app yet | - no app |
 | `GET /live/:id/index.m3u8` + segments | ✓ | ✓ | ✓ | ✓ | - no app |
 | `POST /live/:id/stop` | ✓ | ✓ | ✓ | ✓ | - no app |
 | `GET /api/settings`, `PUT /api/settings` | ✓ | ✓ | ✓ | ✓ | - no app |
