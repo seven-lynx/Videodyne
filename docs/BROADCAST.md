@@ -63,12 +63,20 @@ or a comma in it is otherwise a filtergraph injection (`textFile`, `:394-401`).
 
 ## 4. Paths, fonts and the colon rule
 
-`filterPath` (`streams.js:130`) turns a Windows path into something ffmpeg's filter parser can read:
+`filterPath` (`streams.js:140`) turns a Windows path into something ffmpeg's filter parser can read:
 forward slashes, and **every colon doubled**, because ffmpeg unescapes the graph and then the option —
-a drive letter needs two backslashes to survive both passes. Every filter option that carries a path
-goes through it: `subtitles=filename=`, `fontsdir=`, `movie=`, and every `drawtext` `fontfile=` and
-`textfile=` (`broadcaster.js:354-355,414-415,446,526,530`). A path without a colon is byte-identical,
+a drive letter needs two backslashes to survive both passes. A path without a colon is byte-identical,
 so the Linux container is unaffected.
+
+A quote is the one thing it cannot escape (#24): neither one nor two backslashes before it survive the
+two parsing levels, so a file from outside the channel's own folder is **copied in first**. `stageAsset`
+(`streams.js:149`) writes it into `<this.dir>/assets` under a name hashed from its path, modification
+time and size — a re-uploaded logo is a new copy — and the graph names the copy (`asset`,
+`broadcaster.js:424`). That covers every option carrying a config or media path: `movie=` for the
+channel logo, `subtitles=filename=` and `fontsdir=`, and every `drawtext` `fontfile=`
+(`broadcaster.js:366-367,435,442-443,461,474,554,558,571-572,593-594`). A copy that fails hands back the
+original path, so a staging problem costs the logo, never the channel. What this instance writes itself
+(`captions/*.txt`, the lyrics `.ass`) already lives in that folder and goes straight through `filterPath`.
 
 When no font file exists, every `drawtext` layer is skipped rather than failing the run
 (`:341,433,528,539,561`) — the programme still plays, it just has no captions or bug.

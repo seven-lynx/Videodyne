@@ -139,11 +139,32 @@ export function select(file, info, prefs) {
  */
 export const filterPath = (p) => String(p).replace(/\\/g, '/').replace(/:/g, '\\\\:');
 
-/** The filter that draws the subtitles. The video was cut with -ss, so its timestamps are shifted to match the subtitle file and back. */
-export function subtitleFilter(assFile, offset) {
-  const f = filterPath(assFile);
-  const font = filterPath(path.dirname(cfg.fontFile));
-  const style = `FontName=${fontFamily(cfg.fontFile)},FontSize=15,Outline=1.6,Shadow=0.8,MarginV=24,Bold=1`;
+/**
+ * A copy of `file` inside `dir`, named from its own path and modification time: hex and one extension, so the
+ * name itself can carry no quote, and a re-uploaded logo gets a fresh copy. `filterPath` escapes `\` and `:`
+ * only and no backslash form survives ffmpeg's two parsing levels (#24), so a file from a folder that may hold
+ * an apostrophe is copied here and the filter graph names the copy. A source that is gone, or a copy that
+ * fails, returns the original path: staging must never cost a segment.
+ */
+export function stageAsset(dir, file) {
+  try {
+    const st = fs.statSync(file);
+    const ext = path.extname(file).toLowerCase();
+    const out = path.join(dir, key(`${path.resolve(file)}|${st.mtimeMs}|${st.size}`) + (/^\.[a-z0-9]{1,5}$/.test(ext) ? ext : ''));
+    if (!fs.existsSync(out)) fs.copyFileSync(file, out);
+    return out;
+  } catch { return file; }
+}
+
+/**
+ * The filter that draws the subtitles. The video was cut with -ss, so its timestamps are shifted to match the
+ * subtitle file and back. `stage` moves a path from outside the channel's folder somewhere the filter may name it
+ * (#24) before it is escaped; the default leaves both paths as they are.
+ */
+export function subtitleFilter(assFile, offset, { stage = (f) => f, fontFile = cfg.fontFile } = {}) {
+  const f = filterPath(stage(assFile));
+  const font = filterPath(fontFile ? path.dirname(stage(fontFile)) : '');
+  const style = `FontName=${fontFamily(fontFile)},FontSize=15,Outline=1.6,Shadow=0.8,MarginV=24,Bold=1`;
   const shift = Math.max(0, offset || 0);
   const pre = shift > 0.05 ? `setpts=PTS+${shift.toFixed(3)}/TB,` : '';
   const post = shift > 0.05 ? `,setpts=PTS-${shift.toFixed(3)}/TB` : '';

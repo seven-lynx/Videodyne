@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normLang, choose, select, subtitleFilter, filterPath, announceVolume } from '../src/streams.js';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { normLang, choose, select, subtitleFilter, filterPath, stageAsset, announceVolume } from '../src/streams.js';
 
 const A = (lang, title = '') => ({ lang, title });
 const S = (lang, codec = 'subrip', extra = {}) => ({ lang, codec, title: '', forced: false, ...extra });
@@ -93,6 +96,54 @@ test('a filter path escapes the drive colon for both filter levels and leaves a 
   assert.equal(filterPath('C:\\cfg\\subs\\a.ass'), 'C\\\\:/cfg/subs/a.ass');
   assert.equal(filterPath('/config/subs/a.ass'), '/config/subs/a.ass');
   assert.ok(subtitleFilter('C:\\cfg\\subs\\a.ass', 0).includes('subtitles=filename=C\\\\:/cfg/subs/a.ass'));
+});
+
+// A quote cannot be escaped in a filter option (#24): ffmpeg unescapes the graph and then the option, and neither
+// one nor two backslashes before the quote survived, so the asset is copied in under a name of its own and the
+// filter names the copy. A copy that fails hands back the original rather than throwing inside a segment loop.
+const scratch = (name, body) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'videodyne-'));
+  const into = path.join(dir, 'assets');
+  fs.mkdirSync(into);
+  const file = path.join(dir, name);
+  fs.writeFileSync(file, body);
+  return { dir, into, file };
+};
+
+test('an asset whose name holds an apostrophe is staged under a plain name, and the copy is the file', () => {
+  const { dir, into, file } = scratch("Bob's film.ass", '[Script Info]\n');
+  try {
+    const out = stageAsset(into, file);
+    assert.ok(!out.includes("'"), 'the staged name carries no quote');
+    assert.equal(path.dirname(out), into);
+    assert.equal(path.extname(out), '.ass');
+    assert.equal(fs.readFileSync(out, 'utf8'), '[Script Info]\n');
+    assert.equal(stageAsset(into, file), out, 'staging the same file twice copies nothing new');
+    const later = new Date(Date.now() + 5000);
+    fs.utimesSync(file, later, later); // a re-uploaded logo is the same path with a new time
+    assert.notEqual(stageAsset(into, file), out);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('a source that cannot be staged hands back its own path instead of throwing', () => {
+  const { dir, into } = scratch('kept.png', 'x');
+  try {
+    const missing = path.join(dir, "O'Brien.png");
+    assert.equal(stageAsset(into, missing), missing);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('the subtitle filter names the staged copy and the folder the staged font sits in', () => {
+  const { dir, into, file } = scratch('a.ass', '[Script Info]\n');
+  const font = path.join(dir, 'DejaVu Sans Bold.ttf');
+  fs.writeFileSync(font, 'font');
+  try {
+    const f = subtitleFilter(file, 0, { stage: (p) => stageAsset(into, p), fontFile: font });
+    const [graph, style] = f.split('force_style=');
+    assert.equal(graph, `subtitles=filename=${filterPath(stageAsset(into, file))}:fontsdir=${filterPath(into)}:`);
+    assert.ok(!graph.includes("'"), 'no quote reaches the filename or the fonts directory');
+    assert.ok(style.startsWith("'FontName=DejaVu Sans,FontSize="), 'the family still comes from the real font file');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 // The announcer used to be a literal (0.85) in the filter graph, so "too loud" had no answer but a code change. It is a
