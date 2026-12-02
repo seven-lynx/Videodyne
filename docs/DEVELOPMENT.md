@@ -55,7 +55,7 @@ validation in `PUT /api/settings` (`server.js:372-395`) only when `fitSetting` c
 re-plan, or to `inferKeys` if it changes which channels exist (`server.js:386-390`).
 
 **Add a library type.** The whitelist in `POST /api/libraries` (`server.js:157`), the dispatch in
-`scanLibrary` (`scanner.js:63-67`), the channel inference in `channels.js` (what kind of channel it
+`scanLibrary` (`scanner.js:120-129`), the channel inference in `channels.js` (what kind of channel it
 becomes), the type list in `docs/API.md` (enforced by the test), and `docs/FEATURES.md`.
 
 **Add a module.** A design note at the top saying *why* it exists (`src/stillcheck.js:1` and

@@ -63,7 +63,7 @@ source URL, and the modules that log a path already do.
 | a tuner or Plex says the device is offline | auth is on and discovery is behind the gate | issue #33; `docs/API.md` §Tuner |
 | a channel vanished from an IPTV playlist | its number was taken by another channel | issue #32; `GET /api/channels?all=1` |
 | every library looks empty after a mount blip | `safeRemovals` is holding the removal back — this is the guard working | `[scan] "X": N of M known files look gone` |
-| a library scans to zero files | the folder is not under `WBTV_BROWSE_ROOTS`, or it is built from symlinks | issue #35; `GET /api/libraries` |
+| a library scans to zero files | the folder is not under `WBTV_BROWSE_ROOTS` | `GET /api/libraries`; the scan's `dirs` count |
 | playback is fine, announcements are not | no Piper, no voice, or the voice is not installed | `GET /api/promo/status` |
 
 ## 4. Backup and restore
