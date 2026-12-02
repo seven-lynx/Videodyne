@@ -64,16 +64,22 @@ For every programme the planner emits (`extendChannel`, `scheduler.js:134-237`):
 4. **The programme is split** only when adverts are on and it runs at least 15 minutes:
    `breakSegments(D, every) = clamp(round(D / everyMinutes), 2, 40)` parts (`scheduler.js:110-113`),
    each cut nudged by ±6 % of a part so breaks do not land on the same beat every time.
-5. **Each mid-break** targets `breakLengthMinutes × 60 × rand(0.7, 1.2)` seconds (`scheduler.js:228`),
-   filled by `fillAds`.
+5. **Each mid-break** targets `breakLengthMinutes × 60 × rand(0.7, 1.2)` seconds (`scheduler.js:393`),
+   filled by `fillAds` to within a second, out of whole spots.
 6. The `programmes` row is inserted with `end = start` and corrected once its last block is placed
    (`scheduler.js:223,234`) — a programme's duration is the sum of its blocks, not the file's runtime.
 
-`fillAds` (`scheduler.js:84-105`) is worth knowing when adverts look odd: an ad is never repeated
-inside one break, never the same one twice running across breaks, and a "reel" — anything over
-`REEL = 600` seconds, i.e. a recorded ad break — is entered at a random offset and played for as long
-as the slot needs. A tiny pool falls back to repeats rather than silence; a block loop is capped at 60
-pieces.
+`fillAds` (`scheduler.js:199-242`) is worth knowing when adverts look odd. A break is a
+**combination** of spots landing within a second (`FILL_TOLERANCE`) of the slot it was given — a bounded
+search over `ads.duration` (`bestFill`, `:171-192`, at most 24 ranked candidates) rather than one pick at
+a time, so a 66 s slot against 24/23/22/21 s spots plays 23 + 22 + 21 whole instead of reaching 69 s and
+cutting one. An ad is never repeated inside one break, and never the same one twice running across
+breaks. Where the slot itself is the promise — the fill before a programme starts on its grid line — the
+last spot is trimmed onto it, never below `FILL_FLOOR = 3` seconds; a mid-break plays whole spots and
+runs short instead of padding itself with a repeat, or does not happen at all when the rotation window
+has emptied the pool, and one log line a pass says so. A "reel" — anything over `REEL = 600` seconds,
+i.e. a recorded ad break — is entered at a random offset and played for as long as the slot needs; a
+break is capped at 60 pieces.
 
 ## 5. The other three channel shapes
 
