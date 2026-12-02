@@ -1,0 +1,5 @@
+# `packaging/out/` is what the two build scripts stage and `dpkg-deb` writes: a deb tree and a deb per
+# artefact and architecture, never a source file. Ignored here rather than in the root .gitignore so the
+# skeleton stays inside its own directory.
+*
+!.gitignore
