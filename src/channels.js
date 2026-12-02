@@ -751,10 +751,10 @@ export function createCustomChannel(db, { name, kind = 'tv', libraryIds = [], fo
     for (const p of dirs) added.push(Number(ins.run(baseName(p), p, type, label).lastInsertRowid));
   });
   inferChannels(db);
-  // a channel the owner made is theirs, so it does not break for adverts until they ask: the planner builds
-  // the row, so the switch is written once it exists (`PATCH /api/channels/:id {ads}` changes it later)
-  if (!ads) db.prepare('UPDATE channels SET ads=0 WHERE key=?').run(groupKey(label));
-  return { channel: db.prepare(`SELECT ${CHANNEL_COLUMNS} FROM channels WHERE key=?`).get(groupKey(label)) || null, newLibraryIds: added };
+  // the planner owns the row, so the advert switch is written through the same path the route uses once a
+  // scan has read the folders - here it is already there when the folders were libraries with items
+  const channel = finishCustomChannel(db, label, ads);
+  return { channel, newLibraryIds: added, ads: !!ads };
 }
 
 /**
@@ -765,6 +765,24 @@ export function customChannelFor(db, name) {
   const label = String(name || '').trim().slice(0, 60);
   if (!label) return null;
   return db.prepare(`SELECT ${CHANNEL_COLUMNS} FROM channels WHERE key=?`).get(groupKey(label)) || null;
+}
+
+/** The channel's own advert-break switch (`channels.ads`): 1 takes breaks, 0 does not. */
+export function setChannelAds(db, channelId, on) {
+  db.prepare('UPDATE channels SET ads=? WHERE id=?').run(on ? 1 : 0, Number(channelId));
+}
+
+/**
+ * Finish a custom channel once its folders have been read. The planner builds the row from items, so the
+ * advert switch can only be written after it exists - which for a folder that was not a library yet is after
+ * the scan, not when the request arrives (`POST /api/channels/custom`). A channel the owner made starts with
+ * the breaks off unless the form asked for them: it is their broadcast, so a break is their choice.
+ */
+export function finishCustomChannel(db, name, ads) {
+  const ch = customChannelFor(db, name);
+  if (!ch) return null;
+  setChannelAds(db, ch.id, !!ads);
+  return customChannelFor(db, name); // re-read: the caller shows this row, and the switch is part of it
 }
 
 /**

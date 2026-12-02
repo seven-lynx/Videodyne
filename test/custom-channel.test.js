@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { openDb, setSettings } from '../src/db.js';
-import { channelSources, createCustomChannel, customChannelFor, inferChannels, setCustomChannelSources, syncLiveChannels } from '../src/channels.js';
+import { channelSources, createCustomChannel, customChannelFor, finishCustomChannel, inferChannels, setCustomChannelSources, syncLiveChannels } from '../src/channels.js';
 import { ensurePickLibrary, parsePick, previewSource, syncIptvLibrary } from '../src/iptv.js';
 
 // A custom channel is the channel-group mechanism with a front door, so these cases are about the one
@@ -83,6 +83,18 @@ test('the two set chip names are reserved', () => {
   const a = lib('Films', 'movies'); item(a, 'movie', 'A Film');
   assert.throws(() => createCustomChannel(db, { name: 'Custom', kind: 'movies', libraryIds: [a] }), (e) => e.statusCode === 409);
   assert.throws(() => createCustomChannel(db, { name: 'included', kind: 'movies', libraryIds: [a] }), (e) => e.statusCode === 409);
+});
+
+test('a channel built from a folder that had to be scanned still starts without advert breaks', () => {
+  const { db } = setup();
+  const { channel, newLibraryIds, ads } = createCustomChannel(db, { name: 'Fresh', kind: 'movies', folders: ['/media/Fresh'] });
+  assert.equal(channel, null, 'a folder that has not been read holds nothing to air');
+  assert.equal(ads, false, 'the request is what says whether the breaks are wanted');
+  // what the scan does next: the folder becomes a library with items, and the channel appears
+  db.prepare("INSERT INTO items(library_id,kind,path,title,runtime,probed) VALUES(?,'movie','/media/Fresh/a.mkv','A Film',5400,1)").run(newLibraryIds[0]);
+  inferChannels(db);
+  const done = finishCustomChannel(db, 'Fresh', ads);
+  assert.equal(done.ads, 0, 'the advert switch did not survive the scan that built the channel');
 });
 
 test('a folder with no media yet is added, but there is no channel to air', () => {

@@ -12,7 +12,7 @@ import { registerGuide } from './guide.js';
 import { registerTracks, trackState } from './tracks.js';
 import { scanLibrary } from './scanner.js';
 import { ensureStarterPacks, addStarterPack, removeStarterPack, starterCatalog } from './starter.js';
-import { inferChannels, syncLiveChannels, talkPerTitle, setChannelNumber, renumberBands, setLibraryEnabled, stampChannelSets, channelSources, createCustomChannel, setCustomChannelSources, customChannelFor, CHANNEL_COLUMNS } from './channels.js';
+import { inferChannels, syncLiveChannels, talkPerTitle, setChannelNumber, renumberBands, setLibraryEnabled, stampChannelSets, channelSources, createCustomChannel, setCustomChannelSources, finishCustomChannel, CHANNEL_COLUMNS } from './channels.js';
 import { checkStreams, isUrl, isTwitch, previewSource, ensurePickLibrary, parsePick, syncIptvLibrary } from './iptv.js';
 import { discover, forgetSource, normalizeUrl } from './mediaserver.js';
 import { discoverPlex, plexClientId } from './plex.js';
@@ -409,7 +409,7 @@ app.post('/api/channels/custom', async (req, reply) => {
       // A folder that was not a library holds nothing until it is read, and `inferChannels` builds a
       // channel out of items - so the scan runs before this answers, not after
       await runScan(made.newLibraryIds);
-      channel = customChannelFor(db, body.name) || channel;
+      channel = finishCustomChannel(db, body.name, made.ads) || channel;
     }
     console.log(`[channels] custom channel "${channel?.name}" (#${channel?.id}) from ${folders.length} folder(s) and ${(body.libraryIds || []).length} library(ies)`);
     await rescheduleFuture(db);
