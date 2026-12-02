@@ -1,13 +1,17 @@
 import { spawn } from 'node:child_process';
 import { cfg } from './config.js';
 
-export function run(cmd, args, { timeout = 0 } = {}) {
+/**
+ * `errLimit` caps how much stderr is kept. A diagnostic only needs its tail, but a scan's stderr *is* its
+ * result (`detectCuts`), so the cap is an option rather than a constant.
+ */
+export function run(cmd, args, { timeout = 0, errLimit = 4000 } = {}) {
   return new Promise((resolve) => {
     let out = '', err = '';
     const p = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'] });
     const t = timeout ? setTimeout(() => p.kill('SIGKILL'), timeout) : null;
     p.stdout.on('data', (d) => (out += d));
-    p.stderr.on('data', (d) => (err = (err + d).slice(-4000)));
+    p.stderr.on('data', (d) => (err = (err + d).slice(-errLimit)));
     p.on('error', (e) => { if (t) clearTimeout(t); resolve({ code: -1, out, err: String(e) }); });
     p.on('close', (code) => { if (t) clearTimeout(t); resolve({ code, out, err }); });
   });
@@ -24,6 +28,59 @@ export async function probe(file) {
     const pick = (type, withCodec) => st.filter((s) => s.codec_type === type).map((s) => ({ lang: s.tags?.language || '', title: s.tags?.title || '', default: !!s.disposition?.default, forced: !!s.disposition?.forced, ...(withCodec ? { codec: s.codec_name } : {}) }));
     return { duration: Number.isFinite(duration) ? duration : 0, size: Number(j.format?.size) || 0, hasAudio: st.some((s) => s.codec_type === 'audio'), hasVideo: st.some((s) => s.codec_type === 'video'), audio: pick('audio'), subs: pick('subtitle', true) };
   } catch { return null; }
+}
+
+/** `blackdetect` with the thresholds a recorded break needs: a short span and a low pixel threshold, so a fade between two spots is a boundary. */
+const BLACKDETECT = 'blackdetect=d=0.3:pix_th=0.10';
+/** A piece under this is a fragment, not an advert — the same floor `scheduler.js` puts on a break (`FILL_FLOOR`). */
+export const CUT_FLOOR = 3;
+
+/**
+ * The spots inside a recorded break, in seconds: `[{ start, len }]`, from `blackdetect`'s own lines. A black
+ * span is a boundary, not an advert — the spot before it ends where the black begins and the next one starts
+ * where it ends, so no spot carries a frame of the fade. A span at the head or the tail is the tape's own
+ * leader and is trimmed rather than yielding a half-second spot, and a piece under `CUT_FLOOR` is dropped.
+ * A file with no black span in it is one spot covering the whole file, which the caller reads as "no cuts".
+ */
+export function cutsFromBlack(text, duration) {
+  const total = Number(duration) || 0;
+  if (!(total > 0)) return [];
+  const spans = [];
+  const hay = String(text || '');
+  const re = /black_start:\s*([\d.]+)\s+black_end:\s*([\d.]+)/g;
+  let m;
+  while ((m = re.exec(hay))) {
+    const start = Number(m[1]);
+    const end = Number(m[2]);
+    if (Number.isFinite(start) && Number.isFinite(end) && end > start) spans.push([start, end]);
+  }
+  const round = (n) => Math.round(n * 100) / 100;
+  const out = [];
+  let at = 0;
+  const close = (end) => {
+    const len = round(end - at);
+    if (len >= CUT_FLOOR) out.push({ start: round(at), len });
+    at = end;
+  };
+  for (const [start, end] of spans.sort((a, b) => a[0] - b[0])) {
+    if (start <= at + 0.5) { at = Math.max(at, end); continue; } // the leader: trimmed, never a spot
+    close(start); // the spot this black span closes ...
+    if (end >= total - 0.5) { at = total; break; } // ... or the tail: the reel ends there
+    at = end; // the next spot starts after the black
+  }
+  if (at < total) close(total);
+  return out;
+}
+
+/**
+ * `blackdetect` over one file, and the spots it finds. An unreadable file has no cuts rather than an error:
+ * the import must not fail because a scan could not run, and a row with no cut list is a row that airs
+ * exactly as it did before (`scheduler.js` `adSpots`). `runFn` is injected by `test/archive.test.js`.
+ */
+export async function detectCuts(file, { duration = 0, timeout = 30 * 60 * 1000, runFn = run } = {}) {
+  const r = await runFn(cfg.ffmpeg, ['-hide_banner', '-nostdin', '-i', String(file), '-vf', BLACKDETECT, '-an', '-sn', '-f', 'null', '-'],
+    { timeout, errLimit: 1_000_000 });
+  return r.code === 0 ? cutsFromBlack(r.err, duration) : [];
 }
 
 /** Audio file -> { duration, tags:{title,artist,album,genre,date} } (tag keys lower-cased) */

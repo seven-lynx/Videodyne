@@ -10,8 +10,10 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-ao-'));
 process.env.VIDEODYNE_CONFIG = dir;
 const { openDb } = await import('../src/db.js');
 const { parseArchiveUrl, pickVideoFile, pickAudioFile, secondsOf, resolveItem, resolveAudioItem, downloadUrl } = await import('../src/archive.js');
-const { addAdUrls, processAds, removeAd } = await import('../src/ads.js');
+const { addAdUrls, processAds, removeAd, storeCuts } = await import('../src/ads.js');
 const { guessAdYear } = await import('../src/daypart.js');
+const { cutsFromBlack, detectCuts } = await import('../src/media.js');
+const { adSpots, fillAds, adStateFor } = await import('../src/scheduler.js');
 
 // archive.org ads are streamed, never downloaded: these tests assert the item that gets picked (the small derivative,
 // not the master), the URL that is stored, and that no file appears in config/ads. The metadata response is a fixture —
@@ -145,3 +147,66 @@ test('a failing archive.org ad is reported, and a streamed ad can be removed', a
   removeAd(d, ad.id); // must not try to unlink a URL
   assert.equal(d.prepare('SELECT COUNT(*) n FROM ads').get().n, 0);
 });
+
+// AD3 (the ad-break plan): a recorded break is scanned once, at import, for the black spans between its
+// adverts, and each advert the scan finds becomes a spot a break can air on its own instead of the one long
+// block a reel used to be. The stderr below is real `blackdetect` output, captured by hand from a fixture
+// ffmpeg generated for this: three 29 s colour segments with a one-second black leader, two one-second black
+// gaps and a one-second black tail, 91 s in all (`-vf blackdetect=d=0.3:pix_th=0.10`). Only the pointer in
+// each line differs run to run; the scan itself is injected here, so no ffmpeg runs in a test.
+const BLACKDETECT = `Input #0, mov,mp4,m4a,3gp,3g2,mj2, from 'C:\\Temp\\adreel.mp4':
+  Duration: 00:01:31.00, start: 0.000000, bitrate: 2 kb/s
+  Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(progressive), 160x120, 10 fps
+[Parsed_blackdetect_0 @ 000001d9d1b0a0c0] black_start:0 black_end:1 black_duration:1
+[Parsed_blackdetect_0 @ 000001d9d1b0a0c0] black_start:30 black_end:31 black_duration:1
+[Parsed_blackdetect_0 @ 000001d9d1b0a0c0] black_start:60 black_end:61 black_duration:1
+[Parsed_blackdetect_0 @ 000001d9d1b0a0c0] black_start:90 black_end:90.9 black_duration:0.9
+`;
+
+test('a recorded break is cut into the adverts its black spans separate', () => {
+  assert.deepEqual(cutsFromBlack(BLACKDETECT, 91), [
+    { start: 1, len: 29 },
+    { start: 31, len: 29 },
+    { start: 61, len: 29 },
+  ], 'the leader and the tail are trimmed, and the two gaps split the reel three ways');
+  assert.deepEqual(cutsFromBlack('black_start:0 black_end:2', 30), [{ start: 2, len: 28 }], 'a black leader is trimmed, never aired as a half-second spot');
+  assert.deepEqual(cutsFromBlack('nothing was detected', 30), [{ start: 0, len: 30 }], 'a file with no cut in it is one spot, which an import does not store');
+  assert.deepEqual(cutsFromBlack(BLACKDETECT, 0), [], 'a scan with no duration cannot place a cut');
+});
+
+test('the scan is stored on the row, and each advert it found is a spot of its own', async () => {
+  const d = db();
+  d.prepare("INSERT INTO channels(id,key,kind,auto_name,enabled) VALUES(1,'films','movie','Films',1)").run();
+  const reel = Number(d.prepare("INSERT INTO ads(title,source,file,duration,status,kind) VALUES('Recorded break','https://www.youtube.com/watch?v=r','/ads/reel.mp4',91,'ready','tv')").run().lastInsertRowid);
+  const scan = async (file, { duration }) => {
+    assert.equal(file, '/ads/reel.mp4', 'the row that was just downloaded is the file that gets scanned');
+    return cutsFromBlack(BLACKDETECT, duration);
+  };
+  assert.equal(await storeCuts(d, reel, '/ads/reel.mp4', 91, { scan }), 3);
+  const row = d.prepare('SELECT id, duration, cuts FROM ads WHERE id=?').get(reel);
+  assert.deepEqual(adSpots(row).map((s) => [s.inPoint, s.len]), [[1, 29], [31, 29], [61, 29]], 'each advert in the recording is a spot of its own');
+  // What a break airs: one whole advert out of the reel, entered at that advert's own start - never the
+  // random offset an uncut reel is entered at, and never the whole 91 s block.
+  const picked = fillAds([row], 30, false, adStateFor(d, { id: 1 }, 4), null);
+  assert.equal(picked.length, 1, `a 30 s slot took ${picked.length} spots`);
+  assert.deepEqual([picked[0].inPoint, picked[0].len], [1, 29], `the slot took ${JSON.stringify(picked[0])}`);
+  // An ordinary advert is one spot covering the whole file, so nothing is written for it and it airs as it
+  // always did.
+  const spot = Number(d.prepare("INSERT INTO ads(title,source,file,duration,status) VALUES('An advert','s','/ads/spot.mp4',30,'ready')").run().lastInsertRowid);
+  assert.equal(await storeCuts(d, spot, '/ads/spot.mp4', 30, { scan: (f, o) => cutsFromBlack('black_start:0 black_end:1', o.duration) }), 0);
+  assert.equal(d.prepare('SELECT cuts FROM ads WHERE id=?').get(spot).cuts, null, 'a whole advert is one spot, so no cut list is stored');
+  const uncut = { id: 99, duration: 3000, cuts: null };
+  assert.deepEqual(adSpots(uncut), [{ ad: uncut, len: 3000, inPoint: 0, reel: true }], 'a reel nothing could be cut out of keeps the random-offset behaviour');
+});
+
+test('the scan reads the file with blackdetect, and an unreadable one yields no cuts', async () => {
+  let seen = null;
+  const fakeRun = async (cmd, args, opts) => { seen = { cmd, args, opts }; return { code: 0, out: '', err: BLACKDETECT }; };
+  const cuts = await detectCuts('/ads/reel.mp4', { duration: 91, runFn: fakeRun });
+  assert.equal(cuts.length, 3);
+  assert.ok(seen.args.includes('/ads/reel.mp4'), 'the file is the input, not a pattern');
+  assert.match(seen.args.join(' '), /blackdetect=d=0\.3:pix_th=0\.10/);
+  assert.ok(seen.opts.errLimit > 4000, 'a scan keeps its whole stderr, not the tail a diagnostic needs');
+  assert.deepEqual(await detectCuts('/ads/gone.mp4', { duration: 91, runFn: async () => ({ code: 1, out: '', err: 'No such file' }) }), [], 'a scan that cannot run leaves the advert airing as one spot');
+});
+

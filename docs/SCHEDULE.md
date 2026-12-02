@@ -69,17 +69,20 @@ For every programme the planner emits (`extendChannel`, `scheduler.js:134-237`):
 6. The `programmes` row is inserted with `end = start` and corrected once its last block is placed
    (`scheduler.js:223,234`) — a programme's duration is the sum of its blocks, not the file's runtime.
 
-`fillAds` (`scheduler.js:199-242`) is worth knowing when adverts look odd. A break is a
+`fillAds` (`scheduler.js:222-265`) is worth knowing when adverts look odd. A break is a
 **combination** of spots landing within a second (`FILL_TOLERANCE`) of the slot it was given — a bounded
-search over `ads.duration` (`bestFill`, `:171-192`, at most 24 ranked candidates) rather than one pick at
+search over `ads.duration` (`bestFill`, `:194-215`, at most 24 ranked candidates) rather than one pick at
 a time, so a 66 s slot against 24/23/22/21 s spots plays 23 + 22 + 21 whole instead of reaching 69 s and
 cutting one. An ad is never repeated inside one break, and never the same one twice running across
 breaks. Where the slot itself is the promise — the fill before a programme starts on its grid line — the
 last spot is trimmed onto it, never below `FILL_FLOOR = 3` seconds; a mid-break plays whole spots and
 runs short instead of padding itself with a repeat, or does not happen at all when the rotation window
 has emptied the pool, and one log line a pass says so. A "reel" — anything over `REEL = 600` seconds,
-i.e. a recorded ad break — is entered at a random offset and played for as long as the slot needs; a
-break is capped at 60 pieces.
+i.e. a recorded ad break — is entered at a random offset and played for as long as the slot needs, unless
+the row carries a **cut list** (`ads.cuts`): `blackdetect` runs once, at import, over the file that was
+downloaded (`detectCuts`, `media.js:80`), and each advert the scan found is a spot of its own — played
+whole, entered at its own start (`adSpots`, `scheduler.js:182`) rather than halfway into the recording. A
+reel nothing could be cut out of keeps the random offset. A break is capped at 60 pieces.
 
 ## 5. The other three channel shapes
 

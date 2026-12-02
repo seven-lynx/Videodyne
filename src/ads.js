@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { cfg } from './config.js';
-import { run, probe } from './media.js';
+import { run, probe, detectCuts } from './media.js';
 import { archiveDetailsUrl, downloadUrl, parseArchiveUrl, resolveItem } from './archive.js';
 import { AD_PACKS, packSources } from './adpacks/index.js';
 
@@ -38,7 +38,22 @@ async function resolveStreamed(db, ad, doFetch) {
   }
 }
 
-export async function processAds(db, onDone, { doFetch = fetch } = {}) {
+/**
+ * The adverts a recorded break holds, stored on the row (`ads.cuts`) so one 40-minute file stops airing as
+ * one block (`scheduler.js` `adSpots` reads the list back). The scan runs once, at import, over a file that
+ * is already on disk; a streamed archive.org item is never read here - `archive.js` resolves metadata only -
+ * so its reel keeps the random-chunk behaviour. A file with no cut inside it stores nothing, which is every
+ * ordinary spot, and a scan that cannot run is not an import failure. Answers how many spots were stored.
+ */
+export async function storeCuts(db, id, file, duration, { scan = detectCuts } = {}) {
+  let cuts = [];
+  try { cuts = await scan(file, { duration }); } catch { cuts = []; }
+  if (!Array.isArray(cuts) || cuts.length < 2) return 0; // one spot is the whole file: no cut list, no change
+  db.prepare('UPDATE ads SET cuts=? WHERE id=?').run(JSON.stringify(cuts), id);
+  return cuts.length;
+}
+
+export async function processAds(db, onDone, { doFetch = fetch, scan = detectCuts } = {}) {
   if (working) return;
   working = true;
   try {
@@ -62,7 +77,12 @@ export async function processAds(db, onDone, { doFetch = fetch } = {}) {
       try { title = JSON.parse(r.out).title || title; } catch { /* keep url */ }
       const p = await probe(file);
       if (!p) db.prepare("UPDATE ads SET status='error', error='unreadable media' WHERE id=?").run(ad.id);
-      else db.prepare("UPDATE ads SET status='ready', file=?, title=?, duration=? WHERE id=?").run(file, title, p.duration, ad.id);
+      else {
+        // a recorded break is cut into its own adverts before the row goes ready, so the pool never sees a
+        // 40-minute file as one spot
+        await storeCuts(db, ad.id, file, p.duration, { scan });
+        db.prepare("UPDATE ads SET status='ready', file=?, title=?, duration=? WHERE id=?").run(file, title, p.duration, ad.id);
+      }
     }
   } finally {
     working = false;

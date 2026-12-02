@@ -62,7 +62,8 @@ CREATE INDEX IF NOT EXISTS idx_ci_item ON channel_items(item_id);
 CREATE TABLE IF NOT EXISTS ads (
   id INTEGER PRIMARY KEY, title TEXT, source TEXT UNIQUE, file TEXT,
   duration REAL DEFAULT 0, status TEXT DEFAULT 'pending', error TEXT, kind TEXT NOT NULL DEFAULT 'all',
-  library_id INTEGER REFERENCES libraries(id) ON DELETE CASCADE
+  library_id INTEGER REFERENCES libraries(id) ON DELETE CASCADE,
+  cuts TEXT -- the adverts a recorded break holds (JSON [{start,len}], from media.js detectCuts); NULL = one spot
 );
 -- AD1's rotation window: the break an advert last aired in, per channel, so the window outlives a
 -- schedule pass. A settings key cannot hold it - setSettings drops any key that is not in DEFAULTS,
@@ -191,6 +192,8 @@ export function migrate(db) {
   if (!db.prepare('PRAGMA table_info(ads)').all().some((c) => c.name === 'kind')) {
     db.exec("ALTER TABLE ads ADD COLUMN kind TEXT NOT NULL DEFAULT 'all'");
   }
+  // older DBs: the adverts a recorded break holds, so one reel can air as its individual spots (media.js detectCuts)
+  if (!db.prepare('PRAGMA table_info(ads)').all().some((c) => c.name === 'cuts')) db.exec('ALTER TABLE ads ADD COLUMN cuts TEXT');
   // a language chosen for a whole show, so its next episode starts on the same track (NULL = the global setting)
   if (!db.prepare('PRAGMA table_info(shows)').all().some((c) => c.name === 'audio_pref')) db.exec('ALTER TABLE shows ADD COLUMN audio_pref TEXT');
 }
