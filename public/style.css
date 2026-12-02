@@ -81,9 +81,9 @@ button, input, select, textarea { font: inherit; color: inherit; text-transform:
 .osd .l { color: var(--dim); font-size: .9em; margin-top: 2px; }
 .player:fullscreen .osd { font-size: 1.4em; }
 /* the info card (I): the channel, then the poster and description of what is airing, over the picture.
-   The I key in fullscreen, and a guide row in a window (K2) - the windowed player is 400px wide and the
-   header beside it already carries all of this, so the window's card is positioned over the guide instead
-   of inside the player: `.guide`, at the end of this block. */
+   The I key in fullscreen, and Enter on a guide row in a window (K2) - a click only selects, because the
+   header beside it already carries all of this. The window's card is positioned over the guide instead of
+   inside the player: `.guide`, at the end of this block. */
 .infocard { position: absolute; left: 4%; right: 34%; top: 5%; display: none; padding: 10px 16px 12px; border-radius: var(--radius); background: color-mix(in srgb, var(--panel) 92%, transparent); border: 1px solid var(--frame); transition: opacity .3s; opacity: 0; pointer-events: none; }
 .player:fullscreen .infocard { display: block; font-size: 1.15em; }
 .infocard.show { opacity: 1; }

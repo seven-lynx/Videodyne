@@ -64,6 +64,39 @@ test('a tag attaches five names: the portable exe, the installer, the AppImage, 
     .split('\n').filter((l) => /- \w+/.test(l)).length;
   const five = targets('win') + targets('linux');
   assert.equal(five, 5, 'portable + nsis + AppImage + deb + rpm');
+test('the setup asks for the optional binaries on its own page, between the location and the install', () => {
+  const nsh = read('packaging/installer.nsh');
+  const yml = read('packaging/electron-builder.yml');
+  // electrons-builder renders this hook exactly there (templates/nsis/assistedInstaller.nsh:26-46), which
+  // is the screen the owner asked for: pick a folder, then pick what to install.
+  assert.match(yml, /include: \.\.\/packaging\/installer\.nsh/, 'the yml names the script');
+  assert.match(nsh, /!macro customPageAfterChangeDir[\s\S]*?Page custom DepPageCreate DepPageLeave/,
+    'the page is the hook that lands after "Choose Install Location"');
+  assert.match(nsh, /!macro customInstall[\s\S]{0,120}Call DepInstallPicks/,
+    'and the install section is what performs it');
+  // the digests come from desktop/deps.js through packaging/prepare.cjs: a hand-typed copy would drift the
+  // first time either side was re-pinned, and the installer would then refuse every download
+  assert.match(nsh, /!include "dep-pins\.nsh"/, 'never a second table');
+  // only the two downloading presets act; Lite and a silent run leave everything empty
+  assert.match(nsh, /\$DepChoice == "full"[\s\S]{0,60}\$DepChoice == "custom"/);
+  assert.doesNotMatch(nsh, /\$DepChoice == "lite"[\s\S]{0,40}Call DepInstallPicks/,
+    'Lite is defined by not fetching anything');
+  assert.match(nsh, /inetc::get/, 'the download the toolchain already ships');
+  assert.match(nsh, /StdUtils\.HashFile\} \$R5 "SHA2-256"/, 'and the digest, checked before anything is copied');
+});
+
+test('every line the setup draws names the product with one capital V', () => {
+  const nsh = read('packaging/installer.nsh');
+  const yml = read('packaging/electron-builder.yml');
+  // The welcome, finish, branding and uninstall lines all interpolate ${PRODUCT_NAME}
+  // (templates/nsis/common.nsh:4,14), so the spelling is pinned where it is read rather than left to
+  // whatever the build was handed - `brand/brand.json:2` spells it with one capital V.
+  assert.match(nsh, /!undef PRODUCT_NAME\n!define PRODUCT_NAME "Videodyne"/);
+  assert.match(nsh, /!define MUI_FINISHPAGE_RUN_TEXT "Run Videodyne"/);
+  assert.match(yml, /^productName: Videodyne$/m);
+  assert.doesNotMatch(nsh, /"videodyne|'videodyne|Videodyne-Desktop-client/, 'no lower-case label in the setup');
+});
+
 });
 
 test('a tag also publishes SHA-256 sums, computed from the released bytes after both legs', () => {

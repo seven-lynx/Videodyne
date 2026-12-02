@@ -26,6 +26,9 @@ files:
   - embedded.js
   - supervisor.js
   - ffmpeg.js
+  # the optional binaries the installer's presets and the Diagnostics tab fetch (DEPI); main.js requires
+  # it, so omitting it packs a window that dies on a blank page - the same failure the line above records
+  - deps.js
   # the two the update work added: main.js requires both, so omitting one packs a window that dies on a
   # blank page at launch - the same failure `wizard/` and `ffmpeg.js` had before D4
   - update.js
@@ -67,6 +70,10 @@ nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
   artifactName: Videodyne-Desktop-${version}-win-setup.${ext}
+  # The Full / Lite / Custom page and the fetch it performs (DEPI/S3): the assisted installer renders
+  # `customPageAfterChangeDir` between the location page and the install
+  # (templates/nsis/assistedInstaller.nsh:42-44). Paths here are relative to `desktop/`, like every key.
+  include: ../packaging/installer.nsh
 
 # rpm rides the same `linux` group, so it inherits the artifactName above and the release glob at
 # .github/workflows/desktop.yml:48 needs no new pattern. There is no `rpm.depends`: ruling 12's `ffmpeg` line

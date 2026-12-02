@@ -106,6 +106,16 @@ Diagnostics tab shows the same note.
 | a GPU | x264 |
 | a font file | captions, the channel bug's text fallback and the ident card lose their text |
 
+The Windows desktop app installs three of these for you. Its setup offers **Full**, **Lite** or **Custom**
+on a page of its own, between the folder chooser and the copy (`packaging/installer.nsh`), and **Setup ▸
+Diagnostics** has an Install button on whichever row is missing. Every fetch is pinned to one immutable
+release and the digest is checked before the binary is unpacked or run (`desktop/deps.js`); Full is the
+encoder pair, `yt-dlp`, and Piper with the `en_GB-alan-medium` voice - the same stack the container
+carries. A silent install fetches nothing, and a failed download never fails the install: the server
+degrades as this table says and the Diagnostics tab can finish the job. What setup fetches lives in
+`resources\bin` inside the install (shared by every user of that machine, removed by the uninstaller);
+what the app fetches lives in the profile, which is where `config.js:45-46,100-104` already looks.
+
 ## Exposure
 
 The server binds `VIDEODYNE_HOST` (`server.js:529`): `127.0.0.1` on a workstation, `0.0.0.0` in the

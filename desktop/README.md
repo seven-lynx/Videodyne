@@ -36,15 +36,25 @@ these for the child instead:
 | `VIDEODYNE_TMP` | `videodyne` under the system temp directory |
 | `VIDEODYNE_BROWSE_ROOTS` | `browseRoots` from `settings.json`, else your Videos folder |
 | `VIDEODYNE_FONT` | the bundled DejaVu, or Arial Bold from the system fonts |
-| `FFMPEG_PATH`, `FFPROBE_PATH` | what you exported, else the pair it downloaded into the profile, else the `ffmpeg` on your `PATH` |
+| `FFMPEG_PATH`, `FFPROBE_PATH` | what you exported, else the pair the installer placed in `resources\bin`, else the pair it downloaded into the profile, else the `ffmpeg` on your `PATH` |
+| `YTDLP_PATH`, `PIPER_BIN`, `PIPER_VOICES` | an absolute path where the installer or a Diagnostics install put one, else the server's own defaults (`<config>\piper`, `<config>\voices`) |
 
-The installer carries no encoder: at about the size of a film, it is the one thing it downloads. The first
-run that finds neither `FFMPEG_PATH` nor `ffmpeg` on the `PATH` fetches a pinned, hash-checked
-`ffmpeg`/`ffprobe` pair into the profile (`ffmpeg/` beside the database) and passes it to the server as
-`FFMPEG_PATH`; every later run uses it without asking again. The `.deb` declares `ffmpeg` as a dependency,
-so on Linux the distribution's copy is what `PATH` finds and nothing is downloaded. A download that fails
-leaves the binaries missing, exactly as they are missing on a machine without ffmpeg: the channels degrade
-and the Diagnostics tab says which binary it cannot find.
+The installer ships no encoder - it is the one thing it downloads, and downloading is a choice it offers.
+Between the folder chooser and the copy it asks **Full**, **Lite** or **Custom** (`packaging/installer.nsh`):
+Full fetches the pinned `ffmpeg`/`ffprobe` pair, `yt-dlp` and Piper with one voice (about 300 MB); Lite
+fetches nothing and the server degrades exactly as it does on a machine without these binaries, with the
+Diagnostics tab naming each one; Custom ticks the three by hand. Every fetch is pinned to one immutable
+release and checked against its digest before it is unpacked or run, and a download that fails asks Retry
+or Cancel - Cancel installs anyway, because a missing binary costs one feature and never the app. What
+setup fetches lands in `resources\bin` inside the install, so the update to a newer version leaves it in
+place, and a silent install (`/S`) fetches nothing at all.
+
+**Setup ▸ Diagnostics** installs any of the three later, one row at a time: the same pins, into the
+profile this time (`<config>\piper`, `<config>\voices`, the pair in `ffmpeg/`), and the server restarts to
+pick it up. The first run on a machine with neither `FFMPEG_PATH` nor `ffmpeg` on the `PATH` does the
+pair's download on its own, so a portable exe behaves as it always has. The `.deb` declares `ffmpeg` as a
+dependency, so on Linux the distribution's copy is what `PATH` finds and nothing is downloaded. A download
+that fails leaves the binary missing: the channels degrade and the Diagnostics tab says which one.
 
 Each value can be overridden from the shell you launch it in. The server's output goes to `server.log` in the
 profile directory; the tray's **Server status…** shows its tail, and **Restart server…** stops and starts

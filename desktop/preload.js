@@ -21,5 +21,11 @@ contextBridge.exposeInMainWorld('videodyneDesktop', {
     open: () => ipcRenderer.invoke('update:open'),
     onChange: (cb) => { if (typeof cb === 'function') ipcRenderer.on('videodyne:update', (_e, snap) => cb(snap)); },
   },
+  // The optional binaries (desktop/deps.js): what this machine is missing, and the one action that adds
+  // it. Absent in a browser tab, where nothing on this list could be installed at all.
+  deps: {
+    state: () => ipcRenderer.invoke('deps:get'),
+    install: (names) => ipcRenderer.invoke('deps:install', names),
+  },
 });
 

@@ -103,3 +103,12 @@ with nothing playing the arrows browse the guide instead) and an optional fullsc
   installed app.
 - **A client feature is a server feature only if the API grows.** Adding a control to one client means
   a route in `docs/API.md` and a note in this table; anything else is presentation.
+- **The desktop app installs what it is missing, at setup time or later.** The Windows installer asks
+  **Full / Lite / Custom** on its own page, after the folder chooser and before it copies anything
+  (`packaging/installer.nsh`, electron-builder's `customPageAfterChangeDir`): Full fetches the encoder
+  pair, `yt-dlp` and Piper with one voice, each pinned to one immutable release and checked against its
+  digest, and a failed download is a Retry/Cancel that finishes the install without that piece. A silent
+  install (`/S`, which `desktop/localbuild.js` and electron-updater both run) fetches nothing. **Setup ▸
+  Diagnostics** then installs any of the three one row at a time from the same table (`desktop/deps.js`,
+  the `deps` bridge of `desktop/preload.js`), and the server restarts so `/api/status` sees it. A browser
+  tab draws the same tab with no buttons: there is nothing behind it to install anything.
