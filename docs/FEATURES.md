@@ -52,7 +52,7 @@ The complete feature list, by area. For what's new in each version see the [rele
 
 - **EPG grid** (Freeview-style): what's on now, what was on, what's next, with poster, plot, cast, studio, year, rating and genres.
 - **Live preview** in the guide.
-- **Filter chips**: All channels, TV, Movies, Music, Radio, Live, Networks and Genres, plus **one chip for every channel group you set** that has its own channel (chips with nothing in them are hidden; a starter pack's group names its one channel and adds no chip). Networks and Genres are the video guide's chips, so a radio station answers Radio alone. On Android TV, Up from the top row reaches the chips, and Rewind / Fast-forward step through them from anywhere in the guide.
+- **Filter chips**: All channels, TV, Movies, Music, Radio, Live, Networks and Genres, plus **one chip for every channel group you set** that is a category (its genre channels exist beside it), **Included** for the starter channels that came with Videodyne, and **Custom** for the channels you made. A chip with nothing in it is hidden, so a guide with no packs or no custom channels shows neither. A one-channel group is never a chip of its own. Networks and Genres are the video guide's chips, so a radio station answers Radio alone. On Android TV, Up from the top row reaches the chips, and Rewind / Fast-forward step through them from anywhere in the guide.
 - **Pause, rewind, skip and return to live**, on a rolling server-side buffer (10 minutes by default, adjustable).
 - **Info banner** with a progress bar, "N min left", what's next, and how far behind live you are. On radio the banner follows the *track* you are watching.
 - **Channel surfing**: number entry (0-9), last channel, channel up/down.
