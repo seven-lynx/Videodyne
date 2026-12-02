@@ -90,6 +90,15 @@ CREATE TABLE IF NOT EXISTS blocks (
 CREATE TABLE IF NOT EXISTS promos (
   id INTEGER PRIMARY KEY, segments TEXT NOT NULL, est REAL
 );
+-- pop-up facts for a music video (POP): one row per track, keyed by artist|title|year, holding either
+-- the fetched facts or a recorded miss. A miss is stored as deliberately as a fact, so a track with
+-- nothing to say is not re-asked on every airing; the expiry column is what makes the cache fill itself.
+CREATE TABLE IF NOT EXISTS popup_facts (
+  key TEXT PRIMARY KEY, mb_id TEXT, payload TEXT,
+  status TEXT NOT NULL, -- 'hit' | 'miss'
+  fetched REAL NOT NULL, expires REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_popup_expires ON popup_facts(expires);
 CREATE INDEX IF NOT EXISTS idx_blocks ON blocks(channel_id, start);
 CREATE INDEX IF NOT EXISTS idx_blocks_prog ON blocks(programme_id);
 CREATE INDEX IF NOT EXISTS idx_blocks_ad ON blocks(ad_id);
