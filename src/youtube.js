@@ -29,15 +29,41 @@ export const isYtPath = (p) => typeof p === 'string' && p.startsWith(YT);
 const videoId = (p) => String(p).slice(YT.length);
 
 /**
+ * The decoration YouTube brackets around a song's name ("(Official Video)", "[HD]", "(Lyric Video)"),
+ * stripped so the guide shows the song. Only bracketed qualifiers are removed: a bare word in a title is
+ * part of the title, and a parser that ate those would rename half a catalogue.
+ */
+const NOISE = /\s*[([{]\s*(?:official\s*(?:music\s*)?video|official\s*audio|lyric\s*video|lyrics?|audio(?:\s*only)?|visuali[sz]er|hd|hq|uhd|4k|8k|explicit|clean|m\/v|mv)\s*[)\]}]/gi;
+/** The dash between an artist and a song: hyphen, en dash or em dash, with space either side. */
+const SPLIT = /\s+[-\u2013\u2014]\s+/;
+
+/**
+ * A music video's upload title as `{ artist, title }`: "Artist - Song (Official Video)" becomes two
+ * fields, and anything that is not that shape stays one title with no artist, because a guess at who
+ * made a video is worse than an empty field. `src/channels.js` reads `items.artist` for the guide, and
+ * the era stays null: an upload date is not a release year (`docs/STARTER.md`).
+ */
+export function artistAndTitle(raw) {
+  const clean = String(raw || '').replace(NOISE, '').replace(/\s+/g, ' ').trim();
+  const m = SPLIT.exec(clean);
+  if (!m || m.index < 1) return { artist: '', title: clean };
+  const artist = clean.slice(0, m.index).trim();
+  const title = clean.slice(m.index + m[0].length).trim();
+  if (!artist || !title || artist.length > 80) return { artist: '', title: clean };
+  return { artist, title };
+}
+
+/**
  * The items a channel holds, from one `yt-dlp -J --flat-playlist` answer.
  *
  * A live or upcoming entry is left out, and so is one with no duration: the scheduler places a
  * programme by its runtime and a stream has none, so airing one would put a hole in the channel. A
  * repeated id is one item, and the order is yt-dlp's (newest first), which the channel shuffles anyway.
  * `minRuntime` keeps only full-length uploads, which is what turns a highlights feed into a replay
- * channel; `aired` is the upload date, so a replay channel can be ordered recent-first.
+ * channel; `aired` is the upload date, so a replay channel can be ordered recent-first. `splitArtist`
+ * is for a music channel: the delimiter in the upload title becomes `artist` and `title` separately.
  */
-export function entriesFrom(json, { minRuntime = 0 } = {}) {
+export function entriesFrom(json, { minRuntime = 0, splitArtist = false } = {}) {
   const list = Array.isArray(json?.entries) ? json.entries : [];
   const out = [];
   const seen = new Set();
@@ -51,9 +77,20 @@ export function entriesFrom(json, { minRuntime = 0 } = {}) {
     const stamp = Number(e.timestamp ?? e.release_timestamp);
     const aired = Number.isFinite(stamp) && stamp > 0 ? new Date(stamp * 1000).toISOString().slice(0, 10) : null;
     seen.add(id);
-    out.push({ path: ytPath(id), title: String(e.title || id).replace(/\s+/g, ' ').trim().slice(0, 200), runtime, aired });
+    const named = splitArtist
+      ? artistAndTitle(e.title || id)
+      : { artist: '', title: String(e.title || id).replace(/\s+/g, ' ').trim() };
+    out.push({ path: ytPath(id), title: named.title.slice(0, 200), runtime, aired, artist: named.artist.slice(0, 120) });
   }
   return out;
+}
+
+/** The genre tags a source carries (`libraries.genres`, a JSON array): what a music channel puts on every video. */
+export function libraryGenres(lib) {
+  try {
+    const v = JSON.parse(lib?.genres || '[]');
+    return Array.isArray(v) ? [...new Set(v.map((g) => String(g || '').trim()).filter(Boolean))] : [];
+  } catch { return []; }
 }
 
 /**
@@ -65,7 +102,7 @@ export function entriesFrom(json, { minRuntime = 0 } = {}) {
  * channel and a network that answered with nothing all look like "every video was deleted", and the
  * channel would go dark for a reason nobody could see. `exec` is injected so a test needs no yt-dlp.
  */
-export async function scanYoutubeLibrary(db, lib, progress, { exec = run, limit = LIMIT, minRuntime = 0, kind = KIND } = {}) {
+export async function scanYoutubeLibrary(db, lib, progress, { exec = run, limit = LIMIT, minRuntime = 0, kind = KIND, genres = [], splitArtist = false } = {}) {
   const url = String(lib.path || '').trim();
   if (!isUrl(url)) throw new Error(`[youtube] "${lib.name}" points at ${url}, which is not a channel URL`);
   const r = await exec(cfg.ytdlp, ['-J', '--flat-playlist', '--no-warnings', '--ignore-errors', '--playlist-end', String(limit), url], { timeout: 180000 });
@@ -78,14 +115,16 @@ export async function scanYoutubeLibrary(db, lib, progress, { exec = run, limit 
   }
   let json;
   try { json = JSON.parse(r.out); } catch { throw new Error(`[youtube] "${lib.name}": yt-dlp's answer for ${url} was not JSON`); }
-  const items = entriesFrom(json, { minRuntime });
+  const items = entriesFrom(json, { minRuntime, splitArtist });
   if (!items.length) throw new Error(`[youtube] "${lib.name}": ${url} listed no playable video, so the library was left as it was`);
 
+  // the tags a source carries are the same on every video it lists, so they are written once here
+  const gjson = JSON.stringify([...new Set((genres || []).map((g) => String(g || '').trim()).filter(Boolean))]);
   const existing = new Map();
-  for (const row of db.prepare('SELECT id,path,title,runtime,aired FROM items WHERE library_id=?').all(lib.id)) existing.set(row.path, row);
+  for (const row of db.prepare('SELECT id,path,title,runtime,aired,artist,genres FROM items WHERE library_id=?').all(lib.id)) existing.set(row.path, row);
   const owner = db.prepare('SELECT library_id FROM items WHERE path=?');
-  const insItem = db.prepare("INSERT INTO items(library_id,kind,path,title,plot,year,aired,runtime,probed,genres) VALUES (?,?,?,?,'',NULL,?,?,1,'[]')");
-  const updItem = db.prepare('UPDATE items SET title=?,runtime=?,aired=?,probed=1 WHERE id=?');
+  const insItem = db.prepare("INSERT INTO items(library_id,kind,path,title,plot,year,aired,runtime,probed,genres,artist) VALUES (?,?,?,?,'',NULL,?,?,1,?,?)");
+  const updItem = db.prepare('UPDATE items SET title=?,runtime=?,aired=?,artist=?,genres=?,probed=1 WHERE id=?');
   const delItem = db.prepare('DELETE FROM items WHERE path=? AND library_id=?');
 
   const seen = new Set();
@@ -99,12 +138,13 @@ export async function scanYoutubeLibrary(db, lib, progress, { exec = run, limit 
         // the same video on two channels is one `items.path`; the row the other library owns stays its own
         if (owner.get(it.path)) { shared++; continue; }
         changed++;
-        insItem.run(lib.id, kind, it.path, it.title, it.aired, it.runtime);
+        insItem.run(lib.id, kind, it.path, it.title, it.aired, it.runtime, gjson, it.artist || '');
         continue;
       }
-      if (ex.title === it.title && ex.runtime === it.runtime && ex.aired === it.aired) continue;
+      if (ex.title === it.title && ex.runtime === it.runtime && ex.aired === it.aired
+        && (ex.artist || '') === (it.artist || '') && (ex.genres || '[]') === gjson) continue;
       changed++;
-      updItem.run(it.title, it.runtime, it.aired, ex.id);
+      updItem.run(it.title, it.runtime, it.aired, it.artist || '', gjson, ex.id);
     }
     for (const p of existing.keys()) if (!seen.has(p)) { delItem.run(p, lib.id); removed++; }
   });
