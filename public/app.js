@@ -813,6 +813,7 @@ function customChannelForm(reload) {
   const picker = h('div', { class: 'note' }, 'Reading libraries…');
   const logo = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp' });
   const logoUrl = h('input', { type: 'text', placeholder: 'or a logo image URL', style: 'width:240px' });
+  const ads = h('input', { type: 'checkbox' });
   const msg = h('span', { class: 'note' });
   const chosen = new Set();
   api('/api/libraries').then((libs) => {
@@ -835,7 +836,7 @@ function customChannelForm(reload) {
   const add = async () => {
     msg.className = 'note'; msg.textContent = 'Creating…';
     try {
-      const ch = await api('/api/channels/custom', { method: 'POST', body: { name: name.value.trim(), kind: kind.value, libraryIds: [...chosen], folders: folder.value.trim() ? [folder.value.trim()] : [] } });
+      const ch = await api('/api/channels/custom', { method: 'POST', body: { name: name.value.trim(), kind: kind.value, libraryIds: [...chosen], folders: folder.value.trim() ? [folder.value.trim()] : [], ads: ads.checked } });
       if (!ch) throw new Error('the channel was not created');
       if (logo.files[0]) {
         const r = await fetch(`/api/channels/${ch.id}/logo`, { method: 'PUT', headers: { 'Content-Type': logo.files[0].type }, body: logo.files[0] });
@@ -849,7 +850,7 @@ function customChannelForm(reload) {
     } catch (e) { msg.className = 'err'; msg.textContent = e.message; }
   };
   return h('div', {},
-    h('div', { class: 'row2' }, name, kind, h('button', { onclick: add }, 'Create the channel')),
+    h('div', { class: 'row2' }, name, kind, h('label', { class: 'note', title: 'Off by default: a channel you made is your broadcast, and a break is your choice.' }, ads, ' Advert breaks on this channel'), h('button', { onclick: add }, 'Create the channel')),
     h('div', { class: 'note', style: 'margin:6px 0' }, 'Folders already added as libraries:', picker),
     h('div', { class: 'row2' }, folder, h('button', { onclick: () => browse(folder.value) }, 'Browse…')),
     browser,
@@ -932,6 +933,10 @@ async function tabChannels(body) {
       h('td', {}, ({ movie: 'Movies', music: 'Music', clips: 'TV', radio: 'Radio', live: 'Live' }[c.kind] || 'TV')), h('td', { title: c.item_count || c.kind === 'live' ? '' : 'Nothing is in this channel: its library was removed or no longer has matching content. It stays here so your name and number come back if it returns.' }, c.kind === 'live' ? (c.item_count ? 'on air' : 'dead') : c.item_count ? String(c.item_count) : 'empty'),
       h('td', { class: 'note' }, c.key.replace(/^(tv|movie):/, '')),
       h('td', {}, h('input', { type: 'checkbox', checked: !!c.enabled, onchange: (e) => patch({ enabled: e.target.checked }) })),
+      // another channel's breaks are not what this switch changes, so the server re-plans only this one
+      h('td', {}, c.kind === 'live'
+        ? h('span', { class: 'note', title: 'A live channel has no schedule, so there is nothing to break' }, '—')
+        : h('input', { type: 'checkbox', checked: !!c.ads, title: 'Advert breaks on this channel', onchange: (e) => patch({ ads: e.target.checked }) })),
       h('td', {}, logoCell(c)),
       h('td', {},
         // a group channel is the one whose folders can be re-pointed: that is what a custom channel is
@@ -960,7 +965,7 @@ async function tabChannels(body) {
     h('div', { class: 'row2' }, h('button', { onclick: async () => { await api('/api/channels/rebuild', { method: 'POST', body: {} }); renderSetup(); } }, 'Re-infer channels'),
       chans.some((c) => !c.item_count && c.kind !== 'live') ? h('button', { class: 'danger', title: 'Delete every channel that has nothing in it', onclick: async () => { if (confirm(`Remove ${chans.filter((c) => !c.item_count && c.kind !== 'live').length} empty channels?`)) { await api('/api/channels', { method: 'DELETE' }); renderSetup(); } } }, 'Remove empty channels') : null,
       h('span', { class: 'note' }, `${chans.filter((c) => c.item_count).length} channels. Rebuilt automatically after every scan; your renames and numbers are kept. How many get created is controlled in the Settings tab.`)),
-    chans.length ? h('table', {}, h('tr', {}, ['No.', 'Name', 'Type', 'Items', 'Source', 'On', 'Logo'].map((t) => h('th', {}, t))), rows) : h('p', { class: 'note' }, 'No channels yet — add a library first.'));
+    chans.length ? h('table', {}, h('tr', {}, ['No.', 'Name', 'Type', 'Items', 'Source', 'On', 'Ads', 'Logo'].map((t) => h('th', {}, t))), rows) : h('p', { class: 'note' }, 'No channels yet — add a library first.'));
 }
 
 const put = (body) => api('/api/settings', { method: 'PUT', body });
