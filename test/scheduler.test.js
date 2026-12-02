@@ -173,3 +173,58 @@ test('a planned channel records the adverts it aired, so the next pass keeps the
   assert.ok(last >= 3, `a 90-minute film plans four breaks but the window stopped at ${last}`);
 });
 
+// AD2 (the ad-break plan): a slot is filled by a combination of spots within a second of the length it was
+// given, whole ones, and a library too thin for the slot leaves the break short rather than padding it with
+// a repeat. `fillAds` is called directly for AD1's reason: the length a real mid-break draws is jittered on
+// purpose (`rand(0.7, 1.2)`), so the slot a test names is the one a caller would have to draw.
+function adDurations(durations) {
+  const db = openDb(fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-ads-')));
+  db.prepare("INSERT INTO channels(id,key,kind,auto_name,enabled) VALUES(1,'films','movie','Films',1)").run();
+  const ins = db.prepare("INSERT INTO ads(id,title,file,duration,status,kind) VALUES(?,?,?,?,'ready','tv')");
+  durations.forEach((d, i) => ins.run(i + 1, `ad ${i + 1}`, `/ads/${i + 1}.mp4`, d));
+  return { db, ads: db.prepare('SELECT id, duration FROM ads ORDER BY id').all() };
+}
+
+test('a break lands on its slot within a second, out of spots played whole', () => {
+  // 24 + 23 + 22 + 21 against a 66 s slot: picking the longest first reaches 69 s, while 23 + 22 + 21 is
+  // the slot exactly - the combination is the point, so no advert has to be cut to make the length work
+  const { db, ads } = adDurations([24, 23, 22, 21]);
+  const picked = fillAds(ads, 66, false, adStateFor(db, { id: 1 }, ads.length), null);
+  const total = picked.reduce((n, p) => n + p.len, 0);
+  assert.equal(total, 66, `a 66 s slot was filled with ${total} s`);
+  assert.deepEqual(picked.map((p) => p.ad.id), [2, 3, 4], `the spots chosen were ${picked.map((p) => p.ad.id).join(',')}`);
+  assert.ok(picked.every((p) => p.len === p.ad.duration), 'a spot the library had whole was cut anyway');
+});
+
+test('a grid gap closes on its second, and only the piece that meets it is cut', () => {
+  // the slot is what the guide promises, so here the last spot is trimmed - and never below the floor that
+  // makes a piece an advert rather than a fragment (`test/ad-coverage.test.js` says the same of a break)
+  const { db, ads } = adDurations([45]);
+  const picked = fillAds(ads, 44, true, adStateFor(db, { id: 1 }, ads.length), null);
+  assert.equal(picked.length, 1, `a 44 s gap of a 45 s spot took ${picked.length} pieces`);
+  assert.equal(picked[0].len, 44, `the gap closed at ${picked[0].len} s`);
+  assert.ok(picked[0].len >= 3, 'the cut piece is a fragment, not an advert');
+  const two = adDurations([30, 30]);
+  const short = fillAds(two.ads, 44, true, adStateFor(two.db, { id: 1 }, two.ads.length), null);
+  assert.equal(short.reduce((n, p) => n + p.len, 0), 44, 'two whole spots stopped short of the gap');
+  assert.equal(short.length, 2, 'a slot two spots cannot reach in one piece took a different shape');
+});
+
+test('a library too thin for the slot leaves the break short, and says so once a pass', () => {
+  const { db, ads } = adDurations([30, 30, 30]);
+  const state = adStateFor(db, { id: 1 }, ads.length);
+  const said = [];
+  const real = console.error;
+  console.error = (line) => said.push(String(line));
+  let next;
+  try {
+    const picked = fillAds(ads, 120, false, state, null);
+    assert.equal(picked.reduce((n, p) => n + p.len, 0), 90, 'three 30 s spots cannot make a 120 s break');
+    assert.equal(new Set(picked.map((p) => p.ad.id)).size, 3, 'the break padded itself with a repeat');
+    next = fillAds(ads, 120, false, state, null); // the same pass, the next break: the window has emptied it
+  } finally { console.error = real; }
+  assert.deepEqual(next, [], 'a repeat inside the window is what the break aired instead of going without');
+  assert.equal(said.length, 1, `the thin library said ${said.length} lines in one pass`);
+  assert.match(said[0], /a break runs short/);
+});
+

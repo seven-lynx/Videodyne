@@ -131,54 +131,114 @@ export function adStateFor(db, ch, poolSize = AD_WINDOW + 1) {
     blocked: (id) => shown.has(id) && brk - shown.get(id) < window,
     remember: (id) => { shown.set(id, brk); save.run(id, ch.id, brk); },
     nextBreak: () => { brk += 1; },
-    /** Q2's loud half: a pool too small to fill a break from outside the window says so, once a pass. */
-    short: (pool) => {
+    /**
+     * Q2's loud half: a pool too small to fill a break says so, once a pass, and which way it fell short -
+     * a grid gap repeats inside the window rather than break its promise, a mid-break runs short.
+     */
+    short: (pool, repeats = true) => {
       if (warned) return;
       warned = true;
-      console.error(`[plan] channel ${ch.id}: ${pool} advert(s) cannot fill a break outside a ${window}-break window, so some will repeat`);
+      console.error(`[plan] channel ${ch.id}: ${pool} advert(s) cannot fill every break, so ${repeats ? `some will repeat inside a ${window}-break window` : 'a break runs short'}`);
     },
   };
 }
 
 /**
- * The advert to play next: the best era match wins (`eraWeight` is a preference, not a draw), then the
- * advert that has waited longest, then the lowest id. Picking at random - what this replaced - could
- * not promise the same order twice, which the break contract asks for.
+ * The adverts best first: the era match wins (`eraWeight` is a preference, not a draw), then the advert
+ * that has waited longest, then the lowest id. Picking at random - what this replaced - could not promise
+ * the same order twice, which the break contract asks for.
  */
-function pickAd(pool, year, state) {
+function rankAds(ads, year, state) {
   const weight = (a) => (year ? eraWeight(a.year, year) : 1);
   const better = (a, b) => (weight(a) !== weight(b) ? weight(a) > weight(b)
     : state.age(a.id) !== state.age(b.id) ? state.age(a.id) > state.age(b.id) : a.id < b.id);
-  return pool.reduce((best, a) => (better(a, best) ? a : best));
+  return [...ads].sort((a, b) => (better(a, b) ? -1 : better(b, a) ? 1 : 0));
 }
 
-/** Ad blocks filling `target` seconds. exact=true trims the last piece so the gap closes precisely. */
+/** A break lands within this many seconds of the slot it was given. */
+export const FILL_TOLERANCE = 1;
+/** A spot is never cut below this: a fragment is not an advert. */
+const FILL_FLOOR = 3;
+/** How many ranked candidates a combination search considers: a bound, so a big library costs a small one. */
+const SEARCH_PIECES = 24;
+
+/**
+ * The whole spots a slot takes, landing within `FILL_TOLERANCE` of `target`. A bounded search over
+ * quarter-seconds rather than one greedy pick at a time, because greedy cannot see past the best single
+ * spot: it reached a slot by cutting a spot the library had whole, and stopped up to 1.5 s short of a
+ * length a combination hits exactly. Ties go to the fuller break, so the same window plans the same break.
+ */
+function bestFill(spots, target) {
+  const step = 0.25;
+  const cap = Math.round((target + FILL_TOLERANCE) / step);
+  if (!(cap > 0)) return [];
+  const via = new Int32Array(cap + 1).fill(-1); // the candidate that first reached a sum
+  const prev = new Int32Array(cap + 1).fill(-1); // and the sum it was reached from
+  via[0] = -2;
+  for (let i = 0; i < spots.length; i++) {
+    const u = Math.round(spots[i].duration / step);
+    if (u <= 0 || u > cap) continue;
+    for (let s = cap; s >= u; s--) {
+      if (via[s] === -1 && via[s - u] !== -1) { via[s] = i; prev[s] = s - u; }
+    }
+  }
+  let at = 0;
+  for (let s = cap; s > 0; s--) { // down from the fullest, so a tie keeps the longer break
+    if (via[s] !== -1 && Math.abs(s * step - target) < Math.abs(at * step - target) - 1e-9) at = s;
+  }
+  const picks = [];
+  for (let s = at; s > 0; s = prev[s]) picks.push(spots[via[s]]);
+  return picks.reverse();
+}
+
+/**
+ * Ad blocks filling `target` seconds. exact=true closes a grid gap - the slot is what the promise is made
+ * of, so the last spot is trimmed to land on it - while a mid-break plays whole spots and runs short
+ * rather than pad itself with repeats.
+ */
 export function fillAds(ads, target, exact, state, year = null) {
   const out = [];
+  const used = new Set();
   let filled = 0;
-  const usedHere = new Set();
-  while (exact ? target - filled > 1.5 : filled < target) {
-    const remaining = target - filled;
-    const free = (a) => !usedHere.has(a.id) && !state.blocked(a.id);
-    let pool = ads.filter((a) => free(a) && (!exact || a.duration <= remaining + 0.01 || a.duration > REEL));
-    if (!pool.length && exact) pool = ads.filter(free); // nothing fits: trim one
-    if (!pool.length) { // the window, not the duration, emptied it: repeat rather than air nothing
-      pool = ads.filter((a) => !usedHere.has(a.id));
-      if (!pool.length) pool = ads;
-      state.short(ads.length);
-    }
-    const ad = pickAd(pool, year, state);
-    let len, inPoint = 0;
-    if (ad.duration > REEL) {
-      len = Math.min(exact ? remaining : Math.max(30, remaining), ad.duration);
-      inPoint = Math.random() * (ad.duration - len);
-    } else len = exact ? Math.min(ad.duration, remaining) : ad.duration; // only ever trim, never stretch
-    out.push({ ad, len, inPoint });
-    filled += len; usedHere.add(ad.id); state.remember(ad.id);
-    if (out.length > 60) break;
+  const play = (ad, len = ad.duration, inPoint = 0) => {
+    out.push({ ad, len, inPoint }); used.add(ad.id); state.remember(ad.id); filled += len;
+  };
+  const finish = () => { state.nextBreak(); return out; };
+
+  let pool = rankAds(ads, year, state).filter((a) => !state.blocked(a.id));
+  if (!pool.length) {
+    // The window, not the duration, emptied the pool: a grid gap repeats to keep its promise, a mid-break
+    // says so and goes short.
+    if (!exact) { state.short(ads.length, false); return finish(); }
+    state.short(ads.length, true);
+    pool = rankAds(ads, year, state);
   }
-  state.nextBreak();
-  return out;
+
+  const spots = pool.filter((a) => a.duration > 0 && a.duration <= REEL).slice(0, SEARCH_PIECES);
+  for (const ad of bestFill(spots, target)) play(ad);
+  // A grid gap the search overshot by less than the tolerance is trimmed back onto the line, so the next
+  // programme still starts where the guide says it does.
+  if (exact && filled > target && out.length) {
+    const cut = filled - target;
+    if (out[out.length - 1].len - cut >= FILL_FLOOR) { out[out.length - 1].len -= cut; filled -= cut; }
+  }
+
+  // Whatever the search left, by rank: a reel is entered at a random offset for the time left, a whole spot
+  // is played whole, and only a grid gap is ever cut to close it.
+  for (const ad of pool) {
+    const gap = target - filled;
+    if (gap <= FILL_TOLERANCE || out.length > 60) break;
+    if (used.has(ad.id)) continue;
+    if (ad.duration > REEL) {
+      const len = Math.min(exact ? gap : Math.max(30, gap), ad.duration);
+      play(ad, len, Math.random() * (ad.duration - len));
+    } else if (exact && gap < ad.duration) {
+      if (gap >= FILL_FLOOR) play(ad, gap);
+      break;
+    } else play(ad);
+  }
+  if (filled < target - FILL_TOLERANCE) state.short(ads.length, false);
+  return finish();
 }
 
 export const IDENT_SECONDS = 5;
