@@ -79,8 +79,15 @@ pieces.
 
 | Kind | What a "programme" is | Where |
 |---|---|---|
-| music, clips, radio | a 30-minute rotation of tracks, one block per track; the guide entry's title is the first track and its description is the whole list | `extendRotation`, `scheduler.js:245-278` |
-| talk (podcasts, audiobooks, interviews) | one item per entry, no adverts, no announcements | `extendTalk`, `scheduler.js:295-356` |
+| music, radio | a 30-minute rotation of tracks, one block per track; the guide entry's title is the first track and its description is the whole list. No adverts: a jukebox plays back to back | `extendRotation`, `scheduler.js:298-343` |
+| clips | the same 30-minute rotation, and a break after each entry when adverts are on - the one rotation channel that breaks, because its programmes are television | `extendRotation`, `scheduler.js:298-343` |
+| talk (podcasts, audiobooks, interviews) | one item per entry, and a break between two programmes when adverts are on | `extendTalk`, `scheduler.js:362-433` |
+
+Which spot a channel may air is one table, `AD_KINDS` (`scheduler.js:168-176`): a spot made for
+television (`tv`, the kind every shipped pack carries) airs on TV, clips and film channels, a trailer
+(`movie`) stays on film channels, and `all` airs anywhere. A break on a rotation or talk channel is
+sized like a mid-break (`breakLengthMinutes × 60 × rand(0.7, 1.2)`) and is written with no
+`programme_id`, so it belongs to no guide entry and the guide shows the gap a viewer sees.
 
 Rotation rules: a zero-length file is filtered out (it would otherwise add thousands of blocks to fill
 half an hour), the last `min(tracks/2, 200)` tracks are avoided, and the same artist is not played

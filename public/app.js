@@ -799,12 +799,132 @@ function logoCell(c) {
   return [cell, file];
 }
 
+// ---- a custom channel, made here ------------------------------------------------------------------
+// The server turns the folders named here into a channel group (`src/channels.js`) - the same
+// mechanism the Libraries tab offers as "one channel" - so this panel never invents a channel: the
+// planner builds it, the guide shows it, and its name and logo are edited in the table below.
+const CUSTOM_KINDS = [['tv', 'TV shows'], ['movies', 'Films'], ['clips', 'Clips']];
+
+function customChannelForm(reload) {
+  const name = h('input', { type: 'text', placeholder: 'Channel name', style: 'width:200px' });
+  const kind = h('select', {}, CUSTOM_KINDS.map(([v, l]) => h('option', { value: v }, l)));
+  const folder = h('input', { type: 'text', placeholder: 'A folder that is not a library yet (optional)', style: 'flex:1;min-width:280px' });
+  const browser = h('div', { class: 'browser hidden' });
+  const picker = h('div', { class: 'note' }, 'Reading libraries…');
+  const logo = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp' });
+  const logoUrl = h('input', { type: 'text', placeholder: 'or a logo image URL', style: 'width:240px' });
+  const ads = h('input', { type: 'checkbox' });
+  const msg = h('span', { class: 'note' });
+  const chosen = new Set();
+  api('/api/libraries').then((libs) => {
+    const usable = libs.filter((l) => ['tv', 'movies', 'clips'].includes(l.type));
+    picker.replaceChildren(usable.length
+      ? usable.map((l) => h('label', { class: 'note', style: 'display:inline-block;margin:0 14px 4px 0' },
+        h('input', { type: 'checkbox', onchange: (e) => (e.target.checked ? chosen.add(l.id) : chosen.delete(l.id)) }),
+        ` ${l.name}${l.channel_group ? ` · ${l.channel_group}` : ''}`))
+      : 'No TV, film or clips library yet: browse to a folder below and this adds it.');
+  }).catch(() => picker.replaceChildren());
+  async function browse(p) {
+    const r = await api('/api/browse?path=' + encodeURIComponent(p || '')).catch((e) => ({ error: e.message }));
+    if (r.error) { browser.replaceChildren(h('div', { class: 'err' }, r.error)); return; }
+    browser.classList.remove('hidden');
+    folder.value = r.path;
+    browser.replaceChildren(r.path ? h('div', { onclick: () => browse(r.parent) }, '⬑ ..') : null,
+      r.dirs.map((d) => h('div', { onclick: () => browse(d.path) }, '📁 ' + d.name)),
+      !r.dirs.length ? h('div', { class: 'note' }, 'No sub-folders') : null);
+  }
+  const add = async () => {
+    msg.className = 'note'; msg.textContent = 'Creating…';
+    try {
+      const ch = await api('/api/channels/custom', { method: 'POST', body: { name: name.value.trim(), kind: kind.value, libraryIds: [...chosen], folders: folder.value.trim() ? [folder.value.trim()] : [], ads: ads.checked } });
+      if (!ch) throw new Error('the channel was not created');
+      if (logo.files[0]) {
+        const r = await fetch(`/api/channels/${ch.id}/logo`, { method: 'PUT', headers: { 'Content-Type': logo.files[0].type }, body: logo.files[0] });
+        if (!r.ok && r.status !== 401) { msg.className = 'err'; msg.textContent = 'Channel created, but the logo was refused.'; }
+      } else if (logoUrl.value.trim()) {
+        await api(`/api/channels/${ch.id}/logo-url`, { method: 'POST', body: { url: logoUrl.value.trim() } })
+          .catch((e) => { msg.className = 'err'; msg.textContent = 'Channel created, logo: ' + e.message; });
+      }
+      if (!msg.textContent || msg.className !== 'err') msg.textContent = `"${ch.name}" is channel ${ch.number}.`;
+      reload();
+    } catch (e) { msg.className = 'err'; msg.textContent = e.message; }
+  };
+  return h('div', {},
+    h('div', { class: 'row2' }, name, kind, h('label', { class: 'note', title: 'Off by default: a channel you made is your broadcast, and a break is your choice.' }, ads, ' Advert breaks on this channel'), h('button', { onclick: add }, 'Create the channel')),
+    h('div', { class: 'note', style: 'margin:6px 0' }, 'Folders already added as libraries:', picker),
+    h('div', { class: 'row2' }, folder, h('button', { onclick: () => browse(folder.value) }, 'Browse…')),
+    browser,
+    h('div', { class: 'row2' }, logo, logoUrl),
+    msg);
+}
+
+/**
+ * A playlist as ONE channel. The link is read first (`/api/live/preview`) so nothing is added blind: a
+ * city list shows its stations with a tick each, and a link that is a single stream shows the one entry
+ * there is. What is ticked becomes a live channel, named here and re-logoed in the table below.
+ */
+function playlistChannelForm(reload) {
+  const url = h('input', { type: 'text', placeholder: 'https://iptv-org.github.io/iptv/cities/ustpa.m3u', style: 'flex:1;min-width:300px' });
+  const name = h('input', { type: 'text', placeholder: 'Channel name', style: 'width:200px' });
+  const out = h('div', {});
+  const msg = h('div', { class: 'note' });
+  const check = async () => {
+    out.replaceChildren(h('div', { class: 'note' }, 'Reading the playlist…'));
+    const r = await api('/api/live/preview', { method: 'POST', body: { url: url.value.trim() } }).catch((e) => ({ error: e.message }));
+    if (r.error) { out.replaceChildren(h('div', { class: 'err' }, r.error)); return; }
+    const ticked = new Set(r.kind === 'stream' ? [r.entries[0].url] : []);
+    const pick = (e) => h('label', { class: 'note', style: 'display:block;margin:2px 0' },
+      h('input', { type: 'checkbox', checked: ticked.has(e.url), onchange: (ev) => (ev.target.checked ? ticked.add(e.url) : ticked.delete(e.url)) }),
+      ` ${e.name || e.url}${e.group ? ` · ${e.group}` : ''}`);
+    out.replaceChildren(
+      h('p', { class: 'note' }, r.kind === 'stream'
+        ? 'That address is one stream, so there is nothing to pick: name it and add it.'
+        : `${r.total > r.entries.length ? `The first ${r.entries.length} of ${r.total}` : `${r.total}`} channels in that playlist. Tick the one(s) you want - each becomes a channel you can name and give a logo.`),
+      r.entries.map(pick),
+      h('div', { class: 'row2' }, name, h('button', { onclick: async () => {
+        msg.className = 'note'; msg.textContent = 'Adding…';
+        try {
+          const added = await api('/api/channels/custom/live', { method: 'POST', body: { url: url.value.trim(), pick: [...ticked], name: name.value.trim() || undefined } });
+          msg.textContent = `${added.channels.length} channel(s) added. The Channels table below renames, renumbers and gives them a logo.`;
+          reload();
+        } catch (e) { msg.className = 'err'; msg.textContent = e.message; }
+      } }, 'Add as a channel')));
+  };
+  return h('div', {}, h('div', { class: 'row2' }, url, h('button', { onclick: check }, 'Check the link')), out, msg);
+}
+
+/** The folders behind a channel, with the tick list the server's `PATCH /api/channels/:id/sources` takes. */
+function sourcesPanel(panel, c, reload) {
+  Promise.all([api(`/api/channels/${c.id}/sources`), api('/api/libraries')]).then(([src, libs]) => {
+    const have = new Set(src.libraries.map((l) => l.id));
+    const usable = libs.filter((l) => ['tv', 'movies', 'clips'].includes(l.type));
+    const boxes = usable.map((l) => ({ id: l.id, box: h('input', { type: 'checkbox', checked: have.has(l.id) }) }));
+    panel.replaceChildren(
+      h('h3', {}, `Sources of "${c.name}"`),
+      h('p', { class: 'note' }, 'Tick the folders this channel is made of. A folder that belongs to another channel is refused rather than taken; removing the last one leaves the channel empty with its name, number and logo kept, so it comes back when a folder does.'),
+      usable.length ? boxes.map((b, i) => h('label', { class: 'note', style: 'display:block;margin:2px 0' }, b.box,
+        ` ${usable[i].name}${usable[i].channel_group && usable[i].channel_group !== src.group ? ` (in "${usable[i].channel_group}")` : ''}`))
+        : h('p', { class: 'note' }, 'No TV, film or clips library to choose from.'),
+      h('div', { class: 'row2' },
+        h('button', { onclick: async () => {
+          try {
+            await api(`/api/channels/${c.id}/sources`, { method: 'PATCH', body: { libraryIds: boxes.filter((b) => b.box.checked).map((b) => b.id) } });
+            panel.replaceChildren(h('p', { class: 'ok' }, 'Saved. The guide re-plans now.'));
+            reload();
+          } catch (e) { alert(e.message); }
+        } }, 'Save sources'),
+        h('button', { onclick: () => panel.replaceChildren() }, 'Close')));
+    panel.scrollIntoView({ block: 'nearest' });
+  }).catch((e) => panel.replaceChildren(h('div', { class: 'err' }, e.message)));
+}
+
 async function tabChannels(body) {
   const [chans, logos] = await Promise.all([api('/api/channels?all=1'), api('/api/channels/logos').catch(() => null)]);
   if (logos) logoJob = logos;
   const logoPanel = h('div', { id: 'logoPanel' });
   drawLogoPanel(logoPanel, logoJob);
   if (logos?.running && !logoTimer) logoTimer = setInterval(() => refreshLogoJob().catch(() => {}), 1500);
+  const sourcePanel = h('div', {});
   const rows = chans.map((c) => {
     const patch = (b) => api(`/api/channels/${c.id}`, { method: 'PATCH', body: b }).catch((e) => alert(e.message));
     return h('tr', { class: 'chrow', 'data-n': `${c.name} ${c.number} ${c.key}`.toLowerCase(), 'data-id': c.id, 'data-items': c.item_count, style: c.item_count ? '' : 'opacity:.45' },
@@ -813,8 +933,15 @@ async function tabChannels(body) {
       h('td', {}, ({ movie: 'Movies', music: 'Music', clips: 'TV', radio: 'Radio', live: 'Live' }[c.kind] || 'TV')), h('td', { title: c.item_count || c.kind === 'live' ? '' : 'Nothing is in this channel: its library was removed or no longer has matching content. It stays here so your name and number come back if it returns.' }, c.kind === 'live' ? (c.item_count ? 'on air' : 'dead') : c.item_count ? String(c.item_count) : 'empty'),
       h('td', { class: 'note' }, c.key.replace(/^(tv|movie):/, '')),
       h('td', {}, h('input', { type: 'checkbox', checked: !!c.enabled, onchange: (e) => patch({ enabled: e.target.checked }) })),
+      // another channel's breaks are not what this switch changes, so the server re-plans only this one
+      h('td', {}, c.kind === 'live'
+        ? h('span', { class: 'note', title: 'A live channel has no schedule, so there is nothing to break' }, '—')
+        : h('input', { type: 'checkbox', checked: !!c.ads, title: 'Advert breaks on this channel', onchange: (e) => patch({ ads: e.target.checked }) })),
       h('td', {}, logoCell(c)),
-      h('td', {}, !c.item_count && c.kind !== 'live' ? h('button', { class: 'sm danger', title: 'Remove this empty channel', onclick: async () => { await api(`/api/channels/${c.id}`, { method: 'DELETE' }).catch((e) => alert(e.message)); renderSetup(); } }, '✕') : ''));
+      h('td', {},
+        // a group channel is the one whose folders can be re-pointed: that is what a custom channel is
+        (c.key || '').startsWith('group:') ? h('button', { class: 'sm', title: 'Choose the folders this channel is made of', onclick: () => sourcesPanel(sourcePanel, c, renderSetup) }, 'Sources') : '',
+        !c.item_count && c.kind !== 'live' ? h('button', { class: 'sm danger', title: 'Remove this empty channel', onclick: async () => { await api(`/api/channels/${c.id}`, { method: 'DELETE' }).catch((e) => alert(e.message)); renderSetup(); } }, '✕') : ''));
   });
   const q = h('input', { type: 'text', placeholder: 'Search channels…', style: 'min-width:220px' });
   const apply = () => { const t = q.value.toLowerCase(); for (const r of document.querySelectorAll('.chrow')) r.style.display = !t || r.dataset.n.includes(t) ? '' : 'none'; };
@@ -827,11 +954,18 @@ async function tabChannels(body) {
   };
   body.append(
     logoPanel,
+    h('h3', {}, 'Add a custom channel'),
+    h('p', { class: 'note' }, 'One channel of your own: name it, tick the folders it is made of, and it appears in the guide like any other - with its own number, name and logo, all editable in the table below. The folders keep their own settings; this only says which of them air together.'),
+    customChannelForm(() => { renderSetup(); loadGuide(true).catch(() => {}); }),
+    h('h3', {}, 'Or from a playlist link'),
+    h('p', { class: 'note' }, 'A public channel list (an IPTV .m3u) as one channel: check the link, tick the station you want, and that stream becomes a live channel you can name. A link that is a single stream skips the picking, and the link itself is never stored in a page.'),
+    playlistChannelForm(() => { renderSetup(); loadGuide(true).catch(() => {}); }),
+    sourcePanel,
     h('div', { class: 'row2' }, q, h('button', { onclick: bulk(true) }, 'Enable shown'), h('button', { onclick: bulk(false) }, 'Disable shown')),
     h('div', { class: 'row2' }, h('button', { onclick: async () => { await api('/api/channels/rebuild', { method: 'POST', body: {} }); renderSetup(); } }, 'Re-infer channels'),
       chans.some((c) => !c.item_count && c.kind !== 'live') ? h('button', { class: 'danger', title: 'Delete every channel that has nothing in it', onclick: async () => { if (confirm(`Remove ${chans.filter((c) => !c.item_count && c.kind !== 'live').length} empty channels?`)) { await api('/api/channels', { method: 'DELETE' }); renderSetup(); } } }, 'Remove empty channels') : null,
       h('span', { class: 'note' }, `${chans.filter((c) => c.item_count).length} channels. Rebuilt automatically after every scan; your renames and numbers are kept. How many get created is controlled in the Settings tab.`)),
-    chans.length ? h('table', {}, h('tr', {}, ['No.', 'Name', 'Type', 'Items', 'Source', 'On', 'Logo'].map((t) => h('th', {}, t))), rows) : h('p', { class: 'note' }, 'No channels yet — add a library first.'));
+    chans.length ? h('table', {}, h('tr', {}, ['No.', 'Name', 'Type', 'Items', 'Source', 'On', 'Ads', 'Logo'].map((t) => h('th', {}, t))), rows) : h('p', { class: 'note' }, 'No channels yet — add a library first.'));
 }
 
 const put = (body) => api('/api/settings', { method: 'PUT', body });

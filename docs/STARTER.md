@@ -69,14 +69,20 @@ shelf, not a first-run necessity, so a first boot seeds the eighteen core packs 
 That keeps an upgrade from growing a library nobody asked for while still making the classics one
 click away on the Libraries tab.
 
-That group names the channel and is not a filter chip: the guide's chips are categories, and a chip per
-pack would be a row of tabs holding one channel each, beside the TV or Movies chip that already lists
-it. So a pack channel appears under its category like any other channel (`docs/CHANNELS.md`).
+That group names the channel and is not a chip of its own: the guide's chips are categories, and a chip
+per pack would be a row of tabs holding one channel each, beside the TV or Movies chip that already
+lists it. Every pack is under one chip for the whole set instead - **Included**, the channels that came
+with Videodyne - so a guide with packs can filter to them without a tab each (`docs/CHANNELS.md`).
 
 A `talk_interviews` pack is the same idea with spoken-word rows: one shuffled station named after the
 pack, playing one episode at a time. Its rows are MP3s rather than MP4s, which is where an audio pack
 differs - `src/archive.js` picks the playable audio copy (the longest derivative, never a lossless
 `.flac`) instead of the video one.
+
+When ad breaks are switched on, these channels take them like any other: a `tv` or `movies` pack breaks
+mid-programme, a `clips` pack after each half-hour rotation, and a `talk_interviews` pack between two
+episodes. Nothing airs until the owner switches ad breaks on and adds a pack, a folder or a link, so a
+first boot is still advert-free (`docs/ADPACKS.md`).
 
 Fourteen packs have no catalogue inside them: a **live** pack is a single stream URL with nothing
 pinned. Its sync writes one `live_streams` row - the row a pasted YouTube link writes - so

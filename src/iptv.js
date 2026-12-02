@@ -42,9 +42,10 @@ export function parseM3u(text) {
   return out;
 }
 
-async function readSource(src) {
+/** Read a playlist, or any of the source shapes, from its URL or from a file on disk. */
+export async function readSource(src, doFetch = fetch) {
   if (isUrl(src)) {
-    const r = await fetch(src, { signal: AbortSignal.timeout(45000), headers: { 'User-Agent': 'Videodyne/1.0' } });
+    const r = await doFetch(src, { signal: AbortSignal.timeout(45000), headers: { 'User-Agent': 'Videodyne/1.0' } });
     if (!r.ok) throw new Error(`HTTP ${r.status} fetching playlist`);
     return await r.text();
   }
@@ -65,7 +66,11 @@ export async function syncIptvLibrary(db, lib, progress) {
     if (isUrl(lib.path) && classifyPlaylist(text) === 'stream') entries = [{ name: lib.name, url: lib.path, group: '', logo: '', tvgId: '', kind: 'hls' }];
     else entries = parseM3u(text).map((e) => ({ ...e, kind: isYoutube(e.url) ? 'youtube' : 'hls' }));
   }
-  if (!entries.length) throw new Error('no channels found in that playlist');
+  // a library added as a custom channel keeps only the streams that channel picked (`live_pick`); a
+  // playlist with no pick mirrors every entry, which is what the Live TV tab has always done
+  const picked = parsePick(lib.live_pick);
+  if (picked) entries = entries.filter((e) => picked.includes(e.url));
+  if (!entries.length) throw new Error(picked ? 'none of the streams this channel picked are in that playlist any more' : 'no channels found in that playlist');
   if (progress) progress.files = entries.length;
 
   const have = new Map(db.prepare('SELECT id,url FROM live_streams WHERE library_id=?').all(lib.id).map((r) => [r.url, r.id]));
@@ -85,6 +90,69 @@ export async function syncIptvLibrary(db, lib, progress) {
     db.prepare('UPDATE libraries SET last_scan=? WHERE id=?').run(Date.now(), lib.id);
     db.exec('COMMIT');
   } catch (e) { db.exec('ROLLBACK'); throw e; }
+}
+
+// ---- a custom live channel ---------------------------------------------------------------------
+// A playlist URL is a source for ONE channel now, not necessarily for all of them: `previewSource`
+// reads the list so the owner can tick an entry, and `live_pick` remembers the tick. A city list of
+// four stations then becomes the one channel the owner wanted, and a URL that is a single stream - a
+// bare `.m3u8`, a YouTube live link, a Twitch page - is its own one-entry answer.
+
+/** The stream URLs a playlist library keeps, or null when it keeps every entry (the column is NULL). */
+export function parsePick(text) {
+  if (!text) return null;
+  try {
+    const v = JSON.parse(text);
+    return Array.isArray(v) && v.length ? v.filter(isUrl) : null;
+  } catch { return null; }
+}
+
+/**
+ * What a source holds, without adding anything: the entries of a channel list, or the single stream a
+ * media playlist (or a YouTube / Twitch page) is. `doFetch` is the injection point a test uses, because
+ * a real answer needs the network. The URL is never put in an error: a provider link can carry a key.
+ */
+export async function previewSource(src, { doFetch = fetch } = {}) {
+  const url = String(src || '').trim();
+  if (!isUrl(url)) throw new Error('enter an http(s) URL');
+  if (isYoutube(url) || isTwitch(url)) {
+    return { kind: 'stream', entries: [{ name: '', group: isYoutube(url) ? 'YouTube' : 'Twitch', logo: '', tvgId: '', url }] };
+  }
+  const text = await readSource(url, doFetch);
+  if (classifyPlaylist(text) === 'stream') {
+    // a live media playlist, not a channel list: the URL itself is the channel
+    const name = /^#EXTINF[^,]*,(.+)$/m.exec(text)?.[1]?.trim() || '';
+    return { kind: 'stream', entries: [{ name, group: '', logo: '', tvgId: '', url }], total: 1 };
+  }
+  const entries = parseM3u(text);
+  if (!entries.length) throw new Error('no channels found in that playlist');
+  // a category list can hold thousands of entries: the picker shows the first 500 and says how many
+  return { kind: 'list', entries: entries.slice(0, 500), total: entries.length };
+}
+
+/**
+ * The `iptv` library that owns a playlist URL, created on first use, with `pick` added to the streams it
+ * keeps. One library per URL is what `libraries.path UNIQUE` already insists on, so two custom channels
+ * from the same city list share the library and each keeps its own entry - which is why the pick is a set
+ * that grows rather than a column the second channel overwrites.
+ */
+export function ensurePickLibrary(db, url, pick, label) {
+  const src = String(url || '').trim();
+  if (!isUrl(src)) throw new Error('enter an http(s) URL');
+  const want = [...new Set((pick || []).map((u) => String(u || '').trim()).filter(isUrl))];
+  if (!want.length) throw new Error('pick at least one stream from that playlist');
+  const lib = db.prepare('SELECT * FROM libraries WHERE path=?').get(src);
+  if (!lib) {
+    const name = String(label || '').trim().slice(0, 80) || 'Custom channel';
+    const id = Number(db.prepare("INSERT INTO libraries(name,path,type,live_pick) VALUES(?,?,'iptv',?)").run(name, src, JSON.stringify(want)).lastInsertRowid);
+    return db.prepare('SELECT * FROM libraries WHERE id=?').get(id);
+  }
+  if (lib.type !== 'iptv') throw new Error('that address is already a library of another kind');
+  const keep = [...new Set([...(parsePick(lib.live_pick) || []), ...want])];
+  // `enabled` is deliberately left alone: a source the owner switched off stays off, and the channel
+  // this pick creates is switched on by the route that asked for it
+  db.prepare('UPDATE libraries SET live_pick=? WHERE id=?').run(JSON.stringify(keep), lib.id);
+  return db.prepare('SELECT * FROM libraries WHERE id=?').get(lib.id);
 }
 
 /**

@@ -100,14 +100,19 @@ test('a group first created from a library of films becomes a TV channel once a 
   assert.equal(db.prepare("SELECT kind FROM channels WHERE key='group:stand-up'").get().kind, 'tv');
 });
 
-test('a channel remembers the channel group its programmes come from (the guide makes a chip per group)', () => {
+test('a category is a chip, and a group of one channel is a set instead', () => {
   const { lib, movie, channels, db } = fresh();
   const a = lib('Stand Up Films', 'movies', 'Stand Up', 'single'), plain = lib('Films', 'movies');
   movie(a, 'Film A'); movie(plain, 'Film B');
   inferChannels(db);
   const g = (key) => db.prepare('SELECT grp FROM channels WHERE key=?').get(key)?.grp;
-  assert.equal(g('group:stand-up'), 'Stand Up');
+  assert.equal(g('group:stand-up'), 'Custom', 'a group of one channel is a chip holding a single channel');
   assert.equal(g('movie:genre:comedy'), null); // a genre channel made only from ungrouped libraries
+  // a group that keeps its genre channels as well is a real category, and keeps a chip of its own
+  const both = lib('Both Films', 'movies', 'Both', 'both');
+  movie(both, 'Film C');
+  inferChannels(db);
+  assert.equal(g('group:both'), 'Both', 'a both-mode group lost the chip that names its category');
   assert.ok(channels().length >= 2);
 });
 

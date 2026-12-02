@@ -37,3 +37,23 @@ export function saveLogo(id, buf, contentType) {
   }
   return true;
 }
+
+/**
+ * Save a logo fetched from a URL - the `tvg-logo` a playlist entry carries, or an address the owner
+ * pasted. Nothing is hotlinked: the bytes become the same `<config>/logos` file an upload writes, so the
+ * guide, the tuner's `tvg-logo` attribute and the on-screen bug keep working with no network. The read is
+ * capped, because the address is chosen by whoever uses the app, not by us.
+ */
+const MAX_LOGO_BYTES = 2 * 1024 * 1024;
+
+export async function saveLogoFromUrl(id, url, { doFetch = fetch } = {}) {
+  const u = String(url || '').trim();
+  if (!/^https?:\/\//i.test(u)) return false;
+  const r = await doFetch(u, { signal: AbortSignal.timeout(15000), headers: { 'User-Agent': 'Videodyne' } });
+  if (!r.ok) throw new Error(`HTTP ${r.status} fetching the logo`);
+  const type = String(r.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+  if (!EXTS[type]) throw new Error('that address is not a PNG, JPEG or WebP image');
+  const buf = Buffer.from(await r.arrayBuffer());
+  if (buf.length > MAX_LOGO_BYTES) throw new Error('that image is larger than 2 MB');
+  return saveLogo(id, buf, type);
+}

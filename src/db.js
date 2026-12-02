@@ -9,7 +9,9 @@ CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS libraries (
   id INTEGER PRIMARY KEY, name TEXT NOT NULL, path TEXT NOT NULL UNIQUE,
   type TEXT NOT NULL, last_scan INTEGER,
-  channel_group TEXT, group_mode TEXT NOT NULL DEFAULT 'inferred'
+  channel_group TEXT, group_mode TEXT NOT NULL DEFAULT 'inferred',
+  enabled INTEGER NOT NULL DEFAULT 1, -- a source switched off keeps its row, its items and its channel names
+  live_pick TEXT -- a playlist kept to the streams a custom channel picked (JSON array); NULL mirrors every entry
 );
 -- media servers (Jellyfin / Emby) whose libraries are read through their API; the key stays on the server
 CREATE TABLE IF NOT EXISTS sources (
@@ -47,7 +49,8 @@ CREATE INDEX IF NOT EXISTS idx_shows_lib ON shows(library_id);
 CREATE TABLE IF NOT EXISTS channels (
   id INTEGER PRIMARY KEY, key TEXT NOT NULL UNIQUE, kind TEXT NOT NULL,
   auto_name TEXT NOT NULL, name_override TEXT, number INTEGER, enabled INTEGER DEFAULT 1,
-  item_count INTEGER DEFAULT 0, grp TEXT, network TEXT, number_locked INTEGER DEFAULT 0
+  item_count INTEGER DEFAULT 0, grp TEXT, network TEXT, number_locked INTEGER DEFAULT 0,
+  ads INTEGER NOT NULL DEFAULT 1 -- advert breaks on this channel; a custom channel starts at 0
 );
 CREATE TABLE IF NOT EXISTS channel_items (
   channel_id INTEGER NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
@@ -156,12 +159,18 @@ export function migrate(db) {
   if (!db.prepare('PRAGMA table_info(channels)').all().some((c) => c.name === 'network')) db.exec('ALTER TABLE channels ADD COLUMN network TEXT');
   // a number the owner set by hand: the band pass may move every other channel once, never this one
   if (!db.prepare('PRAGMA table_info(channels)').all().some((c) => c.name === 'number_locked')) db.exec('ALTER TABLE channels ADD COLUMN number_locked INTEGER DEFAULT 0');
+  // advert breaks are a per-channel switch: the owner can silence one channel without switching the whole
+  // guide off, and a channel they made (`createCustomChannel`) starts with them off
+  if (!db.prepare('PRAGMA table_info(channels)').all().some((c) => c.name === 'ads')) db.exec('ALTER TABLE channels ADD COLUMN ads INTEGER NOT NULL DEFAULT 1');
   // libraries can be given a channel group (libraries sharing one merge into a channel) and a mode: inferred | single | both
   const lcols = db.prepare('PRAGMA table_info(libraries)').all().map((c) => c.name);
   if (!lcols.includes('channel_group')) db.exec('ALTER TABLE libraries ADD COLUMN channel_group TEXT');
   if (!lcols.includes('group_mode')) db.exec("ALTER TABLE libraries ADD COLUMN group_mode TEXT NOT NULL DEFAULT 'inferred'");
   // a library switched off keeps its row, its items, and every channel name and number, and simply stops airing
   if (!lcols.includes('enabled')) db.exec('ALTER TABLE libraries ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1');
+  // a playlist kept to the entries a custom channel picked, so a city or category list of hundreds of
+  // streams can be added as one channel rather than as every channel it holds
+  if (!lcols.includes('live_pick')) db.exec('ALTER TABLE libraries ADD COLUMN live_pick TEXT');
   if (!db.prepare('PRAGMA table_info(mv_jobs)').all().some((c) => c.name === 'force')) db.exec('ALTER TABLE mv_jobs ADD COLUMN force INTEGER NOT NULL DEFAULT 0');
   if (!db.prepare('PRAGMA table_info(sources)').all().some((c) => c.name === 'salt')) db.exec('ALTER TABLE sources ADD COLUMN salt TEXT');
   // older DBs: ads.kind

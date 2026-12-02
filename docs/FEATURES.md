@@ -34,7 +34,8 @@ The complete feature list, by area. For what's new in each version see the [rele
 
 - Every TV, movie, music-video and clips library can be given a **channel group** (Setup > Libraries). Libraries that share a group name become **one channel**: for example *Stand Up Films*, *Stand Up Shows* and their *Unmanaged* folders all in the group "Stand Up".
 - Each library chooses how it becomes channels: **genre / studio channels** (the default), **one channel** (only the group channel), or **both**.
-- **Clips / interviews** is a library type for short videos of every kind: one channel, shuffled back to back, no ad breaks.
+- **Clips / interviews** is a library type for short videos of every kind: one channel, shuffled in half-hour rotations. It is the one rotation channel that takes ad breaks once they are switched on - its programmes are television - while a music or radio station never does.
+- **A custom channel**: name it, point it at one or more folders, and it becomes one channel of its own (Setup > Channels). The folders keep their own settings, the channel's name, number and logo are editable like any other's, it starts **without advert breaks** with a tick to switch them on, and a playlist URL can be a custom channel too - paste the link, tick the entry you want, and that one stream becomes a live channel.
 - `tools/jfplan.mjs` reads a Jellyfin server and proposes a matching set of Videodyne libraries and groups (read-only).
 
 ## The schedule
@@ -51,7 +52,7 @@ The complete feature list, by area. For what's new in each version see the [rele
 
 - **EPG grid** (Freeview-style): what's on now, what was on, what's next, with poster, plot, cast, studio, year, rating and genres.
 - **Live preview** in the guide.
-- **Filter chips**: All channels, TV, Movies, Music, Radio, Live, Networks and Genres, plus **one chip for every channel group you set** that has its own channel (chips with nothing in them are hidden; a starter pack's group names its one channel and adds no chip). Networks and Genres are the video guide's chips, so a radio station answers Radio alone. On Android TV, Up from the top row reaches the chips, and Rewind / Fast-forward step through them from anywhere in the guide.
+- **Filter chips**: All channels, TV, Movies, Music, Radio, Live, Networks and Genres, plus **one chip for every channel group you set** that is a category (its genre channels exist beside it), **Included** for the starter channels that came with Videodyne, and **Custom** for the channels you made. A chip with nothing in it is hidden, so a guide with no packs or no custom channels shows neither. A one-channel group is never a chip of its own. Networks and Genres are the video guide's chips, so a radio station answers Radio alone. On Android TV, Up from the top row reaches the chips, and Rewind / Fast-forward step through them from anywhere in the guide.
 - **Pause, rewind, skip and return to live**, on a rolling server-side buffer (10 minutes by default, adjustable).
 - **Info banner** with a progress bar, "N min left", what's next, and how far behind live you are. On radio the banner follows the *track* you are watching.
 - **Channel surfing**: number entry (0-9), last channel, channel up/down.
@@ -66,7 +67,7 @@ The complete feature list, by area. For what's new in each version see the [rele
   - Two British voices built in; **more voices (British and American, including high-quality ones) install with one click** from Setup > Announcements, with a sample button and a volume slider for how loud the announcer sits over the programme.
   - **Natural speech**: years ("nineteen eighty-nine"), episode codes ("season four, episode ten"), abbreviations, numbers and punctuation pauses are said the way a person would say them.
   - Choose how many programmes to mention and how long the slot may run; announcements never hold up a tune-in.
-- **Classic ad breaks**: mid-programme breaks of a length and frequency you set.
+- **Classic ad breaks**: mid-programme breaks of a length and frequency you set, on TV and film channels, after each half-hour rotation on a clips channel, and between the programmes of a spoken-word station. Every channel has its own switch (Setup > Channels, the **Ads** column), and a channel you made starts with it off.
   - Sources: YouTube, archive.org, direct links (downloaded once with yt-dlp), or **local folders** tagged *TV* or *Movies* so trailers only play on movie channels.
   - **Ad packs**: commercials from archive.org already curated by decade — the 1950s to the 2000s, 962 spots, plus 84 whole recorded breaks — added or removed whole from Setup > Ads. Nothing is downloaded, every pack is opt-in, and each one says which claim it rests on ([ADPACKS.md](ADPACKS.md)).
   - **archive.org items are streamed, not downloaded**: paste a `archive.org/details/...` or `/download/...` address and Videodyne reads its metadata once, then plays the file straight from archive.org as it airs, so nothing is added to `config/ads`. The small h.264 copy is chosen (never the MPEG2 master), and the item's year goes into its title so era-matching works. Everything else is still downloaded once by yt-dlp.

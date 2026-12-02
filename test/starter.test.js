@@ -6,7 +6,7 @@ import path from 'node:path';
 import { PACKS, row } from '../src/starters/index.js';
 import { downloadUrl } from '../src/archive.js';
 import { openDb } from '../src/db.js';
-import { inferChannels, syncLiveChannels, clearPackChips } from '../src/channels.js';
+import { inferChannels, syncLiveChannels, stampChannelSets, INCLUDED_CHIP, CUSTOM_CHIP } from '../src/channels.js';
 import { syncStarterLibrary, ensureStarterPacks, addStarterPack, removeStarterPack, starterCatalog, SEEDED } from '../src/starter.js';
 
 // The catalog is data, so its tests are invariants rather than behaviour: a row that cannot air, a
@@ -149,36 +149,37 @@ test('a pack becomes one channel, and every row of it is on that channel', () =>
   } finally { done(); }
 });
 
-// A pack's `channel_group` is what makes it one channel - and the guide also draws a chip per channel group,
+// A pack's `channel_group` is what makes it one channel - and the guide draws a chip per channel group,
 // so a pack used to arrive as a tab holding a single channel, beside the TV or Movies chip that already
-// lists it. The group still names the channel; it just never reaches `channels.grp`.
+// lists it. A pack is now under one chip for the whole set (`Included`), and `stampChannelSets` is what
+// writes it, on every scan and once at boot for an install that never re-plans.
 const packChannels = (db) => {
   const names = new Set(SEEDABLE.map((p) => p.name));
   return db.prepare('SELECT key, kind, auto_name, grp FROM channels WHERE item_count>0 ORDER BY key').all().filter((c) => names.has(c.auto_name));
 };
 
-test('a pack names its channel and adds no chip of its own', () => {
+test('the packs share one chip instead of one each', () => {
   const { db, done } = fresh();
   try {
     ensureStarterPacks(db);
     inferChannels(db);
     const packs = packChannels(db);
     assert.equal(packs.length, SEEDABLE.length, 'a seeded pack did not become one channel named after it');
-    assert.deepEqual(packs.filter((c) => c.grp).map((c) => c.grp), [], 'a pack channel is still a chip of its own');
+    assert.deepEqual([...new Set(packs.map((c) => c.grp))], [INCLUDED_CHIP], 'a pack is not under the chip for the set');
     // and the chip that already lists it is the one the normal categories give, so nothing has to unfold
     for (const c of packs) assert.ok(['tv', 'movie', 'clips', 'radio'].includes(c.kind), `${c.key}: kind ${c.kind} has no chip in the guide`);
 
-    // a guide planned before the rule still holds the old value: the boot repair takes it back, once
+    // a guide planned before the sets still holds the old value: the boot pass replaces it, once
     const pack = SEEDABLE[0];
     const ch = db.prepare('SELECT id FROM channels WHERE auto_name=?').get(pack.name);
     db.prepare('UPDATE channels SET grp=? WHERE id=?').run(pack.name, ch.id);
-    assert.deepEqual({ ...clearPackChips(db) }, { cleared: 1 }, 'the chip a pack carried before this rule was not taken back');
-    assert.equal(db.prepare('SELECT grp FROM channels WHERE id=?').get(ch.id).grp, null);
-    assert.deepEqual({ ...clearPackChips(db) }, { cleared: 0 }, 'the repair is not idempotent');
+    assert.equal(stampChannelSets(db).cleared, 1, 'the chip a pack carried before the sets was not taken back');
+    assert.equal(db.prepare('SELECT grp FROM channels WHERE id=?').get(ch.id).grp, INCLUDED_CHIP, 'and the pack did not get the set chip instead');
+    assert.equal(stampChannelSets(db).cleared, 0, 'the repair is not idempotent');
   } finally { done(); }
 });
 
-test('a channel group the owner set keeps its chip', () => {
+test('a group the owner sets is a set label for one channel, and a chip for a category', () => {
   const { db, done } = fresh();
   try {
     ensureStarterPacks(db);
@@ -186,9 +187,13 @@ test('a channel group the owner set keeps its chip', () => {
     db.prepare("INSERT INTO items(library_id,kind,path,title,runtime,probed) VALUES(?,'movie','C:/media/films/a.mkv','A',5400,1)").run(mine);
     inferChannels(db);
     const chip = (name) => db.prepare('SELECT grp FROM channels WHERE auto_name=?').get(name)?.grp;
-    assert.equal(chip('Stand Up'), 'Stand Up', 'the chip for a group the owner set was not written');
-    assert.deepEqual({ ...clearPackChips(db) }, { cleared: 0 }, 'the boot repair cleared a chip that names an ordinary library');
-    assert.equal(chip('Stand Up'), 'Stand Up', 'the chip a group the owner set was left without one');
+    assert.equal(chip('Stand Up'), CUSTOM_CHIP, 'a group of one channel is a chip of its own instead of a set label');
+    assert.equal(stampChannelSets(db).cleared, 0, 'the boot pass took a chip away from a group the owner set');
+    assert.equal(chip('Stand Up'), CUSTOM_CHIP);
+    // the same library as a category - its genre channels exist beside it - keeps a chip that names it
+    db.prepare("UPDATE libraries SET group_mode='both' WHERE id=?").run(mine);
+    inferChannels(db);
+    assert.equal(chip('Stand Up'), 'Stand Up', 'a both-mode group lost the chip that names its category');
   } finally { done(); }
 });
 
@@ -358,7 +363,7 @@ test('an optional archive pack is offered but not seeded, and becomes one chip-l
     const ch = channels(db).find((c) => c.name === optional.name);
     assert.ok(ch, 'an optional pack did not become a channel when added');
     assert.equal(ch.item_count, optional.items.length, 'an optional pack channel is missing rows');
-    assert.equal(db.prepare('SELECT grp FROM channels WHERE auto_name=?').get(optional.name).grp, null, 'an optional pack added a chip of its own');
+    assert.equal(db.prepare('SELECT grp FROM channels WHERE auto_name=?').get(optional.name).grp, INCLUDED_CHIP, 'an optional pack is not under the chip for the set');
   } finally { done(); }
 });
 

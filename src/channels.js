@@ -167,7 +167,7 @@ function allocate(name, kind, taken) {
 // to the guide, and `network` is in it because the guide's Networks chip filters on that field - a field the
 // client is not given is a chip that cannot answer. Studio, group, talk and live channels are outside the
 // roster and carry no network, so they answer `null` there.
-export const CHANNEL_COLUMNS = 'id, key, kind, COALESCE(name_override, auto_name) AS name, auto_name, name_override, number, enabled, item_count, grp, network';
+export const CHANNEL_COLUMNS = 'id, key, kind, COALESCE(name_override, auto_name) AS name, auto_name, name_override, number, enabled, item_count, grp, network, ads';
 
 const title = (s) => s.replace(/\b\w/g, (c) => c.toUpperCase());
 
@@ -295,6 +295,56 @@ export function talkPerTitle(db, libId, libType) {
 
 const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
 
+/**
+ * The chip label for the starter packs - the channels that came with Videodyne - and the one for a channel
+ * the owner made. `channels.grp` carries them, which is why no client needed a new field: both guides already
+ * build one chip per distinct `grp` and drop a chip with nothing in it (`public/app.js:58`,
+ * `android/app/src/main/java/com/videodyne/AppVm.kt:75-76`). Both are reserved names - `createCustomChannel`
+ * refuses them as a channel, because two channels one name would merge on the next scan.
+ */
+export const INCLUDED_CHIP = 'Included';
+export const CUSTOM_CHIP = 'Custom';
+
+/** A channel fed by starter packs only: every library behind it is a pack. */
+function stampIncluded(db) {
+  return Number(db.prepare(`UPDATE channels SET grp=?
+    WHERE EXISTS (SELECT 1 FROM channel_items ci JOIN items i ON i.id=ci.item_id JOIN libraries l ON l.id=i.library_id
+      WHERE ci.channel_id=channels.id AND l.type='starter')
+    AND NOT EXISTS (SELECT 1 FROM channel_items ci JOIN items i ON i.id=ci.item_id JOIN libraries l ON l.id=i.library_id
+      WHERE ci.channel_id=channels.id AND l.type<>'starter')`).run(INCLUDED_CHIP).changes) || 0;
+}
+
+/**
+ * A channel built by a group the owner named that holds only that one channel - which is what a custom
+ * channel is. A pack's channel matches this too (a pack is a one-channel group), so the caller stamps this
+ * first and `Included` second: a pure pack ends up Included, a pack the owner also puts a folder in ends up
+ * Custom, and an emptied channel matches neither and keeps no chip at all.
+ */
+function stampCustom(db) {
+  return Number(db.prepare(`UPDATE channels SET grp=?
+    WHERE key LIKE 'group:%'
+    AND EXISTS (SELECT 1 FROM channel_items ci JOIN items i ON i.id=ci.item_id JOIN libraries l ON l.id=i.library_id
+      WHERE ci.channel_id=channels.id AND l.group_mode='single' AND TRIM(COALESCE(l.channel_group,''))<>'')
+    AND NOT EXISTS (SELECT 1 FROM channel_items ci JOIN items i ON i.id=ci.item_id JOIN libraries l ON l.id=i.library_id
+      WHERE ci.channel_id=channels.id AND l.group_mode<>'single')`).run(CUSTOM_CHIP).changes) || 0;
+}
+
+/**
+ * Write the two set chips, and take back a per-pack chip a guide planned before them still carries.
+ * `inferChannels` runs the two stamps on every scan; the boot calls this for an install that never re-plans,
+ * which is the job `clearPackChips` did when a pack's own chip was the thing to remove.
+ */
+export function stampChannelSets(db) {
+  return tx(db, () => {
+    const cleared = Number(db.prepare(`UPDATE channels SET grp=NULL WHERE grp IS NOT NULL
+      AND EXISTS (SELECT 1 FROM libraries WHERE type='starter' AND TRIM(COALESCE(channel_group,''))=TRIM(channels.grp))`).run().changes) || 0;
+    const custom = stampCustom(db); // a pack is a one-channel group too, so Included runs second and takes the pure packs back
+    const included = stampIncluded(db);
+    if (cleared) console.log(`[channels] ${cleared} pack channel(s) gave up the chip of their own`);
+    return { cleared, custom, included };
+  });
+}
+
 export function inferChannels(db) {
   const st = getSettings(db);
   const minSec = st.minChannelMinutes * 60;
@@ -328,11 +378,12 @@ export function inferChannels(db) {
       units.set(key, u);
     }
     u.ids.push(r.id); u.seconds += r.runtime;
-    // only a real channel group makes a chip; a label on an ordinary library does not. A curated one-channel
-    // library - a starter pack, a replay channel - names its channel with its group and is no category of its
-    // own: it would be a chip holding a single channel, next to the TV or Movies chip that already lists it
-    // (`clearPackChips` takes back one written before this rule)
-    if (r.grp && r.lib_type !== 'starter' && r.lib_type !== 'youtube_games' && String(r.grp).trim() && (r.kind === 'clip' || r.gmode === 'single' || r.gmode === 'both')) idGrp.set(r.id, String(r.grp).trim());
+    // Only a category is a chip: a group that also keeps its genre channels (`both`) is one, and a group of
+    // one channel is not - a starter pack, a custom channel and a replay channel each name a single channel,
+    // and a chip holding one channel is a tab beside the TV or Movies chip that already lists it. Those
+    // channels carry a set label instead (`stampChannelSets`: `Included` and `Custom`), so a viewer can still
+    // filter to "the ones that came with it" or "the ones I made".
+    if (r.grp && r.lib_type !== 'starter' && r.lib_type !== 'youtube_games' && String(r.grp).trim() && r.gmode === 'both') idGrp.set(r.id, String(r.grp).trim());
     const studios = [...JSON.parse(r.s_studios || '[]'), ...JSON.parse(r.studios || '[]')];
     const genres = [...JSON.parse(r.s_genres || '[]'), ...JSON.parse(r.genres || '[]')];
     for (const s of new Set(studios)) { const n = normStudio(s); if (!u.studios.has(n.norm)) u.studios.set(n.norm, n); }
@@ -465,27 +516,11 @@ export function inferChannels(db) {
       for (const id of c.ids) link.run(ch.id, id);
     }
     for (const [key, ch] of existing) if (!assign.has(key) && !key.startsWith('live:')) upd.run(ch.auto_name, 0, ch.kind, null, ch.network, ch.id); // emptied channels (live ones: syncLiveChannels)
+    // the two sets the guide filters on: Custom first, because a pack is a one-channel group as well, and
+    // Included second so a pure pack keeps its own label rather than the custom one
+    stampCustom(db);
+    stampIncluded(db);
   });
-}
-
-/**
- * Take back a chip a starter pack was given before `inferChannels` stopped giving one.
- *
- * A pack is one curated channel, so its `channel_group` names that channel and is not a filter chip of its
- * own: a guide with a chip per pack is a row of tabs holding one channel each, beside the TV, Movies or Radio
- * chip that already lists the same channel. The rule lives in `inferChannels`, which only runs on a scan or a
- * setting change, so an installed guide keeps the chips it was planned with - this clears them on boot, in
- * one statement, rather than asking the owner to rebuild. A group name the owner also gives an ordinary
- * library, on a channel that library feeds, keeps its chip.
- */
-export function clearPackChips(db) {
-  const { changes } = db.prepare(`UPDATE channels SET grp=NULL WHERE grp IS NOT NULL
-    AND EXISTS (SELECT 1 FROM libraries WHERE type='starter' AND TRIM(COALESCE(channel_group,''))=TRIM(channels.grp))
-    AND NOT EXISTS (SELECT 1 FROM channel_items ci JOIN items i ON i.id=ci.item_id JOIN libraries l ON l.id=i.library_id
-      WHERE ci.channel_id=channels.id AND l.type<>'starter' AND TRIM(COALESCE(l.channel_group,''))=TRIM(channels.grp))`).run();
-  const cleared = Number(changes || 0);
-  if (cleared) console.log(`[channels] ${cleared} pack channel(s) left the chip row: a pack names its channel, it is no category`);
-  return { cleared };
 }
 
 /**
@@ -493,30 +528,34 @@ export function clearPackChips(db) {
  * have no schedule, so item_count is just 1 (on air) or 0 (the health check found it dead) - except a
  * Twitch event, which is off air most of the week and stays listed at 1 so its channel does not
  * disappear between games. Big playlists start switched off, then the first working ones are enabled.
+ *
+ * A live channel carries a set chip for the same reason a scheduled one does: a pack's stream is
+ * `Included`, and a stream the owner picked out of a playlist (`libraries.live_pick`) is `Custom`.
  */
 export function syncLiveChannels(db) {
   const CAP = 80;
   const streams = db.prepare(`SELECT s.*, (SELECT COUNT(*) FROM live_streams x WHERE x.library_id=s.library_id) AS total,
-      COALESCE(l.enabled, 1) AS lib_enabled FROM live_streams s LEFT JOIN libraries l ON l.id=s.library_id
+      COALESCE(l.enabled, 1) AS lib_enabled, l.type AS lib_type, l.live_pick AS lib_pick FROM live_streams s LEFT JOIN libraries l ON l.id=s.library_id
     ORDER BY s.library_id, s.grp, s.name`).all();
   tx(db, () => {
     const existing = new Map(db.prepare("SELECT * FROM channels WHERE key LIKE 'live:%'").all().map((c) => [c.key, c]));
     const taken = new Set(db.prepare('SELECT number FROM channels WHERE number IS NOT NULL').all().map((r) => r.number));
-    const ins = db.prepare("INSERT INTO channels(key,kind,auto_name,number,enabled,item_count) VALUES(?,'live',?,?,?,?)");
-    const upd = db.prepare('UPDATE channels SET auto_name=?, item_count=? WHERE id=?');
+    const ins = db.prepare("INSERT INTO channels(key,kind,auto_name,number,enabled,item_count,grp) VALUES(?,'live',?,?,?,?,?)");
+    const upd = db.prepare('UPDATE channels SET auto_name=?, item_count=?, grp=? WHERE id=?');
     const link = db.prepare('UPDATE live_streams SET channel_id=? WHERE id=?');
     const aliveIds = new Map();
     for (const st of streams) {
       const key = `live:${st.id}`;
       const count = st.alive === 0 && st.src_kind !== 'twitch' ? 0 : 1;
+      const set = st.lib_type === 'starter' ? INCLUDED_CHIP : st.lib_pick ? CUSTOM_CHIP : null;
       let ch = existing.get(key);
       if (!ch) {
         // the live band, and past it rather than into the radio band: a source of hundreds of streams must not
         // push a station out of 8xx, the number a listener reads off the guide (`allocate` skips reserved slots)
         const num = allocate(st.name, 'live', taken);
         taken.add(num);
-        ch = { id: Number(ins.run(key, st.name, num, st.lib_enabled === 0 ? 0 : st.total <= CAP ? 1 : 0, count).lastInsertRowid) };
-      } else upd.run(st.name, count, ch.id);
+        ch = { id: Number(ins.run(key, st.name, num, st.lib_enabled === 0 ? 0 : st.total <= CAP ? 1 : 0, count, set).lastInsertRowid) };
+      } else upd.run(st.name, count, set, ch.id);
       link.run(ch.id, st.id);
       if (st.alive === 1) aliveIds.set(st.library_id, [...(aliveIds.get(st.library_id) || []), ch.id]);
     }
@@ -614,4 +653,160 @@ export function setChannelNumber(db, id, number) {
   if (held) return { ok: false, held };
   db.prepare('UPDATE channels SET number=?, number_locked=1 WHERE id=?').run(number, id);
   return { ok: true, held: null };
+}
+
+// ---- custom channels ------------------------------------------------------------------------------
+// A custom channel is not a second kind of channel: it is the group mechanism (`channel_group` +
+// `group_mode='single'`) with a front door. Libraries that share a group name already become one channel
+// - a starter pack is exactly that - so adding a channel, attaching a folder to it or taking one away is
+// a matter of writing that field on the folders behind it, and `inferChannels` rebuilds the channel on
+// the next scan without needing to know who asked. Nothing here writes a `channels` row: a row the
+// planner did not produce is zeroed by the next re-plan (`inferChannels`), which is why the channel is
+// always the planner's answer and never an insert.
+//
+// Renaming is `name_override` (`PATCH /api/channels/:id`), never the group name: the key is built from
+// the group name, so renaming the group would orphan the row - and with it the number, the logo, and
+// every recording of what aired on it.
+
+/** The library type a new folder is added as, keyed by the channel kind the form offers. */
+const CUSTOM_LIB_TYPE = { tv: 'tv', movies: 'movies', clips: 'clips' };
+/** An error the route can answer with: Fastify reads `statusCode` off a thrown error. */
+const withStatus = (statusCode, message) => Object.assign(new Error(message), { statusCode });
+const groupKey = (name) => `group:${slug(name)}`;
+/** The last path segment of a folder, so a library this adds is named like one added on the Libraries tab. */
+const baseName = (p) => String(p).replace(/[\\/]+$/, '').split(/[\\/]/).pop() || 'Folder';
+const sameGroup = (a, b) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
+
+/**
+ * The folders behind one channel, and whether a group built it. A live channel answers its stream
+ * instead of a library, because that is what it has.
+ *
+ * A group's folders are the libraries carrying its group name - not the libraries whose items reached
+ * the channel, because a folder added a minute ago holds no items until its first scan and would
+ * otherwise be invisible to the editor that has to be able to take it away again.
+ */
+export function channelSources(db, channelId) {
+  const id = Number(channelId);
+  const linked = db.prepare(`SELECT DISTINCT l.id, l.name, l.path, l.type, l.group_mode, l.channel_group
+    FROM libraries l JOIN items i ON i.library_id=l.id JOIN channel_items ci ON ci.item_id=i.id
+    WHERE ci.channel_id=? ORDER BY l.id`).all(id);
+  const live = db.prepare('SELECT id, name, url FROM live_streams WHERE channel_id=? ORDER BY id').all(id);
+  const ch = db.prepare('SELECT key, auto_name FROM channels WHERE id=?').get(id);
+  const custom = String(ch?.key || '').startsWith('group:');
+  // the group name comes from the libraries, never from `grp`: that column now carries the `Custom` set
+  // label for exactly these channels, and reading it back as a name would fork a new group called "Custom"
+  const group = custom ? (linked.find((l) => String(l.channel_group || '').trim())?.channel_group || ch.auto_name) : null;
+  const libraries = group
+    ? db.prepare("SELECT id, name, path, type, group_mode, channel_group FROM libraries WHERE lower(TRIM(COALESCE(channel_group,'')))=lower(?) ORDER BY id").all(String(group).trim())
+    : linked;
+  return { id, custom, group, libraries, live };
+}
+
+/** Refuse a folder another channel already owns, rather than quietly moving it out of that channel. */
+function claim(db, libraryId, label) {
+  const l = db.prepare('SELECT id, name, channel_group FROM libraries WHERE id=?').get(Number(libraryId));
+  if (!l) throw withStatus(404, `no library ${libraryId}`);
+  if (String(l.channel_group || '').trim() && !sameGroup(l.channel_group, label)) {
+    throw withStatus(409, `"${l.name}" is already in the channel group "${l.channel_group}"`);
+  }
+  return l;
+}
+
+/**
+ * Make `libraryIds` and `folders` the sources of one new channel named `name`. `folders` are resolved
+ * paths (the route checks them against the browse roots); a folder that is already a library joins the
+ * channel instead of being added twice, because `libraries.path` is unique. A name another group already
+ * uses is refused - two channels one name would merge on the next scan.
+ *
+ * Answers `{ channel, newLibraryIds }`: the libraries this created, so the caller can scan them.
+ */
+export function createCustomChannel(db, { name, kind = 'tv', libraryIds = [], folders = [], ads = false }) {
+  const label = String(name || '').trim().slice(0, 60);
+  if (!label) throw withStatus(400, 'give the channel a name');
+  const type = CUSTOM_LIB_TYPE[kind];
+  if (!type) throw withStatus(400, 'a custom channel is TV, films or clips');
+  if (!slug(label)) throw withStatus(400, 'that name has no letters or numbers in it');
+  // the two set chips are labels `channels.grp` carries, so a channel of that name would be a second `Custom`
+  // chip on the next scan
+  const reserved = [INCLUDED_CHIP, CUSTOM_CHIP].find((r) => sameGroup(r, label));
+  if (reserved) throw withStatus(409, `"${reserved}" is the name of a guide chip: choose another`);
+  const taken = db.prepare("SELECT name FROM libraries WHERE TRIM(COALESCE(channel_group,''))<>'' AND lower(TRIM(channel_group))=lower(?) LIMIT 1").get(label);
+  if (taken) throw withStatus(409, `"${taken.name}" already uses "${label}" as its channel group`);
+  const ids = new Set();
+  for (const id of libraryIds) ids.add(claim(db, id, label).id);
+  const dirs = [];
+  for (const p of folders) {
+    const real = String(p || '').trim();
+    if (!real) continue;
+    const have = db.prepare('SELECT id FROM libraries WHERE path=?').get(real);
+    if (have) { ids.add(claim(db, have.id, label).id); continue; }
+    dirs.push(real);
+  }
+  if (!ids.size && !dirs.length) throw withStatus(400, 'give the channel at least one folder');
+  const added = [];
+  tx(db, () => {
+    const join = db.prepare("UPDATE libraries SET channel_group=?, group_mode='single' WHERE id=?");
+    for (const id of ids) join.run(label, id);
+    const ins = db.prepare("INSERT INTO libraries(name,path,type,channel_group,group_mode) VALUES(?,?,?,?,'single')");
+    for (const p of dirs) added.push(Number(ins.run(baseName(p), p, type, label).lastInsertRowid));
+  });
+  inferChannels(db);
+  // the planner owns the row, so the advert switch is written through the same path the route uses once a
+  // scan has read the folders - here it is already there when the folders were libraries with items
+  const channel = finishCustomChannel(db, label, ads);
+  return { channel, newLibraryIds: added, ads: !!ads };
+}
+
+/**
+ * The channel a custom channel name addresses, or null when the planner has not built one (a group whose
+ * folders hold no playable media yet is no channel: `inferChannels` builds from items).
+ */
+export function customChannelFor(db, name) {
+  const label = String(name || '').trim().slice(0, 60);
+  if (!label) return null;
+  return db.prepare(`SELECT ${CHANNEL_COLUMNS} FROM channels WHERE key=?`).get(groupKey(label)) || null;
+}
+
+/** The channel's own advert-break switch (`channels.ads`): 1 takes breaks, 0 does not. */
+export function setChannelAds(db, channelId, on) {
+  db.prepare('UPDATE channels SET ads=? WHERE id=?').run(on ? 1 : 0, Number(channelId));
+}
+
+/**
+ * Finish a custom channel once its folders have been read. The planner builds the row from items, so the
+ * advert switch can only be written after it exists - which for a folder that was not a library yet is after
+ * the scan, not when the request arrives (`POST /api/channels/custom`). A channel the owner made starts with
+ * the breaks off unless the form asked for them: it is their broadcast, so a break is their choice.
+ */
+export function finishCustomChannel(db, name, ads) {
+  const ch = customChannelFor(db, name);
+  if (!ch) return null;
+  setChannelAds(db, ch.id, !!ads);
+  return customChannelFor(db, name); // re-read: the caller shows this row, and the switch is part of it
+}
+
+/**
+ * Re-point an existing group channel at `libraryIds`. A library the group did not have joins it, one it
+ * had that is no longer named leaves it (back to `inferred`, the default), and a library another group
+ * owns is refused rather than stolen. Removing the last source empties the channel without deleting it,
+ * so its name, number and logo come back when a folder does; `DELETE /api/channels/:id` then removes it,
+ * which is the rule every empty channel already follows.
+ */
+export function setCustomChannelSources(db, channelId, { libraryIds = [] } = {}) {
+  const ch = db.prepare('SELECT id, key, auto_name FROM channels WHERE id=?').get(Number(channelId));
+  if (!ch) throw withStatus(404, 'no such channel');
+  if (!String(ch.key || '').startsWith('group:')) throw withStatus(400, 'only a channel built from a channel group has sources to edit');
+  const { group, libraries } = channelSources(db, ch.id);
+  const label = group || ch.auto_name; // the group name the key was built from, never the override
+  const current = new Set(libraries.map((l) => l.id));
+  const want = new Set();
+  for (const id of libraryIds) want.add(claim(db, id, label).id);
+  tx(db, () => {
+    const join = db.prepare("UPDATE libraries SET channel_group=?, group_mode='single' WHERE id=?");
+    const leave = db.prepare("UPDATE libraries SET channel_group=NULL, group_mode='inferred' WHERE id=?");
+    for (const id of want) if (!current.has(id)) join.run(label, id);
+    for (const id of current) if (!want.has(id)) leave.run(id);
+  });
+  inferChannels(db);
+  return db.prepare(`SELECT ${CHANNEL_COLUMNS} FROM channels WHERE id=?`).get(ch.id);
 }

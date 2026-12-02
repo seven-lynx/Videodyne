@@ -158,13 +158,17 @@ The archive.org starters (`docs/STARTER.md`) are `libraries` rows of type `start
 channel named after it and keeps it out of the genre, studio and decade channels - the same rule a
 hand-made "one channel" library gets. So a pack is curated the way a group channel is.
 
-What that group does not do is add a chip. One chip per group would give every pack a tab holding the
-single channel the TV, Movies or Radio chip already lists, so the planner never puts a `starter` or
-`youtube_games` library's group on `channels.grp` (`src/channels.js:331-335`) - the one thing
-`src/channels.js` knows about a curated one-channel library. A group the owner sets on a library of
-their own is a chip as before, and
-`clearPackChips` (`src/channels.js:470-488`) takes back a pack chip on boot, for a guide that was
-planned before the rule.
+What that group does not do is add a chip of its own. One chip per group would give every pack a tab
+holding the single channel the TV, Movies or Radio chip already lists, so a group of one channel never
+reaches `channels.grp` as its name (`src/channels.js:331-336`): it carries a **set label** instead.
+`stampChannelSets` (`src/channels.js:298-346`) writes `Included` on a channel fed by starter packs only
+and `Custom` on one built from a group the owner named, which is exactly the pair of chips a guide needs
+- one per set, and no chip at all when a set is empty. Both clients build a chip per distinct `grp` and
+drop an empty one, so nothing in the web guide or the Android app had to change.
+
+A group that also keeps its genre channels (`group_mode='both'`) is a category, not a set: it keeps a
+chip of its own name, beside the set labels. The two labels are reserved - `createCustomChannel` refuses
+them as a channel name, because a channel of that name would put its own group on the chip row.
 
 One pack has no catalogue to fold: a `live` pack (`nasa`, then the thirteen channels that follow it) has
 its sync write a single `live_streams` row - the row a pasted YouTube link writes - and `syncLiveChannels`
@@ -173,6 +177,37 @@ gives it a rolling entry instead of a schedule, and why it needs `yt-dlp` to pla
 so a first boot offers them and does not add them. A Twitch source is a live event rather than a 24/7
 stream: `syncLiveChannels` keeps it at one programme even when the check says it is off air, and the
 guide says `Off air` instead of dropping the channel.
+
+## Custom channels
+
+A channel the owner makes by hand is the same pair again, with a front door: name the channel, point it
+at one or more folders, and `POST /api/channels/custom` (`createCustomChannel` in `src/channels.js`)
+writes `channel_group=<name>` with `group_mode='single'` on every library behind it - inserting a
+library for a folder that has none yet. `inferChannels` then builds the channel like any other group
+channel, which is the point: nothing inserts a `channels` row, because a row the planner did not produce
+is zeroed by the next re-plan. `PATCH /api/channels/:id/sources` re-points it later (a folder joins, a
+dropped one goes back to its own inferred channels, and removing the last one empties the channel without
+deleting it), and `GET /api/channels/:id/sources` lists the folders so the editor can show them.
+
+Two rules follow from the key being the group name. **Renaming is `name_override`**, never the group:
+`PATCH /api/channels/:id {name}` keeps the channel, its number, its logo and everything it has aired,
+while renaming the group would orphan the row. And **a name belongs to one channel** - a group name
+another library already carries is refused with `409`, because two channels with one name would merge on
+the next scan.
+
+A custom channel is not a chip of its own: every one of them is under the **Custom** chip, so fifty
+channels you made are still one tab in the guide. The name is reserved - `createCustomChannel` refuses
+`Custom` and `Included` as a channel name - and a channel that loses every folder keeps no chip at all,
+so the Custom chip disappears again when the last one is emptied.
+
+It also starts with **advert breaks off** (`channels.ads = 0`): a channel you made is your broadcast, so
+a break is a choice rather than a default. The tick is on the create form and in the **Ads** column of
+the Channels tab, and switching it changes that channel's future guide and nothing else.
+
+A custom channel with a playlist behind it is a live channel instead, because a stream has no schedule to
+plan: `POST /api/live/preview` reads the list, the owner ticks an entry, and the picked URLs go into
+`libraries.live_pick` so a rescan mirrors only those (`src/iptv.js`). One playlist is one library - `path`
+is `UNIQUE` - so two custom channels from one city list share it and each keeps its own entry.
 
 ## Logos
 
@@ -259,7 +294,7 @@ hundreds of live streams fill `600-799` and then `900` and up, never a number a 
 | the music families and the station dial positions | `src/channels.js:183-208` |
 | the era table | `src/channels.js:210-229` |
 | the catch-alls | `src/channels.js:233-238` |
-| a starter pack's one channel, and the chip it is not | `channel_group` + `group_mode='single'` on its `libraries` row (`src/starter.js`); `src/channels.js:331-335`, `clearPackChips` (`:470-488`) |
+| a starter pack's one channel, and the set chip it is under instead | `channel_group` + `group_mode='single'` on its `libraries` row (`src/starter.js`); `src/channels.js:331-336`, `stampChannelSets` (`:298-346`) |
 | the `network` and `number_locked` columns | `src/db.js:46-50` (fresh), `src/db.js:153-158` (upgrade) |
 | the row the API sends, `network` included | `CHANNEL_COLUMNS` (`src/channels.js:166-170`) |
 | the guide's Networks and Genres chips, which filter that field for video | `FILTERS` (`public/app.js:43-56`) |

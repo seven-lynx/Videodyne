@@ -188,7 +188,7 @@ test('a plain path is passed straight through, so only a yt: item costs a resolv
   } finally { done(); }
 });
 
-test('a replay library is one channel and adds no chip of its own', async () => {
+test('a replay library is one channel, under the Custom chip and not a chip of its own', async () => {
   const { db, done } = fresh();
   try {
     const id = Number(db.prepare("INSERT INTO libraries(name,path,type,channel_group,group_mode) VALUES('NFL Replays',?,'youtube_games','NFL Replays','single')").run(URL).lastInsertRowid);
@@ -200,7 +200,7 @@ test('a replay library is one channel and adds no chip of its own', async () => 
     });
     inferChannels(db);
     const rows = db.prepare('SELECT auto_name,kind,item_count,grp FROM channels WHERE item_count > 0').all().map((r) => ({ ...r }));
-    assert.deepEqual(rows, [{ auto_name: 'NFL Replays', kind: 'movie', item_count: 1, grp: null }], 'a replay channel became a chip or a genre channel');
+    assert.deepEqual(rows, [{ auto_name: 'NFL Replays', kind: 'movie', item_count: 1, grp: 'Custom' }], 'a replay channel became a chip of its own or a genre channel');
   } finally { done(); }
 });
 
