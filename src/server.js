@@ -12,7 +12,7 @@ import { registerGuide } from './guide.js';
 import { registerTracks, trackState } from './tracks.js';
 import { scanLibrary } from './scanner.js';
 import { ensureStarterPacks, addStarterPack, removeStarterPack, starterCatalog } from './starter.js';
-import { inferChannels, syncLiveChannels, talkPerTitle, setChannelNumber, renumberBands, setLibraryEnabled, clearPackChips, channelSources, createCustomChannel, setCustomChannelSources, CHANNEL_COLUMNS } from './channels.js';
+import { inferChannels, syncLiveChannels, talkPerTitle, setChannelNumber, renumberBands, setLibraryEnabled, clearPackChips, channelSources, createCustomChannel, setCustomChannelSources, customChannelFor, CHANNEL_COLUMNS } from './channels.js';
 import { checkStreams, isUrl, isTwitch, previewSource, ensurePickLibrary, parsePick, syncIptvLibrary } from './iptv.js';
 import { discover, forgetSource, normalizeUrl } from './mediaserver.js';
 import { discoverPlex, plexClientId } from './plex.js';
@@ -397,10 +397,17 @@ app.post('/api/channels/custom', async (req, reply) => {
       if (!real || !fs.existsSync(real) || !fs.statSync(real).isDirectory()) return reply.code(400).send({ error: `folder not found / not allowed: ${p}` });
       folders.push(real);
     }
-    const { channel, newLibraryIds } = createCustomChannel(db, { name: body.name, kind: body.kind, libraryIds: body.libraryIds, folders });
+    const made = createCustomChannel(db, { name: body.name, kind: body.kind, libraryIds: body.libraryIds, folders });
+    let channel = made.channel;
+    if (made.newLibraryIds.length) {
+      // A folder that was not a library holds nothing until it is read, and `inferChannels` builds a
+      // channel out of items - so the scan runs before this answers, not after
+      await runScan(made.newLibraryIds);
+      channel = customChannelFor(db, body.name) || channel;
+    }
     console.log(`[channels] custom channel "${channel?.name}" (#${channel?.id}) from ${folders.length} folder(s) and ${(body.libraryIds || []).length} library(ies)`);
-    if (newLibraryIds.length) runScan(newLibraryIds); // fire and forget: a new folder holds nothing until it is read
     await rescheduleFuture(db);
+    if (!channel) return reply.code(400).send({ error: `"${String(body.name || '').trim()}" has no channel: those folders hold no playable media yet, so there is nothing to air. They stay added, and the next scan builds the channel as soon as a file appears.` });
     return channel;
   } catch (e) { return reply.code(e.statusCode || 500).send({ error: e.message }); }
 });

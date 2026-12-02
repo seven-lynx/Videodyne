@@ -710,6 +710,16 @@ export function createCustomChannel(db, { name, kind = 'tv', libraryIds = [], fo
 }
 
 /**
+ * The channel a custom channel name addresses, or null when the planner has not built one (a group whose
+ * folders hold no playable media yet is no channel: `inferChannels` builds from items).
+ */
+export function customChannelFor(db, name) {
+  const label = String(name || '').trim().slice(0, 60);
+  if (!label) return null;
+  return db.prepare(`SELECT ${CHANNEL_COLUMNS} FROM channels WHERE key=?`).get(groupKey(label)) || null;
+}
+
+/**
  * Re-point an existing group channel at `libraryIds`. A library the group did not have joins it, one it
  * had that is no longer named leaves it (back to `inferred`, the default), and a library another group
  * owns is refused rather than stolen. Removing the last source empties the channel without deleting it,

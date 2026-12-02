@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { openDb, setSettings } from '../src/db.js';
-import { channelSources, createCustomChannel, inferChannels, setCustomChannelSources, syncLiveChannels } from '../src/channels.js';
+import { channelSources, createCustomChannel, customChannelFor, inferChannels, setCustomChannelSources, syncLiveChannels } from '../src/channels.js';
 import { ensurePickLibrary, parsePick, previewSource, syncIptvLibrary } from '../src/iptv.js';
 
 // A custom channel is the channel-group mechanism with a front door, so these cases are about the one
@@ -66,6 +66,15 @@ test('a folder added later joins the channel, and one taken away leaves it', () 
   assert.equal(same.item_count, 2);
   assert.equal(db.prepare('SELECT channel_group FROM libraries WHERE id=?').get(newLibraryIds[0]).channel_group, null, 'the dropped source leaves the group');
   assert.equal(db.prepare('SELECT group_mode FROM libraries WHERE id=?').get(newLibraryIds[0]).group_mode, 'inferred', 'and goes back to the default mode');
+});
+
+test('a folder with no media yet is added, but there is no channel to air', () => {
+  const { db } = setup();
+  const { channel, newLibraryIds } = createCustomChannel(db, { name: 'Empty', kind: 'movies', folders: ['/media/Nothing Here'] });
+  assert.equal(newLibraryIds.length, 1, 'the folder is still added');
+  assert.equal(channel, null, 'inferChannels builds from items, and there are none');
+  assert.equal(customChannelFor(db, 'Empty'), null);
+  assert.equal(db.prepare('SELECT channel_group FROM libraries WHERE id=?').get(newLibraryIds[0]).channel_group, 'Empty', 'so the next scan builds the channel when a file appears');
 });
 
 test('removing the last source empties the channel instead of deleting it', () => {
