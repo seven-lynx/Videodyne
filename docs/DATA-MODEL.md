@@ -58,7 +58,7 @@ Every column below exists in `SCHEMA`; the note is only where the name does not 
 | Table | Columns |
 |---|---|
 | `settings` | `key` PK, `value` — the value is `JSON.stringify`d and re-fitted on read (`getSettings`), so a hand-edited bad row is ignored rather than trusted |
-| `libraries` | `id`, `name`, `path` UNIQUE, `type`, `last_scan` (ms), `channel_group` (the guide chip, and the channel name in `single`/`both` mode - never a chip on a `starter` library, whose group names the pack's one channel), `group_mode` ∈ `inferred`, `single`, `both` |
+| `libraries` | `id`, `name`, `path` UNIQUE, `type`, `last_scan` (ms), `channel_group` (the guide chip, and the channel name in `single`/`both` mode - never a chip on a `starter` library, whose group names the pack's one channel), `group_mode` ∈ `inferred`, `single`, `both`, `enabled`, `live_pick` (the stream URLs a playlist library keeps, JSON; NULL mirrors every entry) |
 | `sources` | `id`, `kind` ∈ `jellyfin`, `emby`, `plex`, `navidrome`, `name`, `url` UNIQUE, `token`, `user_id`, `salt` (Navidrome only) — never returned by a route (`server.js:114`) |
 | `mv_jobs` | `id`, `imvdb_id` UNIQUE, `artist`, `title`, `year`, `status`, `error` (last 300 chars), `file` (relative to the library), `created`, `updated` (ms), `force` (keep it even if it looks like a still or a lyric video) |
 | `shows` | `id`, `library_id`, `path` UNIQUE, `title`, `plot`, `year`, `rating`, `mpaa`, `studios`, `genres`, `poster` (a file under `config/covers`), `audio_pref` (the audio language chosen for the whole show, fitted with `normLang` on read; NULL = the global `language`) |
@@ -114,7 +114,8 @@ to run on every open:
 3. `items.probe_attempts`, `items.probe_checked`;
 4. `blocks.promo_id`;
 5. `channels.grp`, `channels.network`, `channels.number_locked`;
-6. `libraries.channel_group`, `libraries.group_mode`, `mv_jobs.force`, `sources.salt`, `ads.kind`.
+6. `libraries.channel_group`, `libraries.group_mode`, `libraries.enabled`, `libraries.live_pick`,
+   `mv_jobs.force`, `sources.salt`, `ads.kind`.
 
 A schema change that drops or renames a populated column is not a migration — it is an owner
 decision, because an installed database is somebody's library.

@@ -174,6 +174,28 @@ so a first boot offers them and does not add them. A Twitch source is a live eve
 stream: `syncLiveChannels` keeps it at one programme even when the check says it is off air, and the
 guide says `Off air` instead of dropping the channel.
 
+## Custom channels
+
+A channel the owner makes by hand is the same pair again, with a front door: name the channel, point it
+at one or more folders, and `POST /api/channels/custom` (`createCustomChannel` in `src/channels.js`)
+writes `channel_group=<name>` with `group_mode='single'` on every library behind it - inserting a
+library for a folder that has none yet. `inferChannels` then builds the channel like any other group
+channel, which is the point: nothing inserts a `channels` row, because a row the planner did not produce
+is zeroed by the next re-plan. `PATCH /api/channels/:id/sources` re-points it later (a folder joins, a
+dropped one goes back to its own inferred channels, and removing the last one empties the channel without
+deleting it), and `GET /api/channels/:id/sources` lists the folders so the editor can show them.
+
+Two rules follow from the key being the group name. **Renaming is `name_override`**, never the group:
+`PATCH /api/channels/:id {name}` keeps the channel, its number, its logo and everything it has aired,
+while renaming the group would orphan the row. And **a name belongs to one channel** - a group name
+another library already carries is refused with `409`, because two channels with one name would merge on
+the next scan.
+
+A custom channel with a playlist behind it is a live channel instead, because a stream has no schedule to
+plan: `POST /api/live/preview` reads the list, the owner ticks an entry, and the picked URLs go into
+`libraries.live_pick` so a rescan mirrors only those (`src/iptv.js`). One playlist is one library - `path`
+is `UNIQUE` - so two custom channels from one city list share it and each keeps its own entry.
+
 ## Logos
 
 A channel can wear a logo in the corner of every programme. It is one file per channel in

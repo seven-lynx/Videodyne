@@ -35,6 +35,7 @@ The complete feature list, by area. For what's new in each version see the [rele
 - Every TV, movie, music-video and clips library can be given a **channel group** (Setup > Libraries). Libraries that share a group name become **one channel**: for example *Stand Up Films*, *Stand Up Shows* and their *Unmanaged* folders all in the group "Stand Up".
 - Each library chooses how it becomes channels: **genre / studio channels** (the default), **one channel** (only the group channel), or **both**.
 - **Clips / interviews** is a library type for short videos of every kind: one channel, shuffled in half-hour rotations. It is the one rotation channel that takes ad breaks once they are switched on - its programmes are television - while a music or radio station never does.
+- **A custom channel**: name it, point it at one or more folders, and it becomes one channel of its own (Setup > Channels). The folders keep their own settings, the channel's name, number and logo are editable like any other's, and a playlist URL can be a custom channel too - paste the link, tick the entry you want, and that one stream becomes a live channel.
 - `tools/jfplan.mjs` reads a Jellyfin server and proposes a matching set of Videodyne libraries and groups (read-only).
 
 ## The schedule

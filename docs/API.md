@@ -59,6 +59,8 @@ A missing or wrong credential returns `401 {"error":"login required"}`.
 | `GET /api/scan`, `POST /api/scan` | Status / start (`{libraryId?}`) |
 | `GET /api/browse?path=` | Folder browser for the setup UI |
 | `GET /api/live/presets`, `GET /api/live/summary`, `POST /api/live/recheck`, `POST /api/live/:lib/enable` | IPTV / YouTube-live sources |
+| `POST /api/live/preview` | `{url}`: read a playlist without adding it, so an entry can be picked. Answers `{kind, entries: [{name, group, logo, tvgId, url}], total}` — `kind` is `list` for a channel list (up to 500 entries, `total` is how many it holds) and `stream` for a media playlist, a YouTube live link or a Twitch page, where the one entry is the URL itself. An error never repeats the address, which can carry a key |
+| `POST /api/channels/custom/live` | `{url, pick, name?, number?}` — add the picked entries of a playlist as live channels. The playlist is one `iptv` library and `libraries.live_pick` remembers the picks, so a rescan mirrors only those; `name` becomes the channel's name and `number` its guide number (`409` when another channel holds it). Answers `{channels, libraryId, streams}` |
 | `GET /api/sources`, `POST /api/sources`, `POST /api/sources/discover`, `DELETE /api/sources/:id` | Jellyfin, Emby, Plex and Navidrome servers. `POST` `{url, token, userId}` (Jellyfin / Emby), `{kind:'plex', url, token}` (Plex — the token is the `X-Plex-Token` from any media URL) or `{kind:'navidrome', url, username, password}` connects and stores one; `/api/sources/discover` answers the same without storing it. Plex offers film and TV sections only, as `views` of type `movies` / `tv`. The list never includes a token, and `DELETE` takes that server's libraries with it |
 
 ## Managing channels
@@ -73,6 +75,10 @@ A missing or wrong credential returns `401 {"error":"login required"}`.
 | `POST /api/channels/logos/cancel` | Stop a running download; answers `{cancelled}`. Files already written stay |
 | `DELETE /api/channels/:id` | Delete a channel — only an **empty** one, and never a live channel, which would be rebuilt by the next re-plan |
 | `DELETE /api/channels` | Delete every empty channel; answers `{removed}` |
+| `POST /api/channels/:id/logo-url` | `{url}`: fetch a PNG, JPEG or WebP once (max 2 MB) and keep it as this channel's logo, the same file an upload writes — nothing is hotlinked and no key ends up in a page. Answers `{ok:true}`; `400` when the address is not an image |
+| `GET /api/channels/:id/sources` | The folders behind a channel: `{id, custom, group, libraries: [{id, name, path, type, group_mode, channel_group}], live: [{id, name, url}]}`. `custom` is true when a channel group built it (the key starts `group:`), `group` is that group's name, and `live` names the stream a live channel airs. A folder that has not been scanned yet is listed too, because it is already a source |
+| `POST /api/channels/custom` | `{name, kind, libraryIds?, folders?}` — make one channel out of several folders. `kind` is `tv`, `movies` or `clips` and decides what a folder that is not yet a library is added as; `libraryIds` are existing libraries, `folders` are paths inside the browse roots. Answers the channel; a name another group already uses, or a library another channel owns, is a `409` |
+| `PATCH /api/channels/:id/sources` | `{libraryIds}` — re-point a group channel at those folders. An added library joins it, a dropped one goes back to its own inferred channels, and removing the last one empties the channel without deleting it: its name, number and logo return with the next folder. Only a `group:` channel has sources to edit |
 
 ## Settings and ads
 

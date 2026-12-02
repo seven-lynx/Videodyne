@@ -615,3 +615,122 @@ export function setChannelNumber(db, id, number) {
   db.prepare('UPDATE channels SET number=?, number_locked=1 WHERE id=?').run(number, id);
   return { ok: true, held: null };
 }
+
+// ---- custom channels ------------------------------------------------------------------------------
+// A custom channel is not a second kind of channel: it is the group mechanism (`channel_group` +
+// `group_mode='single'`) with a front door. Libraries that share a group name already become one channel
+// - a starter pack is exactly that - so adding a channel, attaching a folder to it or taking one away is
+// a matter of writing that field on the folders behind it, and `inferChannels` rebuilds the channel on
+// the next scan without needing to know who asked. Nothing here writes a `channels` row: a row the
+// planner did not produce is zeroed by the next re-plan (`inferChannels`), which is why the channel is
+// always the planner's answer and never an insert.
+//
+// Renaming is `name_override` (`PATCH /api/channels/:id`), never the group name: the key is built from
+// the group name, so renaming the group would orphan the row - and with it the number, the logo, and
+// every recording of what aired on it.
+
+/** The library type a new folder is added as, keyed by the channel kind the form offers. */
+const CUSTOM_LIB_TYPE = { tv: 'tv', movies: 'movies', clips: 'clips' };
+/** An error the route can answer with: Fastify reads `statusCode` off a thrown error. */
+const withStatus = (statusCode, message) => Object.assign(new Error(message), { statusCode });
+const groupKey = (name) => `group:${slug(name)}`;
+/** The last path segment of a folder, so a library this adds is named like one added on the Libraries tab. */
+const baseName = (p) => String(p).replace(/[\\/]+$/, '').split(/[\\/]/).pop() || 'Folder';
+const sameGroup = (a, b) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
+
+/**
+ * The folders behind one channel, and whether a group built it. A live channel answers its stream
+ * instead of a library, because that is what it has.
+ *
+ * A group's folders are the libraries carrying its group name - not the libraries whose items reached
+ * the channel, because a folder added a minute ago holds no items until its first scan and would
+ * otherwise be invisible to the editor that has to be able to take it away again.
+ */
+export function channelSources(db, channelId) {
+  const id = Number(channelId);
+  const linked = db.prepare(`SELECT DISTINCT l.id, l.name, l.path, l.type, l.group_mode, l.channel_group
+    FROM libraries l JOIN items i ON i.library_id=l.id JOIN channel_items ci ON ci.item_id=i.id
+    WHERE ci.channel_id=? ORDER BY l.id`).all(id);
+  const live = db.prepare('SELECT id, name, url FROM live_streams WHERE channel_id=? ORDER BY id').all(id);
+  const ch = db.prepare('SELECT key, grp, auto_name FROM channels WHERE id=?').get(id);
+  const custom = String(ch?.key || '').startsWith('group:');
+  const group = custom ? (linked.find((l) => String(l.channel_group || '').trim())?.channel_group || ch.grp || ch.auto_name) : null;
+  const libraries = group
+    ? db.prepare("SELECT id, name, path, type, group_mode, channel_group FROM libraries WHERE lower(TRIM(COALESCE(channel_group,'')))=lower(?) ORDER BY id").all(String(group).trim())
+    : linked;
+  return { id, custom, group, libraries, live };
+}
+
+/** Refuse a folder another channel already owns, rather than quietly moving it out of that channel. */
+function claim(db, libraryId, label) {
+  const l = db.prepare('SELECT id, name, channel_group FROM libraries WHERE id=?').get(Number(libraryId));
+  if (!l) throw withStatus(404, `no library ${libraryId}`);
+  if (String(l.channel_group || '').trim() && !sameGroup(l.channel_group, label)) {
+    throw withStatus(409, `"${l.name}" is already in the channel group "${l.channel_group}"`);
+  }
+  return l;
+}
+
+/**
+ * Make `libraryIds` and `folders` the sources of one new channel named `name`. `folders` are resolved
+ * paths (the route checks them against the browse roots); a folder that is already a library joins the
+ * channel instead of being added twice, because `libraries.path` is unique. A name another group already
+ * uses is refused - two channels one name would merge on the next scan.
+ *
+ * Answers `{ channel, newLibraryIds }`: the libraries this created, so the caller can scan them.
+ */
+export function createCustomChannel(db, { name, kind = 'tv', libraryIds = [], folders = [] }) {
+  const label = String(name || '').trim().slice(0, 60);
+  if (!label) throw withStatus(400, 'give the channel a name');
+  const type = CUSTOM_LIB_TYPE[kind];
+  if (!type) throw withStatus(400, 'a custom channel is TV, films or clips');
+  if (!slug(label)) throw withStatus(400, 'that name has no letters or numbers in it');
+  const taken = db.prepare("SELECT name FROM libraries WHERE TRIM(COALESCE(channel_group,''))<>'' AND lower(TRIM(channel_group))=lower(?) LIMIT 1").get(label);
+  if (taken) throw withStatus(409, `"${taken.name}" already uses "${label}" as its channel group`);
+  const ids = new Set();
+  for (const id of libraryIds) ids.add(claim(db, id, label).id);
+  const dirs = [];
+  for (const p of folders) {
+    const real = String(p || '').trim();
+    if (!real) continue;
+    const have = db.prepare('SELECT id FROM libraries WHERE path=?').get(real);
+    if (have) { ids.add(claim(db, have.id, label).id); continue; }
+    dirs.push(real);
+  }
+  if (!ids.size && !dirs.length) throw withStatus(400, 'give the channel at least one folder');
+  const added = [];
+  tx(db, () => {
+    const join = db.prepare("UPDATE libraries SET channel_group=?, group_mode='single' WHERE id=?");
+    for (const id of ids) join.run(label, id);
+    const ins = db.prepare("INSERT INTO libraries(name,path,type,channel_group,group_mode) VALUES(?,?,?,?,'single')");
+    for (const p of dirs) added.push(Number(ins.run(baseName(p), p, type, label).lastInsertRowid));
+  });
+  inferChannels(db);
+  return { channel: db.prepare(`SELECT ${CHANNEL_COLUMNS} FROM channels WHERE key=?`).get(groupKey(label)) || null, newLibraryIds: added };
+}
+
+/**
+ * Re-point an existing group channel at `libraryIds`. A library the group did not have joins it, one it
+ * had that is no longer named leaves it (back to `inferred`, the default), and a library another group
+ * owns is refused rather than stolen. Removing the last source empties the channel without deleting it,
+ * so its name, number and logo come back when a folder does; `DELETE /api/channels/:id` then removes it,
+ * which is the rule every empty channel already follows.
+ */
+export function setCustomChannelSources(db, channelId, { libraryIds = [] } = {}) {
+  const ch = db.prepare('SELECT id, key, grp, auto_name FROM channels WHERE id=?').get(Number(channelId));
+  if (!ch) throw withStatus(404, 'no such channel');
+  if (!String(ch.key || '').startsWith('group:')) throw withStatus(400, 'only a channel built from a channel group has sources to edit');
+  const { group, libraries } = channelSources(db, ch.id);
+  const label = group || ch.grp || ch.auto_name; // the group name the key was built from, never the override
+  const current = new Set(libraries.map((l) => l.id));
+  const want = new Set();
+  for (const id of libraryIds) want.add(claim(db, id, label).id);
+  tx(db, () => {
+    const join = db.prepare("UPDATE libraries SET channel_group=?, group_mode='single' WHERE id=?");
+    const leave = db.prepare("UPDATE libraries SET channel_group=NULL, group_mode='inferred' WHERE id=?");
+    for (const id of want) if (!current.has(id)) join.run(label, id);
+    for (const id of current) if (!want.has(id)) leave.run(id);
+  });
+  inferChannels(db);
+  return db.prepare(`SELECT ${CHANNEL_COLUMNS} FROM channels WHERE id=?`).get(ch.id);
+}

@@ -9,7 +9,9 @@ CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS libraries (
   id INTEGER PRIMARY KEY, name TEXT NOT NULL, path TEXT NOT NULL UNIQUE,
   type TEXT NOT NULL, last_scan INTEGER,
-  channel_group TEXT, group_mode TEXT NOT NULL DEFAULT 'inferred'
+  channel_group TEXT, group_mode TEXT NOT NULL DEFAULT 'inferred',
+  enabled INTEGER NOT NULL DEFAULT 1, -- a source switched off keeps its row, its items and its channel names
+  live_pick TEXT -- a playlist kept to the streams a custom channel picked (JSON array); NULL mirrors every entry
 );
 -- media servers (Jellyfin / Emby) whose libraries are read through their API; the key stays on the server
 CREATE TABLE IF NOT EXISTS sources (
@@ -162,6 +164,9 @@ export function migrate(db) {
   if (!lcols.includes('group_mode')) db.exec("ALTER TABLE libraries ADD COLUMN group_mode TEXT NOT NULL DEFAULT 'inferred'");
   // a library switched off keeps its row, its items, and every channel name and number, and simply stops airing
   if (!lcols.includes('enabled')) db.exec('ALTER TABLE libraries ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1');
+  // a playlist kept to the entries a custom channel picked, so a city or category list of hundreds of
+  // streams can be added as one channel rather than as every channel it holds
+  if (!lcols.includes('live_pick')) db.exec('ALTER TABLE libraries ADD COLUMN live_pick TEXT');
   if (!db.prepare('PRAGMA table_info(mv_jobs)').all().some((c) => c.name === 'force')) db.exec('ALTER TABLE mv_jobs ADD COLUMN force INTEGER NOT NULL DEFAULT 0');
   if (!db.prepare('PRAGMA table_info(sources)').all().some((c) => c.name === 'salt')) db.exec('ALTER TABLE sources ADD COLUMN salt TEXT');
   // older DBs: ads.kind

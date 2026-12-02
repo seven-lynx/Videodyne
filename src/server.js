@@ -12,8 +12,8 @@ import { registerGuide } from './guide.js';
 import { registerTracks, trackState } from './tracks.js';
 import { scanLibrary } from './scanner.js';
 import { ensureStarterPacks, addStarterPack, removeStarterPack, starterCatalog } from './starter.js';
-import { inferChannels, syncLiveChannels, talkPerTitle, setChannelNumber, renumberBands, setLibraryEnabled, clearPackChips, CHANNEL_COLUMNS } from './channels.js';
-import { checkStreams, isUrl, isTwitch } from './iptv.js';
+import { inferChannels, syncLiveChannels, talkPerTitle, setChannelNumber, renumberBands, setLibraryEnabled, clearPackChips, channelSources, createCustomChannel, setCustomChannelSources, CHANNEL_COLUMNS } from './channels.js';
+import { checkStreams, isUrl, isTwitch, previewSource, ensurePickLibrary, parsePick, syncIptvLibrary } from './iptv.js';
 import { discover, forgetSource, normalizeUrl } from './mediaserver.js';
 import { discoverPlex, plexClientId } from './plex.js';
 import { subsonicDiscover } from './navidrome.js';
@@ -25,7 +25,7 @@ import { installFatalHandlers } from './fatal.js';
 import { addAdPack, addAdUrls, adPackStatus, processAds, removeAd, removeAdPack } from './ads.js';
 import { AD_PACKS, packById, packSources } from './adpacks/index.js';
 import { initAuth } from './auth.js';
-import { logoFile, saveLogo, removeLogo, MIME } from './logos.js';
+import { logoFile, saveLogo, saveLogoFromUrl, removeLogo, MIME } from './logos.js';
 import { registerLogodl } from './logodl.js';
 import { hw, detectHw, caps, probeFilters, bufferVerdict } from './hw.js';
 import { registerIptvOut } from './iptvout.js';
@@ -377,6 +377,86 @@ app.patch('/api/channels/:id', async (req, reply) => {
 });
 
 app.post('/api/channels/rebuild', async () => { inferChannels(db); await rescheduleFuture(db); return { ok: true }; });
+
+// ---------------------------------------------------------------- custom channels
+// A custom channel is the group mechanism (`channel_group` + `group_mode='single'`) with a front door:
+// the folders named here are given the same pair a starter pack carries, so the planner builds the
+// channel and every later scan keeps it. Nothing is inserted into `channels` - a row the planner did not
+// produce is zeroed by the next re-plan, which is why the channel is always the planner's answer.
+app.get('/api/channels/:id/sources', (req, reply) => {
+  if (!db.prepare('SELECT 1 FROM channels WHERE id=?').get(req.params.id)) return reply.code(404).send({ error: 'no such channel' });
+  return channelSources(db, req.params.id);
+});
+
+app.post('/api/channels/custom', async (req, reply) => {
+  try {
+    const body = req.body || {};
+    const folders = [];
+    for (const p of body.folders || []) { // resolved against the browse roots, exactly like the Libraries tab
+      const real = safePath(p);
+      if (!real || !fs.existsSync(real) || !fs.statSync(real).isDirectory()) return reply.code(400).send({ error: `folder not found / not allowed: ${p}` });
+      folders.push(real);
+    }
+    const { channel, newLibraryIds } = createCustomChannel(db, { name: body.name, kind: body.kind, libraryIds: body.libraryIds, folders });
+    console.log(`[channels] custom channel "${channel?.name}" (#${channel?.id}) from ${folders.length} folder(s) and ${(body.libraryIds || []).length} library(ies)`);
+    if (newLibraryIds.length) runScan(newLibraryIds); // fire and forget: a new folder holds nothing until it is read
+    await rescheduleFuture(db);
+    return channel;
+  } catch (e) { return reply.code(e.statusCode || 500).send({ error: e.message }); }
+});
+
+app.patch('/api/channels/:id/sources', async (req, reply) => {
+  try {
+    const channel = setCustomChannelSources(db, req.params.id, { libraryIds: req.body?.libraryIds || [] });
+    console.log(`[channels] "${channel?.name}" (#${channel?.id}) now has ${(req.body?.libraryIds || []).length} source(s)`);
+    await rescheduleFuture(db);
+    return channel;
+  } catch (e) { return reply.code(e.statusCode || 500).send({ error: e.message }); }
+});
+
+// A logo handed in as an address (a playlist entry's `tvg-logo`, or one the owner pasted) is fetched once
+// and stored, so nothing is hotlinked and the file is the same one an upload writes.
+app.post('/api/channels/:id/logo-url', async (req, reply) => {
+  if (!db.prepare('SELECT 1 FROM channels WHERE id=?').get(req.params.id)) return reply.code(404).send({ error: 'No such channel' });
+  try {
+    const ok = await saveLogoFromUrl(req.params.id, req.body?.url);
+    return ok ? { ok: true } : reply.code(400).send({ error: 'enter an http(s) image address' });
+  } catch (e) { return reply.code(400).send({ error: e.message }); }
+});
+
+// ---- a custom channel from a playlist -------------------------------------------------------------
+// A playlist URL is a source for ONE channel: `previewSource` reads the list so the owner can tick an
+// entry, `live_pick` remembers the tick, and only that entry is mirrored into `live_streams`. A URL that
+// is a single stream (a bare `.m3u8`, a YouTube live link, a Twitch page) answers one entry and needs no
+// picker at all.
+app.post('/api/live/preview', async (req, reply) => {
+  try { return await previewSource(String(req.body?.url || '')); }
+  catch (e) { return reply.code(400).send({ error: e.message }); } // never echo the address: it can carry a key
+});
+
+app.post('/api/channels/custom/live', async (req, reply) => {
+  try {
+    const { url, pick, name, number } = req.body || {};
+    const lib = ensurePickLibrary(db, url, pick, name);
+    await syncIptvLibrary(db, lib, { files: 0, changed: 0 }); // mirrors the picked entries only
+    syncLiveChannels(db);
+    const pinned = parsePick(lib.live_pick) || [];
+    const marks = pinned.map(() => '?').join(',') || 'NULL';
+    const streams = db.prepare(`SELECT id, name, url, channel_id FROM live_streams WHERE library_id=? AND url IN (${marks}) ORDER BY id`).all(lib.id, ...pinned);
+    const channels = streams.map((s) => s.channel_id).filter(Boolean);
+    const label = String(name || '').trim().slice(0, 80);
+    for (const id of channels) {
+      if (label) db.prepare('UPDATE channels SET name_override=? WHERE id=?').run(label, id);
+      db.prepare('UPDATE channels SET enabled=1 WHERE id=?').run(id); // the owner just asked for this one
+      if (Number.isInteger(number) && number > 0) {
+        const assigned = setChannelNumber(db, id, number);
+        if (!assigned.ok) return reply.code(409).send({ error: `Channel ${number} is already used by "${assigned.held.name}"` });
+      }
+    }
+    console.log(`[channels] custom live channel: ${channels.length} of ${pinned.length} picked stream(s) on air`);
+    return { channels, libraryId: lib.id, streams: streams.map((s) => ({ id: s.id, name: s.name })) };
+  } catch (e) { return reply.code(400).send({ error: e.message }); }
+});
 
 // The guide and the "what is on now" answer are one shape, built by src/guide.js from one row mapping
 registerGuide(app, db, { ensure: () => ensureSchedule(db).catch((e) => console.error('guide-triggered plan failed', e)) });
