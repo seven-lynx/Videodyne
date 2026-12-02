@@ -163,6 +163,29 @@ const FILL_FLOOR = 3;
 const SEARCH_PIECES = 24;
 
 /**
+ * `ads.cuts` as the pool carries it: the JSON list a scan stored (`media.js` `detectCuts`), or nothing when
+ * the row has none - which is every ordinary spot, and the answer for an unreadable column too.
+ */
+function cutList(v) {
+  let list = [];
+  if (Array.isArray(v)) list = v;
+  else { try { list = JSON.parse(String(v || '')); } catch { list = []; } }
+  return Array.isArray(list) ? list.filter((c) => c && Number(c.start) >= 0 && Number(c.len) >= FILL_FLOOR) : [];
+}
+
+/**
+ * The spots a break may take: one whole advert, or one advert a recorded break holds. The list is what stops
+ * a reel repeating as one block - AD3's cut scan finds the adverts inside a recording, and each becomes a
+ * spot of its own, played whole instead of entered at an offset. A reel with no cut list stays one spot
+ * flagged `reel`, which is the random-offset branch in `fillAds`.
+ */
+export function adSpots(ad) {
+  const cuts = cutList(ad.cuts);
+  if (cuts.length > 1) return cuts.map((c) => ({ ad, len: Number(c.len), inPoint: Number(c.start) }));
+  return [{ ad, len: ad.duration, inPoint: 0, reel: ad.duration > REEL }];
+}
+
+/**
  * The whole spots a slot takes, landing within `FILL_TOLERANCE` of `target`. A bounded search over
  * quarter-seconds rather than one greedy pick at a time, because greedy cannot see past the best single
  * spot: it reached a slot by cutting a spot the library had whole, and stopped up to 1.5 s short of a
@@ -176,7 +199,7 @@ function bestFill(spots, target) {
   const prev = new Int32Array(cap + 1).fill(-1); // and the sum it was reached from
   via[0] = -2;
   for (let i = 0; i < spots.length; i++) {
-    const u = Math.round(spots[i].duration / step);
+    const u = Math.round(spots[i].len / step);
     if (u <= 0 || u > cap) continue;
     for (let s = cap; s >= u; s--) {
       if (via[s] === -1 && via[s - u] !== -1) { via[s] = i; prev[s] = s - u; }
@@ -214,8 +237,8 @@ export function fillAds(ads, target, exact, state, year = null) {
     pool = rankAds(ads, year, state);
   }
 
-  const spots = pool.filter((a) => a.duration > 0 && a.duration <= REEL).slice(0, SEARCH_PIECES);
-  for (const ad of bestFill(spots, target)) play(ad);
+  const spots = pool.filter((a) => a.duration > 0).flatMap(adSpots).filter((s) => s.len > 0 && s.len <= REEL).slice(0, SEARCH_PIECES);
+  for (const s of bestFill(spots, target)) play(s.ad, s.len, s.inPoint);
   // A grid gap the search overshot by less than the tolerance is trimmed back onto the line, so the next
   // programme still starts where the guide says it does.
   if (exact && filled > target && out.length) {
@@ -223,19 +246,20 @@ export function fillAds(ads, target, exact, state, year = null) {
     if (out[out.length - 1].len - cut >= FILL_FLOOR) { out[out.length - 1].len -= cut; filled -= cut; }
   }
 
-  // Whatever the search left, by rank: a reel is entered at a random offset for the time left, a whole spot
-  // is played whole, and only a grid gap is ever cut to close it.
-  for (const ad of pool) {
+  // Whatever the search left, by rank: a spot is played whole - an advert, or one advert inside a recorded
+  // break - and only a reel with no cut list is entered at a random offset for the time left. Only a grid gap
+  // is ever cut to close it.
+  for (const { ad, len: whole, inPoint, reel } of pool.filter((a) => a.duration > 0).flatMap(adSpots)) {
     const gap = target - filled;
     if (gap <= FILL_TOLERANCE || out.length > 60) break;
     if (used.has(ad.id)) continue;
-    if (ad.duration > REEL) {
+    if (reel) {
       const len = Math.min(exact ? gap : Math.max(30, gap), ad.duration);
       play(ad, len, Math.random() * (ad.duration - len));
-    } else if (exact && gap < ad.duration) {
-      if (gap >= FILL_FLOOR) play(ad, gap);
+    } else if (exact && gap < whole) {
+      if (gap >= FILL_FLOOR) play(ad, gap, inPoint);
       break;
-    } else play(ad);
+    } else play(ad, whole, inPoint);
   }
   if (filled < target - FILL_TOLERANCE) state.short(ads.length, false);
   return finish();
@@ -549,7 +573,7 @@ export function extendTalk(db, ch, items, t, horizon, mode, ads = [], settings =
 function planContext(db) {
   const settings = getSettings(db);
   const ads = settings.adsEnabled
-    ? db.prepare("SELECT id, duration, kind, title, file FROM ads WHERE status='ready' AND duration >= 3").all().map((a) => ({ ...a, year: guessAdYear(`${a.title} ${a.file}`) }))
+    ? db.prepare("SELECT id, duration, kind, title, file, cuts FROM ads WHERE status='ready' AND duration >= 3").all().map((a) => ({ ...a, cuts: cutList(a.cuts), year: guessAdYear(`${a.title} ${a.file}`) }))
     : [];
   // the user's own station idents / bumpers (library type "ads_idents"): short clips played before programmes instead of the generated card
   const idents = settings.identsEnabled ? db.prepare("SELECT id, duration, title, file FROM ads WHERE status='ready' AND kind='ident' AND duration BETWEEN 1 AND 20").all() : [];

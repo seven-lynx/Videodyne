@@ -21,9 +21,9 @@ short and never contain an `await` (`db.js:141-144`).
   a row, a path or a log line.
 - **Validity before value.** `runtime = 0` means "unknown", not "zero seconds". `probed` is
   `0` never, `1` known (measured or supplied by an NFO), `2` failed — and a failure is retried on the
-  ladder in `media.js:46` (`0`, 1 h, 6 h, 24 h) by `probePending` with four workers, giving up after
+  ladder in `media.js:103` (`0`, 1 h, 6 h, 24 h) by `probePending` with four workers, giving up after
   the fourth attempt with one log line. A failed probe never zeroes a duration the NFO supplied
-  (`media.js:63-64`).
+  (`media.js:120-121`).
 - **The dead column is gone.** `items.channel_id` and `idx_items_channel` were written by nothing —
   membership is `channel_items` — so #34 removed both: `SCHEMA` no longer creates them and `migrate()`
   drops them from a database that still has one (the index first, because SQLite refuses an indexed
@@ -66,7 +66,7 @@ Every column below exists in `SCHEMA`; the note is only where the name does not 
 | `live_streams` | `id`, `library_id`, `name`, `url`, `grp` (the playlist's `group-title`), `logo`, `tvg_id`, `src_kind` ∈ `hls`, `youtube`, …, `alive` (NULL = never checked), `checked` (seconds), `channel_id`, `UNIQUE(library_id, url)` |
 | `channels` | `id`, `key` UNIQUE (the inference identity, e.g. `studio:bbc one`), `kind` ∈ `tv`, `movie`, `music`, `radio`, `clips`, `live`, `talk`, `auto_name` (what inference chose), `name_override` (what the user chose — `COALESCE`d over the auto name at every read), `number`, `enabled`, `item_count` (denormalised, recomputed by `inferChannels`), `grp` (a guide chip: the channel group whose category this is, the set label `Included` or `Custom`, or NULL - never the name of a group that holds one channel), `network` (the brand a genre, era or catch-all channel belongs to — `channels.js`'s roster; NULL for a studio, group, talk or live channel), `number_locked` (1 once the owner pinned the number by hand, so the band pass never moves it), `ads` (1 = this channel takes advert breaks, 0 = it does not; a channel the owner made starts at 0) |
 | `channel_items` | `channel_id`, `item_id`, PK on both |
-| `ads` | `id`, `title`, `source` UNIQUE (the URL it came from), `file` (a path, or an archive.org URL that is streamed rather than stored), `duration`, `status`, `error`, `kind`, `library_id` |
+| `ads` | `id`, `title`, `source` UNIQUE (the URL it came from), `file` (a path, or an archive.org URL that is streamed rather than stored), `duration`, `status`, `error`, `kind`, `library_id`, `cuts` (the adverts a recorded break holds, JSON `[{start,len}]` — NULL means the file is one spot) |
 | `programmes` | `id`, `channel_id`, `item_id`, `start`, `end` — one row per airing; a live channel has none |
 | `blocks` | `id`, `channel_id`, `programme_id`, `kind`, `item_id`, `ad_id`, `in_point` (seconds into the file where the block starts), `start`, `end`, `promo_id` |
 | `promos` | `id`, `segments` (JSON: `[{label, text}]`), `est` (estimated seconds, used to fit the slot before the audio exists) |
