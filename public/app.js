@@ -33,7 +33,7 @@ const fmtDur = (s) => { const m = Math.round(s / 60); return m >= 60 ? `${Math.f
 // one is still honoured, and every write goes to the new key.
 const stored = (key, fallback) => localStorage.getItem(`videodyne-${key}`) ?? localStorage.getItem(`wbtv-${key}`) ?? fallback;
 const remember = (key, value) => localStorage.setItem(`videodyne-${key}`, value);
-const S = { allChannels: [], channels: [], epg: null, selCh: 0, selProg: null, playing: null, hls: null, detail: new Map(), digits: '', filter: stored('filter', 'all') };
+const S = { allChannels: [], channels: [], epg: null, selCh: 0, selProg: null, playing: null, hls: null, card: false, detail: new Map(), digits: '', filter: stored('filter', 'all') };
 const video = $('#video');
 let epgFrom = 0;
 // station logos: one background job on the server (src/logodl.js), polled while it runs
@@ -196,7 +196,7 @@ function renderGuide() {
       const left = Math.max(0, (p.start - epgFrom) / 60 * PX), right = Math.min(total, (p.end - epgFrom) / 60 * PX);
       cells.append(h('div', {
         class: `cell ${p.end <= now ? 'past' : ''} ${p.start <= now && p.end > now ? 'now' : ''}`, 'data-p': p.id, style: `left:${left}px;width:${Math.max(4, right - left - 1)}px`,
-        onclick: () => { S.selCh = ci; S.selProg = p; paintSel(); if (tunable(ch, p)) tune(ci); },
+        onclick: () => { S.selCh = ci; S.selProg = p; paintSel(); openCard(); }, // a click asks about the programme; the card's Enter watches it (K2)
       }, h('div', { class: 't' }, p.title), h('div', { class: 's' }, subline(p))));
     }
     inner.append(h('div', { class: 'row', 'data-ch': ci },
@@ -232,6 +232,7 @@ function paintSel(scrollTo = true) {
   const el = $(`.cell[data-p="${p.id}"]`);
   if (el) { el.classList.add('sel'); if (scrollTo) el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
   showInfo(p, S.channels[S.selCh]);
+  if (S.card) renderInfoCard(true); // the card the click opened describes the row the arrows are on now
 }
 
 const art = (item) => h('img', { src: `/api/art/${item}`, onerror: (e) => (e.target.style.display = 'none') });
@@ -382,15 +383,17 @@ function showOsd(ms = 4500) {
 }
 function hideOsd() { clearInterval(osdTick); osdSay = ''; $('#osd').classList.remove('show'); closeInfoCard(); }
 
-// ---- the info card: what the guide header says, over the picture. The I key toggles it, and it is
-// fullscreen only (style.css) - the windowed player is 400px wide and the header beside it already says this.
+// ---- the info card: what the guide header says, over the picture. The I key toggles it in fullscreen,
+// and a guide row opens it over the guide (K2, `.guide` in style.css) - the windowed player is 400px wide
+// and the header beside it already says this, so the only place a card is news there is over the guide.
 let cardKey = '';
 const KIND_WORD = { tv: 'Series', movie: 'Films', music: 'Music', radio: 'Radio', live: 'Live', talk: 'Talk' };
 
 /** Close the card without touching the banner. A channel change retires it, because it describes one programme. */
 function closeInfoCard() {
-  $('#infocard')?.classList.remove('show');
+  $('#infocard')?.classList.remove('show', 'guide');
   cardKey = '';
+  S.card = false; // one element serves both cards: the fullscreen "now" (I) and the guide's row (K2)
 }
 
 /**
@@ -406,14 +409,15 @@ function nowEntry(ch, t) {
 /**
  * `force` redraws even when the programme has not changed - a detail request landing, or a seek that moves
  * which track is airing. Everything else is keyed on the programme, so the artwork does not flash each time
- * showOsd() refreshes the banner.
+ * showOsd() refreshes the banner. Whose programme it is depends on who opened it: the guide's row (K2) says
+ * what the selection is, the fullscreen card what is airing at the time we are actually watching.
  */
 function renderInfoCard(force) {
   const el = $('#infocard');
-  const ch = playingChannel();
+  const ch = S.card ? S.channels[S.selCh] : playingChannel();
   if (!el || !ch) return;
-  const behindRaw = behindSec(), t = Date.now() / 1000 - (behindRaw > 20 ? behindRaw : 0); // as renderOsd: a few seconds of live latency is normal
-  const p = nowEntry(ch, t);
+  const behindRaw = S.card ? 0 : behindSec(), t = Date.now() / 1000 - (behindRaw > 20 ? behindRaw : 0); // as renderOsd: a few seconds of live latency is normal
+  const p = S.card ? S.selProg : nowEntry(ch, t);
   const key = `${ch.id}:${p?.id ?? 0}:${p?.item ?? 0}`;
   if (!force && key === cardKey) return;
   cardKey = key;
@@ -436,14 +440,26 @@ function renderInfoCard(force) {
 
 /** The I key: the banner and the card, or neither when the card is already up. */
 function toggleInfo() {
-  // in a window there is nowhere for the card to go (style.css shows it in fullscreen only) and the header
-  // beside the player already carries the description, so the key stays the banner it has always been
+  // in a window the I key stays the banner it has always been: the header beside the player carries the same
+  // description, and the card a window has is the guide's, opened by a click and closed by Esc (K2, openCard)
   if (!document.fullscreenElement) { showOsd(); return; }
   const card = $('#infocard');
   if (card.classList.contains('show')) { hideOsd(); return; }
   renderInfoCard(true);
   showOsd(9000); // a plot needs longer than the banner's 4.5s; the card is still hidden, so this draws it once
   card.classList.add('show');
+}
+
+/**
+ * A guide row opens the card (K2): a click means "tell me about this one", not "change the channel", and the
+ * card's own Enter is what watches it. The row already set `S.selCh`/`S.selProg` - the click and the arrows
+ * both do - so the card describes the selection, and follows it while it is up (paintSel re-renders it).
+ */
+function openCard() {
+  if (!S.channels[S.selCh] || !S.selProg) return; // a row with no programme on it has no card to show
+  S.card = true;
+  renderInfoCard(true);
+  $('#infocard').classList.add('show', 'guide');
 }
 /** A one-line message in the banner for a key's effect (subtitles on/off), gone when the banner goes. */
 let sayTimer;
@@ -531,6 +547,7 @@ addEventListener('keydown', (e) => {
     playing: S.playing != null,
     typing: /INPUT|TEXTAREA|SELECT/.test(e.target.tagName),
     modal: !$('#modal').classList.contains('hidden'),
+    card: S.card,
   });
   if (!act) return;
   switch (act.action) {
@@ -539,7 +556,14 @@ addEventListener('keydown', (e) => {
     case 'browse-channel': stepChannel(act.step); break;
     case 'browse-programme': stepProg(act.step); break;
     case 'seek': seekBy(act.step); break;
-    case 'tune': if (tunable(S.channels[S.selCh], S.selProg)) tune(S.selCh); break;
+    case 'tune': {
+      const ch = S.channels[S.selCh], p = S.selProg;
+      if (tunable(ch, p)) { closeInfoCard(); tune(S.selCh); } // the card described the channel we are leaving, or the one we are watching
+      else if (S.card) say(p ? 'That programme has not started yet' : 'Nothing on that channel yet');
+      break;
+    }
+    case 'open-card': openCard(); break;
+    case 'close-card': closeInfoCard(); break;
     case 'pause': togglePause(); break;
     case 'live': goLive(); break;
     case 'filter': cycleFilter(act.step); break;
