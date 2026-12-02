@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { openDb, setSettings } from '../src/db.js';
-import { getBlockAt, rescheduleFuture, ensureChannelSchedule } from '../src/scheduler.js';
+import { getBlockAt, rescheduleFuture, ensureChannelSchedule, adStateFor, fillAds } from '../src/scheduler.js';
 
 // `rescheduleFuture(db, now, [ids])` is the only thing that deletes part of the guide, so an id
 // landing in another channel's `IN (...)` list would wipe a schedule nobody asked about. Both
@@ -113,5 +113,63 @@ test("a block carries the show's own audio choice, and a film carries none", () 
   const film = getBlockAt(db, 1, NOW + 660);
   assert.equal(film.item_show, null);
   assert.equal(film.show_audio, null); // no show, so no language can be claimed for it
+});
+
+// AD1 (the ad-break plan): an advert sits out a rotation window, and the pick reads that window rather
+// than `Math.random`, so a re-plan of the same window plans the same order. `fillAds` is called
+// directly because the length a real break draws is jittered on purpose (`rand(0.7, 1.2)`) and the order
+// is what this step owes: a channel's break length is a scheduling contract, its advert order is not.
+function adFixture(n = 6) {
+  const db = openDb(fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-ads-')));
+  db.prepare("INSERT INTO channels(id,key,kind,auto_name,enabled) VALUES(1,'films','movie','Films',1)").run();
+  const ins = db.prepare("INSERT INTO ads(id,title,file,duration,status,kind) VALUES(?,?,?,30,'ready','tv')");
+  for (let id = 1; id <= n; id++) ins.run(id, `ad ${id}`, `/ads/${id}.mp4`);
+  return { db, ads: db.prepare('SELECT id, duration FROM ads ORDER BY id').all() };
+}
+
+test('six adverts and three breaks: no advert repeats inside the rotation window', () => {
+  const { db, ads } = adFixture();
+  const state = adStateFor(db, { id: 1 }, ads.length);
+  assert.equal(state.window, 5); // Q1's default, because the library is larger than the window
+  const played = [];
+  // a 60 s target of 30 s spots is exactly two adverts a break, so three breaks is exactly six
+  for (let brk = 0; brk < 3; brk++) played.push(...fillAds(ads, 60, false, state, null).map(({ ad }) => ad.id));
+  assert.equal(played.length, 6, `three breaks played ${played.join(',')}`);
+  assert.equal(new Set(played).size, 6, `an advert repeated inside the window: ${played.join(',')}`);
+  // the window is on disk, so the pass the planner runs next still knows what aired
+  const rows = db.prepare('SELECT ad_id, last_shown FROM ads_shown WHERE channel_id=1 ORDER BY ad_id').all();
+  assert.deepEqual(rows.map((r) => r.last_shown), [1, 1, 2, 2, 3, 3], JSON.stringify(rows));
+});
+
+test('the same six adverts in the same window plan the same order', () => {
+  const order = () => {
+    const { db, ads } = adFixture();
+    return fillAds(ads, 60, false, adStateFor(db, { id: 1 }, ads.length), null).map(({ ad }) => ad.id);
+  };
+  assert.deepEqual(order(), order(), 'the advert order is not reproducible from the window');
+});
+
+test('an ad library smaller than the window still fills a break', () => {
+  const { db, ads } = adFixture(2);
+  const state = adStateFor(db, { id: 1 }, ads.length);
+  assert.equal(state.window, 1, 'a two-advert library cannot observe a five-break window');
+  const played = [...fillAds(ads, 60, false, state, null), ...fillAds(ads, 60, false, state, null)].map(({ ad }) => ad.id);
+  assert.deepEqual([...new Set(played)].sort(), [1, 2], `a two-advert library played ${played.join(',')}`);
+});
+
+test('a planned channel records the adverts it aired, so the next pass keeps the window', () => {
+  const db = openDb(fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-adpass-')));
+  setSettings(db, { adsEnabled: true, fillGaps: false, identsEnabled: false, promosEnabled: false, eraAds: false, breakEveryMinutes: 20, breakLengthMinutes: 1 });
+  db.prepare("INSERT INTO libraries(id,name,path,type) VALUES(1,'Films','/media/films','movies')").run();
+  db.prepare("INSERT INTO items(id,library_id,kind,path,title,runtime,probed) VALUES(1,1,'movie','/media/films/a.mkv','A',5400,1)").run();
+  db.prepare("INSERT INTO channels(id,key,kind,auto_name,enabled,item_count) VALUES(1,'films','movie','Films',1,1)").run();
+  db.prepare('INSERT INTO channel_items(channel_id,item_id) VALUES(1,1)').run();
+  const ins = db.prepare("INSERT INTO ads(id,title,file,duration,status,kind) VALUES(?,?,?,30,'ready','tv')");
+  for (let id = 1; id <= 6; id++) ins.run(id, `ad ${id}`, `/ads/${id}.mp4`);
+  ensureChannelSchedule(db, 1, NOW);
+  const rows = db.prepare('SELECT ad_id, last_shown FROM ads_shown WHERE channel_id=1').all();
+  assert.ok(rows.length >= 2, `no advert was recorded as aired: ${JSON.stringify(rows)}`);
+  const last = db.prepare('SELECT MAX(last_shown) AS m FROM ads_shown WHERE channel_id=1').get().m;
+  assert.ok(last >= 3, `a 90-minute film plans four breaks but the window stopped at ${last}`);
 });
 

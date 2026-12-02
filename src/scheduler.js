@@ -103,27 +103,81 @@ function makeReplayPicker(db, ch, items) {
 
 export const REEL = 600; // ads longer than this are "reels" (recorded ad breaks): we play a random chunk of one
 
+/**
+ * How many breaks an advert sits out before it may air again (the ad-break plan's Q1 default: five, or
+ * the whole library when it is smaller). `adStateFor` shrinks the window to the pool it is given.
+ */
+export const AD_WINDOW = 5;
+
+/**
+ * A channel's ad rotation, carried across schedule passes: the break number this pass is on, and the
+ * break each advert last aired in. It lives in `ads_shown` rather than `settings` because `setSettings`
+ * drops any key that is not in `DEFAULTS` and there is one of these per advert per channel. The single
+ * `lastAd` this replaced was forgotten at the end of every pass, so a channel could replay a break's
+ * whole set the moment the planner ran again.
+ */
+export function adStateFor(db, ch, poolSize = AD_WINDOW + 1) {
+  const window = Math.max(1, Math.min(AD_WINDOW, poolSize - 1));
+  const shown = new Map(db.prepare('SELECT ad_id, last_shown FROM ads_shown WHERE channel_id=?').all(ch.id)
+    .map((r) => [r.ad_id, r.last_shown]));
+  const save = db.prepare('INSERT INTO ads_shown(ad_id,channel_id,last_shown) VALUES(?,?,?) ON CONFLICT(ad_id,channel_id) DO UPDATE SET last_shown=excluded.last_shown');
+  let brk = Number(db.prepare('SELECT COALESCE(MAX(last_shown),0)+1 AS n FROM ads_shown WHERE channel_id=?').get(ch.id).n);
+  let warned = false;
+  return {
+    window,
+    /** The breaks since this advert last aired - very large when it never has, so it is chosen first. */
+    age: (id) => (shown.has(id) ? brk - shown.get(id) : Number.MAX_SAFE_INTEGER),
+    /** True while the advert is still inside the window, so this break may not play it. */
+    blocked: (id) => shown.has(id) && brk - shown.get(id) < window,
+    remember: (id) => { shown.set(id, brk); save.run(id, ch.id, brk); },
+    nextBreak: () => { brk += 1; },
+    /** Q2's loud half: a pool too small to fill a break from outside the window says so, once a pass. */
+    short: (pool) => {
+      if (warned) return;
+      warned = true;
+      console.error(`[plan] channel ${ch.id}: ${pool} advert(s) cannot fill a break outside a ${window}-break window, so some will repeat`);
+    },
+  };
+}
+
+/**
+ * The advert to play next: the best era match wins (`eraWeight` is a preference, not a draw), then the
+ * advert that has waited longest, then the lowest id. Picking at random - what this replaced - could
+ * not promise the same order twice, which the break contract asks for.
+ */
+function pickAd(pool, year, state) {
+  const weight = (a) => (year ? eraWeight(a.year, year) : 1);
+  const better = (a, b) => (weight(a) !== weight(b) ? weight(a) > weight(b)
+    : state.age(a.id) !== state.age(b.id) ? state.age(a.id) > state.age(b.id) : a.id < b.id);
+  return pool.reduce((best, a) => (better(a, best) ? a : best));
+}
+
 /** Ad blocks filling `target` seconds. exact=true trims the last piece so the gap closes precisely. */
-function fillAds(ads, target, exact, state, year = null) {
+export function fillAds(ads, target, exact, state, year = null) {
   const out = [];
   let filled = 0;
   const usedHere = new Set();
   while (exact ? target - filled > 1.5 : filled < target) {
     const remaining = target - filled;
-    const free = (a) => !usedHere.has(a.id) && a.id !== state.lastAd;
+    const free = (a) => !usedHere.has(a.id) && !state.blocked(a.id);
     let pool = ads.filter((a) => free(a) && (!exact || a.duration <= remaining + 0.01 || a.duration > REEL));
     if (!pool.length && exact) pool = ads.filter(free); // nothing fits: trim one
-    if (!pool.length) pool = ads; // tiny ad pools: allow repeats
-    const ad = year ? pickWeighted(pool, (a) => eraWeight(a.year, year)) : pickOne(pool);
+    if (!pool.length) { // the window, not the duration, emptied it: repeat rather than air nothing
+      pool = ads.filter((a) => !usedHere.has(a.id));
+      if (!pool.length) pool = ads;
+      state.short(ads.length);
+    }
+    const ad = pickAd(pool, year, state);
     let len, inPoint = 0;
     if (ad.duration > REEL) {
       len = Math.min(exact ? remaining : Math.max(30, remaining), ad.duration);
       inPoint = Math.random() * (ad.duration - len);
     } else len = exact ? Math.min(ad.duration, remaining) : ad.duration; // only ever trim, never stretch
     out.push({ ad, len, inPoint });
-    filled += len; usedHere.add(ad.id); state.lastAd = ad.id;
+    filled += len; usedHere.add(ad.id); state.remember(ad.id);
     if (out.length > 60) break;
   }
+  state.nextBreak();
   return out;
 }
 
@@ -210,7 +264,7 @@ function extendChannel(db, ch, settings, ads, now, horizon, idents = []) {
   const insBlock = db.prepare('INSERT INTO blocks(channel_id,programme_id,kind,item_id,ad_id,in_point,start,end) VALUES(?,?,?,?,?,?,?,?)');
   const useAds = ads.length > 0;
   const align = Math.max(1, settings.alignMinutes) * 60;
-  const adState = { lastAd: null };
+  const adState = adStateFor(db, ch, ads.length);
   const ownIdents = identsFor(idents, ch.network); // this network's bumpers, or all of them
 
   tx(db, () => {
@@ -305,7 +359,7 @@ function extendRotation(db, ch, items, t, horizon, ads = [], settings = null) {
   // a break is not part of a programme: it sits between two rotation entries, exactly like the stray
   // breaks `rescheduleFuture` clears, so no guide entry ever claims its airtime
   const insAd = db.prepare("INSERT INTO blocks(channel_id,programme_id,kind,item_id,ad_id,in_point,start,end) VALUES(?,NULL,'ad',NULL,?,?,?,?)");
-  const adState = { lastAd: null };
+  const adState = adStateFor(db, ch, ads.length);
   const useAds = ads.length > 0 && !!settings;
   let lastArtist = recent.length ? byId.get(recent[recent.length - 1])?.artist : null;
   const memory = Math.min(Math.floor(items.length / 2), 200);
@@ -414,7 +468,7 @@ export function extendTalk(db, ch, items, t, horizon, mode, ads = [], settings =
   const insBlock = db.prepare("INSERT INTO blocks(channel_id,programme_id,kind,item_id,ad_id,in_point,start,end) VALUES(?,?,'content',?,NULL,0,?,?)");
   // the same break shape a rotation channel uses: between programmes, claimed by no guide entry
   const insAd = db.prepare("INSERT INTO blocks(channel_id,programme_id,kind,item_id,ad_id,in_point,start,end) VALUES(?,NULL,'ad',NULL,?,?,?,?)");
-  const adState = { lastAd: null };
+  const adState = adStateFor(db, ch, ads.length);
   const useAds = ads.length > 0 && !!settings;
   tx(db, () => {
     while (t < horizon) {

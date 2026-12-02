@@ -63,6 +63,16 @@ CREATE TABLE IF NOT EXISTS ads (
   duration REAL DEFAULT 0, status TEXT DEFAULT 'pending', error TEXT, kind TEXT NOT NULL DEFAULT 'all',
   library_id INTEGER REFERENCES libraries(id) ON DELETE CASCADE
 );
+-- AD1's rotation window: the break an advert last aired in, per channel, so the window outlives a
+-- schedule pass. A settings key cannot hold it - setSettings drops any key that is not in DEFAULTS,
+-- and there is one of these per advert per channel.
+CREATE TABLE IF NOT EXISTS ads_shown (
+  ad_id INTEGER NOT NULL REFERENCES ads(id) ON DELETE CASCADE,
+  channel_id INTEGER NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
+  last_shown INTEGER NOT NULL, -- the channel's break number it last aired in
+  PRIMARY KEY (ad_id, channel_id)
+);
+CREATE INDEX IF NOT EXISTS idx_ads_shown_ch ON ads_shown(channel_id);
 CREATE TABLE IF NOT EXISTS programmes (
   id INTEGER PRIMARY KEY, channel_id INTEGER NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
   item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE, start REAL NOT NULL, end REAL NOT NULL
