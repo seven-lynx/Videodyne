@@ -788,11 +788,41 @@ function starterPacks(box, reload, poll) {
     .catch(() => box.replaceChildren());
 }
 
+/**
+ * The music channels on offer (`src/music.js`): one curator per genre, added on request. Not a pack and
+ * not a download - a row is a channel address, so its videos are read at scan time and played from
+ * YouTube as they air, and the guide files them onto that genre's channel by itself.
+ */
+function musicChannels(box, reload, poll) {
+  api('/api/music').then(({ channels }) => box.replaceChildren(
+    h('h3', {}, 'Music channels by genre'),
+    h('p', { class: 'note' }, 'One curator per genre: a label, a studio or a named curator that publishes its own music videos. Adding one reads its channel with yt-dlp and plays the videos straight from YouTube as they air, so nothing is downloaded and no disk is used - the genre channel in the guide fills up on its own, with an artist from each title. Off until you add one, and the rights in what it airs stay the curator\'s: a video being on YouTube is not a licence to keep a copy of it.'),
+    channels.length ? h('table', {}, h('tr', {}, ['Channel', 'Genre', 'Curator', ''].map((t) => h('th', {}, t))),
+      channels.map((c) => h('tr', {},
+        h('td', {}, c.name, h('div', { class: 'note' }, c.note)),
+        h('td', {}, c.genres.join(', ')),
+        h('td', {}, c.curator, h('div', { class: 'note' }, `checked ${c.verified}`)),
+        h('td', {}, c.added
+          ? h('label', { class: 'note', title: 'Off keeps the channel and its videos and stops it airing.' },
+            h('input', { type: 'checkbox', checked: c.enabled, onchange: async (e) => {
+              await api(`/api/libraries/${c.added}`, { method: 'PATCH', body: { enabled: e.target.checked } }).catch((err) => alert(err.message));
+              reload(); poll();
+            } }), ' on')
+          : h('button', { class: 'sm', onclick: async (e) => {
+            e.target.disabled = true; e.target.textContent = 'Adding...';
+            try { await api('/api/music/channels', { method: 'POST', body: { id: c.id } }); reload(); poll(); }
+            catch (err) { e.target.textContent = err.message; e.target.disabled = false; }
+          } }, 'Add')))))
+    : h('p', { class: 'note' }, 'Every channel on offer is already in your guide.'))
+  ).catch(() => box.replaceChildren());
+}
+
 async function tabLibraries(body) {
   const status = h('div', {});
   const list = h('div', {});
   const starters = h('div', {});
-  body.append(status, list, starters, h('h3', {}, 'Add a library'), addLibraryForm(() => { reload(); poll(); }, ['tv', 'movies', 'music', 'clips', 'radio', 'talk_interviews', 'talk_podcasts', 'talk_audiobooks']),
+  const music = h('div', {});
+  body.append(status, list, starters, music, h('h3', {}, 'Add a library'), addLibraryForm(() => { reload(); poll(); }, ['tv', 'movies', 'music', 'clips', 'radio', 'talk_interviews', 'talk_podcasts', 'talk_audiobooks']),
     h('h3', {}, 'Or add a YouTube channel'),
     h('p', { class: 'note' }, 'A channel URL, not a folder: its uploads become one channel and play from YouTube, resolved with yt-dlp as they air, so nothing is downloaded. Tick full-length to keep only videos 40 minutes or longer, which turns a highlights feed into a replay channel stored as films. Off until you add one, and the public-domain and Creative Commons uploaders in the starter guide are the ones its docs recommend.'),
     addYoutubeForm(() => { reload(); poll(); }),
@@ -806,6 +836,7 @@ async function tabLibraries(body) {
     list.replaceChildren(libTable(libs, reload, poll),
       h('div', { class: 'row2' }, h('button', { onclick: async () => { await api('/api/scan', { method: 'POST', body: {} }); poll(); } }, 'Scan all libraries')));
     starterPacks(starters, reload, poll);
+    musicChannels(music, reload, poll);
   }
   reload(); poll();
 }

@@ -1,13 +1,15 @@
 # Tools
 
-Five scripts under `tools/`. Two of them are **part of the server**, which is why the directory is
-copied into the image (`Dockerfile:29`) rather than shipped alongside it.
+Scripts under `tools/`. Two of them are **part of the server**, which is why the directory is copied into
+the image (`Dockerfile:29`) rather than shipped alongside it.
 
 | Tool | Runs where | What it does |
 |---|---|---|
 | `mvtool.mjs` | anywhere, with a database copy | audits, fixes and undoes a music-video folder: renames to `Artist/Artist - Title.mp4`, writes the NFO and poster, parks duplicates in `.duplicates` |
 | `mvdl.py` | your own computer | a standalone downloader: artists from Navidrome, video lists from MusicBrainz, files from `yt-dlp`, the same folder layout |
 | `jfplan.mjs` | anywhere | reads a Jellyfin server and proposes a matching set of libraries and channel groups (read-only) |
+| `starter.mjs` | anywhere, with `yt-dlp` and a network | validates the starter catalog against archive.org, and asks each live pack whether it is still airing (`--live`) |
+| `music.mjs` | anywhere, with `yt-dlp` and a network | asks each offered music channel (`src/music.js`) what it lists now: videos, minutes, and how many titles read `Artist - Title` |
 | `mvlib.mjs` | **imported by the server** | the library index and name normalisation used when a music video is placed |
 | `mvfix.mjs` | **imported by the server** | the file-name and NFO repair used by the same path |
 
@@ -32,6 +34,16 @@ by the suite (`test/mvlib.test.js`, `test/mvfix.test.js`).
 
 All three are convenience: nothing in `src/` depends on them, and the server's own music-video path
 (`imvdb.js`) does not call them at runtime beyond `mvlib`/`mvfix`.
+
+## The catalog checkers
+
+`starter.mjs` proves the archive rows (a file that moved, an item that went dark, a duration that drifted)
+and, with `--live`, whether a live pack's feed is still airing. `music.mjs` is the same idea for the music
+channels the Libraries tab offers: it reads each curator's listing with the scanner's own parser and
+prints `OK`, `SHORT` or `DEAD` with the minutes and the share of titles that come apart as
+`Artist - Title`. A `SHORT` row would not fill a channel (`minChannelMinutes`), and a `DEAD` one is a
+curator that moved or went private: replace it or drop it rather than shipping it. Neither runs in the
+suite - both need `yt-dlp` and the network - and the `verified` date in each row is when they last ran.
 
 ## Why they live here rather than in a separate repository
 
