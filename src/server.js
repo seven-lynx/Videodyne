@@ -21,7 +21,7 @@ import { subsonicDiscover } from './navidrome.js';
 import { registerImvdb } from './imvdb.js';
 import { ensureSchedule, ensureChannelSchedule, rescheduleFuture } from './scheduler.js';
 import { probePending } from './media.js';
-import { Broadcaster, hideKeys } from './broadcaster.js';
+import { Broadcaster, hideKeys, tuneIn } from './broadcaster.js';
 import { installFatalHandlers } from './fatal.js';
 import { addAdPack, addAdUrls, adPackStatus, processAds, removeAd, removeAdPack } from './ads.js';
 import { AD_PACKS, packById, packSources } from './adpacks/index.js';
@@ -670,13 +670,8 @@ app.get('/api/channels/:id/promos', (req) => {
 // ---------------------------------------------------------------- live streams
 const live = new Map();
 function broadcaster(id) {
-  let b = live.get(id);
-  if (!b) {
-    b = new Broadcaster(db, id, (cid) => live.delete(cid));
-    live.set(id, b);
-    b.start();
-  }
-  return b;
+  // the entry goes in only once start() has returned: a tune-in that cannot start must leave nothing behind
+  return tuneIn(live, id, (cid) => new Broadcaster(db, cid, (gone) => live.delete(gone)));
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

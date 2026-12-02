@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { openDb } from '../src/db.js';
 import { syncLiveChannels } from '../src/channels.js';
-import { Broadcaster, createReaper } from '../src/broadcaster.js';
+import { Broadcaster, createReaper, tuneIn } from '../src/broadcaster.js';
 
 test('channels whose stream has gone are deleted and free their number', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-live-'));
@@ -109,4 +109,61 @@ test('a segment that never comes free is reported once and the retry list stays 
   assert.match(logged[0], /a\.ts/);
   for (const f of ['b.ts', 'c.ts', 'd.ts']) reaper.drop(f);
   assert.equal(reaper.pending(), 2, 'the list is capped, so a long session cannot grow it');
+});
+
+// A folder a player still holds is the one removal that used to cost the viewer the channel: the wipe threw out of
+// start(), so the tune-in died. Injected for the same reason as the reaper's rm - a held file cannot be made on demand.
+test('a live folder the OS will not release is left behind and the channel starts in the next one', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-start-'));
+  const db = openDb(dir);
+  try {
+    const b = new Broadcaster(db, 1);
+    b.dir = path.join(dir, 'live', '1_1');
+    b.loop = async () => { /* this case measures the folder, not the schedule */ };
+    b.rm = () => { throw Object.assign(new Error('still open'), { code: 'EPERM' }); };
+    b.start();
+    try {
+      assert.notEqual(b.dir, path.join(dir, 'live', '1_1'), 'the held folder is not reused');
+      assert.match(path.basename(b.dir), /^1_\d+$/, 'the fallback is still this channel\'s own folder');
+      assert.equal(fs.existsSync(b.dir), true, 'the channel starts in it instead of failing to start');
+    } finally {
+      b.stop();
+    }
+
+    // the wipe itself is unchanged: a folder that can be cleaned is kept, and the segments of the last run go
+    const kept = path.join(dir, 'live', '2_1');
+    const b2 = new Broadcaster(db, 2);
+    b2.dir = kept;
+    b2.loop = async () => { /* as above */ };
+    fs.mkdirSync(kept, { recursive: true });
+    fs.writeFileSync(path.join(kept, 'r1_00000.ts'), 'x');
+    b2.start();
+    try {
+      assert.equal(b2.dir, kept, 'a folder that can be cleaned is the one it starts in');
+      assert.equal(fs.existsSync(path.join(kept, 'r1_00000.ts')), false, 'the old segments are wiped');
+    } finally {
+      b2.stop();
+    }
+  } finally {
+    db.close?.();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// The other half of #25: the map used to take the entry before start() could throw, so one failed tune-in left a
+// broadcaster that had never started for every later viewer to inherit.
+test('a tune-in whose start throws leaves the map empty for the next viewer', () => {
+  const live = new Map();
+  const dead = { start() { throw new Error('no folder'); } };
+  assert.throws(() => tuneIn(live, 7, () => dead), /no folder/);
+  assert.equal(live.size, 0, 'nothing poisoned: the next viewer starts the channel again');
+
+  let built = 0;
+  const ok = { starts: 0, start() { this.starts++; } };
+  const first = tuneIn(live, 7, () => { built++; return ok; });
+  assert.equal(first, ok, 'a tune-in returns the broadcaster it started');
+  assert.equal(tuneIn(live, 7, () => { throw new Error('must not build twice'); }), ok, 'the second viewer shares it');
+  assert.equal(built, 1, 'built once');
+  assert.equal(ok.starts, 1, 'started once');
+  assert.equal(live.get(7), ok);
 });

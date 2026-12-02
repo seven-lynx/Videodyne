@@ -105,22 +105,28 @@ block's `end`.
 ## 6. The pause / rewind window
 
 The live playlist *is* the window: `windowSegs = max(6, pauseBufferMinutes × 60 / 4)` segments are
-advertised (`broadcaster.js:103-104`), so with the default ten minutes a player can seek back 150
+advertised (`broadcaster.js:106-108`), so with the default ten minutes a player can seek back 150
 segments — there is no second playlist and no separate buffer to keep in sync. `playlist()`
-(`:190-202`) emits the last `windowSegs` entries with `#EXT-X-MEDIA-SEQUENCE`, and a
+(`:197-209`) emits the last `windowSegs` entries with `#EXT-X-MEDIA-SEQUENCE`, and a
 `#EXT-X-DISCONTINUITY` at each run boundary so a player knows the encoder restarted between blocks.
 
 Files are kept a little longer than they are advertised — `windowSegs + 6` before the oldest is dropped
-(`:181`) — which absorbs a player that is a segment behind. A dropped file the OS refuses to unlink is
+(`:188`) — which absorbs a player that is a segment behind. A dropped file the OS refuses to unlink is
 parked by `createReaper` and retried on the next sync, reported once if it never comes free; stopping
-the channel removes the folder entirely, which is the backstop (`:142-154`).
+the channel removes the folder entirely, which is the backstop (`:149-159`).
+
+The same hold meets a channel at the other end, and there it used to cost the viewer the stream: a start
+wipes its folder before it plays (`:124-127`), so a player still holding a segment of the previous run
+answered `EPERM`/`EBUSY` and the tune-in failed. Now the wipe retries, and if the folder still will not
+go the channel starts in the next numbered folder instead — the one it could not clean is reported and
+left behind (`clearLiveFolder`, `:654-666`; `nextFolder`, `:647-651`), never reused.
 
 Two different stops, and the difference matters when a stream seems to linger:
 
 - **explicit** — the last viewer calls `POST /live/:id/stop`, `leave()` stops the channel at once
-  (`:135-138`);
+  (`:141-145`);
 - **abandoned** — a viewer that simply stops fetching is forgotten after 25 s and the channel then
-  stops, but not before it has been alive 25 s (`:127-131`).
+  stops, but not before it has been alive 25 s (`:134-138`).
 
 So "one encoder per watched channel, stopped 25 seconds after the last viewer leaves" is true for the
 abandoned case; an explicit stop is immediate.
