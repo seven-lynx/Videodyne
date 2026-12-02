@@ -359,7 +359,7 @@ app.delete('/api/channels', async () => { // every empty (non-live) channel
 });
 
 app.patch('/api/channels/:id', async (req, reply) => {
-  const { name, number, enabled } = req.body || {};
+  const { name, number, enabled, ads } = req.body || {};
   const id = req.params.id;
   if (name !== undefined && (name === null || typeof name === 'string')) db.prepare('UPDATE channels SET name_override=? WHERE id=?').run(name && name.trim() ? name.trim().slice(0, 80) : null, id);
   if (number !== undefined && Number.isInteger(number) && number > 0) {
@@ -372,6 +372,12 @@ app.patch('/api/channels/:id', async (req, reply) => {
   if (enabled !== undefined) {
     db.prepare('UPDATE channels SET enabled=? WHERE id=?').run(enabled ? 1 : 0, id);
     if (enabled) ensureChannelSchedule(db, Number(id));
+  }
+  if (ads !== undefined) {
+    // advert breaks change the shape of this channel's guide, so its future is planned again - this channel
+    // only, because the other channels' schedules are not what the owner just changed
+    db.prepare('UPDATE channels SET ads=? WHERE id=?').run(ads ? 1 : 0, id);
+    await rescheduleFuture(db, Date.now() / 1000, [Number(id)]);
   }
   return db.prepare(`SELECT ${CHANNEL_COLUMNS} FROM channels WHERE id=?`).get(id);
 });
@@ -397,7 +403,7 @@ app.post('/api/channels/custom', async (req, reply) => {
       if (!real || !fs.existsSync(real) || !fs.statSync(real).isDirectory()) return reply.code(400).send({ error: `folder not found / not allowed: ${p}` });
       folders.push(real);
     }
-    const made = createCustomChannel(db, { name: body.name, kind: body.kind, libraryIds: body.libraryIds, folders });
+    const made = createCustomChannel(db, { name: body.name, kind: body.kind, libraryIds: body.libraryIds, folders, ads: body.ads === true });
     let channel = made.channel;
     if (made.newLibraryIds.length) {
       // A folder that was not a library holds nothing until it is read, and `inferChannels` builds a

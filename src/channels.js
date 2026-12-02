@@ -167,7 +167,7 @@ function allocate(name, kind, taken) {
 // to the guide, and `network` is in it because the guide's Networks chip filters on that field - a field the
 // client is not given is a chip that cannot answer. Studio, group, talk and live channels are outside the
 // roster and carry no network, so they answer `null` there.
-export const CHANNEL_COLUMNS = 'id, key, kind, COALESCE(name_override, auto_name) AS name, auto_name, name_override, number, enabled, item_count, grp, network';
+export const CHANNEL_COLUMNS = 'id, key, kind, COALESCE(name_override, auto_name) AS name, auto_name, name_override, number, enabled, item_count, grp, network, ads';
 
 const title = (s) => s.replace(/\b\w/g, (c) => c.toUpperCase());
 
@@ -720,7 +720,7 @@ function claim(db, libraryId, label) {
  *
  * Answers `{ channel, newLibraryIds }`: the libraries this created, so the caller can scan them.
  */
-export function createCustomChannel(db, { name, kind = 'tv', libraryIds = [], folders = [] }) {
+export function createCustomChannel(db, { name, kind = 'tv', libraryIds = [], folders = [], ads = false }) {
   const label = String(name || '').trim().slice(0, 60);
   if (!label) throw withStatus(400, 'give the channel a name');
   const type = CUSTOM_LIB_TYPE[kind];
@@ -751,6 +751,9 @@ export function createCustomChannel(db, { name, kind = 'tv', libraryIds = [], fo
     for (const p of dirs) added.push(Number(ins.run(baseName(p), p, type, label).lastInsertRowid));
   });
   inferChannels(db);
+  // a channel the owner made is theirs, so it does not break for adverts until they ask: the planner builds
+  // the row, so the switch is written once it exists (`PATCH /api/channels/:id {ads}` changes it later)
+  if (!ads) db.prepare('UPDATE channels SET ads=0 WHERE key=?').run(groupKey(label));
   return { channel: db.prepare(`SELECT ${CHANNEL_COLUMNS} FROM channels WHERE key=?`).get(groupKey(label)) || null, newLibraryIds: added };
 }
 

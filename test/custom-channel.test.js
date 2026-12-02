@@ -68,6 +68,23 @@ test('a folder added later joins the channel, and one taken away leaves it', () 
   assert.equal(db.prepare('SELECT group_mode FROM libraries WHERE id=?').get(newLibraryIds[0]).group_mode, 'inferred', 'and goes back to the default mode');
 });
 
+test('a custom channel starts without advert breaks, and the form can ask for them', () => {
+  const { db, lib, item } = setup();
+  const a = lib('Films A', 'movies'); item(a, 'movie', 'A Film');
+  const quiet = createCustomChannel(db, { name: 'Quiet', kind: 'movies', libraryIds: [a] }).channel;
+  assert.equal(quiet.ads, 0, 'a channel the owner made breaks for adverts by default');
+  const b = lib('Films B', 'movies'); item(b, 'movie', 'B Film');
+  const loud = createCustomChannel(db, { name: 'Loud', kind: 'movies', libraryIds: [b], ads: true }).channel;
+  assert.equal(loud.ads, 1, 'asking for advert breaks on the form did not switch them on');
+});
+
+test('the two set chip names are reserved', () => {
+  const { db, lib, item } = setup();
+  const a = lib('Films', 'movies'); item(a, 'movie', 'A Film');
+  assert.throws(() => createCustomChannel(db, { name: 'Custom', kind: 'movies', libraryIds: [a] }), (e) => e.statusCode === 409);
+  assert.throws(() => createCustomChannel(db, { name: 'included', kind: 'movies', libraryIds: [a] }), (e) => e.statusCode === 409);
+});
+
 test('a folder with no media yet is added, but there is no channel to air', () => {
   const { db } = setup();
   const { channel, newLibraryIds } = createCustomChannel(db, { name: 'Empty', kind: 'movies', folders: ['/media/Nothing Here'] });

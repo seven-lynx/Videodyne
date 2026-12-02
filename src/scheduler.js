@@ -445,7 +445,9 @@ function extendOne(db, c, ctx, now) {
   // the spots this kind may air (`AD_KINDS`): a television spot is television on TV, clips and film
   // channels alike, while a trailer stays on the film channels it was made for
   const kinds = AD_KINDS[c.kind] || ['all'];
-  const pool = ctx.ads.filter((a) => kinds.includes(a.kind));
+  // `channels.ads` is the owner's switch. Off means no break and no filler before a programme on this
+  // channel, whatever the global setting says - which is how a channel they made starts.
+  const pool = c.ads ? ctx.ads.filter((a) => kinds.includes(a.kind)) : [];
   extendChannel(db, c, ctx.settings, pool, now, now + HORIZON_HOURS * 3600, ctx.idents);
 }
 function prune(db, now) {
@@ -457,7 +459,7 @@ function prune(db, now) {
 
 /** Synchronous, for ONE channel (used by a broadcaster that finds a hole in its schedule). */
 export function ensureChannelSchedule(db, channelId, now = Date.now() / 1000) {
-  const c = db.prepare("SELECT id, kind, network FROM channels WHERE id=? AND enabled=1 AND item_count>0 AND kind<>'live'").get(channelId);
+  const c = db.prepare("SELECT id, kind, network, ads FROM channels WHERE id=? AND enabled=1 AND item_count>0 AND kind<>'live'").get(channelId);
   if (c) extendOne(db, c, planContext(db), now);
 }
 
@@ -470,7 +472,7 @@ export function ensureSchedule(db, now = Date.now() / 1000) {
       const ctx = planContext(db);
       // channels with nothing ahead are planned first: a scan or a rebuild can leave several bare, and a
       // guide that is already full must never delay the one channel a viewer is waiting on
-      const chans = db.prepare(`SELECT c.id, c.kind, c.network, EXISTS(SELECT 1 FROM programmes p WHERE p.channel_id=c.id AND p.end>?) AS ahead
+      const chans = db.prepare(`SELECT c.id, c.kind, c.network, c.ads, EXISTS(SELECT 1 FROM programmes p WHERE p.channel_id=c.id AND p.end>?) AS ahead
         FROM channels c WHERE c.enabled=1 AND c.item_count>0 AND c.kind<>'live' ORDER BY ahead, c.id`).all(now);
       for (const c of chans) {
         // one channel with odd data must never stop every channel after it from being planned

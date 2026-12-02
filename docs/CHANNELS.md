@@ -200,6 +200,10 @@ channels you made are still one tab in the guide. The name is reserved - `create
 `Custom` and `Included` as a channel name - and a channel that loses every folder keeps no chip at all,
 so the Custom chip disappears again when the last one is emptied.
 
+It also starts with **advert breaks off** (`channels.ads = 0`): a channel you made is your broadcast, so
+a break is a choice rather than a default. The tick is on the create form and in the **Ads** column of
+the Channels tab, and switching it changes that channel's future guide and nothing else.
+
 A custom channel with a playlist behind it is a live channel instead, because a stream has no schedule to
 plan: `POST /api/live/preview` reads the list, the owner ticks an entry, and the picked URLs go into
 `libraries.live_pick` so a rescan mirrors only those (`src/iptv.js`). One playlist is one library - `path`

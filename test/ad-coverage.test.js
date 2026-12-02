@@ -24,8 +24,8 @@ function setup({ ads = [], settings = {} } = {}) {
   const lib = (name, type) => Number(db.prepare('INSERT INTO libraries(name,path,type) VALUES(?,?,?)').run(name, `/media/${name}`, type).lastInsertRowid);
   const item = (libraryId, kind, title, runtime) => Number(db.prepare('INSERT INTO items(library_id,kind,path,title,runtime,probed) VALUES(?,?,?,?,?,1)')
     .run(libraryId, kind, `/media/${title}.mkv`, title, runtime).lastInsertRowid);
-  const channel = (kind, name, ids) => {
-    const id = Number(db.prepare('INSERT INTO channels(key,kind,auto_name,enabled,item_count) VALUES(?,?,?,1,?)').run(`t:${name}`, kind, name, ids.length).lastInsertRowid);
+  const channel = (kind, name, ids, ads = 1) => {
+    const id = Number(db.prepare('INSERT INTO channels(key,kind,auto_name,enabled,item_count,ads) VALUES(?,?,?,1,?,?)').run(`t:${name}`, kind, name, ids.length, ads).lastInsertRowid);
     const link = db.prepare('INSERT INTO channel_items(channel_id,item_id) VALUES(?,?)');
     for (const i of ids) link.run(id, i);
     return id;
@@ -84,4 +84,19 @@ test('a spoken-word station takes a break between two programmes', () => {
   assert.ok(rows.length >= 2, `a half-hour programme should be followed by a break, got ${rows.length}`);
   assert.ok(rows.every((r) => r.programme_id == null), 'the break belongs to no programme');
   assert.equal(overlaps(ch), 0, 'the break sits after the programme that just ended');
+});
+
+test('a channel switched off for adverts takes no break, and switching it on gives one back', () => {
+  const { db, lib, item, channel, breaks } = setup({ ads: [{ title: 'Pack Spot' }] });
+  const films = lib('Films', 'movies');
+  const ch = channel('movie', 'Late Night', [item(films, 'movie', 'A Film', 6000)], 0);
+  ensureChannelSchedule(db, ch, NOW);
+  assert.equal(breaks(ch).length, 0, 'a channel with advert breaks switched off still took one');
+  assert.ok(db.prepare("SELECT COUNT(*) AS n FROM blocks WHERE channel_id=? AND kind='content'").get(ch).n > 0, 'and it still airs');
+  // the switch is the owner's: `PATCH /api/channels/:id {ads}` writes the column, and the next plan follows it
+  db.prepare('UPDATE channels SET ads=1 WHERE id=?').run(ch);
+  db.prepare('DELETE FROM blocks WHERE channel_id=?').run(ch); // what `rescheduleFuture` does to one channel
+  db.prepare('DELETE FROM programmes WHERE channel_id=?').run(ch);
+  ensureChannelSchedule(db, ch, NOW);
+  assert.ok(breaks(ch).length > 0, 'switching advert breaks back on did not restore the break');
 });
