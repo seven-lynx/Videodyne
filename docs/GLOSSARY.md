@@ -13,7 +13,7 @@ Terms that mean something specific here, with the file that decides them.
 | **block** | one playable piece inside a programme. A programme is usually several blocks | `db.js:68-74` |
 | **segment** | a 4-second HLS file written by ffmpeg; what a player actually fetches | `broadcaster.js` `SEG_SECONDS` |
 | **run** | one ffmpeg process, one block; `r<n>_<seg>.ts` is its output | `broadcaster.js:583-612` |
-| **reel** | an advert longer than 10 minutes — a recorded ad break, entered at a random offset unless its adverts were cut out at import (`ads.cuts`) | `scheduler.js:104` `REEL`, `adSpots` `scheduler.js:182` |
+| **reel** | an advert longer than 10 minutes — a recorded ad break, entered at a random offset unless its adverts were cut out at import (`ads.cuts`) | `scheduler.js:105` `REEL`, `adSpots` `scheduler.js:183` |
 | **ident** | a short station identity clip before a programme: generated, or one of yours | `scheduler.js:107`, `broadcaster.js:553` |
 | **promo** | the "coming up next" announcement: a script, then a Piper recording | `promo.js`, `tts.js` |
 | **closedown / sign-off** | the overnight test card | `scheduler.js:120-132` |

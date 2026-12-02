@@ -3,6 +3,7 @@ import { tx, getSettings } from './db.js';
 import { buildPromo } from './promo.js';
 import { ttsReady, voiceSpeed } from './tts.js';
 import { classify, daypartWeight, pickWeighted, guessAdYear, eraWeight, programmeYear } from './daypart.js';
+import { CUT_FLOOR } from './media.js';
 
 /**
  * The "broadcast" schedule. It is generated ahead of time and *persisted*, so the guide
@@ -157,8 +158,8 @@ function rankAds(ads, year, state) {
 
 /** A break lands within this many seconds of the slot it was given. */
 export const FILL_TOLERANCE = 1;
-/** A spot is never cut below this: a fragment is not an advert. */
-const FILL_FLOOR = 3;
+/** A spot is never cut below this: a fragment is not an advert - `media.js` owns the number, so the scan and the break drop the same one. */
+export const FILL_FLOOR = CUT_FLOOR;
 /** How many ranked candidates a combination search considers: a bound, so a big library costs a small one. */
 const SEARCH_PIECES = 24;
 

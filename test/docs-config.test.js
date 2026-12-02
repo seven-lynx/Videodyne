@@ -63,3 +63,24 @@ test('the range and enum tables describe the same keys the defaults do', () => {
   const unknown = [...ranged, ...enums].filter((k) => !defaults.has(k));
   assert.deepEqual(unknown, [], 'keys in RANGES/ENUMS that DEFAULTS does not declare');
 });
+
+test('docs/FEATURES.md states the ad policy src/scheduler.js implements', () => {
+  // The other half of the same problem: docs/SETTINGS.md and docs/ENVIRONMENT.md are held to the
+  // code by name above, and the ad policy was held to it by nothing - the rotation window, the fill
+  // tolerance and the spot floor were three numbers a person could only find by reading the
+  // scheduler. The numbers are compared, not the prose: a constant that moves without its sentence
+  // moving is how this document quietly stops being true.
+  const words = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+  const scheduler = read('src/scheduler.js');
+  const window = Number(/export const AD_WINDOW = (\d+)/.exec(scheduler)?.[1]);
+  const tolerance = Number(/export const FILL_TOLERANCE = (\d+)/.exec(scheduler)?.[1]);
+  // The floor has one literal in the tree, in the module that scans a recording: scheduler.js reads
+  // it back as `FILL_FLOOR`, and media.js must never import the scheduler (tts.js -> media.js).
+  const floor = Number(/export const CUT_FLOOR = (\d+)/.exec(read('src/media.js'))?.[1]);
+  assert.ok(window && tolerance && floor, `could not read the ad constants: ${window}/${tolerance}/${floor}`);
+  const doc = read('docs/FEATURES.md');
+  const second = tolerance === 1 ? 'a second' : `${tolerance} seconds`;
+  assert.ok(doc.includes(`sits out ${words[window]} breaks`), `the rotation window is ${window} breaks`);
+  assert.ok(doc.includes(`within ${second}`), `a break lands within ${tolerance} s of its slot`);
+  assert.ok(doc.includes(`below ${words[floor]} seconds`), `a spot is never cut below ${floor} s`);
+});
