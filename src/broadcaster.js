@@ -97,6 +97,8 @@ export class Broadcaster {
     this.gCounter = 0; this.discCounter = 0;
     this.runs = []; this.runNo = 0; this.proc = null;
     this.retire = createReaper(); // segments the OS would not release yet: see createReaper
+    // start's wipe of this.dir: injected by a test, because a folder a player still holds cannot be made on demand
+    this.rm = (d) => fs.rmSync(d, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
     this.streamTime = 0; this.stopped = false;
     this.viewers = new Map();
     this.startedAt = Date.now();
@@ -119,7 +121,10 @@ export class Broadcaster {
 
   start() {
     this.dlog('start');
-    fs.rmSync(this.dir, { recursive: true, force: true });
+    // A viewer's player can still hold a segment of the previous run: retry the wipe the way stop() does, and if the
+    // folder still will not go take the next number instead of throwing - a folder that cannot be cleaned must not
+    // cost the channel.
+    if (!clearLiveFolder(this.dir, { rm: this.rm, id: this.id })) this.nextFolder();
     fs.mkdirSync(this.dir, { recursive: true });
     const kind = this.db.prepare('SELECT kind FROM channels WHERE id=?').get(this.id)?.kind;
     (kind === 'live' ? this.loopLive() : this.loop()).catch((e) => console.error(`[ch${this.id}] broadcaster crashed`, e));
@@ -638,4 +643,37 @@ export class Broadcaster {
       });
     });
   }
+
+  /** The next live folder: the sibling of one the OS would not let go of, never a reused name. */
+  nextFolder() {
+    this.tag = `${this.id}_${++instances}`;
+    this.dir = path.join(path.dirname(this.dir), this.tag);
+  }
+}
+
+/**
+ * Wipe the live folder before the channel starts in it. Windows refuses the recursive removal while another program
+ * still holds a file inside it (EPERM, or EBUSY), and a start is the one place that hold would cost the viewer the
+ * channel - so the failure is reported and handed back rather than thrown, and the caller takes the next folder.
+ * True when the folder is gone or was never there.
+ */
+export function clearLiveFolder(dir, { rm = (d) => fs.rmSync(d, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }), log = (msg) => console.error(msg), id = '?' } = {}) {
+  try { rm(dir); return true; }
+  catch (err) {
+    log(`[ch${id}] live folder ${dir} could not be cleaned (${err?.code || err}): starting in the next folder`);
+    return false;
+  }
+}
+
+/**
+ * Tune a channel in: the broadcaster a viewer already shares, or a new one started before it is registered - so a
+ * start that throws leaves nothing in the map for the next viewer to inherit.
+ */
+export function tuneIn(live, id, make) {
+  const had = live.get(id);
+  if (had) return had;
+  const b = make(id);
+  b.start();
+  live.set(id, b);
+  return b;
 }
