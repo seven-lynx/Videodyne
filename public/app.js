@@ -1,3 +1,5 @@
+import { resolveKey, VOLUME_STEP } from './keymap.js'; // the key table and the volume step it dispatches
+
 // replaceChildren stringifies null/arrays; make it behave like h() children
 const _rc = Element.prototype.replaceChildren;
 Element.prototype.replaceChildren = function (...k) { return _rc.apply(this, k.flat(Infinity).filter((x) => x != null && x !== false).map((x) => (x.nodeType ? x : String(x)))); };
@@ -513,41 +515,51 @@ function channelUpDown(dir) {
 }
 
 let digitTimer;
+/** Up/Down move the player's own volume, and the banner says where it landed (D1, Q2: per viewer). */
+function setVolume(dir) {
+  video.volume = Math.min(1, Math.max(0, Math.round((video.volume + dir * VOLUME_STEP) * 100) / 100));
+  if (dir > 0) video.muted = false; // volume-up off a muted player is not silence with a louder number
+  osdSay = `Volume ${Math.round(video.volume * 100)}%`;
+  showOsd(1500);
+}
+
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return; // browser shortcuts (Ctrl+F find, Ctrl+L address bar, Ctrl+K, Alt+Left...) are not ours
-  if (!$('#modal').classList.contains('hidden') || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
   if (!S.channels.length) return;
-  const fs = !!document.fullscreenElement;
-  switch (e.key) {
-    case 'ArrowLeft': fs ? seekBy(-10) : stepProg(-1); break;
-    case 'ArrowRight': fs ? seekBy(10) : stepProg(1); break;
-    case 'ArrowUp': fs ? channelUpDown(-1) : stepChannel(-1); break;
-    case 'ArrowDown': fs ? channelUpDown(1) : stepChannel(1); break;
-    case 'PageUp': channelUpDown(-1); break;
-    case 'PageDown': channelUpDown(1); break;
-    case 'Enter': { const ch = S.channels[S.selCh]; if (tunable(ch, S.selProg)) tune(S.selCh); break; }
-    case ' ': case 'k': case 'K': togglePause(); break;
-    case 'l': case 'L': case 'End': goLive(); break;
-    case '[': cycleFilter(-1); break;
-    case ']': cycleFilter(1); break;
-    case 'f': case 'F': toggleFullscreen(); break;
-    case 'g': case 'G': exitFullscreen(); break;
-    case 's': case 'S': stopPlaying(); break;
-    case 'c': case 'C': toggleSubtitles(); break;
-    case 'm': case 'M': video.muted = !video.muted; break;
-    case 'i': case 'I': if (S.playing != null) toggleInfo(); break;
-    default:
-      if (/^\d$/.test(e.key)) {
-        S.digits = (S.digits + e.key).slice(-3);
-        osdDigits = S.digits;
-        showOsd(2500);
-        clearTimeout(digitTimer);
-        digitTimer = setTimeout(() => {
-          const ci = S.channels.findIndex((c) => c.number === Number(S.digits));
-          S.digits = ''; osdDigits = '';
-          if (ci >= 0) { selectNow(ci, true); tune(ci); } else hideOsd();
-        }, 1400);
-      } else return;
+  // Which keys mean what, and nothing fires inside an input or behind the setup dialog: `keymap.js`.
+  const act = resolveKey(e.key, {
+    playing: S.playing != null,
+    typing: /INPUT|TEXTAREA|SELECT/.test(e.target.tagName),
+    modal: !$('#modal').classList.contains('hidden'),
+  });
+  if (!act) return;
+  switch (act.action) {
+    case 'volume': setVolume(act.step); break;
+    case 'channel': channelUpDown(act.step); break;
+    case 'browse-channel': stepChannel(act.step); break;
+    case 'browse-programme': stepProg(act.step); break;
+    case 'seek': seekBy(act.step); break;
+    case 'tune': if (tunable(S.channels[S.selCh], S.selProg)) tune(S.selCh); break;
+    case 'pause': togglePause(); break;
+    case 'live': goLive(); break;
+    case 'filter': cycleFilter(act.step); break;
+    case 'fullscreen': toggleFullscreen(); break;
+    case 'guide': exitFullscreen(); break;
+    case 'stop': stopPlaying(); break;
+    case 'subtitles': toggleSubtitles(); break;
+    case 'mute': video.muted = !video.muted; break;
+    case 'info': if (S.playing != null) toggleInfo(); break;
+    case 'digit':
+      S.digits = (S.digits + act.step).slice(-3);
+      osdDigits = S.digits;
+      showOsd(2500);
+      clearTimeout(digitTimer);
+      digitTimer = setTimeout(() => {
+        const ci = S.channels.findIndex((c) => c.number === Number(S.digits));
+        S.digits = ''; osdDigits = '';
+        if (ci >= 0) { selectNow(ci, true); tune(ci); } else hideOsd();
+      }, 1400);
+      break;
   }
   e.preventDefault();
 });

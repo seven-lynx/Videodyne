@@ -57,7 +57,7 @@ The complete feature list, by area. For what's new in each version see the [rele
 - **Info banner** with a progress bar, "N min left", what's next, and how far behind live you are. On radio the banner follows the *track* you are watching. In fullscreen the same key also opens a card over the picture: the channel's number, name and medium, then the poster, title and a two-line description of what is airing.
 - **Channel surfing**: number entry (0-9), last channel, channel up/down.
 - **Nine themes**: Classic, Vintage, 90s, Modern, Aero, Teletext, Synthwave, and two Satellite looks (classic and HD) inspired by the early-2000s UK satellite guide. Web and Android TV.
-- **Keyboard control** on the web (arrows, Enter, 0-9, Space, **S** to stop watching, **C** for subtitles, L, F, G/Esc, `[` `]`).
+- **Keyboard control** on the web, reading like a remote: **↑**/**↓** for the volume, **←**/**→** to change channel (with nothing playing they still browse the guide), `,`/`.` to seek, Enter, 0-9, Space, **S** to stop watching, **C** for subtitles, L, F, G, `[` `]`.
 - **Fullscreen on select** option.
 
 ## Authentic TV presentation

@@ -48,8 +48,9 @@ Every client implements the same shape, because they render the same `/api/epg` 
 - **channel surfing**: number entry, channel up/down, last channel;
 - nine themes (Classic, Vintage, 90s, Modern, Aero, Teletext, Synthwave, and two Satellite looks).
 
-The web UI additionally has keyboard control (arrows, Enter, 0–9, Space, `S` to stop watching, `C` for
-subtitles, `L`, `F`, `G`/`Esc`, `[` `]`) and an optional fullscreen-on-select mode.
+The web UI additionally has keyboard control that reads like a remote (`↑`/`↓` volume, `←`/`→` channel,
+`,`/`.` seek, Enter, 0–9, Space, `S` to stop watching, `C` for subtitles, `L`, `F`, `G`, `[` `]`; with
+nothing playing the arrows browse the guide instead) and an optional fullscreen-on-select mode.
 
 ## Building and running each one
 
