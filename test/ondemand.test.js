@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import Fastify from 'fastify';
 import { openDb } from '../src/db.js';
-import { browse, series, continueWatching, recordProgress, registerOnDemand } from '../src/ondemand.js';
+import { browse, series, continueWatching, positionOf, recordProgress, registerOnDemand } from '../src/ondemand.js';
 
 // The On Demand view reads the same two tables the guide does, but nothing it shows ever went through
 // `programmes`: a film is a row in `items`, and a series is the `shows` row its episodes hang from.
@@ -292,6 +292,33 @@ test('the routes store a place, refuse a broken body, and answer 404 for a file 
     assert.equal(got.statusCode, 200);
     assert.deepEqual(got.json().items.map((r) => [r.id, r.position, r.duration]), [[id, 1200, 6000]]);
     assert.equal((await list('')).statusCode, 400, 'the row needs a viewer too');
+  } finally { await app.close(); done(); }
+});
+
+// A detail page opens one item, and the item may be the ninth one played: the continue list cannot answer
+// that, so the single-row read is its own route with the same rules one level down (OND O5).
+test('one item\'s place is read on its own, and a file nobody started is zeroes', async () => {
+  const { db, lib, film, done } = fresh('videodyne-ond-place-');
+  const app = Fastify();
+  registerOnDemand(app, db);
+  try {
+    const id = film(lib('Films', 'movies'), 'Arrival', { runtime: 6000, mtime: 100 });
+    assert.deepEqual(positionOf(db, 'ana', id), { position: 0, duration: null, done: false }, 'nothing played yet');
+
+    recordProgress(db, { viewer: 'ana', item: id, position: 1200, duration: 6000 });
+    assert.deepEqual(positionOf(db, 'ana', id), { position: 1200, duration: 6000, done: false });
+    assert.equal(positionOf(db, 'bo', id).position, 0, 'a place belongs to one viewer');
+
+    const r = await app.inject({ method: 'GET', url: `/api/ondemand/progress?viewer=ana&item=${id}` });
+    assert.equal(r.statusCode, 200);
+    assert.deepEqual(r.json(), { item: id, position: 1200, duration: 6000, done: false });
+
+    assert.equal((await app.inject({ method: 'GET', url: `/api/ondemand/progress?item=${id}` })).statusCode, 400, 'a viewer is required, as on the write');
+    assert.equal((await app.inject({ method: 'GET', url: '/api/ondemand/progress?viewer=ana&item=soon' })).statusCode, 400, 'an item id is required');
+
+    // Q3, the same rule the list follows: the file changed under the row, so the row is not started
+    db.prepare('UPDATE items SET mtime=? WHERE id=?').run(200, id);
+    assert.equal(positionOf(db, 'ana', id).position, 0, 'a replaced file reads as not started');
   } finally { await app.close(); done(); }
 });
 

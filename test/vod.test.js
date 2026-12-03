@@ -81,6 +81,29 @@ test('the ladder plays what a browser plays, remuxes a container it does not, an
   assert.equal(verdict({ container: 'mp4', vcodec: null, acodec: null }), 'transcode');
 });
 
+test('the verdict route answers the rung a client must choose, and starts nothing', async () => {
+  const { db, root, lib, put, done } = fresh('videodyne-vod-verdict-');
+  const app = Fastify();
+  let probes = 0;
+  // a probe that counts, and a spawn that would fail the case: choosing a rung must not spend an encoder
+  registerVod(app, db, {
+    probe: async () => { probes++; return { container: 'mkv', vcodec: 'hevc', acodec: 'aac', duration: 90 }; },
+    spawn: () => { throw new Error('a verdict must not start a child'); },
+  });
+  try {
+    const mkv = put(lib('Films'), path.join(root, 'film.mkv'));
+    const r = await app.inject({ method: 'GET', url: `/vod/${mkv}/verdict` });
+    assert.equal(r.statusCode, 200);
+    assert.deepEqual(r.json(), { id: mkv, mode: 'transcode', duration: 90 });
+    assert.equal(probes, 1, 'one probe answered it');
+    const again = await app.inject({ method: 'GET', url: `/vod/${mkv}/verdict` });
+    assert.equal(again.json().mode, 'transcode');
+    assert.equal(probes, 1, 'and the second ask is the cached one, as the pipe caches its own');
+    const gone = await app.inject({ method: 'GET', url: '/vod/999999/verdict' });
+    assert.equal(gone.statusCode, 404, 'a file that is not there is a 404, not an empty verdict');
+  } finally { await app.close(); done(); }
+});
+
 test('a play with no range is the whole file, and it says so', async () => {
   const { db, root, lib, put, done } = fresh('videodyne-vod-whole-');
   const app = Fastify();

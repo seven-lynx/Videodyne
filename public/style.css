@@ -254,6 +254,41 @@ textarea { width: 100%; min-height: 80px; }
 [data-theme="satellite"] .cell.sel .s { color: #222; }
 [data-theme="satellite"] .cell.now { border-top: 0; }
 [data-theme="satellite-hd"] .cell.now .t { color: var(--sel); }
+
+/* ---------- on demand: the library beside the guide (OND O5) ----------
+   The grid is a mode of the same page, so it borrows the guide's tokens rather than a palette of its own:
+   cells for tiles, `--sel` for the one button a viewer is meant to press, `--accent` for the resume bar. */
+.odentry { margin-right: 4px; }                                  /* pinned first, before the filter chips */
+.odchips { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+.odrow { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.odlabel { color: var(--dim); font-size: .72em; letter-spacing: .06em; text-transform: uppercase; min-width: 3.4em; }
+.odgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; padding: 16px; }
+.odtile { position: relative; cursor: pointer; border: 2px solid var(--line); border-radius: var(--radius); background: linear-gradient(var(--cell), var(--cell2)); overflow: hidden; }
+.odtile:hover, .odtile:focus { border-color: var(--accent); outline: none; }
+.odtile img { display: block; width: 100%; aspect-ratio: 2 / 3; object-fit: cover; background: #000; }
+.odtile > .odart { width: 100%; aspect-ratio: 2 / 3; background: var(--past); }
+.odtile .t { padding: 6px 8px 0; font-weight: 700; font-size: .92em; line-height: 1.2; }
+.odtile .s { padding: 2px 8px 8px; color: var(--dim); font-size: .8em; }
+.odbar { height: 4px; background: var(--line); }
+.odbar i { display: block; height: 100%; background: var(--accent); }
+.odmsg { padding: 40px; text-align: center; color: var(--dim); }
+.oddetail { display: flex; gap: 18px; padding: 18px 20px; align-items: flex-start; }
+.oddetail .odart { width: 200px; flex: 0 0 200px; }
+.oddetail .odart img { display: block; width: 100%; border-radius: var(--radius); border: 2px solid var(--frame); background: #000; }
+.odbody { min-width: 0; flex: 1; }
+.odbody h2 { margin: 0 0 2px; font-size: 1.7em; }
+.odbody h3 { margin: 14px 0 6px; color: var(--dim); font-size: .9em; letter-spacing: .05em; text-transform: uppercase; }
+.odbody .plot { max-width: 78ch; }
+.odbody .cast { color: var(--dim); font-size: .85em; margin-top: 6px; }
+.odback { margin-bottom: 8px; }
+.odacts { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.odacts button.on { background: var(--sel); color: var(--sel-txt); border-color: var(--sel); font-weight: 700; }
+.odsea { border-top: 1px solid var(--line); margin-top: 10px; }
+.odep { display: flex; gap: 12px; align-items: baseline; padding: 6px 8px; border-radius: var(--radius); cursor: pointer; }
+.odep:hover, .odep:focus { background: var(--cell); outline: none; }
+.odep .n { width: 2.2em; color: var(--sel); font-weight: 700; }
+.odep .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.odep .s { color: var(--dim); font-size: .85em; }
 [data-theme^="satellite"] .toolbar { background: #141c66; border-top: 0; }
 [data-theme^="satellite"] .chip { border-color: #4d63c4; color: #cfdcff; border-radius: 0; font-weight: 700; }
 [data-theme^="satellite"] .chip.on { background: var(--sel); color: #000; border-color: var(--sel); }

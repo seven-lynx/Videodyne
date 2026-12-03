@@ -250,6 +250,26 @@ export function registerVod(app, db, { probe: pr = probe, spawn: sp = spawn } = 
   });
 
   /**
+   * `GET /vod/:id/verdict` - which rung of the ladder this file needs, without starting anything.
+   *
+   * A client has to choose between `/file` and `/stream` before it sets a `src`, and neither route can
+   * tell it: `/file` serves an MKV happily (the browser then shows a black frame), and `/stream` answers
+   * `409` only after an encoder was asked for. This is the read that decides, on the same cached probe
+   * the pipe uses, so asking twice costs one ffprobe and no session and nothing is counted against the
+   * cap. `container` is the extension, as in `fileFor`, so an MP4 is `direct` rather than a `remux`.
+   */
+  app.get('/vod/:id/verdict', async (req, reply) => {
+    const f = fileFor(db, req.params.id);
+    if (!f) return reply.code(404).send({ error: 'no such file' });
+    const info = await probeItem(f, pr);
+    return {
+      id: Number(req.params.id),
+      mode: verdict({ container: f.container, vcodec: info?.vcodec, acodec: info?.acodec }),
+      duration: info?.duration ?? null,
+    };
+  });
+
+  /**
    * `GET /vod/:id/stream?pos=` - one forward-only fragmented-MP4 pipe for one viewer (D4: a seek tears it
    * down and asks again at the new position). `pos` is seconds, clamped into the file.
    *
