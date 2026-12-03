@@ -1,9 +1,10 @@
-// The encoder pair, resolved at run time and never bundled (ruling 12, PLAN.md §6, 2026-11-29). A first run
-// takes `FFMPEG_PATH`/`FFPROBE_PATH` from the shell, then the pair already fetched into the profile, then
-// whatever `ffmpeg`/`ffprobe` the machine has on PATH, and only then downloads the pinned build into the
-// profile - hash-checked against the digest its publisher lists, before a single byte is extracted or run.
-// A failed download is a missing binary, not a failed launch: the server degrades exactly as it does when
-// `ffmpeg` is simply absent (docs/ENVIRONMENT.md, "Optional binaries").
+// The encoder pair, resolved at run time and never bundled into the app itself (ruling 12, PLAN.md §6,
+// 2026-11-29). A first run takes `FFMPEG_PATH`/`FFPROBE_PATH` from the shell, then the pair already
+// fetched into the profile, then the one the Windows setup placed in `<resources>\bin` (DEPI, 2026-12-02),
+// then whatever `ffmpeg`/`ffprobe` the machine has on PATH, and only then downloads the pinned build into
+// the profile - hash-checked against the digest its publisher lists, before a single byte is extracted or
+// run. A failed download is a missing binary, not a failed launch: the server degrades exactly as it does
+// when `ffmpeg` is simply absent (docs/ENVIRONMENT.md, "Optional binaries").
 //
 // This file requires no `electron`, so test/ drives every rule here with a fake fetch, a fake `tar`, a fake
 // filesystem and no download - the seam desktop/embedded.js and desktop/wizard/rules.js established.
@@ -22,6 +23,7 @@ const PINS = {
   'win32-x64': {
     archive: 'ffmpeg-n8.1.3-1004-g8524289d26-win64-gpl-8.1.zip',
     sha256: '0e0d8bf362390c7cb997979d8826131abc9b6f98bb7cf4ae579db417fa074139',
+    size: 197532469, // the archive's own Content-Length at pin time: the installer tells a user what Full costs
   },
   'linux-x64': {
     archive: 'ffmpeg-n8.1.3-1004-g8524289d26-linux64-gpl-8.1.tar.xz',
@@ -85,6 +87,10 @@ function plan(o = {}) {
   // the pair a previous run downloaded sits in `<profile>/ffmpeg/`, flat or under the archive's own top dir
   const kept = o.profileDir ? locate(path.join(o.profileDir, 'ffmpeg'), { platform, exists, readdir: o.readdir }) : null;
   if (kept) return { source: 'profile', ...kept, pin: null };
+  // what the Windows setup put there (`resources\bin`, DEPI) - ahead of PATH, so a 2019 ffmpeg on the
+  // machine cannot shadow the build the user chose at install time
+  const placed = o.resourcesDir ? locate(path.join(o.resourcesDir, 'bin'), { platform, exists, readdir: o.readdir }) : null;
+  if (placed) return { source: 'resources', ...placed, pin: null };
   if (onPathHere('ffmpeg') && onPathHere('ffprobe')) return { source: 'path', ffmpeg: '', ffprobe: '', pin: null };
   const pinned = o.pin !== undefined ? o.pin : pin(platform, arch);
   return { source: pinned ? 'fetch' : 'none', ffmpeg: '', ffprobe: '', pin: pinned };

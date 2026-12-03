@@ -9,6 +9,7 @@ const { killTree, createLog } = require('./supervisor');
 const { LEAVE_CHANNEL, closeAction, escapeAction } = require('./session');
 const { needsWizard, applyAnswers, wizardEnv, firewallNote } = require('./wizard/rules');
 const { plan: planEncoders, ensure: ensureEncoders } = require('./ffmpeg');
+const deps = require('./deps'); // the optional binaries a setup or Diagnostics can install (DEPI)
 const { ability, feed, manualUrl, versionNote, panel, SELF, MANUAL, OFF } = require('./update');
 const { checkBuild, installPlan } = require('./localbuild');
 
@@ -282,10 +283,10 @@ function onServerState(st) {
 // cannot find (docs/ENVIRONMENT.md, "Optional binaries").
 async function resolveEncoders(profileDir) {
   try {
-    if (planEncoders({ profileDir }).source === 'fetch') {
+    if (planEncoders({ profileDir, resourcesDir: process.resourcesPath }).source === 'fetch') {
       log.write('[ffmpeg] no encoder on this machine: downloading the pinned ffmpeg/ffprobe pair into the profile (once)');
     }
-    const step = await ensureEncoders({ profileDir });
+    const step = await ensureEncoders({ profileDir, resourcesDir: process.resourcesPath });
     if (step.source === 'fetched') log.write(`[ffmpeg] the pinned pair is in ${path.join(profileDir, 'ffmpeg')}`);
     return { ffmpeg: step.ffmpeg, ffprobe: step.ffprobe };
   } catch (e) {
@@ -315,6 +316,9 @@ async function startEmbedded() {
   // the wizard's LAN answer is the only thing that binds more than loopback (wizard/rules.js)
   const { host } = wizardEnv(st);
   const encoders = await resolveEncoders(userData);
+  // the three optional binaries: an absolute path where the profile or the setup's `resources\bin` holds
+  // one, and nothing where the server's own default already answers (desktop/deps.js `envFor`)
+  const tools = deps.envFor(depsOpts());
   const tmpDir = path.join(app.getPath('temp'), 'videodyne');
   server = createEmbedded({
     root: runtime.root, command: runtime.command, args: runtime.args, cwd: runtime.root, port,
@@ -322,7 +326,7 @@ async function startEmbedded() {
     // built before the probe left a gate on the fallback port watching a child still on 8420.
     makeEnv: (p) => serverEnv(process.env, {
       port: p, host, configDir: userData, tmpDir, browseRoots: roots,
-      fontFile: font, ffmpeg: encoders.ffmpeg, ffprobe: encoders.ffprobe,
+      fontFile: font, ffmpeg: encoders.ffmpeg, ffprobe: encoders.ffprobe, ...tools,
     }),
     log,
     kill: (child) => killTree(child),
@@ -458,6 +462,28 @@ ipcMain.handle('update:get', () => updateSnapshot());
 ipcMain.handle('update:check', () => askReleaseLine());
 ipcMain.handle('update:install', async () => { await installUpdate(); return updateSnapshot(); });
 ipcMain.handle('update:open', async () => { await shell.openExternal(manualUrl()); return updateSnapshot(); });
+
+// ---- the optional binaries (DEPI/S2) -----------------------------------------------------------
+// Desktop/deps.js decides where each one goes and what counts as installed; these two handlers are the
+// only way the guide's Diagnostics tab asks, and the answer is a snapshot rather than a dialog for the
+// same reason the update pair above is. `local` is false when this window points at another machine: the
+// binaries belong to the machine that encodes, so a button here would install something nobody uses.
+const depsOpts = () => ({
+  platform: process.platform, arch: process.arch,
+  profileDir: app.getPath('userData'), resourcesDir: process.resourcesPath,
+});
+const depsSnapshot = () => ({ ...deps.state(depsOpts()), local: embeddedWanted() });
+ipcMain.handle('deps:get', () => depsSnapshot());
+ipcMain.handle('deps:install', async (_e, names) => {
+  if (!embeddedWanted()) return { ...depsSnapshot(), error: 'The binaries belong to the machine that runs the server.' };
+  const done = await deps.install(names, depsOpts());
+  log.write(`[deps] ${done.map((d) => `${d.name}: ${d.ok ? (d.skipped ? `already in ${d.where}` : 'installed') : d.error}`).join('; ')}`);
+  const error = done.filter((d) => !d.ok).map((d) => `${d.name}: ${d.error}`).join('; ');
+  // The server reads its binaries once, at boot (src/server.js:744), so a new one is only visible after a
+  // restart - the same stop-and-start an update does, and the page says so while it happens.
+  if (done.some((d) => d.ok && !d.skipped)) await startEmbedded();
+  return { ...depsSnapshot(), done, error };
+});
 
 // A build made a minute ago, from this copy. An update only ever moves forward to a published version,
 // so this is the one path that shows an untagged change in the installed app - and the reason

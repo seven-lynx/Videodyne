@@ -196,7 +196,7 @@ function renderGuide() {
       const left = Math.max(0, (p.start - epgFrom) / 60 * PX), right = Math.min(total, (p.end - epgFrom) / 60 * PX);
       cells.append(h('div', {
         class: `cell ${p.end <= now ? 'past' : ''} ${p.start <= now && p.end > now ? 'now' : ''}`, 'data-p': p.id, style: `left:${left}px;width:${Math.max(4, right - left - 1)}px`,
-        onclick: () => { S.selCh = ci; S.selProg = p; paintSel(); openCard(); }, // a click asks about the programme; the card's Enter watches it (K2)
+        onclick: () => { S.selCh = ci; S.selProg = p; paintSel(); }, // a click only selects: the header beside the player already describes it, and the card is one Enter away (K2)
       }, h('div', { class: 't' }, p.title), h('div', { class: 's' }, subline(p))));
     }
     inner.append(h('div', { class: 'row', 'data-ch': ci },
@@ -232,7 +232,7 @@ function paintSel(scrollTo = true) {
   const el = $(`.cell[data-p="${p.id}"]`);
   if (el) { el.classList.add('sel'); if (scrollTo) el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
   showInfo(p, S.channels[S.selCh]);
-  if (S.card) renderInfoCard(true); // the card the click opened describes the row the arrows are on now
+  if (S.card) renderInfoCard(true); // the card Enter opened describes the row the arrows are on now
 }
 
 const art = (item) => h('img', { src: `/api/art/${item}`, onerror: (e) => (e.target.style.display = 'none') });
@@ -451,9 +451,11 @@ function toggleInfo() {
 }
 
 /**
- * A guide row opens the card (K2): a click means "tell me about this one", not "change the channel", and the
- * card's own Enter is what watches it. The row already set `S.selCh`/`S.selProg` - the click and the arrows
- * both do - so the card describes the selection, and follows it while it is up (paintSel re-renders it).
+ * A guide row opens the card (K2), on `Enter` and on nothing else. A click and the arrows only move the
+ * selection, because the header beside the player already describes it (showInfo) - so the card is the
+ * deliberate "read more", never a second copy of the same words over the guide. The row already set
+ * `S.selCh`/`S.selProg`, so the card describes the selection, and follows it while it is up (paintSel
+ * re-renders it).
  */
 function openCard() {
   if (!S.channels[S.selCh] || !S.selProg) return; // a row with no programme on it has no card to show
@@ -1341,6 +1343,9 @@ async function tabSettings(body) {
 // (desktop/preload.js). The sentence and the label of the one button come from the shell, which asks
 // desktop/update.js - the wording is written once, where a test can read it, not twice.
 const desktopUpdates = (window.videodyneDesktop && window.videodyneDesktop.updates) || null;
+// The optional binaries: the shell can install one (desktop/deps.js), a browser tab cannot - so the whole
+// Binaries section below is built from whichever bridge is present.
+const desktopDeps = (window.videodyneDesktop && window.videodyneDesktop.deps) || null;
 let drawDesktopUpdates = null; // the block on screen, fed by one subscription for the life of the page
 if (desktopUpdates) desktopUpdates.onChange((snap) => { if (drawDesktopUpdates) drawDesktopUpdates(snap); });
 
@@ -1371,12 +1376,66 @@ function desktopUpdatesBlock() {
 }
 
 // ---- Diagnostics: what this server is, and what it is missing - the tab a person opens when a channel will not play ----------------------------------------------
+/** Where a found binary came from, in the words a person reads on the row. */
+const WHERE_WORD = { env: 'set by the shell', profile: 'downloaded here', installer: 'installed by setup', path: 'on PATH' };
+
+/**
+ * The Binaries rows. A browser tab reads `/api/status` and nothing else: the four lines it has always had,
+ * plus the sentence that says to install one by hand. The desktop window asks the shell instead
+ * (`desktop/preload.js` -> `desktop/deps.js`), because there the two things a person wants are where the
+ * binary came from and a button that fetches the pinned build. `local` is what decides the button: a
+ * window pointed at another machine must not offer to install something beside a server that never sees it.
+ */
+function binariesRows(bins, tools) {
+  const status = h('p', { class: 'note' });
+  const plain = (label, ok, what) => h('div', { class: 'row2' },
+    h('label', { style: 'width:280px' }, label),
+    h('span', { class: ok ? '' : label === 'ffmpeg' || label === 'ffprobe' ? 'err' : 'note' }, ok ? 'found' : what));
+  if (!tools) {
+    return {
+      status,
+      rows: [
+        plain('ffmpeg', bins.ffmpeg, 'missing - nothing can play'),
+        plain('ffprobe', bins.ffprobe, 'missing - media cannot be measured'),
+        plain('yt-dlp', bins.ytdlp, 'missing - adverts and music videos cannot download'),
+        plain('Piper', bins.piper, 'missing - announcements are skipped'),
+      ],
+    };
+  }
+  const rows = tools.rows.map((r) => {
+    const button = h('button', { class: 'sm' }, 'Install');
+    button.onclick = async () => {
+      button.disabled = true;
+      button.textContent = 'Installing…';
+      status.className = 'note';
+      status.textContent = `${r.label}: fetching the build this app pins (checked before it is used)…`;
+      try {
+        const answer = await desktopDeps.install([r.name]);
+        if (answer.error) { status.className = 'err'; status.textContent = `Could not install ${answer.error}`; button.disabled = false; button.textContent = 'Try again'; return; }
+        button.textContent = 'Installed';
+        status.textContent = `${r.label} is installed. The server restarts to pick it up, then this page catches up.`;
+        // the child re-reads its binaries at boot (src/server.js), so the row is only right after the restart
+        setTimeout(() => { if (!document.body.contains(status)) return; renderSetup(); }, 6000);
+      } catch (e) {
+        status.className = 'err'; status.textContent = e.message; button.disabled = false; button.textContent = 'Try again';
+      }
+    };
+    return h('div', { class: 'row2' },
+      h('label', { style: 'width:280px' }, r.label),
+      h('span', { class: r.present ? '' : 'err' }, r.present ? `found (${WHERE_WORD[r.where] || r.where})` : `missing - ${r.about}`),
+      r.present || !tools.local ? null : button);
+  });
+  return { rows, status };
+}
+
 async function tabDiagnostics(body) {
   const st = await api('/api/status');
   const bins = st.binaries || {};
+  // one request to the shell, and only where there is a shell to ask
+  const tools = desktopDeps ? await desktopDeps.state().catch(() => null) : null;
   const row = (label, value, cls = '') => h('div', { class: 'row2' },
     h('label', { style: 'width:280px' }, label), h('span', { class: cls }, value));
-  const found = (ok, what) => (ok ? 'found' : `missing - ${what}`);
+  const binaries = binariesRows(bins, tools);
   const minutes = Math.round((st.uptimeSeconds || 0) / 60);
   const fontOk = !!(st.font && st.font.exists);
   // What the pause/rewind buffer holds at the height in use: a 1080p channel costs twice a 720p one, so
@@ -1401,16 +1460,16 @@ async function tabDiagnostics(body) {
     row('Stream height', `${st.streamHeight}p`),
     row('Live buffer', bufferText, buf && !buf.note ? '' : 'note'),
     h('h3', {}, 'Binaries'),
-    row('ffmpeg', found(bins.ffmpeg, 'nothing can play'), bins.ffmpeg ? '' : 'err'),
-    row('ffprobe', found(bins.ffprobe, 'media cannot be measured'), bins.ffprobe ? '' : 'err'),
-    row('yt-dlp', found(bins.ytdlp, 'adverts and music videos cannot download'), bins.ytdlp ? '' : 'note'),
-    row('Piper', found(bins.piper, 'announcements are skipped'), bins.piper ? '' : 'note'),
+    ...binaries.rows,
+    binaries.status,
     h('h3', {}, 'Right now'),
     row('Scanning', st.scanning || 'idle'),
     row('Channels on air', (st.broadcasters || []).length
       ? st.broadcasters.map((c) => `${c.name} (${c.viewers} watching)`).join(', ')
       : 'none'),
-    h('p', { class: 'note' }, 'Install a missing binary, or point FFMPEG_PATH, FFPROBE_PATH or YTDLP_PATH at it and restart: a missing one costs that one feature, never the channel. The encoder is chosen at start-up and proven with a real test encode, so the CPU is used whenever the GPU refuses the job.'),
+    h('p', { class: 'note' }, tools && tools.local
+      ? 'Install fetches the build this app pins, checks its digest, and restarts the server to pick it up. Only the encoder is required for a channel to play: every other row costs the feature it names, never the channel. The encoder is chosen at start-up and proven with a real test encode, so the CPU is used whenever the GPU refuses the job.'
+      : 'Install a missing binary, or point FFMPEG_PATH, FFPROBE_PATH or YTDLP_PATH at it and restart: a missing one costs that one feature, never the channel. The encoder is chosen at start-up and proven with a real test encode, so the CPU is used whenever the GPU refuses the job.'),
   );
   if (buf && buf.note) body.append(h('p', { class: 'note' }, buf.note));
 }

@@ -55,4 +55,20 @@ test('staging clears the payload first, so a piece withdrawn from the plan does 
   const copies = calls.filter((c) => c[0] === 'cp').map((c) => c[2]);
   const expected = steps.filter((s) => s.from).map((s) => s.to);
   assert.deepEqual(copies, expected, 'every step that has a source, and only those');
+
+test('the dependency pins are rendered into the buildResources dir, where makensis searches for them', () => {
+  let written = null;
+  const file = prepare.writePins({
+    text: () => '!define DEP_VOICE_NAME "en_GB-alan-medium"\n',
+    mkdir: () => {},
+    writeFile: (p, text) => { written = [p, text]; },
+  });
+  assert.equal(file, prepare.PINS);
+  assert.equal(path.basename(file), 'dep-pins.nsh');
+  // electron-builder adds buildResourcesDir to the NSIS include path when `nsis.include` is set, so this is
+  // the one place `!include "dep-pins.nsh"` can resolve without an absolute path in the yml
+  assert.equal(path.basename(path.dirname(file)), 'build');
+  assert.deepEqual(written, [prepare.PINS, '!define DEP_VOICE_NAME "en_GB-alan-medium"\n'], 'and it is written, not printed');
+});
+
 });
