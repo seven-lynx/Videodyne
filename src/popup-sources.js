@@ -6,7 +6,11 @@
 // match, two candidates that are equally good are all `null`, because a pop-up that is wrong is worse
 // than one that never airs. And nothing here throws: the caller is a prefetch beside the broadcast path,
 // with nobody to catch it.
+import fs from 'node:fs';
+import path from 'node:path';
+
 import { fold } from './popups.js';
+import { parseNfo } from './nfo.js';
 
 const MB = 'https://musicbrainz.org/ws/2';
 // MusicBrainz asks for an agent that says what the app is and how to reach whoever runs it, which is why
@@ -114,4 +118,30 @@ export async function mbSearch(meta = {}, { fetchImpl = fetch, base = MB, gapMs 
       return pick((await r.json())?.recordings, artist, want);
     }, gapMs);
   } catch { return null; }                           // a dead host, a timeout, a body that is not JSON
+}
+
+/**
+ * The sidecar `.nfo` beside a stored item (POP/P3): `{ director, imvdbId }`, or null.
+ *
+ * `stored` is the item's own path, not the address ffmpeg was handed: a `yt:` item resolves to a
+ * temporary file with no sidecar beside it, and a media-server item to a URL, and both are refused by
+ * the read itself rather than by a list of shapes kept here. No request is made either way - the
+ * answer is a file on disk or nothing, which is why the broadcast path may call it (D6).
+ *
+ * The director comes through `parseNfo`, the one reader of this format. The IMVDb id cannot: `nfo.js:4-7`
+ * parses with `ignoreAttributes`, so `<uniqueid type="imvdb">` arrives as text with its type gone, and a
+ * MusicBrainz id would then be indistinguishable from it - hence the targeted regex.
+ */
+export function nfoFacts(stored, { read = fs.readFileSync } = {}) {
+  if (!stored || typeof stored !== 'string') return null;
+  // an address is not a path (yt:, https:, ms://): a sidecar exists only beside a real file
+  if (!path.isAbsolute(stored)) return null;
+  try {
+    const sidecar = stored.replace(/\.[^./\\]+$/, '') + '.nfo';
+    const text = String(read(sidecar, 'utf8'));
+    const director = String(parseNfo(text)?.director || '').trim();
+    if (!director) return null;                 // an empty tag is the same miss as no file: no fact to air
+    const found = /<uniqueid[^>]*\btype\s*=\s*["']imvdb["'][^>]*>([^<]*)<\/uniqueid>/i.exec(text);
+    return { director, imvdbId: found && found[1].trim() ? found[1].trim() : null };
+  } catch { return null; }                       // no sidecar, a folder we cannot read, a file that is not XML
 }

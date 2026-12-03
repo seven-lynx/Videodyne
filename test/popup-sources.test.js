@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { mbSearch } from '../src/popup-sources.js';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { mbSearch, nfoFacts } from '../src/popup-sources.js';
 
 // MusicBrainz as a pop-up source (POP/P2): the offline shape of its recording search, and the answers a
 // matcher has to survive - a hit, a second credit, a namesake, a tie, an era that is wrong, a 404, a 429
@@ -87,3 +90,52 @@ test('a track with no artist or no title is a miss without a request at all', as
   assert.equal(await ask({ artist: 'Morrissey', title: '  ', year: 1988 }), null);
   assert.equal(asked, before, 'nothing was asked, so nothing can be rate limited');
 });
+
+// ---- the sidecar .nfo (POP/P3) ----------------------------------------------------------------------
+// A downloaded music video carries its own facts beside it: a `<director>` and a `<uniqueid type="imvdb">`.
+// Reading it offline is the whole point - it is a file in the same folder, so the broadcast path can ask
+// it without a network (D6), and a file that is not there is a miss rather than a reason to ask anyone.
+const tmpdir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'videodyne-popup-'));
+const withDir = (fn) => { const dir = tmpdir(); try { return fn(dir); } finally { fs.rmSync(dir, { recursive: true, force: true }); } };
+const sidecar = (extra) => `<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<musicvideo>
+  <title>Suedehead</title>
+  <artist>Morrissey</artist>
+  <year>1988</year>
+${extra}
+  <lockdata>true</lockdata>
+</musicvideo>
+`;
+
+test('a sidecar shaped like the downloader\'s output yields the director and the IMVDb id', () => withDir((dir) => {
+  const file = path.join(dir, 'Morrissey - Suedehead.mkv');
+  fs.writeFileSync(file, '');
+  fs.writeFileSync(path.join(dir, 'Morrissey - Suedehead.nfo'),
+    sidecar('  <director>Tim Broad</director>\n  <uniqueid type="imvdb">11</uniqueid>'));
+  assert.deepEqual(nfoFacts(file), { director: 'Tim Broad', imvdbId: '11' });
+}));
+
+test('no sidecar is a miss, and an address never touches the disk', () => withDir((dir) => {
+  const file = path.join(dir, 'Morrissey - Suedehead.mkv');
+  fs.writeFileSync(file, '');
+  assert.equal(nfoFacts(file), null, 'a track with no .nfo has no fact, and nothing else is asked');
+  let opened = 0;
+  const read = () => { opened += 1; throw new Error('no read expected'); };
+  assert.equal(nfoFacts('yt:dQw4w9WgXcQ', { read }), null);
+  assert.equal(nfoFacts('https://example.test/x.mp4', { read }), null);
+  assert.equal(opened, 0, 'a yt: item and a media-server URL have no sidecar, so nothing is opened');
+}));
+
+test('an empty <director> is the same miss as no file, even when the id is there', () => withDir((dir) => {
+  const file = path.join(dir, 'a.mp4');
+  fs.writeFileSync(file, '');
+  fs.writeFileSync(path.join(dir, 'a.nfo'), sidecar('  <director></director>\n  <uniqueid type="imvdb">11</uniqueid>'));
+  assert.equal(nfoFacts(file), null, 'the director is the fact: a bare id is not a pop-up');
+}));
+
+test('a MusicBrainz uniqueid is not mistaken for an IMVDb one, and the director still comes through', () => withDir((dir) => {
+  const file = path.join(dir, 'a.mp4');
+  fs.writeFileSync(file, '');
+  fs.writeFileSync(path.join(dir, 'a.nfo'), sidecar('  <director>Tim Broad</director>\n  <uniqueid type="musicbrainz">8f3a</uniqueid>'));
+  assert.deepEqual(nfoFacts(file), { director: 'Tim Broad', imvdbId: null });
+}));
