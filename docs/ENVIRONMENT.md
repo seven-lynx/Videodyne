@@ -7,33 +7,34 @@ with the default it falls back to, and no value.
 
 ## The variables
 
-Twenty-three names are read by the server. `Where` is the line that reads it — the four outside
+Twenty-four names are read by the server. `Where` is the line that reads it — the four outside
 `config.js` are deliberate exceptions, and a fifth read anywhere else is a defect.
 
 | Variable | Default | Where | What it does |
 |---|---|---|---|
-| `PORT` | `8080` | `config.js:85` | the only listening port |
-| `VIDEODYNE_HOST` | `127.0.0.1` | `config.js:89` | the address to bind; `0.0.0.0` puts it on the LAN (see *Exposure*) |
-| `VIDEODYNE_CONFIG` | `/config`, or `%APPDATA%\Videodyne` on Windows | `config.js:90` | database, covers, downloaded ads, logos, TTS cache, installed voices |
-| `VIDEODYNE_TMP` | `/tmp/videodyne`, or `%LOCALAPPDATA%\Videodyne\tmp` | `config.js:91` | live HLS segments; wiped at boot (`server.js:539`) |
-| `VIDEODYNE_BROWSE_ROOTS` | `/mnt,/media,~/Videos`, or `%USERPROFILE%\Videos` plus every drive root | `config.js:92` | comma-separated roots the folder browser and library paths are confined to |
-| `VIDEODYNE_WIDTH` | `1280` | `config.js:93` | encoded width |
-| `VIDEODYNE_HEIGHT` | `720` | `config.js:94` | encoded height, and the default for the `streamHeight` setting |
-| `VIDEODYNE_CRF` | `23` | `config.js:95` | x264 quality; lower is better and bigger |
-| `VIDEODYNE_PRESET` | `veryfast` | `config.js:96` | x264 preset |
+| `PORT` | `8080` | `config.js:89` | the only listening port |
+| `VIDEODYNE_HOST` | `127.0.0.1` | `config.js:93` | the address to bind; `0.0.0.0` puts it on the LAN (see *Exposure*) |
+| `VIDEODYNE_CONFIG` | `/config`, or `%APPDATA%\Videodyne` on Windows | `config.js:94` | database, covers, downloaded ads, logos, TTS cache, installed voices |
+| `VIDEODYNE_TMP` | `/tmp/videodyne`, or `%LOCALAPPDATA%\Videodyne\tmp` | `config.js:95` | live HLS segments; wiped at boot (`server.js:810`) |
+| `VIDEODYNE_BROWSE_ROOTS` | `/mnt,/media,~/Videos`, or `%USERPROFILE%\Videos` plus every drive root | `config.js:96` | comma-separated roots the folder browser and library paths are confined to |
+| `VIDEODYNE_WIDTH` | `1280` | `config.js:97` | encoded width |
+| `VIDEODYNE_HEIGHT` | `720` | `config.js:98` | encoded height, and the default for the `streamHeight` setting |
+| `VIDEODYNE_CRF` | `23` | `config.js:99` | x264 quality; lower is better and bigger |
+| `VIDEODYNE_PRESET` | `veryfast` | `config.js:100` | x264 preset |
 | `FFMPEG_PATH` | `ffmpeg` | `config.js:101` | the encoder binary; the desktop app exports the pair it resolved (what you exported, else its downloaded copy, else `PATH`) |
 | `FFPROBE_PATH` | `ffprobe` | `config.js:102` | the probe binary, resolved the same way beside the encoder |
 | `YTDLP_PATH` | `yt-dlp` | `config.js:103` | downloads for ads and music videos, the `youtube` / `youtube_games` libraries, and a Twitch live source |
-| `PIPER_BIN` | `/opt/piper/piper`, or `<config>\piper\piper.exe` | `config.js:100` | the speech engine |
-| `PIPER_VOICES` | `/opt/piper/voices`, or `<config>\voices` | `config.js:101` | the built-in voices; extra ones install to `<config>/voices` |
-| `VIDEODYNE_FONT` | DejaVuSans-Bold (Linux), `arialbd.ttf` (Windows) | `config.js:102` | the font `drawtext` and the subtitles use |
-| `VIDEODYNE_SCAN_CONCURRENCY` | `24` | `config.js:103` | how many files are stat-ed/probed at once during a scan |
+| `PIPER_BIN` | `/opt/piper/piper`, or `<config>\piper\piper.exe` | `config.js:104` | the speech engine |
+| `PIPER_VOICES` | `/opt/piper/voices`, or `<config>\voices` | `config.js:105` | the built-in voices; extra ones install to `<config>/voices` |
+| `VIDEODYNE_FONT` | DejaVuSans-Bold (Linux), `arialbd.ttf` (Windows) | `config.js:106` | the font `drawtext` and the subtitles use |
+| `VIDEODYNE_SCAN_CONCURRENCY` | `24` | `config.js:107` | how many files are stat-ed/probed at once during a scan |
 | `VIDEODYNE_TLS_CERT` | unset | `config.js:111` | the certificate the HTTPS listener serves, as a path; set it with the key or not at all |
 | `VIDEODYNE_TLS_KEY` | unset | `config.js:112` | the private key for that certificate; a pair that does not match stops the boot with both paths |
 | `VIDEODYNE_TLS_PORT` | `8443` | `config.js:113` | the HTTPS listener's port; `PORT` keeps answering plain http beside it (see *Exposure*) |
-| `VIDEODYNE_DEBUG` | off | `broadcaster.js:114,140` | logs every tune-in with its timing breakdown |
-| `VIDEODYNE_HWACCEL` | unset | `hw.js:72` | **overrides** the `hwEncoder` setting for the process |
-| `VIDEODYNE_VAAPI_DEVICE` | `/dev/dri/renderD128` | `hw.js:7` | the render node VAAPI uses |
+| `VIDEODYNE_ECHO_URL` | `https://api.ipify.org` | `config.js:117` | the one URL Setup > Network may ask what public address the internet sees, and only when the button is pressed; empty disables the call, and the panel then reports the LAN addresses alone |
+| `VIDEODYNE_DEBUG` | off | `broadcaster.js:123,152` | logs every tune-in with its timing breakdown |
+| `VIDEODYNE_HWACCEL` | unset | `hw.js:132` | **overrides** the `hwEncoder` setting for the process |
+| `VIDEODYNE_VAAPI_DEVICE` | `/dev/dri/renderD128` | `hw.js:9` | the render node VAAPI uses |
 | `IMVDB_BASE` | `https://imvdb.com/api/v1` | `imvdb.js:15` | the metadata host; set it only to point at a mirror |
 
 Every `VIDEODYNE_*` name is also read under its pre-rename spelling — `WBTV_CONFIG`, `WBTV_TMP`,
@@ -47,10 +48,10 @@ use local time. `NODE_ENV=production` is set in the image and changes nothing in
 
 Two of these are traps worth knowing:
 
-- **`VIDEODYNE_HEIGHT` is not a live knob.** It seeds `streamHeight` (`db.js:142`), which is then fitted to
+- **`VIDEODYNE_HEIGHT` is not a live knob.** It seeds `streamHeight` (`db.js:246`), which is then fitted to
   `480 | 576 | 720 | 1080`. A value off that ladder (say `VIDEODYNE_HEIGHT=900`) silently becomes 720.
   1080p costs about twice the CPU of 720p, so it is a deliberate choice rather than a default.
-- **`VIDEODYNE_HWACCEL` beats the setting.** `hw.js:72` reads it over the value `server.js:550` passes, so a
+- **`VIDEODYNE_HWACCEL` beats the setting.** `hw.js:132` reads it over the value `server.js:854` passes, so a
   container left with `VIDEODYNE_HWACCEL=none` will ignore a user who selects VAAPI in the UI.
 
 Two facts about the defaults themselves:
@@ -59,7 +60,7 @@ Two facts about the defaults themselves:
   and Linux with the container's paths, because a Windows box has no `/config` to write to and no DejaVu
   font to draw with. Setting the knob still wins on either platform.
 - **The config dir must be local disk.** A `VIDEODYNE_CONFIG` on a UNC share (`\\NAS\media`) is refused
-  at boot (`db.js:101-106`): SQLite corrupts under concurrent writes over SMB. A mapped drive looks
+  at boot (`db.js:142-145`): SQLite corrupts under concurrent writes over SMB. A mapped drive looks
   local and cannot be caught.
 
 ## The container
@@ -85,8 +86,8 @@ estimated.
 
 ## Hardware encoding
 
-`detectHw` proves a candidate with a real two-second test encode and falls back to x264 (`hw.js:43-85`),
-and `auto` asks `encodersFor()` what the platform has (`hw.js:17-18`): NVENC, QSV then AMF on Windows,
+`detectHw` proves a candidate with a real two-second test encode and falls back to x264 (`hw.js:131-146`),
+and `auto` asks `encodersFor()` what the platform has (`hw.js:49-50`): NVENC, QSV then AMF on Windows,
 VAAPI then NVENC everywhere else. In a container, VAAPI needs the device passed through:
 
 ```yaml
@@ -121,7 +122,7 @@ what the app fetches lives in the profile, which is where `config.js:45-46,100-1
 
 ## Exposure
 
-The server binds `VIDEODYNE_HOST` (`server.js:829`): `127.0.0.1` on a workstation, `0.0.0.0` in the
+The server binds `VIDEODYNE_HOST` (`server.js:836`): `127.0.0.1` on a workstation, `0.0.0.0` in the
 image (`Dockerfile:33`) so a published port still reaches it. That port is plain http, which is right for
 the LAN: the TVs, the desktop window and the web UI dial it and never meet a certificate.
 
@@ -129,14 +130,45 @@ the LAN: the TVs, the desktop window and the web UI dial it and never meet a cer
 same server answers HTTPS on `VIDEODYNE_TLS_PORT` as well - two doors, one Fastify instance, so no route
 exists on one and is missing from the other (`src/tls.js`). It never replaces the plain one: a certificate
 covers the name or address the internet dials, and a LAN address is not that name. HTTPS sends
-`Strict-Transport-Security`, so a browser that has seen this door is not talked back down to cleartext.
-`GET /api/status` publishes whether TLS is on, the certificate's subject and the days it has left, and a
-pair that is missing, unreadable or mismatched stops the boot with the path in the message rather than
-leaving the server quietly on cleartext. Nothing is fetched or renewed here - the files are yours, put
-there by whatever ACME client you run - and [REMOTE.md](REMOTE.md) is the page for getting one, for free.
+`Strict-Transport-Security` (`server.js:66`), so a browser that has seen this door is not talked back down
+to cleartext. `GET /api/status` publishes whether TLS is on, the certificate's subject and the days it has
+left, and a pair that is missing, unreadable or mismatched stops the boot with the path in the message
+rather than leaving the server quietly on cleartext.
+
+### Three free front doors
+
+Nothing here is fetched or renewed - the two files are yours - so the decision left is where they come
+from. All three below cost nothing, and they differ in what they expose and in what breaks:
+
+| Door | How the name is proved | What it exposes | What it costs | What breaks |
+|---|---|---|---|---|
+| **A - a name, renewed over `dns-01`** | Let's Encrypt reads a `_acme-challenge` TXT record: no port 80, no inbound connection at all | a public hostname that resolves to your address, plus one forwarded port for the TLS listener | a free DDNS subdomain or a domain you already own, and a DNS API token on the machine so the client can write the record | a dynamic address needs the DDNS client running; a carrier-grade address still has no port to forward |
+| **B - an IP certificate, no name at all** | Let's Encrypt connects back over `http-01` on port 80 or `tls-alpn-01` on 443 | the address itself | a **static** public address, and ports 80 or 443 open during each renewal | IP certificates are short-lived only - 160 hours, about six days, through the `shortlived` profile, and `dns-01` cannot be used for an IP - so the renewal must be scheduled, not remembered |
+| **C - a tunnel** | the tunnel provider, at its own edge | a hostname at the provider, no forwarded port, and every byte through a third party | nothing to renew and no certificate of your own; the provider sees the traffic and may log it | a provider outage is your outage, and the hostname is public once anyone has it |
+
+Door B is the one that needs nothing registered, and the one that needs the most discipline: a
+certificate that lives six days means a renewal failing quietly takes the door down inside a week, which
+is what `GET /api/status`'s `expiresInDays` is there to catch. Door A is the usual answer for a home
+connection - one name, one renewal every 90 days (the CA's default lifetime, on its way to 45), and a
+wildcard if the DNS host allows it.
+
+**Setup > Network measures the connection, and that is what picks the door.** It reads
+`GET /api/network` (`src/network.js`): every address the server answers on with its port, the public
+address the internet sees - asked only when you press the button, as one configured echo URL,
+`VIDEODYNE_ECHO_URL`, reports it - whether that address is carrier-grade NAT (`100.64.0.0/10`) or private,
+whether it has changed since the last look, and the TLS state with its days left. A carrier-grade verdict
+settles it on its own: there is no inbound port to validate over, so the tunnel is the only door left.
+[REMOTE.md](REMOTE.md) has the routes themselves, what a tunnel puts in front of the login, and the phone's
+two fields.
+
+**What the door has to carry.** The certificate is the cheap half. One channel at 720p is up to 3000
+kbit/s of upstream and 1080p doubles it (`src/hw.js:20-29`, the ladder `streamHeight` picks from), so the
+question is not whether a port can be forwarded but whether the upload holds a channel while the house
+uses the internet. A 10 Mbit/s upstream carries two channels at 720p or one at 1080p; when that is not
+enough, lower `streamHeight` before paying for more of it.
 
 The one cross-origin exception is `Access-Control-Allow-Origin: *` on `GET /api/*` and `GET /live/*`
-(`server.js:57`), so a page served from another origin can read the guide and the streams. It is GET-only:
+(`server.js:60`), so a page served from another origin can read the guide and the streams. It is GET-only:
 nothing that changes data is opened up.
 
 ## Running it on a workstation

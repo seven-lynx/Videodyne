@@ -38,6 +38,7 @@ import { hw, detectHw, caps, probeFilters, bufferVerdict } from './hw.js';
 import { registerIptvOut } from './iptvout.js';
 import { ttsStatus, sample, pruneCache, installVoice, speechQueue, VOICES } from './tts.js';
 import { readTls, statusOf } from './tls.js';
+import { registerNetwork } from './network.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const db = openDb(cfg.configDir);
@@ -529,6 +530,9 @@ registerPopups(app, db, { W: cfg.width, H: cfg.height });
 registerTracks(app, db);
 // Station logos from tv-logos, fetched in the background (src/logodl.js)
 registerLogodl(app, db);
+// What this connection actually is: the LAN addresses, the public address on demand and the TLS state above
+// (src/network.js; the Setup > Network panel reads it)
+registerNetwork(app, { db, cfg, tls: statusOf(tlsState) });
 
 // ---------------------------------------------------------------- live sources (IPTV playlists, streams, YouTube)
 const LIVE_PRESETS = [

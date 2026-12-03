@@ -631,14 +631,14 @@ async function openSetup() {
 }
 function renderSetup() {
   const m = $('#modal');
-  const tabs = [['libraries', 'Libraries'], ['live', 'Live TV'], ['channels', 'Channels'], ['ads', 'Ads'], ['announce', 'Announcements'], ['mvdb', 'Music videos'], ['settings', 'Settings'], ['appearance', 'Appearance'], ['diagnostics', 'Diagnostics']];
+  const tabs = [['libraries', 'Libraries'], ['live', 'Live TV'], ['channels', 'Channels'], ['ads', 'Ads'], ['announce', 'Announcements'], ['mvdb', 'Music videos'], ['settings', 'Settings'], ['appearance', 'Appearance'], ['network', 'Network'], ['diagnostics', 'Diagnostics']];
   const body = h('div', { class: 'body' });
   m.replaceChildren(h('div', { class: 'dlg' },
     h('header', {}, h('img', { src: '/img/logo.png', alt: 'Videodyne', style: 'height:30px;margin-right:10px' }), h('b', { style: 'margin-right:12px' }, 'Setup'),
       tabs.map(([k, l]) => h('button', { class: `tab ${k === setupTab ? 'on' : ''}`, onclick: () => { setupTab = k; renderSetup(); } }, l)),
       h('button', { class: 'x', onclick: closeModal }, 'Close ✕')), body));
   clearInterval(pollTimer);
-  ({ libraries: tabLibraries, live: tabLive, channels: tabChannels, ads: tabAds, announce: tabAnnounce, mvdb: tabMusicVideos, settings: tabSettings, appearance: tabAppearance, diagnostics: tabDiagnostics })[setupTab](body);
+  ({ libraries: tabLibraries, live: tabLive, channels: tabChannels, ads: tabAds, announce: tabAnnounce, mvdb: tabMusicVideos, settings: tabSettings, appearance: tabAppearance, network: tabNetwork, diagnostics: tabDiagnostics })[setupTab](body);
 }
 
 // ---- Music videos (IMVDb): browse your artists, see their videos, download the ones you pick ----------------------------------------------
@@ -1552,6 +1552,66 @@ async function tabDiagnostics(body) {
       : 'Install a missing binary, or point FFMPEG_PATH, FFPROBE_PATH or YTDLP_PATH at it and restart: a missing one costs that one feature, never the channel. The encoder is chosen at start-up and proven with a real test encode, so the CPU is used whenever the GPU refuses the job.'),
   );
   if (buf && buf.note) body.append(h('p', { class: 'note' }, buf.note));
+}
+
+// ---- Network: what this connection actually is - the tab that answers "can I watch this away from home" ------------------------------------------------------
+/**
+ * The addresses to type, and the one thing this server cannot see for itself: the public address. That
+ * question is asked only when the button is pressed (`POST /api/network/lookup`, `src/network.js`), so
+ * opening this tab costs no call out, and an empty `VIDEODYNE_ECHO_URL` leaves the public row out rather
+ * than failing. Nothing here changes a setting: it reports, and the routes are in `docs/REMOTE.md`.
+ */
+async function tabNetwork(body) {
+  const draw = (n, error) => {
+    const row = (label, value, cls = '') => h('div', { class: 'row2' },
+      h('label', { style: 'width:280px' }, label), h('span', { class: cls }, value));
+    const copyButton = (text) => {
+      const b = h('button', { class: 'sm' }, 'Copy');
+      b.onclick = async () => {
+        try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; } catch { b.textContent = 'Select it'; }
+      };
+      return b;
+    };
+    const look = h('button', { class: 'sm' }, n.echo.enabled ? 'Ask the internet' : 'No echo URL');
+    look.disabled = !n.echo.enabled;
+    look.onclick = async () => {
+      look.disabled = true;
+      look.textContent = 'Asking…';
+      try { draw(await api('/api/network/lookup', { method: 'POST' }), null); } catch (e) { draw(n, e.message); }
+    };
+    const pub = n.public;
+    const verdict = !n.echo.enabled
+      ? 'No echo URL is configured (VIDEODYNE_ECHO_URL is empty), so the public address is not looked up. Everything above still answers.'
+      : !pub ? 'Not looked up yet. The button asks the one configured URL what address the internet sees; nothing is asked until you press it.'
+        : pub.kind === 'cgnat' ? `${pub.address} is carrier-grade NAT: the address is shared with other customers, so a forwarded port on it is not one you can rely on - a tunnel is the documented route for this (docs/REMOTE.md, Route B).`
+          : pub.kind === 'private' ? `${pub.address} is a private address, so the echo URL is answering from inside your own network rather than from the internet.`
+            : `${pub.address} is a public address${pub.changed === true ? `, and it changed since the last look (${pub.previous})` : pub.changed === false ? ', unchanged since the last look' : ''}.`;
+    const nodes = [
+      h('h3', { style: 'margin-top:0' }, 'On this network'),
+      ...(n.lan.length
+        ? n.lan.map((r) => h('div', { class: 'row2' },
+          h('label', { style: 'width:280px' }, r.iface), h('span', {}, r.url), copyButton(r.url)))
+        : [h('p', { class: 'note' }, 'No LAN address: this server answers on loopback only, so nothing outside this machine can reach it. Set VIDEODYNE_HOST=0.0.0.0 to put it on the network (docs/REMOTE.md).')]),
+      h('h3', {}, 'TLS'),
+      row('Certificate', n.tls && n.tls.on
+        ? `on - ${n.tls.subject}, ${n.tls.expiresInDays} day${n.tls.expiresInDays === 1 ? '' : 's'} left, port ${n.tls.port}`
+        : 'off - https is not being served', n.tls && n.tls.on ? '' : 'note'),
+      h('h3', {}, 'From the internet'),
+      row('Public address', pub
+        ? `${pub.address}${pub.changed === true ? ' (changed)' : pub.changed === false ? ' (unchanged)' : ''}`
+        : n.echo.enabled ? 'not looked up yet' : 'not looked up - no echo URL', pub ? '' : 'note'),
+      pub && pub.url ? h('div', { class: 'row2' },
+        h('label', { style: 'width:280px' }, 'Type this'), h('span', {}, pub.url), copyButton(pub.url)) : null,
+      row('Last look', pub && pub.seenAt ? new Date(pub.seenAt).toLocaleString() : '-', pub ? '' : 'note'),
+      h('div', { class: 'row2' }, h('label', { style: 'width:280px' }, 'Ask again'), look),
+      h('p', { class: 'note' }, verdict),
+      pub && pub.note ? h('p', { class: 'note' }, pub.note) : null,
+      error ? h('p', { class: 'err' }, error) : null,
+      h('p', { class: 'note' }, 'A phone on mobile data is the only proof that any of this works from outside. Nothing on this tab changes a setting.'),
+    ];
+    body.replaceChildren(...nodes.filter(Boolean));
+  };
+  draw(await api('/api/network'), null);
 }
 
 const THEMES = [

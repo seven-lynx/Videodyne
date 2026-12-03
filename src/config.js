@@ -111,6 +111,10 @@ export const cfg = {
   tlsCert: env.VIDEODYNE_TLS_CERT || '',
   tlsKey: env.VIDEODYNE_TLS_KEY || '',
   tlsPort: Number(env.VIDEODYNE_TLS_PORT || 8443),
+  // The public address cannot be read from inside the house, so Setup > Network asks one echo URL when the
+  // owner presses the button - never at boot, never on a page load. Empty is a documented answer rather than
+  // a misconfiguration: the panel then reports the LAN addresses alone (`src/network.js`).
+  echoUrl: env.VIDEODYNE_ECHO_URL ?? 'https://api.ipify.org',
 };
 // The old WBTV_ name is still read behind the new one so an install that has not touched its compose
 // file keeps working across the rename; the new name wins when both are set. Kept below the object so
