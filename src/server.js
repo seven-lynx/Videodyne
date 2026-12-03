@@ -717,8 +717,10 @@ app.post('/api/promo/voices/:id/install', async (req, reply) => {
 });
 app.get('/api/promo/sample', async (req, reply) => {
   const voice = VOICES[req.query.voice] ? req.query.voice : 'alan';
-  const file = await sample(voice).catch(() => null);
-  if (!file) return reply.code(503).send({ error: 'speech engine or voice not installed' });
+  // Why it cannot be spoken is the whole answer the page needs - an unloadable voice, a missing
+  // engine - and `sample()` throws it. A bare 503 was how a silent announcer still looked healthy.
+  let file;
+  try { file = await sample(voice); } catch (e) { return reply.code(503).send({ error: e.message }); }
   return reply.header('Cache-Control', 'no-cache').type('audio/wav').send(fs.createReadStream(file));
 });
 // what the announcer is going to say next on a channel (handy for checking the script)

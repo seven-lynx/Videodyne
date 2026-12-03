@@ -623,13 +623,25 @@ $('#settingsBtn').addEventListener('click', openSetup);
 let setupTab = 'libraries';
 let pollTimer;
 
-function closeModal() { clearInterval(pollTimer); $('#modal').classList.add('hidden'); loadGuide(true).catch(() => {}); }
+// One announcer sample at a time, and none left playing behind a closed dialog or a switched tab: a
+// second click used to start a second <audio> over the first, so the louder voice still talking was
+// read as "the volume slider does nothing".
+let announcerSample = null;
+function stopAnnouncerSample() {
+  if (!announcerSample) return;
+  try { announcerSample.pause(); } catch { /* already gone */ }
+  URL.revokeObjectURL(announcerSample.src);
+  announcerSample = null;
+}
+
+function closeModal() { clearInterval(pollTimer); stopAnnouncerSample(); $('#modal').classList.add('hidden'); loadGuide(true).catch(() => {}); }
 
 async function openSetup() {
   $('#modal').classList.remove('hidden');
   renderSetup();
 }
 function renderSetup() {
+  stopAnnouncerSample(); // a tab switch or a re-render ends the sample it was auditioning
   const m = $('#modal');
   const tabs = [['libraries', 'Libraries'], ['live', 'Live TV'], ['channels', 'Channels'], ['ads', 'Ads'], ['announce', 'Announcements'], ['mvdb', 'Music videos'], ['settings', 'Settings'], ['appearance', 'Appearance'], ['network', 'Network'], ['diagnostics', 'Diagnostics']];
   const body = h('div', { class: 'body' });
@@ -1312,18 +1324,43 @@ function moreVoices(st) {
 
 async function tabAnnounce(body) {
   const [s, st] = await Promise.all([api('/api/settings'), api('/api/promo/status')]);
+  // A voice this engine cannot load is never offered: picking it would leave the announcements silent,
+  // which is exactly what "the default voice does not play" turned out to be.
   const installed = st.voices.filter((v) => v.installed);
-  const voiceSel = h('select', { onchange: (e) => put({ promoVoice: e.target.value }) }, installed.map((v) => h('option', { value: v.id, selected: v.id === s.promoVoice }, v.label)));
+  const usable = installed.filter((v) => v.usable);
+  const broken = installed.filter((v) => !v.usable);
+  const voiceSel = h('select', { onchange: (e) => put({ promoVoice: e.target.value }) }, usable.map((v) => h('option', { value: v.id, selected: v.id === s.promoVoice }, v.label)));
   const sampleMsg = h('span', { class: 'note' });
   const volOut = h('span', { class: 'note' }, `${s.promoVolume}%`);
   const volIn = h('input', { type: 'range', min: 10, max: 100, step: 5, value: s.promoVolume, style: 'width:200px',
-    oninput: (e) => { volOut.textContent = `${e.target.value}%`; },
+    // the sample plays at this level, and moving the slider while it plays moves it too, so the setting
+    // can be judged by ear instead of taken on trust
+    oninput: (e) => { volOut.textContent = `${e.target.value}%`; if (announcerSample) announcerSample.volume = Number(e.target.value) / 100; },
     onchange: (e) => put({ promoVolume: Number(e.target.value) }) });
+  // Fetched as a blob, not handed to `new Audio(url)`: an <audio> error carries no body, and the body
+  // is the sentence saying why (no engine, an unloadable voice, the engine itself failing).
+  const playSample = async () => {
+    stopAnnouncerSample();
+    sampleMsg.textContent = 'Loading…';
+    try {
+      const r = await fetch('/api/promo/sample?voice=' + encodeURIComponent(voiceSel.value));
+      if (!r.ok) { sampleMsg.textContent = (await r.json().catch(() => ({}))).error || 'The sample could not be played'; return; }
+      const a = new Audio(URL.createObjectURL(await r.blob()));
+      a.volume = Number(volIn.value) / 100;
+      a.onplaying = () => (sampleMsg.textContent = '');
+      a.onerror = () => (sampleMsg.textContent = 'The browser could not play the sample');
+      announcerSample = a;
+      await a.play();
+    } catch { sampleMsg.textContent = 'The sample could not be played'; }
+  };
   body.append(
-    st.available && installed.length ? '' : h('p', { class: 'err' }, 'The speech engine (Piper) is not installed in this container, so announcements are switched off.'),
+    st.available ? '' : h('p', { class: 'err' }, 'The speech engine (Piper) is not installed on the machine running the server, so announcements are switched off. The desktop app can add it from Setup > Diagnostics.'),
+    broken.length ? h('p', { class: 'err' }, `${broken.map((v) => v.label).join(', ')} cannot be used by this speech engine: ${broken[0].problem}. Those voices are left out of the list above, because choosing one would leave the announcements silent.`) : '',
+    st.available && !installed.length ? h('p', { class: 'err' }, 'Piper is installed, but no announcer voice is: install one below.') : '',
+    st.available && installed.length && !usable.length ? h('p', { class: 'err' }, 'None of the installed voices can be loaded by this speech engine, so nothing would be said. A newer Videodyne, or a voice this one can load, is what fixes it.') : '',
     boolField(s, 'promosEnabled', 'Announce what is coming up next', 'Between programmes: a clip from the next programme, with a voice reading out what is on next and after that.'),
     h('div', { class: 'row2' }, h('label', { style: 'width:280px' }, 'Announcer voice'), voiceSel,
-      h('button', { onclick: () => { sampleMsg.textContent = 'Loading…'; const a = new Audio('/api/promo/sample?voice=' + voiceSel.value); a.volume = Number(volIn.value) / 100; a.onplaying = () => (sampleMsg.textContent = ''); a.onerror = () => (sampleMsg.textContent = 'Could not play the sample'); a.play().catch(() => {}); } }, '▶ Play sample'), sampleMsg),
+      h('button', { onclick: playSample }, '▶ Play sample'), sampleMsg),
     h('div', { class: 'row2' }, h('label', { style: 'width:280px' }, 'Announcer volume'), volIn, volOut,
       h('span', { class: 'note' }, 'How loud the voice sits over the programme clip, and the sample plays at this level too. 100% is the level the voice is generated at. The next announcement follows it, whether its speech is already cached or not.')),
     moreVoices(st),

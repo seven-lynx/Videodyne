@@ -30,13 +30,27 @@ test('every component is pinned to one immutable name, with the digest its publi
   assert.ok(piper[0].url.includes(`/releases/download/${deps.PIPER_TAG}/`), 'the release the container uses');
   const voices = piper.filter((f) => f.kind === 'voice');
   assert.deepEqual(voices.map((v) => v.name), ['en_GB-alan-medium.onnx', 'en_GB-alan-medium.onnx.json'],
-    'the default voice (src/db.js:225) in both halves Piper needs');
+    'the default voice (src/db.js:254) in both halves Piper needs');
   assert.ok(voices.every((v) => v.url.includes(`/resolve/${deps.VOICES_REV}/`)),
     'a commit, not a branch: a branch would move the bytes out from under the digest');
   assert.equal(new Set(piper.map((p) => p.sha256)).size, piper.length, 'one digest each');
 
   assert.deepEqual(deps.files('piper', { ...win, arch: 'arm64' }), [],
     'no ARM64 Piper build: offered in Custom, never installed as a binary that cannot run');
+});
+
+test('the bundled voice is the dated revision whose config this Piper can load', () => {
+  // Measured 2026-12-03: the library's 2026-11-09/12-01 retrains gave `en_GB-alan-medium` five
+  // diphthong keys in `phoneme_id_map` (aɪ aʊ ɔɪ eɪ oʊ), and piper 2023.11.14-2 aborts on any config
+  // whose keys are not one codepoint ("Phonemes must be one codepoint"), exit -1073740791. These are
+  // the bytes of the last revision before those retrains: hashed on disk, then spoken by the pinned
+  // piper (exit 0, 9.98 s of audio for the sample sentence). A "refresh" of this pin re-breaks the
+  // announcer, so it is meant to fail here first - see the comment above VOICES_REV.
+  assert.equal(deps.VOICES_REV, 'e7229f7d33a10e145e109b886d661984201ac3c4');
+  assert.deepEqual(deps.VOICE.files.map((f) => [f.ext, f.size]), [['onnx', 63201294], ['onnx.json', 4888]]);
+  assert.equal(deps.VOICE.files[0].sha256, '0a309668932205e762801f1efc2736cd4b0120329622adf62be09e56339d3330',
+    'the onnx digest is the hub LFS oid of the bytes that were proved to speak');
+  assert.equal(deps.VOICE.files[1].sha256, 'c0f0d124e5895c00e7c03b35dcc8287f319a6998a365b182deb5c8e752ee8c1e');
 });
 
 test('the pair is the table desktop/ffmpeg.js already owns, not a second copy of that pin', () => {

@@ -36,14 +36,40 @@ const voicePath = (id) => {
 };
 const voiceInstalled = (id) => fs.existsSync(voicePath(id));
 
+/**
+ * Is the config beside this model one this Piper will load? It refuses a `phoneme_id_map` key that is
+ * more than one codepoint - `piper.cpp` logs `"aɪ" is not a single codepoint (ids=161,)`, throws
+ * `Phonemes must be one codepoint`, and the process aborts - so a voice carrying the diphthongs a
+ * 2026 voice-library retrain introduced (`aɪ aʊ ɔɪ eɪ oʊ`) says nothing at all while looking
+ * installed. Read from disk, never by running Piper: `npm test` has no engine to run.
+ */
+function usableModel(model) {
+  try {
+    const map = JSON.parse(fs.readFileSync(model + '.json', 'utf8')).phoneme_id_map || {};
+    return !Object.keys(map).some((p) => Array.from(p).length !== 1);
+  } catch { return false; } // no config beside the model is the same answer: it cannot be loaded
+}
+
+/** Can the engine actually speak with this voice? `ttsReady`, the scheduler and the status page all ask. */
+export const voiceUsable = (id) => voiceInstalled(id) && usableModel(voicePath(id));
+
 export function ttsStatus() {
   const available = fs.existsSync(cfg.piperBin);
   return {
     available,
-    voices: Object.entries(VOICES).map(([id, v]) => ({ id, label: v.label, installed: available && voiceInstalled(id), installable: !!v.hf && !voiceInstalled(id), mb: v.mb || 0, installing: installing.has(id), error: installErrors.get(id) || '' })),
+    voices: Object.entries(VOICES).map(([id, v]) => {
+      const installed = available && voiceInstalled(id);
+      const usable = installed && usableModel(voicePath(id));
+      return {
+        id, label: v.label, installed, usable,
+        // what Setup prints beside a voice it cannot use; empty when nothing is wrong with it
+        problem: installed && !usable ? 'this voice model cannot be loaded by the installed speech engine' : '',
+        installable: !!v.hf && !voiceInstalled(id), mb: v.mb || 0, installing: installing.has(id), error: installErrors.get(id) || '',
+      };
+    }),
   };
 }
-export const ttsReady = (voice) => fs.existsSync(cfg.piperBin) && voiceInstalled(voice);
+export const ttsReady = (voice) => fs.existsSync(cfg.piperBin) && voiceUsable(voice);
 
 /** Words per second this voice really speaks at (measured when installed, with a safety margin); the announcement slot is sized from it. */
 export function voiceSpeed(id) {
@@ -74,6 +100,9 @@ export async function installVoice(id) {
     fs.mkdirSync(userVoiceDir(), { recursive: true });
     const model = path.join(userVoiceDir(), v.file);
     await download(HF + v.hf + '.onnx.json', model + '.json');
+    // The model behind that config is up to 121 MB and cannot say a word if the engine will not load
+    // it, so the config is judged before the download that costs the disk and the wait.
+    if (!usableModel(model)) throw new Error('this voice is one the installed speech engine cannot load, so it would say nothing');
     await download(HF + v.hf + '.onnx', model);
     // measure its pace on a typical announcement
     const sample = 'Up next on this channel is a comedy series about a group of friends, who share a house, and a great many misadventures. After that, it is the evening news.';
@@ -190,10 +219,22 @@ export function prepare(promoId, segments, voice, alive) {
   return job;
 }
 
-/** For the Settings page: a short sample in the chosen voice. */
+/**
+ * For the Settings page: a short sample in the chosen voice. It throws the sentence the page should
+ * show - not installed, a model the engine cannot load, or the engine failing - because a sample that
+ * silently says nothing is how a broken voice goes unnoticed until it airs.
+ */
 export async function sample(voice) {
-  if (!ttsReady(voice)) return null;
-  return synth("Up next on W B T V, a classic from 1984. After that, it's Doctor Who, season 3, at 9pm.", voice);
+  const label = (VOICES[voice] || VOICES.alan).label;
+  if (!fs.existsSync(cfg.piperBin)) throw new Error('the speech engine (Piper) is not installed on the machine running the server');
+  if (!voiceInstalled(voice)) throw new Error(`${label} is not installed`);
+  if (!usableModel(voicePath(voice))) throw new Error(`${label} is a voice model this speech engine cannot load, so it would say nothing`);
+  try {
+    return await synth("Up next on W B T V, a classic from 1984. After that, it's Doctor Who, season 3, at 9pm.", voice);
+  } catch (e) {
+    console.error(`[tts] the sample failed for ${voice}: ${e.message}`);
+    throw new Error(`the speech engine failed while speaking with ${label}`);
+  }
 }
 
 /** Drop cached speech nobody has asked for in a few days. */
