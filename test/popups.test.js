@@ -224,3 +224,10 @@ test('one channel switching its own pop-ups off leaves its neighbours alone', ()
   assert.ok(popupSubtitle(db, META, { ...opts, channelId: id('music:gloss') }), 'the station that talks still talks');
   assert.equal(popupSubtitle(db, META, { ...opts, channelId: id('music:anvil') }), null, 'and the one that does not, does not');
 }));
+test('two genres open the same fact with different words (P13)', () => {
+  const one = buildPopupAss([FACT], { W, H, duration: DUR, key: 'same', lead: 'From the record: ' });
+  const two = buildPopupAss([FACT], { W, H, duration: DUR, key: 'same', lead: 'Liner note: ' });
+  assert.match(one, /From the record: The video was shot/);
+  assert.match(two, /Liner note: The video was shot/);
+  assert.notEqual(one, two);
+});

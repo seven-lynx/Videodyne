@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { cfg } from './config.js';
 import { probe } from './media.js';
+import { popupLead } from './channels.js';
 import { REEL } from './scheduler.js';
 import { getSettings } from './db.js';
 import { adPlayable } from './ads.js';
@@ -473,6 +474,7 @@ export class Broadcaster {
       const pop = popupSubtitle(this.db, meta, {
         enabled: getSettings(this.db).popupsEnabled, dir: path.join(cfg.configDir, 'popups'),
         W: cfg.width, H: cfg.height, font: fontFamily(cfg.fontFile), channelId: this.id,
+        lead: popupLead({ label: meta.label, network: this.chInfo().network }),
       });
       if (pop) vf += ',' + subtitleFilter(pop, offset, { stage: (f) => this.asset(f) });
     }
@@ -585,7 +587,7 @@ export class Broadcaster {
   }
 
   chInfo() {
-    return this.db.prepare('SELECT COALESCE(name_override, auto_name) AS name, number FROM channels WHERE id=?').get(this.id) || { name: 'Videodyne', number: 0 };
+    return this.db.prepare('SELECT COALESCE(name_override, auto_name) AS name, number, network FROM channels WHERE id=?').get(this.id) || { name: 'Videodyne', number: 0 };
   }
 
   /** Channel logo (if one was uploaded) or the channel name, small in the corner of programmes. */
