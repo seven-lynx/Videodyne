@@ -10,8 +10,8 @@ import supervisor from '../desktop/supervisor.js';
 // whether a server starts, stays up or is left running is proved here through the seams each module
 // offers: a fake spawn, a fake port probe, a fake fetch, a fake clock. No socket is bound, no ffmpeg
 // is run and no process is signalled.
-const { serverEnv, nextBackoff, freePort, waitForHealth, resolveRuntime, createEmbedded,
-  DEFAULT_PORT, BACKOFF, GIVE_UP_AFTER } = embedded;
+const { serverEnv, nextBackoff, bindable, freePort, waitForHealth, resolveRuntime, createEmbedded,
+  DEFAULT_PORT, BACKOFF, GIVE_UP_AFTER, BIND_HOSTS } = embedded;
 const { killTree, killArgs, createLog } = supervisor;
 
 test('the child never inherits ELECTRON_RUN_AS_NODE, and takes every container path from the shell', () => {
@@ -65,6 +65,23 @@ test('a busy port hands over to the next free one, and stops asking once it has 
 
 test('a machine with every port taken fails loudly instead of starting on nothing', async () => {
   await assert.rejects(freePort(DEFAULT_PORT, async () => false), /no free port between 8420 and 8519/);
+});
+
+test('a port the container holds on the wildcard is taken, even where loopback answers free', async () => {
+  // #81 measured on Node 24.18.1: a bind to a specific address still succeeds over another process's
+  // wildcard socket (`loopback_plain BOUND`, not `EADDRINUSE`), so a loopback-only probe calls the
+  // container's 0.0.0.0:8420 free and the child is told to listen where nothing answers. The pair is this
+  // app's own - 127.0.0.1 from src/config.js:93 against the container's published 0.0.0.0:8420. Both
+  // probes are injected, so this case binds no socket; a `::` wildcard over an IPv4 one is a different
+  // address family and is named here as out of scope rather than half-fixed (plan D3).
+  assert.deepEqual(BIND_HOSTS, ['127.0.0.1', '0.0.0.0'],
+    'the probe must ask every address the server would bind, or the container keeps 8420');
+  const heldOnWildcard = new Set([DEFAULT_PORT]);
+  const canBind = async (host, port) => host !== '0.0.0.0' || !heldOnWildcard.has(port);
+  const probe = (p) => bindable(p, { canBind });
+  assert.equal(await probe(DEFAULT_PORT), false, 'loopback alone calls the container\'s port free');
+  assert.equal(await freePort(DEFAULT_PORT, probe), DEFAULT_PORT + 1,
+    'so the window lands on 8421, not on the container that already answers there');
 });
 
 test('the health gate waits through refusals until /healthz answers ok', async () => {

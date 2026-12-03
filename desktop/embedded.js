@@ -43,14 +43,27 @@ function serverEnv(base, o = {}) {
   return env;
 }
 
-/** Can this port be taken on loopback? Injected in tests, which never bind one. */
-function bindable(port) {
+/** Every address the child could bind: src/config.js:93 hands it loopback, and the container it may sit
+ * behind publishes the wildcard - the pair Windows lets a specific-address bind overlap (#81). */
+const BIND_HOSTS = ['127.0.0.1', '0.0.0.0'];
+
+/** Can one address take this port? Injected in tests, which never bind one. */
+function canBind(host, port) {
   return new Promise((resolve) => {
     const s = net.createServer();
     s.once('error', () => resolve(false));
     s.once('listening', () => s.close(() => resolve(true)));
-    s.listen(port, '127.0.0.1');
+    s.listen(port, host);
   });
+}
+
+/** Is this port free on every address the server would bind? Loopback answering free is not the answer:
+ * measured `loopback_plain BOUND` while another process held the wildcard, which is how `freePort` could
+ * hand the child a port the container already owned. Both probes and the host list stay injected. */
+async function bindable(port, o = {}) {
+  const attempt = o.canBind ?? canBind;
+  for (const host of o.hosts ?? BIND_HOSTS) if (!(await attempt(host, port))) return false;
+  return true;
 }
 
 /** The first free port at or after `start`, so a busy 8420 still starts on 8421. */
@@ -204,5 +217,5 @@ function createEmbedded(o) {
 
 module.exports = {
   DEFAULT_PORT, HEALTH_TIMEOUT, HEALTH_INTERVAL, BACKOFF, GIVE_UP_AFTER, STABLE_AFTER,
-  nextBackoff, serverEnv, bindable, freePort, waitForHealth, resolveRuntime, createEmbedded,
+  nextBackoff, serverEnv, BIND_HOSTS, bindable, freePort, waitForHealth, resolveRuntime, createEmbedded,
 };
