@@ -101,7 +101,7 @@ function drawLogoPanel(panel, s) {
     h('div', { class: 'row2' },
       h('button', { disabled: running || !s?.candidates, onclick: startLogoDownload }, running ? 'Downloading…' : `Download missing logos (${s?.candidates ?? 0})`),
       running ? h('button', { class: 'danger', onclick: stopLogoDownload }, 'Stop') : null,
-      h('span', { class: 'note' }, 'US, Canada and UK station logos from tv-logos. IPTV, YouTube and starter channels are skipped, and a logo you added is never replaced.')),
+      h('span', { class: 'note' }, 'US, Canada and UK station logos from tv-logos. IPTV, YouTube and Signature channels are skipped, and a logo you added is never replaced.')),
     running ? h('progress', { max: Math.max(1, s.total), value: s.done, style: 'width:240px' }) : null,
     h('div', { class: 'note' }, logoStatusLine(s)));
 }
@@ -714,7 +714,7 @@ async function tabMusicVideos(body) {
 
 const LIB_TYPES = {
   tv: 'TV Shows', movies: 'Movies', music: 'Music videos', radio: 'Radio (music files)', talk_interviews: 'Radio: interviews', talk_podcasts: 'Radio: podcasts', talk_audiobooks: 'Radio: audiobooks', iptv: 'Live TV / IPTV',
-  ads_tv: 'Ads – TV channels only', ads_movies: 'Ads / trailers – Movie channels only', ads: 'Ads – any channel', ads_idents: 'Station idents / bumpers', clips: 'Clips / interviews (shuffled video)', starter: 'Starter pack (archive.org)', youtube: 'YouTube channel (opt-in)',
+  ads_tv: 'Ads – TV channels only', ads_movies: 'Ads / trailers – Movie channels only', ads: 'Ads – any channel', ads_idents: 'Station idents / bumpers', clips: 'Clips / interviews (shuffled video)', starter: 'Signature pack (archive.org)', youtube: 'YouTube channel (opt-in)',
 };
 const isAdsLib = (l) => l.type.startsWith('ads');
 const isMediaLib = (l) => !isAdsLib(l) && l.type !== 'iptv';
@@ -805,7 +805,7 @@ function starterPacks(box, reload, poll) {
     api(`/api/starters/${p.id}`, { method: 'DELETE' }).then(() => { reload(); poll(); }).catch((e) => alert(e.message));
   };
   api('/api/starters').then(({ packs }) => box.replaceChildren(
-    h('h3', {}, 'Starter channels'),
+    h('h3', {}, 'Signature channels'),
     h('p', { class: 'note' }, 'Public-domain and openly licensed programmes, one channel per pack, streamed from archive.org: no library of yours, no disk space. A first boot adds the core packs; optional archive packs and live streams are offered here and added only when you ask. A pack you remove stays removed until you add it again. The live packs - NASA TV, FilmRise, The Bill and the music channels the labels run themselves - are streams rather than catalogues of files: they are offered here, never added for you, and they play through yt-dlp like any YouTube live link.'),
     h('table', {}, h('tr', {}, ['Channel', 'Programmes', 'Your name', ''].map((t) => h('th', {}, t))),
       packs.map((p) => {
@@ -838,8 +838,8 @@ function musicChannels(box, reload, poll) {
     api(`/api/libraries/${c.added}`, { method: 'DELETE' }).then(() => { reload(); poll(); }).catch((e) => alert(e.message));
   };
   api('/api/music').then(({ channels }) => box.replaceChildren(
-    h('h3', {}, 'Music channels by genre'),
-    h('p', { class: 'note' }, 'One curator per genre: a label, a studio or a named curator that publishes its own music videos. Adding one reads its channel with yt-dlp and plays the videos straight from YouTube as they air, so nothing is downloaded and no disk is used - the genre channel in the guide fills up on its own, with an artist from each title. Off until you add one, and the rights in what it airs stay the curator\'s: a video being on YouTube is not a licence to keep a copy of it.'),
+    h('h3', {}, 'Music video channels'),
+    h('p', { class: 'note' }, 'One curator per genre: a label, a studio or a named curator that publishes its own music videos. Adding one reads its channel with yt-dlp and plays the videos straight from YouTube as they air, so nothing is downloaded and no disk is used - the genre channel in the guide fills up on its own, with an artist from each title. Your own music videos are the other road: add the folder as Music videos in "Add a library" below, and its videos land on the same genre channels. Off until you add one, and the rights in what it airs stay the curator\'s: a video being on YouTube is not a licence to keep a copy of it.'),
     channels.length ? h('table', {}, h('tr', {}, ['Channel', 'Genre', 'Curator', ''].map((t) => h('th', {}, t))),
       channels.map((c) => h('tr', {},
         h('td', {}, c.name, h('div', { class: 'note' }, c.note)),
@@ -865,9 +865,9 @@ async function tabLibraries(body) {
   const list = h('div', {});
   const starters = h('div', {});
   const music = h('div', {});
-  body.append(status, h('h3', {}, 'Your libraries'), list, starters, music, h('h3', {}, 'Add a library'), addLibraryForm(() => { reload(); poll(); }, ['tv', 'movies', 'music', 'clips', 'radio', 'talk_interviews', 'talk_podcasts', 'talk_audiobooks']),
+  body.append(status, h('h3', {}, 'Your libraries'), list, music, starters, h('h3', {}, 'Add a library'), addLibraryForm(() => { reload(); poll(); }, ['tv', 'movies', 'music', 'clips', 'radio', 'talk_interviews', 'talk_podcasts', 'talk_audiobooks']),
     h('h3', {}, 'Or add a YouTube channel'),
-    h('p', { class: 'note' }, 'A channel URL, not a folder: its uploads become one channel and play from YouTube, resolved with yt-dlp as they air, so nothing is downloaded. Tick full-length to keep only videos 40 minutes or longer, which turns a highlights feed into a replay channel stored as films. Off until you add one, and the public-domain and Creative Commons uploaders in the starter guide are the ones its docs recommend.'),
+    h('p', { class: 'note' }, 'A channel URL, not a folder: its uploads become one channel and play from YouTube, resolved with yt-dlp as they air, so nothing is downloaded. Tick full-length to keep only videos 40 minutes or longer, which turns a highlights feed into a replay channel stored as films. Off until you add one, and the public-domain and Creative Commons uploaders in the Signature guide are the ones its docs recommend.'),
     addYoutubeForm(() => { reload(); poll(); }),
     h('h3', {}, 'Or read libraries from a media server'),
     h('p', { class: 'note' }, 'Jellyfin / Emby for TV, films and music videos, Navidrome for music. Videodyne reads titles, genres and pictures through the server API and plays the originals from it, so channels are built just like from folders. The key (or, for Navidrome, a login token; the password is not kept) stays on the Videodyne server. See the README for when folders are the better choice.'),

@@ -184,14 +184,14 @@ music videos and radio (`docs/SETTINGS.md`).
 
 The archive.org starters (`docs/STARTER.md`) are `libraries` rows of type `starter` whose path is
 `starter://<id>`, each carrying its own name as `channel_group` with `group_mode='single'`
-(`src/starter.js`). That pair is the whole mechanism: `src/channels.js:367-369` gives the pack one
+(`src/starter.js`). That pair is the whole mechanism: `src/channels.js:481-482` gives the pack one
 channel named after it and keeps it out of the genre, studio and decade channels - the same rule a
 hand-made "one channel" library gets. So a pack is curated the way a group channel is.
 
 What that group does not do is add a chip of its own. One chip per group would give every pack a tab
 holding the single channel the TV, Movies or Radio chip already lists, so a group of one channel never
-reaches `channels.grp` as its name (`src/channels.js:331-336`): it carries a **set label** instead.
-`stampChannelSets` (`src/channels.js:298-346`) writes `Included` on a channel fed by starter packs only
+reaches `channels.grp` as its name (`src/channels.js:455-460`): it carries a **set label** instead.
+`stampChannelSets` (`src/channels.js:406-420`) writes `Signature` on a channel fed by starter packs only
 and `Custom` on one built from a group the owner named, and `syncLiveChannels` writes `Antenna` on the
 channels of a place the owner installed from iptv-org (a country, a broadcast area or a city, `Antenna`
 below) - one chip per set, and no chip at all when a set is empty. Both clients build a chip per distinct
@@ -228,8 +228,8 @@ the next scan.
 
 A custom channel is not a chip of its own: every one of them is under the **Custom** chip, so fifty
 channels you made are still one tab in the guide. The name is reserved - `createCustomChannel` refuses
-`Custom`, `Included` and `Antenna` as a channel name - and a channel that loses every folder keeps no chip
-at all, so the Custom chip disappears again when the last one is emptied.
+`Signature`, `Custom` and `Antenna` as a channel name, and the retired `Included` with them - and a channel
+that loses every folder keeps no chip at all, so the Custom chip disappears again when the last one is emptied.
 
 It also starts with **advert breaks off** (`channels.ads = 0`): a channel you made is your broadcast, so
 a break is a choice rather than a default. The tick is on the create form and in the **Ads** column of
@@ -251,7 +251,7 @@ which a list built from their JSON city database, most of which has no playlist,
 The library row carries the place's code in `libraries.antenna` (`us`, `us-ca`, `uslax`), and that one
 column is the whole difference between an antenna and a pasted playlist:
 
-- its channels wear the **Antenna** chip, ahead of `Included` and `Custom`;
+- its channels wear the **Antenna** chip, ahead of `Signature` and `Custom`;
 - they are all switched on, with no 80-channel cap. The owner asked for one place, not for a list to prune,
   and the health check takes a dead stream off the guide on its own (`item_count`), so nothing has to be
   switched off to hide it.

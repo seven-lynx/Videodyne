@@ -800,8 +800,9 @@ if (starterSeed.seeded) {
 // An install that predates the number bands is laid out once, here, so the first guide the port answers is
 // already in order - and a channel whose number the owner set by hand is left where they put it. The
 // marker makes it once, and the pass after the seed sees the starter channels too (`docs/CHANNELS.md`).
-// The chips come first: a pack and a custom channel are each under one set chip (`Included`, `Custom`), and
-// the boot is the only place an install that never re-plans picks them up (`stampChannelSets`).
+// The chips come first: a pack and a custom channel are each under one set chip (`Signature`, `Custom`),
+// and the boot is the only place an install that never re-plans picks them up - together with a label the
+// code has retired (`stampChannelSets`).
 stampChannelSets(db);
 const renumbered = renumberBands(db);
 if (renumbered.moved) console.log(`[numbers] ${renumbered.moved} channel(s) moved into their band`);
