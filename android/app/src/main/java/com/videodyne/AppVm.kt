@@ -91,7 +91,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     // ---- player ----------------------------------------------------------------
     // The server holds a channel's first playlist request until the stream has started (up to ~25 s when it is busy); ExoPlayer's default
     // 8 s read timeout would give up first and just retry, so be more patient. The access key rides on every playlist and segment request
-    // as a header, so no URL this app opens carries it (the server only appends ?key= to a playlist that asked with one: src/server.js:745).
+    // as a header, so no URL this app opens carries it (the server only appends ?key= to a playlist that asked with one: src/server.js:747).
     private fun authHeaders(key: String) = if (key.isEmpty()) emptyMap() else mapOf("Authorization" to "Bearer $key")
 
     // One factory for the player's whole life; connect() sets the key on it and the next data source ExoPlayer creates carries it.

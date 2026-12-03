@@ -31,7 +31,7 @@ import { Broadcaster, hideKeys, tuneIn } from './broadcaster.js';
 import { installFatalHandlers } from './fatal.js';
 import { addAdPack, addAdUrls, adPackStatus, processAds, removeAd, removeAdPack } from './ads.js';
 import { AD_PACKS, packById, packSources } from './adpacks/index.js';
-import { initAuth } from './auth.js';
+import { initAuth, reqSerializer } from './auth.js';
 import { logoFile, saveLogo, saveLogoFromUrl, removeLogo, MIME } from './logos.js';
 import { registerLogodl } from './logodl.js';
 import { hw, detectHw, caps, probeFilters, bufferVerdict } from './hw.js';
@@ -41,7 +41,9 @@ import { readTls, statusOf } from './tls.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const db = openDb(cfg.configDir);
-const app = Fastify({ logger: { level: 'warn' } });
+// A request is logged by its method, path and peer, never its query string: `?key=` is where a player that
+// cannot send a header puts the access key (src/auth.js:87).
+const app = Fastify({ logger: { level: 'warn', serializers: { req: reqSerializer } } });
 // Read once, at boot: a certificate that is missing, unreadable or not paired with its key stops the
 // process with the path in the message, rather than leaving it quietly serving cleartext to the internet
 // while the owner believes otherwise (`src/tls.js`).

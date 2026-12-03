@@ -16,7 +16,7 @@ All three have to be right, and they fail differently, so it helps to know which
 |---|---|---|
 | **Bind** | whether the server can be reached from another machine at all | `VIDEODYNE_HOST` (`src/config.js:93`), loopback by default |
 | **Reach** | whether that machine is your home network or the internet | your router, a VPN, or a tunnel - nothing in this repository |
-| **Lock** | who may read the guide and watch a channel | Setup > Settings > Security (`src/auth.js:107-121`) |
+| **Lock** | who may read the guide and watch a channel | Setup > Settings > Security (`src/auth.js:123-137`) |
 
 The first one is a knob, the second is your network, and the third is the only one this program owns.
 A phone that cannot see the server on the same wifi has a bind problem. A phone that sees it on the
@@ -119,7 +119,7 @@ Two details worth getting right:
 - **Do not log the query string**, or at least not for `/iptv/`: when a password is set, the access key
   travels in `?key=` on those URLs, because that is the only form a player that cannot log in can
   present, and a proxy log is a file that outlives the intent.
-- The session cookie is `HttpOnly; SameSite=Lax` and **not** `Secure` (`src/auth.js:57`), so it will
+- The session cookie is `HttpOnly; SameSite=Lax` and **not** `Secure` (`src/auth.js:99`), so it will
   travel over a plain-http request if one is made. Terminating TLS at the proxy is what keeps it on
   https in practice; do not answer on port 80 as well.
 
@@ -149,16 +149,16 @@ page then shows the **access key** an app or a script uses instead of logging in
 
 | Caller | Presents | Notes |
 |---|---|---|
-| A browser | the session cookie from `POST /api/auth/login` | 30 days, `HttpOnly; SameSite=Lax` |
+| A browser | the session cookie from `POST /api/auth/login` | 30 days, `HttpOnly; SameSite=Lax`; ten attempts a minute per address, then `429` |
 | The Android apps | the access key | stored on the device, sent as a header |
 | An IPTV player, a tuner, a script | `?key=`, `x-videodyne-key:`, or `Authorization: Bearer` | `?key=` is the only one a URL can carry |
 
-What the password covers (`src/auth.js:11`): everything under `/api/`, `/live/`, `/iptv/`, `/auto/`,
+What the password covers (`src/auth.js:13`): everything under `/api/`, `/live/`, `/iptv/`, `/auto/`,
 `/lineup*`, `/discover.json` and `/device.xml`. What it does not cover: the web UI's own files, served
 from `public/` at `/` (`src/server.js:581`), and `/healthz`. A stranger who reaches the port therefore
 gets the shell of the page and a `401` on the data behind it - the password protects the library and the
 streams, not the fact that a server is there. A wrong password costs the next attempt 0.6 s, capped at
-3 s, and the delay decays after a quiet minute (`src/auth.js:21-23`): a speed bump, not a defence, which
+3 s, and the delay decays after a quiet minute (`src/auth.js:23-28`): a speed bump, not a defence, which
 is the practical reason a tunnel wants the provider's access policy in front of it.
 
 Change or withdraw the key on the same page. Withdrawing it is how a lost phone stops watching.
@@ -236,6 +236,6 @@ own remote access carrying a tuner, once pairing works with a password.
 | it works on wifi and not on mobile data | no route: the LAN is not the internet | step 3 |
 | it starts and then stalls or drops every few seconds | upstream is below the bitrate ceiling | lower `streamHeight`; step 6 |
 | `401` only from an IPTV player or a tuner | the key is missing from the URL, or the tuner cannot send one | `?key=`; step 5, and #33 for tuners |
-| the login page appears but the password is rejected | a throttle from earlier wrong attempts, or a stale cookie | wait; clear the site's cookies |
+| the login page appears but the password is rejected, or the app answers `429` | a throttle from earlier wrong attempts, or a stale cookie | wait the seconds `Retry-After` names (a minute at most); clear the site's cookies |
 | a proxy serves `http://` URLs to a remote player | `X-Forwarded-Proto` is not being passed | step 3, Route C |
 

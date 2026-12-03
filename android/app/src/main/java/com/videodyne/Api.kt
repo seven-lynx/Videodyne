@@ -26,7 +26,7 @@ class HttpStatus(val code: Int) : Exception("HTTP $code")
  *
  * The key travels as `Authorization: Bearer` on every request - the API, the playlist and the posters - and
  * never in a URL (R2 of #33), because a URL ends up in a log on the way. `?key=` stays supported by the
- * server for a player that cannot send a header (`src/auth.js:72`).
+ * server for a player that cannot send a header (`src/auth.js:20-21`).
  */
 class Api(rawBase: String, val key: String = "") {
     private val address = parse(rawBase)

@@ -50,11 +50,11 @@ then enforces it in both directions. Inside a protected prefix (`/api/`, `/live/
 `docs/API.md` why it is deliberately open.
 
 **Add a setting.** `DEFAULTS` in `src/db.js` (and `RANGES`/`ENUMS` if it is bounded or enumerated);
-validation in `PUT /api/settings` (`server.js:390-413`) only when `fitSetting` cannot express the rule;
+validation in `PUT /api/settings` (`server.js:392-415`) only when `fitSetting` cannot express the rule;
 `docs/SETTINGS.md` (enforced by the test); and decide its effect — add it to `scanKeys` if it needs no
-re-plan, or to `inferKeys` if it changes which channels exist (`server.js:404-408`).
+re-plan, or to `inferKeys` if it changes which channels exist (`server.js:406-410`).
 
-**Add a library type.** The whitelist in `POST /api/libraries` (`server.js:175`), the dispatch in
+**Add a library type.** The whitelist in `POST /api/libraries` (`server.js:177`), the dispatch in
 `scanLibrary` (`scanner.js:120-129`), the channel inference in `channels.js` (what kind of channel it
 becomes), the type list in `docs/API.md` (enforced by the test), and `docs/FEATURES.md`.
 

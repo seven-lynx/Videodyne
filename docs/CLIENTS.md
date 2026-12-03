@@ -48,7 +48,7 @@ Both Android flavours carry the access key as a header (`Authorization: Bearer`,
 request they make - the JSON API, the HLS playlist and its segments, and each poster - so no URL either
 flavour opens contains the key. A typed cleartext `http://` address on the public internet is refused
 rather than sent, and an address with no scheme is `http://` on the viewer's own network and `https://`
-anywhere else (`Api.kt:110`). `?key=` (`src/auth.js:72`) stays supported, because a Roku's own `Video`
+anywhere else (`Api.kt:110`). `?key=` (`src/auth.js:20-21`) stays supported, because a Roku's own `Video`
 node cannot send a header; the web UI logs in and holds a cookie, and the desktop window carries the key
 as a header (`desktop/main.js:51`).
 

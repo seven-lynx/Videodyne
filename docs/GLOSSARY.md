@@ -24,6 +24,6 @@ Terms that mean something specific here, with the file that decides them.
 | **probe** | an `ffprobe` call that learns a file's duration and tracks; `probed` records whether it worked | `media.js:21-31` |
 | **safe removal** | an item is only deleted when two scans agree, and never under an unreadable folder | `scanner.js:25-36` |
 | **tuner** | this server pretending to be an HDHomeRun, so Plex/Jellyfin/Emby/Channels can add it | `iptvout.js:64-108` |
-| **access key** | the token an app or IPTV player sends instead of logging in | `auth.js:60` |
+| **access key** | the token an app or IPTV player sends instead of logging in | `auth.js:20-21` |
 | **slim** | the guide answer with empty fields removed, used by the TV apps | `guide.js:13-21` |
 | **inferred / single / both** | how a library becomes channels: by genre and studio, one channel for its group, or both | `libraries.group_mode` |

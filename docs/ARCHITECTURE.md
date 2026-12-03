@@ -14,7 +14,7 @@ run it, and it does three unremarkable things that shape the codebase:
   Fastify instance instead of owning it (`guide.js:5-6` explains this in the source);
 - it **opens the database at import** (`server.js:33`), so every module below it receives `db` as an
   argument and none of them opens its own;
-- it **registers the same four hooks for every route** — the auth gate (`auth.js:70`), CORS for `GET`
+- it **registers the same four hooks for every route** — the auth gate (`auth.js:123`), CORS for `GET`
   `/api/*` and `/live/*` (`server.js:35-39`), gzip above 1.4 KB (`server.js:42-58`) and a buffer
   parser for logo uploads (`server.js:72`) — so a new route inherits the whole policy by existing.
 

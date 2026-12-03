@@ -59,7 +59,7 @@ async function freePort(start = DEFAULT_PORT, probe = bindable) {
   throw new Error(`no free port between ${start} and ${start + 99}`);
 }
 
-/** Wait for `/healthz` - the one route auth.js always leaves open (src/auth.js:87). */
+/** Wait for `/healthz` - the one route auth.js always leaves open (src/auth.js:126). */
 async function waitForHealth(url, o = {}) {
   const timeout = o.timeout ?? HEALTH_TIMEOUT;
   const interval = o.interval ?? HEALTH_INTERVAL;

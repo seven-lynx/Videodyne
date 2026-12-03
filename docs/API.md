@@ -12,7 +12,10 @@ Off by default. When you set a password (Setup > Settings > Security) every endp
 The pre-rename spellings `wbtv_session` and `x-wbtv-key` are still accepted, so a browser or an app built
 before the rename is not locked out; only the new names are issued.
 
-A missing or wrong credential returns `401 {"error":"login required"}`.
+A missing or wrong credential returns `401 {"error":"login required"}`. More than ten attempts in a
+minute from one address return `429 {"error":"too many attempts"}` with `Retry-After` in seconds - a
+wrong access key and a wrong password are counted the same way, and a session cookie that has simply run
+out is not a guess and is never counted. The count is per address, so one scanner cannot lock the rest out.
 
 ## Good to know
 
@@ -23,7 +26,7 @@ A missing or wrong credential returns `401 {"error":"login required"}`.
 |---|---|
 | `GET /healthz` | Always open. `{ok:true}` |
 | `GET /api/auth/status` | `{enabled, authed}` |
-| `POST /api/auth/login` | `{password}` sets the session cookie |
+| `POST /api/auth/login` | `{password}` sets the session cookie; `429` + `Retry-After` past ten attempts in a minute |
 | `POST /api/auth/logout` | clears the cookie |
 | `POST /api/auth/password` | `{password}` (4+ chars) turns the password on or changes it; returns `{key}` |
 | `DELETE /api/auth` | turns the password off |
