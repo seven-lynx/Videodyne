@@ -1,6 +1,6 @@
 # Clients
 
-Four ways to watch, one server. Everything a client needs comes from the HTTP API in
+Five ways to watch, one server. Everything a client needs comes from the HTTP API in
 [API.md](API.md); no client talks to the database, the filesystem or ffmpeg.
 
 | Client | Where | Language | Lines | Playback |
@@ -9,9 +9,12 @@ Four ways to watch, one server. Everything a client needs comes from the HTTP AP
 | Android TV / Fire TV | `android/`, the `tv` flavor | Kotlin, Jetpack Compose, Media3 | 544 in `src/tv` + 846 shared | ExoPlayer |
 | Android (phone) | `android/`, the `phone` flavor | Kotlin, Jetpack Compose, Media3 | 610 in `src/phone` + 846 shared | ExoPlayer |
 | Desktop | `desktop/` | Electron shell + Node supervisor (`embedded.js`, `supervisor.js`) | 524 (`main.js`, the supervisor, `preload.js`, `connect.html`) | the web UI in a `BrowserWindow` |
+| Roku | `roku/` | BrightScript + SceneGraph, no build step and no bundler | 119 in `source/` + 194 in `components/`, and a 7-line manifest | the device's own `Video` node on the broadcaster's HLS |
 
 The web UI is also the setup screen: libraries, sources, channels, ads, announcements, music videos and
-security all live in it. Both Android apps carry a settings screen for the server's switches.
+security all live in it. Both Android apps carry a settings screen for the server's switches. The Roku
+channel asks once for the server address and the access key - the two things a device cannot discover -
+and keeps them in its own registry (`roku/source/api.brs`).
 
 ## What each client actually calls
 
@@ -19,38 +22,43 @@ Measured from the source, not from intent:
 
 | Route | Web | Desktop | Android TV | Android phone | Roku |
 |---|---|---|---|---|---|
-| `GET /api/channels` | ✓ | ✓ | ✓ | ✓ | - no app |
-| `GET /api/epg` | ✓ | ✓ | ✓ (`slim=1`) | ✓ (`slim=1`) | - no app |
-| `GET /api/items/:id` | ✓ | ✓ | ✓ | ✓ | - no app |
-| `GET /api/art/:id` | ✓ | ✓ | ✓ | ✓ | - no app |
-| `GET /api/ondemand`, `GET /api/shows/:id` | ✓ | ✓ | - no app yet | - no app yet | - no app |
-| `POST /api/ondemand/progress`, `GET /api/ondemand/continue` | - OND O5 | - OND O5 | - no app yet | - no app yet | - no app |
-| `GET /vod/:id/file` | - OND O5 | - OND O5 | - no app yet | - no app yet | - no app |
-| `GET /vod/:id/stream?pos=` | - OND O5 | - OND O5 | - no app yet | - no app yet | - no app |
-| `GET /live/:id/index.m3u8` + segments | ✓ | ✓ | ✓ | ✓ | - no app |
-| `POST /live/:id/stop` | ✓ | ✓ | ✓ | ✓ | - no app |
-| `GET /api/settings`, `PUT /api/settings` | ✓ | ✓ | ✓ | ✓ | - no app |
-| `GET /api/scan`, `POST /api/scan` | ✓ | ✓ | ✓ | ✓ | - no app |
-| `GET /api/libraries`, `/api/browse`, `/api/sources` | ✓ | ✓ | - setup | - setup | - no app |
-| `GET /api/ads`, `POST /api/ads`, `DELETE /api/ads/:id` | ✓ | ✓ | - setup | - setup | - no app |
-| `/api/auth/*` | ✓ | ✓ | ✓ | ✓ | - no app |
-| `/api/imvdb/*`, `/api/promo/*`, `/api/hw`, `/api/live/*` | ✓ | ✓ | - setup | - setup | - no app |
+| `GET /api/channels` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `GET /api/epg` | ✓ | ✓ | ✓ (`slim=1`) | ✓ (`slim=1`) | - R2 draws the guide |
+| `GET /api/items/:id` | ✓ | ✓ | ✓ | ✓ | - R1 plays live channels |
+| `GET /api/art/:id` | ✓ | ✓ | ✓ | ✓ | - R1 draws no poster |
+| `GET /api/ondemand`, `GET /api/shows/:id` | ✓ | ✓ | - no app yet | - no app yet | - no app yet |
+| `POST /api/ondemand/progress`, `GET /api/ondemand/continue` | - OND O5 | - OND O5 | - no app yet | - no app yet | - no app yet |
+| `GET /vod/:id/file` | - OND O5 | - OND O5 | - no app yet | - no app yet | - no app yet |
+| `GET /vod/:id/stream?pos=` | - OND O5 | - OND O5 | - no app yet | - no app yet | - no app yet |
+| `GET /live/:id/index.m3u8` + segments | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `POST /live/:id/stop` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `GET /api/settings`, `PUT /api/settings` | ✓ | ✓ | ✓ | ✓ | - keeps its own |
+| `GET /api/scan`, `POST /api/scan` | ✓ | ✓ | ✓ | ✓ | - setup |
+| `GET /api/libraries`, `/api/browse`, `/api/sources` | ✓ | ✓ | - setup | - setup | - setup |
+| `GET /api/ads`, `POST /api/ads`, `DELETE /api/ads/:id` | ✓ | ✓ | - setup | - setup | - setup |
+| `/api/auth/*` | ✓ | ✓ | ✓ | ✓ | - uses the key |
+| `/api/imvdb/*`, `/api/promo/*`, `/api/hw`, `/api/live/*` | ✓ | ✓ | - setup | - setup | - setup |
 
-Two rectangles of `-` and one reason each. **Desktop** answers every row the web UI answers, because the
+Three rectangles of `-` and one reason each. **Desktop** answers every row the web UI answers, because the
 window loads the same pages (`desktop/main.js:31`) - a viewing difference between them is a defect, not a
 divergence, and the shell's own surfaces (tray, updates, "Install a local build...") are not client
 capabilities. **`setup`** is the web UI's job: libraries, sources, adverts and the music-video tools are
 one settings screen on one surface, and a phone or TV copy would be a second screen to keep in step.
-**`no app`** is the Roku column: there is no Roku app yet, so the column is filled in as that client is
-built, and a `-` without a reason is the drift this table exists to catch.
+**`no app yet`** is what is left of the Roku column: R1 ships a channel that lists the channels and plays
+one live (`roku/`), so the rows it reaches are ticks and every row it has not reached is a `-` naming the
+segment that will - a `-` without a reason is the drift this table exists to catch, and
+`test/roku-client.test.js` fails a tick the channel's own source does not back.
 
 Both Android flavours carry the access key as a header (`Authorization: Bearer`, `Api.kt:39`) on every
 request they make - the JSON API, the HLS playlist and its segments, and each poster - so no URL either
 flavour opens contains the key. A typed cleartext `http://` address on the public internet is refused
 rather than sent, and an address with no scheme is `http://` on the viewer's own network and `https://`
-anywhere else (`Api.kt:110`). `?key=` (`src/auth.js:20-21`) stays supported, because a Roku's own `Video`
-node cannot send a header; the web UI logs in and holds a cookie, and the desktop window carries the key
-as a header (`desktop/main.js:51`).
+anywhere else (`Api.kt:110`). `?key=` (`src/auth.js:21`) stays supported, and is the form the Roku
+channel uses on every request it makes, because a Roku's own `Video` node cannot send a header - the
+server copies the key onto each segment line for a player that arrives that way (`src/server.js:772-773`).
+The web UI logs in and holds a cookie, the desktop window carries the key as a header
+(`desktop/main.js:51`), and the Roku concatenates it in one helper (`roku/source/api.brs`) and never
+writes a URL to a log.
 
 Android asks for the guide with `slim=1` (`Api.kt`), which is the same payload with empty fields
 removed — the difference between a comfortable and an uncomfortable response on a TV box.
