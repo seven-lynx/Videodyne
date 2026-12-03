@@ -112,7 +112,7 @@ might let you click past.
 ## 6. Open the door
 
 - **Door C, TLS in the server**: forward `8443` (or your `VIDEODYNE_TLS_PORT`) at the router to this
-  machine. The phone types `https://<your-name>:8443`.
+  machine. The phone reaches it at `<your-name>:8443`, and step 8 is where that gets typed.
 - **Door C, behind a proxy** (Caddy, Nginx Proxy Manager): forward `443` to the proxy, and let the proxy
   answer for `<your-name>` while passing `X-Forwarded-Proto` and `X-Forwarded-Host` through.
   [REMOTE.md](REMOTE.md) section 3 *Route C* has the three-line Caddy config and why those two headers
