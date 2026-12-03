@@ -8,7 +8,9 @@ import crypto from 'node:crypto';
 const COOKIE = 'videodyne_session';
 const LEGACY_COOKIE = 'wbtv_session';
 const DAYS = 30;
-const PROTECTED = ['/api/', '/live/', '/iptv/', '/auto/', '/lineup', '/discover.json', '/device.xml'];
+// `/vod/` is a media file served straight off the owner's disk (src/vod.js), so it is behind the lock with
+// everything else that hands out bytes rather than metadata.
+const PROTECTED = ['/api/', '/live/', '/iptv/', '/auto/', '/vod/', '/lineup', '/discover.json', '/device.xml'];
 const OPEN = new Set(['/api/auth/status', '/api/auth/login', '/api/auth/logout']);
 
 const rand = (n) => crypto.randomBytes(n).toString('base64url');

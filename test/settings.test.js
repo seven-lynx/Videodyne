@@ -17,6 +17,15 @@ test('numbers are clamped into a sane range, junk is rejected', () => {
   assert.equal(fitSetting('scanIntervalMinutes', 1), 5);
 });
 
+test('the on-demand cap is the setting the pipe reads, and it cannot be turned off', () => {
+  // 0 would read as "no play allowed", so the clamp floor is 1; the ceiling is the CPU a box can spare.
+  assert.equal(fitSetting('vodSessions', 0), 1);
+  assert.equal(fitSetting('vodSessions', 3), 3);
+  assert.equal(fitSetting('vodSessions', '2'), 2);
+  assert.equal(fitSetting('vodSessions', 99), 8);
+  assert.equal(fitSetting('vodSessions', 'banana'), undefined);
+});
+
 test('the radio track window is two settings, each clamped and neither dropped', () => {
   assert.equal(fitSetting('minTrackSeconds', 20), 20);
   assert.equal(fitSetting('minTrackSeconds', '45'), 45);

@@ -17,7 +17,7 @@ export function run(cmd, args, { timeout = 0, errLimit = 4000 } = {}) {
   });
 }
 
-/** -> { duration, hasAudio } or null when the file is unreadable */
+/** -> { duration, hasAudio, vcodec, acodec, audio, subs } or null when the file is unreadable */
 export async function probe(file) {
   const r = await run(cfg.ffprobe, ['-v', 'error', '-show_entries', 'format=duration,size:stream=codec_type,codec_name:stream_tags=language,title:stream_disposition=default,forced', '-of', 'json', file], { timeout: 30000 });
   if (r.code !== 0) return null;
@@ -26,7 +26,12 @@ export async function probe(file) {
     const duration = parseFloat(j.format?.duration);
     const st = j.streams || [];
     const pick = (type, withCodec) => st.filter((s) => s.codec_type === type).map((s) => ({ lang: s.tags?.language || '', title: s.tags?.title || '', default: !!s.disposition?.default, forced: !!s.disposition?.forced, ...(withCodec ? { codec: s.codec_name } : {}) }));
-    return { duration: Number.isFinite(duration) ? duration : 0, size: Number(j.format?.size) || 0, hasAudio: st.some((s) => s.codec_type === 'audio'), hasVideo: st.some((s) => s.codec_type === 'video'), audio: pick('audio'), subs: pick('subtitle', true) };
+    // The codecs, not only the tracks: the on-demand ladder decides between a browser playing the file and an
+    // ffmpeg per viewer on them (`src/vod.js`), and a listing needs neither. `acodec` is the first audio stream,
+    // because that is the one a browser plays with no help.
+    const audio = pick('audio', true), video = st.find((s) => s.codec_type === 'video');
+    return { duration: Number.isFinite(duration) ? duration : 0, size: Number(j.format?.size) || 0, hasAudio: audio.length > 0, hasVideo: !!video,
+      vcodec: video?.codec_name || '', acodec: audio[0]?.codec || '', audio, subs: pick('subtitle', true) };
   } catch { return null; }
 }
 
