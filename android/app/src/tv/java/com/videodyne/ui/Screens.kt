@@ -168,7 +168,7 @@ private fun Header(vm: AppVm, t: WbtvTheme, u: Float, pvW: Float, modifier: Modi
         Row(Modifier.fillMaxSize().padding(start = startPad, end = endPad, top = 12.dp * u, bottom = 8.dp * u), horizontalArrangement = Arrangement.spacedBy(14.dp * u)) {
             if (p != null) {
                 AsyncImage(
-                    model = vm.api.artUrl(p.item), contentDescription = null, contentScale = ContentScale.Fit,
+                    model = remember(vm.api, p.item) { vm.artRequest(p.item) }, contentDescription = null, contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxHeight().width((100f * u).dp).clip(RoundedCornerShape(3.dp)).border(2.dp, t.frame, RoundedCornerShape(3.dp)).background(Color.Black),
                 )
                 Column(Modifier.weight(1f)) {
