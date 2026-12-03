@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { openDb, setSettings } from '../src/db.js';
-import { inferChannels, setChannelNumber, renumberBands, syncLiveChannels, CHANNEL_COLUMNS } from '../src/channels.js';
+import { inferChannels, setChannelNumber, renumberBands, syncLiveChannels, popupLead, CHANNEL_COLUMNS } from '../src/channels.js';
 
 // A channel name is a brand word, not a description of the medium: `Nightshade` is a network whose two
 // channels are `Nightshade` (shows) and `Nightshade Grindhouse` (films), and a music station is its
@@ -293,3 +293,17 @@ test('a specific genre key beats a shorter one it contains', () => {
 
 
 
+
+// ---- the pop-up house style (POP/P13) ---------------------------------------------------------------
+// The lead a pop-up opens with comes from the music family the genre belongs to, and from the network
+// when the genre alone cannot place it. A genre the roster does not know gets the neutral lead, never
+// invented copy (D8).
+test('the lead follows the family the roster already placed, and the network when the genre cannot', () => {
+  assert.equal(popupLead({ label: 'hip hop' }), 'From the record: ', 'Blocks is a record shop counter');
+  assert.equal(popupLead({ label: 'death metal' }), 'Liner note: ');
+  assert.equal(popupLead({ label: 'house' }), 'Studio note: ');
+  assert.equal(popupLead({ label: 'soul' }), 'From the sleeve: ');
+  assert.equal(popupLead({ label: 'polka' }), 'Did you know? ', 'a genre nobody placed gets the neutral set');
+  assert.equal(popupLead({}), 'Did you know? ');
+  assert.equal(popupLead({ label: 'polka', network: 'strobe' }), 'Studio note: ', 'the network answers when the genre does not');
+});

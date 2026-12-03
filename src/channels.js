@@ -167,7 +167,7 @@ function allocate(name, kind, taken) {
 // to the guide, and `network` is in it because the guide's Networks chip filters on that field - a field the
 // client is not given is a chip that cannot answer. Studio, group, talk and live channels are outside the
 // roster and carry no network, so they answer `null` there.
-export const CHANNEL_COLUMNS = 'id, key, kind, COALESCE(name_override, auto_name) AS name, auto_name, name_override, number, enabled, item_count, grp, network, ads';
+export const CHANNEL_COLUMNS = 'id, key, kind, COALESCE(name_override, auto_name) AS name, auto_name, name_override, number, enabled, item_count, grp, network, ads, popups';
 
 const title = (s) => s.replace(/\b\w/g, (c) => c.toUpperCase());
 
@@ -233,6 +233,28 @@ function musicFamily(genre) {
     }
   }
   return best;
+}
+
+// The words a pop-up opens with, per family (POP/P13). Still strings in code (D8), and a genre the
+// roster does not place - or a channel with no network - gets the neutral lead rather than invented
+// copy, which is the difference between a house style and a claim nobody wrote.
+const NEUTRAL_LEAD = 'Did you know? ';
+const FAMILY_LEADS = {
+  blocks: 'From the record: ',
+  anvil: 'Liner note: ', pin: 'Liner note: ', watt: 'Liner note: ', bedsit: 'Liner note: ',
+  strobe: 'Studio note: ', sublevel: 'Studio note: ', chrome: 'Studio note: ', haze: 'Studio note: ',
+  velour: 'From the sleeve: ', cadence: 'From the sleeve: ', chorus: 'From the sleeve: ', smokestack: 'From the sleeve: ',
+};
+
+/**
+ * The lead-in a pop-up gets on this channel: the genre first, then the network, so a channel that the
+ * roster only knows by its brand still reads in house style.
+ */
+export function popupLead({ label = '', network = '' } = {}) {
+  const family = musicFamily(label)
+    || MUSIC_FAMILIES.find((f) => f.id === network || f.brand.toLowerCase() === String(network || '').toLowerCase())
+    || null;
+  return FAMILY_LEADS[family?.id] || NEUTRAL_LEAD;
 }
 
 function musicGenreName(kind, genre) {

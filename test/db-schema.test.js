@@ -30,7 +30,7 @@ test('SCHEMA builds the columns that used to live only in migrate()', () => {
     assert.ok(columns(db, 'channels').includes('number_locked'));
     // At the end of each block, so a fresh table's order is what migrate() leaves on an old one.
     assert.deepEqual(columns(db, 'libraries').slice(-6), ['channel_group', 'group_mode', 'enabled', 'live_pick', 'antenna', 'genres']);
-    assert.deepEqual(columns(db, 'channels').slice(-4), ['grp', 'network', 'number_locked', 'ads']);
+    assert.deepEqual(columns(db, 'channels').slice(-5), ['grp', 'network', 'number_locked', 'ads', 'popups']);
     assert.deepEqual(columns(db, 'shows').slice(-1), ['audio_pref'], 'a show keeps the track the viewer chose, at the end of the block like the ALTER leaves it');
     db.prepare("INSERT INTO libraries(id,name,path,type) VALUES(1,'Films','/media/films','movies')").run();
     assert.equal(db.prepare('SELECT group_mode FROM libraries WHERE id=1').get().group_mode, 'inferred', 'the NOT NULL default is half the fix');
@@ -40,6 +40,7 @@ test('SCHEMA builds the columns that used to live only in migrate()', () => {
     assert.equal(db.prepare('SELECT genres FROM libraries WHERE id=1').get().genres, null, 'and carries no genre until it is added as a music channel');
     db.prepare("INSERT INTO channels(id,key,kind,auto_name) VALUES(1,'tv:misc','tv','Catch-all')").run();
     assert.equal(db.prepare('SELECT ads FROM channels WHERE id=1').get().ads, 1, 'a channel takes advert breaks until its owner says otherwise');
+    assert.equal(db.prepare('SELECT popups FROM channels WHERE id=1').get().popups, 1, 'and pop-up facts on its music videos until its owner says otherwise');
   } finally {
     db.close();
   }

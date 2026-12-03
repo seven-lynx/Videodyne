@@ -11,6 +11,7 @@ import { openDb, getSettings, setSettings, sqliteProbe, DB_FILE } from './db.js'
 import { registerGuide } from './guide.js';
 import { registerOnDemand } from './ondemand.js';
 import { registerVod, stopVod, vodSessions } from './vod.js';
+import { registerPopups } from './popups.js';
 import { registerTracks, trackState } from './tracks.js';
 import { scanLibrary } from './scanner.js';
 import { ensureStarterPacks, addStarterPack, removeStarterPack, starterCatalog } from './starter.js';
@@ -378,7 +379,7 @@ app.delete('/api/channels', async () => { // every empty (non-live) channel
 });
 
 app.patch('/api/channels/:id', async (req, reply) => {
-  const { name, number, enabled, ads } = req.body || {};
+  const { name, number, enabled, ads, popups } = req.body || {};
   const id = req.params.id;
   if (name !== undefined && (name === null || typeof name === 'string')) db.prepare('UPDATE channels SET name_override=? WHERE id=?').run(name && name.trim() ? name.trim().slice(0, 80) : null, id);
   if (number !== undefined && Number.isInteger(number) && number > 0) {
@@ -397,6 +398,10 @@ app.patch('/api/channels/:id', async (req, reply) => {
     // only, because the other channels' schedules are not what the owner just changed
     db.prepare('UPDATE channels SET ads=? WHERE id=?').run(ads ? 1 : 0, id);
     await rescheduleFuture(db, Date.now() / 1000, [Number(id)]);
+  }
+  if (popups !== undefined) {
+    // pop-ups change nothing about the shape of the guide, so this channel is not re-planned
+    db.prepare('UPDATE channels SET popups=? WHERE id=?').run(popups ? 1 : 0, id);
   }
   return db.prepare(`SELECT ${CHANNEL_COLUMNS} FROM channels WHERE id=?`).get(id);
 });
@@ -498,6 +503,8 @@ registerOnDemand(app, db);
 // A file from that catalogue, served straight off the shelf: the direct-play half of the ladder, with HTTP
 // ranges and no encoder (src/vod.js)
 registerVod(app, db);
+// What the pop-up cache holds, and the ASS a track would burn (src/popups.js, POP/P11)
+registerPopups(app, db, { W: cfg.width, H: cfg.height });
 // The audio track a channel is broadcasting in, and whether the choice is pinned to its show (src/tracks.js)
 registerTracks(app, db);
 // Station logos from tv-logos, fetched in the background (src/logodl.js)

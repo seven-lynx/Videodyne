@@ -18,7 +18,7 @@ Everything a user toggles lives in the `settings` table, one row per key, and ev
 and `getSettings` re-fits each stored row, so a hand-edited bad value cannot reach the scheduler. A key
 that is not in `DEFAULTS` is not a setting: it is ignored on write and on read.
 
-## The 34 keys
+## The 35 keys
 
 `Accepted` shows the clamp or the enum. `Read by` is the module that acts on the value.
 
@@ -28,6 +28,7 @@ that is not in `DEFAULTS` is not a setting: it is ignored on write and on read.
 | `eraAds` | `true` | bool | prefers adverts whose year matches the programme's | `scheduler.js` |
 | `radioStyle` | `classic` | `classic` `blur` `bars` | how a radio station looks: waveform, blurred cover backdrop, or frequency bars | `broadcaster.js` |
 | `lyrics` | `true` | bool | draws synced lyrics (`.lrc`/`.srt`) or pages plain ones across the song | `broadcaster.js` |
+| `popupsEnabled` | `false` | bool | burns short trivia facts into music videos, from MusicBrainz, Wikidata, Wikipedia and the NFO beside the file, clear of the track lower third; a track with nothing to say airs unchanged | `broadcaster.js`, `popup-sources.js` |
 | `language` | `eng` | 12 ISO codes | the audio track preferred, and the subtitle language burned in when that audio is absent | `streams.js` |
 | `subtitleMode` | `foreign` | `off` `foreign` `always` | when subtitles are burned into the picture; the web UI's `C` key toggles it between `off` and the value it had | `streams.js` |
 | `channelBug` | `true` | bool | the channel logo or name in the corner | `broadcaster.js` |
@@ -88,4 +89,3 @@ schedule rebuilt, and one waits for the encoder to restart:
 | `autoScan`, `scanIntervalMinutes`, `scanOnStartup` | the next minute — the scan ticker re-reads settings every 60 s (`server.js:542-546`) |
 | `promoVoice` | the next announcement generated; audio already cached keeps its voice |
 | `promoVolume` | the next announcement, cached or not — the level is applied when the slot airs, so speech already generated follows it |
-

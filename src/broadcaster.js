@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { cfg } from './config.js';
 import { probe } from './media.js';
+import { popupLead } from './channels.js';
 import { REEL } from './scheduler.js';
 import { getSettings } from './db.js';
 import { adPlayable } from './ads.js';
@@ -11,6 +12,8 @@ import { logoFile } from './logos.js';
 import { prepare as prepareNarration, cached as cachedNarration } from './tts.js';
 import { findLyrics, buildAss, fontFamily, parseLyrics } from './lyrics.js';
 import { resolveMedia, isRemote, remoteLyrics } from './mediaserver.js';
+import { popupSubtitle } from './popups.js';
+import { warmFacts } from './popup-sources.js';
 import { select as selectStreams, subtitleFilter, filterPath, stageAsset, announceVolume } from './streams.js';
 import { openLive, forgetLive, isUrl } from './iptv.js';
 import { isYtPath, playableFor, forgetYt } from './youtube.js';
@@ -28,6 +31,8 @@ async function probeFile(file) {
 const firstOf = (json) => { try { return JSON.parse(json || '[]')[0] || ''; } catch { return ''; } };
 let instances = 0; // every broadcaster gets its own folder, so a stopping one can never delete the files of its successor
 const LEAD = 10;        // seconds of video we keep buffered ahead of the wall clock
+// how far ahead the pop-up prefetch looks (POP P6/P11): every track in this window should be warm before it airs
+const POPUP_HORIZON = 60 * 60;
 const WINDOW = 6;       // segments advertised in the live playlist
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Lyrics a media server holds for a track, in the same shape findLyrics returns. */
@@ -130,7 +135,7 @@ export class Broadcaster {
     (kind === 'live' ? this.loopLive() : this.loop()).catch((e) => console.error(`[ch${this.id}] broadcaster crashed`, e));
     // The loop only looks ahead when a piece starts, and a programme can be one 40 minute piece: also look on the wall clock, so the
     // next announcement's voice-over is generated well before it airs.
-    this.warmTimer = setInterval(() => { this.warmNarration(Date.now() / 1000 + LEAD); this.warmStreams(Date.now() / 1000 + LEAD); }, 15000);
+    this.warmTimer = setInterval(() => { this.warmNarration(Date.now() / 1000 + LEAD); this.warmStreams(Date.now() / 1000 + LEAD); this.warmPopups(Date.now() / 1000 + LEAD); }, 15000);
     this.reaper = setInterval(() => {
       const cut = Date.now() - 25000;
       for (const [v, t] of this.viewers) if (t < cut) this.viewers.delete(v);
@@ -224,6 +229,7 @@ export class Broadcaster {
       let plan = null;
       this.warmNarration(cursor);
       this.warmStreams(cursor);
+      this.warmPopups(cursor);
       if (block && (block.kind !== 'ad' || block.file)) {
         dur = block.end - cursor;
         if (dur < 0.05) { cursor = block.end + 0.01; continue; }
@@ -233,7 +239,7 @@ export class Broadcaster {
         plan = {
           file, stored: block.file, offset: block.in_point + (cursor - block.start), promo: block.kind === 'promo' ? block : null, elapsed: cursor - block.start, content: block.kind === 'content' && ['episode', 'movie'].includes(block.item_kind),
           meta: ['musicvideo', 'track', 'talk'].includes(block.item_kind)
-            ? { kind: block.item_kind, title: block.m_title, artist: block.m_artist, album: block.m_album, year: block.m_year, poster: block.m_poster, runtime: block.m_runtime, label: firstOf(block.m_genres) } : null,
+            ? { kind: block.item_kind, stored: block.file, title: block.m_title, artist: block.m_artist, album: block.m_album, year: block.m_year, poster: block.m_poster, runtime: block.m_runtime, label: firstOf(block.m_genres) } : null,
           audioPref: block.show_audio || null, // the show's own language, carried by getBlockAt's join (src/tracks.js writes it)
         };
       } else {
@@ -312,7 +318,31 @@ export class Broadcaster {
     } catch { /* best effort */ }
   }
 
-  /** Start synthesising the voice-over for an upcoming announcement so it is ready when it airs. */
+
+  /**
+   * Fetch the facts for the music videos in the next window, so the first airing of a track is not the
+   * one that pays for the search. The `warmStreams` shape: fire and forget, never waits, never throws,
+   * and not even attempted when the switch is off or this channel has its own off (POP/P6).
+   */
+  warmPopups(cursor) {
+    try {
+      if (!getSettings(this.db).popupsEnabled) return;
+      let off = false;
+      try { off = this.db.prepare('SELECT popups FROM channels WHERE id=?').get(this.id)?.popups === 0; } catch { /* a database older than the column */ }
+      if (off) return;
+      this.popped ||= new Set();
+      const rows = this.db.prepare(`SELECT i.artist, i.title, i.year, i.path, i.runtime FROM blocks b JOIN items i ON i.id=b.item_id
+        WHERE b.channel_id=? AND b.kind='content' AND i.kind='musicvideo' AND b.end>? AND b.start<? ORDER BY b.start LIMIT 12`)
+        .all(this.id, cursor, cursor + POPUP_HORIZON);
+      for (const r of rows) {
+        // one pass per track per run: the cache expires on its own, and a rescan does not make the window new
+        const key = `${r.artist}|${r.title}|${r.year}`;
+        if (this.popped.has(key)) continue;
+        this.popped.add(key);
+        warmFacts(this.db, { artist: r.artist, title: r.title, year: r.year, stored: r.path, runtime: r.runtime }).catch(() => {});
+      }
+    } catch { /* best effort: a pop-up is never worth a segment */ }
+  }  /** Start synthesising the voice-over for an upcoming announcement so it is ready when it airs. */
   warmNarration(cursor) {
     try {
       const up = this.db.prepare("SELECT promo_id FROM blocks WHERE channel_id=? AND kind='promo' AND end>? AND start<? ORDER BY start LIMIT 1").get(this.id, cursor, cursor + 150);
@@ -438,6 +468,16 @@ export class Broadcaster {
     let vf = e.vf;
     // preferred-language audio track, and subtitles burned in when the file has no audio in that language (see streams.js)
     if (pick?.subs) vf += ',' + subtitleFilter(pick.subs, offset, { stage: (f) => this.asset(f) });
+    // pop-up facts for a music video (POP): a file the warm loop already wrote from the cache. Nothing is
+    // fetched here, so a track nobody warmed leaves the graph exactly as it was and starts at once.
+    if (meta?.kind === 'musicvideo') {
+      const pop = popupSubtitle(this.db, meta, {
+        enabled: getSettings(this.db).popupsEnabled, dir: path.join(cfg.configDir, 'popups'),
+        W: cfg.width, H: cfg.height, font: fontFamily(cfg.fontFile), channelId: this.id,
+        lead: popupLead({ label: meta.label, network: this.chInfo().network }),
+      });
+      if (pop) vf += ',' + subtitleFilter(pop, offset, { stage: (f) => this.asset(f) });
+    }
     // music video: "Artist - Title" lower-third for the first few seconds of each track
     if (meta?.kind === 'musicvideo' && fs.existsSync(cfg.fontFile) && offset < 6) {
       const { height: H } = cfg;
@@ -547,7 +587,7 @@ export class Broadcaster {
   }
 
   chInfo() {
-    return this.db.prepare('SELECT COALESCE(name_override, auto_name) AS name, number FROM channels WHERE id=?').get(this.id) || { name: 'Videodyne', number: 0 };
+    return this.db.prepare('SELECT COALESCE(name_override, auto_name) AS name, number, network FROM channels WHERE id=?').get(this.id) || { name: 'Videodyne', number: 0 };
   }
 
   /** Channel logo (if one was uploaded) or the channel name, small in the corner of programmes. */

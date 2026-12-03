@@ -52,7 +52,8 @@ CREATE TABLE IF NOT EXISTS channels (
   id INTEGER PRIMARY KEY, key TEXT NOT NULL UNIQUE, kind TEXT NOT NULL,
   auto_name TEXT NOT NULL, name_override TEXT, number INTEGER, enabled INTEGER DEFAULT 1,
   item_count INTEGER DEFAULT 0, grp TEXT, network TEXT, number_locked INTEGER DEFAULT 0,
-  ads INTEGER NOT NULL DEFAULT 1 -- advert breaks on this channel; a custom channel starts at 0
+  ads INTEGER NOT NULL DEFAULT 1, -- advert breaks on this channel; a custom channel starts at 0
+  popups INTEGER NOT NULL DEFAULT 1 -- Pop-Up-Video facts on this channel's music videos (POP/P12)
 );
 CREATE TABLE IF NOT EXISTS channel_items (
   channel_id INTEGER NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
@@ -195,6 +196,8 @@ export function migrate(db) {
   // advert breaks are a per-channel switch: the owner can silence one channel without switching the whole
   // guide off, and a channel they made (`createCustomChannel`) starts with them off
   if (!db.prepare('PRAGMA table_info(channels)').all().some((c) => c.name === 'ads')) db.exec('ALTER TABLE channels ADD COLUMN ads INTEGER NOT NULL DEFAULT 1');
+  // pop-ups are a per-channel switch too (POP/P12): one station can be straight, the one beside it can talk
+  if (!db.prepare('PRAGMA table_info(channels)').all().some((c) => c.name === 'popups')) db.exec('ALTER TABLE channels ADD COLUMN popups INTEGER NOT NULL DEFAULT 1');
   // libraries can be given a channel group (libraries sharing one merge into a channel) and a mode: inferred | single | both
   const lcols = db.prepare('PRAGMA table_info(libraries)').all().map((c) => c.name);
   if (!lcols.includes('channel_group')) db.exec('ALTER TABLE libraries ADD COLUMN channel_group TEXT');
@@ -232,6 +235,7 @@ const DEFAULTS = {
   eraAds: true,            // prefer adverts from the same era as the programme (needs a year in the ad's title or folder name)
   radioStyle: 'classic',   // how a radio station looks: classic (waveform) | blur (the cover blurred behind everything) | bars (a frequency-bar visualizer)
   lyrics: true,            // show lyrics (.lrc / .srt / .txt beside the file, or in its tags) on music radio
+  popupsEnabled: false,    // Pop-Up-Video style trivia burned into music videos (POP); off until the owner asks for it
   language: 'eng',         // preferred language: its audio track is used, and its subtitles are burned in when a file has no audio in it
   subtitleMode: 'foreign', // off | foreign (only when there is no audio in your language, plus forced subtitles) | always
   channelBug: true,        // small channel logo (or name) in the corner of programmes
