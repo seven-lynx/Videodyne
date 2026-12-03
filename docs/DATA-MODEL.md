@@ -49,7 +49,7 @@ else reading them is a consumer.
 | `ads` | an advert, ident or bumper: `status` ∈ `pending`, `resolving`, `ready`, `error`; `kind` ∈ `all`, `tv`, `movie`, `ident` | `ads.js`, `scanner.js` (an ads library) | cascades from `libraries` |
 | `programmes` | what the guide shows: one row per airing, `start`/`end` | `scheduler.js` | cascades from `channels` and `items` |
 | `blocks` | the playable pieces inside an airing: `kind` ∈ `content`, `ad`, `promo`, `ident`, `signoff`; `in_point` is the offset into the file | `scheduler.js` | cascades from channel, programme, item and ad |
-| `promos` | a generated announcement: `segments` (JSON) and `est` seconds | `scheduler.js:157` | **none** — `blocks.promo_id` is a plain integer, so a deleted promo leaves a dangling id and the block simply has no narration |
+| `promos` | a generated announcement: `segments` (JSON) and `est` seconds | `scheduler.js:345` (`insPromo`) | **none** — `blocks.promo_id` is a plain integer, so a deleted promo leaves a dangling id and the block simply has no narration |
 
 ## 3. Columns, in full
 
@@ -93,7 +93,7 @@ rewriting every path.
 
 | Thing | Grows by | Trimmed by |
 |---|---|---|
-| `programmes` | one row per airing, per channel, per roll-forward | `prune` (`scheduler.js:371-376`): everything that ended more than 3 h ago |
+| `programmes` | one row per airing, per channel, per roll-forward | `prune` (`scheduler.js:592-597`): everything that ended more than 3 h ago |
 | `blocks` | 1 + one per ad, ident and promo, per airing | the same prune, same cut-off |
 | `promos` | one row per generated announcement | the same prune deletes any promo no block refers to |
 | `items` | one row per file | `safeRemovals` on scan, two scans apart |

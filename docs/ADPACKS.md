@@ -56,7 +56,7 @@ they belong against. The reason is recorded at `src/adpacks/index.js:22`.
   weight and 1970s ones at 0.6x (`src/daypart.js:79`). A spot with no year is neutral rather than
   excluded.
 - **A recorded break plays a random chunk.** Anything over ten minutes is a reel
-  (`src/scheduler.js:104`), so `ads-reels` behaves like the middle of a real break rather than its
+  (`REEL`, `src/scheduler.js:105`), so `ads-reels` behaves like the middle of a real break rather than its
   opening titles. A reel whose adverts were found at import plays one of them whole instead (the cut list
   in `ads.cuts`, `docs/SCHEDULE.md` §4), but a pack's rows are streamed and never downloaded, so nothing is
   scanned for them and every `ads-reels` row keeps the random chunk. Two channels airing reels at once is
@@ -65,11 +65,11 @@ they belong against. The reason is recorded at `src/adpacks/index.js:22`.
   `adPlayable` (`src/ads.js:155`) rather than checking for a local file, which is what lets a streamed
   spot cover a gap.
 - **A spot made for television is television wherever it airs.** A pack declares `kind` (`tv`), and
-  `AD_KINDS` (`src/scheduler.js:168`) decides which kinds accept it: a `tv` spot airs on TV, clips and
+  `AD_KINDS` (`src/scheduler.js:315`) decides which kinds accept it: a `tv` spot airs on TV, clips and
   film channels alike, a `movie`-kind trailer stays on film channels, and `all` airs anywhere. There is
   no movie-trailer pack yet; the column is there for one.
 - **A channel can be switched off for adverts.** `channels.ads` (`src/db.js`) is the owner's switch, and
-  `extendOne` (`src/scheduler.js:443`) hands the planner an empty pool when it is 0 - no break, and no
+  `extendOne` (`src/scheduler.js:583`) hands the planner an empty pool when it is 0 - no break, and no
   filler before a programme, on that channel alone. A channel made in Setup > Channels starts at 0
   (`createCustomChannel`), so a custom channel is a channel and not a commercial break between two films
   until its owner says otherwise.
