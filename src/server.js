@@ -10,6 +10,7 @@ import { cfg, binFound } from './config.js';
 import { openDb, getSettings, setSettings, sqliteProbe, DB_FILE } from './db.js';
 import { registerGuide } from './guide.js';
 import { registerOnDemand } from './ondemand.js';
+import { registerVod } from './vod.js';
 import { registerTracks, trackState } from './tracks.js';
 import { scanLibrary } from './scanner.js';
 import { ensureStarterPacks, addStarterPack, removeStarterPack, starterCatalog } from './starter.js';
@@ -494,6 +495,9 @@ registerGuide(app, db, { ensure: () => ensureSchedule(db).catch((e) => console.e
 // The library read as a catalogue, beside the guide: a film or a series picked directly, with no
 // channel and no schedule row involved (src/ondemand.js).
 registerOnDemand(app, db);
+// A file from that catalogue, served straight off the shelf: the direct-play half of the ladder, with HTTP
+// ranges and no encoder (src/vod.js)
+registerVod(app, db);
 // The audio track a channel is broadcasting in, and whether the choice is pinned to its show (src/tracks.js)
 registerTracks(app, db);
 // Station logos from tv-logos, fetched in the background (src/logodl.js)

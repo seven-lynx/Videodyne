@@ -25,6 +25,7 @@ Measured from the source, not from intent:
 | `GET /api/art/:id` | ✓ | ✓ | ✓ | ✓ | - no app |
 | `GET /api/ondemand`, `GET /api/shows/:id` | ✓ | ✓ | - no app yet | - no app yet | - no app |
 | `POST /api/ondemand/progress`, `GET /api/ondemand/continue` | - OND O5 | - OND O5 | - no app yet | - no app yet | - no app |
+| `GET /vod/:id/file` | - OND O5 | - OND O5 | - no app yet | - no app yet | - no app |
 | `GET /live/:id/index.m3u8` + segments | ✓ | ✓ | ✓ | ✓ | - no app |
 | `POST /live/:id/stop` | ✓ | ✓ | ✓ | ✓ | - no app |
 | `GET /api/settings`, `PUT /api/settings` | ✓ | ✓ | ✓ | ✓ | - no app |
