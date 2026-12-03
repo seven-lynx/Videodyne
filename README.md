@@ -401,7 +401,7 @@ There are fifteen more: `PORT`, `VIDEODYNE_CONFIG`, `VIDEODYNE_TMP`, `VIDEODYNE_
 
 By default Videodyne has **no login**: it is built for a home network. If you open it up (or just want a lock on it), turn on a password in **Setup > Settings > Security**.
 Browsers log in once; the Android TV app, IPTV players and Plex/Jellyfin use an **access key** shown on the same page. Don't expose any self-hosted app to the internet over plain http;
-put it behind HTTPS with a reverse proxy such as Caddy or Nginx Proxy Manager. For a VPN, a tunnel or a proxy, and what each one exposes, see [docs/REMOTE.md](docs/REMOTE.md). Your media is mounted read-only, and Videodyne never writes to it. The full API is documented in [docs/API.md](docs/API.md).
+put it behind HTTPS with a reverse proxy such as Caddy or Nginx Proxy Manager. For a VPN, a tunnel or a proxy, and what each one exposes, see [docs/REMOTE.md](docs/REMOTE.md); for the numbered first-time walkthrough, [docs/CONNECT.md](docs/CONNECT.md). Your media is mounted read-only, and Videodyne never writes to it. The full API is documented in [docs/API.md](docs/API.md).
 
 ## Status
 
