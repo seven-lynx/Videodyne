@@ -142,11 +142,21 @@ function fakeEngine(o = {}) {
   return { engine, states, spawns: () => spawns };
 }
 
+// The retry chain is six hops of real timers, and the suite runs one worker per test file, so a fixed nap
+// of 80 ms measured the machine rather than the engine - it failed under load and passed alone. This waits
+// for a state that is an answer ('gave-up', 'ready', 'stopped') instead, with a deadline so a real spin
+// still fails rather than hangs.
+const settled = async (engine, ms = 3000) => {
+  const answer = new Set(['gave-up', 'ready', 'stopped']);
+  const until = Date.now() + ms;
+  while (Date.now() < until && !answer.has(engine.state.state)) await new Promise((r) => setTimeout(r, 5));
+  return engine.state.state;
+};
+
 test('a server that dies before it is ever healthy is retried, then reported instead of spun on', async () => {
   const { engine, states, spawns } = fakeEngine();
   await engine.start();
-  await new Promise((r) => setTimeout(r, 80)); // let the immediate retries unwind
-  assert.equal(engine.state.state, 'gave-up', 'a crash loop is a report, not a silent spin on a dead port');
+  assert.equal(await settled(engine), 'gave-up', 'a crash loop is a report, not a silent spin on a dead port');
   assert.equal(spawns(), GIVE_UP_AFTER + 1, 'one start, plus one per allowed retry - one death, one count');
   assert.ok(states.includes('restarting'), 'the states a tray shows are emitted on the way down');
   assert.match(engine.state.detail, /giving up after 5 attempts/);
