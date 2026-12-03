@@ -127,3 +127,20 @@ test('every scheduler.js line a document cites is the line that names it', () =>
   }
   assert.deepEqual(bad, [], 'a document cites a scheduler.js line that does not carry what its sentence names');
 });
+
+test('the bind is exclusive, and the anchor docs/ENVIRONMENT.md cites is the bind', () => {
+  // #81: on Windows a bind to a specific address succeeds over another process's wildcard socket, so the
+  // server "started" behind a container's 0.0.0.0 while the desktop spent five 30-second health gates on
+  // a port it never owned. `exclusive` is what turns that into EADDRINUSE and the honest exit beside it.
+  // The second assertion is the doc's half: a line number is a claim about one line, and this one moves
+  // whenever a comment is added above the call - which is exactly how the sentence stops being true.
+  const server = read('src/server.js');
+  const bind = /await app\.listen\(\{([^}]*)\}\)/.exec(server);
+  assert.ok(bind, 'could not find the app.listen call in src/server.js');
+  assert.match(bind[1], /exclusive:\s*true/, 'the listen call must bind exclusively, or a taken port is a silent success');
+
+  const cited = /The server binds `VIDEODYNE_HOST` \(`server\.js:(\d+)`\)/.exec(read('docs/ENVIRONMENT.md'));
+  assert.ok(cited, 'docs/ENVIRONMENT.md no longer states the bind sentence this case reads');
+  const line = server.split('\n')[Number(cited[1]) - 1] ?? '';
+  assert.match(line, /app\.listen/, `docs/ENVIRONMENT.md cites server.js:${cited[1]}, which is not the bind`);
+});
