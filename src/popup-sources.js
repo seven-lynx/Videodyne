@@ -9,7 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { fold } from './popups.js';
+import { FACT_TTL, MISS_TTL, factKey, fold, readFacts, writeFacts } from './popups.js';
 import { parseNfo } from './nfo.js';
 
 const MB = 'https://musicbrainz.org/ws/2';
@@ -100,7 +100,7 @@ function pick(recordings, artist, want) {
  * (`broadcaster.js:235-238`). Everything that reaches outside the process is injectable, so the tests
  * can give every answer their mock knows without a network, a real wait or a real abort.
  */
-export async function mbSearch(meta = {}, { fetchImpl = fetch, base = MB, gapMs = GAP, timeoutMs = TIMEOUT } = {}) {
+export async function mbSearch(meta = {}, { fetchImpl = fetch, base = MB, gapMs = GAP, timeoutMs = TIMEOUT, failures = null } = {}) {
   const artist = fold(meta.artist), title = String(meta.title ?? '').trim();
   const y = Number(meta.year);
   const want = Number.isFinite(y) && y >= 1000 && y <= 9999 ? Math.trunc(y) : null;
@@ -114,10 +114,10 @@ export async function mbSearch(meta = {}, { fetchImpl = fetch, base = MB, gapMs 
       const r = await fetchImpl(url, {
         headers: { 'User-Agent': UA, Accept: 'application/json' }, signal: AbortSignal.timeout(timeoutMs),
       });
-      if (!r?.ok) return null;                       // 404, 429, 503: each is "nothing to say"
+      if (!r?.ok) { failures?.push('http ' + r.status); return null; }   // 404, 429, 503: none of them is a fact
       return pick((await r.json())?.recordings, artist, want);
     }, gapMs);
-  } catch { return null; }                           // a dead host, a timeout, a body that is not JSON
+  } catch (e) { failures?.push(e?.name || 'transport'); return null; }   // a dead host, a timeout, a body that is not JSON
 }
 
 /**
@@ -144,4 +144,37 @@ export function nfoFacts(stored, { read = fs.readFileSync } = {}) {
     const found = /<uniqueid[^>]*\btype\s*=\s*["']imvdb["'][^>]*>([^<]*)<\/uniqueid>/i.exec(text);
     return { director, imvdbId: found && found[1].trim() ? found[1].trim() : null };
   } catch { return null; }                       // no sidecar, a folder we cannot read, a file that is not XML
+}
+/** How long a source that never answered is remembered: short, because nothing was learned (POP/P6). */
+export const RETRY_TTL = 3600;
+
+/**
+ * Everything the keyless sources can say about one track, and whether a miss was a miss at all.
+ *
+ * The sidecar is read before anything is asked, because it needs no permission and no network: a
+ * downloaded video carries its own director, and that is a fact whether or not anybody answers.
+ * `retryable` is the distinction `writeFacts` cannot make for itself - a 429 or a dead host is not
+ * "this track has no trivia", and caching that for thirty days leaves the track silent for a month.
+ */
+export async function collectFacts(meta = {}, opts = {}) {
+  const facts = [];
+  const failures = [];
+  let mbId = null;
+  const mb = await mbSearch(meta, { ...opts, failures });
+  if (mb) mbId = mb.mbId || null;
+  const nfo = nfoFacts(meta.stored, { read: opts.read });
+  if (nfo?.director) facts.push({ kind: 'credit', text: `Directed by ${nfo.director}.`, source: 'IMVDb' });
+  return { status: facts.length ? 'hit' : 'miss', mbId, facts, retryable: !mb && failures.length > 0 };
+}
+
+/**
+ * Ask the sources for one track and record the answer, unless it is already in the cache. This is the
+ * warm loop's call, never the broadcast path's: `popupSubtitle` only ever reads what this wrote.
+ */
+export async function warmFacts(db, meta, opts = {}) {
+  const key = factKey(meta);
+  if (readFacts(db, key, opts.now)) return null;   // a warm row is never re-asked, which is the point of the cache
+  const { status, mbId, facts, retryable } = await collectFacts(meta, opts);
+  const ttl = status === 'hit' ? FACT_TTL : retryable ? RETRY_TTL : MISS_TTL;
+  return writeFacts(db, key, { status, mbId, facts, now: opts.now, ttl });
 }

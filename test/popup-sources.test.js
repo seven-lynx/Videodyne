@@ -4,7 +4,10 @@ import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { mbSearch, nfoFacts } from '../src/popup-sources.js';
+import { DatabaseSync } from 'node:sqlite';
+import { SCHEMA } from '../src/db.js';
+import { MISS_TTL, readFacts } from '../src/popups.js';
+import { RETRY_TTL, collectFacts, mbSearch, nfoFacts, warmFacts } from '../src/popup-sources.js';
 
 // MusicBrainz as a pop-up source (POP/P2): the offline shape of its recording search, and the answers a
 // matcher has to survive - a hit, a second credit, a namesake, a tie, an era that is wrong, a 404, a 429
@@ -139,3 +142,49 @@ test('a MusicBrainz uniqueid is not mistaken for an IMVDb one, and the director 
   fs.writeFileSync(path.join(dir, 'a.nfo'), sidecar('  <director>Tim Broad</director>\n  <uniqueid type="musicbrainz">8f3a</uniqueid>'));
   assert.deepEqual(nfoFacts(file), { director: 'Tim Broad', imvdbId: null });
 }));
+// ---- the prefetch (POP/P6) --------------------------------------------------------------------------
+// The warm loop is the only caller that asks anybody. What it must never do is call a host that refused
+// to answer a fact about the track: a 429 is not "no trivia", and caching it for thirty days would leave
+// that track silent for a month.
+const freshDb = () => { const db = new DatabaseSync(':memory:'); db.exec(SCHEMA); return db; };
+
+test('a source that refuses is a short miss, not a thirty-day one', async () => {
+  const db = freshDb();
+  const row = await warmFacts(db, { artist: 'Morrissey', title: 'Busy', year: 1988 }, { base, gapMs: 0, now: 1000 });
+  assert.equal(row.status, 'miss');
+  assert.equal(row.expires, 1000 + RETRY_TTL, 'a 429 says nothing about the track, so it is retried within the hour');
+  assert.deepEqual(readFacts(db, row.key, 1000).facts, null);
+});
+
+test('a track with nothing to say anywhere is a miss for thirty days, and a warm row is never re-asked', async () => {
+  const db = freshDb();
+  const meta = { artist: 'Morrissey', title: 'Namesake', year: 1988 };
+  const first = await warmFacts(db, meta, { base, gapMs: 0, now: 1000 });
+  assert.equal(first.status, 'miss', 'a namesake is not a fact');
+  assert.equal(first.expires, 1000 + MISS_TTL);
+  const askedBefore = asked;
+  assert.equal(await warmFacts(db, meta, { base, gapMs: 0, now: 2000 }), null, 'the cache is the point');
+  assert.equal(asked, askedBefore, 'and a warm row costs no request at all');
+});
+
+test('the sidecar is a fact on its own, so a track MusicBrainz has never heard of still gets its director', async () => {
+  const db = freshDb();
+  const dir = tmpdir();
+  try {
+    const file = path.join(dir, 'Unknown Song.mp4');
+    fs.writeFileSync(file, '');
+    fs.writeFileSync(path.join(dir, 'Unknown Song.nfo'), sidecar('  <director>Tim Broad</director>'));
+    const row = await warmFacts(db, { artist: 'Morrissey', title: 'Nothing At All', year: 1988, stored: file }, { base, gapMs: 0, now: 1000 });
+    assert.equal(row.status, 'hit');
+    assert.deepEqual(row.facts, [{ kind: 'credit', text: 'Directed by Tim Broad.', source: 'IMVDb' }]);
+    assert.equal(row.expires, 1000 + MISS_TTL, 'a hit lives as long as a miss: these sources move in months');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('collectFacts reports what it could not ask, so the caller can tell a refusal from an empty answer', async () => {
+  const refused = await collectFacts({ artist: 'Morrissey', title: 'Busy', year: 1988 }, { base, gapMs: 0 });
+  assert.equal(refused.status, 'miss');
+  assert.equal(refused.retryable, true);
+  const empty = await collectFacts({ artist: 'Morrissey', title: 'Namesake', year: 1988 }, { base, gapMs: 0 });
+  assert.equal(empty.retryable, false, 'the source answered; the answer was no');
+});
