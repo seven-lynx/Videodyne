@@ -59,6 +59,19 @@ class ApiTest {
         assertNull(Api.parse("http://192.168.1.110:8420").refusal)    // an own network may stay cleartext
     }
 
+    @Test fun anotherKindOfAddressIsRefusedRatherThanGuessed() {
+        // `http://` in front of these builds a URL that cannot work, so the screen says so instead
+        for (typed in listOf("ftp://nas/x", "rtsp://box:554/live", "file:///sdcard/x.m3u8")) {
+            val refused = Api.parse(typed)
+            assertEquals(typed, "", refused.base)
+            assertNotNull(typed, refused.refusal)
+            assertEquals(typed, "", Api.normalise(typed))
+        }
+        // a bare name with a path is legitimate - a proxy that serves the guide under /videodyne
+        assertEquals("http://nas/videodyne", Api.normalise("nas/videodyne"))
+        assertEquals("https://dvr.example.com/videodyne", Api.normalise("dvr.example.com/videodyne"))
+    }
+
     // ---- the key ----------------------------------------------------------------
 
     @Test fun theKeyTravelsAsAHeaderAndNeverInAUrl() {
