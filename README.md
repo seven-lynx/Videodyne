@@ -459,7 +459,7 @@ If something misbehaves, please [open an issue](https://github.com/WB2024/WBTV/i
 ```
 src/         Node.js server: scanner, channel inference, scheduler, live HLS broadcaster, API
 public/      Web UI (vanilla JS)
-android/     Android TV app (Kotlin, Compose, Media3); unit tests: ./gradlew testDebugUnitTest
+android/     Android TV app (Kotlin, Compose, Media3); unit tests: ./gradlew :app:test
 desktop/     Windows and Linux desktop client (Electron window around the web UI)
 tools/       Command-line helpers, including mvdl.py, the music video downloader
 docs/        API reference, full feature list, comparison with other tools

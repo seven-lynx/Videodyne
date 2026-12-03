@@ -16,7 +16,7 @@ PORT=8099 VIDEODYNE_CONFIG=./cfg VIDEODYNE_TMP=./tmp VIDEODYNE_BROWSE_ROOTS=/pat
 
 Piper (announcement voices) and yt-dlp are optional for local development; without them announcements and YouTube sources are simply skipped.
 
-The Android TV app lives in `android/` (JDK 17+, Android SDK): `./gradlew assembleDebug` and `./gradlew testDebugUnitTest`.
+The Android TV app lives in `android/` (JDK 17+, Android SDK): `./gradlew assembleDebug` and `./gradlew :app:test`. The module builds two flavours, `phone` and `tv`, so there is no `testDebugUnitTest` task — `:app:test` runs the unit tests of all four variants. Gradle finds the SDK through `ANDROID_HOME` or `android/local.properties` (`sdk.dir`); neither is in the tree, so a fresh clone names one.
 
 ## Pull requests
 - Keep changes focused, and add or update a test where it makes sense (`test/`).
