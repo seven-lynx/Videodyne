@@ -1,8 +1,8 @@
 {
-  "version": "0.1.4",
-  "server": "0.1.4",
-  "viewer": "0.1.4",
-  "desktop": "0.1.4",
+  "version": "0.1.5",
+  "server": "0.1.5",
+  "viewer": "0.1.5",
+  "desktop": "0.1.5",
   "pinned": {
     "package.json": "0.9.3",
     "android/app/build.gradle.kts": "0.10.0"
