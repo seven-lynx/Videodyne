@@ -17,3 +17,8 @@ test('the pop-up switch sits in Presentation, beside lyrics', () => {
   assert.ok(block.includes("boolField(s, 'popupsEnabled'"), 'inside the Presentation block, where the other picture switches are');
   assert.ok(block.indexOf("boolField(s, 'lyrics'") < block.indexOf("boolField(s, 'popupsEnabled'"), 'after lyrics, which is its sibling');
 });
+test('the guide editor carries the per-channel switch beside the advert one', () => {
+  assert.match(src, /'Ads', 'Pop-ups'/, 'the column is in the channel table header, after Ads');
+  assert.match(src, /patch\(\{ popups: e\.target\.checked \}\)/, 'and its cell writes through the same PATCH route');
+  assert.match(src, /c\.popups !== 0/, 'a channel nobody has switched off reads as on');
+});

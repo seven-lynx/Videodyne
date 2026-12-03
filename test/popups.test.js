@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { SCHEMA } from '../src/db.js';
+import { SCHEMA, migrate } from '../src/db.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -200,4 +200,27 @@ test('a sample that is not artist, title and year is a visible refusal', () => w
   const r = await app.inject({ method: 'GET', url: '/api/popups/status?sample=Morrissey' });
   assert.equal(r.statusCode, 400);
   assert.match(JSON.parse(r.body).error, /artist\|title\|year/);
+}));
+// ---- the per-channel switch (POP/P12) ---------------------------------------------------------------
+// The `ads` precedent, exactly: a new column in SCHEMA and the matching ALTER in migrate(), so an
+// install that predates it gains the column on open without losing a row - and gains it switched on,
+// because a channel nobody has touched must not lose a feature it never knew about.
+test('a database that predates the column gains it on open, switched on', () => {
+  const db = fresh();
+  db.prepare("INSERT INTO channels (key, kind, auto_name, number) VALUES ('music:pop','music','Gloss',501)").run();
+  db.exec('ALTER TABLE channels DROP COLUMN popups');
+  assert.equal(db.prepare('PRAGMA table_info(channels)').all().some((c) => c.name === 'popups'), false, 'this is the old shape');
+  migrate(db);
+  assert.equal(db.prepare("SELECT popups FROM channels WHERE key='music:pop'").get().popups, 1);
+});
+
+test('one channel switching its own pop-ups off leaves its neighbours alone', () => tempDir((dir) => {
+  const db = fresh();
+  db.prepare("INSERT INTO channels (key, kind, auto_name, number, popups) VALUES ('music:gloss','music','Gloss',501,1)").run();
+  db.prepare("INSERT INTO channels (key, kind, auto_name, number, popups) VALUES ('music:anvil','music','Anvil',502,0)").run();
+  const id = (key) => db.prepare('SELECT id FROM channels WHERE key=?').get(key).id;
+  writeFacts(db, factKey(META), { status: 'hit', facts: [FACT], now: 1000 });
+  const opts = { enabled: true, dir, W: 1280, H: 720, now: 1000 };
+  assert.ok(popupSubtitle(db, META, { ...opts, channelId: id('music:gloss') }), 'the station that talks still talks');
+  assert.equal(popupSubtitle(db, META, { ...opts, channelId: id('music:anvil') }), null, 'and the one that does not, does not');
 }));

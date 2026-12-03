@@ -1165,6 +1165,10 @@ async function tabChannels(body) {
       h('td', {}, c.kind === 'live'
         ? h('span', { class: 'note', title: 'A live channel has no schedule, so there is nothing to break' }, '—')
         : h('input', { type: 'checkbox', checked: !!c.ads, title: 'Advert breaks on this channel', onchange: (e) => patch({ ads: e.target.checked }) })),
+      // a live channel has no music video of its own to put a fact over, so the cell says so instead of lying
+      h('td', {}, c.kind === 'live'
+        ? h('span', { class: 'note', title: 'A live channel has no music video of its own to put a fact over' }, '\u2014')
+        : h('input', { type: 'checkbox', checked: c.popups !== 0, title: 'Pop-up facts on this channel', onchange: (e) => patch({ popups: e.target.checked }) })),
       h('td', {}, logoCell(c)),
       h('td', {},
         // a group channel is the one whose folders can be re-pointed: that is what a custom channel is
@@ -1193,7 +1197,7 @@ async function tabChannels(body) {
     h('div', { class: 'row2' }, h('button', { onclick: async () => { await api('/api/channels/rebuild', { method: 'POST', body: {} }); renderSetup(); } }, 'Re-infer channels'),
       chans.some((c) => !c.item_count && c.kind !== 'live') ? h('button', { class: 'danger', title: 'Delete every channel that has nothing in it', onclick: async () => { if (confirm(`Remove ${chans.filter((c) => !c.item_count && c.kind !== 'live').length} empty channels?`)) { await api('/api/channels', { method: 'DELETE' }); renderSetup(); } } }, 'Remove empty channels') : null,
       h('span', { class: 'note' }, `${chans.filter((c) => c.item_count).length} channels. Rebuilt automatically after every scan; your renames and numbers are kept. How many get created is controlled in the Settings tab.`)),
-    chans.length ? h('table', {}, h('tr', {}, ['No.', 'Name', 'Type', 'Items', 'Source', 'On', 'Ads', 'Logo'].map((t) => h('th', {}, t))), rows) : h('p', { class: 'note' }, 'No channels yet — add a library first.'));
+    chans.length ? h('table', {}, h('tr', {}, ['No.', 'Name', 'Type', 'Items', 'Source', 'On', 'Ads', 'Pop-ups', 'Logo'].map((t) => h('th', {}, t))), rows) : h('p', { class: 'note' }, 'No channels yet — add a library first.'));
 }
 
 const put = (body) => api('/api/settings', { method: 'PUT', body });

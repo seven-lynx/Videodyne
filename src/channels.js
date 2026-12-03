@@ -167,7 +167,7 @@ function allocate(name, kind, taken) {
 // to the guide, and `network` is in it because the guide's Networks chip filters on that field - a field the
 // client is not given is a chip that cannot answer. Studio, group, talk and live channels are outside the
 // roster and carry no network, so they answer `null` there.
-export const CHANNEL_COLUMNS = 'id, key, kind, COALESCE(name_override, auto_name) AS name, auto_name, name_override, number, enabled, item_count, grp, network, ads';
+export const CHANNEL_COLUMNS = 'id, key, kind, COALESCE(name_override, auto_name) AS name, auto_name, name_override, number, enabled, item_count, grp, network, ads, popups';
 
 const title = (s) => s.replace(/\b\w/g, (c) => c.toUpperCase());
 

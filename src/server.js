@@ -379,7 +379,7 @@ app.delete('/api/channels', async () => { // every empty (non-live) channel
 });
 
 app.patch('/api/channels/:id', async (req, reply) => {
-  const { name, number, enabled, ads } = req.body || {};
+  const { name, number, enabled, ads, popups } = req.body || {};
   const id = req.params.id;
   if (name !== undefined && (name === null || typeof name === 'string')) db.prepare('UPDATE channels SET name_override=? WHERE id=?').run(name && name.trim() ? name.trim().slice(0, 80) : null, id);
   if (number !== undefined && Number.isInteger(number) && number > 0) {
@@ -398,6 +398,10 @@ app.patch('/api/channels/:id', async (req, reply) => {
     // only, because the other channels' schedules are not what the owner just changed
     db.prepare('UPDATE channels SET ads=? WHERE id=?').run(ads ? 1 : 0, id);
     await rescheduleFuture(db, Date.now() / 1000, [Number(id)]);
+  }
+  if (popups !== undefined) {
+    // pop-ups change nothing about the shape of the guide, so this channel is not re-planned
+    db.prepare('UPDATE channels SET popups=? WHERE id=?').run(popups ? 1 : 0, id);
   }
   return db.prepare(`SELECT ${CHANNEL_COLUMNS} FROM channels WHERE id=?`).get(id);
 });
