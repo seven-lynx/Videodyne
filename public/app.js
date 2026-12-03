@@ -339,7 +339,7 @@ async function toggleSubtitles() {
 }
 
 // ---- on-screen banner: channel, what's on with a progress bar + minutes left, what's next, and pause/rewind state
-let osdTimer, osdTick, osdDigits = '', osdSay = '';
+let osdTimer, osdTick, osdDigits = '', osdSay = '', osdInfo = false; // osdInfo: the I key's details are in it
 const playingChannel = () => S.allChannels.find((c) => c.id === S.playing);
 /** How far behind the live edge we are (seconds), e.g. after pausing or rewinding. */
 function behindSec() {
@@ -354,6 +354,7 @@ function renderOsd() {
   const ch = playingChannel();
   if (!ch) { if (osdSay) osd.replaceChildren(h('div', { class: 'l now' }, osdSay)); return; }
   const note = osdSay ? [h('div', { class: 'l now' }, osdSay)] : [];
+  const fs = !!document.fullscreenElement; // the picture fills the screen, so the arrows (and this hint) are the player's
   const behindRaw = behindSec(), behind = behindRaw > 20 ? behindRaw : 0; // a few seconds of live latency is normal
   const t = Date.now() / 1000 - behind;                                    // the broadcast time we are actually watching
   const cur = currentOf(ch, t), nxt = nextOf(ch, t);
@@ -364,12 +365,15 @@ function renderOsd() {
   const [from, to] = trk ? [trk[0], trk[1]] : cur ? [cur.start, cur.end] : [0, 1];
   const pct = cur ? Math.min(100, Math.max(0, ((t - from) / Math.max(1, to - from)) * 100)) : 0;
   const left = cur ? Math.max(1, Math.ceil((to - t) / 60)) : 0;
+  const det = osdInfo && fs ? nowDetail(ch, t) : null; // the I key: the guide header's words, in this banner
   osd.replaceChildren(
     ...note,
     h('div', {}, h('span', { class: 'n' }, ch.number ?? ''), h('span', { class: 'nm' }, ch.name), state ? h('span', { class: 'st' }, state) : null),
-    cur ? h('div', { class: 'l now' }, trk ? trk[2] : `${cur.title}${cur.subtitle ? ' – ' + cur.subtitle : ''}`) : h('div', { class: 'l now' }, 'Adverts and announcements'),
+    det ? null : cur ? h('div', { class: 'l now' }, trk ? trk[2] : `${cur.title}${cur.subtitle ? ' – ' + cur.subtitle : ''}`) : h('div', { class: 'l now' }, 'Adverts and announcements'),
     cur ? h('div', { class: 'prog' }, h('div', { class: 'bar' }, h('i', { style: `width:${pct}%` })), h('span', {}, trk ? `${fmtClock(Math.max(0, to - t))} left · until ${fmtTime(to)}` : `${left} min left · until ${fmtTime(cur.end)}`)) : null,
     nxtTrk ? h('div', { class: 'l' }, `Next: ${nxtTrk[2]}  (${fmtTime(nxtTrk[0])})`) : nxt ? h('div', { class: 'l' }, `Next: ${nxt.title}  (${fmtTime(nxt.start)})`) : null,
+    det,
+    fs && !det ? h('div', { class: 'l' }, '←/→ rewind · ↑/↓ channel · -/+ volume') : null,
     behind ? h('div', { class: 'l' }, 'Press L (or End) to jump back to live') : null);
 }
 function showOsd(ms = 4500) {
@@ -381,11 +385,30 @@ function showOsd(ms = 4500) {
   osdTick = setInterval(renderOsd, 1000);
   if (!video.paused || osdDigits) osdTimer = setTimeout(hideOsd, ms); // stays up while paused
 }
-function hideOsd() { clearInterval(osdTick); osdSay = ''; $('#osd').classList.remove('show'); closeInfoCard(); }
+function hideOsd() { clearInterval(osdTick); osdSay = ''; osdInfo = false; $('#osd').classList.remove('show'); closeInfoCard(); }
 
-// ---- the info card: what the guide header says, over the picture. The I key toggles it in fullscreen,
-// and a guide row opens it over the guide (K2, `.guide` in style.css) - the windowed player is 400px wide
-// and the header beside it already says this, so the only place a card is news there is over the guide.
+/**
+ * The I key's read-more, drawn into the banner itself: the poster and the words the guide header gives -
+ * title, times, plot, cast - so fullscreen has one box, at the bottom, instead of a second one over the
+ * picture. A gap in the schedule says so in place of a title.
+ */
+function nowDetail(ch, t) {
+  const p = nowEntry(ch, t);
+  if (p?.item && !S.detail.has(p.item)) needDetail(p); // the guide answers plot and cast per programme
+  return h('div', { class: 'det' }, p?.item ? art(p.item) : null,
+    p ? entryBody(p, ch, S.detail.get(p.item), { channel: false }) : h('div', { style: 'min-width:0' }, h('div', { class: 'plot' }, 'Adverts and announcements')));
+}
+/** One detail request per programme - the banner redraws every second while it is up. */
+let osdDetail = '';
+function needDetail(p) {
+  if (osdDetail === p.item) return;
+  osdDetail = p.item;
+  api(`/api/items/${p.item}`).then((x) => { S.detail.set(p.item, x); if (osdInfo) renderOsd(); }).catch(() => {});
+}
+
+// ---- the guide's info card (K2): what the row under the selection is airing, over the guide. The I key is
+// not this - in fullscreen it folds the same words into the banner (nowDetail), and in a window the header
+// beside the player already carries them, so a card of its own there would be a second copy.
 let cardKey = '';
 const KIND_WORD = { tv: 'Series', movie: 'Films', music: 'Music', radio: 'Radio', live: 'Live', talk: 'Talk' };
 
@@ -393,7 +416,7 @@ const KIND_WORD = { tv: 'Series', movie: 'Films', music: 'Music', radio: 'Radio'
 function closeInfoCard() {
   $('#infocard')?.classList.remove('show', 'guide');
   cardKey = '';
-  S.card = false; // one element serves both cards: the fullscreen "now" (I) and the guide's row (K2)
+  S.card = false; // the one card left is the guide's row (K2)
 }
 
 /**
@@ -407,17 +430,15 @@ function nowEntry(ch, t) {
 }
 
 /**
- * `force` redraws even when the programme has not changed - a detail request landing, or a seek that moves
- * which track is airing. Everything else is keyed on the programme, so the artwork does not flash each time
- * showOsd() refreshes the banner. Whose programme it is depends on who opened it: the guide's row (K2) says
- * what the selection is, the fullscreen card what is airing at the time we are actually watching.
+ * The guide's card (K2). `force` redraws even when the programme has not changed - a detail request
+ * landing. Everything else is keyed on the programme, so the artwork does not flash each time the selection
+ * is re-rendered. It describes the selection, because that is the row it hangs off.
  */
 function renderInfoCard(force) {
   const el = $('#infocard');
-  const ch = S.card ? S.channels[S.selCh] : playingChannel();
+  const ch = S.card ? S.channels[S.selCh] : null;
   if (!el || !ch) return;
-  const behindRaw = S.card ? 0 : behindSec(), t = Date.now() / 1000 - (behindRaw > 20 ? behindRaw : 0); // as renderOsd: a few seconds of live latency is normal
-  const p = S.card ? S.selProg : nowEntry(ch, t);
+  const p = S.selProg;
   const key = `${ch.id}:${p?.id ?? 0}:${p?.item ?? 0}`;
   if (!force && key === cardKey) return;
   cardKey = key;
@@ -438,16 +459,14 @@ function renderInfoCard(force) {
   }
 }
 
-/** The I key: the banner and the card, or neither when the card is already up. */
+/** The I key: the banner, with the details in it when the picture fills the screen; a second press puts it away. */
 function toggleInfo() {
-  // in a window the I key stays the banner it has always been: the header beside the player carries the same
-  // description, and the card a window has is the guide's, opened by a click and closed by Esc (K2, openCard)
+  // a window's I stays the banner it has always been: the header beside the player carries the same words,
+  // and the card a window has is the guide's, opened by a row and closed by Esc (K2, openCard)
   if (!document.fullscreenElement) { showOsd(); return; }
-  const card = $('#infocard');
-  if (card.classList.contains('show')) { hideOsd(); return; }
-  renderInfoCard(true);
-  showOsd(9000); // a plot needs longer than the banner's 4.5s; the card is still hidden, so this draws it once
-  card.classList.add('show');
+  if (osdInfo) { hideOsd(); return; }
+  osdInfo = true;
+  showOsd(9000); // a plot needs longer than the banner's 4.5s
 }
 
 /**
@@ -533,7 +552,7 @@ function channelUpDown(dir) {
 }
 
 let digitTimer;
-/** Up/Down move the player's own volume, and the banner says where it landed (D1, Q2: per viewer). */
+/** `-`/`+` move the player's own volume, and the banner says where it landed (Q2: per viewer). */
 function setVolume(dir) {
   video.volume = Math.min(1, Math.max(0, Math.round((video.volume + dir * VOLUME_STEP) * 100) / 100));
   if (dir > 0) video.muted = false; // volume-up off a muted player is not silence with a louder number
@@ -546,7 +565,7 @@ addEventListener('keydown', (e) => {
   if (!S.channels.length) return;
   // Which keys mean what, and nothing fires inside an input or behind the setup dialog: `keymap.js`.
   const act = resolveKey(e.key, {
-    playing: S.playing != null,
+    fullscreen: !!document.fullscreenElement, // the guide is behind the picture, so the arrows are the player's
     typing: /INPUT|TEXTAREA|SELECT/.test(e.target.tagName),
     modal: !$('#modal').classList.contains('hidden'),
     card: S.card,
