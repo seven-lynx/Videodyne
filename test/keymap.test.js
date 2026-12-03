@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveKey, PLAYER, GUIDE, SHARED, CARD, VOLUME_STEP, SEEK_STEP } from '../public/keymap.js';
+import { resolveKey, PLAYER, GUIDE, SHARED, CARD, ONDEMAND, VOLUME_STEP, SEEK_STEP } from '../public/keymap.js';
 
 // The web player's key map is one exported table (`public/keymap.js`, D4) so this file can prove every
 // key resolves to its action. The listener itself cannot be tested - `public/app.js` reads the document
@@ -11,7 +11,7 @@ import { resolveKey, PLAYER, GUIDE, SHARED, CARD, VOLUME_STEP, SEEK_STEP } from 
 const press = (key, ctx = {}) => resolveKey(key, ctx);
 
 test('every key in the table resolves to the action the table gives it', () => {
-  const cases = [[PLAYER, { fullscreen: true }], [GUIDE, {}], [SHARED, { fullscreen: true }], [SHARED, {}], [CARD, { card: true }]];
+  const cases = [[PLAYER, { fullscreen: true }], [GUIDE, {}], [SHARED, { fullscreen: true }], [SHARED, {}], [CARD, { card: true }], [ONDEMAND, { ondemand: true }]];
   for (const [table, ctx] of cases) {
     for (const [key, [action, step]] of Object.entries(table)) {
       assert.deepEqual(press(key, ctx), { action, step }, `${key} does not resolve to ${action} with ${JSON.stringify(ctx)}`);
@@ -97,4 +97,33 @@ test('the card claims Enter and Esc, and hands every other key back to the guide
 
 test('the volume step lands on whole percent, which is what the banner reads back', () => {
   assert.deepEqual([1, 2, 3, 4, 5].map((n) => Math.round(n * VOLUME_STEP * 100)), [5, 10, 15, 20, 25]);
+});
+
+// OND O6: the library's grid is not the guide. Its arrows move a cursor, Enter opens and Escape goes
+// back - and a digit stops being a channel number, because there is no channel on that page to number.
+test('the library grid has its own keys, and a digit is not a channel number there', () => {
+  assert.deepEqual(press('ArrowDown', { ondemand: true }), { action: 'move-row', step: 1 }, 'Down is the next row');
+  assert.deepEqual(press('ArrowUp', { ondemand: true }), { action: 'move-row', step: -1 });
+  assert.deepEqual(press('ArrowRight', { ondemand: true }), { action: 'move', step: 1 }, 'Right is the next tile');
+  assert.deepEqual(press('ArrowLeft', { ondemand: true }), { action: 'move', step: -1 });
+  assert.deepEqual(press('Enter', { ondemand: true }), { action: 'open', step: 0 }, 'Enter opens; it does not tune');
+  assert.deepEqual(press('Escape', { ondemand: true }), { action: 'back', step: 0 }, 'Escape is the way out of a page');
+
+  assert.equal(press('5', { ondemand: true }), null, 'a digit is not a channel number on the grid');
+  assert.equal(press('0', { ondemand: true }), null);
+  assert.equal(press('[', { ondemand: true }), null, 'a filter is a predicate over a channel, and this lists files');
+  assert.equal(press('i', { ondemand: true }), null, "the guide's card is not the library's");
+  assert.equal(press('End', { ondemand: true }), null, 'and there is no live edge to jump to');
+
+  assert.equal(press(' ', { ondemand: true }).action, 'pause', 'the transport still works');
+  assert.deepEqual(press('-', { ondemand: true }), { action: 'volume', step: -1 }, 'and so does the volume');
+  assert.equal(press('G', { ondemand: true }).action, 'guide', 'G leaves the library for the guide');
+  assert.equal(press('g', { ondemand: true }).action, 'guide');
+
+  assert.deepEqual(press('ArrowDown', {}), { action: 'browse-channel', step: 1 }, 'the guide is untouched');
+  assert.deepEqual(press('ArrowDown', { fullscreen: true }), { action: 'channel', step: -1 }, 'and so is the player');
+  const leaks = (t) => Object.values(t).filter(([a]) => ['move', 'move-row', 'open', 'back'].includes(a));
+  assert.deepEqual(leaks(PLAYER), [], 'no grid action leaked into the player table');
+  assert.deepEqual(leaks(GUIDE), [], 'nor into the guide table');
+  assert.deepEqual(leaks(SHARED), [], 'nor into the mode-free table');
 });
