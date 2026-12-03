@@ -315,21 +315,29 @@
     ${If} ${IsNativeARM64}
       Return
     ${EndIf}
-    ${If} ${FileExists} "$INSTDIR\resources\bin\piper\piper.exe"
-    ${AndIf} ${FileExists} "$INSTDIR\resources\bin\voices\${DEP_VOICE_NAME}.onnx"
-      Return
+    ; The engine first, replaced whole only when it is not there at all: a stale voice must not cost a
+    ; 22 MB re-download of a `piper.exe` that already runs.
+    ${IfNot} ${FileExists} "$INSTDIR\resources\bin\piper\piper.exe"
+      RMDir /r "$INSTDIR\resources\bin\piper"
+      StrCpy $R0 "${DEP_PIPER_URL}/${DEP_PIPER_X64_FILE}"
+      StrCpy $R1 "${DEP_PIPER_X64_SHA256}"
+      StrCpy $R2 "${DEP_PIPER_X64_FILE}"
+      Call DepFetch
+      ${If} $R3 != ""
+        ; the archive carries its own `piper\` directory, which unpacks straight into the layout the app
+        ; expects (`resources\bin\piper\piper.exe`, desktop/deps.js `roots`)
+        StrCpy $R0 $R3
+        StrCpy $R1 "$INSTDIR\resources\bin"
+        Call DepUnpack
+      ${EndIf}
     ${EndIf}
-    RMDir /r "$INSTDIR\resources\bin\piper"
-    StrCpy $R0 "${DEP_PIPER_URL}/${DEP_PIPER_X64_FILE}"
-    StrCpy $R1 "${DEP_PIPER_X64_SHA256}"
-    StrCpy $R2 "${DEP_PIPER_X64_FILE}"
-    Call DepFetch
-    ${If} $R3 != ""
-      ; the archive carries its own `piper\` directory, which unpacks straight into the layout the app
-      ; expects (`resources\bin\piper\piper.exe`, desktop/deps.js `roots`)
-      StrCpy $R0 $R3
-      StrCpy $R1 "$INSTDIR\resources\bin"
-      Call DepUnpack
+    ; The voice is decided by digest, never by existence. An install made before the 2026-11-09/12-01
+    ; voice retrains holds a model this Piper refuses to load (desktop/deps.js `VOICES_REV`), and an
+    ; upgrade that trusted `FileExists` kept it: Setup showed a voice, the sample played nothing, and
+    ; every announcement aired without a narrator.
+    Call DepVoiceStale
+    ${If} $R8 == "0"
+      Return
     ${EndIf}
     ; the voice and the config beside it: Piper refuses a model it has no json for
     CreateDirectory "$INSTDIR\resources\bin\voices"
@@ -347,6 +355,28 @@
     ${If} $R3 != ""
       CopyFiles /SILENT "$R3" "$INSTDIR\resources\bin\voices"
     ${EndIf}
+  FunctionEnd
+
+  ; Is the installed voice the pair this installer pins? $R8 = "0" only when both halves are present
+  ; and both digests match; anything else (missing, half an install, bytes from another build) is "1"
+  ; and the caller fetches them again. Compared exactly the way DepFetch compares a download.
+  Function DepVoiceStale
+    StrCpy $R8 "1"
+    ${IfNot} ${FileExists} "$INSTDIR\resources\bin\voices\${DEP_VOICE_NAME}.onnx"
+      Return
+    ${EndIf}
+    ${IfNot} ${FileExists} "$INSTDIR\resources\bin\voices\${DEP_VOICE_NAME}.onnx.json"
+      Return
+    ${EndIf}
+    ${StdUtils.HashFile} $R9 "SHA2-256" "$INSTDIR\resources\bin\voices\${DEP_VOICE_NAME}.onnx"
+    ${If} $R9 != "${DEP_VOICE_ONNX_SHA256}"
+      Return
+    ${EndIf}
+    ${StdUtils.HashFile} $R9 "SHA2-256" "$INSTDIR\resources\bin\voices\${DEP_VOICE_NAME}.onnx.json"
+    ${If} $R9 != "${DEP_VOICE_ONNX_JSON_SHA256}"
+      Return
+    ${EndIf}
+    StrCpy $R8 "0"
   FunctionEnd
 
   ; The one thing `customInstall` calls: everything ticked, in the order a person would install them, and

@@ -6,7 +6,7 @@
 //
 // Three things are pinned. The encoder pair comes from `desktop/ffmpeg.js` unchanged - one immutable BtbN
 // tag - yt-dlp from one release tag and that tag's own SHA2-256SUMS, and Piper from the release the
-// container installs (Dockerfile:17) with the voice the settings default to (`src/db.js:225`,
+// container installs (Dockerfile:17) with the voice the settings default to (`src/db.js:254`,
 // `promoVoice: 'alan'`). The voice lives on Hugging Face, so its URL carries a commit: a branch name would
 // move the bytes out from under the digest.
 //
@@ -39,14 +39,22 @@ const PIPER = {
 // The voice: `en_GB-alan-medium`, at one commit of the voices repository. The onnx is an LFS object, so
 // its digest is the `lfs.oid` the hub publishes; the json beside it is small and stored in git, and its
 // digest is the sha256 of the bytes at that commit.
-const VOICES_REV = '670c4b326e8dfbdbbe6c14a9c5f56d4bb93dcd05';
+//
+// The commit is dated 2026-11-02 on purpose and must not be "refreshed": the library's 2026-11-09 and
+// 2026-12-01 retrains gave the `en-gb-x-rp` voices diphthong keys in `phoneme_id_map` (`aɪ aʊ ɔɪ eɪ
+// oʊ`), and this Piper refuses a config whose keys are not one codepoint - `piper.cpp` logs `"aɪ" is
+// not a single codepoint (ids=161,)`, throws `Phonemes must be one codepoint`, and the process aborts.
+// Measured 2026-12-03 with `piper_windows_amd64.zip` from `PIPER_TAG`: the post-retrain alan exits
+// -1073740791, the bytes below exit 0 and speak; `en_GB-cori-high` (espeak `en`, no diphthong keys)
+// speaks in both. `Dockerfile` pins the same revision for the same reason.
+const VOICES_REV = 'e7229f7d33a10e145e109b886d661984201ac3c4';
 const VOICES_BASE = `https://huggingface.co/rhasspy/piper-voices/resolve/${VOICES_REV}`;
 const VOICE = {
   name: 'en_GB-alan-medium',
   path: 'en/en_GB/alan/medium',
   files: [
-    { ext: 'onnx', sha256: '149984ff0aedb53d9d5a0051f5ce5d0532bca5237d7a8f16ec624d4d98904dd1', size: 63221984 },
-    { ext: 'onnx.json', sha256: '7031e69a78c5341023de991664157704abc5c2e1e8068cdf0e91c7338fcfe685', size: 6251 },
+    { ext: 'onnx', sha256: '0a309668932205e762801f1efc2736cd4b0120329622adf62be09e56339d3330', size: 63201294 },
+    { ext: 'onnx.json', sha256: 'c0f0d124e5895c00e7c03b35dcc8287f319a6998a365b182deb5c8e752ee8c1e', size: 4888 },
   ],
 };
 
