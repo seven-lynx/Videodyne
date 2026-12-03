@@ -157,7 +157,8 @@ it has instead is a URL that must be one, an `optIn` mark that keeps it off a fi
   broadcaster's HLS endpoint would rot the week it changed. Those belong through the Live TV tab's
   *Music channels (iptv-org)* suggestion (`LIVE_PRESETS` in `src/server.js`), which is health-checked
   like any other community list. A live music pack is the label's own stream, which is a different
-  thing and does not pretend otherwise.
+  thing and does not pretend otherwise. A music-video *channel* is a third thing, and the section below
+  is it: a curator's own channel offered for the owner to add, read at runtime, never pinned here.
 
 ## A YouTube channel, opt-in
 
@@ -183,6 +184,33 @@ what this catalog vouches for. An official channel of a programme you already ow
 publishes under Creative Commons, is the viewer's own call, and it has to be theirs because nothing here
 can check it. Reading a channel means yt-dlp and YouTube's terms, and the library is off until somebody
 adds one - that is the whole of the opt-in.
+
+## Music channels by genre, opt-in
+
+The Libraries tab offers one music-video channel per genre (`src/music.js`), each naming the curator whose
+channel it reads: UKF for drum & bass, NewRetroWave for synthwave, GemsOnVHS for americana, and so on.
+Press Add and the row becomes a `youtube_music` library - the same listing as a YouTube channel, stored as
+`musicvideo` items under the genres the row carries, with the artist taken out of the upload title.
+Playback is the same resolve-as-it-airs path, so nothing is downloaded and no disk is used, and
+`src/channels.js` files the videos on that genre's brand in the 5xx band by itself (Hallyu, Sublevel,
+Shinkansen...).
+
+That is why the offer is not a pack. A pack pins addresses and the app vouches for them; a music-video
+channel is a curator's own feed read at runtime, which is what the *Add a YouTube channel* form already
+does by hand. The offer only saves the viewer from finding the address, and it names whose channel it is
+before they add it. Nothing is seeded, nothing is on by default, and no row can file a video under a genre
+the roster never named: the route takes an id, not a URL (`docs/API.md`).
+
+Two things it does not claim. There is no "highest rated playlist" - YouTube publishes no rating for one,
+and a pinned playlist id is a 404 and a region lock waiting to happen, so a row is a channel handle that a
+person can read. And no era channel comes out of it: an upload date is not a release year, so `VHS` and
+`Loop` stay the local-library feature they were.
+
+`node tools/music.mjs` is what keeps the offer honest: it reads each listing with the scanner's own parser
+and prints how many videos, how many minutes and how many titles come apart as `Artist - Title`, then
+`OK`, `SHORT` or `DEAD`. A `SHORT` row cannot fill a channel (`minChannelMinutes`), a `DEAD` one has moved
+or gone private, and both are replaced or dropped rather than shipped; each row's `verified` date is when
+the check last ran.
 
 ## Validating and growing the catalog
 
@@ -234,5 +262,8 @@ Every row pins the exact file inside its item, so a first boot seeds the catalog
 | the invariants | `test/starter.test.js` |
 | reading an archive.org item into a URL and a duration | `src/archive.js` |
 | a YouTube channel as a library (`type: 'youtube'`), its `yt:` items and their links | `src/youtube.js` (`scanYoutubeLibrary`, `resolveYt`, `playableFor`) |
+| a YouTube channel read as music videos: the artist split, and the genres its source carries | `src/youtube.js` (`artistAndTitle`, `libraryGenres`); `libraries.genres` (`src/db.js`); the `youtube_music` branch of `src/scanner.js` |
+| the music channels offered, one curator per genre | `src/music.js` (`MUSIC_CHANNELS`, `musicCatalog`, `addMusicChannel`), `GET /api/music` + `POST /api/music/channels` in `src/server.js` |
+| the check that keeps that offer honest | `tools/music.mjs` |
 | the link a `yt:` item plays through, warmed before it airs | `src/broadcaster.js` (`warmStreams`, and the plan the loop builds) |
 | the invariants of all of it | `test/youtube.test.js` |

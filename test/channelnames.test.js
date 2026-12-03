@@ -271,5 +271,25 @@ test('a radio station answers the fields the video chips filter on, which is why
     assert.match(station.key, /^radio:genre:/, 'and its key carries the genre the Genres chip matches on');
   } finally { done(); }
 });
+// A genre tag that contains a shorter brand's key is the specific one, not the shorter one: `k-pop`
+// contains `pop`, and for a long time Gloss answered for it while Hallyu was unreachable by any spelling.
+test('a specific genre key beats a shorter one it contains', () => {
+  const { db, lib, video, track, channels, done } = fresh('wbtv-genrekey-');
+  try {
+    const vids = lib('Videos', 'music'), radio = lib('Radio', 'radio');
+    const want = { 'K-Pop': 'Hallyu', 'City Pop': 'Shinkansen', 'Drum & Bass': 'Sublevel', 'Trap': 'Blocks', 'Synthwave': 'Chrome' };
+    for (const g of Object.keys(want)) for (let i = 0; i < 3; i++) video(vids, g, i);
+    for (let i = 0; i < 3; i++) track(radio, 'Synthwave', i); // a video-only brand has no station to fold a track into
+
+    inferChannels(db);
+    const music = channels().filter((c) => c.kind === 'music');
+    for (const [genre, brand] of Object.entries(want)) {
+      assert.equal(music.some((c) => c.name === brand), true, `${genre} did not reach ${brand} (got ${music.map((c) => c.name).join(', ')})`);
+    }
+    assert.equal(music.some((c) => c.name === 'Gloss'), false, 'plain Pop was claimed by a genre that is not plain Pop');
+    assert.equal(channels().some((c) => c.name === 'Chrome' && c.kind === 'radio'), false, 'a video-only brand invented a station');
+  } finally { done(); }
+});
+
 
 
