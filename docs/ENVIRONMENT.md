@@ -7,7 +7,7 @@ with the default it falls back to, and no value.
 
 ## The variables
 
-Twenty-three names are read by the server. `Where` is the line that reads it — the four outside
+Twenty-four names are read by the server. `Where` is the line that reads it — the four outside
 `config.js` are deliberate exceptions, and a fifth read anywhere else is a defect.
 
 | Variable | Default | Where | What it does |
@@ -31,6 +31,7 @@ Twenty-three names are read by the server. `Where` is the line that reads it —
 | `VIDEODYNE_TLS_CERT` | unset | `config.js:111` | the certificate the HTTPS listener serves, as a path; set it with the key or not at all |
 | `VIDEODYNE_TLS_KEY` | unset | `config.js:112` | the private key for that certificate; a pair that does not match stops the boot with both paths |
 | `VIDEODYNE_TLS_PORT` | `8443` | `config.js:113` | the HTTPS listener's port; `PORT` keeps answering plain http beside it (see *Exposure*) |
+| `VIDEODYNE_ECHO_URL` | `https://api.ipify.org` | `config.js:117` | the one URL Setup > Network may ask what public address the internet sees, and only when the button is pressed; empty disables the call, and the panel then reports the LAN addresses alone |
 | `VIDEODYNE_DEBUG` | off | `broadcaster.js:114,140` | logs every tune-in with its timing breakdown |
 | `VIDEODYNE_HWACCEL` | unset | `hw.js:72` | **overrides** the `hwEncoder` setting for the process |
 | `VIDEODYNE_VAAPI_DEVICE` | `/dev/dri/renderD128` | `hw.js:7` | the render node VAAPI uses |
