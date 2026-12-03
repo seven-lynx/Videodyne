@@ -7,7 +7,7 @@ with the default it falls back to, and no value.
 
 ## The variables
 
-Twenty names are read by the server. `Where` is the line that reads it — the four outside
+Twenty-three names are read by the server. `Where` is the line that reads it — the four outside
 `config.js` are deliberate exceptions, and a fifth read anywhere else is a defect.
 
 | Variable | Default | Where | What it does |
@@ -15,7 +15,7 @@ Twenty names are read by the server. `Where` is the line that reads it — the f
 | `PORT` | `8080` | `config.js:85` | the only listening port |
 | `VIDEODYNE_HOST` | `127.0.0.1` | `config.js:89` | the address to bind; `0.0.0.0` puts it on the LAN (see *Exposure*) |
 | `VIDEODYNE_CONFIG` | `/config`, or `%APPDATA%\Videodyne` on Windows | `config.js:90` | database, covers, downloaded ads, logos, TTS cache, installed voices |
-| `VIDEODYNE_TMP` | `/tmp/videodyne`, or `%LOCALAPPDATA%\Videodyne\tmp` | `config.js:91` | live HLS segments; wiped at boot (`server.js:521`) |
+| `VIDEODYNE_TMP` | `/tmp/videodyne`, or `%LOCALAPPDATA%\Videodyne\tmp` | `config.js:91` | live HLS segments; wiped at boot (`server.js:539`) |
 | `VIDEODYNE_BROWSE_ROOTS` | `/mnt,/media,~/Videos`, or `%USERPROFILE%\Videos` plus every drive root | `config.js:92` | comma-separated roots the folder browser and library paths are confined to |
 | `VIDEODYNE_WIDTH` | `1280` | `config.js:93` | encoded width |
 | `VIDEODYNE_HEIGHT` | `720` | `config.js:94` | encoded height, and the default for the `streamHeight` setting |
@@ -28,6 +28,9 @@ Twenty names are read by the server. `Where` is the line that reads it — the f
 | `PIPER_VOICES` | `/opt/piper/voices`, or `<config>\voices` | `config.js:101` | the built-in voices; extra ones install to `<config>/voices` |
 | `VIDEODYNE_FONT` | DejaVuSans-Bold (Linux), `arialbd.ttf` (Windows) | `config.js:102` | the font `drawtext` and the subtitles use |
 | `VIDEODYNE_SCAN_CONCURRENCY` | `24` | `config.js:103` | how many files are stat-ed/probed at once during a scan |
+| `VIDEODYNE_TLS_CERT` | unset | `config.js:111` | the certificate the HTTPS listener serves, as a path; set it with the key or not at all |
+| `VIDEODYNE_TLS_KEY` | unset | `config.js:112` | the private key for that certificate; a pair that does not match stops the boot with both paths |
+| `VIDEODYNE_TLS_PORT` | `8443` | `config.js:113` | the HTTPS listener's port; `PORT` keeps answering plain http beside it (see *Exposure*) |
 | `VIDEODYNE_DEBUG` | off | `broadcaster.js:114,140` | logs every tune-in with its timing breakdown |
 | `VIDEODYNE_HWACCEL` | unset | `hw.js:72` | **overrides** the `hwEncoder` setting for the process |
 | `VIDEODYNE_VAAPI_DEVICE` | `/dev/dri/renderD128` | `hw.js:7` | the render node VAAPI uses |
@@ -47,7 +50,7 @@ Two of these are traps worth knowing:
 - **`VIDEODYNE_HEIGHT` is not a live knob.** It seeds `streamHeight` (`db.js:142`), which is then fitted to
   `480 | 576 | 720 | 1080`. A value off that ladder (say `VIDEODYNE_HEIGHT=900`) silently becomes 720.
   1080p costs about twice the CPU of 720p, so it is a deliberate choice rather than a default.
-- **`VIDEODYNE_HWACCEL` beats the setting.** `hw.js:72` reads it over the value `server.js:532` passes, so a
+- **`VIDEODYNE_HWACCEL` beats the setting.** `hw.js:72` reads it over the value `server.js:550` passes, so a
   container left with `VIDEODYNE_HWACCEL=none` will ignore a user who selects VAAPI in the UI.
 
 Two facts about the defaults themselves:
@@ -118,12 +121,23 @@ what the app fetches lives in the profile, which is where `config.js:45-46,100-1
 
 ## Exposure
 
-The server binds `VIDEODYNE_HOST` (`server.js:529`): `127.0.0.1` on a workstation, `0.0.0.0` in the
-image (`Dockerfile:33`) so a published port still reaches it. There is no TLS either way — putting it
-on the LAN means a reverse proxy for HTTPS, and [API.md](API.md#authentication) says what a password
-protects. The one cross-origin exception is `Access-Control-Allow-Origin: *` on `GET /api/*` and
-`GET /live/*` (`server.js:37-40`), so a page served from another origin can read the guide and the
-streams. It is GET-only: nothing that changes data is opened up.
+The server binds `VIDEODYNE_HOST` (`server.js:829`): `127.0.0.1` on a workstation, `0.0.0.0` in the
+image (`Dockerfile:33`) so a published port still reaches it. That port is plain http, which is right for
+the LAN: the TVs, the desktop window and the web UI dial it and never meet a certificate.
+
+**A second listener is what the internet uses.** Set `VIDEODYNE_TLS_CERT` and `VIDEODYNE_TLS_KEY` and the
+same server answers HTTPS on `VIDEODYNE_TLS_PORT` as well - two doors, one Fastify instance, so no route
+exists on one and is missing from the other (`src/tls.js`). It never replaces the plain one: a certificate
+covers the name or address the internet dials, and a LAN address is not that name. HTTPS sends
+`Strict-Transport-Security`, so a browser that has seen this door is not talked back down to cleartext.
+`GET /api/status` publishes whether TLS is on, the certificate's subject and the days it has left, and a
+pair that is missing, unreadable or mismatched stops the boot with the path in the message rather than
+leaving the server quietly on cleartext. Nothing is fetched or renewed here - the files are yours, put
+there by whatever ACME client you run - and [REMOTE.md](REMOTE.md) is the page for getting one, for free.
+
+The one cross-origin exception is `Access-Control-Allow-Origin: *` on `GET /api/*` and `GET /live/*`
+(`server.js:57`), so a page served from another origin can read the guide and the streams. It is GET-only:
+nothing that changes data is opened up.
 
 ## Running it on a workstation
 

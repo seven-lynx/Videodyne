@@ -90,7 +90,7 @@ Two things make a tunnel different from a VPN:
   4 is not optional here. If the tunnel provider offers its own access policy (Cloudflare Access is the
   common one), put it in front as well: that gives you a real login page, per person, with no second app
   to install - the closest thing to "just a URL" that is also secure.
-- **`GET /api/*` and `GET /live/*` answer `Access-Control-Allow-Origin: *`** (`src/server.js:37`). That
+- **`GET /api/*` and `GET /live/*` answer `Access-Control-Allow-Origin: *`** (`src/server.js:38`). That
   is deliberate - it lets an IPTV web player on another origin read your guide - and it means a page on
   any website can read the guide and pull a stream if it knows the hostname. Treat the hostname as a
   secret, or put the provider's access policy in front, and do not publish it.
@@ -134,7 +134,7 @@ page then shows the **access key** an app or a script uses instead of logging in
 
 What the password covers (`src/auth.js:11`): everything under `/api/`, `/live/`, `/iptv/`, `/auto/`,
 `/lineup*`, `/discover.json` and `/device.xml`. What it does not cover: the web UI's own files, served
-from `public/` at `/` (`src/server.js:563`), and `/healthz`. A stranger who reaches the port therefore
+from `public/` at `/` (`src/server.js:581`), and `/healthz`. A stranger who reaches the port therefore
 gets the shell of the page and a `401` on the data behind it - the password protects the library and the
 streams, not the fact that a server is there. A wrong password costs the next attempt 0.6 s, capped at
 3 s, and the delay decays after a quiet minute (`src/auth.js:21-23`): a speed bump, not a defence, which
@@ -198,7 +198,7 @@ called "server". Both of these are worth knowing about and **neither gets a phon
 
 | Direction | Set up as | What it actually does |
 |---|---|---|
-| A media server as a **source** | Setup > Libraries > *Read TV, films and music videos from...* | The library lives in Plex / Jellyfin / Emby / Navidrome and the files are read from it over HTTP, at the original quality, only when ffmpeg needs them (`src/mediaserver.js:81-89`, `src/plex.js:75-76`). It changes where a file comes from, not how a phone reaches the server |
+| A media server as a **source** | Setup > Libraries > *Read TV, films and music videos from...* | The library lives in Plex / Jellyfin / Emby / Navidrome and the files are read from it over HTTP, at the original quality, only when ffmpeg needs them (`src/mediaserver.js:99-107`, `src/plex.js:75-76`). It changes where a file comes from, not how a phone reaches the server |
 | Videodyne as a **tuner** | Add an HDHomeRun tuner in Plex, Jellyfin or Emby at `http://<your-server>:8420` | Those apps gain the channels as Live TV. Plex needs Plex Pass for that, and **while a password is set the tuner cannot pair, so the device reports offline** - see [API.md](API.md) section *Tuner*, issue #33 |
 
 So the tuner is a fine way to watch the channels in an app you already own *on the LAN*, and a media

@@ -105,6 +105,12 @@ export const cfg = {
   voiceDir: env.PIPER_VOICES || d.voiceDir,
   fontFile: env.VIDEODYNE_FONT || env.WBTV_FONT || d.fontFile,
   scanConcurrency: Number(env.VIDEODYNE_SCAN_CONCURRENCY || env.WBTV_SCAN_CONCURRENCY || 24),
+  // TLS is opt-in and it is a second listener, never a replacement: a certificate covers the address the
+  // internet dials, and not the LAN's, so the plaintext port keeps answering the TVs (`src/tls.js`,
+  // `docs/ENVIRONMENT.md` §Exposure). Both files or neither - `readTls` refuses half a pair.
+  tlsCert: env.VIDEODYNE_TLS_CERT || '',
+  tlsKey: env.VIDEODYNE_TLS_KEY || '',
+  tlsPort: Number(env.VIDEODYNE_TLS_PORT || 8443),
 };
 // The old WBTV_ name is still read behind the new one so an install that has not touched its compose
 // file keeps working across the rename; the new name wins when both are set. Kept below the object so

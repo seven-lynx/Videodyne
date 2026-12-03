@@ -6,17 +6,17 @@ writing.
 
 ## 1. What one scan does, in order
 
-`runScan` (`server.js:58-100`) runs one library at a time, and only one scan at a time — a second
+`runScan` (`server.js:76-118`) runs one library at a time, and only one scan at a time — a second
 request is queued and runs afterwards:
 
 1. **Per library**, dispatch to the right scanner (section 2). A library that cannot be read is
-   recorded in `scan.error` and skipped; the others still run (`server.js:71`).
+   recorded in `scan.error` and skipped; the others still run (`server.js:89`).
 2. **Read durations** — `probePending` (`media.js:49-70`) fills in the runtime for every item whose NFO
    had none, four probes at a time, retrying on the ladder 0 / 1 h / 6 h / 24 h.
 3. **Rebuild channels** — `inferChannels` runs only if the scan found something new or gone, or if
-   there are no channels yet (`server.js:79`). An unchanged library therefore costs nothing.
-4. **Sync live channels** and check their health (`server.js:80-81`).
-5. **Re-plan only the channels that lost programmes** (`server.js:83-87`) — see
+   there are no channels yet (`server.js:97`). An unchanged library therefore costs nothing.
+4. **Sync live channels** and check their health (`server.js:98-99`).
+5. **Re-plan only the channels that lost programmes** (`server.js:101-105`) — see
    [SCHEDULE.md](SCHEDULE.md) §8.
 
 `GET /api/scan` reports the same object the progress callbacks write into: `phase`, `library`, `dirs`,
@@ -24,7 +24,7 @@ request is queued and runs afterwards:
 
 ## 2. Which scanner handles which library type
 
-All fifteen types are accepted by `POST /api/libraries` (`server.js:159`); the dispatch is `scanLibrary`
+All fifteen types are accepted by `POST /api/libraries` (`server.js:177`); the dispatch is `scanLibrary`
 (`scanner.js:120-129`). `starter` is the one type no folder creates: `POST /api/starters` (or the first
 boot, `src/starter.js`) writes the row, and its `path` is `starter://<id>`. `youtube` is a channel URL
 and nothing else: the route refuses a path, and the scan hands the URL to yt-dlp.
@@ -126,7 +126,7 @@ are kept, and the next scan reconciles them through the same rule.
 
 The credential is never written into a path or a row: the `ms://` reference is resolved to a real URL
 with the key only at the moment ffmpeg needs it (`mediaserver.js`, `plex.js`, `navidrome.js`), and
-`GET /api/sources` never returns a token (`server.js:131`).
+`GET /api/sources` never returns a token (`server.js:149`).
 
 Pictures from a server are downloaded a few hundred at a time per scan, so a big library fills in over
 several scans rather than blocking the first one.
@@ -138,7 +138,7 @@ reading the file.
 ## 7. IPTV libraries
 
 An `iptv` library is a playlist URL, a single HLS stream, a YouTube live link or a playlist file
-(`server.js:160-165`). `syncIptvLibrary` writes one `live_streams` row per entry with its
+(`server.js:178-183`). `syncIptvLibrary` writes one `live_streams` row per entry with its
 `group-title` as `grp`, its logo and `tvg-id`; `alive` and `checked` are filled by the health check
 (`iptv.js`), and only working streams become channels. A large playlist enables the first 80 working
 channels by default.

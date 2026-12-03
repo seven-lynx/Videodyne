@@ -10,7 +10,7 @@ How to find out what the server is doing, and what to do when a channel misbehav
 | `GET /api/status` | the real answer (below) |
 | `GET /api/scan` | `phase`, `library`, `dirs`, `files`, `changed`, `removed`, `probe`, `started`, `finished`, `error`, `autoScan`, `nextAuto` |
 
-`/api/status` (`server.js:362-387`) returns:
+`/api/status` (`server.js:380-405`) returns:
 
 | Field | Means |
 |---|---|
@@ -35,7 +35,7 @@ single most useful distinction when someone reports "the channel is broken but t
 
 ## 2. Logs
 
-Everything is on stdout/stderr; Fastify itself logs at `warn` (`server.js:36`), so the useful lines are
+Everything is on stdout/stderr; Fastify itself logs at `warn` (`server.js:37`), so the useful lines are
 the module's own:
 
 | Prefix | From |
