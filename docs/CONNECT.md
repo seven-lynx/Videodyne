@@ -14,7 +14,7 @@ get a certificate. Go there when a step here is not enough; nothing is repeated 
 | Videodyne running on something that stays on | [STARTER.md](STARTER.md) has the first run, [OPERATIONS.md](OPERATIONS.md) the everyday one |
 | An Android phone or Android TV box | the app is built from this repository, and step 7 installs it |
 | A browser on the same network | every setting below is on the Setup pages |
-| A router login, or a VPN or tunnel account | only step 3 needs this, and only one of the three doors does |
+| A router login, or a VPN or tunnel account | step 3 picks one of them; steps 1 and 2 need neither |
 
 Three words come up throughout, and one of them is a trap:
 
@@ -64,7 +64,7 @@ There is no single way, because homes differ. Two questions decide it:
 | Door | What you do | What it costs | What breaks |
 |---|---|---|---|
 | **A - a VPN** (Tailscale, WireGuard) | install the VPN on the machine running the server and on every phone, and sign both in to the same network | everyone watching installs an app | the VPN is down, or someone is not signed in |
-| **B - a tunnel** (Cloudflare Tunnel, ngrok) | run the tunnel with `http://127.0.0.1:8080` as its target - the address the server bound - and take the hostname it hands back | every byte passes through a third party, and the hostname is public to anyone who learns it | a provider outage is your outage |
+| **B - a tunnel** (Cloudflare Tunnel, ngrok) | run the tunnel with `http://127.0.0.1:8080` as its target on a workstation (`http://127.0.0.1:8420` for the container) - whatever address and port the server bound in step 1 - and take the hostname it hands back | every byte passes through a third party, and the hostname is public to anyone who learns it | a provider outage is your outage |
 | **C - a port forward** | forward one port at the router to this machine, and put a certificate in front of it (step 4) | a port open to the internet, so the password is doing real work | your address changes, or the certificate is not renewed |
 
 **A** needs no certificate: the tunnel or the VPN already encrypts the connection, and the app accepts
