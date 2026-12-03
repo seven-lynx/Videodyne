@@ -237,7 +237,7 @@ Big playlists (more than 80 streams) start with the first 80 *working* channels 
   <img src="Images/Screenshots/web-guide-filters.jpg" alt="Filter chips: Movies" width="80%">
 </p>
 
-**Web keys:** the arrows read like a remote — Up/Down for the volume, Left/Right to change channel, `,` and `.` to rewind or skip — Enter to watch, 0-9 for a channel number, Space to pause, **S** to stop watching, L to go back to live, **C** to turn subtitles on or off, F for fullscreen, G for the guide (with nothing playing, the arrows browse it instead), `[` and `]` for the filter chips.
+**Web keys:** the arrows read like a set-top box's remote — in fullscreen Up/Down change channel and Left/Right rewind or fast-forward, with the guide up they browse it, and `-` and `+` are the volume — Enter to watch, 0-9 for a channel number, Space to pause, **S** to stop watching, L to go back to live, **C** to turn subtitles on or off, F for fullscreen, G for the guide, `,` and `.` to rewind or skip, `[` and `]` for the filter chips.
 
 ### Find and download music videos (optional)
 
