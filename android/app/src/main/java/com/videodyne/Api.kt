@@ -115,6 +115,10 @@ class Api(rawBase: String, val key: String = "") {
                 s.startsWith("http://", true) -> "http"
                 else -> null
             }
+            // anything else with a scheme in it (`ftp://nas`, `rtsp://box/live`, a pasted `file:///…`) is
+            // not an address this app can call, and prefixing it with `http://` builds a URL that cannot
+            // work: refuse it with a sentence rather than guess
+            if (typed == null && s.contains("://")) return Address("", Reach.PUBLIC, NOT_WEB)
             if (typed != null) s = s.substring(typed.length + 3)
             // a pasted user:password@ is not used, but it must not be mistaken for the host
             val authority = s.substringAfterLast('@').substringBefore('/')
@@ -173,6 +177,9 @@ class Api(rawBase: String, val key: String = "") {
 
         private const val WRONG_KEY =
             "This server is password protected. Enter its access key (Videodyne Setup > Settings > Security)."
+
+        private const val NOT_WEB =
+            "That looks like a different kind of address (for example ftp:// or rtsp://). Enter the server's http or https address — the one Setup > Network shows — and leave the scheme off if you are not sure."
 
         private const val CLEARTEXT =
             "That address is on the public internet, so Videodyne won't stream to it unencrypted — the access key would be readable on the way. Use https:// and the address your proxy or tunnel gives you, or the address it has on your own network."

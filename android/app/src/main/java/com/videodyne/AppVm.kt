@@ -14,6 +14,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import coil.request.ImageRequest
@@ -95,8 +96,12 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     private fun authHeaders(key: String) = if (key.isEmpty()) emptyMap() else mapOf("Authorization" to "Bearer $key")
 
     // One factory for the player's whole life; connect() sets the key on it and the next data source ExoPlayer creates carries it.
+    // Cross-protocol redirects are allowed because the server here is often behind something that canonicalises
+    // to https - a tunnel hostname, a reverse proxy - and media3 refuses that redirect by default, which would
+    // look like a dead stream on the one setup this app exists for.
     private val http = DefaultHttpDataSource.Factory()
         .setConnectTimeoutMs(10_000).setReadTimeoutMs(30_000)
+        .setAllowCrossProtocolRedirects(true)
         .setDefaultRequestProperties(authHeaders(api.key))
 
     val player: ExoPlayer = ExoPlayer.Builder(app).setMediaSourceFactory(DefaultMediaSourceFactory(http)).build().apply {
@@ -110,6 +115,14 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
                 }
                 // live HLS: the server may still be spinning the channel up, or have hiccupped. Keep trying (a little slower each
                 // time, at most every 9 s) for as long as this channel is selected, so a blip in the night never leaves an error screen.
+                // A 4xx answers the same however often we ask - a withdrawn key, a channel that is gone - so
+                // stop and show the sentence instead of spinning: each rejected key is counted by the server.
+                val http = (error.cause as? HttpDataSource.InvalidResponseCodeException)?.responseCode
+                if (http != null && !Retry.worthRetrying(http)) {
+                    stopStream(); playingId = null; buffering = false
+                    status = Api.describe(HttpStatus(http), api.base)
+                    return
+                }
                 retries++
                 if (retries > 8) status = "Reconnecting… (${error.errorCodeName})"
                 viewModelScope.launch { delay(1500L * retries.coerceAtMost(6)); if (playingId == id) startStream(id) }
@@ -214,8 +227,9 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
 
     fun connect(newServer: String, newKey: String, onResult: (String?) -> Unit) = viewModelScope.launch {
         val candidate = Api(newServer, newKey.trim())
-        if (candidate.base.isEmpty()) { onResult("Enter your Videodyne server address"); return@launch }
+        // the refusal first: a refused address has no base to show, and its sentence is the whole point
         candidate.refusal?.let { onResult(it); return@launch }
+        if (candidate.base.isEmpty()) { onResult("Enter your Videodyne server address"); return@launch }
         runCatching { candidate.channels() }.onFailure {
             onResult(Api.describe(it, candidate.base))
             return@launch
