@@ -1,0 +1,209 @@
+# Watching from anywhere, step by step
+
+This is the short version, written for someone who has never forwarded a port. It ends with your own
+channels playing on a phone that is on mobile data.
+
+[REMOTE.md](REMOTE.md) is the reference behind this page: the four routes, what each one exposes, and how
+to tune a channel for a phone. [ENVIRONMENT.md](ENVIRONMENT.md) section *Exposure* names the free ways to
+get a certificate. Go there when a step here is not enough; nothing is repeated between the two pages.
+
+## What you need
+
+| Thing | Why |
+|---|---|
+| Videodyne running on something that stays on | [STARTER.md](STARTER.md) has the first run, [OPERATIONS.md](OPERATIONS.md) the everyday one |
+| An Android phone or Android TV box | the app is built from this repository, and step 7 installs it |
+| A browser on the same network | every setting below is on the Setup pages |
+| A router login, or a VPN or tunnel account | only step 3 needs this, and only one of the three doors does |
+
+Three words come up throughout, and one of them is a trap:
+
+- **LAN** - your own network: the wifi in the house. Its addresses look like `192.168.1.110`.
+- **WAN**, "from outside", "over the internet" - everything else, including a phone on mobile data.
+- **Port** - a numbered door on a machine. Videodyne's is `8080` on a workstation and `8420` in the
+  container, and the number after the colon is the one to type: `192.168.1.110:8420`.
+
+## 1. Prove it at home first
+
+Do not start with the internet. A problem you solve on the sofa is a problem you can see.
+
+1. Find the address. In Videodyne open **Setup > Network**: it lists every address this server answers
+   on, with the port already on it. On a workstation that is usually `http://<machine-name>:8080`, in the
+   container `http://<machine-name>:8420`.
+2. Open that address in a browser **on another device on the same wifi** - a phone is perfect. If the
+   guide appears, other devices can already reach the server.
+3. If it does not, the server is listening to itself only. Fix it here, once:
+   - **Container**: nothing to do. The image already listens on every interface.
+   - **`npm start` on a workstation**:
+     ```powershell
+     $env:VIDEODYNE_HOST = '0.0.0.0'
+     npm start
+     ```
+   - **The desktop app**: answer "let other devices on my network connect" in its first-run wizard, then
+     allow the Windows firewall prompt **on private networks**.
+4. Write down the address that worked. Step 8 types it again.
+
+## 2. Give it a password
+
+A server on the open internet with no password is a public server. Do this before the internet can reach
+it, not after.
+
+**Setup > Settings > Security**: set a password (four characters is the minimum, and not a target). The
+page then shows an **access key** - the long string an app uses instead of logging in. Copy it somewhere
+you can paste from: step 8 needs it.
+
+## 3. Decide how the internet reaches it
+
+There is no single way, because homes differ. Two questions decide it:
+
+| Question | Where the answer is | If the answer is... |
+|---|---|---|
+| Does your provider give you a real address you can open a door on? | **Setup > Network**, the public address row, and whether it says carrier-grade | carrier-grade, or you cannot open a port: take **B** or **A** |
+| Will the people watching install an app once? | your household | yes: **A** is the least work; no: **B** |
+
+| Door | What you do | What it costs | What breaks |
+|---|---|---|---|
+| **A - a VPN** (Tailscale, WireGuard) | install the VPN on the machine running the server and on every phone, and sign both in to the same network | everyone watching installs an app | the VPN is down, or someone is not signed in |
+| **B - a tunnel** (Cloudflare Tunnel, ngrok) | run the tunnel with `http://127.0.0.1:8080` as its target - the address the server bound - and take the hostname it hands back | every byte passes through a third party, and the hostname is public to anyone who learns it | a provider outage is your outage |
+| **C - a port forward** | forward one port at the router to this machine, and put a certificate in front of it (step 4) | a port open to the internet, so the password is doing real work | your address changes, or the certificate is not renewed |
+
+**A** needs no certificate: the tunnel or the VPN already encrypts the connection, and the app accepts
+plain `http` on an address it recognises as your own network - including a VPN address such as
+`100.x.y.z`. **B** gives you `https` because the provider terminates it. **C** is the only door where you
+own the certificate.
+
+Both B and C look "outside your network" to the phone app, so both are `https`, and both need step 8's
+address typed exactly as the provider or your router shows it.
+
+## 4. Get a certificate (door C)
+
+A tunnel hands you one: nothing to do, go to step 5.
+
+For a port forward, the certificate has to name **the address the phone will type**. The three that cost
+nothing are in [ENVIRONMENT.md](ENVIRONMENT.md) section *Exposure*: a name renewed over `dns-01`, an IP
+certificate (short-lived, so its renewal must be scheduled), or a tunnel instead. Pick one there and end
+up with two files:
+
+- `cert.pem` - the certificate, with any chain it came with
+- `key.pem` - its private key
+
+Where those come from is the provider's or the certificate client's business, so this page does not invent
+a command for it. What matters is that the certificate names the address the phone types, and that the
+server can read both files.
+
+## 5. Hand the two files to the server
+
+Set two paths and restart it:
+
+| Where it runs | How |
+|---|---|
+| Container | in your `.env`, or however you pass variables to the container: `VIDEODYNE_TLS_CERT=/config/tls/cert.pem` and `VIDEODYNE_TLS_KEY=/config/tls/key.pem`, both pointing inside the `/config` volume you mounted |
+| `npm start` on a workstation | the same two lines in `.env`, then `node --env-file=.env src/server.js` |
+
+The server then answers HTTPS on `VIDEODYNE_TLS_PORT` (8443 unless you set another) **beside** the plain
+port - it does not replace it, because the TVs, the desktop window and the web guide keep using plain
+`http` on your own network. A pair that is missing, unreadable or does not match its certificate stops the
+boot with the file's path in the message, rather than leaving you quietly on cleartext.
+
+Look at **Setup > Network** again: it now says whether TLS is on, the name the certificate is for, and how
+many days it has left. Fix a negative day count here; a phone will refuse a certificate that a browser
+might let you click past.
+
+## 6. Open the door
+
+- **Door C, TLS in the server**: forward `8443` (or your `VIDEODYNE_TLS_PORT`) at the router to this
+  machine. The phone types `https://<your-name>:8443`.
+- **Door C, behind a proxy** (Caddy, Nginx Proxy Manager): forward `443` to the proxy, and let the proxy
+  answer for `<your-name>` while passing `X-Forwarded-Proto` and `X-Forwarded-Host` through.
+  [REMOTE.md](REMOTE.md) section 3 *Route C* has the three-line Caddy config and why those two headers
+  matter.
+- **Door B**: nothing to forward. The tunnel dials out from the machine.
+- **Door A**: nothing to forward either.
+
+Do not also open `8080` or `8420` to the internet. That is the plaintext door, and the point of this step
+is that the internet only ever meets the encrypted one.
+
+## 7. Put the app on the phone
+
+This repository publishes desktop installers, not APKs, so build it once - one command, and it needs the
+Android SDK - or ask whoever runs the server for the file.
+
+```powershell
+cd android
+.\gradlew.bat :app:assemblePhoneDebug
+```
+
+That writes `android/app/build/outputs/apk/phone/debug/app-phone-debug.apk`. Copy it to the phone (a USB
+cable, or any file-transfer app), tap it, and allow "install unknown apps" for the app you opened it with
+when Android asks. It needs Android 8 or newer.
+
+The TV build is the same source with a remote-first guide: `:app:assembleTvDebug`. It installs on an
+Android TV or Fire TV box, not on a phone, so use the phone build for this page.
+
+## 8. Type two things
+
+Open the app. With no server remembered it starts on its own settings screen.
+
+| Field | What to type |
+|---|---|
+| **Server address** | the address from step 1 at home, or the one the tunnel or your router gave you. Leave `http://` and `https://` off: an address on your own network is used as plain `http`, and anything else as `https` |
+| **Access key** | only if you set a password in step 2 |
+
+Tap **Connect**. Six things can happen, and each one says which it was:
+
+| What the screen says | What it means |
+|---|---|
+| "Enter your Videodyne server address" | the field is empty |
+| "This server is password protected..." | the key is wrong or missing: **Setup > Settings > Security** |
+| "...won't stream to it unencrypted..." | you typed `http://` in front of an internet address: drop the scheme and let the app choose `https` |
+| "The certificate at ... isn't one this phone trusts" | the certificate is for another name, is self-signed, or has expired: step 4 |
+| "...answered, but not with Videodyne's API" | something else answered - a router page, or the wrong port |
+| "...didn't answer" | no route: the bind (step 1), the door (step 6), or a VPN that is not connected |
+
+One more sentence exists for an address that is neither: `ftp://` or `rtsp://` is refused rather than
+guessed at, because the key would travel to something that is not Videodyne.
+
+## 9. Make it comfortable on mobile data
+
+Away from home the limit is usually your **upload**, and one setting decides what a channel costs.
+
+| `streamHeight` | Ceiling | Roughly, per hour |
+|---|---|---|
+| 480 | 1500 kbit/s | 0.7 GB |
+| 576 | 2000 kbit/s | 0.9 GB |
+| 720 | 3000 kbit/s | 1.35 GB |
+| 1080 | 6000 kbit/s | 2.7 GB |
+
+Three things look like faults and are not:
+
+- **Viewers share one encoder.** Everyone watching a channel pulls the same stream, so a second viewer
+  costs upload and no extra processor. Two people on *different* channels cost two encoders and twice the
+  upload.
+- **A change waits for the channel.** `streamHeight` applies the next time a channel starts; one that
+  already has a viewer keeps its encoder until the last viewer leaves.
+- **You will be a few seconds behind live.** Segments are four seconds and the playlist advertises six, so
+  a tune-in takes a moment. That is the pause window doing its job.
+
+## 10. When it does not work
+
+| What happens | Most likely cause | Where |
+|---|---|---|
+| the phone cannot connect at all, even at home | the bind is still loopback | step 1, and `host` in `GET /api/status` |
+| the page loads but every panel is empty | no access key in this client, so the API answered `401` | step 2's key, step 8 |
+| it works on wifi and not on mobile data | no route from the internet | step 3 |
+| it plays, then stalls or drops every few seconds | upload is below the bitrate ceiling | lower `streamHeight`, step 9 |
+| the certificate error names a different name | the certificate is for the public name, and the phone typed the LAN address | type the public name, or use the LAN address on plain `http` while you are at home |
+| a channel stops a few seconds after the last viewer leaves | that is the server shutting the encoder down, not an error | step 9, the third bullet |
+
+## Where the depth lives
+
+| Want to know | Read |
+|---|---|
+| the four routes, what each exposes, and the Caddy config | [REMOTE.md](REMOTE.md) |
+| which variables exist, and the three free certificates | [ENVIRONMENT.md](ENVIRONMENT.md) |
+| every setting and its default | [SETTINGS.md](SETTINGS.md) |
+| what each client calls on the server | [CLIENTS.md](CLIENTS.md) |
+| the routes themselves, for a script or an IPTV player | [API.md](API.md) |
+
+
+
