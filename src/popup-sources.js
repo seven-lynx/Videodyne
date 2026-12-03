@@ -162,6 +162,11 @@ export async function collectFacts(meta = {}, opts = {}) {
   let mbId = null;
   const mb = await mbSearch(meta, { ...opts, failures });
   if (mb) mbId = mb.mbId || null;
+  if (mb?.urlRels?.length) {
+    // its own base, never the MusicBrainz one: the two services answer on different hosts
+    const wd = await wikidataClaims(mb.urlRels, { ...opts, base: opts.wikidataBase ?? WIKIDATA });
+    if (wd?.facts?.length) facts.push(...wd.facts);
+  }
   const nfo = nfoFacts(meta.stored, { read: opts.read });
   if (nfo?.director) facts.push({ kind: 'credit', text: `Directed by ${nfo.director}.`, source: 'IMVDb' });
   return { status: facts.length ? 'hit' : 'miss', mbId, facts, retryable: !mb && failures.length > 0 };
@@ -177,4 +182,63 @@ export async function warmFacts(db, meta, opts = {}) {
   const { status, mbId, facts, retryable } = await collectFacts(meta, opts);
   const ttl = status === 'hit' ? FACT_TTL : retryable ? RETRY_TTL : MISS_TTL;
   return writeFacts(db, key, { status, mbId, facts, now: opts.now, ttl });
+}
+// ---- Wikidata (POP/P9) ----------------------------------------------------------------------------
+const WIKIDATA = 'https://www.wikidata.org';
+const QID = /(?:^|\/)(Q\d+)$/;
+const qidOf = (u) => QID.exec(String(u || ''))?.[1] || null;
+/** `A`, `A and B`, `A, B and C`: a credit line reads like a sentence, not like a list of ids. */
+const names = (a) => (a.length <= 1 ? a[0] || '' : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
+
+/** One JSON GET, with the agent MusicBrainz asks for and a timeout: a source that never answers is null. */
+async function getJson(url, { fetchImpl, timeoutMs }) {
+  const r = await fetchImpl(url, { headers: { 'User-Agent': UA, Accept: 'application/json' }, signal: AbortSignal.timeout(timeoutMs) });
+  if (!r?.ok) return null;
+  return r.json();
+}
+
+/** The labels of the entities a claim points at, in one request rather than one per id. */
+async function labelsFor(ids, { fetchImpl, base, timeoutMs, lang }) {
+  const doc = await getJson(`${base}/w/api.php?action=wbgetentities&ids=${ids.map(encodeURIComponent).join('%7C')}&props=labels&languages=${lang}&format=json`, { fetchImpl, timeoutMs });
+  const out = {};
+  for (const [id, e] of Object.entries(doc?.entities || {})) {
+    const v = e?.labels?.[lang]?.value;
+    if (v) out[id] = v;
+  }
+  return out;
+}
+
+/**
+ * The structured claims a recording's Wikidata entity carries (POP/P9), and the article it sits in.
+ *
+ * The entity is reached from the `url-rels` MusicBrainz already returned - never from a title search
+ * (D9), so a namesake cannot be mistaken for the track: no Q-id means nothing is asked at all. Only
+ * structured values are read, and each is rendered through a fixed template, because a pop-up that
+ * paraphrases a source is a pop-up nobody can check (D8). Every failure is `null`, never a throw.
+ */
+export async function wikidataClaims(urlRels, { fetchImpl = fetch, base = WIKIDATA, timeoutMs = 4000, lang = 'en' } = {}) {
+  const qid = (Array.isArray(urlRels) ? urlRels : []).map(qidOf).find(Boolean);
+  if (!qid) return null;                       // no entity, so nothing is asked (D9)
+  try {
+    const doc = await getJson(`${base}/wiki/Special:EntityData/${qid}.json`, { fetchImpl, timeoutMs });
+    const ent = doc?.entities?.[qid];
+    if (!ent) return null;
+    const claims = ent.claims || {};
+    const values = (p) => (claims[p] || []).map((c) => c?.mainsnak?.datavalue?.value).filter(Boolean);
+    const ids = new Set();
+    for (const p of ['P57', 'P162', 'P272', 'P86', 'P364']) for (const v of values(p)) if (v.id) ids.add(v.id);
+    const labels = ids.size ? await labelsFor([...ids], { fetchImpl, base, timeoutMs, lang }) : {};
+    const credited = (p) => [...new Set(values(p).map((v) => (v.id ? labels[v.id] : null)).filter(Boolean))];
+    const facts = [];
+    const add = (kind, text) => { if (text) facts.push({ kind, text, source: 'Wikidata' }); };
+    add('credit', credited('P57').length ? `Directed by ${names(credited('P57'))}.` : '');
+    add('credit', credited('P162').length ? `Produced by ${names(credited('P162'))}.` : '');
+    add('credit', credited('P272').length ? `Made by ${names(credited('P272'))}.` : '');
+    add('credit', credited('P86').length ? `Music by ${names(credited('P86'))}.` : '');
+    const year = /^[+-](\d{4})/.exec(String(values('P577')[0]?.time || ''))?.[1];
+    add('date', year ? `Released in ${year}.` : '');
+    add('language', credited('P364').length ? `Performed in ${names(credited('P364'))}.` : '');
+    const sitelinks = ent.sitelinks || {};
+    return { facts, wikiTitle: sitelinks[`${lang}wiki`]?.title || sitelinks.enwiki?.title || null };
+  } catch { return null; }
 }

@@ -7,7 +7,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { SCHEMA } from '../src/db.js';
 import { MISS_TTL, readFacts } from '../src/popups.js';
-import { RETRY_TTL, collectFacts, mbSearch, nfoFacts, warmFacts } from '../src/popup-sources.js';
+import { RETRY_TTL, collectFacts, mbSearch, nfoFacts, warmFacts, wikidataClaims } from '../src/popup-sources.js';
 
 // MusicBrainz as a pop-up source (POP/P2): the offline shape of its recording search, and the answers a
 // matcher has to survive - a hit, a second credit, a namesake, a tie, an era that is wrong, a 404, a 429
@@ -35,6 +35,7 @@ const mock = http.createServer((req, res) => {
   if (title === 'Tie') return json({ recordings: [rec('mb-a', ['Morrissey']), rec('mb-b', ['Morrissey'])] });
   if (title === 'Dated') return json({ recordings: [rec('mb-d', ['Morrissey'], { date: '2019-05-01' })] });
   if (title === 'Halo') return json({ recordings: [rec('mb-halo', ['Beyoncé'], { date: '2008-11-18' })] });
+  if (title === 'Wikidated') return json({ recordings: [rec('mb-wd', ['Morrissey'], { date: '1988-04-01', rels: ['https://www.wikidata.org/wiki/Q100'] })] });
   if (title === 'Uptown Funk') {
     return json({ recordings: [
       rec('mb-album', ['Mark Ronson', 'Bruno Mars']),
@@ -187,4 +188,60 @@ test('collectFacts reports what it could not ask, so the caller can tell a refus
   assert.equal(refused.retryable, true);
   const empty = await collectFacts({ artist: 'Morrissey', title: 'Namesake', year: 1988 }, { base, gapMs: 0 });
   assert.equal(empty.retryable, false, 'the source answered; the answer was no');
+});
+// ---- Wikidata (POP/P9) ------------------------------------------------------------------------------
+// The entity is reached from the relations MusicBrainz already returned, so the mock answers the two
+// calls the resolver makes: the entity itself, and the labels of the entities its claims point at. Two
+// requests, never one per claim, and never a title search (D9).
+let wdAsked = 0;
+const claim = (value) => [{ mainsnak: { datavalue: { value } } }];
+const wd = http.createServer((req, res) => {
+  wdAsked += 1;
+  const u = new URL(req.url, 'http://x');
+  const json = (o, c = 200) => { res.writeHead(c, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
+  if (u.pathname === '/wiki/Special:EntityData/Q100.json') {
+    return json({ entities: { Q100: { claims: {
+      P57: claim({ id: 'Q7' }), P162: claim({ id: 'Q8' }), P86: claim({ id: 'Q9' }),
+      P364: claim({ id: 'Q10' }), P577: claim({ time: '+1988-10-00T00:00:00Z', precision: 10 }),
+    }, sitelinks: { enwiki: { title: 'Suedehead (song)' } } } } });
+  }
+  if (u.pathname === '/wiki/Special:EntityData/Q200.json') return json({ entities: { Q200: { claims: {} } } });
+  if (u.pathname === '/wiki/Special:EntityData/Q404.json') return json({ error: 'no such entity' }, 404);
+  if (u.pathname === '/w/api.php') {
+    return json({ entities: {
+      Q7: { labels: { en: { value: 'Tim Broad' } } }, Q8: { labels: { en: { value: 'Stephen Street' } } },
+      Q9: { labels: { en: { value: 'Stephen Street' } } }, Q10: { labels: { en: { value: 'English' } } },
+    } });
+  }
+  json({}, 404);
+});
+await new Promise((r) => wd.listen(0, '127.0.0.1', r));
+const wdBase = `http://127.0.0.1:${wd.address().port}`;
+test.after(() => { wd.closeAllConnections?.(); wd.close(); });
+
+test('the claims a recording points at become facts, with their labels fetched once', async () => {
+  const r = await wikidataClaims(['https://www.youtube.com/watch?v=x', 'https://www.wikidata.org/wiki/Q100'], { base: wdBase });
+  assert.deepEqual(r.facts.map((f) => f.text), [
+    'Directed by Tim Broad.', 'Produced by Stephen Street.', 'Music by Stephen Street.', 'Released in 1988.', 'Performed in English.',
+  ]);
+  assert.equal(r.wikiTitle, 'Suedehead (song)');
+  assert.ok(r.facts.every((f) => f.source === 'Wikidata'), 'every fact says where it came from');
+});
+
+test('no Q-id means nothing is asked at all, which is what keeps a namesake out', async () => {
+  const before = wdAsked;
+  assert.equal(await wikidataClaims(['https://www.youtube.com/watch?v=x'], { base: wdBase }), null);
+  assert.equal(wdAsked, before, 'a YouTube relation is not an entity');
+});
+
+test('an entity with nothing on it, and one that is not there, are both an answer of nothing', async () => {
+  assert.deepEqual(await wikidataClaims(['https://www.wikidata.org/wiki/Q200'], { base: wdBase }), { facts: [], wikiTitle: null });
+  assert.equal(await wikidataClaims(['https://www.wikidata.org/wiki/Q404'], { base: wdBase }), null);
+});
+
+test('collectFacts puts the Wikidata claims and the sidecar credit in one set', async () => {
+  const c = await collectFacts({ artist: 'Morrissey', title: 'Wikidated', year: 1988 }, { base, wikidataBase: wdBase, gapMs: 0 });
+  assert.equal(c.status, 'hit');
+  assert.equal(c.mbId, 'mb-wd');
+  assert.ok(c.facts.some((f) => f.source === 'Wikidata' && f.text === 'Directed by Tim Broad.'));
 });
