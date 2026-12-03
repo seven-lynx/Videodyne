@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { SCHEMA } from '../src/db.js';
-import { FACT_TTL, MISS_TTL, factKey, readFacts, writeFacts } from '../src/popups.js';
+import { FACT_TTL, MISS_TTL, buildPopupAss, factKey, readFacts, usableFact, writeFacts } from '../src/popups.js';
 
 // The cache a music video's pop-ups are read from (POP/P1). One table, keyed by artist|title|year, and
 // it holds a recorded miss as deliberately as a fact: an ambiguous or empty track must not be re-asked
@@ -82,4 +82,57 @@ test('an unreadable payload reads as no facts rather than throwing at a caller',
   const row = readFacts(db, 'k', 10);
   assert.equal(row.status, 'hit');
   assert.equal(row.facts, null);
+});
+
+// ---- rendering (POP/P4) ---------------------------------------------------------------------------
+// The file has to speak in absolute track seconds (streams.js:164-172 shifts PTS around `subtitles=`),
+// stay clear of the lower third and the channel bug, and be identical on a re-airing.
+const W = 1280, H = 720, DUR = 240;
+const FACT = { text: 'The video was shot in a single unbroken take on a Manchester street in 1988.', source: 'Wikipedia' };
+const events = (ass) => ass.split('\n').filter((l) => l.startsWith('Dialogue:'));
+const at = (line) => { const [h, m, s] = line.split(',')[1].split(':'); return Number(h) * 3600 + Number(m) * 60 + Number(s); };
+const endAt = (line) => { const [h, m, s] = line.split(',')[2].split(':'); return Number(h) * 3600 + Number(m) * 60 + Number(s); };
+
+test('nothing to draw is null, so no file is written', () => {
+  assert.equal(buildPopupAss([], { W, H, duration: DUR, key: 'a' }), null);
+  assert.equal(buildPopupAss([{ text: 'Too short.' }], { W, H, duration: DUR, key: 'a' }), null, 'a fragment is not a fact');
+  assert.equal(buildPopupAss([FACT], { W, H, duration: 20, key: 'a' }), null, 'a track with no room between the lower third and its end gets none');
+});
+
+test('the events are monotonic, inside 9 s to duration-10 s, and carry the source', () => {
+  const ass = buildPopupAss([FACT, { text: 'It was the first single from the album Viva Hate, released in 1988.', source: 'MusicBrainz' }], { W, H, duration: DUR, key: 'morrissey|suedehead|1988' });
+  const ev = events(ass);
+  assert.ok(ev.length >= 1);
+  let prevEnd = 0;
+  for (const line of ev) {
+    assert.ok(at(line) >= 9 - 1e-6, 'the lower third keeps the bottom band for the first 8 s');
+    assert.ok(endAt(line) <= DUR - 10 + 1e-6, 'nothing airs in the last ten seconds');
+    assert.ok(at(line) > prevEnd, 'two pop-ups never overlap, and never go backwards');
+    prevEnd = endAt(line);
+  }
+  assert.match(ass, /\u2014 Wikipedia/, 'every source tag survives into the file');
+  assert.match(ass, /PlayResX: 1280/); assert.match(ass, /PlayResY: 720/);
+});
+
+test('the layout is top-left in an opaque box, clear of the lower third and the bug', () => {
+  const ass = buildPopupAss([FACT], { W, H, duration: DUR, key: 'k' });
+  const style = ass.split('\n').find((l) => l.startsWith('Style: Popup,'));
+  assert.ok(style, 'a style of its own, so it cannot inherit a lyric position');
+  const f = style.split(',');
+  assert.equal(f[15], '3', 'BorderStyle 3: an opaque box, not an outline over the picture');
+  assert.equal(f[18], '7', 'alignment 7 is top-left, which neither the lower third nor the bug uses');
+});
+
+test('the same key lays out the same track byte for byte', () => {
+  const one = buildPopupAss([FACT, FACT], { W, H, duration: DUR, key: 'same' });
+  const two = buildPopupAss([FACT, FACT], { W, H, duration: DUR, key: 'same' });
+  assert.equal(one, two);
+});
+
+test('D11 is applied before anything is drawn', () => {
+  assert.equal(usableFact(FACT.text), true);
+  assert.equal(usableFact('He was born in Manchester and moved to London at the age of eighteen.'), false, 'a bare pronoun has no referent');
+  assert.equal(usableFact('The track (a re-recording) charted twice in the same decade, which is rare.'), false, 'brackets do not survive a caption');
+  assert.equal(usableFact('Short but true.'), false, 'under 40 characters');
+  assert.equal(usableFact('The singer died in a car crash the same year the single was released.'), false, 'the deny-list is the one thing a pop-up must never say');
 });
