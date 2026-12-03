@@ -148,7 +148,7 @@ The phone app opens on its settings screen when it has no server yet. Two fields
 
 | Field | What to type |
 |---|---|
-| **Server address** | `192.168.1.110:8420`, a VPN address such as `100.x.y.z:8420`, or a tunnel hostname. `http://` is assumed; type `https://` for a proxied host (`Api.kt:82-84`) |
+| **Server address** | `192.168.1.110:8420`, a VPN address such as `100.x.y.z:8420`, or a tunnel hostname. Leave the scheme off: an address on your own network is reached as `http://`, anything else as `https://` - and a typed `http://` address on the internet is refused, because the access key would travel in clear text (`Api.kt:110`) |
 | **Access key** | only if the server has a password - the key from Setup > Settings > Security |
 
 The same address works in the phone's browser, which gets the full web guide and the setup screens. An

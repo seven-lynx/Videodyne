@@ -16,6 +16,7 @@ import androidx.media3.common.Player
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import coil.request.ImageRequest
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -25,6 +26,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.Headers
 import java.util.UUID
 
 /** Where the D-pad focus is while the guide is open. */
@@ -88,8 +90,15 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
 
     // ---- player ----------------------------------------------------------------
     // The server holds a channel's first playlist request until the stream has started (up to ~25 s when it is busy); ExoPlayer's default
-    // 8 s read timeout would give up first and just retry, so be more patient.
-    private val http = DefaultHttpDataSource.Factory().setConnectTimeoutMs(10_000).setReadTimeoutMs(30_000)
+    // 8 s read timeout would give up first and just retry, so be more patient. The access key rides on every playlist and segment request
+    // as a header, so no URL this app opens carries it (the server only appends ?key= to a playlist that asked with one: src/server.js:745).
+    private fun authHeaders(key: String) = if (key.isEmpty()) emptyMap() else mapOf("Authorization" to "Bearer $key")
+
+    // One factory for the player's whole life; connect() sets the key on it and the next data source ExoPlayer creates carries it.
+    private val http = DefaultHttpDataSource.Factory()
+        .setConnectTimeoutMs(10_000).setReadTimeoutMs(30_000)
+        .setDefaultRequestProperties(authHeaders(api.key))
+
     val player: ExoPlayer = ExoPlayer.Builder(app).setMediaSourceFactory(DefaultMediaSourceFactory(http)).build().apply {
         playWhenReady = true
         addListener(object : Player.Listener {
@@ -135,6 +144,12 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { while (true) { delay(5 * 60_000L); if (api.base.isNotEmpty()) refresh(false) } }
         if (api.base.isEmpty()) showSettings = true else viewModelScope.launch { refresh(true) }
     }
+
+    /** A poster request for the current server. Coil sends the access key as a header, so the image URL carries none. */
+    fun artRequest(item: Int): ImageRequest = ImageRequest.Builder(getApplication<Application>())
+        .data(api.artUrl(item))
+        .headers(Headers.Builder().apply { for ((k, v) in api.headers) add(k, v) }.build())
+        .build()
 
     // ---- data ------------------------------------------------------------------
     suspend fun refresh(initial: Boolean) {
@@ -200,15 +215,23 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     fun connect(newServer: String, newKey: String, onResult: (String?) -> Unit) = viewModelScope.launch {
         val candidate = Api(newServer, newKey.trim())
         if (candidate.base.isEmpty()) { onResult("Enter your Videodyne server address"); return@launch }
+        candidate.refusal?.let { onResult(it); return@launch }
         runCatching { candidate.channels() }.onFailure {
-            onResult(if (it.message?.contains("401") == true) "This server is password protected. Enter its access key (Videodyne Setup > Settings > Security)." else "Can't reach ${candidate.base}: ${it.message}")
+            onResult(Api.describe(it, candidate.base))
             return@launch
         }
         val changed = candidate.base != api.base || candidate.key != api.key
         prefs.server = candidate.base
         prefs.key = candidate.key
         server = candidate.base
-        if (changed) { stopStream(); playingId = null; api = candidate; prefs.lastChannel = -1 }
+        if (changed) {
+            stopStream()
+            playingId = null
+            api = candidate
+            prefs.lastChannel = -1
+            // the key travels on the stream's own requests too, so the next data source the player builds must carry it
+            http.setDefaultRequestProperties(authHeaders(candidate.key))
+        }
         showSettings = false
         onResult(null)
         refresh(changed)

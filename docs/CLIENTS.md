@@ -44,9 +44,13 @@ one settings screen on one surface, and a phone or TV copy would be a second scr
 **`no app`** is the Roku column: there is no Roku app yet, so the column is filled in as that client is
 built, and a `-` without a reason is the drift this table exists to catch.
 
-Both Android flavours authenticate with the access key in the URL (`?key=`, `src/auth.js:70`) rather than
-a cookie, which is also the only form a Roku's own `Video` node can carry; the web UI logs in and holds a
-cookie, and the desktop window carries the key as a header (`desktop/main.js:51`).
+Both Android flavours carry the access key as a header (`Authorization: Bearer`, `Api.kt:39`) on every
+request they make - the JSON API, the HLS playlist and its segments, and each poster - so no URL either
+flavour opens contains the key. A typed cleartext `http://` address on the public internet is refused
+rather than sent, and an address with no scheme is `http://` on the viewer's own network and `https://`
+anywhere else (`Api.kt:110`). `?key=` (`src/auth.js:72`) stays supported, because a Roku's own `Video`
+node cannot send a header; the web UI logs in and holds a cookie, and the desktop window carries the key
+as a header (`desktop/main.js:51`).
 
 Android asks for the guide with `slim=1` (`Api.kt`), which is the same payload with empty fields
 removed — the difference between a comfortable and an uncomfortable response on a TV box.
