@@ -13,6 +13,8 @@ import { registerOnDemand } from './ondemand.js';
 import { registerTracks, trackState } from './tracks.js';
 import { scanLibrary } from './scanner.js';
 import { ensureStarterPacks, addStarterPack, removeStarterPack, starterCatalog } from './starter.js';
+import { musicCatalog, addMusicChannel } from './music.js';
+import { libraryGenres } from './youtube.js';
 import { inferChannels, syncLiveChannels, talkPerTitle, setChannelNumber, renumberBands, setLibraryEnabled, stampChannelSets, channelSources, createCustomChannel, setCustomChannelSources, finishCustomChannel, CHANNEL_COLUMNS } from './channels.js';
 import { checkStreams, isUrl, isTwitch, previewSource, ensurePickLibrary, parsePick, syncIptvLibrary, installAntenna } from './iptv.js';
 import { loadPlaces, placeByCode } from './places.js';
@@ -274,6 +276,20 @@ app.delete('/api/libraries/:id', async (req) => {
   inferChannels(db);
   syncLiveChannels(db); await rescheduleFuture(db);
   return { ok: true };
+});
+
+// ---- music channels on offer (`src/music.js`): one curator per genre. Not a pack - the row is an address
+// the owner adds, read at scan time, and its videos play by resolving each one as it airs (src/youtube.js).
+app.get('/api/music', () => ({ channels: musicCatalog(db) }));
+app.post('/api/music/channels', async (req, reply) => {
+  try {
+    const lib = addMusicChannel(db, req.body?.id, req.body?.name);
+    console.log(`[music] added "${lib.name}" (${lib.path}) - ${libraryGenres(lib).join(', ') || 'no genre'}`);
+    runScan([lib.id]); // fire and forget: the scan reads the listing (src/scanner.js)
+    return { id: lib.id, name: lib.name };
+  } catch (e) {
+    return reply.code(e.statusCode || 500).send({ error: e.message });
+  }
 });
 
 // ---- starter packs (`src/starters/index.js`): the catalog the first boot seeds, and the add / remove a user asks for afterwards

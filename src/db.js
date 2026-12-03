@@ -12,7 +12,8 @@ CREATE TABLE IF NOT EXISTS libraries (
   channel_group TEXT, group_mode TEXT NOT NULL DEFAULT 'inferred',
   enabled INTEGER NOT NULL DEFAULT 1, -- a source switched off keeps its row, its items and its channel names
   live_pick TEXT, -- a playlist kept to the streams a custom channel picked (JSON array); NULL mirrors every entry
-  antenna TEXT -- the iptv-org place (a country, a broadcast area or a city) this source was installed for
+  antenna TEXT, -- the iptv-org place (a country, a broadcast area or a city) this source was installed for
+  genres TEXT -- the genre tags a YouTube music channel carries (JSON array); every video it lists is filed under them
 );
 -- media servers (Jellyfin / Emby) whose libraries are read through their API; the key stays on the server
 CREATE TABLE IF NOT EXISTS sources (
@@ -206,6 +207,9 @@ export function migrate(db) {
   // the iptv-org place a source was installed for - a country, a broadcast area or a city (`src/places.js`):
   // it gives every one of its channels the `Antenna` chip and takes the source out of the 80-channel cap
   if (!lcols.includes('antenna')) db.exec('ALTER TABLE libraries ADD COLUMN antenna TEXT');
+  // the genre tags a YouTube music channel files its videos under (`src/youtube.js`): the catalogue offers
+  // a genre, the owner adds it, and every video that source lists is placed on that genre's channel
+  if (!lcols.includes('genres')) db.exec('ALTER TABLE libraries ADD COLUMN genres TEXT');
   if (!db.prepare('PRAGMA table_info(mv_jobs)').all().some((c) => c.name === 'force')) db.exec('ALTER TABLE mv_jobs ADD COLUMN force INTEGER NOT NULL DEFAULT 0');
   if (!db.prepare('PRAGMA table_info(sources)').all().some((c) => c.name === 'salt')) db.exec('ALTER TABLE sources ADD COLUMN salt TEXT');
   // older DBs: ads.kind

@@ -1,0 +1,320 @@
+// The optional binaries a Windows install can carry, and that the Diagnostics tab can add later (DEPI,
+// 2026-12-02). Ruling 12 still holds - the installer ships no encoder - but setup now *fetches* what its
+// Full preset names, and this file is the one pin table both paths read: `packaging/prepare.cjs` compiles
+// these URLs and digests into the installer, so a setup that downloads and an app that downloads can
+// never disagree about which build is the pinned one.
+//
+// Three things are pinned. The encoder pair comes from `desktop/ffmpeg.js` unchanged - one immutable BtbN
+// tag - yt-dlp from one release tag and that tag's own SHA2-256SUMS, and Piper from the release the
+// container installs (Dockerfile:17) with the voice the settings default to (`src/db.js:225`,
+// `promoVoice: 'alan'`). The voice lives on Hugging Face, so its URL carries a commit: a branch name would
+// move the bytes out from under the digest.
+//
+// No `electron`, and everything that touches the machine is injectable, so test/ drives a download, a
+// mismatch and a second run with no network - the seam `desktop/ffmpeg.js` established.
+const fs = require('node:fs');
+const path = require('node:path');
+const { execFile } = require('node:child_process');
+const encoders = require('./ffmpeg');
+
+const YTDLP_TAG = '2026.11.23';
+const YTDLP_BASE = `https://github.com/yt-dlp/yt-dlp/releases/download/${YTDLP_TAG}`;
+// One executable per architecture, with the digest each one carries in that tag's SHA2-256SUMS.
+// Windows ARM64 runs its own build, so it is pinned rather than left to x64 emulation.
+const YTDLP = {
+  'win32-x64': { file: 'yt-dlp.exe', sha256: '622ed48023cac1daa52a3bf3a6ac38f03514de214b5f0fa069389fd0f6d17e5c', size: 23627865 },
+  'win32-arm64': { file: 'yt-dlp_arm64.exe', sha256: '9bb324203d02970b70dab6c9f6a48bd5ff185db7859d562cdacd1dc655ccb72a', size: 22824772 },
+  'linux-x64': { file: 'yt-dlp_linux', sha256: '249ddb058234276bc449b9cd9492aad9f133bda5923c61a9e39983ae114ef17d', size: null },
+};
+
+// Piper's own last release, the one `Dockerfile:17` installs. There is no Windows ARM64 build of it, so
+// that machine gets the pair and yt-dlp and is offered the voice in Custom rather than being given a
+// binary it cannot run.
+const PIPER_TAG = '2023.11.14-2';
+const PIPER_BASE = `https://github.com/rhasspy/piper/releases/download/${PIPER_TAG}`;
+const PIPER = {
+  'win32-x64': { archive: 'piper_windows_amd64.zip', sha256: 'f3c58906402b24f3a96d92145f58acba6d86c9b5db896d207f78dc80811efcea', size: 22477236 },
+};
+
+// The voice: `en_GB-alan-medium`, at one commit of the voices repository. The onnx is an LFS object, so
+// its digest is the `lfs.oid` the hub publishes; the json beside it is small and stored in git, and its
+// digest is the sha256 of the bytes at that commit.
+const VOICES_REV = '670c4b326e8dfbdbbe6c14a9c5f56d4bb93dcd05';
+const VOICES_BASE = `https://huggingface.co/rhasspy/piper-voices/resolve/${VOICES_REV}`;
+const VOICE = {
+  name: 'en_GB-alan-medium',
+  path: 'en/en_GB/alan/medium',
+  files: [
+    { ext: 'onnx', sha256: '149984ff0aedb53d9d5a0051f5ce5d0532bca5237d7a8f16ec624d4d98904dd1', size: 63221984 },
+    { ext: 'onnx.json', sha256: '7031e69a78c5341023de991664157704abc5c2e1e8068cdf0e91c7338fcfe685', size: 6251 },
+  ],
+};
+
+/**
+ * The three rows Diagnostics lists and the installer's three checkboxes. `name` is the wire between the
+ * two, and `about` is what its absence costs, worded once here so the page and
+ * `docs/ENVIRONMENT.md`'s "Optional binaries" table cannot drift.
+ */
+const COMPONENTS = [
+  { name: 'ffmpeg', label: 'Encoder (FFmpeg and FFprobe)', about: 'nothing can play' },
+  { name: 'ytdlp', label: 'YouTube downloads (yt-dlp)', about: 'adverts and music videos cannot download' },
+  { name: 'piper', label: 'Announcements (Piper and one voice)', about: 'announcements are skipped' },
+];
+
+/** What the installer's presets tick (S3). Lite is the empty set; Custom is whatever is ticked by hand. */
+const PRESETS = { lite: [], full: ['ffmpeg', 'ytdlp', 'piper'] };
+
+const exeName = (name, platform) => name + (platform === 'win32' ? '.exe' : '');
+
+const DOWNLOAD_TIMEOUT = 900000; // 15 minutes: the encoder archive is 188 MB and a slow line still finishes
+
+/**
+ * The two roots a copy can live in, in the order a started server is told about them. The profile keeps
+ * the layout `src/config.js:45-46,100-104` already defaults to (`<config>\piper\piper.exe`,
+ * `<config>\voices`); the installer's copy is flat in `resources\bin`, so the pair sits at the top and the
+ * two tools sit in their own folders beside it. `where` is what Diagnostics names on the row.
+ */
+function roots(o = {}) {
+  const list = o.profileDir
+    ? [{ where: 'profile', bin: path.join(o.profileDir, 'bin'), piper: path.join(o.profileDir, 'piper'), voices: path.join(o.profileDir, 'voices') }]
+    : [];
+  if (o.resourcesDir) {
+    const bin = path.join(o.resourcesDir, 'bin');
+    list.push({ where: 'installer', bin, piper: path.join(bin, 'piper'), voices: path.join(bin, 'voices') });
+  }
+  return list;
+}
+
+/**
+ * What installing `name` would fetch here, as `{ kind, name, url, sha256, size }`. The basename is what
+ * both callers write, and `size` is what the page adds up to say how big a preset is before it starts. An
+ * empty list means this machine has no pinned build - ARM64 has no Piper, and a platform with no pin at
+ * all is told so rather than half-installed.
+ */
+function files(name, o = {}) {
+  const platform = o.platform || process.platform;
+  const arch = o.arch || process.arch;
+  const at = `${platform}-${arch}`;
+  if (name === 'ffmpeg') {
+    const pair = encoders.pin(platform, arch); // never a second copy of that pin
+    return pair ? [{ kind: 'pair', name: pair.archive, url: pair.url, sha256: pair.sha256, size: pair.size ?? null }] : [];
+  }
+  if (name === 'ytdlp') {
+    const pin = YTDLP[at];
+    return pin ? [{ kind: 'exe', name: pin.file, url: `${YTDLP_BASE}/${pin.file}`, sha256: pin.sha256, size: pin.size }] : [];
+  }
+  if (name === 'piper') {
+    const pin = PIPER[at];
+    if (!pin) return [];
+    return [
+      { kind: 'archive', name: pin.archive, url: `${PIPER_BASE}/${pin.archive}`, sha256: pin.sha256, size: pin.size },
+      ...VOICE.files.map((f) => ({
+        kind: 'voice', name: `${VOICE.name}.${f.ext}`, sha256: f.sha256, size: f.size,
+        url: `${VOICES_BASE}/${VOICE.path}/${VOICE.name}.${f.ext}`,
+      })),
+    ];
+  }
+  return [];
+}
+
+/** The first `.onnx` in a voice directory: one voice is enough for an announcement. */
+function hasVoice(dir, o = {}) {
+  if (!dir) return false;
+  const readdir = o.readdir || ((p) => { try { return fs.readdirSync(p); } catch { return []; } });
+  return readdir(dir).some((f) => f.endsWith('.onnx'));
+}
+
+/**
+ * Where `name` already is: `env` (the shell named it), `profile`, `installer` (the setup put it there),
+ * `path`, or `missing`. The pair answers through `desktop/ffmpeg.js`'s own `plan()`, so the two files can
+ * never disagree about which build is in use.
+ */
+function locate(name, o = {}) {
+  const platform = o.platform || process.platform;
+  const exists = o.exists || fs.existsSync;
+  const onPath = o.onPath || ((bin) => encoders.onPath(bin, { platform, exists, pathEnv: o.pathEnv }));
+  if (name === 'ffmpeg') {
+    const step = encoders.plan({ ...o, platform, exists });
+    const where = step.source === 'env' ? 'env' : step.source === 'profile' || step.source === 'resources' ? step.source : step.source === 'path' ? 'path' : 'missing';
+    return { where, ffmpeg: step.ffmpeg || '', ffprobe: step.ffprobe || '' };
+  }
+  const rootsHere = roots({ ...o, platform });
+  if (name === 'ytdlp') {
+    for (const r of rootsHere) {
+      const file = path.join(r.bin, exeName('yt-dlp', platform));
+      if (exists(file)) return { where: r.where, file };
+    }
+    return onPath(exeName('yt-dlp', platform)) ? { where: 'path', file: '' } : { where: 'missing', file: '' };
+  }
+  if (name === 'piper') {
+    for (const r of rootsHere) {
+      const file = path.join(r.piper, exeName('piper', platform));
+      if (exists(file) && hasVoice(r.voices, o)) return { where: r.where, file, voiceDir: r.voices };
+    }
+    return onPath(exeName('piper', platform)) ? { where: 'path', file: '', voiceDir: '' } : { where: 'missing', file: '', voiceDir: '' };
+  }
+  return { where: 'missing' };
+}
+
+/**
+ * What a started server is told: the absolute path of a copy that is *not* on PATH, and `''` where the
+ * server's own default is already right (`src/config.js:100-104`, which looks in the config dir).
+ * `desktop/embedded.js`'s `serverEnv` turns these into `YTDLP_PATH`, `PIPER_BIN` and `PIPER_VOICES`.
+ */
+function envFor(o = {}) {
+  const yt = locate('ytdlp', o);
+  const pi = locate('piper', o);
+  return { ytdlp: yt.file || '', piperBin: pi.file || '', voiceDir: pi.voiceDir || '' };
+}
+
+/** The three rows, in the order the page draws them. */
+function plan(o = {}) {
+  return COMPONENTS.map((c) => {
+    const found = locate(c.name, o);
+    return { name: c.name, label: c.label, about: c.about, present: found.where !== 'missing', where: found.where };
+  });
+}
+
+/** What a set of components would fetch, in whole megabytes (an unknown size is left out of the sum). */
+function megabytes(names, o = {}) {
+  const bytes = [].concat(names).reduce((sum, n) => sum + files(n, o).reduce((s, f) => s + (f.size || 0), 0), 0);
+  return Math.round(bytes / 1048576);
+}
+
+/** `plan()` plus the two numbers a screen wants: which rows are missing, and what Full would cost. */
+function state(o = {}) {
+  const rows = plan(o);
+  return { rows, missing: rows.filter((r) => !r.present).map((r) => r.name), megabytes: megabytes(PRESETS.full, o) };
+}
+
+/** The injectables, defaulted once - the same set and the same defaults `desktop/ffmpeg.js` uses. */
+function ioFor(o = {}) {
+  return {
+    exists: o.exists || fs.existsSync,
+    mkdir: o.mkdir || ((p) => fs.mkdirSync(p, { recursive: true })),
+    writeFile: o.writeFile || fs.writeFileSync,
+    rm: o.rm || ((p) => fs.rmSync(p, { force: true })),
+    chmod: o.chmod || ((p) => fs.chmodSync(p, 0o755)),
+    verify: o.verify || encoders.verifyHash, // the test that only wants a download injects a permissive one
+    fetchImpl: o.fetchImpl || fetch,
+    tarImpl: o.tarImpl || ((archive, into) => new Promise((resolve, reject) => {
+      execFile('tar', ['-xf', archive, '-C', into], (err) => (err ? reject(err) : resolve()));
+    })),
+  };
+}
+
+/**
+ * Install `names` (all three when omitted), one component at a time, so one failure is one row rather than
+ * a half-finished set. Returns `[{ name, ok, skipped?, where?, error? }]`; nothing here throws for a
+ * component that is already present, and `force` is what re-fetches one.
+ */
+async function install(names, o = {}) {
+  const wanted = names && names.length ? [].concat(names) : COMPONENTS.map((c) => c.name);
+  const done = [];
+  for (const name of wanted) {
+    try { done.push(await installOne(name, o)); }
+    catch (e) { done.push({ name, ok: false, error: (e && e.message) || String(e) }); }
+  }
+  return done;
+}
+
+async function installOne(name, o) {
+  if (!COMPONENTS.some((c) => c.name === name)) throw new Error(`unknown component ${name}`);
+  const found = locate(name, o);
+  if (found.where !== 'missing' && o.force !== true) return { name, ok: true, skipped: true, where: found.where };
+  // The pair has its own tested downloader - one immutable tag, the digest checked before `tar` touches
+  // it - so this file reuses it instead of carrying a second copy of that logic.
+  if (name === 'ffmpeg') return { name, ok: true, ...(await encoders.ensure(o)) };
+  const items = files(name, o);
+  if (!items.length) {
+    throw new Error(`no ${name} build is pinned for ${o.platform || process.platform}-${o.arch || process.arch}`);
+  }
+  const io = ioFor(o);
+  for (const item of items) {
+    const answered = await io.fetchImpl(item.url, {
+      redirect: 'follow', signal: AbortSignal.timeout(o.timeout ?? DOWNLOAD_TIMEOUT),
+    });
+    if (!answered.ok) throw new Error(`${item.name} answered HTTP ${answered.status}`);
+    const buf = Buffer.from(await answered.arrayBuffer());
+    if (!io.verify(buf, item.sha256)) {
+      throw new Error(`${item.name} is not the build this app pins (sha256 mismatch), so it was not unpacked`);
+    }
+    await place(item, buf, { ...io, ...o });
+  }
+  return { name, ok: true, where: locate(name, o).where };
+}
+
+/**
+ * One verified download to its place in the profile: yt-dlp into `bin\`, the Piper archive unpacked at the
+ * profile root (it carries its own `piper\` directory, which is exactly `<config>\piper\piper.exe`), and
+ * each voice file into `voices\`. Those are the paths `src/config.js:45-46,100-104` already defaults to,
+ * so a profile install needs no environment at all.
+ */
+async function place(item, buf, o) {
+  const platform = o.platform || process.platform;
+  if (item.kind === 'exe') {
+    o.mkdir(path.join(o.profileDir, 'bin'));
+    const to = path.join(o.profileDir, 'bin', exeName('yt-dlp', platform));
+    o.writeFile(to, buf);
+    if (platform !== 'win32') { try { o.chmod(to); } catch { /* no modes on this filesystem: already runnable */ } }
+    return to;
+  }
+  if (item.kind === 'archive') {
+    const archive = path.join(o.profileDir, 'downloads', item.name);
+    o.mkdir(path.dirname(archive));
+    o.writeFile(archive, buf);
+    await o.tarImpl(archive, o.profileDir);
+    o.rm(archive);
+    return path.join(o.profileDir, 'piper', exeName('piper', platform));
+  }
+  if (item.kind === 'voice') {
+    o.mkdir(path.join(o.profileDir, 'voices'));
+    const to = path.join(o.profileDir, 'voices', item.name);
+    o.writeFile(to, buf);
+    return to;
+  }
+  throw new Error(`nothing knows where to put ${item.name}`);
+}
+
+/**
+ * The same table as NSIS defines, which `packaging/prepare.cjs` writes to `packaging/dep-pins.nsh` before
+ * a pack (S3). One source, so a setup that downloads and an app that downloads cannot hold different
+ * digests. An empty define means this architecture has no pinned build - ARM64 has no Piper - and the
+ * installer asks rather than failing.
+ */
+function nsisDefines() {
+  const lines = ['; generated by packaging/prepare.cjs from desktop/deps.js - do not edit, do not commit'];
+  for (const arch of ['x64', 'arm64']) {
+    const tag = arch.toUpperCase();
+    const pair = encoders.pin('win32', arch);
+    const yt = YTDLP[`win32-${arch}`];
+    const piper = PIPER[`win32-${arch}`];
+    lines.push(
+      `!define DEP_FFMPEG_${tag}_URL "${pair ? pair.url : ''}"`,
+      `!define DEP_FFMPEG_${tag}_FILE "${pair ? pair.archive : ''}"`,
+      `!define DEP_FFMPEG_${tag}_DIR "${pair ? pair.archive.replace(/\.zip$/, '') : ''}"`,
+      `!define DEP_FFMPEG_${tag}_SHA256 "${pair ? pair.sha256 : ''}"`,
+      `!define DEP_YTDLP_${tag}_FILE "${yt ? yt.file : ''}"`,
+      `!define DEP_YTDLP_${tag}_SHA256 "${yt ? yt.sha256 : ''}"`,
+      `!define DEP_PIPER_${tag}_FILE "${piper ? piper.archive : ''}"`,
+      `!define DEP_PIPER_${tag}_SHA256 "${piper ? piper.sha256 : ''}"`,
+    );
+  }
+  lines.push(
+    `!define DEP_YTDLP_URL "${YTDLP_BASE}"`,
+    `!define DEP_PIPER_URL "${PIPER_BASE}"`,
+    `!define DEP_VOICE_URL "${VOICES_BASE}/${VOICE.path}"`,
+    `!define DEP_VOICE_NAME "${VOICE.name}"`,
+  );
+  for (const f of VOICE.files) {
+    lines.push(`!define DEP_VOICE_${f.ext === 'onnx' ? 'ONNX' : 'ONNX_JSON'}_SHA256 "${f.sha256}"`);
+  }
+  lines.push(`!define DEP_FULL_MB "${megabytes(PRESETS.full, { platform: 'win32', arch: 'x64' })}"`);
+  return `${lines.join('\n')}\n`;
+}
+
+module.exports = {
+  YTDLP_TAG, YTDLP, PIPER_TAG, PIPER, VOICES_REV, VOICE, COMPONENTS, PRESETS, DOWNLOAD_TIMEOUT,
+  roots, files, hasVoice, locate, envFor, plan, megabytes, state, install, installOne, place, nsisDefines,
+};
+

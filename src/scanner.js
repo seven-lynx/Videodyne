@@ -8,7 +8,7 @@ import { probe, probeTags, run } from './media.js';
 import { syncIptvLibrary } from './iptv.js';
 import { isRemote, scanMediaServer } from './mediaserver.js';
 import { syncStarterLibrary } from './starter.js';
-import { scanYoutubeLibrary } from './youtube.js';
+import { scanYoutubeLibrary, libraryGenres } from './youtube.js';
 
 const VIDEO = new Set(['.mkv', '.mp4', '.avi', '.m4v', '.mov', '.wmv', '.ts', '.m2ts', '.mpg', '.mpeg', '.flv', '.webm', '.divx', '.vob', '.ogm']);
 const EXTRA_FILE = /(^|[-_. ])(trailer|sample|featurette|behindthescenes|deleted|interview|clip)\.[^.]+$/i;
@@ -124,6 +124,10 @@ export async function scanLibrary(db, lib, progress) {
   if (lib.type === 'radio' || TALK[lib.type]) return scanRadio(db, lib, progress);
   if (lib.type === 'starter') return syncStarterLibrary(db, lib, progress); // a catalog pack: its manifest is the library, so there is no folder to walk
   if (lib.type === 'youtube') return scanYoutubeLibrary(db, lib, progress); // a channel URL, listed by yt-dlp into `yt:` videos
+  // A music channel: the same listing, but every upload is a music video filed under the genres its source
+  // carries (`libraries.genres`), so `src/channels.js` places it on that genre's channel in the 5xx band.
+  // The artist comes out of the upload title and no year is invented from the upload date.
+  if (lib.type === 'youtube_music') return scanYoutubeLibrary(db, lib, progress, { kind: 'musicvideo', genres: libraryGenres(lib), splitArtist: true });
   // A replay channel: the same listings, but only full-length uploads, stored as films so they schedule
   // like a movie channel rather than a shuffled clip feed (a highlights upload is not a game).
   if (lib.type === 'youtube_games') return scanYoutubeLibrary(db, lib, progress, { minRuntime: 40 * 60, kind: 'movie' });

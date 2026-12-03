@@ -80,12 +80,20 @@ button, input, select, textarea { font: inherit; color: inherit; text-transform:
 .osd .nm { font-weight: 700; }
 .osd .l { color: var(--dim); font-size: .9em; margin-top: 2px; }
 .player:fullscreen .osd { font-size: 1.4em; }
-/* the info card (I): the channel, then the poster and description of what is airing, over the picture.
-   The I key in fullscreen, and a guide row in a window (K2) - the windowed player is 400px wide and the
-   header beside it already carries all of this, so the window's card is positioned over the guide instead
-   of inside the player: `.guide`, at the end of this block. */
+/* the I key in fullscreen folds the guide header's reading into the banner: poster, title, plot, cast. One
+   box, at the bottom of the picture - nothing sits over the video it describes. */
+.osd .det { display: flex; gap: 14px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--frame); }
+.osd .det img { height: 140px; border-radius: var(--radius); border: 2px solid var(--frame); align-self: flex-start; background: #000; }
+.osd .det h2 { margin: 0 0 2px; font-size: 1.15em; }
+.osd .det .sub { color: var(--accent); margin-bottom: 4px; }
+.osd .det .meta { color: var(--dim); font-size: .8em; margin-bottom: 6px; }
+.osd .det .plot { max-height: 4.2em; overflow: hidden; }
+.osd .det .cast { color: var(--dim); font-size: .78em; margin-top: 6px; }
+/* the guide's info card (K2): the channel, then the poster and description of the programme the selected row
+   stands for, over the guide. Enter on a row opens it - a click only selects, because the header beside it
+   already carries all of this. The I key is not it: in fullscreen the same words go into the banner above, so
+   nothing is ever drawn over the picture. `.guide` below puts it over the guide rather than in the player. */
 .infocard { position: absolute; left: 4%; right: 34%; top: 5%; display: none; padding: 10px 16px 12px; border-radius: var(--radius); background: color-mix(in srgb, var(--panel) 92%, transparent); border: 1px solid var(--frame); transition: opacity .3s; opacity: 0; pointer-events: none; }
-.player:fullscreen .infocard { display: block; font-size: 1.15em; }
 .infocard.show { opacity: 1; }
 .infocard .chline { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--frame); }
 .infocard .chline .n { font-size: 1.5em; font-weight: 700; color: var(--sel); }
@@ -182,7 +190,7 @@ textarea { width: 100%; min-height: 80px; }
 .theme.on { outline: 2px solid var(--sel); }
 .swatch { display: flex; height: 26px; margin-bottom: 8px; border-radius: 4px; overflow: hidden; border: 1px solid #0006; }
 .swatch i { flex: 1; }
-@media (max-width: 900px) { .player { width: 240px; } .info img { display: none; } }
+@media (max-width: 900px) { .player { width: 240px; } .info img { display: none; } .osd .det img { display: none; } }
 
 /* a little CRT scanline texture for the retro themes */
 [data-theme="vintage"] .player::after, [data-theme="teletext"] .player::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 2;

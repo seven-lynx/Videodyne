@@ -50,9 +50,9 @@ else reading them is a consumer.
 | `ads_shown` | the advert rotation window: the break number each advert last aired in, per channel. A settings key could not hold it — `setSettings` drops a key that is not in `DEFAULTS`, and there is one of these per advert per channel | `scheduler.js:124` | cascades from `ads` and `channels` |
 | `programmes` | what the guide shows: one row per airing, `start`/`end` | `scheduler.js` | cascades from `channels` and `items` |
 | `blocks` | the playable pieces inside an airing: `kind` ∈ `content`, `ad`, `promo`, `ident`, `signoff`; `in_point` is the offset into the file | `scheduler.js` | cascades from channel, programme, item and ad |
-| `promos` | a generated announcement: `segments` (JSON) and `est` seconds | `scheduler.js:157` | **none** — `blocks.promo_id` is a plain integer, so a deleted promo leaves a dangling id and the block simply has no narration |
-| `popup_facts` | the pop-up facts for a music video: one row per track, keyed by artist, title and year, holding either the facts or a recorded miss with its expiry | `popups.js:54` | — |
-| `watch_state` | a viewer's place in one file: the position, the duration it was measured against, the file's mtime when the row was written, and whether it is finished | `ondemand.js` (`recordProgress`) | cascades from `items` |
+| `promos` | a generated announcement: `segments` (JSON) and `est` seconds | `scheduler.js:345` (`insPromo`) | **none** — `blocks.promo_id` is a plain integer, so a deleted promo leaves a dangling id and the block simply has no narration |
+| `popup_facts` | the pop-up facts for a music video: one row per track, keyed by artist, title and year, holding either the facts or a recorded miss with its expiry | `popups.js:61` | — |
+| `watch_state` | a viewer's place in one file: the position, the duration it was measured against, the file's mtime when the row was written, and whether it is finished | `ondemand.js:174` (`recordProgress`) | cascades from `items` |
 
 ## 3. Columns, in full
 
@@ -102,7 +102,7 @@ rewriting every path.
 
 | Thing | Grows by | Trimmed by |
 |---|---|---|
-| `programmes` | one row per airing, per channel, per roll-forward | `prune` (`scheduler.js:371-376`): everything that ended more than 3 h ago |
+| `programmes` | one row per airing, per channel, per roll-forward | `prune` (`scheduler.js:592-597`): everything that ended more than 3 h ago |
 | `blocks` | 1 + one per ad, ident and promo, per airing | the same prune, same cut-off |
 | `promos` | one row per generated announcement | the same prune deletes any promo no block refers to |
 | `items` | one row per file | `safeRemovals` on scan, two scans apart |

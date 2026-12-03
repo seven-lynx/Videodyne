@@ -12,8 +12,8 @@ desktop/node_modules/
 desktop/dist/
 # what packaging/prepare.cjs stages for the installer: node, the server tree, a font (D4)
 packaging/payload/
-# the same script writes the dependency pins into `desktop/build/`, and the file's own header says not
-# to commit it. Ignored like the two outputs above, so a generated file cannot be staged by accident.
+# and the dependency pins it renders from desktop/deps.js for the NSIS page (DEPI): generated each pack
+# into the buildResources dir, which is where makensis looks
 desktop/build/dep-pins.nsh
 
 # python bytecode from the tools/ helpers: a cache, never a source file

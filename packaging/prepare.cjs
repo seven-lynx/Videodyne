@@ -16,6 +16,11 @@ const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..');
 const OUT = path.join(__dirname, 'payload');
+// The NSIS page's own copy of the dependency pins (DEPI/S3): desktop/deps.js is the one table, and NSIS
+// can only read `!define`s - so it is rendered here, beside the icon. `desktop/build` is the buildResources
+// directory, which electron-builder adds to makensis' include path whenever `nsis.include` is set
+// (NsisTarget.js:553-556), so `!include "dep-pins.nsh"` resolves without an absolute path in the yml.
+const PINS = path.join(ROOT, 'desktop', 'build', 'dep-pins.nsh');
 const NODE_NAME = process.platform === 'win32' ? 'node.exe' : 'node';
 // main.js:226-229 looks for this exact name, so a machine that has the font elsewhere can point at it.
 const FONT_NAME = 'DejaVuSans-Bold.ttf';
@@ -74,6 +79,21 @@ function stage(steps, o = {}) {
   return steps;
 }
 
+/**
+ * The installer's view of the dependency table: `desktop/deps.js` renders its pins as `!define`s and this
+ * writes them where `packaging/installer.nsh` includes them. A setup whose digests were copied by hand
+ * would drift from the app's the first time either was re-pinned, so it is generated every pack.
+ */
+function writePins(o = {}) {
+  const file = o.file || PINS;
+  const text = o.text ? o.text() : require('../desktop/deps.js').nsisDefines();
+  const mkdir = o.mkdir || fs.mkdirSync;
+  const writeFile = o.writeFile || fs.writeFileSync;
+  mkdir(path.dirname(file), { recursive: true });
+  writeFile(file, text);
+  return file;
+}
+
 /** electron-builder's hook: it awaits this before it copies `files` and `extraResources`. */
 async function beforePack() {
   if (process.versions.electron) {
@@ -83,6 +103,7 @@ async function beforePack() {
   const absent = missing(steps, fs.existsSync);
   if (absent.length) throw new Error(`[prepare] cannot stage the payload\n  ${absent.join('\n  ')}`);
   stage(steps);
+  console.log(`[prepare] dep-pins -> ${path.relative(ROOT, writePins())}`);
 }
 
 module.exports = beforePack;
@@ -90,7 +111,9 @@ module.exports.plan = plan;
 module.exports.missing = missing;
 module.exports.stage = stage;
 module.exports.beforePack = beforePack;
+module.exports.writePins = writePins;
 module.exports.OUT = OUT;
+module.exports.PINS = PINS;
 module.exports.FONT_NAME = FONT_NAME;
 
 if (require.main === module) {
@@ -101,6 +124,7 @@ if (require.main === module) {
     const line = step.from ? `${step.what}: ${step.from} -> ${step.to}` : `${step.what}: skipped - ${step.skipped}`;
     console.log(`[prepare] ${check ? 'would copy ' : 'copy '}${line}`);
   }
+  console.log(`[prepare] ${check ? 'would write ' : 'writes '}${path.relative(ROOT, PINS)}`);
   if (absent.length) {
     console.error(`[prepare] ${absent.join('\n[prepare] ')}`);
     process.exit(1);

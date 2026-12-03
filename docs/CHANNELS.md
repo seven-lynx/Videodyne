@@ -121,6 +121,36 @@ same brand is told apart by its genre in brackets.
 | Caliente | Caliente 99.1 | latin |
 | Hallyu | Hallyu 101.8 | k-pop |
 
+### Video-only brands: a channel with no station
+
+A genre can reach the guide as a music-video channel without a station. These rows are marked
+`videoOnly` in `src/channels.js`, have no dial position, and invent no station: the owner's own folder
+of that genre already names one, and a frequency nobody chose would be a name for a channel that never
+airs. A local track tagged with one of these falls to `Frequency`, exactly as it did before the brand
+existed.
+
+| Video channel | Genres | Offered by (`src/music.js`) |
+|---|---|---|
+| Sublevel | drum and bass, dnb, jungle, dubstep | UKF |
+| Sunbird | afrobeats, afropop, amapiano | COLORS |
+| Brisa | reggaeton, latin trap, cumbia, bachata | — |
+| Shinkansen | j-pop, city pop, j-rock | THE FIRST TAKE |
+| Haze | shoegaze, dream pop, ambient, chillwave | — |
+| Angst | pop punk, emo, post-hardcore | Fueled By Ramen |
+| Chrome | synthwave, retrowave, darksynth, synthpop | NewRetroWave |
+| Cartridge | game music, video game music, chiptune | GameChops |
+| Chorus | gospel, worship | Bethel Music |
+| Porchlight | americana, bluegrass, folk punk | GemsOnVHS |
+| Monsoon | bollywood, desi, indian film | T-Series |
+
+The last column is the curator the Libraries tab offers, not a requirement: the genre channel exists
+whenever an item carries the tag, from a folder or from an added channel. A dash is a genre with no
+curator this repository vouches for yet.
+
+A tag that merely contains another family's key resolves to the *longer* one — `k-pop` reaches Hallyu,
+not Gloss, and `city pop` reaches Shinkansen — because the family is chosen by exact key first and then
+by the longest key the tag contains (`musicFamily`, `src/channels.js`).
+
 ## Eras: deliberately not network-branded
 
 An era is its own identity; it is not "the old-film channel of a brand".
@@ -312,7 +342,10 @@ hundreds of live streams fill `600-799` and then `900` and up, never a number a 
 | the roster, and which genre reaches which channel | `src/channels.js:15-127` |
 | the bands, and the number a network reserves | `src/channels.js:129-164` |
 | the one-time pass that lays an existing guide out | `src/channels.js:578-597` |
-| the music families and the station dial positions | `src/channels.js:183-208` |
+| the music families and the station dial positions | `src/channels.js:183-201`, and the lookup that picks one (`musicFamily`, `:218-245`) |
+| the genres that reach a channel but no station | `videoOnly` rows in `src/channels.js:205-215` |
+| the music channels the Libraries tab offers, and the curator behind each | `src/music.js` (the rows, `GET /api/music`, `POST /api/music/channels`), `tools/music.mjs` (the check) |
+| a YouTube channel read as music videos: the artist split and the source's genres | `artistAndTitle` + `libraryGenres` (`src/youtube.js`), `libraries.genres` (`src/db.js:16`), the `youtube_music` branch of `scanLibrary` (`src/scanner.js:127-130`) |
 | the era table | `src/channels.js:210-229` |
 | the catch-alls | `src/channels.js:233-238` |
 | a starter pack's one channel, and the set chip it is under instead | `channel_group` + `group_mode='single'` on its `libraries` row (`src/starter.js`); `src/channels.js:331-336`, `stampChannelSets` (`:339-348`) |

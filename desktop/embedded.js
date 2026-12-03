@@ -35,6 +35,11 @@ function serverEnv(base, o = {}) {
   if (o.fontFile) env.VIDEODYNE_FONT = o.fontFile;
   if (o.ffmpeg) env.FFMPEG_PATH = o.ffmpeg;
   if (o.ffprobe) env.FFPROBE_PATH = o.ffprobe;
+  // the three optional binaries a setup or the Diagnostics tab can install (desktop/deps.js): an absolute
+  // path only, because an empty one means "leave the server's own default alone" (src/config.js:100-104)
+  if (o.ytdlp) env.YTDLP_PATH = o.ytdlp;
+  if (o.piperBin) env.PIPER_BIN = o.piperBin;
+  if (o.voiceDir) env.PIPER_VOICES = o.voiceDir;
   return env;
 }
 

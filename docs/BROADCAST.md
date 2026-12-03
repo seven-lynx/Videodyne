@@ -84,7 +84,7 @@ When no font file exists, every `drawtext` layer is skipped rather than failing 
 ## 5. The loop that decides what plays
 
 `loop` (`broadcaster.js:208` onward) is one `while (!this.stopped)` cycle: ask the schedule for the
-block at `now + LEAD` (`getBlockAt`, `scheduler.js:418-423`), then dispatch on `block.kind`:
+block at `now + LEAD` (`getBlockAt`, `scheduler.js:642`), then dispatch on `block.kind`:
 
 | Block kind | Played by |
 |---|---|

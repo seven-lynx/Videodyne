@@ -196,7 +196,7 @@ function renderGuide() {
       const left = Math.max(0, (p.start - epgFrom) / 60 * PX), right = Math.min(total, (p.end - epgFrom) / 60 * PX);
       cells.append(h('div', {
         class: `cell ${p.end <= now ? 'past' : ''} ${p.start <= now && p.end > now ? 'now' : ''}`, 'data-p': p.id, style: `left:${left}px;width:${Math.max(4, right - left - 1)}px`,
-        onclick: () => { S.selCh = ci; S.selProg = p; paintSel(); openCard(); }, // a click asks about the programme; the card's Enter watches it (K2)
+        onclick: () => { S.selCh = ci; S.selProg = p; paintSel(); }, // a click only selects: the header beside the player already describes it, and the card is one Enter away (K2)
       }, h('div', { class: 't' }, p.title), h('div', { class: 's' }, subline(p))));
     }
     inner.append(h('div', { class: 'row', 'data-ch': ci },
@@ -232,7 +232,7 @@ function paintSel(scrollTo = true) {
   const el = $(`.cell[data-p="${p.id}"]`);
   if (el) { el.classList.add('sel'); if (scrollTo) el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
   showInfo(p, S.channels[S.selCh]);
-  if (S.card) renderInfoCard(true); // the card the click opened describes the row the arrows are on now
+  if (S.card) renderInfoCard(true); // the card Enter opened describes the row the arrows are on now
 }
 
 const art = (item) => h('img', { src: `/api/art/${item}`, onerror: (e) => (e.target.style.display = 'none') });
@@ -339,7 +339,7 @@ async function toggleSubtitles() {
 }
 
 // ---- on-screen banner: channel, what's on with a progress bar + minutes left, what's next, and pause/rewind state
-let osdTimer, osdTick, osdDigits = '', osdSay = '';
+let osdTimer, osdTick, osdDigits = '', osdSay = '', osdInfo = false; // osdInfo: the I key's details are in it
 const playingChannel = () => S.allChannels.find((c) => c.id === S.playing);
 /** How far behind the live edge we are (seconds), e.g. after pausing or rewinding. */
 function behindSec() {
@@ -354,6 +354,7 @@ function renderOsd() {
   const ch = playingChannel();
   if (!ch) { if (osdSay) osd.replaceChildren(h('div', { class: 'l now' }, osdSay)); return; }
   const note = osdSay ? [h('div', { class: 'l now' }, osdSay)] : [];
+  const fs = !!document.fullscreenElement; // the picture fills the screen, so the arrows (and this hint) are the player's
   const behindRaw = behindSec(), behind = behindRaw > 20 ? behindRaw : 0; // a few seconds of live latency is normal
   const t = Date.now() / 1000 - behind;                                    // the broadcast time we are actually watching
   const cur = currentOf(ch, t), nxt = nextOf(ch, t);
@@ -364,12 +365,15 @@ function renderOsd() {
   const [from, to] = trk ? [trk[0], trk[1]] : cur ? [cur.start, cur.end] : [0, 1];
   const pct = cur ? Math.min(100, Math.max(0, ((t - from) / Math.max(1, to - from)) * 100)) : 0;
   const left = cur ? Math.max(1, Math.ceil((to - t) / 60)) : 0;
+  const det = osdInfo && fs ? nowDetail(ch, t) : null; // the I key: the guide header's words, in this banner
   osd.replaceChildren(
     ...note,
     h('div', {}, h('span', { class: 'n' }, ch.number ?? ''), h('span', { class: 'nm' }, ch.name), state ? h('span', { class: 'st' }, state) : null),
-    cur ? h('div', { class: 'l now' }, trk ? trk[2] : `${cur.title}${cur.subtitle ? ' – ' + cur.subtitle : ''}`) : h('div', { class: 'l now' }, 'Adverts and announcements'),
+    det ? null : cur ? h('div', { class: 'l now' }, trk ? trk[2] : `${cur.title}${cur.subtitle ? ' – ' + cur.subtitle : ''}`) : h('div', { class: 'l now' }, 'Adverts and announcements'),
     cur ? h('div', { class: 'prog' }, h('div', { class: 'bar' }, h('i', { style: `width:${pct}%` })), h('span', {}, trk ? `${fmtClock(Math.max(0, to - t))} left · until ${fmtTime(to)}` : `${left} min left · until ${fmtTime(cur.end)}`)) : null,
     nxtTrk ? h('div', { class: 'l' }, `Next: ${nxtTrk[2]}  (${fmtTime(nxtTrk[0])})`) : nxt ? h('div', { class: 'l' }, `Next: ${nxt.title}  (${fmtTime(nxt.start)})`) : null,
+    det,
+    fs && !det ? h('div', { class: 'l' }, '←/→ rewind · ↑/↓ channel · -/+ volume') : null,
     behind ? h('div', { class: 'l' }, 'Press L (or End) to jump back to live') : null);
 }
 function showOsd(ms = 4500) {
@@ -381,11 +385,30 @@ function showOsd(ms = 4500) {
   osdTick = setInterval(renderOsd, 1000);
   if (!video.paused || osdDigits) osdTimer = setTimeout(hideOsd, ms); // stays up while paused
 }
-function hideOsd() { clearInterval(osdTick); osdSay = ''; $('#osd').classList.remove('show'); closeInfoCard(); }
+function hideOsd() { clearInterval(osdTick); osdSay = ''; osdInfo = false; $('#osd').classList.remove('show'); closeInfoCard(); }
 
-// ---- the info card: what the guide header says, over the picture. The I key toggles it in fullscreen,
-// and a guide row opens it over the guide (K2, `.guide` in style.css) - the windowed player is 400px wide
-// and the header beside it already says this, so the only place a card is news there is over the guide.
+/**
+ * The I key's read-more, drawn into the banner itself: the poster and the words the guide header gives -
+ * title, times, plot, cast - so fullscreen has one box, at the bottom, instead of a second one over the
+ * picture. A gap in the schedule says so in place of a title.
+ */
+function nowDetail(ch, t) {
+  const p = nowEntry(ch, t);
+  if (p?.item && !S.detail.has(p.item)) needDetail(p); // the guide answers plot and cast per programme
+  return h('div', { class: 'det' }, p?.item ? art(p.item) : null,
+    p ? entryBody(p, ch, S.detail.get(p.item), { channel: false }) : h('div', { style: 'min-width:0' }, h('div', { class: 'plot' }, 'Adverts and announcements')));
+}
+/** One detail request per programme - the banner redraws every second while it is up. */
+let osdDetail = '';
+function needDetail(p) {
+  if (osdDetail === p.item) return;
+  osdDetail = p.item;
+  api(`/api/items/${p.item}`).then((x) => { S.detail.set(p.item, x); if (osdInfo) renderOsd(); }).catch(() => {});
+}
+
+// ---- the guide's info card (K2): what the row under the selection is airing, over the guide. The I key is
+// not this - in fullscreen it folds the same words into the banner (nowDetail), and in a window the header
+// beside the player already carries them, so a card of its own there would be a second copy.
 let cardKey = '';
 const KIND_WORD = { tv: 'Series', movie: 'Films', music: 'Music', radio: 'Radio', live: 'Live', talk: 'Talk' };
 
@@ -393,7 +416,7 @@ const KIND_WORD = { tv: 'Series', movie: 'Films', music: 'Music', radio: 'Radio'
 function closeInfoCard() {
   $('#infocard')?.classList.remove('show', 'guide');
   cardKey = '';
-  S.card = false; // one element serves both cards: the fullscreen "now" (I) and the guide's row (K2)
+  S.card = false; // the one card left is the guide's row (K2)
 }
 
 /**
@@ -407,17 +430,15 @@ function nowEntry(ch, t) {
 }
 
 /**
- * `force` redraws even when the programme has not changed - a detail request landing, or a seek that moves
- * which track is airing. Everything else is keyed on the programme, so the artwork does not flash each time
- * showOsd() refreshes the banner. Whose programme it is depends on who opened it: the guide's row (K2) says
- * what the selection is, the fullscreen card what is airing at the time we are actually watching.
+ * The guide's card (K2). `force` redraws even when the programme has not changed - a detail request
+ * landing. Everything else is keyed on the programme, so the artwork does not flash each time the selection
+ * is re-rendered. It describes the selection, because that is the row it hangs off.
  */
 function renderInfoCard(force) {
   const el = $('#infocard');
-  const ch = S.card ? S.channels[S.selCh] : playingChannel();
+  const ch = S.card ? S.channels[S.selCh] : null;
   if (!el || !ch) return;
-  const behindRaw = S.card ? 0 : behindSec(), t = Date.now() / 1000 - (behindRaw > 20 ? behindRaw : 0); // as renderOsd: a few seconds of live latency is normal
-  const p = S.card ? S.selProg : nowEntry(ch, t);
+  const p = S.selProg;
   const key = `${ch.id}:${p?.id ?? 0}:${p?.item ?? 0}`;
   if (!force && key === cardKey) return;
   cardKey = key;
@@ -438,22 +459,22 @@ function renderInfoCard(force) {
   }
 }
 
-/** The I key: the banner and the card, or neither when the card is already up. */
+/** The I key: the banner, with the details in it when the picture fills the screen; a second press puts it away. */
 function toggleInfo() {
-  // in a window the I key stays the banner it has always been: the header beside the player carries the same
-  // description, and the card a window has is the guide's, opened by a click and closed by Esc (K2, openCard)
+  // a window's I stays the banner it has always been: the header beside the player carries the same words,
+  // and the card a window has is the guide's, opened by a row and closed by Esc (K2, openCard)
   if (!document.fullscreenElement) { showOsd(); return; }
-  const card = $('#infocard');
-  if (card.classList.contains('show')) { hideOsd(); return; }
-  renderInfoCard(true);
-  showOsd(9000); // a plot needs longer than the banner's 4.5s; the card is still hidden, so this draws it once
-  card.classList.add('show');
+  if (osdInfo) { hideOsd(); return; }
+  osdInfo = true;
+  showOsd(9000); // a plot needs longer than the banner's 4.5s
 }
 
 /**
- * A guide row opens the card (K2): a click means "tell me about this one", not "change the channel", and the
- * card's own Enter is what watches it. The row already set `S.selCh`/`S.selProg` - the click and the arrows
- * both do - so the card describes the selection, and follows it while it is up (paintSel re-renders it).
+ * A guide row opens the card (K2), on `Enter` and on nothing else. A click and the arrows only move the
+ * selection, because the header beside the player already describes it (showInfo) - so the card is the
+ * deliberate "read more", never a second copy of the same words over the guide. The row already set
+ * `S.selCh`/`S.selProg`, so the card describes the selection, and follows it while it is up (paintSel
+ * re-renders it).
  */
 function openCard() {
   if (!S.channels[S.selCh] || !S.selProg) return; // a row with no programme on it has no card to show
@@ -531,7 +552,7 @@ function channelUpDown(dir) {
 }
 
 let digitTimer;
-/** Up/Down move the player's own volume, and the banner says where it landed (D1, Q2: per viewer). */
+/** `-`/`+` move the player's own volume, and the banner says where it landed (Q2: per viewer). */
 function setVolume(dir) {
   video.volume = Math.min(1, Math.max(0, Math.round((video.volume + dir * VOLUME_STEP) * 100) / 100));
   if (dir > 0) video.muted = false; // volume-up off a muted player is not silence with a louder number
@@ -544,7 +565,7 @@ addEventListener('keydown', (e) => {
   if (!S.channels.length) return;
   // Which keys mean what, and nothing fires inside an input or behind the setup dialog: `keymap.js`.
   const act = resolveKey(e.key, {
-    playing: S.playing != null,
+    fullscreen: !!document.fullscreenElement, // the guide is behind the picture, so the arrows are the player's
     typing: /INPUT|TEXTAREA|SELECT/.test(e.target.tagName),
     modal: !$('#modal').classList.contains('hidden'),
     card: S.card,
@@ -788,11 +809,41 @@ function starterPacks(box, reload, poll) {
     .catch(() => box.replaceChildren());
 }
 
+/**
+ * The music channels on offer (`src/music.js`): one curator per genre, added on request. Not a pack and
+ * not a download - a row is a channel address, so its videos are read at scan time and played from
+ * YouTube as they air, and the guide files them onto that genre's channel by itself.
+ */
+function musicChannels(box, reload, poll) {
+  api('/api/music').then(({ channels }) => box.replaceChildren(
+    h('h3', {}, 'Music channels by genre'),
+    h('p', { class: 'note' }, 'One curator per genre: a label, a studio or a named curator that publishes its own music videos. Adding one reads its channel with yt-dlp and plays the videos straight from YouTube as they air, so nothing is downloaded and no disk is used - the genre channel in the guide fills up on its own, with an artist from each title. Off until you add one, and the rights in what it airs stay the curator\'s: a video being on YouTube is not a licence to keep a copy of it.'),
+    channels.length ? h('table', {}, h('tr', {}, ['Channel', 'Genre', 'Curator', ''].map((t) => h('th', {}, t))),
+      channels.map((c) => h('tr', {},
+        h('td', {}, c.name, h('div', { class: 'note' }, c.note)),
+        h('td', {}, c.genres.join(', ')),
+        h('td', {}, c.curator, h('div', { class: 'note' }, `checked ${c.verified}`)),
+        h('td', {}, c.added
+          ? h('label', { class: 'note', title: 'Off keeps the channel and its videos and stops it airing.' },
+            h('input', { type: 'checkbox', checked: c.enabled, onchange: async (e) => {
+              await api(`/api/libraries/${c.added}`, { method: 'PATCH', body: { enabled: e.target.checked } }).catch((err) => alert(err.message));
+              reload(); poll();
+            } }), ' on')
+          : h('button', { class: 'sm', onclick: async (e) => {
+            e.target.disabled = true; e.target.textContent = 'Adding...';
+            try { await api('/api/music/channels', { method: 'POST', body: { id: c.id } }); reload(); poll(); }
+            catch (err) { e.target.textContent = err.message; e.target.disabled = false; }
+          } }, 'Add')))))
+    : h('p', { class: 'note' }, 'Every channel on offer is already in your guide.'))
+  ).catch(() => box.replaceChildren());
+}
+
 async function tabLibraries(body) {
   const status = h('div', {});
   const list = h('div', {});
   const starters = h('div', {});
-  body.append(status, list, starters, h('h3', {}, 'Add a library'), addLibraryForm(() => { reload(); poll(); }, ['tv', 'movies', 'music', 'clips', 'radio', 'talk_interviews', 'talk_podcasts', 'talk_audiobooks']),
+  const music = h('div', {});
+  body.append(status, list, starters, music, h('h3', {}, 'Add a library'), addLibraryForm(() => { reload(); poll(); }, ['tv', 'movies', 'music', 'clips', 'radio', 'talk_interviews', 'talk_podcasts', 'talk_audiobooks']),
     h('h3', {}, 'Or add a YouTube channel'),
     h('p', { class: 'note' }, 'A channel URL, not a folder: its uploads become one channel and play from YouTube, resolved with yt-dlp as they air, so nothing is downloaded. Tick full-length to keep only videos 40 minutes or longer, which turns a highlights feed into a replay channel stored as films. Off until you add one, and the public-domain and Creative Commons uploaders in the starter guide are the ones its docs recommend.'),
     addYoutubeForm(() => { reload(); poll(); }),
@@ -806,6 +857,7 @@ async function tabLibraries(body) {
     list.replaceChildren(libTable(libs, reload, poll),
       h('div', { class: 'row2' }, h('button', { onclick: async () => { await api('/api/scan', { method: 'POST', body: {} }); poll(); } }, 'Scan all libraries')));
     starterPacks(starters, reload, poll);
+    musicChannels(music, reload, poll);
   }
   reload(); poll();
 }
@@ -1341,6 +1393,9 @@ async function tabSettings(body) {
 // (desktop/preload.js). The sentence and the label of the one button come from the shell, which asks
 // desktop/update.js - the wording is written once, where a test can read it, not twice.
 const desktopUpdates = (window.videodyneDesktop && window.videodyneDesktop.updates) || null;
+// The optional binaries: the shell can install one (desktop/deps.js), a browser tab cannot - so the whole
+// Binaries section below is built from whichever bridge is present.
+const desktopDeps = (window.videodyneDesktop && window.videodyneDesktop.deps) || null;
 let drawDesktopUpdates = null; // the block on screen, fed by one subscription for the life of the page
 if (desktopUpdates) desktopUpdates.onChange((snap) => { if (drawDesktopUpdates) drawDesktopUpdates(snap); });
 
@@ -1371,12 +1426,66 @@ function desktopUpdatesBlock() {
 }
 
 // ---- Diagnostics: what this server is, and what it is missing - the tab a person opens when a channel will not play ----------------------------------------------
+/** Where a found binary came from, in the words a person reads on the row. */
+const WHERE_WORD = { env: 'set by the shell', profile: 'downloaded here', installer: 'installed by setup', path: 'on PATH' };
+
+/**
+ * The Binaries rows. A browser tab reads `/api/status` and nothing else: the four lines it has always had,
+ * plus the sentence that says to install one by hand. The desktop window asks the shell instead
+ * (`desktop/preload.js` -> `desktop/deps.js`), because there the two things a person wants are where the
+ * binary came from and a button that fetches the pinned build. `local` is what decides the button: a
+ * window pointed at another machine must not offer to install something beside a server that never sees it.
+ */
+function binariesRows(bins, tools) {
+  const status = h('p', { class: 'note' });
+  const plain = (label, ok, what) => h('div', { class: 'row2' },
+    h('label', { style: 'width:280px' }, label),
+    h('span', { class: ok ? '' : label === 'ffmpeg' || label === 'ffprobe' ? 'err' : 'note' }, ok ? 'found' : what));
+  if (!tools) {
+    return {
+      status,
+      rows: [
+        plain('ffmpeg', bins.ffmpeg, 'missing - nothing can play'),
+        plain('ffprobe', bins.ffprobe, 'missing - media cannot be measured'),
+        plain('yt-dlp', bins.ytdlp, 'missing - adverts and music videos cannot download'),
+        plain('Piper', bins.piper, 'missing - announcements are skipped'),
+      ],
+    };
+  }
+  const rows = tools.rows.map((r) => {
+    const button = h('button', { class: 'sm' }, 'Install');
+    button.onclick = async () => {
+      button.disabled = true;
+      button.textContent = 'Installing…';
+      status.className = 'note';
+      status.textContent = `${r.label}: fetching the build this app pins (checked before it is used)…`;
+      try {
+        const answer = await desktopDeps.install([r.name]);
+        if (answer.error) { status.className = 'err'; status.textContent = `Could not install ${answer.error}`; button.disabled = false; button.textContent = 'Try again'; return; }
+        button.textContent = 'Installed';
+        status.textContent = `${r.label} is installed. The server restarts to pick it up, then this page catches up.`;
+        // the child re-reads its binaries at boot (src/server.js), so the row is only right after the restart
+        setTimeout(() => { if (!document.body.contains(status)) return; renderSetup(); }, 6000);
+      } catch (e) {
+        status.className = 'err'; status.textContent = e.message; button.disabled = false; button.textContent = 'Try again';
+      }
+    };
+    return h('div', { class: 'row2' },
+      h('label', { style: 'width:280px' }, r.label),
+      h('span', { class: r.present ? '' : 'err' }, r.present ? `found (${WHERE_WORD[r.where] || r.where})` : `missing - ${r.about}`),
+      r.present || !tools.local ? null : button);
+  });
+  return { rows, status };
+}
+
 async function tabDiagnostics(body) {
   const st = await api('/api/status');
   const bins = st.binaries || {};
+  // one request to the shell, and only where there is a shell to ask
+  const tools = desktopDeps ? await desktopDeps.state().catch(() => null) : null;
   const row = (label, value, cls = '') => h('div', { class: 'row2' },
     h('label', { style: 'width:280px' }, label), h('span', { class: cls }, value));
-  const found = (ok, what) => (ok ? 'found' : `missing - ${what}`);
+  const binaries = binariesRows(bins, tools);
   const minutes = Math.round((st.uptimeSeconds || 0) / 60);
   const fontOk = !!(st.font && st.font.exists);
   // What the pause/rewind buffer holds at the height in use: a 1080p channel costs twice a 720p one, so
@@ -1401,16 +1510,16 @@ async function tabDiagnostics(body) {
     row('Stream height', `${st.streamHeight}p`),
     row('Live buffer', bufferText, buf && !buf.note ? '' : 'note'),
     h('h3', {}, 'Binaries'),
-    row('ffmpeg', found(bins.ffmpeg, 'nothing can play'), bins.ffmpeg ? '' : 'err'),
-    row('ffprobe', found(bins.ffprobe, 'media cannot be measured'), bins.ffprobe ? '' : 'err'),
-    row('yt-dlp', found(bins.ytdlp, 'adverts and music videos cannot download'), bins.ytdlp ? '' : 'note'),
-    row('Piper', found(bins.piper, 'announcements are skipped'), bins.piper ? '' : 'note'),
+    ...binaries.rows,
+    binaries.status,
     h('h3', {}, 'Right now'),
     row('Scanning', st.scanning || 'idle'),
     row('Channels on air', (st.broadcasters || []).length
       ? st.broadcasters.map((c) => `${c.name} (${c.viewers} watching)`).join(', ')
       : 'none'),
-    h('p', { class: 'note' }, 'Install a missing binary, or point FFMPEG_PATH, FFPROBE_PATH or YTDLP_PATH at it and restart: a missing one costs that one feature, never the channel. The encoder is chosen at start-up and proven with a real test encode, so the CPU is used whenever the GPU refuses the job.'),
+    h('p', { class: 'note' }, tools && tools.local
+      ? 'Install fetches the build this app pins, checks its digest, and restarts the server to pick it up. Only the encoder is required for a channel to play: every other row costs the feature it names, never the channel. The encoder is chosen at start-up and proven with a real test encode, so the CPU is used whenever the GPU refuses the job.'
+      : 'Install a missing binary, or point FFMPEG_PATH, FFPROBE_PATH or YTDLP_PATH at it and restart: a missing one costs that one feature, never the channel. The encoder is chosen at start-up and proven with a real test encode, so the CPU is used whenever the GPU refuses the job.'),
   );
   if (buf && buf.note) body.append(h('p', { class: 'note' }, buf.note));
 }

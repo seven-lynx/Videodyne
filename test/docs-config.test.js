@@ -84,3 +84,46 @@ test('docs/FEATURES.md states the ad policy src/scheduler.js implements', () => 
   assert.ok(doc.includes(`within ${second}`), `a break lands within ${tolerance} s of its slot`);
   assert.ok(doc.includes(`below ${words[floor]} seconds`), `a spot is never cut below ${floor} s`);
 });
+
+test('every scheduler.js line a document cites is the line that names it', () => {
+  // A `scheduler.js:N` in a document is a claim about one line of one file, and AD1-AD3 moved that
+  // file while four documents kept pointing where things used to be (#126): `:104` was blank,
+  // `:168` was a comment, and `extendOne` was cited at a line inside `extendRotation`. The symbol
+  // is read off the citing sentence and the span off the module, so this holds without the
+  // hand-maintained table of anchors that made the drift invisible - the reverse-if of that idea.
+  const lines = read('src/scheduler.js').split('\n');
+  const decl = /^(?:export )?(?:async )?function ([A-Za-z_$][\w$]*)\(|^(?:export )?const ([A-Za-z_$][\w$]*) =/;
+  const starts = [];
+  lines.forEach((line, i) => {
+    const m = decl.exec(line);
+    if (m) starts.push({ name: m[1] || m[2], at: i + 1 });
+  });
+  const span = new Map(starts.map((s, k) => [s.name, [s.at, (starts[k + 1]?.at ?? lines.length + 1) - 1]]));
+  // docs/SCHEDULE.md is out of scope on purpose: it cites the module comment at `:8-13`, which the
+  // comment rule below would fail. Its remaining anchors are S8's by-hand pass, not this case's.
+  const docs = ['docs/ADPACKS.md', 'docs/BROADCAST.md', 'docs/DATA-MODEL.md', 'docs/GLOSSARY.md'];
+  const bad = [];
+  for (const file of docs) {
+    read(file).split('\n').forEach((line, i) => {
+      for (const m of line.matchAll(/scheduler\.js:(\d+)(?:-(\d+))?/g)) {
+        const lo = Number(m[1]);
+        const hi = Number(m[2] ?? m[1]);
+        const where = `${file}:${i + 1} cites scheduler.js:${m[2] ? `${lo}-${hi}` : lo}`;
+        if (lo > hi || hi > lines.length) {
+          bad.push(`${where}: not a range inside a ${lines.length}-line file`);
+          continue;
+        }
+        const target = lines[lo - 1].trim();
+        if (!target || /^(\/\/|\/\*|\*)/.test(target)) {
+          bad.push(`${where}: points at ${target ? 'a comment' : 'a blank line'}`);
+          continue;
+        }
+        const named = [...line.matchAll(/`([A-Za-z_$][\w$]*)`/g)].map((n) => n[1]).filter((n) => span.has(n));
+        if (named.length && !named.some((n) => lo >= span.get(n)[0] && lo <= span.get(n)[1])) {
+          bad.push(`${where}: ${named.map((n) => `${n} sits at ${span.get(n).join('-')}`).join(', ')}`);
+        }
+      }
+    });
+  }
+  assert.deepEqual(bad, [], 'a document cites a scheduler.js line that does not carry what its sentence names');
+});

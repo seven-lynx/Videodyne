@@ -10,9 +10,16 @@ export const FACT_TTL = 30 * 24 * 3600;
 /** The same window, under the name the plan and the docs use for a track that had nothing to say. */
 export const MISS_TTL = FACT_TTL;
 
-const fold = (s) => String(s ?? '')
-  .normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
-  .toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+/**
+ * The fold this feature keys on, and matches an artist by: accents dropped, lowercased, punctuation to a
+ * space. Exported because `popup-sources.js` has to agree with `factKey` exactly - a fold that differs
+ * between the key and the matcher is a cache that misses forever.
+ */
+export function fold(s) {
+  return String(s ?? '')
+    .normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
 // a year is part of the identity and also the thing that separates a song from its remake, so it is
 // kept even when the item has none
 const year = (y) => {

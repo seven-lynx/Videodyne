@@ -198,12 +198,48 @@ const MUSIC_FAMILIES = [
   { id: 'score', key: 'screen scores', brand: 'Score', dial: '97.5', genres: ['soundtrack'] },
   { id: 'caliente', key: 'latin heat', brand: 'Caliente', dial: '99.1', genres: ['latin'] },
   { id: 'hallyu', key: 'k-pop zone', brand: 'Hallyu', dial: '101.8', genres: ['k-pop'] },
+  // Genres the guide carries as music-video channels only. `videoOnly` is what says so: the brand has no
+  // station, because the owner's own folder of that genre already makes one under its own tag, and a dial
+  // position nobody chose would be a name invented for a channel that never airs. A radio track tagged
+  // with one of these keeps its own station name (`radioFamily`) rather than borrowing a video brand.
+  { id: 'sublevel', key: 'drum and bass', brand: 'Sublevel', videoOnly: true, genres: ['drum and bass', 'drum & bass', 'dnb', 'jungle', 'dubstep'] },
+  { id: 'sunbird', key: 'afrobeats', brand: 'Sunbird', videoOnly: true, genres: ['afrobeats', 'afropop', 'amapiano'] },
+  { id: 'brisa', key: 'latin urban', brand: 'Brisa', videoOnly: true, genres: ['reggaeton', 'latin trap', 'cumbia', 'bachata'] },
+  { id: 'shinkansen', key: 'j-pop', brand: 'Shinkansen', videoOnly: true, genres: ['j-pop', 'city pop', 'j-rock'] },
+  { id: 'haze', key: 'shoegaze', brand: 'Haze', videoOnly: true, genres: ['shoegaze', 'dream pop', 'ambient', 'chillwave'] },
+  { id: 'angst', key: 'pop punk', brand: 'Angst', videoOnly: true, genres: ['pop punk', 'pop-punk', 'emo', 'post-hardcore'] },
+  { id: 'chrome', key: 'synthwave', brand: 'Chrome', videoOnly: true, genres: ['synthwave', 'retrowave', 'darksynth', 'synthpop'] },
+  { id: 'cartridge', key: 'game music', brand: 'Cartridge', videoOnly: true, genres: ['game music', 'video game music', 'chiptune'] },
+  { id: 'chorus', key: 'gospel', brand: 'Chorus', videoOnly: true, genres: ['gospel', 'worship'] },
+  { id: 'porchlight', key: 'americana', brand: 'Porchlight', videoOnly: true, genres: ['americana', 'bluegrass', 'folk punk'] },
+  { id: 'monsoon', key: 'bollywood', brand: 'Monsoon', videoOnly: true, genres: ['bollywood', 'desi', 'indian film'] },
 ];
 
+/**
+ * The family a genre tag belongs to: an exact key first, then the longest key the tag contains.
+ *
+ * `MUSIC_FAMILIES.find(...)` alone let whichever row sat earlier in the table answer for a longer tag it
+ * merely contained, so `pop` (Gloss) took `k-pop` (Hallyu) and `city pop`, and the specific brand was
+ * unreachable however it was spelled. Longest-key-first makes the table's order stop deciding names.
+ */
+function musicFamily(genre) {
+  const g = String(genre || '').toLowerCase().trim();
+  if (!g) return null;
+  let best = null, bestLen = -1;
+  for (const f of MUSIC_FAMILIES) {
+    for (const k of f.genres) {
+      if (g === k) return f;
+      if (g.includes(k) && k.length > bestLen) { best = f; bestLen = k.length; }
+    }
+  }
+  return best;
+}
+
 function musicGenreName(kind, genre) {
-  const g = genre.toLowerCase();
-  const hit = MUSIC_FAMILIES.find((f) => f.genres.some((k) => g === k || g.includes(k)));
+  const hit = musicFamily(genre);
   if (!hit) return null;
+  // a video-only family has no station: the genre is watchable and that is all it claims to be
+  if (kind !== 'music' && hit.videoOnly) return null;
   return { network: hit.id, name: kind === 'music' ? hit.brand : `${hit.brand} ${hit.dial}` };
 }
 
@@ -253,8 +289,9 @@ const normGenre = (g) => g.toLowerCase().trim();
 /** Sub-genres fold into their station, so Indie Rock, Hard Rock and Rock are one station; anything unrecognised keeps its own name. */
 function radioFamily(g) {
   const l = g.toLowerCase();
-  const hit = MUSIC_FAMILIES.find((f) => f.genres.some((k) => l === k || l.includes(k)));
-  return hit ? hit.key : normGenre(g);
+  const hit = musicFamily(l);
+  // a video-only genre has no station to fold into: the owner's own tag names it, as it always did
+  return hit && !hit.videoOnly ? hit.key : normGenre(g);
 }
 const TAGS = /\s*[\(\[-]\s*(\d{4}\s+)?(digital\s+)?(re-?master(ed)?|mono|stereo|deluxe|bonus track|single version|album version|radio edit)[^)\]]*[\)\]]?\s*$/i;
 /** artist + title with the "(2011 Remaster)" style tags removed, so one song on many releases gets one key. A live version or a remix stays distinct. */

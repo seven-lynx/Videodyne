@@ -58,16 +58,17 @@ Every client implements the same shape, because they render the same `/api/epg` 
   channel group the owner set that owns a channel (a starter pack's group names its channel and adds
   none);
 - **pause and rewind** inside the server's window, with a "return to live" action;
-- an info banner with a progress bar, "N min left", what is next, and how far behind live the viewer is (the web UI and the desktop window also open a card over the picture, in fullscreen: poster, title and a two-line description);
+- an info banner with a progress bar, "N min left", what is next, and how far behind live the viewer is (in fullscreen the info key folds the poster, title and a two-line description of what is airing into that same banner);
 - **channel surfing**: number entry, channel up/down, last channel;
 - nine themes (Classic, Vintage, 90s, Modern, Aero, Teletext, Synthwave, and two Satellite looks).
 
 The web UI additionally opens a programme's card from the guide: a click on a row (or Enter with nothing
 playing) shows the channel, title, times, poster and a two-line description over the guide instead of
 changing the channel, Enter inside the card watches that programme, `Esc` closes it, and the arrows keep
-browsing while it is open. It has keyboard control that reads like a remote (`↑`/`↓` volume, `←`/`→`
-channel, `,`/`.` seek, Enter, 0–9, Space, `S` to stop watching, `C` for subtitles, `L`, `F`, `G`, `[` `]`;
-with nothing playing the arrows browse the guide instead) and an optional fullscreen-on-select mode.
+browsing while it is open. It has keyboard control that reads like a set-top box's remote (in fullscreen
+`↑`/`↓` change channel and `←`/`→` rewind or fast-forward; with the guide on screen all four arrows browse
+it; `−`/`+` volume, `,`/`.` seek, Enter, 0–9, Space, `S` to stop watching, `C` for subtitles, `L`, `F`, `G`,
+`[` `]`) and an optional fullscreen-on-select mode.
 
 ## Building and running each one
 
@@ -105,3 +106,12 @@ with nothing playing the arrows browse the guide instead) and an optional fullsc
   installed app.
 - **A client feature is a server feature only if the API grows.** Adding a control to one client means
   a route in `docs/API.md` and a note in this table; anything else is presentation.
+- **The desktop app installs what it is missing, at setup time or later.** The Windows installer asks
+  **Full / Lite / Custom** on its own page, after the folder chooser and before it copies anything
+  (`packaging/installer.nsh`, electron-builder's `customPageAfterChangeDir`): Full fetches the encoder
+  pair, `yt-dlp` and Piper with one voice, each pinned to one immutable release and checked against its
+  digest, and a failed download is a Retry/Cancel that finishes the install without that piece. A silent
+  install (`/S`, which `desktop/localbuild.js` and electron-updater both run) fetches nothing. **Setup ▸
+  Diagnostics** then installs any of the three one row at a time from the same table (`desktop/deps.js`,
+  the `deps` bridge of `desktop/preload.js`), and the server restarts so `/api/status` sees it. A browser
+  tab draws the same tab with no buttons: there is nothing behind it to install anything.
