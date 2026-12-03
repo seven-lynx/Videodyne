@@ -3,6 +3,7 @@ import fastifyStatic from '@fastify/static';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import https from 'node:https';
 import zlib from 'node:zlib';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
@@ -36,15 +37,32 @@ import { registerLogodl } from './logodl.js';
 import { hw, detectHw, caps, probeFilters, bufferVerdict } from './hw.js';
 import { registerIptvOut } from './iptvout.js';
 import { ttsStatus, sample, pruneCache, installVoice, speechQueue, VOICES } from './tts.js';
+import { readTls, statusOf } from './tls.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const db = openDb(cfg.configDir);
 // A request is logged by its method, path and peer, never its query string: `?key=` is where a player that
 // cannot send a header puts the access key (src/auth.js:87).
 const app = Fastify({ logger: { level: 'warn', serializers: { req: reqSerializer } } });
+// Read once, at boot: a certificate that is missing, unreadable or not paired with its key stops the
+// process with the path in the message, rather than leaving it quietly serving cleartext to the internet
+// while the owner believes otherwise (`src/tls.js`).
+let tlsState;
+try {
+  tlsState = readTls({ cert: cfg.tlsCert, key: cfg.tlsKey, port: cfg.tlsPort });
+} catch (e) {
+  console.error(`[tls] ${e.message}`);
+  process.exit(1);
+}
 // A page served from another origin (an IPTV or web player, a second host) reads the guide and the streams across origins: GET only
 app.addHook('onSend', async (req, reply, payload) => {
   if (req.method === 'GET' && (req.url.startsWith('/api/') || req.url.startsWith('/live/'))) reply.header('Access-Control-Allow-Origin', '*');
+  return payload;
+});
+// HTTPS is the door the internet comes in by, so it is the one that says "never again over http": once a
+// browser has seen this listener, a stray `http://` link cannot talk it back down to cleartext.
+app.addHook('onSend', async (req, reply, payload) => {
+  if (tlsState && req.protocol === 'https') reply.header('Strict-Transport-Security', 'max-age=31536000');
   return payload;
 });
 // JSON answers (the guide is the big one: every programme of every channel with its description) are sent gzipped to clients that accept it
@@ -603,6 +621,9 @@ app.get('/api/status', async (req) => ({
   encoder: hw.active,
   host: cfg.host,
   port: cfg.port,
+  // What the internet door is serving, and for how long: on, the subject, the days left and the port -
+  // never a byte of the key. A lapsed certificate reads as a negative count, which is the point.
+  tls: statusOf(tlsState),
   // What a bug report needs and a screenshot cannot supply: the runtime that is actually running, the
   // file that holds the library, and whether this ffmpeg can draw the text every ident is made of.
   node: process.versions.node,
@@ -802,13 +823,29 @@ if (starterSeed.seeded) {
 // An install that predates the number bands is laid out once, here, so the first guide the port answers is
 // already in order - and a channel whose number the owner set by hand is left where they put it. The
 // marker makes it once, and the pass after the seed sees the starter channels too (`docs/CHANNELS.md`).
-// The chips come first: a pack and a custom channel are each under one set chip (`Included`, `Custom`), and
-// the boot is the only place an install that never re-plans picks them up (`stampChannelSets`).
+// The chips come first: a pack and a custom channel are each under one set chip (`Signature`, `Custom`),
+// and the boot is the only place an install that never re-plans picks them up - together with a label the
+// code has retired (`stampChannelSets`).
 stampChannelSets(db);
 const renumbered = renumberBands(db);
 if (renumbered.moved) console.log(`[numbers] ${renumbered.moved} channel(s) moved into their band`);
 try { await app.listen({ port: cfg.port, host: cfg.host }); } catch (e) { console.error('cannot listen on', `${cfg.host}:${cfg.port}`, e); process.exit(1); }
 console.log(`Videodyne listening on ${cfg.host}:${cfg.port}`);
+// The second door, not a replacement: it serves this same Fastify instance, so no route is registered
+// twice and none is missing from either door, while the LAN keeps its plain http on `PORT` because a
+// certificate for a public name never covers a LAN address (`src/tls.js`). A port it cannot have stops
+// the boot for the same reason an unreadable certificate does - half a listener is worse than none.
+if (tlsState) {
+  const secure = https.createServer({ key: tlsState.key, cert: tlsState.cert }, (req, res) => app.server.emit('request', req, res));
+  try {
+    await new Promise((ok, no) => { secure.once('error', no); secure.listen(tlsState.port, cfg.host, ok); });
+  } catch (e) {
+    console.error('cannot listen for TLS on', `${cfg.host}:${tlsState.port}`, e);
+    process.exit(1);
+  }
+  console.log(`Videodyne listening on https://${cfg.host}:${tlsState.port} (${tlsState.subject}, ${tlsState.expiresInDays} day(s) left)`);
+  if (tlsState.expiresInDays <= 7) console.warn(`[tls] the certificate expires in ${tlsState.expiresInDays} day(s): renew it before it lapses`);
+}
 
 detectHw(getSettings(db).hwEncoder).catch((e) => console.error('hw detect failed', e));
 // The same rule, for the same reason: `-filters` is one spawn, so it runs after `listen` and is never

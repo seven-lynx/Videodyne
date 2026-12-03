@@ -4,7 +4,7 @@ Terms that mean something specific here, with the file that decides them.
 
 | Term | Meaning | Where |
 |---|---|---|
-| **library** | a scan root: a folder, an IPTV playlist, or one view of a media server. One of 13 types | `server.js:157`, `scanner.js:120-129` |
+| **library** | a scan root: a folder, an IPTV playlist, or one view of a media server. One of 13 types | `server.js:175`, `scanner.js:120-129` |
 | **item** | one playable file: `episode`, `movie`, `track`, `musicvideo`, `clip`, `talk` | `db.js:32-41` |
 | **show** | a series as its `tvshow.nfo` describes it; episodes hang off it | `db.js:26-31` |
 | **channel** | a station: `tv`, `movie`, `music`, `radio`, `clips`, `live`, `talk`. Inferred, never created by hand | `channels.js:inferChannels` |
@@ -24,6 +24,6 @@ Terms that mean something specific here, with the file that decides them.
 | **probe** | an `ffprobe` call that learns a file's duration and tracks; `probed` records whether it worked | `media.js:21-31` |
 | **safe removal** | an item is only deleted when two scans agree, and never under an unreadable folder | `scanner.js:25-36` |
 | **tuner** | this server pretending to be an HDHomeRun, so Plex/Jellyfin/Emby/Channels can add it | `iptvout.js:64-108` |
-| **access key** | the token an app or IPTV player sends instead of logging in | `auth.js:60` |
+| **access key** | the token an app or IPTV player sends instead of logging in | `auth.js:20-21` |
 | **slim** | the guide answer with empty fields removed, used by the TV apps | `guide.js:13-21` |
 | **inferred / single / both** | how a library becomes channels: by genre and studio, one channel for its group, or both | `libraries.group_mode` |

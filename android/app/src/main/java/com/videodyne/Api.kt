@@ -2,6 +2,7 @@ package com.videodyne
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -9,10 +10,33 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import java.net.HttpURLConnection
 import java.net.URL
+import javax.net.ssl.SSLException
 
-/** Tiny client for the Videodyne server's JSON API. `key` is the access key when the server has a password set. */
+/** Where a typed address points: the owner's own network, or the public internet. */
+enum class Reach { LAN, PUBLIC }
+
+/** An address read from what a viewer typed: the base to call, how it is reached, and why it is refused. */
+data class Address(val base: String, val reach: Reach, val refusal: String?)
+
+/** A non-2xx answer, kept as a type so the connect screen can tell a wrong key from a dead address. */
+class HttpStatus(val code: Int) : Exception("HTTP $code")
+
+/**
+ * Tiny client for the Videodyne server's JSON API. `key` is the access key when the server has a password set.
+ *
+ * The key travels as `Authorization: Bearer` on every request - the API, the playlist and the posters - and
+ * never in a URL (R2 of #33), because a URL ends up in a log on the way. `?key=` stays supported by the
+ * server for a player that cannot send a header (`src/auth.js:20-21`).
+ */
 class Api(rawBase: String, val key: String = "") {
-    val base: String = normalise(rawBase)
+    private val address = parse(rawBase)
+    val base: String = address.base
+
+    /** Non-null when this address cannot carry the key: a cleartext address on the public internet. */
+    val refusal: String? = address.refusal
+
+    /** What the player and the posters send, so neither has to carry the key in a URL. */
+    val headers: Map<String, String> get() = if (key.isEmpty()) emptyMap() else mapOf("Authorization" to "Bearer $key")
 
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
 
@@ -20,7 +44,7 @@ class Api(rawBase: String, val key: String = "") {
         val c = URL(base + path).openConnection() as HttpURLConnection
         try {
             c.requestMethod = method
-            if (key.isNotEmpty()) c.setRequestProperty("Authorization", "Bearer $key")
+            for ((k, v) in headers) c.setRequestProperty(k, v)
             c.connectTimeout = 5000
             c.readTimeout = 20000
             if (body != null) {
@@ -28,7 +52,7 @@ class Api(rawBase: String, val key: String = "") {
                 c.setRequestProperty("Content-Type", "application/json")
                 c.outputStream.use { it.write(body.toByteArray()) }
             }
-            if (c.responseCode !in 200..299) error("HTTP ${c.responseCode}")
+            if (c.responseCode !in 200..299) throw HttpStatus(c.responseCode)
             c.inputStream.bufferedReader().use { it.readText() }
         } finally { c.disconnect() }
     }
@@ -59,17 +83,16 @@ class Api(rawBase: String, val key: String = "") {
 
     suspend fun scanStatus(): JsonObject = json.parseToJsonElement(get("/api/scan")).jsonObject
 
-    private val keyQ get() = if (key.isEmpty()) "" else "&key=$key"
+    fun liveUrl(channelId: Int, viewer: String) = "$base/live/$channelId/index.m3u8?v=$viewer"
 
-    fun liveUrl(channelId: Int, viewer: String) = "$base/live/$channelId/index.m3u8?v=$viewer$keyQ"
-
-    fun artUrl(itemId: Int) = "$base/api/art/$itemId" + if (key.isEmpty()) "" else "?key=$key"
+    fun artUrl(itemId: Int) = "$base/api/art/$itemId"
 
     /** Tell the server we stopped watching so it can shut the channel's encoder down. */
     suspend fun leave(channelId: Int, viewer: String) = withContext(Dispatchers.IO) {
         runCatching {
-            val c = URL("$base/live/$channelId/stop?v=$viewer$keyQ").openConnection() as HttpURLConnection
+            val c = URL("$base/live/$channelId/stop?v=$viewer").openConnection() as HttpURLConnection
             c.requestMethod = "POST"
+            for ((k, v) in headers) c.setRequestProperty(k, v)
             c.connectTimeout = 3000
             c.readTimeout = 3000
             c.responseCode
@@ -78,11 +101,80 @@ class Api(rawBase: String, val key: String = "") {
     }
 
     companion object {
-        fun normalise(raw: String): String {
+        /**
+         * Read the address a viewer typed. The owner's own network (`10.`, `192.168.`, `172.16-31.`, `169.254.`,
+         * carrier-grade NAT, `localhost`, a name with no dot, `.local`) may be plain `http://`; anything else is
+         * on the public internet, where the key must travel over https and a cleartext address is refused rather
+         * than silently leaking it. An explicit scheme always wins.
+         */
+        fun parse(raw: String): Address {
             var s = raw.trim().trimEnd('/')
-            if (s.isEmpty()) return ""
-            if (!s.startsWith("http://") && !s.startsWith("https://")) s = "http://$s"
-            return s
+            if (s.isEmpty()) return Address("", Reach.LAN, null)
+            val typed = when {
+                s.startsWith("https://", true) -> "https"
+                s.startsWith("http://", true) -> "http"
+                else -> null
+            }
+            if (typed != null) s = s.substring(typed.length + 3)
+            // a pasted user:password@ is not used, but it must not be mistaken for the host
+            val authority = s.substringAfterLast('@').substringBefore('/')
+            val host = (if (authority.startsWith("[")) authority.substringAfter('[').substringBefore(']') else authority.substringBefore(':')).lowercase()
+            val reach = if (isLan(host)) Reach.LAN else Reach.PUBLIC
+            val base = when {
+                typed != null -> "$typed://$s"
+                reach == Reach.LAN -> "http://$s"
+                else -> "https://$s"
+            }
+            return Address(base, reach, if (typed == "http" && reach == Reach.PUBLIC) CLEARTEXT else null)
         }
+
+        fun normalise(raw: String): String = parse(raw).base
+
+        /** One sentence per way connecting fails, so the server screen can say which one it is. */
+        fun describe(t: Throwable, base: String = ""): String {
+            val target = base.ifEmpty { "the server" }
+            val chain = generateSequence(t) { it.cause }.take(8).toList()
+            val status = chain.filterIsInstance<HttpStatus>().firstOrNull()
+            return when {
+                status?.code == 401 -> WRONG_KEY
+                chain.any { it is SSLException } ->
+                    "The certificate at $target isn't one this phone trusts — it may be for another name, self-signed, or expired. Use the address it is issued for, or the address it has on your own network."
+                chain.any { it is SerializationException } ->
+                    "$target answered, but not with Videodyne's API — a router's login page or another service, not a Videodyne server. Check the address and port."
+                status != null -> "$target answered with HTTP ${status.code}. Check the address and port."
+                else -> "$target didn't answer — no route to it, or nothing is listening there. Check the address and port, and that this phone is on the same network or on the VPN." +
+                    (t.message?.let { " ($it)" } ?: "")
+            }
+        }
+
+        private fun isLan(host: String): Boolean {
+            if (host.contains(':')) return isLanV6(host)                        // an IPv6 literal: it has no dot to be recognised by
+            if (host.isEmpty()) return true                                    // nothing typed yet: nothing to refuse
+            if (host == "localhost" || !host.contains('.')) return true         // `nas`, `studio`: resolved on the owner's network
+            if (host.endsWith(".local") || host.endsWith(".lan") || host.endsWith(".home.arpa")) return true
+            val o = host.split('.').map { it.toIntOrNull() ?: return false }    // a dotted name is the public internet, not a literal
+            if (o.size != 4 || o.any { it !in 0..255 }) return false
+            return when {
+                o[0] == 0 || o[0] == 10 || o[0] == 127 -> true
+                o[0] == 192 && o[1] == 168 -> true
+                o[0] == 172 && o[1] in 16..31 -> true
+                o[0] == 169 && o[1] == 254 -> true                             // link-local
+                o[0] == 100 && o[1] in 64..127 -> true                         // carrier-grade NAT - a VPN address, not the internet
+                else -> false
+            }
+        }
+
+        private fun isLanV6(host: String): Boolean = when {
+            host == "::1" || host == "::" -> true
+            host.startsWith("fe8") || host.startsWith("fe9") || host.startsWith("fea") || host.startsWith("feb") -> true  // link-local
+            host.startsWith("fd") || host.startsWith("fc") -> true                                                         // unique-local
+            else -> false
+        }
+
+        private const val WRONG_KEY =
+            "This server is password protected. Enter its access key (Videodyne Setup > Settings > Security)."
+
+        private const val CLEARTEXT =
+            "That address is on the public internet, so Videodyne won't stream to it unencrypted — the access key would be readable on the way. Use https:// and the address your proxy or tunnel gives you, or the address it has on your own network."
     }
 }

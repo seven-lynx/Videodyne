@@ -37,9 +37,9 @@ else reading them is a consumer.
 
 | Table | Holds | Writer | Cascades |
 |---|---|---|---|
-| `settings` | one row per setting, plus three unfitted rows: `auth`, `imvdb_key`, `talk_per_title_<libId>` | `db.setSettings`, `auth.js`, `imvdb.js`, `server.js:213` | — |
+| `settings` | one row per setting, plus three unfitted rows: `auth`, `imvdb_key`, `talk_per_title_<libId>` | `db.setSettings`, `auth.js`, `imvdb.js`, `server.js:233` | — |
 | `libraries` | each scan root: `type` (13 values), `path`, `channel_group`, `group_mode` | `server.js` | deleting one cascades to `shows`, `items`, `live_streams`, `ads` |
-| `sources` | Jellyfin/Emby/Plex/Navidrome servers: `kind`, `url`, `token`, `salt` | `server.js:118-130` | **none** — the link to `libraries` is the `ms://<id>/` path prefix, so a source delete does it by hand (`server.js:134`) |
+| `sources` | Jellyfin/Emby/Plex/Navidrome servers: `kind`, `url`, `token`, `salt` | `server.js:138-150` | **none** — the link to `libraries` is the `ms://<id>/` path prefix, so a source delete does it by hand (`server.js:154`) |
 | `mv_jobs` | the IMVDb download queue: `status` ∈ `queued`, `running`, `done`, `failed`, `cancelled` | `imvdb.js` | — |
 | `shows` | a series as its NFO describes it: studio, genre, poster | `scanner.js`, `tracks.js` (`audio_pref`) | `items.show_id` cascades from it |
 | `items` | one playable file: `kind` ∈ `episode`, `movie`, `track`, `musicvideo`, `clip`, `talk`, `live` | `scanner.js` | cascades from `libraries` and `shows`; deleting one cascades to `channel_items`, `programmes`, `blocks` |
@@ -62,12 +62,12 @@ Every column below exists in `SCHEMA`; the note is only where the name does not 
 |---|---|
 | `settings` | `key` PK, `value` — the value is `JSON.stringify`d and re-fitted on read (`getSettings`), so a hand-edited bad row is ignored rather than trusted |
 | `libraries` | `id`, `name`, `path` UNIQUE, `type`, `last_scan` (ms), `channel_group` (the guide chip, and the channel name in `single`/`both` mode - never a chip on a `starter` library, whose group names the pack's one channel), `group_mode` ∈ `inferred`, `single`, `both`, `enabled`, `live_pick` (the stream URLs a playlist library keeps, JSON; NULL mirrors every entry) |
-| `sources` | `id`, `kind` ∈ `jellyfin`, `emby`, `plex`, `navidrome`, `name`, `url` UNIQUE, `token`, `user_id`, `salt` (Navidrome only) — never returned by a route (`server.js:114`) |
+| `sources` | `id`, `kind` ∈ `jellyfin`, `emby`, `plex`, `navidrome`, `name`, `url` UNIQUE, `token`, `user_id`, `salt` (Navidrome only) — never returned by a route (`server.js:134`) |
 | `mv_jobs` | `id`, `imvdb_id` UNIQUE, `artist`, `title`, `year`, `status`, `error` (last 300 chars), `file` (relative to the library), `created`, `updated` (ms), `force` (keep it even if it looks like a still or a lyric video) |
 | `shows` | `id`, `library_id`, `path` UNIQUE, `title`, `plot`, `year`, `rating`, `mpaa`, `studios`, `genres`, `poster` (a file under `config/covers`), `audio_pref` (the audio language chosen for the whole show, fitted with `normLang` on read; NULL = the global `language`) |
 | `items` | `id`, `library_id`, `show_id`, `kind`, `path` UNIQUE, `title`, `plot`, `year`, `season`, `episode`, `aired`, `rating`, `mpaa`, `runtime`, `probed`, `studios`, `genres`, `actors`, `poster`, `mtime`, `size`, `nfo_mtime` (when the sidecar was last read), `artist`, `album`, `probe_attempts`, `probe_checked` (seconds) |
 | `live_streams` | `id`, `library_id`, `name`, `url`, `grp` (the playlist's `group-title`), `logo`, `tvg_id`, `src_kind` ∈ `hls`, `youtube`, …, `alive` (NULL = never checked), `checked` (seconds), `channel_id`, `UNIQUE(library_id, url)` |
-| `channels` | `id`, `key` UNIQUE (the inference identity, e.g. `studio:bbc one`), `kind` ∈ `tv`, `movie`, `music`, `radio`, `clips`, `live`, `talk`, `auto_name` (what inference chose), `name_override` (what the user chose — `COALESCE`d over the auto name at every read), `number`, `enabled`, `item_count` (denormalised, recomputed by `inferChannels`), `grp` (a guide chip: the channel group whose category this is, the set label `Included` or `Custom`, or NULL - never the name of a group that holds one channel), `network` (the brand a genre, era or catch-all channel belongs to — `channels.js`'s roster; NULL for a studio, group, talk or live channel), `number_locked` (1 once the owner pinned the number by hand, so the band pass never moves it), `ads` (1 = this channel takes advert breaks, 0 = it does not; a channel the owner made starts at 0) |
+| `channels` | `id`, `key` UNIQUE (the inference identity, e.g. `studio:bbc one`), `kind` ∈ `tv`, `movie`, `music`, `radio`, `clips`, `live`, `talk`, `auto_name` (what inference chose), `name_override` (what the user chose — `COALESCE`d over the auto name at every read), `number`, `enabled`, `item_count` (denormalised, recomputed by `inferChannels`), `grp` (a guide chip: the channel group whose category this is, the set label `Signature`, `Custom` or `Antenna`, or NULL - never the name of a group that holds one channel), `network` (the brand a genre, era or catch-all channel belongs to — `channels.js`'s roster; NULL for a studio, group, talk or live channel), `number_locked` (1 once the owner pinned the number by hand, so the band pass never moves it), `ads` (1 = this channel takes advert breaks, 0 = it does not; a channel the owner made starts at 0) |
 | `channel_items` | `channel_id`, `item_id`, PK on both |
 | `ads` | `id`, `title`, `source` UNIQUE (the URL it came from), `file` (a path, or an archive.org URL that is streamed rather than stored), `duration`, `status`, `error`, `kind`, `library_id`, `cuts` (the adverts a recorded break holds, JSON `[{start,len}]` — NULL means the file is one spot) |
 | `ads_shown` | `ad_id`, `channel_id`, `last_shown` (the break number it last aired in), PK on both |
@@ -110,7 +110,7 @@ rewriting every path.
 | `mv_jobs` | one row per queued video | `DELETE /api/imvdb/jobs` clears done/failed/cancelled |
 | `config/covers` | one image per poster, capped at 300 downloads per scan | nothing |
 | `config/tts` | one audio file per announcement | `pruneCache`, 3 days, every 6 h |
-| `config/live/*` (tmpfs) | 4-second segments | the broadcaster's 25 s reaper and the boot-time wipe (`server.js:521`) |
+| `config/live/*` (tmpfs) | 4-second segments | the broadcaster's 25 s reaper and the boot-time wipe (`server.js:541`) |
 | `watch_state` | one row per viewer per unfinished file | nothing yet — the row goes when the file does, and a viewer who never comes back leaves theirs behind |
 
 ## 6. Migrations that exist today

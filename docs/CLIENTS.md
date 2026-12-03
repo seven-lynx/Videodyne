@@ -44,9 +44,13 @@ one settings screen on one surface, and a phone or TV copy would be a second scr
 **`no app`** is the Roku column: there is no Roku app yet, so the column is filled in as that client is
 built, and a `-` without a reason is the drift this table exists to catch.
 
-Both Android flavours authenticate with the access key in the URL (`?key=`, `src/auth.js:70`) rather than
-a cookie, which is also the only form a Roku's own `Video` node can carry; the web UI logs in and holds a
-cookie, and the desktop window carries the key as a header (`desktop/main.js:51`).
+Both Android flavours carry the access key as a header (`Authorization: Bearer`, `Api.kt:39`) on every
+request they make - the JSON API, the HLS playlist and its segments, and each poster - so no URL either
+flavour opens contains the key. A typed cleartext `http://` address on the public internet is refused
+rather than sent, and an address with no scheme is `http://` on the viewer's own network and `https://`
+anywhere else (`Api.kt:110`). `?key=` (`src/auth.js:20-21`) stays supported, because a Roku's own `Video`
+node cannot send a header; the web UI logs in and holds a cookie, and the desktop window carries the key
+as a header (`desktop/main.js:51`).
 
 Android asks for the guide with `slim=1` (`Api.kt`), which is the same payload with empty fields
 removed — the difference between a comfortable and an uncomfortable response on a TV box.
@@ -83,7 +87,7 @@ it; `−`/`+` volume, `,`/`.` seek, Enter, 0–9, Space, `S` to stop watching, `
 ## Where the clients diverge, and why it matters
 
 - **The API is readable across origins**: `GET /api/*` and `GET /live/*` carry
-  `Access-Control-Allow-Origin: *` (`server.js:37-40`), so an IPTV or web player served from another
+  `Access-Control-Allow-Origin: *` (`server.js:38-42`), so an IPTV or web player served from another
   host can read the guide and the streams. Nothing that changes data is opened up.
 - **The TV app starts on the last channel**, like a television, rather than on the guide. **The phone app starts on the list** and tunes only when a channel is tapped, because opening an app is not watching.
 - **The desktop app is a shell around the web UI**, not a fourth UI. It can point at another machine's
@@ -93,7 +97,7 @@ it; `−`/`+` volume, `,`/`.` seek, Enter, 0–9, Space, `S` to stop watching, `
   and every encoder it started. Leaving the stream is `/live/:id/stop` for this viewer alone, so a TV
   watching the same channel is untouched. Embedded mode is a flag
   in the profile (`"embedded": true`, or `VIDEODYNE_EMBEDDED=1`) until the first-run wizard offers it.
-  It binds every interface rather than loopback only, because `server.js:509` still hardcodes `0.0.0.0`.
+  It binds every interface rather than loopback only, because `server.js:527` still hardcodes `0.0.0.0`.
   Fullscreen is always escapable: `Esc` leaves it whether the player asked for it or `F11` did, and the
   window comes back with its title bar and resize border (`desktop/session.js`, `escapeAction`).
 - **The desktop app updates itself, and says which copies cannot.** An installed copy reads

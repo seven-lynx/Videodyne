@@ -101,7 +101,7 @@ function drawLogoPanel(panel, s) {
     h('div', { class: 'row2' },
       h('button', { disabled: running || !s?.candidates, onclick: startLogoDownload }, running ? 'Downloading…' : `Download missing logos (${s?.candidates ?? 0})`),
       running ? h('button', { class: 'danger', onclick: stopLogoDownload }, 'Stop') : null,
-      h('span', { class: 'note' }, 'US, Canada and UK station logos from tv-logos. IPTV, YouTube and starter channels are skipped, and a logo you added is never replaced.')),
+      h('span', { class: 'note' }, 'US, Canada and UK station logos from tv-logos. IPTV, YouTube and Signature channels are skipped, and a logo you added is never replaced.')),
     running ? h('progress', { max: Math.max(1, s.total), value: s.done, style: 'width:240px' }) : null,
     h('div', { class: 'note' }, logoStatusLine(s)));
 }
@@ -714,10 +714,14 @@ async function tabMusicVideos(body) {
 
 const LIB_TYPES = {
   tv: 'TV Shows', movies: 'Movies', music: 'Music videos', radio: 'Radio (music files)', talk_interviews: 'Radio: interviews', talk_podcasts: 'Radio: podcasts', talk_audiobooks: 'Radio: audiobooks', iptv: 'Live TV / IPTV',
-  ads_tv: 'Ads – TV channels only', ads_movies: 'Ads / trailers – Movie channels only', ads: 'Ads – any channel', ads_idents: 'Station idents / bumpers', clips: 'Clips / interviews (shuffled video)', starter: 'Starter pack (archive.org)', youtube: 'YouTube channel (opt-in)',
+  ads_tv: 'Ads – TV channels only', ads_movies: 'Ads / trailers – Movie channels only', ads: 'Ads – any channel', ads_idents: 'Station idents / bumpers', clips: 'Clips / interviews (shuffled video)', starter: 'Signature pack (archive.org)', youtube: 'YouTube channel (opt-in)',
 };
 const isAdsLib = (l) => l.type.startsWith('ads');
 const isMediaLib = (l) => !isAdsLib(l) && l.type !== 'iptv';
+// The two offer tables (Signature packs, music-video channels) own these types, each row carrying its
+// own Add, on/off and Remove. The library table has to keep out of them: a pack or a curator that
+// reached both lists was one channel with two rows and two switches to enable it.
+const OFFER_TYPES = new Set(['starter', 'youtube_music']);
 
 /** scan status + progress bar; `onIdle` runs when no scan is running */
 function scanStatus(box, onIdle) {
@@ -746,7 +750,7 @@ function groupControls(l, reload) {
 }
 
 function libTable(libs, reload, poll) {
-  if (!libs.length) return h('p', { class: 'note' }, 'None yet.');
+  if (!libs.length) return h('p', { class: 'note' }, 'No folder, link or server library yet.');
   return h('table', {},
     h('tr', {}, ['Name', 'Path', 'Type', 'Items', 'On', ''].map((t) => h('th', {}, t))),
     libs.map((l) => h('tr', {}, h('td', {}, l.name, groupControls(l, reload), l.perTitle !== undefined ? h('div', { class: 'note' }, h('label', { title: 'Each show or book gets its own channel, always playing in order and looping. Off: one station for the whole library.' }, h('input', { type: 'checkbox', checked: !!l.perTitle, onchange: async (e) => { await api(`/api/libraries/${l.id}`, { method: 'PATCH', body: { perTitle: e.target.checked } }).catch((er) => alert(er.message)); reload(); } }), ' one channel per show / book')) : null), h('td', { style: 'word-break:break-all' }, l.path.startsWith('ms://') ? 'Media server library' : l.path.startsWith('starter://') ? 'archive.org starter pack' : l.path), h('td', {}, LIB_TYPES[l.type] || l.type),
@@ -791,21 +795,35 @@ function addMediaServerForm(onAdded) {
 /** The starter catalog (`src/starters/index.js`): one row per pack, added or not. A first boot seeds the core packs (`src/starter.js`); an optional pack or a removed pack can be added back here. */
 function starterPacks(box, reload, poll) {
   const medium = { tv: 'TV series', movies: 'films', clips: 'clips', talk_interviews: 'old-time radio', live: 'live stream' };
+  // Renaming writes `name_override` on the channel, never the pack's group: the group is what the
+  // channel's key is built from, so renaming it would hand the channel a new number and a bare logo
+  // (`src/channels.js:739-741`). An empty box is the pack's own name again.
+  const rename = (p, value) => api(`/api/channels/${p.channelId}`, { method: 'PATCH', body: { name: value.trim() || null } })
+    .then(reload).catch((e) => alert(e.message));
+  const drop = (p) => {
+    if (!confirm(`Remove "${p.channelName || p.name}" from Videodyne? Its channel, its number and its logo go with it; adding the pack again builds a fresh one.`)) return;
+    api(`/api/starters/${p.id}`, { method: 'DELETE' }).then(() => { reload(); poll(); }).catch((e) => alert(e.message));
+  };
   api('/api/starters').then(({ packs }) => box.replaceChildren(
-    h('h3', {}, 'Starter channels'),
+    h('h3', {}, 'Signature channels'),
     h('p', { class: 'note' }, 'Public-domain and openly licensed programmes, one channel per pack, streamed from archive.org: no library of yours, no disk space. A first boot adds the core packs; optional archive packs and live streams are offered here and added only when you ask. A pack you remove stays removed until you add it again. The live packs - NASA TV, FilmRise, The Bill and the music channels the labels run themselves - are streams rather than catalogues of files: they are offered here, never added for you, and they play through yt-dlp like any YouTube live link.'),
-    h('table', {}, h('tr', {}, ['Channel', 'Programmes', ''].map((t) => h('th', {}, t))),
-      packs.map((p) => h('tr', {},
-        h('td', {}, p.name, h('div', { class: 'note' }, (p.optIn && !p.live ? 'optional · ' : '') + (p.live ? `${medium[p.type] || p.type} · no schedule, you join it` : `${medium[p.type] || p.type} · about ${Math.max(1, Math.round(p.minutes / 60))} h`))),
-        h('td', {}, p.live ? 'live' : String(p.items)),
-        h('td', {}, p.added
-          ? h('label', { class: 'note', title: 'Off keeps the pack and its channel and stops it airing: switch it back on here, or on the Libraries tab above.' },
-            h('input', { type: 'checkbox', checked: p.enabled, onchange: async (e) => { await api(`/api/libraries/${p.libraryId}`, { method: 'PATCH', body: { enabled: e.target.checked } }).catch((err) => alert(err.message)); reload(); poll(); } }), ' on')
-          : h('button', { class: 'sm', onclick: async (e) => {
-            e.target.disabled = true; e.target.textContent = 'Adding...';
-            try { await api('/api/starters', { method: 'POST', body: { id: p.id } }); reload(); poll(); }
-            catch (err) { e.target.textContent = err.message; e.target.disabled = false; }
-          } }, 'Add')))))))
+    h('table', {}, h('tr', {}, ['Channel', 'Programmes', 'Your name', ''].map((t) => h('th', {}, t))),
+      packs.map((p) => {
+        const toggle = h('label', { class: 'note', title: 'Off keeps the pack and its channel and stops it airing: switch it back on here, or on the Libraries tab above.' },
+          h('input', { type: 'checkbox', checked: p.enabled, onchange: async (e) => { await api(`/api/libraries/${p.libraryId}`, { method: 'PATCH', body: { enabled: e.target.checked } }).catch((err) => alert(err.message)); reload(); poll(); } }), ' on');
+        const addIt = h('button', { class: 'sm', onclick: async (e) => {
+          e.target.disabled = true; e.target.textContent = 'Adding...';
+          try { await api('/api/starters', { method: 'POST', body: { id: p.id } }); reload(); poll(); }
+          catch (err) { e.target.textContent = err.message; e.target.disabled = false; }
+        } }, 'Add');
+        const nameIt = h('input', { type: 'text', value: p.channelName || '', placeholder: p.name, style: 'width:120px', title: 'Rename this channel in the guide. Clear the box to bring the pack\'s own name back: its number, its logo and everything it has aired stay either way.', onchange: (e) => rename(p, e.target.value) });
+        const dropIt = h('button', { class: 'sm danger', onclick: () => drop(p) }, 'Remove');
+        return h('tr', {},
+          h('td', {}, p.channelName || p.name, h('div', { class: 'note' }, (p.channelName && p.channelName !== p.name ? `pack: ${p.name} · ` : '') + (p.optIn && !p.live ? 'optional · ' : '') + (p.live ? `${medium[p.type] || p.type} · no schedule, you join it` : `${medium[p.type] || p.type} · about ${Math.max(1, Math.round(p.minutes / 60))} h`))),
+          h('td', {}, p.live ? 'live' : String(p.items)),
+          h('td', {}, p.added && p.channelId ? nameIt : h('span', { class: 'note' }, p.added ? 'channel not built yet' : '')),
+          h('td', {}, p.added ? h('span', {}, toggle, ' ', dropIt) : addIt));
+      }))))
     .catch(() => box.replaceChildren());
 }
 
@@ -815,20 +833,24 @@ function starterPacks(box, reload, poll) {
  * YouTube as they air, and the guide files them onto that genre's channel by itself.
  */
 function musicChannels(box, reload, poll) {
+  const drop = (c) => {
+    if (!confirm(`Remove "${c.name}" from Videodyne? Adding it back reads ${c.curator}'s channel again.`)) return;
+    api(`/api/libraries/${c.added}`, { method: 'DELETE' }).then(() => { reload(); poll(); }).catch((e) => alert(e.message));
+  };
   api('/api/music').then(({ channels }) => box.replaceChildren(
-    h('h3', {}, 'Music channels by genre'),
-    h('p', { class: 'note' }, 'One curator per genre: a label, a studio or a named curator that publishes its own music videos. Adding one reads its channel with yt-dlp and plays the videos straight from YouTube as they air, so nothing is downloaded and no disk is used - the genre channel in the guide fills up on its own, with an artist from each title. Off until you add one, and the rights in what it airs stay the curator\'s: a video being on YouTube is not a licence to keep a copy of it.'),
+    h('h3', {}, 'Music video channels'),
+    h('p', { class: 'note' }, 'One curator per genre: a label, a studio or a named curator that publishes its own music videos. Adding one reads its channel with yt-dlp and plays the videos straight from YouTube as they air, so nothing is downloaded and no disk is used - the genre channel in the guide fills up on its own, with an artist from each title. Your own music videos are the other road: add the folder as Music videos in "Add a library" below, and its videos land on the same genre channels. Off until you add one, and the rights in what it airs stay the curator\'s: a video being on YouTube is not a licence to keep a copy of it.'),
     channels.length ? h('table', {}, h('tr', {}, ['Channel', 'Genre', 'Curator', ''].map((t) => h('th', {}, t))),
       channels.map((c) => h('tr', {},
         h('td', {}, c.name, h('div', { class: 'note' }, c.note)),
         h('td', {}, c.genres.join(', ')),
         h('td', {}, c.curator, h('div', { class: 'note' }, `checked ${c.verified}`)),
         h('td', {}, c.added
-          ? h('label', { class: 'note', title: 'Off keeps the channel and its videos and stops it airing.' },
+          ? h('span', {}, h('label', { class: 'note', title: 'Off keeps the channel and its videos and stops it airing.' },
             h('input', { type: 'checkbox', checked: c.enabled, onchange: async (e) => {
               await api(`/api/libraries/${c.added}`, { method: 'PATCH', body: { enabled: e.target.checked } }).catch((err) => alert(err.message));
               reload(); poll();
-            } }), ' on')
+            } }), ' on'), ' ', h('button', { class: 'sm danger', onclick: () => drop(c) }, 'Remove'))
           : h('button', { class: 'sm', onclick: async (e) => {
             e.target.disabled = true; e.target.textContent = 'Adding...';
             try { await api('/api/music/channels', { method: 'POST', body: { id: c.id } }); reload(); poll(); }
@@ -843,9 +865,9 @@ async function tabLibraries(body) {
   const list = h('div', {});
   const starters = h('div', {});
   const music = h('div', {});
-  body.append(status, list, starters, music, h('h3', {}, 'Add a library'), addLibraryForm(() => { reload(); poll(); }, ['tv', 'movies', 'music', 'clips', 'radio', 'talk_interviews', 'talk_podcasts', 'talk_audiobooks']),
+  body.append(status, h('h3', {}, 'Your libraries'), list, music, starters, h('h3', {}, 'Add a library'), addLibraryForm(() => { reload(); poll(); }, ['tv', 'movies', 'music', 'clips', 'radio', 'talk_interviews', 'talk_podcasts', 'talk_audiobooks']),
     h('h3', {}, 'Or add a YouTube channel'),
-    h('p', { class: 'note' }, 'A channel URL, not a folder: its uploads become one channel and play from YouTube, resolved with yt-dlp as they air, so nothing is downloaded. Tick full-length to keep only videos 40 minutes or longer, which turns a highlights feed into a replay channel stored as films. Off until you add one, and the public-domain and Creative Commons uploaders in the starter guide are the ones its docs recommend.'),
+    h('p', { class: 'note' }, 'A channel URL, not a folder: its uploads become one channel and play from YouTube, resolved with yt-dlp as they air, so nothing is downloaded. Tick full-length to keep only videos 40 minutes or longer, which turns a highlights feed into a replay channel stored as films. Off until you add one, and the public-domain and Creative Commons uploaders in the Signature guide are the ones its docs recommend.'),
     addYoutubeForm(() => { reload(); poll(); }),
     h('h3', {}, 'Or read libraries from a media server'),
     h('p', { class: 'note' }, 'Jellyfin / Emby for TV, films and music videos, Navidrome for music. Videodyne reads titles, genres and pictures through the server API and plays the originals from it, so channels are built just like from folders. The key (or, for Navidrome, a login token; the password is not kept) stays on the Videodyne server. See the README for when folders are the better choice.'),
@@ -853,7 +875,9 @@ async function tabLibraries(body) {
     h('p', { class: 'note' }, 'Music videos: video files with an Artist - Title name (or a <musicvideo> NFO). Radio: audio files; tags are read from the files. Both build themed channels automatically. Live TV and news streams are on the Live TV tab.'));
   const poll = () => scanStatus(status, reload);
   async function reload() {
-    const libs = (await api('/api/libraries')).filter(isMediaLib);
+    // A pack and a music-video curator each have their own table below, with their own Add / on-off /
+    // Remove, so they are filtered out here: one channel, one row (`OFFER_TYPES`).
+    const libs = (await api('/api/libraries')).filter((l) => isMediaLib(l) && !OFFER_TYPES.has(l.type));
     list.replaceChildren(libTable(libs, reload, poll),
       h('div', { class: 'row2' }, h('button', { onclick: async () => { await api('/api/scan', { method: 'POST', body: {} }); poll(); } }, 'Scan all libraries')));
     starterPacks(starters, reload, poll);

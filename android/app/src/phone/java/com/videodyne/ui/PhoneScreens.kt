@@ -336,7 +336,7 @@ private fun ChannelCard(vm: AppVm, t: WbtvTheme, ch: Channel, index: Int, onTune
         }
         if (cur != null) {
             AsyncImage(
-                model = vm.api.artUrl(cur.item), contentDescription = null, contentScale = ContentScale.Crop,
+                model = remember(vm.api, cur.item) { vm.artRequest(cur.item) }, contentDescription = null, contentScale = ContentScale.Crop,
                 modifier = Modifier.padding(start = 10.dp).size(width = 44.dp, height = 64.dp).clip(RoundedCornerShape(4.dp)),
             )
         }

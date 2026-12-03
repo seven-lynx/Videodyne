@@ -70,9 +70,9 @@ returns them and no route can echo them:
 
 | Key | Written by | Why it is not a setting |
 |---|---|---|
-| `auth` | `auth.js:46-48` | the credential record (salt, hash, API key, cookie secret). Reading it requires the password. |
+| `auth` | `auth.js:167` | the credential record (salt, hash, API key, cookie secret). Reading it requires the password. |
 | `imvdb_key` | `imvdb.js:167` | an API key. `GET /api/settings` never includes it; `/api/imvdb/status` returns only whether it is set. |
-| `talk_per_title_<libId>` | `server.js:213` | a per-library flag ("one channel per show/book"), keyed by library id, so it cannot live in a fixed schema. |
+| `talk_per_title_<libId>` | `server.js:233` | a per-library flag ("one channel per show/book"), keyed by library id, so it cannot live in a fixed schema. |
 
 ## What a change actually does
 
@@ -81,11 +81,11 @@ schedule rebuilt, and one waits for the encoder to restart:
 
 | Change | Takes effect |
 |---|---|
-| `adsEnabled`, `alignMinutes`, `break*`, `fillGaps`, `promos*`, `identsEnabled`, `signOff*`, `autoDaypart`, `eraAds` | after `rescheduleFuture` — the settings route calls it (`server.js:372-395`) |
+| `adsEnabled`, `alignMinutes`, `break*`, `fillGaps`, `promos*`, `identsEnabled`, `signOff*`, `autoDaypart`, `eraAds` | after `rescheduleFuture` — the settings route calls it (`server.js:392-415`) |
 | `minChannelMinutes`, `minTrackSeconds`, `maxTrackSeconds`, `tvGenre*`, `movie*` | after `inferChannels` — the channel list and its counts are rebuilt |
 | `streamHeight`, `hwEncoder` | the next channel start; a running channel keeps its encoder until the last viewer leaves |
 | `language`, `subtitleMode`, `channelBug`, `radioStyle`, `lyrics` | the next *programme* on each channel, because the filtergraph is built per block |
 | `pauseBufferMinutes` | the next playlist sync — the buffer is a file window, not something the encoder knows |
-| `autoScan`, `scanIntervalMinutes`, `scanOnStartup` | the next minute — the scan ticker re-reads settings every 60 s (`server.js:542-546`) |
+| `autoScan`, `scanIntervalMinutes`, `scanOnStartup` | the next minute — the scan ticker re-reads settings every 60 s (`server.js:562-566`) |
 | `promoVoice` | the next announcement generated; audio already cached keeps its voice |
 | `promoVolume` | the next announcement, cached or not — the level is applied when the slot airs, so speech already generated follows it |

@@ -180,26 +180,57 @@ export function removeStarterPack(db, id) {
 }
 
 /**
+ * The channel behind each added pack's library, keyed by library id. Two queries rather than one per
+ * row: a catalogue pack reaches its channel through `channel_items` (a pack is one group channel,
+ * `src/channels.js:481-482`), and a live pack's stream carries `channel_id` outright
+ * (`src/channels.js:611`). The name is the one the guide shows, so a pack the owner renamed answers
+ * with its override - which is what the tab draws, and what it renames through.
+ */
+function channelByLibrary(db) {
+  const out = new Map();
+  const take = (rows) => { for (const r of rows) if (!out.has(r.library_id)) out.set(r.library_id, { id: r.id, name: r.name }); };
+  take(db.prepare(`SELECT DISTINCT i.library_id AS library_id, c.id, COALESCE(c.name_override, c.auto_name) AS name
+    FROM channel_items ci JOIN items i ON i.id=ci.item_id JOIN channels c ON c.id=ci.channel_id
+    JOIN libraries l ON l.id=i.library_id WHERE l.type='starter'`).all());
+  take(db.prepare(`SELECT DISTINCT s.library_id AS library_id, c.id, COALESCE(c.name_override, c.auto_name) AS name
+    FROM live_streams s JOIN channels c ON c.id=s.channel_id
+    JOIN libraries l ON l.id=s.library_id WHERE l.type='starter' AND s.channel_id IS NOT NULL`).all());
+  return out;
+}
+
+/**
  * What the Libraries tab lists: every pack in the catalog, and whether this install already has it.
  * A `live` pack reports `live` and no rows, because there is nothing to count - the tab says so
  * instead of offering "0 programmes".
+ *
+ * An added pack also reports the channel it produced (`channelId`, `channelName`), because the tab is
+ * where the owner renames it - and a rename is `name_override`, never the group name: the group is
+ * what the channel's key is built from (`src/channels.js:739-741`), so renaming it would orphan the
+ * row and hand it a new number (`PATCH /api/channels/:id` does the rename).
  */
 export function starterCatalog(db, catalog = PACKS) {
   const added = new Map(db.prepare("SELECT id, path, enabled FROM libraries WHERE type='starter'").all().map((r) => [normalize(r.path), r]));
+  const channel = channelByLibrary(db);
   const items = (p) => p.items || [];
-  return catalog.map((p) => ({
-    id: p.id,
-    name: p.name,
-    type: p.type,
-    title: p.show?.title || p.name,
-    items: items(p).length,
-    minutes: Math.round(items(p).reduce((n, it) => n + it.runtime, 0) / 60),
-    live: p.type === LIVE,
-    optIn: !!p.optIn,
-    added: added.has(packPath(p.id)),
-    libraryId: added.get(packPath(p.id))?.id ?? null, // so the tab can switch an added pack on or off
-    enabled: added.has(packPath(p.id)) ? added.get(packPath(p.id)).enabled !== 0 : false,
-  }));
+  return catalog.map((p) => {
+    const lib = added.get(packPath(p.id));
+    const ch = lib ? channel.get(lib.id) : null;
+    return {
+      id: p.id,
+      name: p.name,
+      type: p.type,
+      title: p.show?.title || p.name,
+      items: items(p).length,
+      minutes: Math.round(items(p).reduce((n, it) => n + it.runtime, 0) / 60),
+      live: p.type === LIVE,
+      optIn: !!p.optIn,
+      added: !!lib,
+      libraryId: lib?.id ?? null, // so the tab can switch an added pack on or off
+      enabled: lib ? lib.enabled !== 0 : false,
+      channelId: ch?.id ?? null, // ...and rename it, which is `name_override` on the channel
+      channelName: ch?.name ?? null,
+    };
+  });
 }
 
 /**

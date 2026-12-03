@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { openDb, setSettings } from '../src/db.js';
-import { ANTENNA_CHIP, INCLUDED_CHIP, CUSTOM_CHIP, inferChannels, syncLiveChannels } from '../src/channels.js';
+import { ANTENNA_CHIP, CUSTOM_CHIP, SIGNATURE_CHIP, inferChannels, syncLiveChannels } from '../src/channels.js';
 import { installAntenna } from '../src/iptv.js';
 
 // Setup > Live TV installs a place rather than a list: the country, the broadcast area (a state or
@@ -87,7 +87,7 @@ test('an antenna source is not capped at the first 80 working channels', async (
   assert.equal(live(d).filter((c) => c.enabled === 1).length, 81, 'the plain playlist disturbed the antenna source');
 });
 
-test('the Antenna chip wins over Included and Custom, and an ordinary playlist keeps neither', async () => {
+test('the Antenna chip wins over Signature and Custom, and an ordinary playlist keeps neither', async () => {
   const d = db();
   const pack = Number(d.prepare("INSERT INTO libraries(name,path,type) VALUES('NASA TV','starter://nasa','starter')").run().lastInsertRowid);
   d.prepare("INSERT INTO live_streams(library_id,name,url,grp,src_kind) VALUES(?,'NASA TV','https://example.test/nasa.m3u8','','hls')").run(pack);
@@ -98,7 +98,7 @@ test('the Antenna chip wins over Included and Custom, and an ordinary playlist k
   await installAntenna(d, PLACE.us, { doFetch: fetchOf(playlistOf(1)) });
   syncLiveChannels(d);
   const grp = (name) => d.prepare("SELECT grp FROM channels WHERE kind='live' AND auto_name=?").get(name)?.grp;
-  assert.equal(grp('NASA TV'), INCLUDED_CHIP, "a pack's own stream lost Included");
+  assert.equal(grp('NASA TV'), SIGNATURE_CHIP, "a pack's own stream lost Signature");
   assert.equal(grp('Fox'), CUSTOM_CHIP, 'a stream picked out of a playlist lost Custom');
   assert.equal(grp('Some Station'), null, 'an ordinary playlist channel grew a chip');
   assert.equal(grp('ch 1'), ANTENNA_CHIP, 'the antenna source did not get its own chip');

@@ -104,7 +104,7 @@ to something else to watch it. Videodyne does it the other way round.
 | | **Videodyne** | Typical "fake TV" tools |
 |---|---|---|
 | Channels | **Built automatically** from your studio and genre tags | You create each one |
-| First run | **Starter channels already airing**; add a folder for your own | Channels, schedules, sources, players to configure |
+| First run | **Signature channels already airing**; add a folder for your own | Channels, schedules, sources, players to configure |
 | Watching | Own **web UI + native Android TV / Fire TV app**, or any IPTV/Plex/Jellyfin app | Needs a separate player or Plex/Jellyfin |
 | "Coming up next" voice-overs | ✅ local neural voices, one-click installs | ❌ |
 | Time-of-day scheduling | ✅ cartoons after school, horror late, from *your* metadata | Hand-built |
@@ -459,7 +459,7 @@ If something misbehaves, please [open an issue](https://github.com/WB2024/WBTV/i
 ```
 src/         Node.js server: scanner, channel inference, scheduler, live HLS broadcaster, API
 public/      Web UI (vanilla JS)
-android/     Android TV app (Kotlin, Compose, Media3); unit tests: ./gradlew testDebugUnitTest
+android/     Android TV app (Kotlin, Compose, Media3); unit tests: ./gradlew :app:test
 desktop/     Windows and Linux desktop client (Electron window around the web UI)
 tools/       Command-line helpers, including mvdl.py, the music video downloader
 docs/        API reference, full feature list, comparison with other tools

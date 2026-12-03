@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { openDb, setSettings } from '../src/db.js';
-import { ANTENNA_CHIP, CUSTOM_CHIP, INCLUDED_CHIP, createCustomChannel, inferChannels, setCustomChannelSources, syncLiveChannels } from '../src/channels.js';
+import { ANTENNA_CHIP, CUSTOM_CHIP, SIGNATURE_CHIP, createCustomChannel, inferChannels, setCustomChannelSources, stampChannelSets, syncLiveChannels } from '../src/channels.js';
 
 // The guide's filter chips are declared in the clients and one of them is built per distinct
 // `channels.grp` (`public/app.js:58`, `android/.../AppVm.kt:75-76`), so the *server* decides what the chip
@@ -12,7 +12,7 @@ import { ANTENNA_CHIP, CUSTOM_CHIP, INCLUDED_CHIP, createCustomChannel, inferCha
 // holds one channel - a starter pack, a custom channel, a replay channel - carries one of the set labels
 // instead, so a viewer can filter to "what came with it", "what I made" or "the place I installed" without
 // a tab per channel.
-const LABELS = [INCLUDED_CHIP, CUSTOM_CHIP, ANTENNA_CHIP];
+const LABELS = [SIGNATURE_CHIP, CUSTOM_CHIP, ANTENNA_CHIP];
 
 function setup() {
   const db = openDb(fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-sets-')));
@@ -56,7 +56,7 @@ test('a custom channel that loses every folder keeps no chip at all', () => {
   assert.equal(chip('id=?', ch.id), null, 'an emptied channel stayed under the Custom chip');
 });
 
-test('a pack channel is Included, a picked live stream is Custom, and nothing else is either', () => {
+test('a pack channel is Signature, a picked live stream is Custom, and nothing else is either', () => {
   const { db, lib, chip } = setup();
   // a starter pack's own channel, as `ensureStarterPacks` leaves it
   const pack = lib('Dragnet', 'starter', { channel_group: 'Dragnet', group_mode: 'single' });
@@ -71,8 +71,31 @@ test('a pack channel is Included, a picked live stream is Custom, and nothing el
   db.prepare("INSERT INTO live_streams(library_id,name,url,grp,src_kind) VALUES(?,'Some Station','https://example.test/s.m3u8','','hls')").run(plain);
   inferChannels(db);
   syncLiveChannels(db);
-  assert.equal(chip('auto_name=?', 'Dragnet'), INCLUDED_CHIP, 'a pack channel is not under Included');
-  assert.equal(chip('auto_name=?', 'NASA TV'), INCLUDED_CHIP, "a pack's stream is not under Included");
+  assert.equal(chip('auto_name=?', 'Dragnet'), SIGNATURE_CHIP, 'a pack channel is not under Signature');
+  assert.equal(chip('auto_name=?', 'NASA TV'), SIGNATURE_CHIP, "a pack's stream is not under Signature");
   assert.equal(chip('auto_name=?', 'Fox'), CUSTOM_CHIP, 'a stream picked from a playlist is not under Custom');
   assert.equal(chip('auto_name=?', 'Some Station'), null, 'an ordinary IPTV channel joined a set chip');
 });
+
+// The set label for a pack's channel was `Included` until 2026-12-03. Every channel the old stamp wrote is
+// re-stamped under the new name, so an upgraded install needs no migration - but a channel no stamp reaches
+// (its programmes gone, its stream gone, the shape a removed library leaves before the next full re-plan)
+// would keep the old label for ever, and the guide would show an `Included` chip holding that one channel
+// beside the `Signature` chip. The boot pass takes the retired label back itself, which is what this pins.
+test('a retired chip label is taken back, once, from a channel no stamp reaches', () => {
+  const { db, lib, chip } = setup();
+  const pack = lib('Dragnet', 'starter', { channel_group: 'Dragnet', group_mode: 'single' });
+  db.prepare("INSERT INTO items(library_id,kind,path,title,runtime,probed) VALUES(?,'episode','https://archive.org/download/d/e.mp4','The Human Bomb',1800,1)").run(pack);
+  inferChannels(db);
+  const ch = db.prepare('SELECT id FROM channels WHERE auto_name=?').get('Dragnet');
+  assert.equal(chip('id=?', ch.id), SIGNATURE_CHIP, 'a pack channel is not under the Signature chip');
+
+  // the programmes are gone, so neither stamp matches this row: it is what the old label survives on
+  db.prepare('DELETE FROM items').run();
+  db.prepare('UPDATE channels SET grp=? WHERE id=?').run('Included', ch.id);
+  const first = stampChannelSets(db);
+  assert.equal(first.retired, 1, 'the boot pass did not take the retired label back');
+  assert.equal(chip('id=?', ch.id), null, 'a channel still carries the chip label the code retired');
+  assert.equal(stampChannelSets(db).retired, 0, 'taking the label back is not idempotent');
+});
+

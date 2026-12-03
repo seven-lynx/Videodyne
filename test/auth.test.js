@@ -25,7 +25,7 @@ const legacyCookie = (exp) => cookie(exp).replace(COOKIE, LEGACY_COOKIE);
 const soon = () => Math.floor(Date.now() / 1000) + 3600;
 const past = () => Math.floor(Date.now() / 1000) - 60;
 
-// a fresh app per test: `failures` and its delay are initAuth closure state (src/auth.js:51)
+// a fresh app per test: `failures` and its delay are initAuth closure state (src/auth.js:30-50)
 const setup = async ({ password = PASSWORD } = {}) => {
   const db = new DatabaseSync(':memory:');
   db.exec('CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)');
