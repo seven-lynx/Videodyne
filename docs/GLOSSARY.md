@@ -4,7 +4,7 @@ Terms that mean something specific here, with the file that decides them.
 
 | Term | Meaning | Where |
 |---|---|---|
-| **library** | a scan root: a folder, an IPTV playlist, or one view of a media server. One of 13 types | `server.js:157`, `scanner.js:120-129` |
+| **library** | a scan root: a folder, an IPTV playlist, or one view of a media server. One of 13 types | `server.js:175`, `scanner.js:120-129` |
 | **item** | one playable file: `episode`, `movie`, `track`, `musicvideo`, `clip`, `talk` | `db.js:32-41` |
 | **show** | a series as its `tvshow.nfo` describes it; episodes hang off it | `db.js:26-31` |
 | **channel** | a station: `tv`, `movie`, `music`, `radio`, `clips`, `live`, `talk`. Inferred, never created by hand | `channels.js:inferChannels` |

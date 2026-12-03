@@ -319,7 +319,7 @@ the next free slot in its own band instead of renumbering every channel below it
 | `800-899` | the radio stations (`Cadence 103.2`) |
 
 `number` is assigned when the channel is created (`src/channels.js:147-164`, used at `:454`), and a
-channel that exists keeps the number it has. `PUT /api/channels/:id` (`src/server.js:330-349`) lets the
+channel that exists keeps the number it has. `PUT /api/channels/:id` (`src/server.js:348-367`) lets the
 owner pin one by hand, and that number is **locked** (`channels.number_locked`): the pass below moves
 every other channel and never that one.
 
@@ -350,7 +350,7 @@ hundreds of live streams fill `600-799` and then `900` and up, never a number a 
 | the catch-alls | `src/channels.js:233-238` |
 | a starter pack's one channel, and the set chip it is under instead | `channel_group` + `group_mode='single'` on its `libraries` row (`src/starter.js`); `src/channels.js:331-336`, `stampChannelSets` (`:339-348`) |
 | the place an antenna source was installed for, and the chip and cap it changes | `libraries.antenna` (`src/db.js:15`), `installAntenna` (`src/iptv.js:176-192`), `ANTENNA_CHIP` + `syncLiveChannels` (`src/channels.js:308`, `:541-588`) |
-| the countries, broadcast areas and cities a source can be installed for | `src/places.js` (the parse, the cache and the address), `GET /api/live/places`, `POST /api/live/antenna` (`src/server.js:513-533`) |
+| the countries, broadcast areas and cities a source can be installed for | `src/places.js` (the parse, the cache and the address), `GET /api/live/places`, `POST /api/live/antenna` (`src/server.js:531-551`) |
 | the `network` and `number_locked` columns | `src/db.js:46-50` (fresh), `src/db.js:153-158` (upgrade) |
 | the row the API sends, `network` included | `CHANNEL_COLUMNS` (`src/channels.js:166-170`) |
 | the guide's Networks and Genres chips, which filter that field for video | `FILTERS` (`public/app.js:43-56`) |
