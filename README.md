@@ -104,7 +104,7 @@ to something else to watch it. Videodyne does it the other way round.
 | | **Videodyne** | Typical "fake TV" tools |
 |---|---|---|
 | Channels | **Built automatically** from your studio and genre tags | You create each one |
-| First run | **Starter channels already airing**; add a folder for your own | Channels, schedules, sources, players to configure |
+| First run | **Signature channels already airing**; add a folder for your own | Channels, schedules, sources, players to configure |
 | Watching | Own **web UI + native Android TV / Fire TV app**, or any IPTV/Plex/Jellyfin app | Needs a separate player or Plex/Jellyfin |
 | "Coming up next" voice-overs | ✅ local neural voices, one-click installs | ❌ |
 | Time-of-day scheduling | ✅ cartoons after school, horror late, from *your* metadata | Hand-built |
