@@ -16,6 +16,9 @@ const OPEN = new Set(['/api/auth/status', '/api/auth/login', '/api/auth/logout']
 const rand = (n) => crypto.randomBytes(n).toString('base64url');
 const same = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 const hashPw = (pw, salt) => crypto.scryptSync(pw, salt, 32).toString('base64url');
+// The three shapes an app can present a key in - and `?key=` last because only a URL-only player needs it.
+const keyOf = (req) => req.headers['x-videodyne-key'] || req.headers['x-wbtv-key']
+  || (req.headers.authorization || '').replace(/^Bearer\s+/i, '') || req.query?.key;
 
 // Throttling for a wrong password: each failure costs the next attempt a little more time, but the
 // wait must not outlive the guessing. A quiet minute halves the count, so a mistyped password fades
@@ -46,7 +49,46 @@ export function createThrottle({ now = Date.now } = {}) {
   };
 }
 
-export function initAuth(app, db, { now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+// A public port is scanned, and the throttle above answers every guess: it asks a hostile client to wait,
+// holding a socket open. So a second gate counts attempts per peer address over a rolling minute and
+// refuses past the limit - the count is per peer, so one noisy address cannot lock the owner out.
+const LIMIT_WINDOW_MS = 60000;
+const LIMIT_MAX = 10;
+const LIMIT_PEERS = 1000; // the map must not grow for ever on an address that never comes back
+
+export function createLimiter({ now = Date.now, windowMs = LIMIT_WINDOW_MS, max = LIMIT_MAX, peers = LIMIT_PEERS } = {}) {
+  const seen = new Map(); // peer -> the stamps of the attempts still inside the window
+  // a read drops what has aged out, so the count is the last minute's and not the last day's
+  const fresh = (peer) => {
+    const hits = (seen.get(peer) || []).filter((t) => now() - t < windowMs);
+    if (hits.length) seen.set(peer, hits); else seen.delete(peer);
+    return hits;
+  };
+  return {
+    /** records one attempt, and says whether that attempt was one too many: a refused one is not recorded */
+    take: (peer) => {
+      const hits = fresh(peer);
+      if (hits.length >= max) return { limited: true, retryAfter: Math.max(1, Math.ceil((hits[0] + windowMs - now()) / 1000)) };
+      hits.push(now());
+      seen.set(peer, hits);
+      // first seen, first out: an address that keeps guessing stays, one that tried once and left goes
+      for (const old of seen.keys()) {
+        if (seen.size <= peers) break;
+        seen.delete(old);
+      }
+      return { limited: false, retryAfter: 0 };
+    },
+    /** a correct password is not a guess: the peer starts from nothing again */
+    clear: (peer) => seen.delete(peer),
+    size: () => seen.size,
+  };
+}
+
+// What a log line may say about a request: the method, the path, who asked - never the query string,
+// because that is where a player that cannot send a header puts the key (`?key=`).
+export const reqSerializer = (req) => ({ method: req.method, url: String(req.url || '').split('?')[0], remoteAddress: req.ip });
+
+export function initAuth(app, db, { now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), limiter = createLimiter({ now }) } = {}) {
   const load = () => { try { return JSON.parse(db.prepare("SELECT value FROM settings WHERE key='auth'").get()?.value || 'null'); } catch { return null; } };
   const save = (a) => (a
     ? db.prepare("INSERT INTO settings(key,value) VALUES('auth',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(JSON.stringify(a))
@@ -68,8 +110,7 @@ export function initAuth(app, db, { now = Date.now, sleep = (ms) => new Promise(
   };
   const valid = (req) => {
     if (!auth) return true;
-    const bearer = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
-    const key = req.headers['x-videodyne-key'] || req.headers['x-wbtv-key'] || bearer || req.query?.key;
+    const key = keyOf(req);
     if (key && same(key, auth.apiKey)) return true;
     const c = cookieOf(req);
     if (c) {
@@ -83,7 +124,16 @@ export function initAuth(app, db, { now = Date.now, sleep = (ms) => new Promise(
     if (!auth) return;
     const p = req.url.split('?')[0];
     if (OPEN.has(p) || !PROTECTED.some((x) => p.startsWith(x))) return;
-    if (!valid(req)) return reply.code(401).header('WWW-Authenticate', 'Bearer').send({ error: 'login required' });
+    if (valid(req)) return;
+    // a wrong key is a guess and is counted like a wrong password; a cookie that ran out is not one - it
+    // cannot be guessed without the secret, and a viewer whose thirty days are up only has to log in again
+    if (keyOf(req)) {
+      const lim = limiter.take(req.ip);
+      if (lim.limited) return reply.code(429).header('Retry-After', String(lim.retryAfter)).send({ error: 'too many attempts' });
+    }
+    // the peer and the route, so a lockout is answerable - and never the query string, which is the key
+    req.log.warn({ peer: req.ip, route: p }, 'login required');
+    return reply.code(401).header('WWW-Authenticate', 'Bearer').send({ error: 'login required' });
   });
 
   app.get('/healthz', async () => ({ ok: true }));
@@ -92,11 +142,15 @@ export function initAuth(app, db, { now = Date.now, sleep = (ms) => new Promise(
   const throttle = createThrottle({ now });
   app.post('/api/auth/login', async (req, reply) => {
     if (!auth) return { ok: true };
+    // counted before the wait: answering a scanner must cost nothing, so the 429 comes first
+    const lim = limiter.take(req.ip);
+    if (lim.limited) return reply.code(429).header('Retry-After', String(lim.retryAfter)).send({ error: 'too many attempts, wait a minute' });
     const wait = throttle.delay(); // slow down guessing - and only for as long as the guessing lasts
     if (wait > 0) await sleep(wait);
     const pw = String(req.body?.password ?? '');
     if (!same(hashPw(pw, auth.salt), auth.hash)) { throttle.fail(); return reply.code(401).send({ error: 'Wrong password' }); }
     throttle.reset();
+    limiter.clear(req.ip); // the owner is in: the count that slowed them down starts from nothing
     return reply.header('Set-Cookie', makeCookie()).send({ ok: true });
   });
   // Both names are cleared: a browser that logged in before the rename still holds the old cookie, and

@@ -30,7 +30,7 @@ import { Broadcaster, hideKeys, tuneIn } from './broadcaster.js';
 import { installFatalHandlers } from './fatal.js';
 import { addAdPack, addAdUrls, adPackStatus, processAds, removeAd, removeAdPack } from './ads.js';
 import { AD_PACKS, packById, packSources } from './adpacks/index.js';
-import { initAuth } from './auth.js';
+import { initAuth, reqSerializer } from './auth.js';
 import { logoFile, saveLogo, saveLogoFromUrl, removeLogo, MIME } from './logos.js';
 import { registerLogodl } from './logodl.js';
 import { hw, detectHw, caps, probeFilters, bufferVerdict } from './hw.js';
@@ -39,7 +39,9 @@ import { ttsStatus, sample, pruneCache, installVoice, speechQueue, VOICES } from
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const db = openDb(cfg.configDir);
-const app = Fastify({ logger: { level: 'warn' } });
+// A request is logged by its method, path and peer, never its query string: `?key=` is where a player that
+// cannot send a header puts the access key (src/auth.js:87).
+const app = Fastify({ logger: { level: 'warn', serializers: { req: reqSerializer } } });
 // A page served from another origin (an IPTV or web player, a second host) reads the guide and the streams across origins: GET only
 app.addHook('onSend', async (req, reply, payload) => {
   if (req.method === 'GET' && (req.url.startsWith('/api/') || req.url.startsWith('/live/'))) reply.header('Access-Control-Allow-Origin', '*');
