@@ -1349,6 +1349,7 @@ async function tabSettings(body) {
     h('h3', {}, 'Presentation'),
     boolField(s, 'channelBug', 'Channel bug on programmes', 'A small channel logo (add logos in the Channels tab) or, without one, the channel name, in the top-right corner.'),
     boolField(s, 'lyrics', 'Show lyrics on music radio', 'Uses a .lrc (time-synced), .srt or .txt file with the same name as the track, or lyrics stored in the file tags. Plain text is paged across the song as an estimate.'),
+    boolField(s, 'popupsEnabled', 'Pop-up facts on music videos', 'Short trivia burned into a music video, clear of the track lower third: from MusicBrainz, Wikidata, Wikipedia and the NFO beside the file. A track with nothing to say airs exactly as it does now, and nothing is fetched while it plays.'),
     boolField(s, 'identsEnabled', 'Station idents', 'A short ident before each programme: by default a generated 5 second card (big channel number and name), or your own clips if you add a Station idents folder in the Ads tab. Re-plans the schedule.'),
     boolField(s, 'signOffEnabled', 'Closedown overnight', 'TV and movie channels show a test card and tone between these times, then start up again. The guide shows "Off air".'),
     h('div', { class: 'row2' }, h('label', { style: 'width:280px' }, 'Closedown from / to'),

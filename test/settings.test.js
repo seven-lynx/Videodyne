@@ -48,6 +48,8 @@ test('booleans, enums and times are checked', () => {
   assert.equal(fitSetting('hwEncoder', 'vaapi'), 'vaapi');
   assert.equal(fitSetting('hwEncoder', 'bogus'), undefined);
   assert.equal(fitSetting('signOffFrom', '03:00'), '03:00');
+  assert.equal(fitSetting('popupsEnabled', 'true'), true, 'a boolean like every other switch');
+  assert.equal(fitSetting('popupsEnabled', 'banana'), undefined);
   assert.equal(fitSetting('signOffFrom', 'junk'), undefined);
 });
 

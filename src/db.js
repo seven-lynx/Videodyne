@@ -232,6 +232,7 @@ const DEFAULTS = {
   eraAds: true,            // prefer adverts from the same era as the programme (needs a year in the ad's title or folder name)
   radioStyle: 'classic',   // how a radio station looks: classic (waveform) | blur (the cover blurred behind everything) | bars (a frequency-bar visualizer)
   lyrics: true,            // show lyrics (.lrc / .srt / .txt beside the file, or in its tags) on music radio
+  popupsEnabled: false,    // Pop-Up-Video style trivia burned into music videos (POP); off until the owner asks for it
   language: 'eng',         // preferred language: its audio track is used, and its subtitles are burned in when a file has no audio in it
   subtitleMode: 'foreign', // off | foreign (only when there is no audio in your language, plus forced subtitles) | always
   channelBug: true,        // small channel logo (or name) in the corner of programmes
