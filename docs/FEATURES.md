@@ -9,6 +9,7 @@ The complete feature list, by area. For what's new in each version see the [rele
   - Shows with no (big enough) studio land on themed **genre channels**, e.g. *The Spooky Channel* for Horror.
   - Movie libraries feed movie channels only: **genre** (*Fright Night Cinema*), **studio** and **decade** (*1990s Cinema*) channels.
   - **Music videos** become genre and decade channels (*Pop Videos*, *Rock Box*, *1990s Music TV*), numbered from 500.
+  - **Pop-up facts** on a music video channel (Settings > Presentation): short trivia burned into the picture from MusicBrainz, Wikidata, Wikipedia and the NFO beside the file, laid out clear of the lower third and the channel bug. At most eight to a track, a track with nothing to say airs unchanged, and nothing at all is fetched while it plays.
   - **Radio** stations by genre and decade (*Jazz FM*, *1990s Radio*), numbered from 800.
   - **Spoken-word stations**: interviews, podcasts and audiobooks, one station per library.
   - **Live** channels (IPTV playlists, HLS links, YouTube live), numbered from 600.
