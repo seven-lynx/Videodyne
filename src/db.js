@@ -98,6 +98,17 @@ CREATE TABLE IF NOT EXISTS popup_facts (
   status TEXT NOT NULL, -- 'hit' | 'miss'
   fetched REAL NOT NULL, expires REAL NOT NULL
 );
+-- a viewer's place in a file (OND O2). A table and not a column on items, because the position belongs
+-- to the *viewer*: two people on the same film are two rows, and nothing here is on the schedule, so a
+-- resume cannot disturb what is airing for everyone else. mtime is stamped from the file at the moment
+-- of the write, which is what lets a re-encode be told from a resume (Q3). The primary key is exactly
+-- the lookup the continue route makes, so no index is declared for it.
+CREATE TABLE IF NOT EXISTS watch_state (
+  viewer TEXT NOT NULL, item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+  position REAL NOT NULL DEFAULT 0, duration REAL, mtime REAL,
+  updated INTEGER NOT NULL, done INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (viewer, item_id)
+);
 CREATE INDEX IF NOT EXISTS idx_popup_expires ON popup_facts(expires);
 CREATE INDEX IF NOT EXISTS idx_blocks ON blocks(channel_id, start);
 CREATE INDEX IF NOT EXISTS idx_blocks_prog ON blocks(programme_id);

@@ -152,10 +152,82 @@ export function series(db, id) {
   };
 }
 
+/** How many files a "continue watching" row can draw before it stops being a row. */
+const CONTINUE_LIMIT = 8;
+
+/** A viewer id is a short opaque string the client keeps for itself; anything else is not one. */
+const viewerOf = (v) => {
+  const s = typeof v === 'string' ? v.trim() : '';
+  return s && s.length <= 64 ? s : null;
+};
+
 /**
- * The two read routes. `/api/items/:id` and `/api/art/:id` already answer the detail page's metadata
- * and picture, so only what they cannot express is new here: a list, and a series with its seasons.
- * The position routes land with the table they read (OND O2), so nothing here guesses at one.
+ * Store a viewer's place in a file -> { position, done }, or null when there is no such item.
+ *
+ * The body carries no mtime on purpose: the file's own is stamped here, so the row records what was
+ * played rather than what the client believed it was playing, and the *read* is what decides whether
+ * the two still describe one file (Q3). `done` is set at 95% and cleared again by a later write below
+ * it, because a rewatch is the same row and not a second one. The item is looked up before the write,
+ * so a resume point for a file the library does not hold answers 404 instead of tripping the foreign
+ * key: that is a client bug and say so.
+ */
+export function recordProgress(db, { viewer, item, position, duration } = {}) {
+  const file = db.prepare('SELECT mtime FROM items WHERE id=?').get(item);
+  if (!file) return null;
+  const dur = Number.isFinite(duration) && duration > 0 ? duration : null;
+  const pos = Number.isFinite(position)
+    ? Math.max(0, dur == null ? position : Math.min(position, dur))
+    : 0;
+  const done = dur != null && pos >= dur * 0.95 ? 1 : 0;
+  db.prepare(`INSERT INTO watch_state (viewer, item_id, position, duration, mtime, updated, done)
+    VALUES (?,?,?,?,?,?,?)
+    ON CONFLICT(viewer, item_id) DO UPDATE SET
+      position=excluded.position, duration=excluded.duration, mtime=excluded.mtime,
+      updated=excluded.updated, done=excluded.done`)
+    .run(viewer, item, pos, dur, file.mtime ?? null, Math.floor(Date.now() / 1000), done);
+  return { position: pos, done: Boolean(done) };
+}
+
+/**
+ * The last few files this viewer has not finished -> { items, total }, newest first.
+ *
+ * A row is one *file*, so an episode is listed as itself and not folded into its series the way
+ * `catalogue` folds it: the thing being resumed is the episode. The kind rule is the catalogue's, so a
+ * track, clip or talk slot cannot appear here even if a client once played one. A position stamped
+ * against an older mtime reads back as 0 and keeps its place in the list, which is Q3's answer: the
+ * file changed under the row, so the row is something not started rather than something that vanished.
+ */
+export function continueWatching(db, viewer) {
+  const who = viewerOf(viewer);
+  if (!who) return { items: [], total: 0 };
+  const rows = db.prepare(`SELECT w.item_id AS id, w.position, w.duration, w.mtime AS stamped, w.updated,
+      i.kind, i.title, i.year, i.genres, i.runtime, i.poster, i.season, i.episode, i.mtime AS file_mtime,
+      s.title AS show_title, s.poster AS show_poster
+    FROM watch_state w
+    JOIN items i ON i.id=w.item_id
+    LEFT JOIN shows s ON s.id=i.show_id
+    WHERE w.viewer=? AND w.done=0 AND i.kind IN ('movie','episode')
+    ORDER BY w.updated DESC, w.item_id DESC`).all(who);
+  const items = rows.map((r) => ({
+    id: r.id, kind: r.kind, title: r.title || r.show_title || 'Untitled',
+    showTitle: r.kind === 'episode' ? r.show_title || null : null,
+    season: r.season ?? null, episode: r.episode ?? null, year: r.year ?? null,
+    genres: listOf(r.genres), runtime: r.runtime || 0,
+    // the catalogue's rule: the item names itself for art whenever there is any to serve
+    posterId: r.poster || r.show_poster ? r.id : null,
+    position: (r.stamped ?? null) === (r.file_mtime ?? null) ? r.position : 0,
+    duration: r.duration ?? null, updated: r.updated,
+  }));
+  return { items: items.slice(0, CONTINUE_LIMIT), total: items.length };
+}
+
+/**
+ * The read routes, plus the position pair. `/api/items/:id` and `/api/art/:id` already answer the
+ * detail page's metadata and picture, so only what they cannot express is here: a list, a series with
+ * its seasons, and a place to resume from.
+ *
+ * The body is checked in the route rather than in `recordProgress`, so that "the request was
+ * malformed" (400) and "that item is not here" (404) stay two answers a client can act on differently.
  */
 export function registerOnDemand(app, db) {
   app.get('/api/ondemand', (req) => browse(db, req.query || {}));
@@ -163,6 +235,26 @@ export function registerOnDemand(app, db) {
     const s = series(db, req.params.id);
     if (!s) return reply.code(404).send({ error: 'no such series' });
     return s;
+  });
+
+  app.post('/api/ondemand/progress', (req, reply) => {
+    const b = req.body || {};
+    const viewer = viewerOf(b.viewer);
+    const item = Number(b.item);
+    const position = Number(b.position);
+    const duration = b.duration == null ? null : Number(b.duration);
+    if (!viewer) return reply.code(400).send({ error: 'a viewer id is required' });
+    if (!Number.isInteger(item)) return reply.code(400).send({ error: 'item must be an item id' });
+    if (!Number.isFinite(position) || position < 0) return reply.code(400).send({ error: 'position must be seconds' });
+    const r = recordProgress(db, { viewer, item, position, duration });
+    if (!r) return reply.code(404).send({ error: 'no such item' });
+    return { ok: true, position: r.position, done: r.done };
+  });
+
+  app.get('/api/ondemand/continue', (req, reply) => {
+    const viewer = viewerOf(req.query?.viewer);
+    if (!viewer) return reply.code(400).send({ error: 'a viewer id is required' });
+    return continueWatching(db, viewer);
   });
 }
 
