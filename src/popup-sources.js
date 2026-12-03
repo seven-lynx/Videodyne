@@ -9,7 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { FACT_TTL, MISS_TTL, factKey, fold, readFacts, writeFacts } from './popups.js';
+import { FACT_TTL, MISS_TTL, factKey, fold, readFacts, usableFact, writeFacts } from './popups.js';
 import { parseNfo } from './nfo.js';
 
 const MB = 'https://musicbrainz.org/ws/2';
@@ -166,6 +166,8 @@ export async function collectFacts(meta = {}, opts = {}) {
     // its own base, never the MusicBrainz one: the two services answer on different hosts
     const wd = await wikidataClaims(mb.urlRels, { ...opts, base: opts.wikidataBase ?? WIKIDATA });
     if (wd?.facts?.length) facts.push(...wd.facts);
+    // the article the same entity points at, lead section only (P10)
+    if (wd?.wikiTitle) facts.push(...await wikipediaProse(wd.wikiTitle, { ...opts, base: opts.wikipediaBase ?? WIKIPEDIA }));
   }
   const nfo = nfoFacts(meta.stored, { read: opts.read });
   if (nfo?.director) facts.push({ kind: 'credit', text: `Directed by ${nfo.director}.`, source: 'IMVDb' });
@@ -241,4 +243,43 @@ export async function wikidataClaims(urlRels, { fetchImpl = fetch, base = WIKIDA
     const sitelinks = ent.sitelinks || {};
     return { facts, wikiTitle: sitelinks[`${lang}wiki`]?.title || sitelinks.enwiki?.title || null };
   } catch { return null; }
+}
+// ---- Wikipedia (POP/P10) --------------------------------------------------------------------------
+const WIKIPEDIA = 'https://en.wikipedia.org';
+
+/** A lead section as sentences, each keeping the full stop that ended it. */
+const sentences = (text) => String(text || '').replace(/\s+/g, ' ').split(/(?<=[.!?])\s+/).map((s) => s.trim()).filter(Boolean);
+
+/**
+ * A sentence has to be worth airing before it is worth filtering: a year, a number, or a name.
+ * A capitalised word after the first one is a name; a capitalised first word is just a sentence.
+ */
+const hasEvidence = (s) => { const rest = s.split(' ').slice(1).join(' '); return /\d/.test(s) || /\b[A-Z][\p{L}]/u.test(rest); };
+
+/**
+ * Prose from the article the resolver pointed at (POP/P10), at most two sentences, never adjacent (D14).
+ *
+ * Only the lead section is read, and every sentence that survives is tagged `Wikipedia` (D10) - the
+ * attribution is the tag and the licence line in Settings, not a credit card per block. `usableFact`
+ * (D11) is the first filter and this adds the one it cannot know: a sentence with no year, no number
+ * and no name is not a fact yet. Any failure is an empty array, never a throw.
+ */
+export async function wikipediaProse(title, { fetchImpl = fetch, base = WIKIPEDIA, timeoutMs = 4000, limit = 2 } = {}) {
+  const page = String(title || '').trim();
+  if (!page) return [];
+  try {
+    const url = `${base}/w/api.php?action=query&prop=extracts&exintro=1&explaintext=1&format=json&redirects=1&titles=${encodeURIComponent(page)}`;
+    const doc = await getJson(url, { fetchImpl, timeoutMs });
+    const extract = String(Object.values(doc?.query?.pages || {})[0]?.extract || '');
+    if (!extract) return [];
+    const out = [];
+    let prev = -2;
+    sentences(extract).forEach((s, i) => {
+      if (out.length >= limit || i === prev + 1) return;   // never two in a row (D14)
+      if (!usableFact(s) || !hasEvidence(s)) return;
+      out.push({ kind: 'fact', text: s, source: 'Wikipedia' });
+      prev = i;
+    });
+    return out;
+  } catch { return []; }
 }

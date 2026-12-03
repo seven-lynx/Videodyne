@@ -7,7 +7,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { SCHEMA } from '../src/db.js';
 import { MISS_TTL, readFacts } from '../src/popups.js';
-import { RETRY_TTL, collectFacts, mbSearch, nfoFacts, warmFacts, wikidataClaims } from '../src/popup-sources.js';
+import { RETRY_TTL, collectFacts, mbSearch, nfoFacts, warmFacts, wikidataClaims, wikipediaProse } from '../src/popup-sources.js';
 
 // MusicBrainz as a pop-up source (POP/P2): the offline shape of its recording search, and the answers a
 // matcher has to survive - a hit, a second credit, a namesake, a tie, an era that is wrong, a 404, a 429
@@ -244,4 +244,42 @@ test('collectFacts puts the Wikidata claims and the sidecar credit in one set', 
   assert.equal(c.status, 'hit');
   assert.equal(c.mbId, 'mb-wd');
   assert.ok(c.facts.some((f) => f.source === 'Wikidata' && f.text === 'Directed by Tim Broad.'));
+});
+// ---- Wikipedia (POP/P10) ----------------------------------------------------------------------------
+// Only the lead section, and only sentences that carry a year, a number or a name. Two at most, never
+// adjacent (D14), and every one of them tagged with the source that said it (D10).
+let wikiAsked = 0;
+const LEAD = 'Suedehead is a song by the English singer Morrissey, released in 1988. It was the first single from his debut album Viva Hate. The video was directed by Tim Broad and filmed in black and white. The single reached number five in the UK chart during November 1988.';
+const wiki = http.createServer((req, res) => {
+  wikiAsked += 1;
+  const u = new URL(req.url, 'http://x');
+  const json = (o, c = 200) => { res.writeHead(c, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
+  if (u.pathname === '/w/api.php' && u.searchParams.get('titles') === 'Suedehead (song)') return json({ query: { pages: { 1: { extract: LEAD } } } });
+  if (u.pathname === '/w/api.php') return json({ query: { pages: { 1: {} } } });
+  json({}, 404);
+});
+await new Promise((r) => wiki.listen(0, '127.0.0.1', r));
+const wikiBase = `http://127.0.0.1:${wiki.address().port}`;
+test.after(() => { wiki.closeAllConnections?.(); wiki.close(); });
+
+test('the lead section gives two sentences, never adjacent, each tagged Wikipedia', async () => {
+  const facts = await wikipediaProse('Suedehead (song)', { base: wikiBase });
+  assert.equal(facts.length, 2);
+  assert.match(facts[0].text, /^Suedehead is a song/);
+  assert.match(facts[1].text, /^The video was directed/);
+  assert.ok(facts.every((f) => f.source === 'Wikipedia'), 'the tag is the attribution');
+  assert.ok(!facts.some((f) => /\bIt was\b/.test(f.text)), 'a sentence that opens on a pronoun has no referent on screen');
+});
+
+test('no title is no request, and an article with no extract is no fact', async () => {
+  const before = wikiAsked;
+  assert.deepEqual(await wikipediaProse('   ', { base: wikiBase }), []);
+  assert.equal(wikiAsked, before);
+  assert.deepEqual(await wikipediaProse('Some Other Song', { base: wikiBase }), []);
+});
+
+test('collectFacts carries the article through from the Wikidata entity', async () => {
+  const c = await collectFacts({ artist: 'Morrissey', title: 'Wikidated', year: 1988 }, { base, wikidataBase: wdBase, wikipediaBase: wikiBase, gapMs: 0 });
+  assert.ok(c.facts.some((f) => f.source === 'Wikipedia'), 'the entity named the article, so the article is read');
+  assert.ok(c.facts.some((f) => f.source === 'Wikidata'));
 });
