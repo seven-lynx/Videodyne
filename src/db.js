@@ -242,6 +242,7 @@ const DEFAULTS = {
   streamHeight: cfg.height, // the deploy-time height, read once in config.js: a stored setting wins and applyStreamSize clamps it to 480 | 576 | 720 | 1080
   hwEncoder: 'auto',       // auto | none | vaapi | nvenc | qsv | amf (verified with a test encode, falls back to the CPU)
   pauseBufferMinutes: 10,  // how far back you can rewind / how long you can pause live TV (0 = off)
+  vodSessions: 2,          // how many on-demand plays may encode at once; each is one ffmpeg on this box (a file a browser plays directly never counts)
   autoScan: true,          // rescan libraries periodically
   scanIntervalMinutes: 60,
   scanOnStartup: true,
@@ -268,6 +269,7 @@ const DEFAULTS = {
 const RANGES = {
   pauseBufferMinutes: [0, 30], scanIntervalMinutes: [5, 1440], promoCount: [1, 4], promoMaxSeconds: [15, 120], alignMinutes: [1, 60],
   promoVolume: [10, 100],
+  vodSessions: [1, 8],
   breakEveryMinutes: [5, 180], breakLengthMinutes: [0.5, 15], minChannelMinutes: [0, 1000], movieStudioMinFilms: [1, 1000],
   minTrackSeconds: [0, 3600], maxTrackSeconds: [1, 86400],
 };

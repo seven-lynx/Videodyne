@@ -3,10 +3,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { EventEmitter } from 'node:events';
+import { Readable } from 'node:stream';
 import Fastify from 'fastify';
-import { openDb } from '../src/db.js';
+import { openDb, setSettings } from '../src/db.js';
 import { initAuth } from '../src/auth.js';
-import { parseRange, registerVod, verdict } from '../src/vod.js';
+import { clampPos, parseRange, pipeArgs, probeItem, registerVod, start, stopVod, verdict, vodSessions } from '../src/vod.js';
 
 // A file served straight off the owner's disk needs three things to be true at once, and each of them is a
 // case here: the bytes a range names are the bytes that leave (so the fixture writes a real ten-byte file
@@ -16,6 +18,10 @@ import { parseRange, registerVod, verdict } from '../src/vod.js';
 // `parseRange` is pinned harder than the route because it is the one function a careless edit makes
 // generous: "serve whatever it asks for" is a quiet data leak, and a range the server cannot honour must
 // come back as `null` rather than as a short read the client cannot tell from a truncated file.
+//
+// The pipe is the ladder's second half and it is an ffmpeg per viewer, so what its cases pin is that the
+// child belongs to a *session* - counted, capped and killed - and that the ladder's own verdict decides the
+// arguments. A fake child is enough for all of it, which is why `spawn` is injected: no encoder runs here.
 
 function fresh(prefix) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -168,4 +174,146 @@ test('/vod/ is behind the password: a film is not public because its name is', a
     assert.equal(keyed.statusCode, 200, 'an IPTV player that logs in with ?key= can fetch the file');
     assert.equal(keyed.body, 'ABCDEFGHIJ');
   } finally { await app.close(); done(); }
+});
+
+
+// ---------------------------------------------------------------- the pipe (B in the ladder)
+
+/** what ffprobe reports for a file whose streams a browser plays and whose container it does not */
+const INFO = (over = {}) => ({
+  duration: 600, size: 10, hasAudio: true, hasVideo: true, vcodec: 'h264', acodec: 'aac',
+  audio: [{ lang: 'eng', title: '', default: true, forced: false, codec: 'aac' }], subs: [], ...over,
+});
+
+/** a child as the pipe uses one: a stdout to send, a kill that counts, and an `exit` a case can cause */
+function fakeChild(body = 'PIPE') {
+  const c = new EventEmitter();
+  c.stdout = Readable.from([Buffer.from(body)]);
+  c.kills = 0;
+  c.kill = () => { c.kills += 1; };
+  return c;
+}
+
+/** a `spawn` that records its argv and hands back the children in order */
+function recorder(...children) {
+  const calls = [];
+  const sp = (cmd, args) => { calls.push({ cmd, args }); return children[Math.min(calls.length, children.length) - 1]; };
+  sp.calls = calls;
+  return sp;
+}
+
+test('a resume position is inside the file, or it is the start', () => {
+  assert.equal(clampPos(0, 100), 0);
+  assert.equal(clampPos(-5, 100), 0, 'a negative position is the beginning');
+  assert.equal(clampPos('banana', 100), 0, 'junk is the beginning, not an error');
+  assert.equal(clampPos(30, 100), 30);
+  assert.equal(clampPos(500, 100), 100, 'past the end is the end');
+  assert.equal(clampPos(30, 0), 30, 'a file of unknown length is not guessed at');
+});
+
+test('the ladder decides the pipe: a copy for a container it cannot take, an encode for streams it cannot', () => {
+  const copy = pipeArgs({ real: '/films/a.mkv', pos: 12.5, mode: 'remux', info: INFO(), audio: 1 });
+  assert.ok(copy.indexOf('-ss') < copy.indexOf('-i'), 'a seek comes before the input (D5)');
+  assert.equal(copy[copy.indexOf('-ss') + 1], '12.500');
+  assert.deepEqual(copy.slice(copy.indexOf('-map'), copy.indexOf('-map') + 4), ['-map', '0:v:0', '-map', '0:a:1'], "select's audio track");
+  assert.ok(copy.includes('copy') && copy[copy.indexOf('copy') - 1] === '-c', 'the streams are copied, not re-encoded');
+  assert.ok(!copy.includes('-vf'), 'a copy has no filters');
+  assert.deepEqual(copy.slice(-5), ['-movflags', 'frag_keyframe+empty_moov', '-f', 'mp4', 'pipe:1'], 'a fragmented MP4 a player can follow');
+
+  const enc = pipeArgs({ real: '/films/a.mkv', pos: 0, mode: 'transcode', info: INFO() });
+  assert.ok(!enc.includes('-ss'), 'no position means no seek');
+  assert.ok(enc.includes('libx264'), 'the CPU encoder the hardware check settled on');
+  assert.match(enc[enc.indexOf('-vf') + 1], /^scale=-2:\d+,format=yuv420p/, 'the ladder height, pixels a player takes');
+
+  const silent = pipeArgs({ real: '/films/a.mkv', mode: 'remux', info: INFO({ hasAudio: false }) });
+  assert.ok(!silent.some((a) => a.startsWith('0:a')), 'a file with no audio maps no audio');
+
+  const burn = pipeArgs({ real: '/films/a.mkv', mode: 'transcode', info: INFO(), subs: '/cfg/subs/x.ass' });
+  assert.match(burn[burn.indexOf('-vf') + 1], /^subtitles=filename=.*x\.ass/, 'a pipe has no subtitle menu, so they are burned in');
+});
+
+test('a pipe session is counted, capped and killed: the third viewer is refused with the reason', async () => {
+  const { root, db, done } = fresh('videodyne-vod-cap-');
+  stopVod();
+  const item = { real: path.join(root, 'film.mkv'), size: 10, mtime: 1, container: 'mkv' };
+  try {
+    setSettings(db, { vodSessions: 2 });
+    const kids = [fakeChild(), fakeChild(), fakeChild()];
+    const sp = recorder(...kids);
+    const play = () => start({ db, item, spawn: sp, probe: async () => INFO() });
+
+    const a = await play();
+    const b = await play();
+    assert.ok(a.id && b.id && a.id !== b.id, 'each viewer gets its own session, even of one file');
+    assert.equal(a.mode, 'remux', 'an h264/aac MKV is rewrapped, not re-encoded');
+    assert.equal(vodSessions(db).sessions.length, 2, 'both are counted');
+    assert.equal(vodSessions(db).cap, 2, 'against the cap the setting gives');
+
+    const third = await play();
+    assert.match(third.refused, /at most 2 on-demand streams/, 'the refusal names the cap');
+    assert.equal(sp.calls.length, 2, 'a refused play never reaches ffmpeg');
+
+    kids[0].emit('exit');
+    assert.equal(kids[0].kills, 1, 'an encoder that finished leaves its own slot free');
+    assert.equal(vodSessions(db).sessions.length, 1);
+    kids[1].emit('exit');
+    kids[1].emit('exit');
+    assert.equal(kids[1].kills, 1, 'and is killed once, not once per event');
+
+    await play();
+    assert.equal(vodSessions(db).sessions.length, 1, 'the freed slot is usable again');
+    stopVod();
+    assert.equal(kids[2].kills, 1, 'stopVod() takes every pipe with it, which is what stopAll() calls');
+    assert.deepEqual(vodSessions(db).sessions, []);
+  } finally { stopVod(); done(); }
+});
+
+test('a file is probed once, and a file replaced under its name is probed again', async () => {
+  let calls = 0;
+  const pr = async () => { calls += 1; return INFO(); };
+  const item = { real: path.join(os.tmpdir(), 'videodyne-probe-once.mkv'), size: 10, mtime: 1000 };
+  await probeItem(item, pr);
+  await probeItem(item, pr);
+  assert.equal(calls, 1, 'the same path|mtime|size is measured once');
+  await probeItem({ ...item, mtime: 2000 }, pr);
+  assert.equal(calls, 2, 'a new modification time is a new file');
+});
+
+test('the pipe route serves the bytes, refuses a direct file, and says why when the cap is full', async () => {
+  const { db, root, lib, put, done } = fresh('videodyne-vod-stream-');
+  stopVod();
+  const child = fakeChild('PIPE');
+  const sp = recorder(child);
+  const app = Fastify();
+  registerVod(app, db, { probe: async () => INFO(), spawn: sp });
+  try {
+    const films = lib('Films');
+    const mkv = put(films, path.join(root, 'film.mkv'));
+    setSettings(db, { vodSessions: 1 });
+
+    const play = await app.inject({ method: 'GET', url: `/vod/${mkv}/stream?pos=30` });
+    assert.equal(play.statusCode, 200);
+    assert.equal(play.body, 'PIPE', 'the encoder’s bytes, straight through');
+    assert.match(play.headers['content-type'], /^video\/mp4/, 'a fragmented MP4, whatever the file was');
+    assert.equal(play.headers['cache-control'], 'no-store', 'a per-viewer encode is never cached');
+    const args = sp.calls[0].args;
+    assert.ok(args.indexOf('-ss') < args.indexOf('-i'), 'the resume position the client sent reached ffmpeg');
+    assert.equal(args[args.indexOf('-ss') + 1], '30.000');
+
+    stopVod(); // the response lifecycle may already have freed it, and the cap case needs a known count
+    const held = await start({ db, item: { real: path.join(root, 'film.mkv'), size: 10, mtime: 1, container: 'mkv' }, spawn: recorder(fakeChild()), probe: async () => INFO() });
+    assert.ok(held.id, 'a play is running');
+    const full = await app.inject({ method: 'GET', url: `/vod/${mkv}/stream` });
+    assert.equal(full.statusCode, 503);
+    assert.match(JSON.parse(full.body).error, /at most 1 on-demand stream/, 'the refusal names the cap');
+    stopVod();
+
+    const mp4 = put(films, path.join(root, 'film.mp4'));
+    const direct = await app.inject({ method: 'GET', url: `/vod/${mp4}/stream` });
+    assert.equal(direct.statusCode, 409, 'a file a browser plays is not worth an encoder');
+    assert.equal(JSON.parse(direct.body).file, `/vod/${mp4}/file`, 'and the cheaper route is named');
+
+    assert.equal((await app.inject({ method: 'GET', url: '/vod/987654/stream' })).statusCode, 404);
+    assert.equal((await app.inject({ method: 'GET', url: '/vod/abc/stream' })).statusCode, 404);
+  } finally { stopVod(); await app.close(); done(); }
 });

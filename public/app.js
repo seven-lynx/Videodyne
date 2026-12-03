@@ -1339,6 +1339,7 @@ async function tabSettings(body) {
     numField(s, 'scanIntervalMinutes', 'Rescan every (minutes)', 'Network shares give no change notifications, so Videodyne checks on this interval.', { min: 5 }),
     boolField(s, 'scanOnStartup', 'Scan when Videodyne starts', ''),
     numField(s, 'pauseBufferMinutes', 'Pause / rewind buffer (minutes)', 'How far back you can pause or rewind live TV (0 = off, max 30). Kept in RAM on the server (about 20 MB per minute per watched channel).', { min: 0 }),
+    numField(s, 'vodSessions', 'On-demand plays at once', 'How many on-demand plays this server may encode together, 1 to 8. Each one is an ffmpeg process here, like a watched channel; a film a browser can play directly never counts.', { min: 1 }),
     h('div', { class: 'row2' }, h('button', { onclick: async () => { await api('/api/scan', { method: 'POST', body: {} }); setTimeout(renderSetup, 800); } }, 'Scan now'), h('span', { class: 'note' }, lastScan + next + (sc.running ? ' · scanning…' : ''))),
     h('h3', {}, 'Security'),
     securityBlock(au.enabled, apiKey),

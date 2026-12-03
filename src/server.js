@@ -10,7 +10,7 @@ import { cfg, binFound } from './config.js';
 import { openDb, getSettings, setSettings, sqliteProbe, DB_FILE } from './db.js';
 import { registerGuide } from './guide.js';
 import { registerOnDemand } from './ondemand.js';
-import { registerVod } from './vod.js';
+import { registerVod, stopVod, vodSessions } from './vod.js';
 import { registerTracks, trackState } from './tracks.js';
 import { scanLibrary } from './scanner.js';
 import { ensureStarterPacks, addStarterPack, removeStarterPack, starterCatalog } from './starter.js';
@@ -609,6 +609,9 @@ app.get('/api/status', async (req) => ({
   broadcasters: [...live.values()].filter((b) => !b.stopped).map((b) => ({
     channel: b.id, name: b.chInfo().name, viewers: b.viewers.size, segments: b.segs.length, ageSeconds: Math.round((Date.now() - b.startedAt) / 1000),
   })),
+  // An on-demand pipe is a second kind of encoder on the same box, so it is counted on the same screen:
+  // how many are playing, how long they have, and the cap they are counted against (`src/vod.js`).
+  vod: vodSessions(db),
   ...(req.query.channel ? { audio: await trackState(db, req.query.channel) } : {}),
 }));
 app.put('/api/settings', async (req) => {
@@ -626,7 +629,7 @@ app.put('/api/settings', async (req) => {
   const after = setSettings(db, body);
   if (before.hwEncoder !== after.hwEncoder) await detectHw(after.hwEncoder);
   if (before.streamHeight !== after.streamHeight) applyStreamSize(after.streamHeight);
-  const scanKeys = ['autoScan', 'scanIntervalMinutes', 'scanOnStartup', 'hwEncoder', 'channelBug', 'lyrics', 'radioStyle', 'streamHeight', 'language', 'subtitleMode', 'promoVolume']; // these never need a re-plan
+  const scanKeys = ['autoScan', 'scanIntervalMinutes', 'scanOnStartup', 'hwEncoder', 'channelBug', 'lyrics', 'radioStyle', 'streamHeight', 'language', 'subtitleMode', 'promoVolume', 'vodSessions']; // these never need a re-plan
   const plan = (s) => JSON.stringify(Object.entries(s).filter(([k]) => !scanKeys.includes(k)));
   if (plan(before) !== plan(after)) {
     const inferKeys = ['minChannelMinutes', 'minTrackSeconds', 'maxTrackSeconds', 'tvGenreChannelsForAll', 'movieStudioChannels', 'movieStudioMinFilms', 'movieDecadeChannels'];
@@ -776,7 +779,7 @@ fs.rmSync(path.join(cfg.tmpDir, 'live'), { recursive: true, force: true });
 // rejection from a client that hung up is the one case that is logged and survived - `src/fatal.js`
 // carries the argument. (Failing to bind the port is fatal on its own, below, and needs no teardown:
 // no channel has started yet.)
-const stopAll = () => { for (const b of live.values()) b.stop(); };
+const stopAll = () => { for (const b of live.values()) b.stop(); stopVod(); };
 installFatalHandlers({ stop: stopAll });
 // A first boot has nothing to watch, so the starter packs are seeded before the port is open: the first
 // request already finds the channels, and the guide below has something to plan. Synchronous and offline
