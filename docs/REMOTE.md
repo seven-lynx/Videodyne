@@ -4,9 +4,12 @@ The server is designed for a home network, and two of its defaults say so: it bi
 it has no login. Both are right for a television in the next room and both are wrong for a phone on a
 train, so getting it out of the house means changing two things and choosing a third.
 
-This page covers the three layers, three routes, and what each route exposes. It is about **reaching**
+This page covers the three layers, four routes, and what each route exposes. It is about **reaching**
 the server; where the media comes from is a different question, answered in
 [FEATURES.md](FEATURES.md) and the README's *Folders or a media server?* section.
+
+For a first time through, [CONNECT.md](CONNECT.md) is the numbered beginner version of this page: ten
+steps from the sofa to a phone on mobile data. This page is the reference it points back to.
 
 ## 1. The three layers
 
