@@ -122,7 +122,7 @@ what the app fetches lives in the profile, which is where `config.js:45-46,100-1
 
 ## Exposure
 
-The server binds `VIDEODYNE_HOST` (`server.js:836`): `127.0.0.1` on a workstation, `0.0.0.0` in the
+The server binds `VIDEODYNE_HOST` (`server.js:838`): `127.0.0.1` on a workstation, `0.0.0.0` in the
 image (`Dockerfile:33`) so a published port still reaches it. That port is plain http, which is right for
 the LAN: the TVs, the desktop window and the web UI dial it and never meet a certificate.
 

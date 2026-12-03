@@ -65,6 +65,11 @@ source URL, and the modules that log a path already do.
 | every library looks empty after a mount blip | `safeRemovals` is holding the removal back — this is the guard working | `[scan] "X": N of M known files look gone` |
 | a library scans to zero files | the folder is not under `WBTV_BROWSE_ROOTS` | `GET /api/libraries`; the scan's `dirs` count |
 | playback is fine, announcements are not | no Piper, no voice, or the voice is not installed | `GET /api/promo/status` |
+| the window opens and never answers, and `server.log` says `cannot listen on <host>:<port>` | another process already holds that port: the bind is exclusive, so Windows no longer lets a specific address share a socket a wildcard bind owns | `server.log`; the port and `dbPath` `/api/status` reports on whatever *is* answering |
+
+The last row hides the worst shape: a copy holding `0.0.0.0` answers `/healthz` and the guide for the
+window that could not bind, so the window looks alive while it is talking to somebody else. The `port`
+and `dbPath` in `/api/status` are what tell the two apart.
 
 ## 4. Backup and restore
 

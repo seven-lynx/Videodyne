@@ -835,7 +835,9 @@ if (starterSeed.seeded) {
 stampChannelSets(db);
 const renumbered = renumberBands(db);
 if (renumbered.moved) console.log(`[numbers] ${renumbered.moved} channel(s) moved into their band`);
-try { await app.listen({ port: cfg.port, host: cfg.host }); } catch (e) { console.error('cannot listen on', `${cfg.host}:${cfg.port}`, e); process.exit(1); }
+// `exclusive` is Windows' SO_EXCLUSIVEADDRUSE: a specific address cannot bind over another process's
+// wildcard socket, so a taken port fails here in one second instead of starving the desktop health gate.
+try { await app.listen({ port: cfg.port, host: cfg.host, exclusive: true }); } catch (e) { console.error('cannot listen on', `${cfg.host}:${cfg.port}`, e); process.exit(1); }
 console.log(`Videodyne listening on ${cfg.host}:${cfg.port}`);
 // The second door, not a replacement: it serves this same Fastify instance, so no route is registered
 // twice and none is missing from either door, while the LAN keeps its plain http on `PORT` because a
