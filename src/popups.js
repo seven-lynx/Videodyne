@@ -9,6 +9,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { getSettings } from './db.js';
+
 /** How long a fact set is trusted, in seconds: these sources move in months, not in minutes. */
 export const FACT_TTL = 30 * 24 * 3600;
 /** The same window, under the name the plan and the docs use for a track that had nothing to say. */
@@ -181,4 +183,35 @@ export function popupSubtitle(db, meta, { enabled = false, dir, W, H, font = 'De
     if (!fs.existsSync(file)) fs.writeFileSync(file, ass);
     return file;
   } catch { return null; }   // a read-only config folder, a rotated database: the track airs unchanged
+}
+// ---- the cache, as a route (POP/P11) --------------------------------------------------------------
+// One read for a person who wants to know whether the feature is working, and one for a track: a fact
+// that is wrong is visible here before it airs, which a burn-in cannot offer.
+
+/** The last source that did not answer, for `/api/popups/status`; the warm loop records it. */
+let lastError = null;
+export function noteFailure(message) { lastError = message ? String(message).slice(0, 200) : null; }
+
+/**
+ * `GET /api/popups/status` answers what the cache holds; `?sample=artist|title|year` adds the ASS text
+ * for that key. Counts come from one grouped query, so a cache of thousands costs one pass.
+ */
+export function registerPopups(app, db, { W = 1280, H = 720 } = {}) {
+  app.get('/api/popups/status', (req, reply) => {
+    const counts = { hit: 0, miss: 0 };
+    try {
+      for (const r of db.prepare('SELECT status, COUNT(*) AS n FROM popup_facts GROUP BY status').all()) {
+        if (r.status in counts) counts[r.status] = Number(r.n);
+      }
+    } catch { /* a database older than the table answers zeroes */ }
+    const answer = { enabled: !!getSettings(db).popupsEnabled, counts, lastError };
+    const raw = String(req.query?.sample || '').trim();
+    if (!raw) return answer;
+    const [artist, title, year] = raw.split('|');
+    if (!artist || !title) return reply.code(400).send({ error: 'sample takes artist|title|year, for example sample=Morrissey|Suedehead|1988' });
+    const meta = { artist, title, year: year || null };
+    const row = readFacts(db, factKey(meta));
+    const ass = row?.facts?.length ? buildPopupAss(row.facts, { W, H, duration: 240, key: row.key }) : null;
+    return { ...answer, sample: { key: factKey(meta), status: row?.status || null, ass } };
+  });
 }

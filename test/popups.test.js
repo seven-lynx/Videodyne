@@ -5,7 +5,8 @@ import { SCHEMA } from '../src/db.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { FACT_TTL, MISS_TTL, buildPopupAss, factKey, popupSubtitle, readFacts, usableFact, writeFacts } from '../src/popups.js';
+import Fastify from 'fastify';
+import { FACT_TTL, MISS_TTL, buildPopupAss, factKey, popupSubtitle, readFacts, registerPopups, usableFact, writeFacts } from '../src/popups.js';
 
 // The cache a music video's pop-ups are read from (POP/P1). One table, keyed by artist|title|year, and
 // it holds a recorded miss as deliberately as a fact: an ambiguous or empty track must not be re-asked
@@ -165,4 +166,38 @@ test('the switch is the only gate on this path, and it is off until the owner tu
   assert.equal(popupSubtitle(db, META, { enabled: false, dir, W: 1280, H: 720, now: 1000 }), null);
   assert.equal(popupSubtitle(db, META, { dir, W: 1280, H: 720, now: 1000 }), null, 'absent is off, not on');
   assert.ok(popupSubtitle(db, META, { enabled: true, dir, W: 1280, H: 720, now: 1000 }));
+}));
+// ---- the cache as a route (POP/P11) -----------------------------------------------------------------
+// One read for somebody who wants to know whether the feature is working at all, and one for a track:
+// a fact that is wrong is visible here before it airs, which a burn-in cannot offer.
+const withApp = async (fn) => {
+  const db = fresh();
+  const app = Fastify();
+  registerPopups(app, db, { W: 1280, H: 720 });
+  try { return await fn(app, db); } finally { await app.close(); }
+};
+
+test('the status route counts the cache and says the switch is off on a fresh install', () => withApp(async (app) => {
+  const r = await app.inject({ method: 'GET', url: '/api/popups/status' });
+  assert.equal(r.statusCode, 200);
+  assert.deepEqual(JSON.parse(r.body), { enabled: false, counts: { hit: 0, miss: 0 }, lastError: null });
+}));
+
+test('the counts are per status, and a sample returns the ASS the track would burn', () => withApp(async (app, db) => {
+  db.prepare("INSERT INTO settings(key,value) VALUES('popupsEnabled','true')").run();
+  writeFacts(db, factKey(META), { status: 'hit', facts: [FACT], now: Date.now() / 1000 });
+  writeFacts(db, 'a|b|', { status: 'miss', now: Date.now() / 1000 });
+  const r = await app.inject({ method: 'GET', url: '/api/popups/status' });
+  const body = JSON.parse(r.body);
+  assert.equal(body.enabled, true);
+  assert.deepEqual(body.counts, { hit: 1, miss: 1 });
+  const s = JSON.parse((await app.inject({ method: 'GET', url: '/api/popups/status?sample=Morrissey|Suedehead|1988' })).body);
+  assert.equal(s.sample.status, 'hit');
+  assert.match(s.sample.ass, /Dialogue: 0,/);
+}));
+
+test('a sample that is not artist, title and year is a visible refusal', () => withApp(async (app) => {
+  const r = await app.inject({ method: 'GET', url: '/api/popups/status?sample=Morrissey' });
+  assert.equal(r.statusCode, 400);
+  assert.match(JSON.parse(r.body).error, /artist\|title\|year/);
 }));

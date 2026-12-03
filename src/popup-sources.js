@@ -9,7 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { FACT_TTL, MISS_TTL, factKey, fold, readFacts, usableFact, writeFacts } from './popups.js';
+import { FACT_TTL, MISS_TTL, factKey, fold, noteFailure, readFacts, usableFact, writeFacts } from './popups.js';
 import { parseNfo } from './nfo.js';
 
 const MB = 'https://musicbrainz.org/ws/2';
@@ -182,6 +182,9 @@ export async function warmFacts(db, meta, opts = {}) {
   const key = factKey(meta);
   if (readFacts(db, key, opts.now)) return null;   // a warm row is never re-asked, which is the point of the cache
   const { status, mbId, facts, retryable } = await collectFacts(meta, opts);
+  // the status route reports this: a source that refused is the one thing a person can act on
+  if (retryable) noteFailure(String(meta.artist || '') + ' - ' + String(meta.title || '') + ': the source did not answer');
+  else noteFailure(null);
   const ttl = status === 'hit' ? FACT_TTL : retryable ? RETRY_TTL : MISS_TTL;
   return writeFacts(db, key, { status, mbId, facts, now: opts.now, ttl });
 }

@@ -29,9 +29,9 @@ async function probeFile(file) {
 }
 const firstOf = (json) => { try { return JSON.parse(json || '[]')[0] || ''; } catch { return ''; } };
 let instances = 0; // every broadcaster gets its own folder, so a stopping one can never delete the files of its successor
-const LEAD = 10;
-// how far ahead the pop-up prefetch looks (POP/P6): long enough that every track in the window is warm
-const POPUP_HORIZON = 30 * 60;        // seconds of video we keep buffered ahead of the wall clock
+const LEAD = 10;        // seconds of video we keep buffered ahead of the wall clock
+// how far ahead the pop-up prefetch looks (POP P6/P11): every track in this window should be warm before it airs
+const POPUP_HORIZON = 60 * 60;
 const WINDOW = 6;       // segments advertised in the live playlist
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Lyrics a media server holds for a track, in the same shape findLyrics returns. */
