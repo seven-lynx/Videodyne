@@ -135,8 +135,10 @@ It is deliberately **not** a replacement for the plain port: a certificate names
 dials, so `https://192.168.1.42:8443` fails the phone's check when the certificate is for a public name,
 while the TVs, the desktop window and the web UI keep using plain http on the LAN. Nothing is fetched or
 renewed by the server - you get the certificate with whatever ACME client you run, and point the two knobs
-at the files. `GET /api/status` says whether TLS is on, for what name, and how many days it has left, and a
-pair that is missing or does not match its certificate stops the boot rather than leaving you quietly on
+at the files. [ENVIRONMENT.md](ENVIRONMENT.md) §*Exposure* compares the three ways to get one for nothing: a
+name renewed over `dns-01`, an IP certificate when the address never changes, or a tunnel that needs
+neither. `GET /api/status` says whether TLS is on, for what name, and how many days it has left, and a pair
+that is missing or does not match its certificate stops the boot rather than leaving you quietly on
 cleartext.
 
 Choose D when you want one program and one port. Choose C when the certificate and the exposure should be
