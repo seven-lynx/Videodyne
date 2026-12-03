@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="MainScene" extends="Scene">
+    <script type="text/brightscript" uri="pkg:/source/api.brs" />
+    <script type="text/brightscript" uri="MainScene.brs" />
+    <children>
+        <Label id="banner" translation="[96,40]" font="font:LargeBoldSystemFont" color="0xFFFFFFFF" text="Videodyne" />
+        <Label id="status" translation="[96,108]" font="font:MediumSystemFont" color="0xB0B0B0FF" width="1088" wrap="true" text="Starting..." />
+        <LabelList id="channels" translation="[96,184]" itemSize="[1088,72]" numRows="5" />
+        <Button id="server" translation="[96,600]" minWidth="360" text="Server address" />
+    </children>
+</component>

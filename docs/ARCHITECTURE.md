@@ -1,7 +1,7 @@
 # Architecture
 
 One Node process, ES modules throughout, no build step, four runtime dependencies (`fastify`,
-`@fastify/static`, `fast-xml-parser`, `hls.js`). The server, the web UI and the three clients are each
+`@fastify/static`, `fast-xml-parser`, `hls.js`). The server, the web UI and the four clients are each
 plain source; nothing is compiled.
 
 ## 1. The entry point
@@ -120,7 +120,7 @@ growing another responsibility.
 | **Channels** | `channels.js`, `logos.js`, `logodl.js` | rows in `channels` and `channel_items`, and logo files in `config/logos` |
 | **Schedule** | `scheduler.js`, `daypart.js`, `promo.js`, `speech.js`, `tts.js` | rows in `programmes`, `blocks`, `promos` |
 | **Broadcast** | `broadcaster.js`, `streams.js`, `lyrics.js`, `hw.js`, `ads.js`, `archive.js` | an HLS stream on disk, one per watched channel |
-| **Clients** | `public/`, `android/`, `desktop/` | what a viewer sees |
+| **Clients** | `public/`, `android/`, `desktop/`, `roku/` | what a viewer sees |
 
 `stillcheck.js` sits beside broadcast but is only used by `imvdb.js`: it answers "is this download a
 real video", before anything is scheduled.
