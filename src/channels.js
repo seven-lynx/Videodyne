@@ -355,31 +355,38 @@ export function talkPerTitle(db, libId, libType) {
 const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
 
 /**
- * The chip labels the guide filters on: the starter packs (the channels that came with Videodyne), a channel
- * the owner made, and the local channels of a place they installed - a country, a broadcast area or a city
- * (`src/places.js`). `channels.grp` carries them, which is why no client needed a new field: both guides
- * already build one chip per distinct `grp` and drop a chip with nothing in it (`public/app.js:58`,
+ * The chip labels the guide filters on: the Signature shelf (the channels that come with Videodyne), a
+ * channel the owner made, and the local channels of a place they installed - a country, a broadcast area
+ * or a city (`src/places.js`). `channels.grp` carries them, which is why no client needed a new field: both
+ * guides already build one chip per distinct `grp` and drop a chip with nothing in it (`public/app.js:58`,
  * `android/app/src/main/java/com/videodyne/AppVm.kt:75-76`). All three are reserved names -
  * `createCustomChannel` refuses them as a channel, because two channels one name would merge on the next scan.
  */
-export const INCLUDED_CHIP = 'Included';
+export const SIGNATURE_CHIP = 'Signature';
 export const CUSTOM_CHIP = 'Custom';
 export const ANTENNA_CHIP = 'Antenna';
+/**
+ * Labels a chip used to carry. `Signature` was `Included` (and the section offered it as "Starter
+ * channels") until 2026-12-03; a channel an injected stamp no longer reaches - one emptied of its
+ * programmes - would keep the old label for ever, and the guide would show an `Included` chip beside the
+ * `Signature` one, holding the single channel. `stampChannelSets` clears them, once and idempotently.
+ */
+const RETIRED_CHIPS = ['Included'];
 
 /** A channel fed by starter packs only: every library behind it is a pack. */
-function stampIncluded(db) {
+function stampSignature(db) {
   return Number(db.prepare(`UPDATE channels SET grp=?
     WHERE EXISTS (SELECT 1 FROM channel_items ci JOIN items i ON i.id=ci.item_id JOIN libraries l ON l.id=i.library_id
       WHERE ci.channel_id=channels.id AND l.type='starter')
     AND NOT EXISTS (SELECT 1 FROM channel_items ci JOIN items i ON i.id=ci.item_id JOIN libraries l ON l.id=i.library_id
-      WHERE ci.channel_id=channels.id AND l.type<>'starter')`).run(INCLUDED_CHIP).changes) || 0;
+      WHERE ci.channel_id=channels.id AND l.type<>'starter')`).run(SIGNATURE_CHIP).changes) || 0;
 }
 
 /**
  * A channel built by a group the owner named that holds only that one channel - which is what a custom
  * channel is. A pack's channel matches this too (a pack is a one-channel group), so the caller stamps this
- * first and `Included` second: a pure pack ends up Included, a pack the owner also puts a folder in ends up
- * Custom, and an emptied channel matches neither and keeps no chip at all.
+ * first and `Signature` second: a pure pack ends up Signature, a pack the owner also puts a folder in ends
+ * up Custom, and an emptied channel matches neither and keeps no chip at all.
  */
 function stampCustom(db) {
   return Number(db.prepare(`UPDATE channels SET grp=?
@@ -391,18 +398,24 @@ function stampCustom(db) {
 }
 
 /**
- * Write the two set chips, and take back a per-pack chip a guide planned before them still carries.
- * `inferChannels` runs the two stamps on every scan; the boot calls this for an install that never re-plans,
- * which is the job `clearPackChips` did when a pack's own chip was the thing to remove.
+ * Write the two set chips, and take back a per-pack chip a guide planned before them still carries and a
+ * label no stamp writes any more (`RETIRED_CHIPS`). `inferChannels` runs the two stamps on every scan; the
+ * boot calls this for an install that never re-plans, which is the job `clearPackChips` did when a pack's
+ * own chip was the thing to remove.
  */
 export function stampChannelSets(db) {
   return tx(db, () => {
     const cleared = Number(db.prepare(`UPDATE channels SET grp=NULL WHERE grp IS NOT NULL
       AND EXISTS (SELECT 1 FROM libraries WHERE type='starter' AND TRIM(COALESCE(channel_group,''))=TRIM(channels.grp))`).run().changes) || 0;
-    const custom = stampCustom(db); // a pack is a one-channel group too, so Included runs second and takes the pure packs back
-    const included = stampIncluded(db);
+    // before the stamps, not after: a channel that still carries a retired label is one the stamps below
+    // cannot reach, and the label has to go whether or not anything else writes this row again
+    const retired = Number(db.prepare(`UPDATE channels SET grp=NULL WHERE grp IN (${RETIRED_CHIPS.map(() => '?').join(',')})`)
+      .run(...RETIRED_CHIPS).changes) || 0;
+    const custom = stampCustom(db); // a pack is a one-channel group too, so Signature runs second and takes the pure packs back
+    const signature = stampSignature(db);
     if (cleared) console.log(`[channels] ${cleared} pack channel(s) gave up the chip of their own`);
-    return { cleared, custom, included };
+    if (retired) console.log(`[channels] ${retired} channel(s) gave up a retired chip label (${RETIRED_CHIPS.join(', ')})`);
+    return { cleared, retired, custom, signature };
   });
 }
 
@@ -442,7 +455,7 @@ export function inferChannels(db) {
     // Only a category is a chip: a group that also keeps its genre channels (`both`) is one, and a group of
     // one channel is not - a starter pack, a custom channel and a replay channel each name a single channel,
     // and a chip holding one channel is a tab beside the TV or Movies chip that already lists it. Those
-    // channels carry a set label instead (`stampChannelSets`: `Included` and `Custom`), so a viewer can still
+    // channels carry a set label instead (`stampChannelSets`: `Signature` and `Custom`), so a viewer can still
     // filter to "the ones that came with it" or "the ones I made".
     if (r.grp && r.lib_type !== 'starter' && r.lib_type !== 'youtube_games' && String(r.grp).trim() && r.gmode === 'both') idGrp.set(r.id, String(r.grp).trim());
     const studios = [...JSON.parse(r.s_studios || '[]'), ...JSON.parse(r.studios || '[]')];
@@ -578,9 +591,9 @@ export function inferChannels(db) {
     }
     for (const [key, ch] of existing) if (!assign.has(key) && !key.startsWith('live:')) upd.run(ch.auto_name, 0, ch.kind, null, ch.network, ch.id); // emptied channels (live ones: syncLiveChannels)
     // the two sets the guide filters on: Custom first, because a pack is a one-channel group as well, and
-    // Included second so a pure pack keeps its own label rather than the custom one
+    // Signature second so a pure pack keeps its own label rather than the custom one
     stampCustom(db);
-    stampIncluded(db);
+    stampSignature(db);
   });
 }
 
@@ -594,7 +607,7 @@ export function inferChannels(db) {
  * nothing.
  *
  * A live channel carries a set chip for the same reason a scheduled one does: the local channels of an
- * installed place are `Antenna`, a pack's stream is `Included`, and a stream the owner picked out of a
+ * installed place are `Antenna`, a pack's stream is `Signature`, and a stream the owner picked out of a
  * playlist (`libraries.live_pick`) is `Custom`.
  */
 export function syncLiveChannels(db) {
@@ -614,9 +627,9 @@ export function syncLiveChannels(db) {
       const key = `live:${st.id}`;
       const count = st.alive === 0 && st.src_kind !== 'twitch' ? 0 : 1;
       // a place the owner installed is not a list to prune, and its chip comes before the other two: it is
-      // the reason the source exists, so it wins over a pack's `Included` and a pick's `Custom`
+      // the reason the source exists, so it wins over a pack's `Signature` and a pick's `Custom`
       const cap = st.lib_antenna ? Number.POSITIVE_INFINITY : CAP;
-      const set = st.lib_antenna ? ANTENNA_CHIP : st.lib_type === 'starter' ? INCLUDED_CHIP : st.lib_pick ? CUSTOM_CHIP : null;
+      const set = st.lib_antenna ? ANTENNA_CHIP : st.lib_type === 'starter' ? SIGNATURE_CHIP : st.lib_pick ? CUSTOM_CHIP : null;
       let ch = existing.get(key);
       if (!ch) {
         // the live band, and past it rather than into the radio band: a source of hundreds of streams must not
@@ -799,8 +812,9 @@ export function createCustomChannel(db, { name, kind = 'tv', libraryIds = [], fo
   if (!type) throw withStatus(400, 'a custom channel is TV, films or clips');
   if (!slug(label)) throw withStatus(400, 'that name has no letters or numbers in it');
   // the three set labels are labels `channels.grp` carries, so a channel of that name would be a second
-  // `Custom` (or `Antenna`) chip on the next scan
-  const reserved = [INCLUDED_CHIP, CUSTOM_CHIP, ANTENNA_CHIP].find((r) => sameGroup(r, label));
+  // `Custom` (or `Antenna`) chip on the next scan. A retired label is refused too: a channel called
+  // `Included` would put the old chip back on the guide of an install that still holds one.
+  const reserved = [SIGNATURE_CHIP, ...RETIRED_CHIPS, CUSTOM_CHIP, ANTENNA_CHIP].find((r) => sameGroup(r, label));
   if (reserved) throw withStatus(409, `"${reserved}" is the name of a guide chip: choose another`);
   const taken = db.prepare("SELECT name FROM libraries WHERE TRIM(COALESCE(channel_group,''))<>'' AND lower(TRIM(channel_group))=lower(?) LIMIT 1").get(label);
   if (taken) throw withStatus(409, `"${taken.name}" already uses "${label}" as its channel group`);

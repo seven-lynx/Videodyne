@@ -1,10 +1,13 @@
-# Starter channels
+# Signature channels
 
 A first run should have something to watch before a library is added. The starter catalog is that
 content: a curated allowlist of public-domain and Creative Commons programmes on archive.org, plus the
-24/7 channels their own owners run, held as data in `src/starters/` and validated by a tool. Nothing is
-downloaded - a starter item's `path` is the archive.org URL itself, and a live pack is a stream URL,
-both of which the broadcaster already knows how to read (`docs/BROADCAST.md`).
+24/7 channels their own owners run, held as data in `src/starters/` and validated by a tool. The guide
+calls the set **Signature** - the channels Videodyne signs its name to - while the code and this page
+keep the older word: a pack is `libraries.type='starter'`, its path is `starter://<id>`, and each one
+lives in `src/starters/`. Nothing is downloaded - a starter item's `path` is the archive.org URL
+itself, and a live pack is a stream URL, both of which the broadcaster already knows how to read
+(`docs/BROADCAST.md`).
 
 The catalog is data, not a search. archive.org is a host, not a rights clearing house: a collection
 holds whatever its uploaders put there, including restorations of films that are public domain in
@@ -71,7 +74,7 @@ click away on the Libraries tab.
 
 That group names the channel and is not a chip of its own: the guide's chips are categories, and a chip
 per pack would be a row of tabs holding one channel each, beside the TV or Movies chip that already
-lists it. Every pack is under one chip for the whole set instead - **Included**, the channels that came
+lists it. Every pack is under one chip for the whole set instead - **Signature**, the channels that came
 with Videodyne - so a guide with packs can filter to them without a tab each (`docs/CHANNELS.md`).
 
 A `talk_interviews` pack is the same idea with spoken-word rows: one shuffled station named after the
@@ -185,7 +188,7 @@ publishes under Creative Commons, is the viewer's own call, and it has to be the
 can check it. Reading a channel means yt-dlp and YouTube's terms, and the library is off until somebody
 adds one - that is the whole of the opt-in.
 
-## Music channels by genre, opt-in
+## Music video channels, opt-in
 
 The Libraries tab offers one music-video channel per genre (`src/music.js`), each naming the curator whose
 channel it reads: UKF for drum & bass, NewRetroWave for synthwave, GemsOnVHS for americana, and so on.
