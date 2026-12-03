@@ -246,7 +246,7 @@ const odChipFx = () => ({
   year: (v) => odReset({ year: v }),
 });
 function odReset(patch) {
-  S.ond = { ...S.ond, ...patch, offset: 0, view: 'grid' };
+  S.ond = { ...S.ond, ...patch, offset: 0, view: 'grid', sel: 0, epSel: 0 };
   renderToolbar(); odLoad();
 }
 
@@ -261,6 +261,7 @@ async function odLoad() {
     const page = await api(od.listUrl(st));
     if (ticket !== odTicket) return;
     Object.assign(st, { items: page.items, total: page.total, facets: page.facets || st.facets, loading: false });
+    st.sel = Math.min(st.sel || 0, Math.max(0, st.items.length - 1)); // a shorter page cannot keep the cursor past its end
     // The resume bars come from the continue list - one call for the whole grid, and the eight most
     // recent places are the ones being looked for. The detail page asks for its own row, which is exact.
     const c = await api(`/api/ondemand/continue?viewer=${encodeURIComponent(viewer)}`).catch(() => null);
@@ -279,7 +280,7 @@ async function odLoad() {
 /** Which page of the mode is up: the grid, one film or episode, or one series. */
 function renderOnDemand() {
   const st = S.ond, g = $('#guide');
-  if (st.view === 'series' && st.series) return g.replaceChildren(od.seriesView(h, art, st.series, odViewFx()));
+  if (st.view === 'series' && st.series) return g.replaceChildren(od.seriesView(h, art, st.series, odViewFx(), st.epSel || 0));
   if (st.view === 'detail' && st.item) return g.replaceChildren(od.detail(h, art, st.item, st.place, odViewFx()));
   return g.replaceChildren(od.grid(h, art, st, odViewFx()));
 }
@@ -325,6 +326,7 @@ async function odOpenSeries(showId) {
   try { s = await api(`/api/shows/${showId}`); } catch (e) { say(`Cannot open that series: ${e.message}`); return; }
   S.ond.series = s;
   S.ond.view = 'series';
+  S.ond.epSel = 0;
   renderGuide();
 }
 
@@ -337,12 +339,52 @@ async function odOpenEpisode(e, showId) {
   renderGuide();
 }
 
-/** Back: an episode returns to its series, and everything else to the grid. */
+/** Back: an episode returns to its series, and everything else to the grid, then to the guide. */
 function odBack() {
   const st = S.ond;
   if (st.view === 'detail' && st.item?.showId) st.view = 'series';
-  else { st.view = 'grid'; st.item = null; st.place = null; }
+  else if (st.view !== 'grid') { st.view = 'grid'; st.item = null; st.place = null; }
+  else { setMode('guide'); return; } // Escape on the grid is the way out of the library
   renderGuide();
+  odPaintSelection();
+}
+
+/**
+ * Move the cursor (OND O6). A row step is a whole line of tiles, and how wide a line is belongs to the
+ * viewport rather than to this file, so the rendered column count is read back - the only honest source.
+ * A series page moves through one flat list of episodes, which is the order `od.flatEpisodes` gives.
+ */
+function odMove(step, row = false) {
+  const st = S.ond;
+  if (st.view === 'series') {
+    const n = od.flatEpisodes(st.series).length;
+    if (!n) return;
+    st.epSel = Math.max(0, Math.min(n - 1, (st.epSel || 0) + step));
+    return odPaintSelection();
+  }
+  if (st.view !== 'grid' || !st.items.length) return; // a detail page has nothing to move around
+  const cols = row ? getComputedStyle($('#guide .odgrid')).gridTemplateColumns.split(' ').filter(Boolean).length || 1 : 1;
+  st.sel = Math.max(0, Math.min(st.items.length - 1, (st.sel || 0) + step * cols));
+  odPaintSelection();
+}
+
+/** Re-draw the page and bring the cursor into view, the way the guide's `paintSel` does. */
+function odPaintSelection() {
+  renderGuide();
+  $('#guide .odtile.sel, #guide .odep.sel')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
+/** Enter: open the tile the cursor is on, open the selected episode, or play the page already open. */
+function odEnter() {
+  const st = S.ond;
+  if (st.view === 'series') {
+    const e = od.flatEpisodes(st.series)[st.epSel || 0];
+    if (e) odOpenEpisode(e, e.showId);
+    return;
+  }
+  if (st.view === 'detail' && st.item) { odPlay(st.item, 0); return; }
+  const it = st.items[st.sel || 0];
+  if (it) odOpen(it);
 }
 
 /**
@@ -761,6 +803,10 @@ addEventListener('keydown', (e) => {
   if (!act) return;
   switch (act.action) {
     case 'volume': setVolume(act.step); break;
+    case 'move': odMove(act.step); break;                       // the library's cursor (OND O6)
+    case 'move-row': odMove(act.step, true); break;
+    case 'open': odEnter(); break;
+    case 'back': if (S.mode === 'ondemand') odBack(); break;
     case 'channel': channelUpDown(act.step); break;
     case 'browse-channel': stepChannel(act.step); break;
     case 'browse-programme': stepProg(act.step); break;
@@ -777,7 +823,7 @@ addEventListener('keydown', (e) => {
     case 'live': goLive(); break;
     case 'filter': cycleFilter(act.step); break;
     case 'fullscreen': toggleFullscreen(); break;
-    case 'guide': exitFullscreen(); break;
+    case 'guide': if (S.mode === 'ondemand') setMode('guide'); else exitFullscreen(); break;
     case 'stop': stopPlaying(); break;
     case 'subtitles': toggleSubtitles(); break;
     case 'mute': video.muted = !video.muted; break;

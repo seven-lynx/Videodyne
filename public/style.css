@@ -269,6 +269,7 @@ textarea { width: 100%; min-height: 80px; }
 .odtile > .odart { width: 100%; aspect-ratio: 2 / 3; background: var(--past); }
 .odtile .t { padding: 6px 8px 0; font-weight: 700; font-size: .92em; line-height: 1.2; }
 .odtile .s { padding: 2px 8px 8px; color: var(--dim); font-size: .8em; }
+.odtile.sel { border-color: var(--sel); outline: 2px solid var(--sel); outline-offset: -2px; }
 .odbar { height: 4px; background: var(--line); }
 .odbar i { display: block; height: 100%; background: var(--accent); }
 .odmsg { padding: 40px; text-align: center; color: var(--dim); }
@@ -286,6 +287,8 @@ textarea { width: 100%; min-height: 80px; }
 .odsea { border-top: 1px solid var(--line); margin-top: 10px; }
 .odep { display: flex; gap: 12px; align-items: baseline; padding: 6px 8px; border-radius: var(--radius); cursor: pointer; }
 .odep:hover, .odep:focus { background: var(--cell); outline: none; }
+.odep.sel { background: var(--sel); color: var(--sel-txt); }
+.odep.sel .n, .odep.sel .s { color: var(--sel-txt); }
 .odep .n { width: 2.2em; color: var(--sel); font-weight: 700; }
 .odep .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .odep .s { color: var(--dim); font-size: .85em; }

@@ -70,16 +70,46 @@ export const CARD = Object.freeze({
 });
 
 /**
+ * The library's grid and its pages (OND O6). The arrows move a selection rather than a channel, so they
+ * are their own actions - a row step and a one-item step, because a grid's width belongs to the viewport
+ * and the host is what knows it - `Enter` opens what is selected and `Escape` goes back one page. A digit
+ * is not in this table and not in `SHARED`, so a number stops being a channel number the moment the grid
+ * is up: there is no channel there to number.
+ */
+export const ONDEMAND = Object.freeze({
+  ArrowUp: ['move-row', -1],
+  ArrowDown: ['move-row', 1],
+  ArrowLeft: ['move', -1],
+  ArrowRight: ['move', 1],
+  Enter: ['open', 0],
+  Escape: ['back', 0],
+});
+
+/**
+ * The mode-free keys the grid still honours: the transport, the volume, the picture. `[`/`]` are not
+ * here (a filter is a predicate over a channel), nor `,`/`.`'s channel step, nor the info card, and `G`
+ * is, because leaving the library for the guide is the one thing a viewer will press.
+ */
+const GRID_SHARED = new Set(['volume', 'seek', 'pause', 'stop', 'subtitles', 'fullscreen', 'mute', 'guide']);
+
+/**
  * Resolve one keystroke to an action, or `null` when the player has no use for it.
  * @param {string} key `KeyboardEvent.key`
- * @param {{fullscreen?: boolean, typing?: boolean, modal?: boolean, card?: boolean}} [ctx] `fullscreen` is
- *   the player filling the screen (the arrows are its own there), `typing` the event's target being an
- *   input, `modal` the setup dialog being open, `card` the guide's programme card.
+ * @param {{fullscreen?: boolean, typing?: boolean, modal?: boolean, card?: boolean, ondemand?: boolean}} [ctx]
+ *   `fullscreen` is the player filling the screen (the arrows are its own there), `typing` the event's
+ *   target being an input, `modal` the setup dialog being open, `card` the guide's programme card, and
+ *   `ondemand` the library's grid or one of its pages.
  * @returns {{action: string, step: number}|null} `step` is 0 for an action with no direction.
  */
 export function resolveKey(key, ctx = {}) {
   if (!key) return null;
   if (ctx.typing || ctx.modal) return null; // a dialog or a text field owns its own keys
+  if (ctx.ondemand) {
+    const grid = ONDEMAND[key];
+    if (grid) return { action: grid[0], step: grid[1] };
+    const shared = SHARED[key];
+    return shared && GRID_SHARED.has(shared[0]) ? { action: shared[0], step: shared[1] } : null;
+  }
   const own = ctx.card ? CARD[key] : null; // the card claims two keys; the rest are the guide's as usual
   const hit = own || (ctx.fullscreen ? PLAYER[key] : GUIDE[key]) || SHARED[key];
   if (hit) return { action: hit[0], step: hit[1] };

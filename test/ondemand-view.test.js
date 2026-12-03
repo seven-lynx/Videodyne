@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   SORTS, TYPES, PAGE, BACK, newState, listUrl, clock, resumeLabel, progressFraction,
-  chips, grid, detail, seriesView,
+  chips, grid, detail, seriesView, flatEpisodes,
 } from '../public/ondemand.js';
 
 // The library view is drawn by a module no browser test can reach - there is no browser here - so it is
@@ -143,4 +143,37 @@ test('the series page lists its seasons and every episode, in the order the rout
   assert.match(seen, /Pilot/);
   assert.match(seen, /Again/);
   assert.match(seen, /3 episodes/);
+});
+
+// OND O6: the cursor is one index into one list, so the grid and the series page mark the row the arrows
+// are on - and the flattening the series page draws in is exported, so the host cannot derive a second order.
+test('the cursor marks one tile, and a series flattens to the order the page draws', () => {
+  const st = {
+    ...newState(), loading: false, sel: 1, items: [
+      { id: 1, kind: 'movie', title: 'Arrival', runtime: 6000, posterId: null },
+      { id: 2, kind: 'movie', title: 'Zulu', runtime: 6000, posterId: null },
+    ],
+  };
+  const g = grid(h, art, st, handlers());
+  const tiles = nodes(g, 'odtile');
+  assert.equal(tiles.length, 2);
+  assert.equal(tiles.filter((t) => String(t.props.class).includes('sel')).length, 1, 'exactly one tile is the cursor');
+  assert.match(String(tiles[1].props.class), /\bsel\b/, 'and it is the second one');
+
+  const s = {
+    id: 4, title: 'Nightshade', seasons: [
+      { season: 1, episodes: [{ id: 11, title: 'Pilot', episode: 1 }, { id: 12, title: 'Second', episode: 2 }] },
+      { season: 2, episodes: [{ id: 13, title: 'Again', episode: 1 }] },
+    ],
+  };
+  const flat = flatEpisodes(s);
+  assert.deepEqual(flat.map((e) => e.id), [11, 12, 13], 'seasons in order, then episodes in order');
+  assert.deepEqual(flat.map((e) => e.showId), [4, 4, 4], 'every episode knows the series it belongs to');
+  assert.deepEqual(flat.map((e) => e.season), [1, 1, 2]);
+
+  const v = seriesView(h, art, s, handlers(), 2);
+  const rows = nodes(v, 'odep');
+  assert.equal(rows.length, 3);
+  assert.equal(rows.filter((r) => String(r.props.class).includes('sel')).length, 1);
+  assert.match(String(rows[2].props.class), /\bsel\b/, 'the third episode is the cursor');
 });

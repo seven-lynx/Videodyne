@@ -23,11 +23,11 @@ export const PAGE = 200;
 /** Under this many seconds a stored place is the beginning, not a resume. */
 export const BACK = 5;
 
-/** A fresh grid: unfiltered, A–Z, first page, nothing drawn yet. */
+/** A fresh grid: unfiltered, A–Z, first page, nothing drawn yet, cursor on the first tile. */
 export function newState() {
   return {
     sort: 'title', type: '', genre: '', year: '', offset: 0, items: [], total: 0,
-    view: 'grid', item: null, showId: null, loading: true, error: '',
+    view: 'grid', item: null, showId: null, loading: true, error: '', sel: 0, epSel: 0,
     facets: { genre: [], year: [], type: { movie: 0, series: 0 } },
   };
 }
@@ -121,11 +121,24 @@ export function grid(h, art, st, on) {
     return h('div', { class: 'odmsg' }, st.loading ? 'Reading the library…'
       : 'Nothing to show: add a library in Setup, or clear a chip.');
   }
-  return h('div', { class: 'odgrid' }, ...st.items.map((it) => h('div', { class: 'odtile', tabindex: '0', onclick: () => on.open(it) },
-    it.posterId ? art(it.posterId) : h('div', { class: 'odart' }),
-    h('div', { class: 't' }, it.title),
-    h('div', { class: 's' }, tileSub(it)),
-    it.position ? resumeBar(h, it.position, it.duration) : null)));
+  const sel = st.sel ?? 0;
+  return h('div', { class: 'odgrid' }, ...st.items.map((it, i) => h('div', {
+    class: `odtile ${i === sel ? 'sel' : ''}`, tabindex: '0', onclick: () => on.open(it),
+  },
+  it.posterId ? art(it.posterId) : h('div', { class: 'odart' }),
+  h('div', { class: 't' }, it.title),
+  h('div', { class: 's' }, tileSub(it)),
+  it.position ? resumeBar(h, it.position, it.duration) : null)));
+}
+
+/**
+ * Every episode of a series in the order the page draws them, each carrying `showId` -> `[episode]`.
+ *
+ * The page draws seasons, but the cursor is one index into one list: flattening here means the arrows,
+ * the page and the route all agree on what "the third episode" means without the host re-deriving it.
+ */
+export function flatEpisodes(s) {
+  return (s?.seasons || []).flatMap((sea) => (sea.episodes || []).map((e) => ({ ...e, season: sea.season, showId: s.id })));
 }
 
 /**
@@ -161,11 +174,15 @@ export function detail(h, art, it, place, on) {
         it.showId ? h('button', { class: 'sm', onclick: () => on.series(it.showId) }, 'Go to Series') : null)));
 }
 
-/** One series: its own page, then a row per episode in season order, each opening that episode. */
-export function seriesView(h, art, s, on) {
+/**
+ * One series: its own page, then a row per episode in season order, each opening that episode. `sel` is
+ * the cursor the arrows move, indexed in `flatEpisodes(s)` order - the same order this draws.
+ */
+export function seriesView(h, art, s, on, sel = 0) {
   const bits = [s.year ? String(s.year) : '', s.mpaa || '',
     s.rating ? `★ ${Number(s.rating).toFixed(1)}` : '', `${s.episodes} episode${s.episodes === 1 ? '' : 's'}`]
     .filter(Boolean);
+  let i = -1;
   return h('div', { class: 'oddetail wide' },
     h('div', { class: 'odart' }, s.posterId ? art(s.posterId) : null),
     h('div', { class: 'odbody' },
@@ -175,10 +192,13 @@ export function seriesView(h, art, s, on) {
       h('div', { class: 'plot' }, s.plot || ''),
       ...s.seasons.map((sea) => h('div', { class: 'odsea' },
         h('h3', {}, sea.season ? `Season ${sea.season}` : 'Episodes'),
-        ...sea.episodes.map((e) => h('div', { class: 'odep', tabindex: '0', onclick: () => on.episode(e, s.id) },
-          h('span', { class: 'n' }, e.episode != null ? String(e.episode).padStart(2, '0') : '—'),
-          h('span', { class: 't' }, e.title),
-          h('span', { class: 's' }, e.runtime ? `${Math.round(e.runtime / 60)} min` : '')))))));
+        ...sea.episodes.map((e) => {
+          i += 1;
+          return h('div', { class: `odep ${i === sel ? 'sel' : ''}`, tabindex: '0', onclick: () => on.episode(e, s.id) },
+            h('span', { class: 'n' }, e.episode != null ? String(e.episode).padStart(2, '0') : '—'),
+            h('span', { class: 't' }, e.title),
+            h('span', { class: 's' }, e.runtime ? `${Math.round(e.runtime / 60)} min` : ''));
+        })))));
 }
 
 
