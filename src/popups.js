@@ -5,6 +5,10 @@
 // rescan. A miss is cached exactly like a hit: an ambiguous or empty track must not be re-asked on
 // every airing, and 30 days is the window that lets a later pass retry without asking constantly.
 
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+
 /** How long a fact set is trusted, in seconds: these sources move in months, not in minutes. */
 export const FACT_TTL = 30 * 24 * 3600;
 /** The same window, under the name the plan and the docs use for a track that had nothing to say. */
@@ -140,4 +144,41 @@ export function buildPopupAss(facts, { W, H, duration, key = '', font = 'DejaVu 
     start += MIN_GAP + Math.floor(rnd() * (MAX_GAP - MIN_GAP + 1));
   }
   return ev.length ? head + ev.join('\n') + '\n' : null;
+}
+// ---- the file the broadcast path burns (POP/P5) ---------------------------------------------------
+// The broadcast path does zero network I/O (D6): this reads a cached row and writes an .ass, and a track
+// nobody warmed airs exactly as it did before - no filter, no wait, no log line. It is the `streams.js:101`
+// degrade, applied to facts rather than to subtitles.
+
+/** A channel may switch its own pop-ups off (POP/P12); a database older than that column reads as on. */
+function channelOff(db, channelId) {
+  if (channelId == null) return false;
+  try { return db.prepare('SELECT popups FROM channels WHERE id=?').get(channelId)?.popups === 0; } catch { return false; }
+}
+
+/**
+ * The ASS file to burn for this track, or null when it airs unchanged.
+ *
+ * `enabled` is the setting rather than a read of it, because the caller already has it: `popupsEnabled`
+ * defaults to false, so a fresh install is silent until the owner asks for pop-ups. `dir` is the config
+ * folder's `popups`, given rather than derived so this module keeps no opinion about where config lives.
+ * The file is named from the cache row, so a re-airing of a re-rendered track cannot leave two.
+ */
+export function popupSubtitle(db, meta, { enabled = false, dir, W, H, font = 'DejaVu Sans', lead = '', channelId = null, now = Date.now() / 1000 } = {}) {
+  try {
+    if (enabled !== true || !dir) return null;
+    if (channelOff(db, channelId)) return null;
+    const row = readFacts(db, factKey(meta), now);
+    if (row?.status !== 'hit' || !row.facts?.length) return null;
+    // the item's runtime is what the schedule gave the block; a track that never probed still gets a file
+    // with room for one pop-up rather than nothing at all
+    const duration = Number(meta?.runtime) > 0 ? Number(meta.runtime) : 240;
+    const ass = buildPopupAss(row.facts, { W, H, duration, key: row.key, font, lead });
+    if (!ass) return null;
+    fs.mkdirSync(dir, { recursive: true });
+    const name = crypto.createHash('md5').update(`${row.key}|${row.fetched}|${duration}|${W}x${H}|${lead}`).digest('hex');
+    const file = path.join(dir, `${name}.ass`);
+    if (!fs.existsSync(file)) fs.writeFileSync(file, ass);
+    return file;
+  } catch { return null; }   // a read-only config folder, a rotated database: the track airs unchanged
 }

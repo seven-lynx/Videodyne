@@ -2,7 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { SCHEMA } from '../src/db.js';
-import { FACT_TTL, MISS_TTL, buildPopupAss, factKey, readFacts, usableFact, writeFacts } from '../src/popups.js';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { FACT_TTL, MISS_TTL, buildPopupAss, factKey, popupSubtitle, readFacts, usableFact, writeFacts } from '../src/popups.js';
 
 // The cache a music video's pop-ups are read from (POP/P1). One table, keyed by artist|title|year, and
 // it holds a recorded miss as deliberately as a fact: an ambiguous or empty track must not be re-asked
@@ -136,3 +139,30 @@ test('D11 is applied before anything is drawn', () => {
   assert.equal(usableFact('Short but true.'), false, 'under 40 characters');
   assert.equal(usableFact('The singer died in a car crash the same year the single was released.'), false, 'the deny-list is the one thing a pop-up must never say');
 });
+// ---- the file the broadcast path burns (POP/P5) ---------------------------------------------------
+// A track nobody warmed must air exactly as it did before: no file, no filter, no wait. What the
+// broadcast path reads is the cache and nothing else - the fetching is the warm loop's job (P6).
+const META = { kind: 'musicvideo', artist: 'Morrissey', title: 'Suedehead', year: 1988, runtime: 240 };
+const tempDir = (fn) => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'videodyne-popups-')); try { return fn(dir); } finally { fs.rmSync(dir, { recursive: true, force: true }); } };
+
+test('a warmed track yields one .ass file, a recorded miss yields none, and a re-airing names the same file', () => tempDir((dir) => {
+  const db = fresh();
+  const opts = { enabled: true, dir, W: 1280, H: 720, now: 1000 };
+  assert.equal(popupSubtitle(db, META, opts), null, 'no row: the track airs unchanged');
+  writeFacts(db, factKey(META), { status: 'miss', now: 1000 });
+  assert.equal(popupSubtitle(db, META, opts), null, 'a recorded miss is not a pop-up');
+  writeFacts(db, factKey(META), { status: 'hit', facts: [FACT], now: 1000 });
+  const file = popupSubtitle(db, META, opts);
+  assert.ok(file && fs.existsSync(file), 'a warmed track burns the file');
+  assert.match(path.basename(file), /^[0-9a-f]{32}\.ass$/, 'a name of its own, so a path cannot break the filter graph');
+  assert.equal(popupSubtitle(db, META, opts), file, 'the second airing names the file the first one wrote');
+  assert.equal(fs.readdirSync(dir).length, 1, 'and never a second copy of it');
+}));
+
+test('the switch is the only gate on this path, and it is off until the owner turns it on', () => tempDir((dir) => {
+  const db = fresh();
+  writeFacts(db, factKey(META), { status: 'hit', facts: [FACT], now: 1000 });
+  assert.equal(popupSubtitle(db, META, { enabled: false, dir, W: 1280, H: 720, now: 1000 }), null);
+  assert.equal(popupSubtitle(db, META, { dir, W: 1280, H: 720, now: 1000 }), null, 'absent is off, not on');
+  assert.ok(popupSubtitle(db, META, { enabled: true, dir, W: 1280, H: 720, now: 1000 }));
+}));

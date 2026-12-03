@@ -11,6 +11,7 @@ import { logoFile } from './logos.js';
 import { prepare as prepareNarration, cached as cachedNarration } from './tts.js';
 import { findLyrics, buildAss, fontFamily, parseLyrics } from './lyrics.js';
 import { resolveMedia, isRemote, remoteLyrics } from './mediaserver.js';
+import { popupSubtitle } from './popups.js';
 import { select as selectStreams, subtitleFilter, filterPath, stageAsset, announceVolume } from './streams.js';
 import { openLive, forgetLive, isUrl } from './iptv.js';
 import { isYtPath, playableFor, forgetYt } from './youtube.js';
@@ -438,6 +439,15 @@ export class Broadcaster {
     let vf = e.vf;
     // preferred-language audio track, and subtitles burned in when the file has no audio in that language (see streams.js)
     if (pick?.subs) vf += ',' + subtitleFilter(pick.subs, offset, { stage: (f) => this.asset(f) });
+    // pop-up facts for a music video (POP): a file the warm loop already wrote from the cache. Nothing is
+    // fetched here, so a track nobody warmed leaves the graph exactly as it was and starts at once.
+    if (meta?.kind === 'musicvideo') {
+      const pop = popupSubtitle(this.db, meta, {
+        enabled: getSettings(this.db).popupsEnabled, dir: path.join(cfg.configDir, 'popups'),
+        W: cfg.width, H: cfg.height, font: fontFamily(cfg.fontFile), channelId: this.id,
+      });
+      if (pop) vf += ',' + subtitleFilter(pop, offset, { stage: (f) => this.asset(f) });
+    }
     // music video: "Artist - Title" lower-third for the first few seconds of each track
     if (meta?.kind === 'musicvideo' && fs.existsSync(cfg.fontFile) && offset < 6) {
       const { height: H } = cfg;
