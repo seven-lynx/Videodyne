@@ -1,0 +1,184 @@
+// The library as a mode of the guide: films and series, browsed beside the schedule rather than in it.
+//
+// `public/app.js` owns the guide - chips over channels, the arrows, the player. This module owns the one
+// view that is not about a channel, and it exists because a chip cannot be one: a chip is a predicate
+// over a channel, and this lists files (plan OND, D9). It imports nothing: the host passes `h`, `art`
+// and its own callbacks in, so `public/` stays dependency-free and every function here reads on its own.
+//
+// Three things it assumes, each measured rather than guessed:
+//  1. Every row is a film or a series. `src/ondemand.js` filters by kind before it answers, so no
+//     channel, track or clip can arrive - and there is no `tune()` anywhere in this file.
+//  2. `runtime = 0` is ordinary (`src/media.js:106`). The resume bar divides only by a duration it
+//     actually has, and the label falls back to a clock.
+//  3. Which rung of the ladder plays a file is the server's answer (`GET /vod/:id/verdict`), never this
+//     module's: `on.play(item, from)` is the host's, and the host picks `/file` or `/stream`.
+
+/** The three orders the grid draws. The ids are what `GET /api/ondemand?sort=` takes. */
+export const SORTS = [['title', 'A–Z'], ['year', 'Newest'], ['genre', 'Genre']];
+/** The scopes. An empty id is the whole catalogue, which is what the route does with no `type`. */
+export const TYPES = [['', 'Everything'], ['movie', 'Films'], ['series', 'Series']];
+
+/** `src/ondemand.js` DEFAULT_LIMIT: asking for a page asks for that many. */
+export const PAGE = 200;
+/** Under this many seconds a stored place is the beginning, not a resume. */
+export const BACK = 5;
+
+/** A fresh grid: unfiltered, A–Z, first page, nothing drawn yet. */
+export function newState() {
+  return {
+    sort: 'title', type: '', genre: '', year: '', offset: 0, items: [], total: 0,
+    view: 'grid', item: null, showId: null, loading: true, error: '',
+    facets: { genre: [], year: [], type: { movie: 0, series: 0 } },
+  };
+}
+
+/** The catalogue URL a state asks for. Pure, so a click's query can be asserted with no page. */
+export function listUrl(st) {
+  const q = new URLSearchParams();
+  q.set('sort', st.sort || 'title');
+  if (st.type) q.set('type', st.type);
+  if (st.genre) q.set('genre', st.genre);
+  if (st.year) q.set('year', st.year);
+  q.set('offset', String(st.offset || 0));
+  q.set('limit', String(PAGE));
+  return `/api/ondemand?${q}`;
+}
+
+/** Seconds -> `1:02:03` or `2:05`. Anything that is not a positive number is `0:00`, never `NaN`. */
+export function clock(seconds) {
+  const n = Number(seconds);
+  const s = Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  const mm = h ? String(m).padStart(2, '0') : String(m);
+  return `${h ? `${h}:` : ''}${mm}:${String(sec).padStart(2, '0')}`;
+}
+
+/**
+ * What the resume button says.
+ *
+ * A place under five seconds is the beginning and a place within five seconds of the end is the end:
+ * resuming either one is a stop dressed up as a button, so both read "Play from beginning".
+ */
+export function resumeLabel(position, duration) {
+  const p = Number(position) || 0, d = Number(duration) || 0;
+  if (p < BACK) return 'Play from beginning';
+  if (d > 0 && d - p < BACK) return 'Play from beginning';
+  return `Resume at ${clock(p)}`;
+}
+
+/** How full the resume bar is -> 0..1, and 0 when nothing knows the duration. */
+export function progressFraction(position, duration) {
+  const p = Number(position) || 0, d = Number(duration) || 0;
+  if (!(d > 0) || p <= 0) return 0;
+  return Math.min(1, p / d);
+}
+
+// ------------------------------------------------------------------ the views
+// Each takes `h` and `art` from the host rather than importing them, so this file has no dependency and
+// no module-scope state: what to draw is an argument, which is what makes a view re-drawable.
+
+/** The thin bar under a tile that says how much of it has been watched. Nothing when nothing has. */
+export function resumeBar(h, position, duration) {
+  return h('div', { class: 'odbar' },
+    h('i', { style: `width:${Math.round(progressFraction(position, duration) * 100)}%` }));
+}
+
+/** One chip. `count` is the number the server's facets carry, or null where it has none to give. */
+const chip = (h, label, count, on, click) => h('button', { class: `chip ${on ? 'on' : ''}`, onclick: click },
+  label, count == null ? null : h('small', {}, String(count)));
+
+/**
+ * The chip block above the grid: three sort orders, the three scopes, then one row each for the genres
+ * and the years the catalogue itself reported. A facet row with nothing in it draws nothing, because 0
+ * genres is a library nobody tagged - a lone "Uncategorised" chip is noise.
+ */
+export function chips(h, st, on) {
+  const facet = (title, rows, active, pick) => (rows.length ? h('div', { class: 'odrow' },
+    h('span', { class: 'odlabel' }, title),
+    ...rows.map((r) => chip(h, r.label, r.n, r.name === active, () => pick(r.name === active ? '' : r.name)))) : null);
+  return h('div', { class: 'odchips' },
+    h('div', { class: 'odrow' }, h('span', { class: 'odlabel' }, 'Sort'),
+      ...SORTS.map(([id, label]) => chip(h, label, null, st.sort === id, () => on.sort(id)))),
+    h('div', { class: 'odrow' }, h('span', { class: 'odlabel' }, 'Show'),
+      ...TYPES.map(([id, label]) => chip(h, label, id ? st.facets.type[id] ?? 0 : null, st.type === id, () => on.type(id)))),
+    facet('Genre', st.facets.genre.map((g) => ({ name: g.name, label: g.name, n: g.n })), st.genre, on.genre),
+    facet('Year', st.facets.year.map((y) => ({ name: String(y.year), label: String(y.year), n: y.n })), st.year, on.year));
+}
+
+/** The second line under a tile: what it is, in the words a viewer uses for it. */
+function tileSub(it) {
+  if (it.kind === 'series') return `${it.episodes} episode${it.episodes === 1 ? '' : 's'}`;
+  return [it.year ? String(it.year) : '', it.runtime ? `${Math.round(it.runtime / 60)} min` : ''].filter(Boolean).join(' · ');
+}
+
+/**
+ * The grid: one tile per film or series, with its art, its title and a resume bar when it has a place.
+ * A library with no art still draws a tile - the poster is the only thing allowed to be missing.
+ */
+export function grid(h, art, st, on) {
+  if (st.error) return h('div', { class: 'odmsg' }, `Could not read the library: ${st.error}`);
+  if (!st.items.length) {
+    return h('div', { class: 'odmsg' }, st.loading ? 'Reading the library…'
+      : 'Nothing to show: add a library in Setup, or clear a chip.');
+  }
+  return h('div', { class: 'odgrid' }, ...st.items.map((it) => h('div', { class: 'odtile', tabindex: '0', onclick: () => on.open(it) },
+    it.posterId ? art(it.posterId) : h('div', { class: 'odart' }),
+    h('div', { class: 't' }, it.title),
+    h('div', { class: 's' }, tileSub(it)),
+    it.position ? resumeBar(h, it.position, it.duration) : null)));
+}
+
+/**
+ * One film or one episode, with the buttons `OND` is done when they work.
+ *
+ * `it` is the host's normalised row: `{id, title, sub, plot, year, mpaa, rating, runtime, cast:[names],
+ * studios, posterId, kind, season, episode, showId}`; `place` is `{position, duration}` from the progress
+ * route. The resume button is not drawn when there is nothing to resume, which leaves "Play from
+ * beginning" as the only button on a film nobody has started - and no button at all is hidden behind a
+ * disabled state a viewer would have to interpret.
+ */
+export function detail(h, art, it, place, on) {
+  const sub = it.kind === 'series' ? 'Series' : it.season != null
+    ? `Season ${it.season}${it.episode != null ? ` · Episode ${it.episode}` : ''}` : 'Film';
+  const bits = [sub, it.year ? String(it.year) : '', it.mpaa || '',
+    it.rating ? `★ ${Number(it.rating).toFixed(1)}` : '', it.runtime ? `${Math.round(it.runtime / 60)} min` : '']
+    .filter(Boolean);
+  const at = Number(place?.position) || 0;
+  const dur = Number(place?.duration) || Number(it.runtime) || 0;
+  return h('div', { class: 'oddetail' },
+    h('div', { class: 'odart' }, it.posterId ? art(it.posterId) : null),
+    h('div', { class: 'odbody' },
+      h('div', { class: 'odback' }, h('button', { class: 'sm', onclick: on.back }, '← Back')),
+      h('h2', {}, it.title),
+      it.sub ? h('div', { class: 'sub' }, it.sub) : null,
+      h('div', { class: 'meta' }, bits.join(' · ')),
+      h('div', { class: 'plot' }, it.plot || 'No description for this one.'),
+      it.cast?.length ? h('div', { class: 'cast' }, 'Starring: ' + it.cast.slice(0, 6).join(', ')) : null,
+      it.studios?.length ? h('div', { class: 'cast' }, 'Studio: ' + it.studios.join(', ')) : null,
+      h('div', { class: 'odacts' },
+        h('button', { class: 'sm on', onclick: () => on.play(it, 0) }, 'Play from beginning'),
+        at >= BACK ? h('button', { class: 'sm', onclick: () => on.play(it, at) }, resumeLabel(at, dur)) : null,
+        it.showId ? h('button', { class: 'sm', onclick: () => on.series(it.showId) }, 'Go to Series') : null)));
+}
+
+/** One series: its own page, then a row per episode in season order, each opening that episode. */
+export function seriesView(h, art, s, on) {
+  const bits = [s.year ? String(s.year) : '', s.mpaa || '',
+    s.rating ? `★ ${Number(s.rating).toFixed(1)}` : '', `${s.episodes} episode${s.episodes === 1 ? '' : 's'}`]
+    .filter(Boolean);
+  return h('div', { class: 'oddetail wide' },
+    h('div', { class: 'odart' }, s.posterId ? art(s.posterId) : null),
+    h('div', { class: 'odbody' },
+      h('div', { class: 'odback' }, h('button', { class: 'sm', onclick: on.back }, '← Back')),
+      h('h2', {}, s.title),
+      h('div', { class: 'meta' }, bits.join(' · ')),
+      h('div', { class: 'plot' }, s.plot || ''),
+      ...s.seasons.map((sea) => h('div', { class: 'odsea' },
+        h('h3', {}, sea.season ? `Season ${sea.season}` : 'Episodes'),
+        ...sea.episodes.map((e) => h('div', { class: 'odep', tabindex: '0', onclick: () => on.episode(e, s.id) },
+          h('span', { class: 'n' }, e.episode != null ? String(e.episode).padStart(2, '0') : '—'),
+          h('span', { class: 't' }, e.title),
+          h('span', { class: 's' }, e.runtime ? `${Math.round(e.runtime / 60)} min` : '')))))));
+}
+
+

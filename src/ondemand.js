@@ -222,6 +222,30 @@ export function continueWatching(db, viewer) {
 }
 
 /**
+ * One viewer's place in one file -> { position, duration, done }, or zeroes when there is none.
+ *
+ * `continueWatching` answers a list of eight, and a detail page opens one item that may be the ninth:
+ * it cannot learn its own place from a list, so this is the single-row read of the same table with the
+ * same rule (Q3) - a position stamped against an older `mtime` reads back as 0, because the file changed
+ * under the row. A viewer with nothing stored and an item nobody played are the same answer, 0.
+ */
+export function positionOf(db, viewer, item) {
+  const none = { position: 0, duration: null, done: false };
+  const who = viewerOf(viewer);
+  const id = Number(item);
+  if (!who || !Number.isInteger(id)) return none;
+  const r = db.prepare(`SELECT w.position, w.duration, w.done, w.mtime AS stamped, i.mtime AS file_mtime
+    FROM watch_state w JOIN items i ON i.id=w.item_id
+    WHERE w.viewer=? AND w.item_id=?`).get(who, id);
+  if (!r) return none;
+  return {
+    position: (r.stamped ?? null) === (r.file_mtime ?? null) ? r.position : 0,
+    duration: r.duration ?? null,
+    done: Boolean(r.done),
+  };
+}
+
+/**
  * The read routes, plus the position pair. `/api/items/:id` and `/api/art/:id` already answer the
  * detail page's metadata and picture, so only what they cannot express is here: a list, a series with
  * its seasons, and a place to resume from.
@@ -255,6 +279,17 @@ export function registerOnDemand(app, db) {
     const viewer = viewerOf(req.query?.viewer);
     if (!viewer) return reply.code(400).send({ error: 'a viewer id is required' });
     return continueWatching(db, viewer);
+  });
+
+  // The single-row read of the pair above: a detail page opens one item and cannot learn its own place
+  // from a list of eight, so it asks here. Same 400 for a missing viewer as the write, so a client that
+  // forgets its id hears the same thing from every route in the group.
+  app.get('/api/ondemand/progress', (req, reply) => {
+    const viewer = viewerOf(req.query?.viewer);
+    const item = Number(req.query?.item);
+    if (!viewer) return reply.code(400).send({ error: 'a viewer id is required' });
+    if (!Number.isInteger(item)) return reply.code(400).send({ error: 'item must be an item id' });
+    return { item, ...positionOf(db, viewer, item) };
   });
 }
 

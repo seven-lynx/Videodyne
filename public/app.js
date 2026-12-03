@@ -1,4 +1,5 @@
 import { resolveKey, VOLUME_STEP } from './keymap.js'; // the key table and the volume step it dispatches
+import * as od from './ondemand.js'; // the library view: the grid, its detail pages and the series page
 
 // replaceChildren stringifies null/arrays; make it behave like h() children
 const _rc = Element.prototype.replaceChildren;
@@ -33,7 +34,10 @@ const fmtDur = (s) => { const m = Math.round(s / 60); return m >= 60 ? `${Math.f
 // one is still honoured, and every write goes to the new key.
 const stored = (key, fallback) => localStorage.getItem(`videodyne-${key}`) ?? localStorage.getItem(`wbtv-${key}`) ?? fallback;
 const remember = (key, value) => localStorage.setItem(`videodyne-${key}`, value);
-const S = { allChannels: [], channels: [], epg: null, selCh: 0, selProg: null, playing: null, hls: null, card: false, detail: new Map(), digits: '', filter: stored('filter', 'all') };
+// `mode` is what the middle of the page is showing: the channel guide, or the library (OND O5). A mode
+// and not a chip, because `applyFilter` resets an empty filter back to `all` (plan D9) - and `ond` is
+// that view's own state: its chips, its page of rows, and which of its three pages is up.
+const S = { allChannels: [], channels: [], epg: null, selCh: 0, selProg: null, playing: null, hls: null, card: false, detail: new Map(), digits: '', filter: stored('filter', 'all'), mode: 'guide', ond: od.newState(), playingVod: null };
 const video = $('#video');
 let epgFrom = 0;
 // station logos: one background job on the server (src/logodl.js), polled while it runs
@@ -76,7 +80,17 @@ function cycleFilter(dir) {
   setFilter(vis[(i + dir + vis.length) % vis.length][0]);
 }
 function renderToolbar() {
+  // On Demand is pinned rather than filtered: a chip that nothing answers is hidden by the rule below,
+  // and a library with no films in it yet is exactly that case (plan OND, O5).
+  const entry = h('button', { class: `chip odentry ${S.mode === 'ondemand' ? 'on' : ''}`, onclick: () => setMode(S.mode === 'ondemand' ? 'guide' : 'ondemand') },
+    S.mode === 'ondemand' ? '← Guide' : 'On Demand', S.ond.total ? h('small', {}, String(S.ond.total)) : null);
+  if (S.mode === 'ondemand') {
+    $('#toolbar').replaceChildren(entry, od.chips(h, S.ond, odChipFx()));
+    $('#gname').textContent = 'ON DEMAND';
+    return;
+  }
   $('#toolbar').replaceChildren(
+    entry,
     filters().filter(([id, , fn]) => id === 'all' || id === S.filter || S.allChannels.some(fn)).map(([id, label, fn]) => h('button', { class: `chip ${id === S.filter ? 'on' : ''}`, onclick: () => setFilter(id) }, label, h('small', {}, String(S.allChannels.filter(fn).length)))),
     h('span', { class: 'hint' }, '[ ] to switch'),
     h('span', { class: 'logochip', id: 'logochip', hidden: !logoJob?.running }, logoChipText()));
@@ -175,6 +189,7 @@ function nextOf(ch, t = Date.now() / 1000) { return progsFor(ch).find((p) => p.s
 function tunable(ch, p, t = Date.now() / 1000) { return !!p && (p.start <= t && p.end > t || !currentOf(ch, t)); }
 
 function renderGuide() {
+  if (S.mode === 'ondemand') return renderOnDemand(); // the library draws itself (public/ondemand.js)
   const g = $('#guide');
   const scroll = { x: g.scrollLeft, y: g.scrollTop };
   g.replaceChildren();
@@ -207,6 +222,174 @@ function renderGuide() {
   if (scroll.x || scroll.y) { g.scrollLeft = scroll.x; g.scrollTop = scroll.y; }
   else g.scrollLeft = Math.max(0, (now - 1800 - epgFrom) / 60 * PX - 20);
 }
+
+// ------------------------------------------------------------------ on demand (OND O5)
+// The library, beside the guide rather than instead of it: a mode, its own chips, and three pages - the
+// grid, one film or episode, and one series. Nothing in this section calls `tune()`: "no channel appears
+// in it" is a property of the code here rather than a hope. `S.ond` holds the state, `public/ondemand.js`
+// draws it, and this is the part that talks to the server.
+
+/** Enter or leave the mode. Leaving keeps the grid's chips, so coming back is not starting over. */
+function setMode(mode) {
+  const next = mode === 'ondemand' ? 'ondemand' : 'guide';
+  if (next === S.mode) return;
+  S.mode = next;
+  if (next === 'ondemand') { S.ond.view = 'grid'; renderToolbar(); odLoad(); }
+  else { renderToolbar(); renderGuide(); selectNow(S.selCh, false); }
+}
+
+/** A chip was clicked: back to the first page under the new order or scope, and ask again. */
+const odChipFx = () => ({
+  sort: (v) => odReset({ sort: v || 'title' }),
+  type: (v) => odReset({ type: v }),
+  genre: (v) => odReset({ genre: v }),
+  year: (v) => odReset({ year: v }),
+});
+function odReset(patch) {
+  S.ond = { ...S.ond, ...patch, offset: 0, view: 'grid' };
+  renderToolbar(); odLoad();
+}
+
+/** The ticket that decides whose answer lands: a slow page must not overwrite a later click's page. */
+let odTicket = 0;
+
+async function odLoad() {
+  const st = S.ond, ticket = ++odTicket;
+  st.loading = true; st.error = '';
+  renderGuide();
+  try {
+    const page = await api(od.listUrl(st));
+    if (ticket !== odTicket) return;
+    Object.assign(st, { items: page.items, total: page.total, facets: page.facets || st.facets, loading: false });
+    // The resume bars come from the continue list - one call for the whole grid, and the eight most
+    // recent places are the ones being looked for. The detail page asks for its own row, which is exact.
+    const c = await api(`/api/ondemand/continue?viewer=${encodeURIComponent(viewer)}`).catch(() => null);
+    const places = new Map((c?.items || []).map((r) => [r.id, r]));
+    for (const it of st.items) {
+      const p = places.get(it.id);
+      if (p) { it.position = p.position; it.duration = p.duration; }
+    }
+  } catch (e) {
+    if (ticket !== odTicket) return;
+    st.loading = false; st.error = e.message;
+  }
+  renderToolbar(); renderGuide();
+}
+
+/** Which page of the mode is up: the grid, one film or episode, or one series. */
+function renderOnDemand() {
+  const st = S.ond, g = $('#guide');
+  if (st.view === 'series' && st.series) return g.replaceChildren(od.seriesView(h, art, st.series, odViewFx()));
+  if (st.view === 'detail' && st.item) return g.replaceChildren(od.detail(h, art, st.item, st.place, odViewFx()));
+  return g.replaceChildren(od.grid(h, art, st, odViewFx()));
+}
+
+/** What a tile, a button or an episode row does. Built per render, so a stale closure cannot survive. */
+const odViewFx = () => ({ open: odOpen, play: odPlay, series: odOpenSeries, episode: odOpenEpisode, back: odBack });
+
+/**
+ * One catalogue row plus what `/api/items/:id` adds, in one shape so the view reads one thing: the
+ * catalogue carries what a tile needs, the detail route carries what a page needs, and neither carries
+ * all of it. `cast` is the actors' names, because a page shows names and not rows.
+ */
+function odItem(it, meta) {
+  return {
+    id: it.id, kind: it.kind, title: it.title || meta?.title || 'Untitled',
+    year: it.year || meta?.year || null, mpaa: meta?.mpaa || null, rating: meta?.rating ?? null,
+    runtime: it.runtime || meta?.runtime || 0, season: it.season ?? meta?.season ?? null,
+    episode: it.episode ?? meta?.episode ?? null, posterId: it.posterId ?? null,
+    plot: meta?.plot || '',
+    cast: (meta?.actors || []).map((a) => (typeof a === 'string' ? a : a.name)).filter(Boolean),
+    studios: meta?.studios || [],
+    sub: it.kind === 'episode' ? meta?.showTitle || it.showTitle || '' : '',
+    showId: it.showId || null,
+  };
+}
+
+/** One viewer's place in one file, or zeroes. Nothing stored is an ordinary answer, not an error. */
+const odPlace = (id) => api(`/api/ondemand/progress?viewer=${encodeURIComponent(viewer)}&item=${id}`).catch(() => null);
+
+/** A tile: a series opens its own page, a film (or an episode row) its detail page. */
+async function odOpen(it) {
+  if (it.kind === 'series') return odOpenSeries(it.id);
+  const [meta, place] = await Promise.all([api(`/api/items/${it.id}`).catch(() => null), odPlace(it.id)]);
+  S.ond.item = odItem(it, meta);
+  S.ond.place = place || { position: 0, duration: null };
+  S.ond.view = 'detail';
+  renderGuide();
+}
+
+/** Go to Series: its own page, with the seasons and episodes the route returned. */
+async function odOpenSeries(showId) {
+  let s;
+  try { s = await api(`/api/shows/${showId}`); } catch (e) { say(`Cannot open that series: ${e.message}`); return; }
+  S.ond.series = s;
+  S.ond.view = 'series';
+  renderGuide();
+}
+
+/** One episode from the series page: its own detail, with the way back to its series (`showId`). */
+async function odOpenEpisode(e, showId) {
+  const [meta, place] = await Promise.all([api(`/api/items/${e.id}`).catch(() => null), odPlace(e.id)]);
+  S.ond.item = odItem({ ...e, kind: 'episode', posterId: S.ond.series?.posterId ?? null, showId }, meta);
+  S.ond.place = place || { position: 0, duration: null };
+  S.ond.view = 'detail';
+  renderGuide();
+}
+
+/** Back: an episode returns to its series, and everything else to the grid. */
+function odBack() {
+  const st = S.ond;
+  if (st.view === 'detail' && st.item?.showId) st.view = 'series';
+  else { st.view = 'grid'; st.item = null; st.place = null; }
+  renderGuide();
+}
+
+/**
+ * Play one file. The server decides the rung of the ladder (`GET /vod/:id/verdict`, answered from the
+ * same cached probe the pipe uses): `direct` is the file itself, so the browser seeks with `Range` and no
+ * encoder ever starts; `remux`/`transcode` is the pipe, which begins where it is told. A refusal - the
+ * cap, or a file that went away - is said out loud rather than shown as a black picture.
+ */
+async function odPlay(it, from) {
+  let v;
+  try { v = await api(`/vod/${it.id}/verdict`); }
+  catch (e) { say(`Cannot play that: ${e.message}`); return; }
+  const at = Math.max(0, Math.round(Number(from) || 0));
+  const url = v.mode === 'direct' ? `/vod/${it.id}/file` : `/vod/${it.id}/stream?pos=${at}`;
+  if (autoFullscreen()) goFullscreen(); // before any await: this needs the click it came from
+  leave(); // the guide's channel, if one was playing: this file is its own source
+  S.playing = null;
+  S.playingVod = { id: it.id, title: it.title };
+  document.querySelectorAll('.chan').forEach((e) => e.classList.remove('playing'));
+  $('#nosignal').classList.add('hidden');
+  S.hls?.destroy(); S.hls = null; // hls.js is the live guide's, never a file's
+  video.src = url;
+  if (at > 0 && v.mode === 'direct') video.addEventListener('loadedmetadata', () => { video.currentTime = at; }, { once: true });
+  video.play().catch(() => {});
+  showOsd();
+}
+
+/** Report the place this viewer has reached: the row is what a later play resumes from (the pipe cannot seek). */
+function odReport() {
+  const p = S.playingVod;
+  const d = Number(video.duration), t = Number(video.currentTime);
+  if (!p || !Number.isFinite(d) || !(d > 0) || !Number.isFinite(t)) return;
+  api('/api/ondemand/progress', { method: 'POST', body: { viewer, item: p.id, position: t, duration: d } }).catch(() => {});
+}
+
+// One pair of listeners for the whole page: every play sets `S.playingVod`, and these do nothing while a
+// channel is on screen. Ten seconds apart, plus the moment a viewer pauses or finishes, so a closed tab
+// loses at most ten seconds of a film rather than all of it.
+let odLastWrite = 0;
+video.addEventListener('timeupdate', () => {
+  if (!S.playingVod) return;
+  const now = Date.now();
+  if (now - odLastWrite < 10000) return;
+  odLastWrite = now; odReport();
+});
+video.addEventListener('pause', () => { if (S.playingVod) odReport(); });
+video.addEventListener('ended', () => { if (S.playingVod) odReport(); });
 
 function subline(p) {
   const bits = [];
@@ -292,6 +475,7 @@ async function tune(ci) {
   if (!ch) return;
   if (S.playing === ch.id) { goFullscreen(); if (video.paused) video.play().catch(() => {}); return; } // already on this channel: OK means "watch it big" (and un-pause)
   if (autoFullscreen()) goFullscreen(); // keep this before any await: needs the user's key press / click
+  if (S.playingVod) { odReport(); S.playingVod = null; } // a file playing here is replaced by the channel
   leave();
   S.playing = ch.id;
   document.querySelectorAll('.chan').forEach((e, i) => e.classList.toggle('playing', i === ci));
@@ -321,8 +505,10 @@ function leave() {
  * the picture playing in the small player, which is how you browse the guide while watching.
  */
 function stopPlaying() {
-  if (S.playing == null) return;
+  const vod = S.playingVod;
+  if (S.playing == null && !vod) return;
   const wasPlaying = S.playing;
+  if (vod) { odReport(); S.playingVod = null; } // the place is written before the source is dropped
   leave(); // still knows the channel id, so it asks the server to drop this viewer
   S.playing = null;
   // a detached <video> keeps painting its last frame, and keeps the audio going: drop the source too
@@ -335,6 +521,7 @@ function stopPlaying() {
   $('#nosignal').classList.remove('hidden');
   const ci = S.channels.findIndex((c) => c.id === wasPlaying);
   if (ci >= 0) selectNow(ci, false);
+  if (vod && S.mode === 'ondemand') odLoad(); // the resume bar on the tile the viewer just left
 }
 addEventListener('pagehide', leave);
 // the shell is closing this window down to the tray: stop playing here first (preload.js -> main.js)
@@ -602,13 +789,14 @@ function setVolume(dir) {
 
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return; // browser shortcuts (Ctrl+F find, Ctrl+L address bar, Ctrl+K, Alt+Left...) are not ours
-  if (!S.channels.length) return;
+  if (!S.channels.length && S.mode !== 'ondemand') return; // the library browses with no channels at all
   // Which keys mean what, and nothing fires inside an input or behind the setup dialog: `keymap.js`.
   const act = resolveKey(e.key, {
     fullscreen: !!document.fullscreenElement, // the guide is behind the picture, so the arrows are the player's
     typing: /INPUT|TEXTAREA|SELECT/.test(e.target.tagName),
     modal: !$('#modal').classList.contains('hidden'),
     card: S.card,
+    ondemand: S.mode === 'ondemand', // the grid, its detail pages and the series page (OND O6)
   });
   if (!act) return;
   switch (act.action) {

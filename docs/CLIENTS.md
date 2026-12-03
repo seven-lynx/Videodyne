@@ -27,9 +27,10 @@ Measured from the source, not from intent:
 | `GET /api/items/:id` | ✓ | ✓ | ✓ | ✓ | - R1 plays live channels |
 | `GET /api/art/:id` | ✓ | ✓ | ✓ | ✓ | - R1 draws no poster |
 | `GET /api/ondemand`, `GET /api/shows/:id` | ✓ | ✓ | - no app yet | - no app yet | - no app yet |
-| `POST /api/ondemand/progress`, `GET /api/ondemand/continue` | - OND O5 | - OND O5 | - no app yet | - no app yet | - no app yet |
-| `GET /vod/:id/file` | - OND O5 | - OND O5 | - no app yet | - no app yet | - no app yet |
-| `GET /vod/:id/stream?pos=` | - OND O5 | - OND O5 | - no app yet | - no app yet | - no app yet |
+| `POST /api/ondemand/progress`, `GET /api/ondemand/progress`, `GET /api/ondemand/continue` | ✓ | ✓ | - no app yet | - no app yet | - no app yet |
+| `GET /vod/:id/file` | ✓ | ✓ | - no app yet | - no app yet | - no app yet |
+| `GET /vod/:id/verdict` | ✓ | ✓ | - no app yet | - no app yet | - no app yet |
+| `GET /vod/:id/stream?pos=` | ✓ | ✓ | - no app yet | - no app yet | - no app yet |
 | `GET /live/:id/index.m3u8` + segments | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `POST /live/:id/stop` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `GET /api/settings`, `PUT /api/settings` | ✓ | ✓ | ✓ | ✓ | - keeps its own |
