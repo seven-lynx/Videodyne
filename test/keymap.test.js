@@ -111,7 +111,8 @@ test('the library grid has its own keys, and a digit is not a channel number the
 
   assert.equal(press('5', { ondemand: true }), null, 'a digit is not a channel number on the grid');
   assert.equal(press('0', { ondemand: true }), null);
-  assert.equal(press('[', { ondemand: true }), null, 'a filter is a predicate over a channel, and this lists files');
+  assert.deepEqual(press('[', { ondemand: true }), { action: 'screen', step: -1 }, '[ and ] change the screen, not the channel filter');
+  assert.deepEqual(press(']', { ondemand: true }), { action: 'screen', step: 1 });
   assert.equal(press('i', { ondemand: true }), null, "the guide's card is not the library's");
   assert.equal(press('End', { ondemand: true }), null, 'and there is no live edge to jump to');
 
@@ -122,7 +123,7 @@ test('the library grid has its own keys, and a digit is not a channel number the
 
   assert.deepEqual(press('ArrowDown', {}), { action: 'browse-channel', step: 1 }, 'the guide is untouched');
   assert.deepEqual(press('ArrowDown', { fullscreen: true }), { action: 'channel', step: -1 }, 'and so is the player');
-  const leaks = (t) => Object.values(t).filter(([a]) => ['move', 'move-row', 'open', 'back'].includes(a));
+  const leaks = (t) => Object.values(t).filter(([a]) => ['move', 'move-row', 'open', 'back', 'screen'].includes(a));
   assert.deepEqual(leaks(PLAYER), [], 'no grid action leaked into the player table');
   assert.deepEqual(leaks(GUIDE), [], 'nor into the guide table');
   assert.deepEqual(leaks(SHARED), [], 'nor into the mode-free table');

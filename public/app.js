@@ -85,8 +85,16 @@ function renderToolbar() {
   const entry = h('button', { class: `chip odentry ${S.mode === 'ondemand' ? 'on' : ''}`, onclick: () => setMode(S.mode === 'ondemand' ? 'guide' : 'ondemand') },
     S.mode === 'ondemand' ? '← Guide' : 'On Demand', S.ond.total ? h('small', {}, String(S.ond.total)) : null);
   if (S.mode === 'ondemand') {
-    $('#toolbar').replaceChildren(entry, od.chips(h, S.ond, odChipFx()));
-    $('#gname').textContent = 'ON DEMAND';
+    // The three screens replace the channel chips while the library is up (ODHM): a filter chip is a
+    // predicate over a channel, and there is no channel here. The counts are the two shelves the
+    // catalogue reported, so a screen that holds nothing says so before it is opened.
+    const tabs = od.SCREENS.map(([id, label]) => h('button', {
+      class: `chip odtab ${S.ond.screen === id ? 'on' : ''}`, onclick: () => odScreen(id),
+    }, label,
+    id === 'home' ? null : h('small', {}, String(S.ond.facets.type[id === 'movies' ? 'movie' : 'series'] ?? 0))));
+    $('#toolbar').replaceChildren(entry, ...tabs,
+      S.ond.view === 'grid' ? od.chips(h, S.ond, odChipFx()) : h('span', { class: 'hint' }, '[ ] screens'));
+    $('#gname').textContent = (od.SCREENS.find(([id]) => id === S.ond.screen) || od.SCREENS[0])[1].toUpperCase();
     return;
   }
   $('#toolbar').replaceChildren(
@@ -229,12 +237,12 @@ function renderGuide() {
 // in it" is a property of the code here rather than a hope. `S.ond` holds the state, `public/ondemand.js`
 // draws it, and this is the part that talks to the server.
 
-/** Enter or leave the mode. Leaving keeps the grid's chips, so coming back is not starting over. */
+/** Enter or leave the mode. Leaving keeps the screen and its cursor, so coming back is not starting over. */
 function setMode(mode) {
   const next = mode === 'ondemand' ? 'ondemand' : 'guide';
   if (next === S.mode) return;
   S.mode = next;
-  if (next === 'ondemand') { S.ond.view = 'grid'; renderToolbar(); odLoad(); }
+  if (next === 'ondemand') { S.ond.view = 'rails'; S.ond.screen = S.ond.screen || 'home'; renderToolbar(); odLoad(); }
   else { renderToolbar(); renderGuide(); selectNow(S.selCh, false); }
 }
 
@@ -246,7 +254,7 @@ const odChipFx = () => ({
   year: (v) => odReset({ year: v }),
 });
 function odReset(patch) {
-  S.ond = { ...S.ond, ...patch, offset: 0, view: 'grid', sel: 0, epSel: 0 };
+  S.ond = { ...S.ond, ...patch, decade: '', offset: 0, view: 'grid', from: 'grid', sel: 0, epSel: 0 };
   renderToolbar(); odLoad();
 }
 
@@ -258,17 +266,28 @@ async function odLoad() {
   st.loading = true; st.error = '';
   renderGuide();
   try {
-    const page = await api(od.listUrl(st));
-    if (ticket !== odTicket) return;
-    Object.assign(st, { items: page.items, total: page.total, facets: page.facets || st.facets, loading: false });
-    st.sel = Math.min(st.sel || 0, Math.max(0, st.items.length - 1)); // a shorter page cannot keep the cursor past its end
-    // The resume bars come from the continue list - one call for the whole grid, and the eight most
-    // recent places are the ones being looked for. The detail page asks for its own row, which is exact.
-    const c = await api(`/api/ondemand/continue?viewer=${encodeURIComponent(viewer)}`).catch(() => null);
-    const places = new Map((c?.items || []).map((r) => [r.id, r]));
-    for (const it of st.items) {
-      const p = places.get(it.id);
-      if (p) { it.position = p.position; it.duration = p.duration; }
+    if (st.view === 'grid') {
+      const page = await api(od.listUrl(st));
+      if (ticket !== odTicket) return;
+      Object.assign(st, { items: page.items, total: page.total, facets: page.facets || st.facets, loading: false });
+      st.sel = Math.min(st.sel || 0, Math.max(0, st.items.length - 1)); // a shorter page cannot keep the cursor past its end
+      // The resume bars come from the continue list - one call for the whole grid, and the eight most
+      // recent places are the ones being looked for. The detail page asks for its own row, which is exact.
+      const c = await api(`/api/ondemand/continue?viewer=${encodeURIComponent(viewer)}`).catch(() => null);
+      const places = new Map((c?.items || []).map((r) => [r.id, r]));
+      for (const it of st.items) {
+        const p = places.get(it.id);
+        if (p) { it.position = p.position; it.duration = p.duration; }
+      }
+    } else {
+      // A screen is one answer: the rails, the chip counts, and the year the "released" rail was read
+      // against, so a client never composes the shelves itself (ODHM D1).
+      const page = await api(od.rowsUrl(st, viewer));
+      if (ticket !== odTicket) return;
+      Object.assign(st, { rows: page.rows || [], facets: page.facets || st.facets, year: page.year, loading: false });
+      st.row = Math.min(st.row || 0, Math.max(0, st.rows.length - 1));
+      st.sel = Math.min(st.sel || 0, Math.max(0, (st.rows[st.row]?.items.length || 1) - 1));
+      st.total = (st.facets.type.movie || 0) + (st.facets.type.series || 0);
     }
   } catch (e) {
     if (ticket !== odTicket) return;
@@ -277,16 +296,48 @@ async function odLoad() {
   renderToolbar(); renderGuide();
 }
 
-/** Which page of the mode is up: the grid, one film or episode, or one series. */
+/** Which page of the mode is up: a screen of rails, the grid behind it, one film or episode, one series. */
 function renderOnDemand() {
   const st = S.ond, g = $('#guide');
   if (st.view === 'series' && st.series) return g.replaceChildren(od.seriesView(h, art, st.series, odViewFx(), st.epSel || 0));
   if (st.view === 'detail' && st.item) return g.replaceChildren(od.detail(h, art, st.item, st.place, odViewFx()));
+  if (st.view === 'rails') return g.replaceChildren(od.rails(h, art, st, odViewFx()));
   return g.replaceChildren(od.grid(h, art, st, odViewFx()));
 }
 
 /** What a tile, a button or an episode row does. Built per render, so a stale closure cannot survive. */
-const odViewFx = () => ({ open: odOpen, play: odPlay, series: odOpenSeries, episode: odOpenEpisode, back: odBack });
+const odViewFx = () => ({ open: odOpen, play: odPlay, series: odOpenSeries, episode: odOpenEpisode, back: odBack, rail: odOpenRail });
+
+/**
+ * One screen of the library: Home, the films or the series. The cursor goes back to the first tile of
+ * the first rail, because a rail's length belongs to the screen that just loaded.
+ */
+function odScreen(id) {
+  const st = S.ond;
+  st.screen = od.SCREENS.some(([s]) => s === id) ? id : 'home';
+  st.view = 'rails'; st.row = 0; st.sel = 0; st.epSel = 0;
+  $('#guide').scrollTop = 0;
+  renderToolbar(); odLoad();
+}
+
+/** `[` / `]`: the next or previous screen. */
+function odScreenStep(dir) {
+  const ids = od.SCREENS.map(([id]) => id);
+  const i = Math.max(0, ids.indexOf(S.ond.screen));
+  odScreen(ids[(i + dir + ids.length) % ids.length]);
+}
+
+/**
+ * A rail's See all. Home's two doorways open the screen they name; every other rail opens the grid at
+ * that rail's own scope, which the server sent with it, so nothing here guesses what "1990s" means.
+ */
+function odOpenRail(rail) {
+  if (rail.kind === 'movie') return odScreen('movies');
+  if (rail.kind === 'series') return odScreen('tv');
+  S.ond = od.railState(S.ond, rail);
+  $('#guide').scrollTop = 0;
+  renderToolbar(); odLoad();
+}
 
 /**
  * One catalogue row plus what `/api/items/:id` adds, in one shape so the view reads one thing: the
@@ -314,6 +365,7 @@ const odPlace = (id) => api(`/api/ondemand/progress?viewer=${encodeURIComponent(
 async function odOpen(it) {
   if (it.kind === 'series') return odOpenSeries(it.id);
   const [meta, place] = await Promise.all([api(`/api/items/${it.id}`).catch(() => null), odPlace(it.id)]);
+  S.ond.from = S.ond.view === 'rails' ? 'rails' : 'grid'; // where Back returns to
   S.ond.item = odItem(it, meta);
   S.ond.place = place || { position: 0, duration: null };
   S.ond.view = 'detail';
@@ -324,6 +376,7 @@ async function odOpen(it) {
 async function odOpenSeries(showId) {
   let s;
   try { s = await api(`/api/shows/${showId}`); } catch (e) { say(`Cannot open that series: ${e.message}`); return; }
+  S.ond.from = S.ond.view === 'series' ? S.ond.from : (S.ond.view === 'rails' ? 'rails' : 'grid');
   S.ond.series = s;
   S.ond.view = 'series';
   S.ond.epSel = 0;
@@ -339,20 +392,26 @@ async function odOpenEpisode(e, showId) {
   renderGuide();
 }
 
-/** Back: an episode returns to its series, and everything else to the grid, then to the guide. */
+/**
+ * Back, one page at a time: an episode to its series, a page to whatever opened it (the rails or the
+ * grid), the grid to the rails, and the rails out to the guide. Escape never skips a level.
+ */
 function odBack() {
   const st = S.ond;
   if (st.view === 'detail' && st.item?.showId) st.view = 'series';
-  else if (st.view !== 'grid') { st.view = 'grid'; st.item = null; st.place = null; }
-  else { setMode('guide'); return; } // Escape on the grid is the way out of the library
+  else if (st.view === 'detail' || st.view === 'series') { st.view = st.from || 'rails'; st.item = null; st.place = null; }
+  else if (st.view === 'grid') { st.view = 'rails'; }
+  else { setMode('guide'); return; }
   renderGuide();
   odPaintSelection();
 }
 
 /**
- * Move the cursor (OND O6). A row step is a whole line of tiles, and how wide a line is belongs to the
- * viewport rather than to this file, so the rendered column count is read back - the only honest source.
- * A series page moves through one flat list of episodes, which is the order `od.flatEpisodes` gives.
+ * Move the cursor (OND O6, ODHM X3). On a screen the cursor is a pair - the rail and the tile in it - so
+ * a step within a rail is `move` and a step between rails is `move-row`, and a rail's length is its own
+ * `items.length` rather than a measurement. In the grid a row step is a whole line of tiles, and how wide
+ * a line is belongs to the viewport rather than this file, so the rendered column count is read back. A
+ * series page moves through one flat list of episodes, in `od.flatEpisodes` order.
  */
 function odMove(step, row = false) {
   const st = S.ond;
@@ -360,6 +419,16 @@ function odMove(step, row = false) {
     const n = od.flatEpisodes(st.series).length;
     if (!n) return;
     st.epSel = Math.max(0, Math.min(n - 1, (st.epSel || 0) + step));
+    return odPaintSelection();
+  }
+  if (st.view === 'rails') {
+    if (!st.rows.length) return;
+    if (row) {
+      st.row = Math.max(0, Math.min(st.rows.length - 1, (st.row || 0) + step));
+      st.sel = Math.min(st.sel || 0, Math.max(0, st.rows[st.row].items.length - 1)); // a shorter rail cannot keep the tile index
+    } else {
+      st.sel = Math.max(0, Math.min((st.rows[st.row]?.items.length || 1) - 1, (st.sel || 0) + step));
+    }
     return odPaintSelection();
   }
   if (st.view !== 'grid' || !st.items.length) return; // a detail page has nothing to move around
@@ -371,7 +440,7 @@ function odMove(step, row = false) {
 /** Re-draw the page and bring the cursor into view, the way the guide's `paintSel` does. */
 function odPaintSelection() {
   renderGuide();
-  $('#guide .odtile.sel, #guide .odep.sel')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  $('#guide .odrail.on, #guide .odtile.sel, #guide .odep.sel')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
 /** Enter: open the tile the cursor is on, open the selected episode, or play the page already open. */
@@ -383,7 +452,7 @@ function odEnter() {
     return;
   }
   if (st.view === 'detail' && st.item) { odPlay(st.item, 0); return; }
-  const it = st.items[st.sel || 0];
+  const it = st.view === 'rails' ? st.rows[st.row || 0]?.items[st.sel || 0] : st.items[st.sel || 0];
   if (it) odOpen(it);
 }
 
@@ -807,6 +876,7 @@ addEventListener('keydown', (e) => {
     case 'move-row': odMove(act.step, true); break;
     case 'open': odEnter(); break;
     case 'back': if (S.mode === 'ondemand') odBack(); break;
+    case 'screen': if (S.mode === 'ondemand') odScreenStep(act.step); break; // Home / Movies / TV Shows (ODHM)
     case 'channel': channelUpDown(act.step); break;
     case 'browse-channel': stepChannel(act.step); break;
     case 'browse-programme': stepProg(act.step); break;
