@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import Fastify from 'fastify';
 import { openDb } from '../src/db.js';
-import { browse, series, continueWatching, positionOf, recordProgress, registerOnDemand } from '../src/ondemand.js';
+import { browse, rows, series, continueWatching, positionOf, recordProgress, registerOnDemand } from '../src/ondemand.js';
 
 // The On Demand view reads the same two tables the guide does, but nothing it shows ever went through
 // `programmes`: a film is a row in `items`, and a series is the `shows` row its episodes hang from.
@@ -321,4 +321,126 @@ test('one item\'s place is read on its own, and a file nobody started is zeroes'
     assert.equal(positionOf(db, 'ana', id).position, 0, 'a replaced file reads as not started');
   } finally { await app.close(); done(); }
 });
+
+// The screens (ODHM). Two rails are rulings rather than taste: "recently added" is the scan's own insert
+// order, because the row that was just inserted is the newest thing the library holds, and "recently
+// released" is everything from the current year on, because that is what a person means by recent.
+// The cases pin those two, the four-tile floor, and the fact that a screen only ever shows its own medium.
+
+const railOf = (q, id) => q.rows.find((r) => r.id === id);
+
+test('recently added leads with the file the scan just inserted, and a series ranks by its newest episode', () => {
+  const { db, lib, film, show, done } = fresh('videodyne-ond-rails-');
+  try {
+    const movies = lib('Films', 'movies');
+    for (const title of ['One', 'Two', 'Three', 'Four']) film(movies, title);
+    film(movies, 'Five', { genres: ['Drama'] });
+
+    const added = railOf(rows(db, { screen: 'movies' }), 'added');
+    assert.deepEqual(added.items.map((r) => r.title), ['Five', 'Four', 'Three', 'Two', 'One'],
+      'the file inserted last leads the rail');
+    assert.equal(added.scope.sort, 'added', 'and its See all is the same order, paged');
+    assert.equal(titles(browse(db, { sort: 'added' }))[0], 'Five', 'the grid agrees with the rail');
+
+    // a series arrived when its newest episode did, not when its first one did
+    const tv = lib('Shows', 'tv');
+    const shows = ['Alpha', 'Bravo', 'Charlie', 'Delta'].map((name) => ({ name, s: show(tv, name) }));
+    for (const { s } of shows) s.episode('Pilot', 1, 1);
+    const tvAdded = () => railOf(rows(db, { screen: 'tv' }), 'added').items.map((r) => r.title);
+    assert.deepEqual(tvAdded(), ['Delta', 'Charlie', 'Bravo', 'Alpha'], 'the series inserted last leads');
+
+    const first = shows[0].s; // Alpha, made first and now oldest
+    first.episode('One More', 1, 2);
+    assert.deepEqual(tvAdded(), ['Alpha', 'Delta', 'Charlie', 'Bravo'], 'a new episode lifts its own series, and only it');
+  } finally { done(); }
+});
+
+test('recently released is the current year and later, and the calendar is the only threshold', () => {
+  const { db, lib, film, done } = fresh('videodyne-ond-released-');
+  try {
+    const year = new Date().getFullYear();
+    const movies = lib('Films', 'movies');
+    film(movies, 'This year', { year });
+    film(movies, 'Next year', { year: year + 1 });
+    film(movies, 'Last year', { year: year - 1 });
+    film(movies, 'No year', { year: null });
+
+    const released = railOf(rows(db, { screen: 'movies' }), 'released');
+    assert.deepEqual(released.items.map((r) => r.title), ['Next year', 'This year'], 'newest first, and nothing older');
+    assert.equal(released.scope.sort, 'year', 'and See all is the newest-first grid');
+    assert.equal(railOf(rows(db, { screen: 'movies' }), 'added').items.some((r) => r.title === 'No year'), true,
+      'a film with no year is still recently added - it is only released that needs a year');
+  } finally { done(); }
+});
+
+test('the films screen and the TV screen are disjoint, and Home is the only screen that carries both', () => {
+  const { db, lib, film, show, done } = fresh('videodyne-ond-screens-');
+  try {
+    const movies = lib('Films', 'movies'), tv = lib('Shows', 'tv');
+    for (const title of ['A Film', 'B Film', 'C Film', 'D Film']) film(movies, title, { genres: ['Drama'] });
+    for (const name of ['A Show', 'B Show', 'C Show', 'D Show']) show(tv, name, { genres: ['Drama'] }).episode('Pilot', 1, 1);
+
+    const kinds = (screen) => [...new Set(rows(db, { screen }).rows.flatMap((r) => r.items.map((i) => i.kind)))];
+    assert.deepEqual(kinds('movies'), ['movie'], 'a films screen carries films and nothing else');
+    assert.deepEqual(kinds('tv'), ['series'], 'a TV screen carries series, not their episodes');
+
+    const home = rows(db, { screen: 'home' });
+    assert.deepEqual(home.rows.filter((r) => r.kind === 'movie' || r.kind === 'series').map((r) => r.id),
+      ['movies', 'tv'], 'Home carries the two doorways, in that order');
+    assert.equal(railOf(home, 'genre:Drama').items.length, 8, 'and a genre rail spans both mediums there');
+
+    assert.equal(rows(db, { screen: 'nonsense' }).screen, 'home', 'a screen nobody knows is Home');
+  } finally { done(); }
+});
+
+test('a genre or a decade under four titles is not a shelf, and a decade groups its years', () => {
+  const { db, lib, film, done } = fresh('videodyne-ond-floor-');
+  try {
+    const movies = lib('Films', 'movies');
+    for (const title of ['One', 'Two', 'Three']) film(movies, title, { genres: ['Horror'] });
+    [['Delta', 1994], ['Bravo', 1995], ['Charlie', 1998], ['Alpha', 1999]]
+      .forEach(([title, year]) => film(movies, title, { year, genres: ['Action'] }));
+
+    const ids = rows(db, { screen: 'movies' }).rows.map((r) => r.id);
+    assert.equal(ids.includes('genre:Horror'), false, 'three films is a row, not a shelf');
+    assert.equal(ids.includes('genre:Action'), true, 'four is a shelf');
+    assert.equal(ids.includes('decade:1990'), true);
+
+    const nineties = railOf(rows(db, { screen: 'movies' }), 'decade:1990');
+    assert.deepEqual(nineties.items.map((r) => r.title), ['Alpha', 'Bravo', 'Charlie', 'Delta'], 'a rail is in title order');
+    assert.deepEqual(browse(db, { decade: 1990 }).items.map((r) => r.title), ['Alpha', 'Bravo', 'Charlie', 'Delta'],
+      'and its See all narrows the grid to the same four');
+  } finally { done(); }
+});
+
+test('the rails route answers a screen, and a continue rail holds only what that screen plays', async () => {
+  const { db, lib, film, show, done } = fresh('videodyne-ond-rows-');
+  const app = Fastify();
+  registerOnDemand(app, db);
+  try {
+    const movies = lib('Films', 'movies'), tv = lib('Shows', 'tv');
+    const f = film(movies, 'Arrival', { runtime: 6000, mtime: 100 });
+    const ep = show(tv, 'Nightshade').episode('Pilot', 1, 1, { mtime: 100 });
+    recordProgress(db, { viewer: 'ana', item: f, position: 60, duration: 6000 });
+    recordProgress(db, { viewer: 'ana', item: ep, position: 60, duration: 1800 });
+    const get = (q) => app.inject({ method: 'GET', url: `/api/ondemand/rows?${q}` });
+
+    const home = await get('viewer=ana');
+    assert.equal(home.statusCode, 200);
+    assert.equal(home.json().screen, 'home');
+    assert.deepEqual(railOf(home.json(), 'continue').items.map((r) => r.id).sort(), [f, ep].sort(),
+      'Home resumes both mediums');
+
+    assert.deepEqual(railOf((await get('screen=movies&viewer=ana')).json(), 'continue').items.map((r) => r.kind),
+      ['movie'], 'the films screen never offers an episode');
+    assert.deepEqual(railOf((await get('screen=tv&viewer=ana')).json(), 'continue').items.map((r) => r.kind),
+      ['episode'], 'and the TV screen never offers a film');
+
+    assert.equal((await get('screen=nowhere')).json().screen, 'home', 'an unknown screen is Home, not a 400');
+    assert.equal((await get('screen=movies')).json().rows.some((r) => r.id === 'continue'), false,
+      'no viewer, no place: the rail is absent rather than empty');
+  } finally { await app.close(); done(); }
+});
+
+
 

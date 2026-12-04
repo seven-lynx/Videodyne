@@ -43,6 +43,9 @@ function catalogue(db) {
   const rows = movies.map((r) => ({
     key: `m${r.id}`, kind: 'movie', id: r.id, title: r.title || r.show_title || 'Untitled',
     year: r.year, genres: listOf(r.genres), runtime: r.runtime || 0, episodes: 0,
+    // the row's own id is the scan's insert order - `items` is an INTEGER PRIMARY KEY - so it is what
+    // "recently added" can sort on without a column the scanner would have to stamp (ODHM D2)
+    newest: r.id,
     // `/api/art/:id` serves the item's poster and falls back to its show's, so a film names itself
     posterId: r.poster || r.show_poster ? r.id : null,
   }));
@@ -56,12 +59,14 @@ function catalogue(db) {
         year: e.show_year || e.year, genres: listOf(e.show_genres), runtime: 0, episodes: 0,
         // an **episode** id, never the show id: `/api/art/:id` looks up `items`, so a show id would
         // name an unrelated item and show the wrong picture
-        posterId: null, _first: e.id,
+        posterId: null, newest: 0, _first: e.id,
       };
       byShow.set(e.show_id, s);
     }
     s.episodes++;
     s.runtime += e.runtime || 0;
+    // a series arrived when its newest episode did, which is the file the scan inserted last
+    s.newest = Math.max(s.newest, e.id);
     if (!s.genres.length) s.genres = listOf(e.genres);
     if (s.posterId == null && (e.poster || e.show_poster)) s.posterId = e.id;
   }
@@ -77,6 +82,10 @@ const SORTS = {
   year: (a, b) => (b.year || 0) - (a.year || 0) || byTitle(a, b),
   // an untagged row sorts last rather than first: '\uffff' is past every real genre name
   genre: (a, b) => (a.genres[0] || '\uffff').localeCompare(b.genres[0] || '\uffff', undefined, { sensitivity: 'base' }) || byTitle(a, b),
+  // "recently added" is the scan's own insert order rather than a timestamp: `items.id` is the rowid, so
+  // the file a scan has just found carries the highest one, and a series ranks by its newest episode
+  // because that is the file that arrived (ODHM D2, D6)
+  added: (a, b) => (b.newest ?? b.id) - (a.newest ?? a.id) || byTitle(a, b),
 };
 
 const UNTAGGED = 'Uncategorised';
@@ -88,25 +97,41 @@ function tally(rows, of) {
 }
 
 /**
+ * The chip counts a shelf reports: genre (by the item's first tag), year, and how many of each kind.
+ * Counted before the genre and year narrowing, so choosing a chip cannot empty the chip row - the fault
+ * the channel chips avoid by counting over `allChannels` rather than the visible list (public/app.js:74).
+ * Shared with `rows()`, which draws the same shelf as rails, so the two answers cannot disagree.
+ */
+function facetsOf(scoped) {
+  const years = tally(scoped, (r) => (r.year ? [r.year] : []));
+  const genres = tally(scoped, (r) => (r.genres.length ? [r.genres[0]] : [UNTAGGED]));
+  return {
+    genre: [...genres].map(([name, n]) => ({ name, n })).sort((a, b) => a.name.localeCompare(b.name)),
+    year: [...years].map(([year, n]) => ({ year, n })).sort((a, b) => b.year - a.year),
+    type: { movie: scoped.filter((r) => r.kind === 'movie').length, series: scoped.filter((r) => r.kind === 'series').length },
+  };
+}
+
+/** The decade a year belongs to, as the number a rail's See all passes back: 1994 -> 1990. */
+const decadeOf = (year) => (year ? Math.floor(year / 10) * 10 : null);
+
+/**
  * The catalogue as the client asks for it.
- * `q`: { sort: title|year|genre, type: movie|series, genre, year, offset, limit }
+ * `q`: { sort: title|year|genre|added, type: movie|series, genre, year, decade, offset, limit }
  * -> { items, total, sort, type, offset, limit, facets: { genre, year, type } }
  *
- * The facets describe the **type-scoped** set, before the genre and year narrowing, so choosing a
- * genre does not collapse the chip row to one entry - the fault the channel chips avoid by counting
- * over `allChannels` rather than the visible list (public/app.js:74).
+ * The facets describe the **type-scoped** set, before the genre and year narrowing (see `facetsOf`).
  */
 export function browse(db, q = {}) {
   const type = q.type === 'series' ? 'series' : q.type === 'movie' ? 'movie' : null;
   const sort = SORTS[q.sort] ? q.sort : 'title';
   const scoped = catalogue(db).filter((r) => !type || r.kind === type);
 
-  const years = tally(scoped, (r) => (r.year ? [r.year] : []));
-  const genres = tally(scoped, (r) => (r.genres.length ? [r.genres[0]] : [UNTAGGED]));
-
   let rows = scoped;
   if (q.genre) rows = rows.filter((r) => (q.genre === UNTAGGED ? !r.genres.length : r.genres.includes(q.genre)));
   if (q.year) rows = rows.filter((r) => String(r.year || '') === String(q.year));
+  // a decade is what a rail's See all can carry when it grouped `year` into tens
+  if (q.decade) rows = rows.filter((r) => decadeOf(r.year) === Number(q.decade));
   rows = rows.slice().sort(SORTS[sort]);
 
   const offset = Math.max(0, Math.trunc(Number(q.offset)) || 0);
@@ -117,12 +142,87 @@ export function browse(db, q = {}) {
   return {
     items: rows.slice(offset, offset + limit),
     total: rows.length, sort, type: type || 'all', offset, limit,
-    facets: {
-      genre: [...genres].map(([name, n]) => ({ name, n })).sort((a, b) => a.name.localeCompare(b.name)),
-      year: [...years].map(([year, n]) => ({ year, n })).sort((a, b) => b.year - a.year),
-      type: { movie: scoped.filter((r) => r.kind === 'movie').length, series: scoped.filter((r) => r.kind === 'series').length },
-    },
+    facets: facetsOf(scoped),
   };
+}
+
+// ------------------------------------------------------------------ the screens
+//
+// The library drawn the way a streaming service draws it: a stack of rails, one screen per medium
+// (ODHM). Two of those rails are the owner's rulings rather than taste - "recently added" is the scan's
+// own insert order and "recently released" is everything from the current year on - so each is expressed
+// once, here, and both are answered from the same `catalogue()` pass `browse()` reads. A rail is capped,
+// and a rail under four titles does not draw: a row of one film is a row that has stopped being a shelf.
+// Recently released is the exception, because the current year is its own bound.
+
+/** How many tiles a rail draws. */
+const RAIL = 20;
+/** Under this many titles a rail is not a shelf. */
+const MIN_RAIL = 4;
+/** How many genre and decade rails a screen carries before it stops being a screen. */
+const MAX_GENRES = 12;
+const MAX_DECADES = 6;
+/** The three screens; anything else is Home. */
+const SCREENS = new Set(['home', 'movies', 'tv']);
+
+/** One rail: what it is called, the scope its See all opens, and the tiles. */
+const rail = (id, title, kind, scope, items) => ({ id, title, kind, scope, total: items.length, items });
+
+/**
+ * The screens a client asks for.
+ * `q`: { screen: home|movies|tv, viewer }
+ * -> { screen, now, year, rows: [{id, title, kind, scope, total, items}], facets }
+ */
+export function rows(db, q = {}) {
+  const screen = SCREENS.has(q.screen) ? q.screen : 'home';
+  const type = screen === 'movies' ? 'movie' : screen === 'tv' ? 'series' : null;
+  const shelf = catalogue(db).filter((r) => !type || r.kind === type);
+  const year = new Date().getFullYear();
+  const out = [];
+
+  // Continue watching is the one rail that is not the catalogue: a place belongs to a file, so an
+  // episode is listed as itself, and the films screen never offers a series' episode (OND O2).
+  const place = continueWatching(db, q.viewer).items
+    .filter((r) => (type === 'movie' ? r.kind === 'movie' : type === 'series' ? r.kind === 'episode' : true))
+    .map((r) => ({ ...r, key: `c${r.id}`, episodes: 0, newest: 0 }));
+  if (place.length) out.push(rail('continue', 'Continue watching', 'continue', { type }, place));
+
+  // Recently added: the scan's insert order, so the file it has just found leads the rail (D2, D6).
+  const added = shelf.slice().sort(SORTS.added);
+  if (added.length >= MIN_RAIL) out.push(rail('added', 'Recently added', 'added', { type, sort: 'added' }, added.slice(0, RAIL)));
+
+  // Recently released: everything from the current year on, newest first (D3). Uncapped because the
+  // year is the bound, and computed per request so it follows the calendar with nothing stamped.
+  const released = shelf.filter((r) => (r.year || 0) >= year)
+    .sort((a, b) => (b.year || 0) - (a.year || 0) || byTitle(a, b));
+  if (released.length) out.push(rail('released', 'Recently released', 'released', { type, sort: 'year' }, released));
+
+  // Home's two doorways into the other screens, newest first.
+  if (!type) {
+    for (const [kind, id, title] of [['movie', 'movies', 'Movies'], ['series', 'tv', 'TV Shows']]) {
+      const items = shelf.filter((r) => r.kind === kind).sort(SORTS.added).slice(0, RAIL);
+      if (items.length >= MIN_RAIL) out.push(rail(id, title, kind, { type: kind === 'movie' ? 'movie' : 'series' }, items));
+    }
+  }
+
+  // One rail per genre, biggest first, then one per decade (Q2). A genre is the item's own first tag,
+  // as the chip row counts it, so a film tagged Action/Sci-Fi appears in Action alone.
+  const genres = [...tally(shelf, (r) => (r.genres.length ? [r.genres[0]] : []))]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, MAX_GENRES);
+  for (const [name, n] of genres) {
+    if (n < MIN_RAIL) continue;
+    out.push(rail(`genre:${name}`, name, 'genre', { type, genre: name },
+      shelf.filter((r) => r.genres.includes(name)).sort(byTitle).slice(0, RAIL)));
+  }
+  const decades = [...tally(shelf, (r) => (r.year ? [decadeOf(r.year)] : []))]
+    .sort((a, b) => b[1] - a[1] || b[0] - a[0]).slice(0, MAX_DECADES);
+  for (const [d, n] of decades) {
+    if (n < MIN_RAIL) continue;
+    out.push(rail(`decade:${d}`, `${d}s`, 'decade', { type, decade: d },
+      shelf.filter((r) => decadeOf(r.year) === d).sort(byTitle).slice(0, RAIL)));
+  }
+
+  return { screen, now: Math.floor(Date.now() / 1000), year, rows: out, facets: facetsOf(shelf) };
 }
 
 /**
@@ -255,6 +355,9 @@ export function positionOf(db, viewer, item) {
  */
 export function registerOnDemand(app, db) {
   app.get('/api/ondemand', (req) => browse(db, req.query || {}));
+  // The same shelf read as rails, for the Home / Movies / TV Shows screens: bounded per rail, so a
+  // library of thousands answers a screen rather than a dump (ODHM).
+  app.get('/api/ondemand/rows', (req) => rows(db, req.query || {}));
   app.get('/api/shows/:id', (req, reply) => {
     const s = series(db, req.params.id);
     if (!s) return reply.code(404).send({ error: 'no such series' });
