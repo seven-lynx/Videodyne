@@ -6,7 +6,9 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import java.net.HttpURLConnection
 import java.net.URL
@@ -82,6 +84,18 @@ class Api(rawBase: String, val key: String = "") {
     suspend fun scanNow() { request("POST", "/api/scan", "{}") }
 
     suspend fun scanStatus(): JsonObject = json.parseToJsonElement(get("/api/scan")).jsonObject
+
+    /**
+     * Redeem an eight-character PIN (`POST /api/pair`) for the access key it stands for. This is the one
+     * call the app makes without a key, because the PIN is the credential it is asking for: the server
+     * spends it on the first caller and forgets it five minutes later (`src/auth.js`), so a phone joins by
+     * eight characters on a screen instead of thirty-two copied out of a browser.
+     */
+    suspend fun pair(pin: String): String {
+        val body = buildJsonObject { put("pin", Pairing.normalise(pin)) }.toString()
+        val answer = json.parseToJsonElement(request("POST", "/api/pair", body)).jsonObject
+        return answer["key"]?.jsonPrimitive?.contentOrNull.orEmpty()
+    }
 
     fun liveUrl(channelId: Int, viewer: String) = "$base/live/$channelId/index.m3u8?v=$viewer"
 

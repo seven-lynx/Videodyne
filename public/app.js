@@ -83,17 +83,12 @@ function renderToolbar() {
   // On Demand is pinned rather than filtered: a chip that nothing answers is hidden by the rule below,
   // and a library with no films in it yet is exactly that case (plan OND, O5).
   const entry = h('button', { class: `chip odentry ${S.mode === 'ondemand' ? 'on' : ''}`, onclick: () => setMode(S.mode === 'ondemand' ? 'guide' : 'ondemand') },
-    S.mode === 'ondemand' ? '← Guide' : 'On Demand', S.ond.total ? h('small', {}, String(S.ond.total)) : null);
+    S.mode === 'ondemand' ? '← Guide' : 'On Demand');
   if (S.mode === 'ondemand') {
-    // The three screens replace the channel chips while the library is up (ODHM): a filter chip is a
-    // predicate over a channel, and there is no channel here. The counts are the two shelves the
-    // catalogue reported, so a screen that holds nothing says so before it is opened.
-    const tabs = od.SCREENS.map(([id, label]) => h('button', {
-      class: `chip odtab ${S.ond.screen === id ? 'on' : ''}`, onclick: () => odScreen(id),
-    }, label,
-    id === 'home' ? null : h('small', {}, String(S.ond.facets.type[id === 'movies' ? 'movie' : 'series'] ?? 0))));
-    $('#toolbar').replaceChildren(entry, ...tabs,
-      S.ond.view === 'grid' ? od.chips(h, S.ond, odChipFx()) : h('span', { class: 'hint' }, '[ ] screens'));
+    // The library's chrome is the page's, not the channel toolbar's (ODUI D1/D2): the entry chip and
+    // nothing else. The three screens are tabs inside the page, and no chip in the library carries a
+    // count - a total of a shelf nobody has opened yet is a number nobody asked for.
+    $('#toolbar').replaceChildren(entry);
     $('#gname').textContent = (od.SCREENS.find(([id]) => id === S.ond.screen) || od.SCREENS[0])[1].toUpperCase();
     return;
   }
@@ -252,6 +247,7 @@ const odChipFx = () => ({
   type: (v) => odReset({ type: v }),
   genre: (v) => odReset({ genre: v }),
   year: (v) => odReset({ year: v }),
+  filters: () => { S.ond.filters = !S.ond.filters; renderGuide(); }, // a disclosure, not a query: no reload
 });
 function odReset(patch) {
   S.ond = { ...S.ond, ...patch, decade: '', offset: 0, view: 'grid', from: 'grid', sel: 0, epSel: 0 };
@@ -260,6 +256,19 @@ function odReset(patch) {
 
 /** The ticket that decides whose answer lands: a slow page must not overwrite a later click's page. */
 let odTicket = 0;
+
+/** The hero's one line of plot, fetched once per item and kept for the session: no rail carries a plot. */
+const heroPlots = new Map();
+async function odHeroPlot(hero, ticket) {
+  const id = hero?.item?.id;
+  if (id == null) return '';
+  if (!heroPlots.has(id)) {
+    const meta = await api(`/api/items/${id}`).catch(() => null);
+    if (ticket !== odTicket) return '';
+    heroPlots.set(id, meta?.plot || '');
+  }
+  return heroPlots.get(id) || '';
+}
 
 async function odLoad() {
   const st = S.ond, ticket = ++odTicket;
@@ -280,14 +289,17 @@ async function odLoad() {
         if (p) { it.position = p.position; it.duration = p.duration; }
       }
     } else {
-      // A screen is one answer: the rails, the chip counts, and the year the "released" rail was read
-      // against, so a client never composes the shelves itself (ODHM D1).
+      // A screen is one answer: the rails and the year the "released" rail was read against, so a client
+      // never composes the shelves itself (ODHM D1). The hero is picked from those same rails (ODUI D5),
+      // so nothing here asks the server a second question about what is on the screen.
       const page = await api(od.rowsUrl(st, viewer));
       if (ticket !== odTicket) return;
       Object.assign(st, { rows: page.rows || [], facets: page.facets || st.facets, year: page.year, loading: false });
-      st.row = Math.min(st.row || 0, Math.max(0, st.rows.length - 1));
-      st.sel = Math.min(st.sel || 0, Math.max(0, (st.rows[st.row]?.items.length || 1) - 1));
-      st.total = (st.facets.type.movie || 0) + (st.facets.type.series || 0);
+      st.hero = od.heroOf(st.rows);
+      // The hero keeps the cursor when it already had it; otherwise the rails re-clamp against what arrived.
+      st.row = st.row === -1 && st.hero ? -1 : Math.max(0, Math.min(st.row || 0, Math.max(0, st.rows.length - 1)));
+      st.sel = st.row === -1 ? 0 : Math.min(st.sel || 0, Math.max(0, (st.rows[st.row]?.items.length || 1) - 1));
+      st.heroPlot = await odHeroPlot(st.hero, ticket);
     }
   } catch (e) {
     if (ticket !== odTicket) return;
@@ -296,14 +308,28 @@ async function odLoad() {
   renderToolbar(); renderGuide();
 }
 
-/** Which page of the mode is up: a screen of rails, the grid behind it, one film or episode, one series. */
+/**
+ * Which page of the mode is up: a screen of rails (its hero above them), the grid behind it, one film or
+ * episode, one series. The page header is drawn here rather than by the view, so every page has the
+ * three screens in the same place (ODUI D2).
+ */
 function renderOnDemand() {
   const st = S.ond, g = $('#guide');
-  if (st.view === 'series' && st.series) return g.replaceChildren(od.seriesView(h, art, st.series, odViewFx(), st.epSel || 0));
-  if (st.view === 'detail' && st.item) return g.replaceChildren(od.detail(h, art, st.item, st.place, odViewFx()));
-  if (st.view === 'rails') return g.replaceChildren(od.rails(h, art, st, odViewFx()));
-  return g.replaceChildren(od.grid(h, art, st, odViewFx()));
+  const head = od.pageHeader(h, st, odHeadFx());
+  if (st.view === 'series' && st.series) return g.replaceChildren(head, od.seriesView(h, art, st.series, odViewFx(), st.epSel || 0));
+  if (st.view === 'detail' && st.item) return g.replaceChildren(head, od.detail(h, art, st.item, st.place, odViewFx()));
+  if (st.view === 'rails') {
+    const hero = st.hero && !st.error
+      ? od.hero(h, art, st.hero.item, { position: st.hero.item.position, duration: st.hero.item.duration }, odViewFx(),
+        { eyebrow: st.hero.eyebrow, plot: st.heroPlot, lit: st.row === -1, btn: st.hbtn || 0 })
+      : null;
+    return g.replaceChildren(...[head, hero, od.rails(h, art, st, odViewFx())].filter(Boolean));
+  }
+  return g.replaceChildren(head, od.chips(h, st, odChipFx()), od.grid(h, art, st, odViewFx()));
 }
+
+/** What the page header does: switch screens, and step off a grid. Built per render, like `odViewFx`. */
+const odHeadFx = () => ({ screen: odScreen, back: odBack });
 
 /** What a tile, a button or an episode row does. Built per render, so a stale closure cannot survive. */
 const odViewFx = () => ({ open: odOpen, play: odPlay, series: odOpenSeries, episode: odOpenEpisode, back: odBack, rail: odOpenRail });
@@ -315,7 +341,7 @@ const odViewFx = () => ({ open: odOpen, play: odPlay, series: odOpenSeries, epis
 function odScreen(id) {
   const st = S.ond;
   st.screen = od.SCREENS.some(([s]) => s === id) ? id : 'home';
-  st.view = 'rails'; st.row = 0; st.sel = 0; st.epSel = 0;
+  st.view = 'rails'; st.row = 0; st.sel = 0; st.epSel = 0; st.hbtn = 0;
   $('#guide').scrollTop = 0;
   renderToolbar(); odLoad();
 }
@@ -423,9 +449,15 @@ function odMove(step, row = false) {
   }
   if (st.view === 'rails') {
     if (!st.rows.length) return;
+    // `row === -1` is the hero (ODUI D6): Up from the first rail stands on it, Down comes back, and
+    // Left/Right pick between its two buttons. A billboard a remote cannot reach is a picture, not a control.
     if (row) {
+      if (st.hero && (st.row ?? 0) <= 0 && step < 0) { st.row = -1; st.hbtn = 0; return odPaintSelection(); }
+      if ((st.row ?? 0) < 0) { st.row = 0; st.hbtn = 0; return odPaintSelection(); }
       st.row = Math.max(0, Math.min(st.rows.length - 1, (st.row || 0) + step));
       st.sel = Math.min(st.sel || 0, Math.max(0, st.rows[st.row].items.length - 1)); // a shorter rail cannot keep the tile index
+    } else if ((st.row ?? 0) < 0) {
+      st.hbtn = Math.max(0, Math.min(1, (st.hbtn || 0) + step));
     } else {
       st.sel = Math.max(0, Math.min((st.rows[st.row]?.items.length || 1) - 1, (st.sel || 0) + step));
     }
@@ -440,12 +472,18 @@ function odMove(step, row = false) {
 /** Re-draw the page and bring the cursor into view, the way the guide's `paintSel` does. */
 function odPaintSelection() {
   renderGuide();
-  $('#guide .odrail.on, #guide .odtile.sel, #guide .odep.sel')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  $('#guide .odhero.sel, #guide .odrail.on, #guide .odtile.sel, #guide .odep.sel')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
 /** Enter: open the tile the cursor is on, open the selected episode, or play the page already open. */
 function odEnter() {
   const st = S.ond;
+  // The hero's two buttons: resume what it describes, or open its page (ODUI D6).
+  if (st.view === 'rails' && (st.row ?? 0) < 0 && st.hero) {
+    const it = st.hero.item;
+    if (st.hbtn) odOpen(it); else odPlay(it, Number(it.position) || 0);
+    return;
+  }
   if (st.view === 'series') {
     const e = od.flatEpisodes(st.series)[st.epSel || 0];
     if (e) odOpenEpisode(e, e.showId);
@@ -1164,7 +1202,7 @@ function starterPacks(box, reload, poll) {
   const medium = { tv: 'TV series', movies: 'films', clips: 'clips', talk_interviews: 'old-time radio', live: 'live stream' };
   // Renaming writes `name_override` on the channel, never the pack's group: the group is what the
   // channel's key is built from, so renaming it would hand the channel a new number and a bare logo
-  // (`src/channels.js:739-741`). An empty box is the pack's own name again.
+  // (`src/channels.js:746-748`). An empty box is the pack's own name again.
   const rename = (p, value) => api(`/api/channels/${p.channelId}`, { method: 'PATCH', body: { name: value.trim() || null } })
     .then(reload).catch((e) => alert(e.message));
   const drop = (p) => {
@@ -1960,7 +1998,17 @@ async function tabDiagnostics(body) {
  * than failing. Nothing here changes a setting: it reports, and the routes are in `docs/REMOTE.md`.
  */
 async function tabNetwork(body) {
+  // The desktop window can put this server on the network; a browser tab cannot, and says so instead of
+  // offering a switch that would change nothing. `r` is the shell's own answer, measured on this machine.
+  const desk = (window.videodyneDesktop && window.videodyneDesktop.reach) || null;
+  let r = null;
+  try { r = desk ? await desk.state() : null; } catch { r = null; }
+  // A verdict nobody took is not the sentence "nothing answered", so it is taken once before drawing.
+  if (r && r.embedded && !r.checked) { try { r = await desk.check(); } catch { /* the snapshot stands */ } }
   const draw = (n, error) => {
+    // Where the server answers, from the bind it was started with: `/api/network` reports it (src/network.js
+    // `describe`) because the addresses a machine holds and the ones it serves are two different lists.
+    const loopbackBind = () => !n.bind || /^(127\.|::1$|localhost$)/.test(n.bind);
     const row = (label, value, cls = '') => h('div', { class: 'row2' },
       h('label', { style: 'width:280px' }, label), h('span', { class: cls }, value));
     const copyButton = (text) => {
@@ -1969,6 +2017,90 @@ async function tabNetwork(body) {
         try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; } catch { b.textContent = 'Select it'; }
       };
       return b;
+    };
+    // An app gets the access key without anyone copying 32 characters (src/auth.js `/api/pair/start`): the
+    // panel shows eight characters and the address to type them at, and both die on their own.
+    const pairCard = () => {
+      const out = h('div', {});
+      const msg = h('p', { class: 'note' });
+      const btn = h('button', { class: 'sm' }, 'Pair a device');
+      // The addresses are the machine's, the bind is the server's: handing out an address the server is not
+      // answering on is how a phone ends up saying nothing is listening, so a loopback bind pairs nothing.
+      const address = loopbackBind() || !n.lan.length ? '' : n.lan[0].url;
+      let timer = null;
+      const stop = () => { if (timer) { clearInterval(timer); timer = null; } };
+      const show = (p) => {
+        const clock = h('span', { class: 'note' });
+        const tick = () => {
+          if (!clock.isConnected) return stop(); // the tab was redrawn: nothing here owns the interval
+          const left = Math.max(0, Math.round((p.expiresAt - Date.now()) / 1000));
+          clock.textContent = left > 0 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left` : 'expired';
+          if (left <= 0) stop();
+        };
+        stop();
+        tick();
+        timer = setInterval(tick, 1000);
+        out.replaceChildren(
+          h('div', { class: 'row2' }, h('label', { style: 'width:280px' }, 'PIN'),
+            h('code', { style: 'font-size:22px;letter-spacing:2px' }, `${p.pin.slice(0, 4)}-${p.pin.slice(4)}`), clock,
+            h('button', { class: 'sm', onclick: async () => { stop(); out.replaceChildren(); await api('/api/pair', { method: 'DELETE' }).catch(() => {}); } }, 'Cancel')),
+          h('p', { class: 'note' }, 'Type that in the app with the address above. It works once, for five minutes, and what the app gets is the same access key this screen hands out by hand.'));
+      };
+      btn.disabled = !address;
+      btn.onclick = async () => {
+        btn.disabled = true;
+        msg.className = 'note';
+        msg.textContent = 'Preparing…';
+        try { const p = await api('/api/pair/start', { method: 'POST' }); msg.textContent = ''; show(p); } catch (e) { msg.className = 'err'; msg.textContent = e.message; }
+        btn.disabled = false;
+      };
+      return h('div', {},
+        h('h3', { style: 'margin-top:0' }, 'Pair a device'),
+        h('p', { class: 'note' }, address
+          ? `The app needs this address and eight characters, so nothing has to be copied by hand. Server address: ${address}`
+          : 'The app needs an address on your network, and this server is answering on this computer only: turn on "Let other devices connect" (or set VIDEODYNE_HOST=0.0.0.0, docs/REMOTE.md), then pair.'),
+        h('div', { class: 'row2' }, btn, h('span', { class: 'note' }, 'The PIN is spent by the first device that types it.')),
+        out, msg);
+    };
+    // The bind switch and the answer to it: `r.urls` are the addresses this machine holds, `r.reachable` the
+    // ones that answered a request sent from here. Only the desktop window can offer it (preload.js `reach`).
+    const reachBlock = () => {
+      if (!desk || !r || !r.embedded) return null;
+      const msg = h('p', { class: 'note' });
+      const say = (s) => {
+        r = s || r;
+        if (!r.on) { msg.className = 'note'; msg.textContent = 'Off: this server answers on this computer only, so a phone cannot reach it.'; return; }
+        if (r.checking) { msg.className = 'note'; msg.textContent = 'Checking…'; return; }
+        if (!r.checked) { msg.className = 'note'; msg.textContent = ''; return; }
+        if (r.reachable.length) { msg.className = 'note'; msg.textContent = `Reachable at ${r.reachable.join(', ')}`; return; }
+        msg.className = 'err';
+        msg.textContent = r.urls.length
+          ? `Bound, but nothing answered on ${r.urls.join(', ')}: Windows Firewall is the usual reason. Allow Videodyne on private networks, then press Check again.`
+          : 'This machine has no network address, so there is nothing outside it to reach: connect it to your network first.';
+      };
+      const box = h('input', { type: 'checkbox', checked: r.on });
+      box.onchange = async () => {
+        box.disabled = true;
+        msg.className = 'note';
+        msg.textContent = 'Restarting the server to apply it, about ten seconds…';
+        try { say(await desk.set(box.checked)); } catch (e) { msg.className = 'err'; msg.textContent = e.message; }
+        box.checked = !!(r && r.on);
+        box.disabled = false;
+      };
+      const again = h('button', { class: 'sm' }, 'Check again');
+      again.onclick = async () => {
+        again.disabled = true;
+        msg.className = 'note';
+        msg.textContent = 'Checking…';
+        try { say(await desk.check()); } catch { /* the last snapshot stands */ }
+        again.disabled = false;
+      };
+      say(r);
+      return h('div', {},
+        h('h3', {}, 'Other devices'),
+        h('div', { class: 'row2' }, h('label', { style: 'width:280px' }, box, ' Let other devices connect'), again),
+        h('p', { class: 'note' }, 'On: this server answers on this computer\'s network address, so a phone, a TV or another machine on your network can reach it. Applying it restarts the server, so every channel stops for about ten seconds. Off is the default, and a browser tab cannot change it there: the answer is VIDEODYNE_HOST=0.0.0.0 in .env (docs/REMOTE.md).'),
+        msg);
     };
     const look = h('button', { class: 'sm' }, n.echo.enabled ? 'Ask the internet' : 'No echo URL');
     look.disabled = !n.echo.enabled;
@@ -1985,11 +2117,18 @@ async function tabNetwork(body) {
           : pub.kind === 'private' ? `${pub.address} is a private address, so the echo URL is answering from inside your own network rather than from the internet.`
             : `${pub.address} is a public address${pub.changed === true ? `, and it changed since the last look (${pub.previous})` : pub.changed === false ? ', unchanged since the last look' : ''}.`;
     const nodes = [
-      h('h3', { style: 'margin-top:0' }, 'On this network'),
+      pairCard(),
+      reachBlock(),
+      h('h3', {}, 'On this network'),
       ...(n.lan.length
-        ? n.lan.map((r) => h('div', { class: 'row2' },
-          h('label', { style: 'width:280px' }, r.iface), h('span', {}, r.url), copyButton(r.url)))
-        : [h('p', { class: 'note' }, 'No LAN address: this server answers on loopback only, so nothing outside this machine can reach it. Set VIDEODYNE_HOST=0.0.0.0 to put it on the network (docs/REMOTE.md).')]),
+        ? n.lan.map((lan) => h('div', { class: 'row2' },
+          h('label', { style: 'width:280px' }, lan.iface), h('span', {}, lan.url), copyButton(lan.url)))
+        : [h('p', { class: 'note' }, 'No address on this network: this machine has none outside itself (docs/REMOTE.md).')]),
+      // The rows above are the machine's addresses; this line is the one that says whether the server answers
+      // on them at all, which is the difference between a mistyped address and nothing listening.
+      loopbackBind() && h('p', { class: 'note' }, desk && r && r.embedded
+        ? 'The server is bound to this computer, so those addresses answer nobody else: turn on "Let other devices connect" above.'
+        : `The server is bound to ${n.bind || 'loopback'}, so those addresses answer nobody else: set VIDEODYNE_HOST=0.0.0.0 and restart it (docs/REMOTE.md).`),
       h('h3', {}, 'TLS'),
       row('Certificate', n.tls && n.tls.on
         ? `on - ${n.tls.subject}, ${n.tls.expiresInDays} day${n.tls.expiresInDays === 1 ? '' : 's'} left, port ${n.tls.port}`

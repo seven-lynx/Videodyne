@@ -1,3 +1,10 @@
+// The only place that spawns ffmpeg or ffprobe to *ask* a file a question: `run` spawns with a timeout and
+// keeps the tail of stderr, `probe` reads its duration and streams, `detectCuts` turns `blackdetect` into
+// the advert cuts stored against a recording, and `probePending` measures the files that never have been.
+// `errLimit` caps what is kept, because a diagnostic needs only its tail while `detectCuts`' whole output
+// is its result. `CUT_FLOOR` is the shortest thing that may be called an advert, and it is the same floor
+// the scheduler fills a break with - which is why it lives here rather than in either caller.
+
 import { spawn } from 'node:child_process';
 import { cfg } from './config.js';
 

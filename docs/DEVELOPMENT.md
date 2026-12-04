@@ -50,12 +50,12 @@ then enforces it in both directions. Inside a protected prefix (`/api/`, `/live/
 `docs/API.md` why it is deliberately open.
 
 **Add a setting.** `DEFAULTS` in `src/db.js` (and `RANGES`/`ENUMS` if it is bounded or enumerated);
-validation in `PUT /api/settings` (`server.js:392-415`) only when `fitSetting` cannot express the rule;
+validation in `PUT /api/settings` (`server.js:399-422`) only when `fitSetting` cannot express the rule;
 `docs/SETTINGS.md` (enforced by the test); and decide its effect — add it to `scanKeys` if it needs no
-re-plan, or to `inferKeys` if it changes which channels exist (`server.js:406-410`).
+re-plan, or to `inferKeys` if it changes which channels exist (`server.js:413-417`).
 
-**Add a library type.** The whitelist in `POST /api/libraries` (`server.js:177`), the dispatch in
-`scanLibrary` (`scanner.js:120-129`), the channel inference in `channels.js` (what kind of channel it
+**Add a library type.** The whitelist in `POST /api/libraries` (`server.js:184`), the dispatch in
+`scanLibrary` (`scanner.js:127-136`), the channel inference in `channels.js` (what kind of channel it
 becomes), the type list in `docs/API.md` (enforced by the test), and `docs/FEATURES.md`.
 
 **Add a module.** A design note at the top saying *why* it exists (`src/stillcheck.js:1` and
@@ -79,6 +79,13 @@ line is noise. `catch { /* ignore */ }` is allowed only when the comment says wh
 Never reformat a file you did not otherwise change. `public/` stays dependency-free vanilla JS — no
 framework, no bundler, ever.
 
+A `file.js:N` is a citation and the suite checks it: `test/doc-anchors.test.js` holds every one in
+`docs/`, the README and the four code trees to the module it names — the line exists, it is not blank,
+and a sentence that names a symbol may not point outside it. So name the symbol first (`pickFiller`,
+`broadcaster.js:428`) and let the number follow; a bare number with nothing beside it is the one that
+goes stale while every test stays green, which is how eight anchors came to point at blank lines (#36).
+Adding a note to the top of a module moves every anchor below it: the documents move in that commit.
+
 ## 5. Before you commit
 
 - `npm test` green, and say how many tests.
@@ -88,5 +95,9 @@ framework, no bundler, ever.
   one is a decision for the maintainer, not a refactor. The rename away from the `wbtv` spellings kept the
   old header and cookie accepted (`src/auth.js`) and moves a pre-rename `wbtv.db` on the first boot
   (`src/db.js`); a tuner source has to be re-added for the new `tvg-id` prefix.
-- A change that alters behaviour and is not purely cosmetic needs a note in the changelog of the fork
-  that carries it ([UPSTREAM.md](UPSTREAM.md) exists so a rebase never loses a fix).
+- A change that alters behaviour and is not purely cosmetic gains its line in
+  [`CHANGELOG.md`](../CHANGELOG.md) under `[Unreleased]`, in the same commit, under `Added`,
+  `Changed`, `Fixed` or `Removed`; cutting a release moves that block under a dated version
+  heading. [UPSTREAM.md](UPSTREAM.md) is the other record - what diverged from upstream and what
+  was offered back - and exists so a rebase never loses a fix. A change can appear in both, for
+  different reasons.

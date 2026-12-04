@@ -43,6 +43,15 @@ test('the LAN rows carry the port, and loopback and IPv6 adapters stay out', () 
   assert.equal(out.public, null, 'and nothing is claimed about the internet before a look');
 });
 
+test('the answer says which address the server is bound to, because that is why a phone cannot reach it', () => {
+  assert.equal(describe({ interfaces: NIC, port: 8420, bind: '127.0.0.1' }).bind, '127.0.0.1');
+  assert.equal(describe({ interfaces: NIC, port: 8420, bind: '0.0.0.0' }).bind, '0.0.0.0');
+  assert.equal(describe({ interfaces: NIC, port: 8420 }).bind, null, 'a caller that does not say answers null, not a guess');
+  // and the route the panel reads passes the same value the listen call would use
+  const { app } = setup({ ...CFG, host: '0.0.0.0' });
+  return app.inject({ method: 'GET', url: '/api/network' }).then((r) => assert.equal(r.json().bind, '0.0.0.0'));
+});
+
 test('a box with only loopback answers an empty list rather than a wrong address', () => {
   const out = describe({ interfaces: { lo: NIC.lo }, port: 8420, tls: PLAIN, echoUrl: CFG.echoUrl });
   assert.deepEqual(out.lan, []);

@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
@@ -37,6 +38,11 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     val prefs = Prefs(app)
     private val viewer = UUID.randomUUID().toString().take(12)
 
+    // The guide's clock is the server's, not this box's: one `/api/epg` answer measures how far out
+    // the device is, which is the difference between the right programme and the wrong one on a
+    // stick with no RTC or an NTP that has not synced yet (ServerClock.kt).
+    private val serverClock = ServerClock()
+
     /**
      * Does opening the app tune the last channel? A television does — that is the point of it. A
      * phone does not: every start is an encoder on the server, and opening an app is not watching.
@@ -57,7 +63,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     var toolbarIdx by mutableStateOf(0)                         // 0..filters.size-1 = chips, filters.size = Settings
     var programmes by mutableStateOf<Map<Int, List<Programme>>>(emptyMap())
     var epgFrom by mutableStateOf(0.0)
-    var nowSec by mutableStateOf(System.currentTimeMillis() / 1000.0)
+    var nowSec by mutableStateOf(serverClock.now())
     var sel by mutableStateOf(Sel(0, null))
     var viewStart by mutableStateOf(0.0)          // left edge of the guide timeline (epoch s)
     var playingId by mutableStateOf<Int?>(null)
@@ -104,7 +110,15 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         .setAllowCrossProtocolRedirects(true)
         .setDefaultRequestProperties(authHeaders(api.key))
 
-    val player: ExoPlayer = ExoPlayer.Builder(app).setMediaSourceFactory(DefaultMediaSourceFactory(http)).build().apply {
+    // Media audio, and focus is taken: a call or a navigation prompt ducks the channel instead of playing over
+    // it, and unplugging the headphones pauses rather than moving the sound to the speaker.
+    val player: ExoPlayer = ExoPlayer.Builder(app)
+        .setMediaSourceFactory(DefaultMediaSourceFactory(http))
+        .setAudioAttributes(
+            AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.CONTENT_TYPE_MOVIE).build(), true,
+        )
+        .setHandleAudioBecomingNoisy(true)
+        .build().apply {
         playWhenReady = true
         addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
@@ -153,7 +167,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
                 behindSec = if (playingId != null && off != null && base != null) ((off - base) / 1000.0).coerceAtLeast(0.0) else 0.0
             }
         }
-        viewModelScope.launch { while (true) { delay(5000); nowSec = System.currentTimeMillis() / 1000.0 } }
+        viewModelScope.launch { while (true) { delay(5000); nowSec = serverClock.now() } }
         viewModelScope.launch { while (true) { delay(5 * 60_000L); if (api.base.isNotEmpty()) refresh(false) } }
         if (api.base.isEmpty()) showSettings = true else viewModelScope.launch { refresh(true) }
     }
@@ -168,14 +182,17 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     suspend fun refresh(initial: Boolean) {
         runCatching {
             if (initial) status = "Loading guide…"
-            val now = System.currentTimeMillis() / 1000
+            // ask for the window in the server's own time, so a skewed device clock cannot pull the
+            // guide off the programmes the server is actually airing
+            val now = serverClock.now().toLong()
             val from = (now / 1800) * 1800 - 2 * 3600
             val ch = api.channels()
             val epg = api.epg(from, from + 14 * 3600)
             allChannels = ch
             programmes = epg.programmes.mapKeys { it.key.toInt() }
             epgFrom = from.toDouble()
-            nowSec = epg.now
+            serverClock.sync(epg.now)
+            nowSec = serverClock.now()
             rebuildChannels()
             status = if (ch.isEmpty()) "No channels yet — add a library in the Videodyne web UI" else null
             if (initial) {
@@ -218,8 +235,10 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         } else GuideNav.scrollTo(viewStart, spanSec - 600, s.prog)
         detail = null
         detailJob?.cancel()
-        val p = s.prog ?: return
-        detailJob = viewModelScope.launch { delay(250); detail = runCatching { api.item(p.item) }.getOrNull() }
+        // A live or closedown row has no item behind it - the sentinel `item: 0` (src/guide.js:83, :92) - and
+        // GET /api/items/0 answers 404, so those rows ask for nothing instead of logging one per tap.
+        val id = GuideNav.detailId(s.prog) ?: return
+        detailJob = viewModelScope.launch { delay(250); detail = runCatching { api.item(id) }.getOrNull() }
     }
 
     // ---- connection / settings -----------------------------------------------------
@@ -253,6 +272,36 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
 
     fun setTheme(id: String) { themeId = id; prefs.theme = id }
     fun updateAutoFullscreen(on: Boolean) { autoFullscreen = on; prefs.autoFullscreen = on }
+
+    /**
+     * Join a server by the eight characters it is showing (`Api.pair`), then take exactly the path
+     * [connect] takes: the key is stored, the player's data source is told about it, and the guide is
+     * fetched as the proof that it works. A PIN the server refuses is a sentence on the screen, never a
+     * stored key - and eight characters are the whole of the setup for anyone who did not build the server.
+     */
+    fun pairWithPin(newServer: String, pin: String, onResult: (String?) -> Unit) = viewModelScope.launch {
+        val candidate = Api(newServer)
+        // the refusal first, and then the shape: neither of those is worth a request
+        candidate.refusal?.let { onResult(it); return@launch }
+        if (candidate.base.isEmpty()) { onResult("Enter your Videodyne server address"); return@launch }
+        Pairing.problem(pin)?.let { onResult(it); return@launch }
+        val key = runCatching { candidate.pair(pin) }.getOrElse { e ->
+            // The three answers the pair route gives on purpose, said as sentences rather than as numbers:
+            // a 409 is "there is nothing to pair", which no other sentence in the app covers.
+            val code = generateSequence(e) { it.cause }.filterIsInstance<HttpStatus>().firstOrNull()?.code
+            onResult(
+                when (code) {
+                    409 -> "This server has no password, so there is nothing to pair: set one in Setup ▸ Settings ▸ Security, or enter its access key by hand."
+                    401 -> "No pairing is open, or that PIN is not the one on the screen — it may already be spent, or its five minutes may be up. Press \"Pair a device\" on the server again."
+                    429 -> "Too many attempts from this device: wait a minute, then try again."
+                    else -> Api.describe(e, candidate.base)
+                }
+            )
+            return@launch
+        }
+        if (key.isEmpty()) { onResult("${candidate.base} answered the PIN without a key — check the PIN on its screen."); return@launch }
+        connect(candidate.base, key, onResult)
+    }
 
     fun loadServerSettings() {
         if (api.base.isEmpty()) return
@@ -367,7 +416,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     fun onForeground() {
         if (firstStart) { firstStart = false; return } // initial launch is handled by init{}
         playingId?.let { startStream(it) }
-        viewModelScope.launch { nowSec = System.currentTimeMillis() / 1000.0; if (api.base.isNotEmpty()) refresh(false) }
+        viewModelScope.launch { nowSec = serverClock.now(); if (api.base.isNotEmpty()) refresh(false) }
     }
 
     private fun playingIndex() = channels.indexOfFirst { it.id == playingId }
@@ -483,7 +532,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         guideVisible = true
         zone = Zone.GRID
         val idx = playingIndex().takeIf { it >= 0 } ?: sel.ch
-        nowSec = System.currentTimeMillis() / 1000.0
+        nowSec = serverClock.now()
         setSel(nav.atNow(idx, nowSec), snapView = true)
     }
 

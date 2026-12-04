@@ -2,7 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- No ACCESS_NETWORK_STATE: no Kotlin source reads ConnectivityManager, and the "your network is down"
+         sentence comes from `Api.describe`, not from a system callback. -->
+
 
     <!-- What both apps need. The TV and the phone builds declare their own activity, launch
          categories and hardware requirements in src/tv/AndroidManifest.xml and

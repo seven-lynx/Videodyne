@@ -8,7 +8,7 @@
 // Three things it assumes, each measured rather than guessed:
 //  1. Every row is a film or a series. `src/ondemand.js` filters by kind before it answers, so no
 //     channel, track or clip can arrive - and there is no `tune()` anywhere in this file.
-//  2. `runtime = 0` is ordinary (`src/media.js:106`). The resume bar divides only by a duration it
+//  2. `runtime = 0` is ordinary (`src/media.js:113`). The resume bar divides only by a duration it
 //     actually has, and the label falls back to a clock.
 //  3. Which rung of the ladder plays a file is the server's answer (`GET /vod/:id/verdict`), never this
 //     module's: `on.play(item, from)` is the host's, and the host picks `/file` or `/stream`.
@@ -31,6 +31,7 @@ export function newState() {
     sort: 'title', type: '', genre: '', year: '', decade: '', offset: 0, items: [], total: 0,
     view: 'rails', screen: 'home', rows: [], row: 0, from: 'rails',
     item: null, showId: null, loading: true, error: '', sel: 0, epSel: 0,
+    hero: null, heroPlot: '', hbtn: 0, filters: false,
     facets: { genre: [], year: [], type: { movie: 0, series: 0 } },
   };
 }
@@ -107,26 +108,120 @@ export function resumeBar(h, position, duration) {
     h('i', { style: `width:${Math.round(progressFraction(position, duration) * 100)}%` }));
 }
 
-/** One chip. `count` is the number the server's facets carry, or null where it has none to give. */
-const chip = (h, label, count, on, click) => h('button', { class: `chip ${on ? 'on' : ''}`, onclick: click },
-  label, count == null ? null : h('small', {}, String(count)));
+/**
+ * Which item a screen's hero is built from, and the rail's own title as its eyebrow.
+ *
+ * Continue watching first - the streaming read of "you were watching this" - then Recently added, then
+ * Recently released, and within each the first item that has art. An item with neither a poster nor a
+ * backdrop cannot be a hero: a billboard with a hole in it is worse than the shelf alone, and `shows` and
+ * `items` carry a poster only (ODHM Q1). `null` when nothing on the screen has art, and then no hero is
+ * drawn at all.
+ */
+export function heroOf(rows) {
+  const rails = rows || [];
+  const pick = (kind) => {
+    const rail = rails.find((r) => r.kind === kind);
+    const item = (rail?.items || []).find((it) => it.posterId);
+    return item ? { item, eyebrow: rail.title } : null;
+  };
+  return pick('continue') || pick('added') || pick('released');
+}
 
 /**
- * The chip block above the grid: three sort orders, the three scopes, then one row each for the genres
- * and the years the catalogue itself reported. A facet row with nothing in it draws nothing, because 0
- * genres is a library nobody tagged - a lone "Uncategorised" chip is noise.
+ * The hero (ODUI U2): the poster at 2:3 beside a blurred copy of itself under a scrim to the page's own
+ * background - the only billboard this library can build, because there is no backdrop column and no
+ * second art source. `opt` carries what the host knows and the row does not: `eyebrow` (the rail's title),
+ * `plot` (one line from `/api/items/:id`), `lit` (the cursor is on it) and `btn` (which of the two is
+ * chosen, 0 or 1) - so the hero is as drawable from a stub as every other view here.
+ */
+export function hero(h, art, it, place, on, opt = {}) {
+  const at = Number(place?.position) || 0;
+  const dur = Number(place?.duration) || Number(it.runtime) || 0;
+  const resume = at >= BACK;
+  const where = it.kind === 'episode' && it.season != null ? `S${it.season}E${it.episode ?? '?'}` : '';
+  const bits = [where, it.sub || '', it.year ? String(it.year) : '', it.genre || '',
+    it.runtime ? `${Math.round(it.runtime / 60)} min` : '',
+    it.rating ? `★ ${Number(it.rating).toFixed(1)}` : ''].filter(Boolean);
+  const left = dur > at ? Math.round((dur - at) / 60) : 0;
+  const poster = it.posterId ? art(it.posterId) : null;
+  return h('section', { class: `odhero ${opt.lit ? 'sel' : ''}` },
+    h('div', { class: 'odwash', 'aria-hidden': 'true' }, poster),
+    h('div', { class: 'odfade' }),
+    h('div', { class: 'odherobody' },
+      h('div', { class: 'odposter' }, poster),
+      h('div', { class: 'odherotext' },
+        h('div', { class: 'odeyebrow' }, opt.eyebrow || 'Continue watching'),
+        h('h1', {}, it.title),
+        bits.length ? h('div', { class: 'odhmeta' }, bits.join(' · ')) : null,
+        opt.plot ? h('div', { class: 'odhplot' }, opt.plot) : null,
+        resume ? h('div', { class: 'odhresume' },
+          h('div', { class: 'odbar' }, h('i', { style: `width:${Math.round(progressFraction(at, dur) * 100)}%` })),
+          left ? h('span', {}, `${left} min left`) : null) : null,
+        h('div', { class: 'odhacts' },
+          h('button', { class: `sm on ${opt.btn === 0 ? 'sel' : ''}`, onclick: () => on.play(it, resume ? at : 0) },
+            resume ? `▶ ${resumeLabel(at, dur)}` : '▶ Play'),
+          h('button', { class: `sm ${opt.btn === 1 ? 'sel' : ''}`, onclick: () => on.open(it) }, 'More info')))));
+}
+
+/**
+ * One chip. The label and nothing else: a chip says *what it would show*, never how much of it there is
+ * (ODUI D1). Six of these used to carry a facet count, which is a number about a shelf the viewer has not
+ * opened yet - the one thing the library's chrome does not owe anybody.
+ */
+const chip = (h, label, on, click) => h('button', { class: `chip ${on ? 'on' : ''}`, onclick: click }, label);
+
+/** What the page calls the scope a rail's See all opened: `Horror`, `1990s`, `Films · Horror`, `Everything`. */
+export function scopeTitle(st) {
+  const bits = [];
+  if (st.genre) bits.push(st.genre);
+  if (st.decade) bits.push(`${st.decade}s`);
+  else if (st.year) bits.push(String(st.year));
+  if (st.type === 'movie') bits.push('Films');
+  else if (st.type === 'series') bits.push('Series');
+  return bits.length ? bits.join(' · ') : 'Everything';
+}
+
+/**
+ * The page's own header (ODUI D2): the three screens as tabs, in the page rather than in the channel
+ * toolbar, sticky so a screen of eight rails never loses them. On the grid - the one page that is a list
+ * rather than a shelf - it also carries the way back and the scope the list is scoped to.
+ */
+export function pageHeader(h, st, on) {
+  return h('header', { class: 'odhead' },
+    h('nav', { class: 'odtabs' }, ...SCREENS.map(([id, label]) => h('button', {
+      class: `odtab ${st.screen === id ? 'on' : ''}`, onclick: () => on.screen(id),
+    }, label))),
+    st.view === 'grid'
+      ? h('div', { class: 'odcrumb' },
+        h('button', { class: 'odcrumbbtn', onclick: on.back }, '← Back'),
+        h('span', { class: 'odtitle' }, scopeTitle(st)))
+      : null);
+}
+
+/**
+ * The grid's tools: the four orders as one segmented control, then the facets behind a single `Filters`
+ * disclosure, closed until a viewer asks for it. A permanent wall of eight chip rows is what the library
+ * looked like before; a filter is an act, not a banner.
+ *
+ * A facet row with nothing in it draws nothing, because 0 genres is a library nobody tagged - a lone
+ * "Uncategorised" chip is noise.
  */
 export function chips(h, st, on) {
   const facet = (title, rows, active, pick) => (rows.length ? h('div', { class: 'odrow' },
     h('span', { class: 'odlabel' }, title),
-    ...rows.map((r) => chip(h, r.label, r.n, r.name === active, () => pick(r.name === active ? '' : r.name)))) : null);
-  return h('div', { class: 'odchips' },
-    h('div', { class: 'odrow' }, h('span', { class: 'odlabel' }, 'Sort'),
-      ...SORTS.map(([id, label]) => chip(h, label, null, st.sort === id, () => on.sort(id)))),
-    h('div', { class: 'odrow' }, h('span', { class: 'odlabel' }, 'Show'),
-      ...TYPES.map(([id, label]) => chip(h, label, id ? st.facets.type[id] ?? 0 : null, st.type === id, () => on.type(id)))),
-    facet('Genre', st.facets.genre.map((g) => ({ name: g.name, label: g.name, n: g.n })), st.genre, on.genre),
-    facet('Year', st.facets.year.map((y) => ({ name: String(y.year), label: String(y.year), n: y.n })), st.year, on.year));
+    ...rows.map((r) => chip(h, r.label ?? r.name, r.name === active, () => pick(r.name === active ? '' : r.name)))) : null);
+  return h('div', { class: 'odtools' },
+    h('div', { class: 'odtoolrow' },
+      h('div', { class: 'odseg' }, ...SORTS.map(([id, label]) => h('button', {
+        class: `odsegbtn ${st.sort === id ? 'on' : ''}`, onclick: () => on.sort(id),
+      }, label))),
+      h('button', { class: `chip odfilter ${st.filters ? 'on' : ''}`, onclick: on.filters },
+        st.filters ? 'Hide filters' : 'Filters')),
+    st.filters ? h('div', { class: 'odpanels' },
+      h('div', { class: 'odrow' }, h('span', { class: 'odlabel' }, 'Show'),
+        ...TYPES.map(([id, label]) => chip(h, label, st.type === id, () => on.type(id)))),
+      facet('Genre', st.facets.genre, st.genre, on.genre),
+      facet('Year', st.facets.year.map((y) => ({ name: String(y.year), label: String(y.year) })), st.year, on.year)) : null);
 }
 
 /** The second line under a tile: what it is, in the words a viewer uses for it. */
@@ -222,12 +317,14 @@ export function detail(h, art, it, place, on) {
   const at = Number(place?.position) || 0;
   const dur = Number(place?.duration) || Number(it.runtime) || 0;
   return h('div', { class: 'oddetail' },
+    it.posterId ? h('div', { class: 'odwash', 'aria-hidden': 'true' }, art(it.posterId)) : null,
+    it.posterId ? h('div', { class: 'odfade' }) : null,
     h('div', { class: 'odart' }, it.posterId ? art(it.posterId) : null),
     h('div', { class: 'odbody' },
       h('div', { class: 'odback' }, h('button', { class: 'sm', onclick: on.back }, '← Back')),
       h('h2', {}, it.title),
       it.sub ? h('div', { class: 'sub' }, it.sub) : null,
-      h('div', { class: 'meta' }, bits.join(' · ')),
+      h('div', { class: 'odmeta' }, ...bits.map((b) => h('span', { class: 'pill' }, b))),
       h('div', { class: 'plot' }, it.plot || 'No description for this one.'),
       it.cast?.length ? h('div', { class: 'cast' }, 'Starring: ' + it.cast.slice(0, 6).join(', ')) : null,
       it.studios?.length ? h('div', { class: 'cast' }, 'Studio: ' + it.studios.join(', ')) : null,
@@ -247,11 +344,13 @@ export function seriesView(h, art, s, on, sel = 0) {
     .filter(Boolean);
   let i = -1;
   return h('div', { class: 'oddetail wide' },
+    s.posterId ? h('div', { class: 'odwash', 'aria-hidden': 'true' }, art(s.posterId)) : null,
+    s.posterId ? h('div', { class: 'odfade' }) : null,
     h('div', { class: 'odart' }, s.posterId ? art(s.posterId) : null),
     h('div', { class: 'odbody' },
       h('div', { class: 'odback' }, h('button', { class: 'sm', onclick: on.back }, '← Back')),
       h('h2', {}, s.title),
-      h('div', { class: 'meta' }, bits.join(' · ')),
+      h('div', { class: 'odmeta' }, ...bits.map((b) => h('span', { class: 'pill' }, b))),
       h('div', { class: 'plot' }, s.plot || ''),
       ...s.seasons.map((sea) => h('div', { class: 'odsea' },
         h('h3', {}, sea.season ? `Season ${sea.season}` : 'Episodes'),

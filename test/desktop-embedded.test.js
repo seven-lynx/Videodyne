@@ -35,7 +35,7 @@ test('the child never inherits ELECTRON_RUN_AS_NODE, and takes every container p
   assert.equal(env.VIDEODYNE_HOST, '0.0.0.0', "the wizard's LAN answer is what opens the socket to the TVs");
   assert.equal(env.VIDEODYNE_CONFIG, 'C:\\Users\\me\\AppData\\Roaming\\Videodyne');
   assert.equal(env.VIDEODYNE_TMP, 'C:\\Temp\\videodyne');
-  assert.equal(env.VIDEODYNE_BROWSE_ROOTS, 'D:\\Movies,E:\\Shows', 'comma-joined: the shape config.js:7 splits');
+  assert.equal(env.VIDEODYNE_BROWSE_ROOTS, 'D:\\Movies,E:\\Shows', 'comma-joined: the shape config.js:14 splits');
   assert.equal(env.VIDEODYNE_FONT, 'C:\\app\\DejaVuSans-Bold.ttf');
   assert.equal(env.FFMPEG_PATH, 'C:\\bin\\ffmpeg.exe');
   assert.equal(env.FFPROBE_PATH, 'C:\\bin\\ffprobe.exe');
@@ -45,7 +45,7 @@ test('an unset option leaves the shell variable alone instead of blanking it', (
   const env = serverEnv({ FFMPEG_PATH: 'C:\\ffmpeg.exe' }, { port: 8420 });
   assert.equal(env.FFMPEG_PATH, 'C:\\ffmpeg.exe', 'an install that already points at ffmpeg keeps pointing at it');
   assert.equal('VIDEODYNE_BROWSE_ROOTS' in env, false, 'absent, so config.js keeps its own default');
-  assert.equal('VIDEODYNE_HOST' in env, false, 'absent, so a profile that never answered stays on config.js:93 loopback');
+  assert.equal('VIDEODYNE_HOST' in env, false, 'absent, so a profile that never answered stays on config.js:100 loopback');
 });
 
 test('the restart backoff climbs and then holds a 30 second floor', () => {
@@ -71,7 +71,7 @@ test('a port the container holds on the wildcard is taken, even where loopback a
   // #81 measured on Node 24.18.1: a bind to a specific address still succeeds over another process's
   // wildcard socket (`loopback_plain BOUND`, not `EADDRINUSE`), so a loopback-only probe calls the
   // container's 0.0.0.0:8420 free and the child is told to listen where nothing answers. The pair is this
-  // app's own - 127.0.0.1 from src/config.js:93 against the container's published 0.0.0.0:8420. Both
+  // app's own - 127.0.0.1 from src/config.js:100 against the container's published 0.0.0.0:8420. Both
   // probes are injected, so this case binds no socket; a `::` wildcard over an IPv4 one is a different
   // address family and is named here as out of scope rather than half-fixed (plan D3).
   assert.deepEqual(BIND_HOSTS, ['127.0.0.1', '0.0.0.0'],
