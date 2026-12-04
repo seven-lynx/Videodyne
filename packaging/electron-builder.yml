@@ -75,6 +75,35 @@ nsis:
   # (templates/nsis/assistedInstaller.nsh:42-44). Paths here are relative to `desktop/`, like every key.
   include: ../packaging/installer.nsh
 
+# The second channel (ruling 20(b), SIGN/S2): an MSIX submission is signed by Microsoft at certification,
+# so a Store install never shows the SmartScreen prompt an unsigned installer gets. `win.target` above is
+# untouched - the five `desktop-v*` artefacts keep their names and this is an additional target, reached
+# only by `npm run dist:store`, so no release leg starts producing a fourth Windows file by accident.
+#
+# Neither `identityName` nor `publisher` is real yet: both are issued by the Partner Center reservation,
+# which only the owner can create (PLAN.md §6 item 20), and `publisher` must be exactly the signing
+# certificate's subject or Windows refuses the package. A package built from these placeholders can be
+# sideloaded with a throwaway development certificate and cannot be submitted - which is what S2 owes.
+#
+# Measured on this pin (electron-builder 25.1.8, `npm run dist:store`, 2026-12-04): its schema accepts
+# exactly seventeen keys - addAutoLaunchExtension, applicationId, artifactName, backgroundColor,
+# customExtensionsPath, displayName, electronUpdaterAware, identityName, languages, makeappxArgs,
+# maxVersionTested, minVersion, publish, publisher, publisherDisplayName, setBuildNumber, showNameOnTiles -
+# and rejects the file outright on any other. `capabilities` and `customManifestPath` are two of the keys
+# that arrive in v26, so neither may be written here: `runFullTrust` is what 25.1.8's own manifest template
+# writes for every package, which is also what lets the app start the server it carries, and a full-trust
+# Win32 package is not in an AppContainer - so the LAN capability SIGN's brief named is not required for
+# this one, and could not be declared on this pin anyway. A bump that wants either key is a dependency
+# change, and the owner's to rule.
+appx:
+  applicationId: Videodyne
+  identityName: sevenlynx.Videodyne
+  publisher: CN=placeholder
+  publisherDisplayName: Videodyne
+  # the app's name on the Start tile, which electron-builder leaves off by default
+  showNameOnTiles: true
+  artifactName: Videodyne-Desktop-${version}-win-store.${ext}
+
 # rpm rides the same `linux` group, so it inherits the artifactName above and the release glob at
 # .github/workflows/desktop.yml:48 needs no new pattern. There is no `rpm.depends`: ruling 12's `ffmpeg` line
 # is the deb's, and an rpm keeps electron-builder's own list rather than a second one restated here.

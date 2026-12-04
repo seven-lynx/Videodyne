@@ -54,9 +54,11 @@ test('a tag attaches five names: the portable exe, the installer, the AppImage, 
   assert.ok(glob, 'the release glob is where the names come from');
   // One artifactName per target group (#53 gave the two Windows targets one each), and the two legs upload
   // into one release: two Windows names plus three Linux ones is the "five artifacts" DESK/H1 asks for. The
-  // rpm rides the `linux` group, so it is the third file that group's single name already covers.
+  // rpm rides the `linux` group, so it is the third file that group's single name already covers. The Store
+  // package (SIGN/S2) is a fourth name and a second channel - built by hand and never attached to a release,
+  // which is why the five above are still five and the sums job still hashes what the tag run carried.
   const names = [...yml.matchAll(/artifactName: (\S+)/g)].map((m) => m[1]);
-  assert.equal(names.length, 3, 'one name per group: portable, nsis, linux');
+  assert.equal(names.length, 4, 'one name per group: portable, nsis, appx, linux');
   const prefix = glob[1].replace('*', '');
   const outside = names.filter((n) => !n.startsWith(prefix));
   assert.deepEqual(outside, [], 'a name outside the glob is an artefact the release page never shows');

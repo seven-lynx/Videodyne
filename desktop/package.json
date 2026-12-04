@@ -10,7 +10,8 @@
   "scripts": {
     "start": "electron .",
     "dist:win": "electron-builder --config ../packaging/electron-builder.yml --win portable nsis --publish never",
-    "dist:linux": "electron-builder --config ../packaging/electron-builder.yml --linux AppImage deb rpm --publish never"
+    "dist:linux": "electron-builder --config ../packaging/electron-builder.yml --linux AppImage deb rpm --publish never",
+    "dist:store": "electron-builder --config ../packaging/electron-builder.yml --win appx --publish never"
   },
   "dependencies": {
     "electron-updater": "^6.8.11"

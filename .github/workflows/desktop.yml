@@ -67,6 +67,38 @@ jobs:
           prerelease: true
           make_latest: false
 
+  # The second channel (SIGN/S2, ruling 27): the Microsoft Store package. By hand, and never on a tag -
+  # the identity and the publisher in `packaging/electron-builder.yml` are placeholders until a Partner
+  # Center reservation exists, so what this produces is a package to sideload rather than one to submit,
+  # and a tag run must not grow a sixth file that no release step publishes. It uploads a workflow
+  # artifact and touches no release, so the globs, the sums and the attestation above stay exactly five
+  # artefacts plus the two `latest*.yml` files.
+  store:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # packaging/prepare.cjs:50-54 refuses to stage a payload without `<root>/node_modules`, and this
+      # job's default working directory is `desktop/`, so the root install has to say so - the same step
+      # and the same reason as the build leg above.
+      - name: Install the server's dependencies
+        working-directory: .
+        run: npm ci
+      - run: npm install --no-audit --no-fund
+      # `makeappx.exe` and `signtool.exe` are on the Windows runner image: the `appx` target is the one
+      # electron-builder task that needs the Windows SDK rather than its own app-builder.
+      - run: npm run dist:store
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-store
+          path: desktop/dist/Videodyne-Desktop-*-win-store.*
+
   # The sums have to cover every file both legs above uploaded, so neither leg can write them: this job
   # downloads what the release actually carries and hashes those bytes. `--pattern` keeps a re-run from
   # hashing the SHA256SUMS.txt it uploaded itself, and `--clobber` makes that re-run converge instead of fail.
