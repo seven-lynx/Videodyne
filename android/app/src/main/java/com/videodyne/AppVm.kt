@@ -37,6 +37,11 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     val prefs = Prefs(app)
     private val viewer = UUID.randomUUID().toString().take(12)
 
+    // The guide's clock is the server's, not this box's: one `/api/epg` answer measures how far out
+    // the device is, which is the difference between the right programme and the wrong one on a
+    // stick with no RTC or an NTP that has not synced yet (ServerClock.kt).
+    private val serverClock = ServerClock()
+
     /**
      * Does opening the app tune the last channel? A television does — that is the point of it. A
      * phone does not: every start is an encoder on the server, and opening an app is not watching.
@@ -57,7 +62,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     var toolbarIdx by mutableStateOf(0)                         // 0..filters.size-1 = chips, filters.size = Settings
     var programmes by mutableStateOf<Map<Int, List<Programme>>>(emptyMap())
     var epgFrom by mutableStateOf(0.0)
-    var nowSec by mutableStateOf(System.currentTimeMillis() / 1000.0)
+    var nowSec by mutableStateOf(serverClock.now())
     var sel by mutableStateOf(Sel(0, null))
     var viewStart by mutableStateOf(0.0)          // left edge of the guide timeline (epoch s)
     var playingId by mutableStateOf<Int?>(null)
@@ -153,7 +158,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
                 behindSec = if (playingId != null && off != null && base != null) ((off - base) / 1000.0).coerceAtLeast(0.0) else 0.0
             }
         }
-        viewModelScope.launch { while (true) { delay(5000); nowSec = System.currentTimeMillis() / 1000.0 } }
+        viewModelScope.launch { while (true) { delay(5000); nowSec = serverClock.now() } }
         viewModelScope.launch { while (true) { delay(5 * 60_000L); if (api.base.isNotEmpty()) refresh(false) } }
         if (api.base.isEmpty()) showSettings = true else viewModelScope.launch { refresh(true) }
     }
@@ -168,14 +173,17 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     suspend fun refresh(initial: Boolean) {
         runCatching {
             if (initial) status = "Loading guide…"
-            val now = System.currentTimeMillis() / 1000
+            // ask for the window in the server's own time, so a skewed device clock cannot pull the
+            // guide off the programmes the server is actually airing
+            val now = serverClock.now().toLong()
             val from = (now / 1800) * 1800 - 2 * 3600
             val ch = api.channels()
             val epg = api.epg(from, from + 14 * 3600)
             allChannels = ch
             programmes = epg.programmes.mapKeys { it.key.toInt() }
             epgFrom = from.toDouble()
-            nowSec = epg.now
+            serverClock.sync(epg.now)
+            nowSec = serverClock.now()
             rebuildChannels()
             status = if (ch.isEmpty()) "No channels yet — add a library in the Videodyne web UI" else null
             if (initial) {
@@ -367,7 +375,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     fun onForeground() {
         if (firstStart) { firstStart = false; return } // initial launch is handled by init{}
         playingId?.let { startStream(it) }
-        viewModelScope.launch { nowSec = System.currentTimeMillis() / 1000.0; if (api.base.isNotEmpty()) refresh(false) }
+        viewModelScope.launch { nowSec = serverClock.now(); if (api.base.isNotEmpty()) refresh(false) }
     }
 
     private fun playingIndex() = channels.indexOfFirst { it.id == playingId }
@@ -483,7 +491,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         guideVisible = true
         zone = Zone.GRID
         val idx = playingIndex().takeIf { it >= 0 } ?: sel.ch
-        nowSec = System.currentTimeMillis() / 1000.0
+        nowSec = serverClock.now()
         setSel(nav.atNow(idx, nowSec), snapView = true)
     }
 
