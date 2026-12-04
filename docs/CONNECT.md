@@ -39,8 +39,10 @@ Do not start with the internet. A problem you solve on the sofa is a problem you
      $env:VIDEODYNE_HOST = '0.0.0.0'
      npm start
      ```
-   - **The desktop app**: answer "let other devices on my network connect" in its first-run wizard, then
-     allow the Windows firewall prompt **on private networks**.
+   - **The desktop app**: open the **Videodyne** menu and tick **Let other devices connect** (the first-run
+     wizard asks the same question, and the tray carries it too), then allow the Windows firewall prompt
+     **on private networks**. Setup > Network then says which address answered, or that the firewall is
+     what is blocking it.
 4. Write down the address that worked. Step 8 types it again.
 
 ## 2. Give it a password
@@ -49,8 +51,8 @@ A server on the open internet with no password is a public server. Do this befor
 it, not after.
 
 **Setup > Settings > Security**: set a password (four characters is the minimum, and not a target). The
-page then shows an **access key** - the long string an app uses instead of logging in. Copy it somewhere
-you can paste from: step 8 needs it.
+page then shows an **access key** - the long string an app uses instead of logging in. You will not have to
+type it: step 8 pairs the app with eight characters from the Network page instead.
 
 ## 3. Decide how the internet reaches it
 
@@ -140,21 +142,37 @@ when Android asks. It needs Android 8 or newer.
 The TV build is the same source with a remote-first guide: `:app:assembleTvDebug`. It installs on an
 Android TV or Fire TV box, not on a phone, so use the phone build for this page.
 
-## 8. Type two things
+## 8. Pair the app
 
 Open the app. With no server remembered it starts on its own settings screen.
 
-| Field | What to type |
-|---|---|
-| **Server address** | the address from step 1 at home, or the one the tunnel or your router gave you. Leave `http://` and `https://` off: an address on your own network is used as plain `http`, and anything else as `https` |
-| **Access key** | only if you set a password in step 2 |
+1. On the server: **Setup > Network > Pair a device**. It shows the address to use and eight characters,
+   and counts down the five minutes they are good for.
+2. In the app: put the address in **Server address**, the eight characters in **PIN from the server's
+   screen**, and press **Pair this device**.
 
-Tap **Connect**. Six things can happen, and each one says which it was:
+Case, spaces and the dash do not matter: `k7m3-qr9x` and `K7M3QR9X` are the same PIN. The characters come
+from `2`-`9` and the letters other than `I`, `O`, `L` and `U`, so no glyph can be misread as another, and
+one outside that set is refused by name rather than guessed at. The PIN is spent by the first device that
+types it.
+
+What the app ends up holding is the same **access key** the Security page shows, so the two are
+interchangeable - and **Make a new access key** un-pairs every device that was given the old one.
+
+What can go wrong says which it was:
 
 | What the screen says | What it means |
 |---|---|
-| "Enter your Videodyne server address" | the field is empty |
-| "This server is password protected..." | the key is wrong or missing: **Setup > Settings > Security** |
+| "Type the PIN the server is showing" / "A PIN is 8 characters" | the field is empty or short |
+| "\"0\" cannot be in a PIN..." | a character the alphabet does not contain: `0`, `1`, `I`, `O`, `L`, `U` |
+| "No pairing is open, or that PIN is not the one on the screen" | the app read `401`: the five minutes ran out, the PIN was already spent, or a glyph was misread - press **Pair a device** again |
+| "This server has no password..." | the app read `409`: pairing hands out the access key, and there is none yet - step 2 |
+| "Too many attempts from this device..." | the app read `429`: eleven tries in a minute, so wait one out |
+
+The address is still typed by hand, and the four ways it goes wrong are the same four as before:
+
+| What the screen says | What it means |
+|---|---|
 | "...won't stream to it unencrypted..." | you typed `http://` in front of an internet address: drop the scheme and let the app choose `https` |
 | "The certificate at ... isn't one this phone trusts" | the certificate is for another name, is self-signed, or has expired: step 4 |
 | "...answered, but not with Videodyne's API" | something else answered - a router page, or the wrong port |
@@ -162,6 +180,9 @@ Tap **Connect**. Six things can happen, and each one says which it was:
 
 One more sentence exists for an address that is neither: `ftp://` or `rtsp://` is refused rather than
 guessed at, because the key would travel to something that is not Videodyne.
+
+An access key pasted by hand still works - it is behind **Or enter an access key by hand** on the app's
+settings screen, along with the old "This server is password protected..." sentence when it is wrong.
 
 ## 9. Make it comfortable on mobile data
 

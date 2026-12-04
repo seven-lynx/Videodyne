@@ -32,6 +32,24 @@ out is not a guess and is never counted. The count is per address, so one scanne
 | `DELETE /api/auth` | turns the password off |
 | `GET /api/auth/key` / `POST /api/auth/key` | read / regenerate the access key |
 
+## Pairing a device
+
+An app gets the access key without anybody copying 32 characters. On the server (Setup > Network) the owner
+presses **Pair a device**: the panel shows eight characters and the address to type. The PIN is drawn from
+`23456789ABCDEFGHJKMNPQRSTVWXYZ` - no `0`, `1`, `I`, `O`, `L` or `U`, so no glyph on the screen can be read
+as another - is spent by the first app that types it, and dies after five minutes even if nobody does. It
+lives in the server's memory, so a restart forgets it.
+
+| Method & path | Notes |
+|---|---|
+| `POST /api/pair/start` | Arms a pairing and answers `{pin, expiresAt}` in Unix ms. `409` while no password is set, because the key is the thing being handed out |
+| `GET /api/pair/status` | `{open, expiresAt}` - what the panel counts down |
+| `DELETE /api/pair` | Ends an armed PIN |
+| `POST /api/pair` | `{pin}` → `{key}`. **Open** - the PIN is the credential it asks for. Lower case, spaces and the dash are read past; a glyph outside the alphabet answers `400` naming it; `401` when nothing is armed or the PIN is wrong, and a wrong one is counted like a wrong key (`429` + `Retry-After` past ten a minute) |
+
+Every other route still needs the key that answer carries. A device that paired is indistinguishable from one
+that was handed the key, which is the whole point: `POST /api/auth/key` issues a new key and un-pairs them all.
+
 ## Guide and channels
 
 | Method & path | Notes |
@@ -114,7 +132,7 @@ out is not a guess and is never counted. The count is per address, so one scanne
 
 | Method & path | Notes |
 |---|---|
-| `GET /api/network` | What this connection actually is, and nothing it cannot know: `lan: [{iface, address, url}]` for the non-loopback IPv4 addresses with the port they answer on; `tls`, the same block `GET /api/status` publishes, so the certificate's days left are read in one place; `echo: {url, enabled, default}` for the one configured echo URL; and `public`, the address the internet saw the last time it was asked - `{address, kind, seenAt, previous, changed, url, note}`, where `kind` is `public`, `private`, `cgnat` (`100.64.0.0/10`) or `link`, `changed` compares it with the look before it (`null` when there is nothing to compare), `previous` is that address, and `url` is `https://<address>:<tls port>` only while the TLS listener is up, because a public address over cleartext is what the phone refuses. It makes no network call: `public` is `null` until `POST /api/network/lookup` has been called |
+| `GET /api/network` | What this connection actually is, and nothing it cannot know: `lan: [{iface, address, url}]` for the non-loopback IPv4 addresses with the port they answer on; `bind`, the address the server was started on (`127.0.0.1` unless told otherwise, `0.0.0.0` when it answers on the network), which is what decides whether those rows are reachable at all; `tls`, the same block `GET /api/status` publishes, so the certificate's days left are read in one place; `echo: {url, enabled, default}` for the one configured echo URL; and `public`, the address the internet saw the last time it was asked - `{address, kind, seenAt, previous, changed, url, note}`, where `kind` is `public`, `private`, `cgnat` (`100.64.0.0/10`) or `link`, `changed` compares it with the look before it (`null` when there is nothing to compare), `previous` is that address, and `url` is `https://<address>:<tls port>` only while the TLS listener is up, because a public address over cleartext is what the phone refuses. It makes no network call: `public` is `null` until `POST /api/network/lookup` has been called |
 | `POST /api/network/lookup` | Asks the configured echo URL (`VIDEODYNE_ECHO_URL`, default `https://api.ipify.org`) what public address the internet sees, records it, and answers the same shape as `GET /api/network`. The address is looked up only when this is called - never at boot, never by a panel load - so "static or dynamic" is answered by observation rather than by guess. An empty `VIDEODYNE_ECHO_URL` answers unchanged and makes no call; an echo URL that cannot be reached, answers a non-`200`, or answers something that is not an address gives `502` with `error`, and the record the server already had is left alone |
 
 ## Music videos (IMVDb)

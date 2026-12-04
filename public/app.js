@@ -1960,7 +1960,17 @@ async function tabDiagnostics(body) {
  * than failing. Nothing here changes a setting: it reports, and the routes are in `docs/REMOTE.md`.
  */
 async function tabNetwork(body) {
+  // The desktop window can put this server on the network; a browser tab cannot, and says so instead of
+  // offering a switch that would change nothing. `r` is the shell's own answer, measured on this machine.
+  const desk = (window.videodyneDesktop && window.videodyneDesktop.reach) || null;
+  let r = null;
+  try { r = desk ? await desk.state() : null; } catch { r = null; }
+  // A verdict nobody took is not the sentence "nothing answered", so it is taken once before drawing.
+  if (r && r.embedded && !r.checked) { try { r = await desk.check(); } catch { /* the snapshot stands */ } }
   const draw = (n, error) => {
+    // Where the server answers, from the bind it was started with: `/api/network` reports it (src/network.js
+    // `describe`) because the addresses a machine holds and the ones it serves are two different lists.
+    const loopbackBind = () => !n.bind || /^(127\.|::1$|localhost$)/.test(n.bind);
     const row = (label, value, cls = '') => h('div', { class: 'row2' },
       h('label', { style: 'width:280px' }, label), h('span', { class: cls }, value));
     const copyButton = (text) => {
@@ -1969,6 +1979,90 @@ async function tabNetwork(body) {
         try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; } catch { b.textContent = 'Select it'; }
       };
       return b;
+    };
+    // An app gets the access key without anyone copying 32 characters (src/auth.js `/api/pair/start`): the
+    // panel shows eight characters and the address to type them at, and both die on their own.
+    const pairCard = () => {
+      const out = h('div', {});
+      const msg = h('p', { class: 'note' });
+      const btn = h('button', { class: 'sm' }, 'Pair a device');
+      // The addresses are the machine's, the bind is the server's: handing out an address the server is not
+      // answering on is how a phone ends up saying nothing is listening, so a loopback bind pairs nothing.
+      const address = loopbackBind() || !n.lan.length ? '' : n.lan[0].url;
+      let timer = null;
+      const stop = () => { if (timer) { clearInterval(timer); timer = null; } };
+      const show = (p) => {
+        const clock = h('span', { class: 'note' });
+        const tick = () => {
+          if (!clock.isConnected) return stop(); // the tab was redrawn: nothing here owns the interval
+          const left = Math.max(0, Math.round((p.expiresAt - Date.now()) / 1000));
+          clock.textContent = left > 0 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left` : 'expired';
+          if (left <= 0) stop();
+        };
+        stop();
+        tick();
+        timer = setInterval(tick, 1000);
+        out.replaceChildren(
+          h('div', { class: 'row2' }, h('label', { style: 'width:280px' }, 'PIN'),
+            h('code', { style: 'font-size:22px;letter-spacing:2px' }, `${p.pin.slice(0, 4)}-${p.pin.slice(4)}`), clock,
+            h('button', { class: 'sm', onclick: async () => { stop(); out.replaceChildren(); await api('/api/pair', { method: 'DELETE' }).catch(() => {}); } }, 'Cancel')),
+          h('p', { class: 'note' }, 'Type that in the app with the address above. It works once, for five minutes, and what the app gets is the same access key this screen hands out by hand.'));
+      };
+      btn.disabled = !address;
+      btn.onclick = async () => {
+        btn.disabled = true;
+        msg.className = 'note';
+        msg.textContent = 'Preparing…';
+        try { const p = await api('/api/pair/start', { method: 'POST' }); msg.textContent = ''; show(p); } catch (e) { msg.className = 'err'; msg.textContent = e.message; }
+        btn.disabled = false;
+      };
+      return h('div', {},
+        h('h3', { style: 'margin-top:0' }, 'Pair a device'),
+        h('p', { class: 'note' }, address
+          ? `The app needs this address and eight characters, so nothing has to be copied by hand. Server address: ${address}`
+          : 'The app needs an address on your network, and this server is answering on this computer only: turn on "Let other devices connect" (or set VIDEODYNE_HOST=0.0.0.0, docs/REMOTE.md), then pair.'),
+        h('div', { class: 'row2' }, btn, h('span', { class: 'note' }, 'The PIN is spent by the first device that types it.')),
+        out, msg);
+    };
+    // The bind switch and the answer to it: `r.urls` are the addresses this machine holds, `r.reachable` the
+    // ones that answered a request sent from here. Only the desktop window can offer it (preload.js `reach`).
+    const reachBlock = () => {
+      if (!desk || !r || !r.embedded) return null;
+      const msg = h('p', { class: 'note' });
+      const say = (s) => {
+        r = s || r;
+        if (!r.on) { msg.className = 'note'; msg.textContent = 'Off: this server answers on this computer only, so a phone cannot reach it.'; return; }
+        if (r.checking) { msg.className = 'note'; msg.textContent = 'Checking…'; return; }
+        if (!r.checked) { msg.className = 'note'; msg.textContent = ''; return; }
+        if (r.reachable.length) { msg.className = 'note'; msg.textContent = `Reachable at ${r.reachable.join(', ')}`; return; }
+        msg.className = 'err';
+        msg.textContent = r.urls.length
+          ? `Bound, but nothing answered on ${r.urls.join(', ')}: Windows Firewall is the usual reason. Allow Videodyne on private networks, then press Check again.`
+          : 'This machine has no network address, so there is nothing outside it to reach: connect it to your network first.';
+      };
+      const box = h('input', { type: 'checkbox', checked: r.on });
+      box.onchange = async () => {
+        box.disabled = true;
+        msg.className = 'note';
+        msg.textContent = 'Restarting the server to apply it, about ten seconds…';
+        try { say(await desk.set(box.checked)); } catch (e) { msg.className = 'err'; msg.textContent = e.message; }
+        box.checked = !!(r && r.on);
+        box.disabled = false;
+      };
+      const again = h('button', { class: 'sm' }, 'Check again');
+      again.onclick = async () => {
+        again.disabled = true;
+        msg.className = 'note';
+        msg.textContent = 'Checking…';
+        try { say(await desk.check()); } catch { /* the last snapshot stands */ }
+        again.disabled = false;
+      };
+      say(r);
+      return h('div', {},
+        h('h3', {}, 'Other devices'),
+        h('div', { class: 'row2' }, h('label', { style: 'width:280px' }, box, ' Let other devices connect'), again),
+        h('p', { class: 'note' }, 'On: this server answers on this computer\'s network address, so a phone, a TV or another machine on your network can reach it. Applying it restarts the server, so every channel stops for about ten seconds. Off is the default, and a browser tab cannot change it there: the answer is VIDEODYNE_HOST=0.0.0.0 in .env (docs/REMOTE.md).'),
+        msg);
     };
     const look = h('button', { class: 'sm' }, n.echo.enabled ? 'Ask the internet' : 'No echo URL');
     look.disabled = !n.echo.enabled;
@@ -1985,11 +2079,18 @@ async function tabNetwork(body) {
           : pub.kind === 'private' ? `${pub.address} is a private address, so the echo URL is answering from inside your own network rather than from the internet.`
             : `${pub.address} is a public address${pub.changed === true ? `, and it changed since the last look (${pub.previous})` : pub.changed === false ? ', unchanged since the last look' : ''}.`;
     const nodes = [
-      h('h3', { style: 'margin-top:0' }, 'On this network'),
+      pairCard(),
+      reachBlock(),
+      h('h3', {}, 'On this network'),
       ...(n.lan.length
-        ? n.lan.map((r) => h('div', { class: 'row2' },
-          h('label', { style: 'width:280px' }, r.iface), h('span', {}, r.url), copyButton(r.url)))
-        : [h('p', { class: 'note' }, 'No LAN address: this server answers on loopback only, so nothing outside this machine can reach it. Set VIDEODYNE_HOST=0.0.0.0 to put it on the network (docs/REMOTE.md).')]),
+        ? n.lan.map((lan) => h('div', { class: 'row2' },
+          h('label', { style: 'width:280px' }, lan.iface), h('span', {}, lan.url), copyButton(lan.url)))
+        : [h('p', { class: 'note' }, 'No address on this network: this machine has none outside itself (docs/REMOTE.md).')]),
+      // The rows above are the machine's addresses; this line is the one that says whether the server answers
+      // on them at all, which is the difference between a mistyped address and nothing listening.
+      loopbackBind() && h('p', { class: 'note' }, desk && r && r.embedded
+        ? 'The server is bound to this computer, so those addresses answer nobody else: turn on "Let other devices connect" above.'
+        : `The server is bound to ${n.bind || 'loopback'}, so those addresses answer nobody else: set VIDEODYNE_HOST=0.0.0.0 and restart it (docs/REMOTE.md).`),
       h('h3', {}, 'TLS'),
       row('Certificate', n.tls && n.tls.on
         ? `on - ${n.tls.subject}, ${n.tls.expiresInDays} day${n.tls.expiresInDays === 1 ? '' : 's'} left, port ${n.tls.port}`
