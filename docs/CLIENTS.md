@@ -26,7 +26,7 @@ Measured from the source, not from intent:
 | `GET /api/epg` | ✓ | ✓ | ✓ (`slim=1`) | ✓ (`slim=1`) | - R2 draws the guide |
 | `GET /api/items/:id` | ✓ | ✓ | ✓ | ✓ | - R1 plays live channels |
 | `GET /api/art/:id` | ✓ | ✓ | ✓ | ✓ | - R1 draws no poster |
-| `GET /api/ondemand`, `GET /api/shows/:id` | ✓ | ✓ | - no app yet | - no app yet | - no app yet |
+| `GET /api/ondemand`, `GET /api/ondemand/rows`, `GET /api/shows/:id` | ✓ | ✓ | - no app yet | - no app yet | - no app yet |
 | `POST /api/ondemand/progress`, `GET /api/ondemand/progress`, `GET /api/ondemand/continue` | ✓ | ✓ | - no app yet | - no app yet | - no app yet |
 | `GET /vod/:id/file` | ✓ | ✓ | - no app yet | - no app yet | - no app yet |
 | `GET /vod/:id/verdict` | ✓ | ✓ | - no app yet | - no app yet | - no app yet |
