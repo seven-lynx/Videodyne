@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
@@ -109,7 +110,15 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         .setAllowCrossProtocolRedirects(true)
         .setDefaultRequestProperties(authHeaders(api.key))
 
-    val player: ExoPlayer = ExoPlayer.Builder(app).setMediaSourceFactory(DefaultMediaSourceFactory(http)).build().apply {
+    // Media audio, and focus is taken: a call or a navigation prompt ducks the channel instead of playing over
+    // it, and unplugging the headphones pauses rather than moving the sound to the speaker.
+    val player: ExoPlayer = ExoPlayer.Builder(app)
+        .setMediaSourceFactory(DefaultMediaSourceFactory(http))
+        .setAudioAttributes(
+            AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.CONTENT_TYPE_MOVIE).build(), true,
+        )
+        .setHandleAudioBecomingNoisy(true)
+        .build().apply {
         playWhenReady = true
         addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
@@ -226,8 +235,10 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         } else GuideNav.scrollTo(viewStart, spanSec - 600, s.prog)
         detail = null
         detailJob?.cancel()
-        val p = s.prog ?: return
-        detailJob = viewModelScope.launch { delay(250); detail = runCatching { api.item(p.item) }.getOrNull() }
+        // A live or closedown row has no item behind it - the sentinel `item: 0` (src/guide.js:83, :92) - and
+        // GET /api/items/0 answers 404, so those rows ask for nothing instead of logging one per tap.
+        val id = GuideNav.detailId(s.prog) ?: return
+        detailJob = viewModelScope.launch { delay(250); detail = runCatching { api.item(id) }.getOrNull() }
     }
 
     // ---- connection / settings -----------------------------------------------------
