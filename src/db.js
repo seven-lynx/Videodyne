@@ -1,3 +1,10 @@
+// The database: one SQLite file per install (`DB_FILE`), its `SCHEMA`, and the `migrate()` that brings an
+// older one up to it - exported so the upgrade half is tested on `:memory:` rather than trusted. `tx()` is
+// the one place a write is wrapped in a transaction, `fitSetting`/`getSettings`/`setSettings` are the
+// settings table's whole surface, and `sqliteProbe` answers whether this runtime can open a database at
+// all, since `node:sqlite` needs Node 22.13. A config directory on a network share is refused: SQLite
+// corrupts over SMB under concurrent writes, and that is cheaper to catch at boot than on a wedged install.
+
 import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
 import path from 'node:path';

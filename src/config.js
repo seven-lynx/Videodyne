@@ -1,3 +1,10 @@
+// `cfg`, the one object every other module reads: the paths, ports and knobs derived at import from the
+// environment and from `platformDefaults`, which answers a Windows desktop and the container differently
+// and is asserted against `Dockerfile` so the image cannot drift from it. `binFound` stats a binary on
+// `PATH` rather than spawning it, `isNetworkPath` is the check that refuses a config directory on an SMB
+// share, and `hideKeys` is the scrubber every logged command line passes through - a key in a log is a
+// leaked credential, and this fork has shipped that bug once already.
+
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

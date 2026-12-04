@@ -1,7 +1,7 @@
 // The embedded server: the window can carry Videodyne itself instead of pointing at another machine.
 // The child is a plain Node runtime running src/server.js unchanged - the shape the 2026-11-22 spike
 // measured as working. `ELECTRON_RUN_AS_NODE` must NOT be set: Electron 33's own Node is 20.18.3 and
-// cannot open `node:sqlite` (src/db.js:1). This file requires no `electron`, so test/ can drive every
+// cannot open `node:sqlite` (src/db.js:8). This file requires no `electron`, so test/ can drive every
 // rule in it with a fake spawn, a fake clock and a fake port probe - the suite binds no ports.
 const { spawn } = require('node:child_process');
 const net = require('node:net');
@@ -22,13 +22,13 @@ const nextBackoff = (attempt) => BACKOFF[Math.min(Math.max(attempt, 0), BACKOFF.
 /**
  * The child's environment. `base` is the shell's own, so PATH and the machine's settings survive;
  * every path Videodyne would otherwise take from its container defaults is overridden here
- * (src/config.js:5-17 - `/config`, `/tmp/videodyne`, `/mnt,/media`, `/opt/piper/piper`).
+ * (src/config.js:40-76 - `/config`, `/tmp/videodyne`, `/mnt,/media`, `/opt/piper/piper`).
  */
 function serverEnv(base, o = {}) {
   const env = { ...base };
   delete env.ELECTRON_RUN_AS_NODE;
   if (o.port) env.PORT = String(o.port);
-  if (o.host) env.VIDEODYNE_HOST = o.host; // the wizard's LAN answer; src/config.js:93 defaults to loopback
+  if (o.host) env.VIDEODYNE_HOST = o.host; // the wizard's LAN answer; src/config.js:100 defaults to loopback
   if (o.configDir) env.VIDEODYNE_CONFIG = o.configDir;
   if (o.tmpDir) env.VIDEODYNE_TMP = o.tmpDir;
   if (o.browseRoots && o.browseRoots.length) env.VIDEODYNE_BROWSE_ROOTS = o.browseRoots.join(',');
@@ -36,14 +36,14 @@ function serverEnv(base, o = {}) {
   if (o.ffmpeg) env.FFMPEG_PATH = o.ffmpeg;
   if (o.ffprobe) env.FFPROBE_PATH = o.ffprobe;
   // the three optional binaries a setup or the Diagnostics tab can install (desktop/deps.js): an absolute
-  // path only, because an empty one means "leave the server's own default alone" (src/config.js:100-104)
+  // path only, because an empty one means "leave the server's own default alone" (src/config.js:107-111)
   if (o.ytdlp) env.YTDLP_PATH = o.ytdlp;
   if (o.piperBin) env.PIPER_BIN = o.piperBin;
   if (o.voiceDir) env.PIPER_VOICES = o.voiceDir;
   return env;
 }
 
-/** Every address the child could bind: src/config.js:93 hands it loopback, and the container it may sit
+/** Every address the child could bind: src/config.js:100 hands it loopback, and the container it may sit
  * behind publishes the wildcard - the pair Windows lets a specific-address bind overlap (#81). */
 const BIND_HOSTS = ['127.0.0.1', '0.0.0.0'];
 

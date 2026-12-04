@@ -14,7 +14,7 @@ programme is usually several blocks — the content slices and the adverts betwe
 | `HORIZON_HOURS` | 14 | how far ahead every channel is planned |
 | `HISTORY_HOURS` | 2 | a channel with no schedule starts no earlier than this, so a fresh install does not backfill yesterday |
 | prune cut-off | 3 h | everything that ended earlier is deleted (`scheduler.js:592-597`) |
-| top-up | every 10 min | `server.js:803`; a broadcaster that finds a hole calls `ensureChannelSchedule` for its own channel |
+| top-up | every 10 min | `server.js:882`; a broadcaster that finds a hole calls `ensureChannelSchedule` for its own channel |
 
 The 14-hour horizon is the reason `iptvout.js` asks for 14 hours of guide (`iptvout.js:43`): asking
 for more leaves an IPTV player's grid blank at the end.
@@ -75,13 +75,13 @@ search over `ads.duration` (`bestFill`, `:195-216`, at most 24 ranked candidates
 a time, so a 66 s slot against 24/23/22/21 s spots plays 23 + 22 + 21 whole instead of reaching 69 s and
 cutting one. An ad is never repeated inside one break, and never the same one twice running across
 breaks. Where the slot itself is the promise — the fill before a programme starts on its grid line — the
-last spot is trimmed onto it, never below `FILL_FLOOR` seconds (`CUT_FLOOR = 3` in `media.js:36`, where
+last spot is trimmed onto it, never below `FILL_FLOOR` seconds (`CUT_FLOOR = 3` in `media.js:43`, where
 the number lives, so the scan and the break drop the same fragment); a mid-break plays whole spots and
 runs short instead of padding itself with a repeat, or does not happen at all when the rotation window
 has emptied the pool, and one log line a pass says so. A "reel" — anything over `REEL = 600` seconds,
 i.e. a recorded ad break — is entered at a random offset and played for as long as the slot needs, unless
 the row carries a **cut list** (`ads.cuts`): `blackdetect` runs once, at import, over the file that was
-downloaded (`detectCuts`, `media.js:80`), and each advert the scan found is a spot of its own — played
+downloaded (`detectCuts`, `media.js:92`), and each advert the scan found is a spot of its own — played
 whole, entered at its own start (`adSpots`, `scheduler.js:183`) rather than halfway into the recording. A
 reel nothing could be cut out of keeps the random offset. A break is capped at 60 pieces.
 
@@ -138,9 +138,9 @@ the broadcaster plays a test card for it.
 
 ## 8. Why a rescan does not reshuffle the guide
 
-`runScan` (`server.js:93-135`) records how many upcoming programmes each channel has **before**
+`runScan` (`server.js:108-166`) records how many upcoming programmes each channel has **before**
 scanning, then again after, and re-plans only the channels that lost some (their media vanished). A
-scan that found no change does not even rebuild the channel list (`server.js:114`). That is what keeps
+scan that found no change does not even rebuild the channel list (`server.js:121`). That is what keeps
 "what's on at 8" stable across an hourly rescan — the alternative, re-planning everything, would change
 the answer every hour.
 
@@ -152,5 +152,5 @@ the answer every hour.
   item query is empty (`scheduler.js:327`). A channel in the guide with nothing on it therefore
   means "every item on it is unprobed", which is a scanning problem, not a scheduling one.
 - A hole found at play time → the broadcaster calls `ensureChannelSchedule` for its own channel only
-  (`broadcaster.js:213`, via `ensureChannelSchedule`, `scheduler.js:600`).
+  (`broadcaster.js:220`, via `ensureChannelSchedule`, `scheduler.js:600`).
 

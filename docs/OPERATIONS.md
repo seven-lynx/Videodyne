@@ -10,7 +10,7 @@ How to find out what the server is doing, and what to do when a channel misbehav
 | `GET /api/status` | the real answer (below) |
 | `GET /api/scan` | `phase`, `library`, `dirs`, `files`, `changed`, `removed`, `probe`, `started`, `finished`, `error`, `autoScan`, `nextAuto` |
 
-`/api/status` (`server.js:380-405`) returns:
+`/api/status` (`server.js:387-412`) returns:
 
 | Field | Means |
 |---|---|
@@ -35,7 +35,7 @@ single most useful distinction when someone reports "the channel is broken but t
 
 ## 2. Logs
 
-Everything is on stdout/stderr; Fastify itself logs at `warn` (`server.js:37`), so the useful lines are
+Everything is on stdout/stderr; Fastify itself logs at `warn` (`server.js:44`), so the useful lines are
 the module's own:
 
 | Prefix | From |
@@ -48,7 +48,7 @@ the module's own:
 
 `WBTV_DEBUG=1` adds a tune-in timing line for every channel, and a line per ffmpeg run.
 
-Nothing redacts itself: `hideKeys` (`broadcaster.js:17`) must be applied to anything derived from a
+Nothing redacts itself: `hideKeys` (`broadcaster.js:24`) must be applied to anything derived from a
 source URL, and the modules that log a path already do.
 
 ## 3. Symptom → cause → action

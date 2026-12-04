@@ -16,50 +16,50 @@ continuous 4-second-segment HLS feed written to disk, and the HTTP layer only se
 
 A new run starts for every block — a content slice, an advert, an ident, an announcement — with
 `-output_ts_offset streamTime`, so the segments concatenate into a continuous stream even though each
-one was produced by a different process (`broadcaster.js:583-612`). That is the single most important
+one was produced by a different process (`broadcaster.js:590-619`). That is the single most important
 design decision in the module: it is why an advert can be spliced into a film without re-muxing
 anything.
 
 ## 2. The common encoder settings
 
-Every run ends with the same HLS arguments (`broadcaster.js:589-591`):
+Every run ends with the same HLS arguments (`broadcaster.js:596-598`):
 
 ```
 -f hls -hls_time 4 -hls_list_size 0 -hls_flags independent_segments
 -hls_segment_filename <dir>/r<n>_%05d.ts <dir>/r<n>.m3u8
 ```
 
-and the same picture pipeline (`encodeArgs`, `broadcaster.js:385-392`):
+and the same picture pipeline (`encodeArgs`, `broadcaster.js:442-449`):
 
 `yadif` (deinterlace) → `scale` + `pad` to `cfg.width × cfg.height` (aspect preserved, black bars) →
 `setsar=1` → `fps=25` → `format=yuv420p`, then the hardware tail when VAAPI is active.
 
 The codec is `videoCodec(4, firstRun ? 'superfast' : cfg.preset)` plus `aac 128k, 48 kHz, stereo`
-(`broadcaster.js:390`). The first run of a channel uses `superfast` deliberately: tune-in latency
+(`broadcaster.js:397`). The first run of a channel uses `superfast` deliberately: tune-in latency
 matters more than the bitrate of the first four seconds.
 
 Input files are read with `-readrate 1 -readrate_initial_burst <n>`: real time, with a burst big enough
 to catch up after a slow seek. A URL input (`ms://` resolved, archive.org, a live source) adds
 `-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5 -rw_timeout 15000000`
-(`broadcaster.js:419`), so a dropped connection is ridden out instead of failing the segment.
+(`broadcaster.js:499, 581`), so a dropped connection is ridden out instead of failing the segment.
 
 ## 3. The five things it can put on air
 
 | Piece | Function | What it looks and sounds like |
 |---|---|---|
-| content | `runContent` (`:465-499`) | the file, with the preferred audio track selected, subtitles burned in when needed, pop-up facts on a music video when the switch is on, the channel bug, and a lower-third for a music video |
-| a radio track | `runAudio` (`:522-550`) + `audioVisual` (`:500-521`) | generated background, cover art, now-playing text, a live waveform, and synced lyrics when the track has them |
-| an announcement | `runPromo` (`:360-419`) | a clip from inside the next programme at 0.18 volume under the announcer at `promoVolume` (70 % unless it is changed), with UP NEXT / AFTER THAT captions in a bar at the bottom |
-| a station ident | `runIdent` (`:624-644`) | a solid colour chosen by channel id, the channel number and name, a fade, and a 659 Hz sting |
-| closedown | `runSignoff` (`:605-623`) | `pal75bars` with a caption — "has closed down for the night" and when programmes resume — over a quiet 1 kHz tone |
-| a failure slate | `runSlate` (`:574-581`) | `smptebars` and a tone: what a viewer sees when there is nothing playable |
+| content | `runContent` (`:473-508`) | the file, with the preferred audio track selected, subtitles burned in when needed, pop-up facts on a music video when the switch is on, the channel bug, and a lower-third for a music video |
+| a radio track | `runAudio` (`:531-559`) + `audioVisual` (`:509-530`) | generated background, cover art, now-playing text, a live waveform, and synced lyrics when the track has them |
+| an announcement | `runPromo` (`:368-427`) | a clip from inside the next programme at 0.18 volume under the announcer at `promoVolume` (70 % unless it is changed), with UP NEXT / AFTER THAT captions in a bar at the bottom |
+| a station ident | `runIdent` (`:633-653`) | a solid colour chosen by channel id, the channel number and name, a fade, and a 659 Hz sting |
+| closedown | `runSignoff` (`:614-632`) | `pal75bars` with a caption — "has closed down for the night" and when programmes resume — over a quiet 1 kHz tone |
+| a failure slate | `runSlate` (`:654-662`) | `smptebars` and a tone: what a viewer sees when there is nothing playable |
 
 The radio picture deserves a note because it is the most complex graph in the codebase
-(`audioVisual`, `:428-448`): the audio is split, one branch drives `showwaves` (classic) or `showfreqs`
+(`audioVisual`, `:509-530`): the audio is split, one branch drives `showwaves` (classic) or `showfreqs`
 (bars), a second supplies the background — a blurred, enlarged copy of the cover in `blur` style, or a
 flat colour — the waveform is overlaid at the bottom, the cover is overlaid on the left, and four
 `drawtext` layers read their text from files. Text lives in files because a caption with an apostrophe
-or a comma in it is otherwise a filtergraph injection (`textFile`, `:394-401`).
+or a comma in it is otherwise a filtergraph injection (`textFile`, `:452-458`).
 
 ## 4. Paths, fonts and the colon rule
 
@@ -72,18 +72,18 @@ A quote is the one thing it cannot escape (#24): neither one nor two backslashes
 two parsing levels, so a file from outside the channel's own folder is **copied in first**. `stageAsset`
 (`streams.js:149`) writes it into `<this.dir>/assets` under a name hashed from its path, modification
 time and size — a re-uploaded logo is a new copy — and the graph names the copy (`asset`,
-`broadcaster.js:424`). That covers every option carrying a config or media path: `movie=` for the
+`broadcaster.js:466`). That covers every option carrying a config or media path: `movie=` for the
 channel logo, `subtitles=filename=` and `fontsdir=`, and every `drawtext` `fontfile=`
-(`broadcaster.js:366-367,435,442-443,461,474,554,558,571-572,593-594`). A copy that fails hands back the
+(`broadcaster.js:408-409,494-495,610,623-624,645-646`). A copy that fails hands back the
 original path, so a staging problem costs the logo, never the channel. What this instance writes itself
 (`captions/*.txt`, the lyrics `.ass`) already lives in that folder and goes straight through `filterPath`.
 
 When no font file exists, every `drawtext` layer is skipped rather than failing the run
-(`:341,433,528,539,561`) — the programme still plays, it just has no captions or bug.
+(`:395,489,608,619,641`) — the programme still plays, it just has no captions or bug.
 
 ## 5. The loop that decides what plays
 
-`loop` (`broadcaster.js:208` onward) is one `while (!this.stopped)` cycle: ask the schedule for the
+`loop` (`broadcaster.js:225` onward) is one `while (!this.stopped)` cycle: ask the schedule for the
 block at `now + LEAD` (`getBlockAt`, `scheduler.js:642`), then dispatch on `block.kind`:
 
 | Block kind | Played by |
@@ -95,8 +95,8 @@ block at `now + LEAD` (`getBlockAt`, `scheduler.js:642`), then dispatch on `bloc
 | `signoff` | `runSignoff` until the block ends |
 
 A hole in the schedule is not a crash: the broadcaster asks the scheduler to extend its own channel
-(`ensureChannelSchedule`, `:20`) and, if the hole is immediate, fills it with a ready advert of the
-right kind (`pickFiller`, `:372-383`, logged as `schedule hole of Ns filled with ad`). With no advert
+(`ensureChannelSchedule`, `:230`) and, if the hole is immediate, fills it with a ready advert of the
+right kind (`pickFiller`, `:428-440`, logged as `schedule hole of Ns filled with ad`). With no advert
 available it plays the slate.
 
 `signoff` blocks are the one kind that is not re-evaluated at `LEAD`: the test card runs until the
@@ -105,28 +105,28 @@ block's `end`.
 ## 6. The pause / rewind window
 
 The live playlist *is* the window: `windowSegs = max(6, pauseBufferMinutes × 60 / 4)` segments are
-advertised (`broadcaster.js:106-108`), so with the default ten minutes a player can seek back 150
+advertised (`broadcaster.js:118-121`), so with the default ten minutes a player can seek back 150
 segments — there is no second playlist and no separate buffer to keep in sync. `playlist()`
-(`:197-209`) emits the last `windowSegs` entries with `#EXT-X-MEDIA-SEQUENCE`, and a
+(`:209-224`) emits the last `windowSegs` entries with `#EXT-X-MEDIA-SEQUENCE`, and a
 `#EXT-X-DISCONTINUITY` at each run boundary so a player knows the encoder restarted between blocks.
 
 Files are kept a little longer than they are advertised — `windowSegs + 6` before the oldest is dropped
-(`:188`) — which absorbs a player that is a segment behind. A dropped file the OS refuses to unlink is
+(`:200`) — which absorbs a player that is a segment behind. A dropped file the OS refuses to unlink is
 parked by `createReaper` and retried on the next sync, reported once if it never comes free; stopping
-the channel removes the folder entirely, which is the backstop (`:149-159`).
+the channel removes the folder entirely, which is the backstop (`:161-175`).
 
 The same hold meets a channel at the other end, and there it used to cost the viewer the stream: a start
-wipes its folder before it plays (`:124-127`), so a player still holding a segment of the previous run
+wipes its folder before it plays (`:139-140`), so a player still holding a segment of the previous run
 answered `EPERM`/`EBUSY` and the tune-in failed. Now the wipe retries, and if the folder still will not
 go the channel starts in the next numbered folder instead — the one it could not clean is reported and
-left behind (`clearLiveFolder`, `:654-666`; `nextFolder`, `:647-651`), never reused.
+left behind (`clearLiveFolder`, `:707-718`; `nextFolder`, `:695-706`), never reused.
 
 Two different stops, and the difference matters when a stream seems to linger:
 
 - **explicit** — the last viewer calls `POST /live/:id/stop`, `leave()` stops the channel at once
-  (`:141-145`);
+  (`:154-158`);
 - **abandoned** — a viewer that simply stops fetching is forgotten after 25 s and the channel then
-  stops, but not before it has been alive 25 s (`:134-138`).
+  stops, but not before it has been alive 25 s (`:146-150`).
 
 So "one encoder per watched channel, stopped 25 seconds after the last viewer leaves" is true for the
 abandoned case; an explicit stop is immediate.
@@ -134,24 +134,24 @@ abandoned case; an explicit stop is immediate.
 
 ## 7. Live channels
 
-An IPTV or YouTube channel has no schedule at all (`loopLive`, `:480-493`): resolve the source
+An IPTV or YouTube channel has no schedule at all (`loopLive`, `:560-575`): resolve the source
 (`openLive`, cached for a few minutes), relay it with `runLive`, and if it produces nothing, play six
 seconds of slate and retry. A YouTube live with separate audio and video is mapped as two inputs
-(`:496-514`). A live radio stream is given the same generated picture as a radio track, labelled
+(`:576-595`). A live radio stream is given the same generated picture as a radio track, labelled
 `LIVE RADIO`.
 
 ## 8. When it goes wrong, what you see
 
 | Symptom | Cause | Where to look |
 |---|---|---|
-| `[chN] ffmpeg: …` with three stderr lines | the encoder rejected something; the last 1500 chars of stderr are kept | `broadcaster.js:597-608` |
-| `[chN] failed command: …` | the run produced no segments at all — the full command, key-redacted, is logged so it can be reproduced by hand | `:607` |
-| `run N made no segments` in `WBTV_DEBUG` | same, at debug level with the arguments | `:604` |
+| `[chN] ffmpeg: …` with three stderr lines | the encoder rejected something; the last 1500 chars of stderr are kept | `broadcaster.js:677-688` |
+| `[chN] failed command: …` | the run produced no segments at all — the full command, key-redacted, is logged so it can be reproduced by hand | `:687` |
+| `run N made no segments` in `WBTV_DEBUG` | same, at debug level with the arguments | `:684` |
 | a viewer sees bars and a tone | the slate — nothing playable for that block | `runSlate` |
 | `schedule hole of Ns filled with ad` | the schedule ran out and an advert covered it | `pickFiller` |
-| tune-in timing lines | `WBTV_DEBUG=1` prints schedule, probe, spawn and first-segment timings | `:114` |
+| tune-in timing lines | `WBTV_DEBUG=1` prints schedule, probe, spawn and first-segment timings | `:124` |
 
-Every command and every stderr line passes through `hideKeys` (`:17`) before it is printed: `api_key=`,
+Every command and every stderr line passes through `hideKeys` (`:54`) before it is printed: `api_key=`,
 Subsonic `t=`/`s=` tokens and `X-Plex-Token` are replaced with `***`. A source URL with a password in it
 never reaches a log.
 

@@ -2,7 +2,7 @@
 
 Every channel the server creates is named automatically; a `name_override` is the only name that is the
 user's (`docs/DATA-MODEL.md`). The automatic names come from one roster, `NETWORKS` in
-`src/channels.js:15-124`, and follow three rules:
+`src/channels.js:22-131`, and follow three rules:
 
 1. **A network is a brand word, and its channels lead with it.** `Nightshade` is the network;
    `Nightshade` (shows) and `Nightshade Grindhouse` (films) are two of its channels.
@@ -184,14 +184,14 @@ music videos and radio (`docs/SETTINGS.md`).
 
 The archive.org starters (`docs/STARTER.md`) are `libraries` rows of type `starter` whose path is
 `starter://<id>`, each carrying its own name as `channel_group` with `group_mode='single'`
-(`src/starter.js`). That pair is the whole mechanism: `src/channels.js:481-482` gives the pack one
+(`src/starter.js`). That pair is the whole mechanism: `src/channels.js:488-489` gives the pack one
 channel named after it and keeps it out of the genre, studio and decade channels - the same rule a
 hand-made "one channel" library gets. So a pack is curated the way a group channel is.
 
 What that group does not do is add a chip of its own. One chip per group would give every pack a tab
 holding the single channel the TV, Movies or Radio chip already lists, so a group of one channel never
-reaches `channels.grp` as its name (`src/channels.js:455-460`): it carries a **set label** instead.
-`stampChannelSets` (`src/channels.js:406-420`) writes `Signature` on a channel fed by starter packs only
+reaches `channels.grp` as its name (`src/channels.js:462-467`): it carries a **set label** instead.
+`stampChannelSets` (`src/channels.js:413-427`) writes `Signature` on a channel fed by starter packs only
 and `Custom` on one built from a group the owner named, and `syncLiveChannels` writes `Antenna` on the
 channels of a place the owner installed from iptv-org (a country, a broadcast area or a city, `Antenna`
 below) - one chip per set, and no chip at all when a set is empty. Both clients build a chip per distinct
@@ -203,7 +203,7 @@ them as a channel name, because a channel of that name would put its own group o
 
 One pack has no catalogue to fold: a `live` pack (`nasa`, then the thirteen channels that follow it) has
 its sync write a single `live_streams` row - the row a pasted YouTube link writes - and `syncLiveChannels`
-(`src/channels.js:494-533`) makes its channel the way it makes any other live one. That is why the guide
+(`src/channels.js:501-540`) makes its channel the way it makes any other live one. That is why the guide
 gives it a rolling entry instead of a schedule, and why it needs `yt-dlp` to play. They are all `optIn`,
 so a first boot offers them and does not add them. A Twitch source is a live event rather than a 24/7
 stream: `syncLiveChannels` keeps it at one programme even when the check says it is off air, and the
@@ -318,13 +318,13 @@ the next free slot in its own band instead of renumbering every channel below it
 | `600-699` | live channels, one per stream |
 | `800-899` | the radio stations (`Cadence 103.2`) |
 
-`number` is assigned when the channel is created (`src/channels.js:147-164`, used at `:454`), and a
-channel that exists keeps the number it has. `PUT /api/channels/:id` (`src/server.js:348-367`) lets the
+`number` is assigned when the channel is created (`src/channels.js:160-176`, used at `:587`), and a
+channel that exists keeps the number it has. `PUT /api/channels/:id` (`src/server.js:355-374`) lets the
 owner pin one by hand, and that number is **locked** (`channels.number_locked`): the pass below moves
 every other channel and never that one.
 
 An install that predates the bands is laid out once, at boot and before the port opens (`renumberBands`,
-`src/channels.js:578-597`): every unlocked channel moves to the number the roster reserves for it or to
+`src/channels.js:585-604`): every unlocked channel moves to the number the roster reserves for it or to
 the first free slot in its band, each move is logged as `[numbers] <name>: <old> -> <new>`, and
 `settings.numbers = 'bands2'` keeps it to one run. A guide that reorders is something the owner can read
 in the log rather than discover.
@@ -339,20 +339,20 @@ hundreds of live streams fill `600-799` and then `900` and up, never a number a 
 
 | Thing | Where |
 |---|---|
-| the roster, and which genre reaches which channel | `src/channels.js:15-127` |
-| the bands, and the number a network reserves | `src/channels.js:129-164` |
-| the one-time pass that lays an existing guide out | `src/channels.js:578-597` |
-| the music families and the station dial positions | `src/channels.js:183-201`, and the lookup that picks one (`musicFamily`, `:218-245`) |
-| the genres that reach a channel but no station | `videoOnly` rows in `src/channels.js:205-215` |
+| the roster, and which genre reaches which channel | `src/channels.js:22-134` |
+| the bands, and the number a network reserves | `src/channels.js:136-171` |
+| the one-time pass that lays an existing guide out | `src/channels.js:585-604` |
+| the music families and the station dial positions | `MUSIC_FAMILIES` (`src/channels.js:190-208`), and the lookup that picks one (`musicFamily`, `:232-247`) |
+| the genres that reach a channel but no station | `videoOnly` rows in `src/channels.js:212-222` |
 | the music channels the Libraries tab offers, and the curator behind each | `src/music.js` (the rows, `GET /api/music`, `POST /api/music/channels`), `tools/music.mjs` (the check) |
-| a YouTube channel read as music videos: the artist split and the source's genres | `artistAndTitle` + `libraryGenres` (`src/youtube.js`), `libraries.genres` (`src/db.js:16`), the `youtube_music` branch of `scanLibrary` (`src/scanner.js:127-130`) |
-| the era table | `src/channels.js:210-229` |
-| the catch-alls | `src/channels.js:233-238` |
-| a starter pack's one channel, and the set chip it is under instead | `channel_group` + `group_mode='single'` on its `libraries` row (`src/starter.js`); `src/channels.js:331-336`, `stampChannelSets` (`:339-348`) |
-| the place an antenna source was installed for, and the chip and cap it changes | `libraries.antenna` (`src/db.js:15`), `installAntenna` (`src/iptv.js:176-192`), `ANTENNA_CHIP` + `syncLiveChannels` (`src/channels.js:308`, `:541-588`) |
-| the countries, broadcast areas and cities a source can be installed for | `src/places.js` (the parse, the cache and the address), `GET /api/live/places`, `POST /api/live/antenna` (`src/server.js:531-551`) |
-| the `network` and `number_locked` columns | `src/db.js:46-50` (fresh), `src/db.js:153-158` (upgrade) |
-| the row the API sends, `network` included | `CHANNEL_COLUMNS` (`src/channels.js:166-170`) |
+| a YouTube channel read as music videos: the artist split and the source's genres | `artistAndTitle` + `libraryGenres` (`src/youtube.js`), `libraries.genres` (`src/db.js:23`), the `youtube_music` branch of `scanLibrary` (`src/scanner.js:134-137`) |
+| the era table | `src/channels.js:217-236` |
+| the catch-alls | `src/channels.js:240-245` |
+| a starter pack's one channel, and the set chip it is under instead | `channel_group` + `group_mode='single'` on its `libraries` row (`src/starter.js`); `stampChannelSets` (`src/channels.js:413-428`) |
+| the place an antenna source was installed for, and the chip and cap it changes | `libraries.antenna` (`src/db.js:22`), `installAntenna` (`src/iptv.js:176-192`), `ANTENNA_CHIP` + `syncLiveChannels` (`src/channels.js:374`, `:620-680`) |
+| the countries, broadcast areas and cities a source can be installed for | `src/places.js` (the parse, the cache and the address), `GET /api/live/places`, `POST /api/live/antenna` (`src/server.js:538-558`) |
+| the `network` and `number_locked` columns | `src/db.js:53-57` (fresh), `src/db.js:160-165` (upgrade) |
+| the row the API sends, `network` included | `CHANNEL_COLUMNS` (`src/channels.js:177-178`) |
 | the guide's Networks and Genres chips, which filter that field for video | `FILTERS` (`public/app.js:43-56`) |
 | what a scan produces | `test/channelnames.test.js` |
 

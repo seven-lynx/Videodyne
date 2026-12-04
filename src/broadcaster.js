@@ -1,3 +1,10 @@
+// One `Broadcaster` per channel, and the ffmpeg child behind a live stream. It builds the filtergraph
+// (ident, programme, advert, closedown, failure slate), spawns ffmpeg to write HLS segments into the
+// channel's own folder under the config's tmp dir, and decides what a viewer's connection may cost: a
+// dropped one is ridden out, and one viewer leaving never ends the stream for everyone else. The folder
+// is wiped before a run and the files behind it are reaped, so a channel that dies leaves nothing
+// playable behind, and every command and stderr line passes `hideKeys` before it is logged.
+
 import { spawn } from 'node:child_process';
 import { videoCodec, videoTail, globalArgs } from './hw.js';
 import fs from 'node:fs';

@@ -1,3 +1,10 @@
+// A Kodi-style `.nfo` read into the plain object the scanner stores: `parseNfo` takes the file's text and
+// answers one shape whatever the file carried. The fields that repeat - studio, genre, actor, tag, thumb -
+// are arrays by declaration rather than by count, so a single entry does not arrive as a string where the
+// scanner expects a list, and `parseTagValue: false` keeps "1999" the string the file carried. Attributes
+// are ignored too, so a skin's decoration cannot change what is read. It knows nothing about the
+// filesystem: the caller reads the file, this module reads the text.
+
 import { XMLParser } from 'fast-xml-parser';
 
 const ARRAYS = new Set(['studio', 'genre', 'actor', 'tag', 'video', 'audio', 'rating', 'thumb', 'artist']);

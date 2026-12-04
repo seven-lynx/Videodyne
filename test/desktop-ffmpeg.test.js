@@ -38,7 +38,7 @@ test('a digest is compared, and a short or unreadable one refuses rather than th
 });
 
 test('the desktop PATH scan answers exactly what the server asks, for the same inputs', () => {
-  // desktop/ffmpeg.js carries its own copy of src/config.js:75-85 because that module is ESM and the shell is
+  // desktop/ffmpeg.js carries its own copy of src/config.js:82-92 because that module is ESM and the shell is
   // CJS. Two copies of one rule drift, so this case is the drift alarm: every row below must answer the same.
   const win = (name) => path.win32.join('C:\\Tools', name);
   const rows = [

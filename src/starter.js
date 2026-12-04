@@ -21,7 +21,7 @@ import { isUrl, isYoutube } from './iptv.js';
 const KIND = { tv: 'episode', movies: 'movie', clips: 'clip', talk_interviews: 'talk' };
 /**
  * A pack with no manifest: one stream URL, the row an `iptv` library writes for a single link
- * (`src/iptv.js:55-56`). It is a pack type like any other in the catalog, so `starterCatalog` and the
+ * (`src/iptv.js:57`). It is a pack type like any other in the catalog, so `starterCatalog` and the
  * Libraries tab need no new concept - only this module does, because there is nothing to fold.
  */
 const LIVE = 'live';
@@ -148,7 +148,7 @@ function syncLivePack(db, lib, pack, progress) {
 // ---------------------------------------------------------------- the library row, and the first boot
 /**
  * The settings key that says the packs were offered once. Internal on purpose: it is not in `DEFAULTS`,
- * so `getSettings`/`setSettings` (`src/db.js:237-253`) neither show it on the Settings tab nor let a
+ * so `getSettings`/`setSettings` (`src/db.js:309-326`) neither show it on the Settings tab nor let a
  * saved setting overwrite it - the same arrangement as `plex_client_id`.
  */
 export const SEEDED = 'starter_seeded';
@@ -160,7 +160,7 @@ function markSeeded(db) {
 
 /**
  * The pack's own `libraries` row. `channel_group = pack.name` together with `group_mode='single'` is the
- * pair that makes the pack one channel (`src/channels.js:324-326`), and it is set here and nowhere else -
+ * pair that makes the pack one channel (`src/channels.js:331-333`), and it is set here and nowhere else -
  * a scan that wrote it back would undo a mode the owner picked afterwards.
  */
 export function addStarterPack(db, id, catalog = PACKS) {
@@ -182,8 +182,8 @@ export function removeStarterPack(db, id) {
 /**
  * The channel behind each added pack's library, keyed by library id. Two queries rather than one per
  * row: a catalogue pack reaches its channel through `channel_items` (a pack is one group channel,
- * `src/channels.js:481-482`), and a live pack's stream carries `channel_id` outright
- * (`src/channels.js:611`). The name is the one the guide shows, so a pack the owner renamed answers
+ * `src/channels.js:488-489`), and a live pack's stream carries `channel_id` outright
+ * (`src/channels.js:618`). The name is the one the guide shows, so a pack the owner renamed answers
  * with its override - which is what the tab draws, and what it renames through.
  */
 function channelByLibrary(db) {
@@ -205,7 +205,7 @@ function channelByLibrary(db) {
  *
  * An added pack also reports the channel it produced (`channelId`, `channelName`), because the tab is
  * where the owner renames it - and a rename is `name_override`, never the group name: the group is
- * what the channel's key is built from (`src/channels.js:739-741`), so renaming it would orphan the
+ * what the channel's key is built from (`src/channels.js:746-748`), so renaming it would orphan the
  * row and hand it a new number (`PATCH /api/channels/:id` does the rename).
  */
 export function starterCatalog(db, catalog = PACKS) {

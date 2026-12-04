@@ -97,7 +97,7 @@ function pick(recordings, artist, want) {
 
 /**
  * The MusicBrainz recording for one track, or null. `meta` is the broadcaster's `{ artist, title, year }`
- * (`broadcaster.js:235-238`). Everything that reaches outside the process is injectable, so the tests
+ * (`broadcaster.js:242-245`). Everything that reaches outside the process is injectable, so the tests
  * can give every answer their mock knows without a network, a real wait or a real abort.
  */
 export async function mbSearch(meta = {}, { fetchImpl = fetch, base = MB, gapMs = GAP, timeoutMs = TIMEOUT, failures = null } = {}) {
@@ -128,8 +128,8 @@ export async function mbSearch(meta = {}, { fetchImpl = fetch, base = MB, gapMs 
  * the read itself rather than by a list of shapes kept here. No request is made either way - the
  * answer is a file on disk or nothing, which is why the broadcast path may call it (D6).
  *
- * The director comes through `parseNfo`, the one reader of this format. The IMVDb id cannot: `nfo.js:4-7`
- * parses with `ignoreAttributes`, so `<uniqueid type="imvdb">` arrives as text with its type gone, and a
+ * The director comes through `parseNfo`, the one reader of this format (`nfo.js:21`). The IMVDb id cannot:
+ * the parser is built with `ignoreAttributes` (`nfo.js:13`), so `<uniqueid type="imvdb">` arrives as text with its type gone, and a
  * MusicBrainz id would then be indistinguishable from it - hence the targeted regex.
  */
 export function nfoFacts(stored, { read = fs.readFileSync } = {}) {

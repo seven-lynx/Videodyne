@@ -53,7 +53,7 @@ function verifyHash(buf, want) {
 }
 
 /**
- * Is `bin` on PATH? A copy of `src/config.js:75-85`, because that module is ESM and this one is CJS; the
+ * Is `bin` on PATH? A copy of `src/config.js:82-92`, because that module is ESM and this one is CJS; the
  * suite asserts the two answer the same for the same inputs (test/desktop-ffmpeg.test.js), so the copy
  * cannot quietly drift. No spawn: the banner of a first run must not wait for a binary.
  */
@@ -72,7 +72,7 @@ function onPath(bin, o = {}) {
 /**
  * Where this machine's pair should come from: `env`, `profile`, `path`, `fetch` or `none`, with the paths
  * for the first two. `ffmpeg`/`ffprobe` are empty for `path` and `none` on purpose - the server already
- * defaults to the bare names (src/config.js:101-102), so leaving an empty value in place is the same answer.
+ * defaults to the bare names (src/config.js:108-109), so leaving an empty value in place is the same answer.
  */
 function plan(o = {}) {
   const env = o.env || process.env;

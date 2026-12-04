@@ -1164,7 +1164,7 @@ function starterPacks(box, reload, poll) {
   const medium = { tv: 'TV series', movies: 'films', clips: 'clips', talk_interviews: 'old-time radio', live: 'live stream' };
   // Renaming writes `name_override` on the channel, never the pack's group: the group is what the
   // channel's key is built from, so renaming it would hand the channel a new number and a bare logo
-  // (`src/channels.js:739-741`). An empty box is the pack's own name again.
+  // (`src/channels.js:746-748`). An empty box is the pack's own name again.
   const rename = (p, value) => api(`/api/channels/${p.channelId}`, { method: 'PATCH', body: { name: value.trim() || null } })
     .then(reload).catch((e) => alert(e.message));
   const drop = (p) => {
