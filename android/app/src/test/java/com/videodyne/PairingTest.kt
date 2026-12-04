@@ -1,0 +1,42 @@
+package com.videodyne
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PairingTest {
+
+    @Test fun theAlphabetIsTheServers() {
+        // src/auth.js PIN_ALPHABET: 30 glyphs, and none of the six a person reads twice
+        assertEquals(30, Pairing.ALPHABET.length)
+        for (glyph in "01IOLU") assertFalse("$glyph is in the alphabet", Pairing.ALPHABET.contains(glyph))
+    }
+
+    @Test fun whatAPersonWritesIsReadPast() {
+        // the panel shows "K7M3-QR9X": lower case, the dash and a stray space are all how it gets typed
+        assertEquals("K7M3QR9X", Pairing.normalise(" k7m3-qr9x "))
+        assertEquals("K7M3QR9X", Pairing.normalise("K7M3 QR9X"))
+    }
+
+    @Test fun aGlyphTheAlphabetDoesNotHaveIsNamed() {
+        // 0, 1, I, O, L and U are deliberately absent, so one typed is a typo worth a sentence
+        for (glyph in "01IOLU") {
+            val said = Pairing.problem("AAAA${glyph}AA")
+            assertTrue("$glyph was accepted", said != null && said.contains("\"$glyph\""))
+        }
+    }
+
+    @Test fun eightGoodCharactersAreReady() {
+        assertNull(Pairing.problem("K7M3-QR9X"))
+        assertTrue(Pairing.complete("k7m3qr9x"))
+        assertFalse(Pairing.complete("K7M3"))
+        assertFalse(Pairing.complete("K7M3QR9O"))
+    }
+
+    @Test fun emptinessAndLengthSayWhichTheyAre() {
+        assertTrue(Pairing.problem("")!!.contains("Type the PIN"))
+        assertTrue(Pairing.problem("K7M3")!!.contains("8 characters"))
+    }
+}

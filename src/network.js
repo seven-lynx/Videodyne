@@ -42,6 +42,10 @@ export function describe(o = {}) {
   const port = Number(o.port) || 8080;
   const tlsPort = Number(o.tlsPort) || 8443;
   const tls = o.tls || { on: false };
+  // Which address the server is actually bound to. Without it the LAN rows read as reachable when the
+  // process is on loopback, which is the exact confusion a phone saying "nothing is listening" produces:
+  // the addresses this machine holds and the addresses this server answers on are two different lists.
+  const bind = o.bind === undefined ? null : String(o.bind);
   const echoUrl = o.echoUrl === undefined ? DEFAULT_ECHO : String(o.echoUrl);
   const last = o.last || null;
   const lan = [];
@@ -57,6 +61,7 @@ export function describe(o = {}) {
   const previous = last && last.prev && last.prev.address ? last.prev.address : null;
   return {
     port,
+    bind,
     lan,
     tls,
     echo: { url: echoUrl, enabled: !!echoUrl, default: DEFAULT_ECHO },
@@ -121,6 +126,9 @@ export async function lookup(o = {}) {
 export function registerNetwork(app, { db, cfg = {}, tls = { on: false }, doFetch, interfaces } = {}) {
   const state = () => describe({
     interfaces: interfaces, port: cfg.port, tlsPort: cfg.tlsPort, echoUrl: cfg.echoUrl, tls: tls, last: recall(db),
+    // the bind comes from the same config the listen call reads (src/config.js:99), so the panel states
+    // where this server answers rather than assuming the addresses it holds are the ones it serves
+    bind: cfg.host,
   });
   app.get('/api/network', () => state());
   app.post('/api/network/lookup', async (req, reply) => {

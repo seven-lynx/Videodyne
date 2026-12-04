@@ -27,5 +27,13 @@ contextBridge.exposeInMainWorld('videodyneDesktop', {
     state: () => ipcRenderer.invoke('deps:get'),
     install: (names) => ipcRenderer.invoke('deps:install', names),
   },
+  // Whether this machine's server can be reached from another device (desktop/main.js `reachCheck`), and
+  // the switch that binds it to the network. Absent in a browser tab, where the answer is the `.env` line.
+  reach: {
+    state: () => ipcRenderer.invoke('reach:get'),
+    check: () => ipcRenderer.invoke('reach:check'),
+    set: (on) => ipcRenderer.invoke('reach:set', on),
+    onChange: (cb) => { if (typeof cb === 'function') ipcRenderer.on('videodyne:reach', (_e, snap) => cb(snap)); },
+  },
 });
 

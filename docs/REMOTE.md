@@ -170,12 +170,19 @@ Change or withdraw the key on the same page. Withdrawing it is how a lost phone 
 
 ## 5. Point the phone
 
-The phone app opens on its settings screen when it has no server yet. Two fields (`PhoneScreens.kt:476-480`):
+The phone app opens on its settings screen when it has no server yet. Two fields (`PhoneScreens.kt`), and the
+second one is eight characters rather than a key:
 
 | Field | What to type |
 |---|---|
-| **Server address** | `192.168.1.110:8420`, a VPN address such as `100.x.y.z:8420`, or a tunnel hostname. Leave the scheme off: an address on your own network is reached as `http://`, anything else as `https://` - and a typed `http://` address on the internet is refused, because the access key would travel in clear text (`Api.kt:110`) |
-| **Access key** | only if the server has a password - the key from Setup > Settings > Security |
+| **Server address** | `192.168.1.110:8420`, a VPN address such as `100.x.y.z:8420`, or a tunnel hostname. Leave the scheme off: an address on your own network is reached as `http://`, anything else as `https://` - and a typed `http://` address on the internet is refused, because the access key would travel in clear text (`Api.kt`) |
+| **PIN from the server's screen** | the eight characters **Setup > Network > Pair a device** shows, good once and for five minutes. Then **Pair this device** |
+
+The PIN is spent by the first device that types it, and what the app receives is the same access key the
+Security page lists - so the two are interchangeable, and a new key un-pairs every device at once. The
+alphabet leaves out `0`, `1`, `I`, `O`, `L` and `U`, so a glyph cannot be misread as another, and a character
+outside it is refused by name rather than guessed at (`src/auth.js`, `Pairing.kt`). The key can still be
+pasted by hand, behind **Or enter an access key by hand**.
 
 Which address to type is on **Setup > Network**, beside Diagnostics: every address this server answers on
 with the port already on it, the public address the internet sees (asked only when you press the button, as
