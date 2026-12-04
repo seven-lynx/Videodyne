@@ -105,9 +105,9 @@
       "usedBy": ["README.md"]
     },
     "banner": {
-      "master": null,
-      "copies": [{ "to": "android/app/src/main/res/drawable-nodpi/banner.png" }],
-      "usedBy": []
+      "master": "Images/Assets/12.png",
+      "copies": [{ "to": "android/app/src/main/res/drawable-nodpi/banner.png", "width": 640 }],
+      "usedBy": ["android/app/src/tv/AndroidManifest.xml"]
     }
   }
 }

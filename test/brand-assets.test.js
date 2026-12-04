@@ -29,8 +29,11 @@ test('no copy on disk differs from the master the manifest gives it', () => {
 test('a copy without a width is its master byte for byte, and one with a width is scaled from it', () => {
   const { jobs } = plan(brand);
   const scaled = jobs.filter((j) => j.width !== null).map((j) => `${j.to}@${j.width}`).sort();
-  assert.deepEqual(scaled, ['public/img/icon.png@256', 'public/img/logo.png@400'],
-    'the favicon and the header are the two copies a client draws smaller than the master');
+  assert.deepEqual(scaled, [
+    'android/app/src/main/res/drawable-nodpi/banner.png@640',
+    'public/img/icon.png@256',
+    'public/img/logo.png@400',
+  ], 'the favicon, the header and the TV banner are the copies a client draws smaller than the master');
   for (const j of jobs.filter((j) => j.width === null)) {
     assert.ok(read(j.to).equals(read(j.from)), `${j.to} is a straight copy of ${j.from}`);
   }
@@ -46,11 +49,19 @@ test('the one command never writes to a master', () => {
 });
 
 test('a role with no master is reported rather than regenerated', () => {
-  const { jobs, skipped } = plan(brand);
-  assert.ok(skipped.some((s) => s.role === 'banner' && s.why.startsWith('no master')),
-    'the banner has no master yet, so its copy is hand-made and the command has to say so');
-  assert.ok(!jobs.some((j) => j.role === 'banner'));
+  const { jobs } = plan(brand);
+  assert.ok(jobs.some((j) => j.role === 'banner'), 'the banner is regenerated from its master');
   assert.ok(!jobs.some((j) => j.role === 'hero'), 'a master README reads directly needs no copy');
+  // The banner was the one role with no master until Images/Assets/12.png landed (#48), and this case used to
+  // assert that absence - so a passing suite was what kept the defect in place. The "reported, never
+  // regenerated" half is now proved against a manifest that still has such a role, which is what fails if
+  // `plan` ever stops reporting one instead of inventing a copy.
+  const doctored = structuredClone(brand);
+  doctored.assets.banner.master = null;
+  const now = plan(doctored);
+  assert.ok(now.skipped.some((s) => s.role === 'banner' && s.why.startsWith('no master')),
+    'a role with no master is still reported');
+  assert.ok(!now.jobs.some((j) => j.role === 'banner'), 'and its copy is never invented');
 });
 
 test('drift names the copy that has to be regenerated', () => {

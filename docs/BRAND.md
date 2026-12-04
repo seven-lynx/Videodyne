@@ -29,6 +29,10 @@ two 1024 px icons that shipped 60 KB heavier than their master are the reason. A
 one is the master, byte for byte. The step-by-step is
 [`DEVELOPMENT.md` §3](DEVELOPMENT.md#3-five-checklists), "Replace a brand asset".
 
+The Android TV banner is the one master a client draws at half its width: `Images/Assets/12.png` is
+1280x720, and its `drawable-nodpi` copy is 640 px - 320x180 dp at 2x, which is the size a TV launcher
+asks for - with the master kept at 2x that for a 4K home screen to read from rather than upscale.
+
 ## Attribution
 
 The fork relationship is stated once, in [`NOTICE`](../NOTICE): this is a fork of WBTV, both are MIT,
