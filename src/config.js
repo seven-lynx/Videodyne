@@ -6,6 +6,12 @@ const env = process.env;
 /** Does this path exist? Injected wherever one platform's defaults must be checked from another. */
 const anyExists = (p) => { try { return fs.existsSync(p); } catch { return false; } };
 
+// media-server stream URLs carry the API key (Jellyfin / Emby), the token and salt (Navidrome / Subsonic) or the
+// whole account token (Plex): never write them to the logs, and never put one on the wire. One place, so a new
+// source kind is redacted here too - and here rather than in `broadcaster.js`, which imports `youtube.js`, so
+// anything that reports a failed resolve (a log line, Setup > Diagnostics) can redact without a cycle.
+export const hideKeys = (s) => String(s).replace(/(api_?key)=[^&\s'"]+/gi, '$1=***').replace(/([?&])(t|s)=[0-9a-f]{8,}/g, '$1$2=***').replace(/X-Plex-Token=[^&\s'"]+/gi, 'X-Plex-Token=***');
+
 /** The drive roots a Windows box actually has: the folder browser starts from these, never `/mnt`. */
 function driveRoots(exists) {
   const out = [];

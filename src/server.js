@@ -17,7 +17,7 @@ import { registerTracks, trackState } from './tracks.js';
 import { scanLibrary } from './scanner.js';
 import { ensureStarterPacks, addStarterPack, removeStarterPack, starterCatalog } from './starter.js';
 import { musicCatalog, addMusicChannel } from './music.js';
-import { libraryGenres } from './youtube.js';
+import { libraryGenres, ytResolveStatus } from './youtube.js';
 import { inferChannels, syncLiveChannels, talkPerTitle, setChannelNumber, renumberBands, setLibraryEnabled, stampChannelSets, channelSources, createCustomChannel, setCustomChannelSources, finishCustomChannel, CHANNEL_COLUMNS } from './channels.js';
 import { checkStreams, isUrl, isTwitch, previewSource, ensurePickLibrary, parsePick, syncIptvLibrary, installAntenna } from './iptv.js';
 import { loadPlaces, placeByCode } from './places.js';
@@ -95,12 +95,12 @@ function bufferState() {
 app.addContentTypeParser(['image/png', 'image/jpeg', 'image/webp'], { parseAs: 'buffer', bodyLimit: 2 * 1024 * 1024 }, (req, body, done) => done(null, body));
 
 // ---------------------------------------------------------------- scanning
-const scan = { running: false, phase: 'idle', library: null, dirs: 0, files: 0, changed: 0, removed: 0, probe: null, started: 0, finished: 0, error: null, auto: false };
+const scan = { running: false, phase: 'idle', library: null, dirs: 0, files: 0, changed: 0, removed: 0, probe: null, started: 0, finished: 0, error: null, failed: [], auto: false };
 
 const scanQueue = new Set(); // library ids requested while a scan was already running ('all' = everything)
 async function runScan(libraryIds, auto = false) {
   if (scan.running) { for (const id of libraryIds || ['all']) scanQueue.add(id); return false; }
-  Object.assign(scan, { running: true, phase: 'scanning', dirs: 0, files: 0, changed: 0, removed: 0, probe: null, started: Date.now(), error: null, auto });
+  Object.assign(scan, { running: true, phase: 'scanning', dirs: 0, files: 0, changed: 0, removed: 0, probe: null, started: Date.now(), error: null, failed: [], auto });
   const upcoming = () => new Map(db.prepare('SELECT channel_id AS c, COUNT(*) AS n FROM programmes WHERE end > ? GROUP BY channel_id').all(Date.now() / 1000).map((r) => [r.c, r.n]));
   const before = upcoming();
   try {
@@ -111,9 +111,17 @@ async function runScan(libraryIds, auto = false) {
     for (const lib of libs) {
       scan.library = lib.name;
       // a library that cannot be read (unmounted share, permissions) must not stop the others being scanned
-      try { await scanLibrary(db, lib, scan); } catch (e) { failed.push(lib.name); console.error(`scan of "${lib.name}" failed:`, e?.message || e); }
+      try { await scanLibrary(db, lib, scan); } catch (e) {
+        // The reason travels with the name. Without it a music-video library that failed to scan is just a
+        // channel that is not there: nothing on the screen says whether the share was offline, yt-dlp was
+        // missing, or the curator's page answered with nothing - and those three have three different fixes.
+        const why = hideKeys(String(e?.message || e).split('\n')[0]).trim().slice(0, 300);
+        failed.push({ library: lib.name, reason: why });
+        console.error(`scan of "${lib.name}" failed:`, why);
+      }
     }
-    if (failed.length) scan.error = `Could not scan: ${failed.join(', ')}`;
+    scan.failed = failed;
+    if (failed.length) scan.error = `Could not scan: ${failed.map((f) => f.library).join(', ')}`;
     scan.phase = 'reading durations';
     await probePending(db, (done, total) => { scan.probe = `${done}/${total}`; });
     scan.phase = 'building channels';
@@ -639,6 +647,10 @@ app.get('/api/status', async (req) => ({
   binaries: tools,
   sqlite: sqliteOk,
   scanning: scan.running ? scan.phase : null,
+  // A music channel is nothing but `yt:` videos, so when YouTube will not serve them the channel is a test card
+  // with nothing on it to say why: the count and the last reason are what give that failure a name
+  // (`src/youtube.js` `resolveYt`, rendered on Setup > Diagnostics).
+  yt: ytResolveStatus(),
   speechQueue: speechQueue(),
   broadcasters: [...live.values()].filter((b) => !b.stopped).map((b) => ({
     channel: b.id, name: b.chInfo().name, viewers: b.viewers.size, segments: b.segs.length, ageSeconds: Math.round((Date.now() - b.startedAt) / 1000),

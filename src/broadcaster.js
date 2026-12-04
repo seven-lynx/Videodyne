@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { videoCodec, videoTail, globalArgs } from './hw.js';
 import fs from 'node:fs';
 import path from 'node:path';
-import { cfg } from './config.js';
+import { cfg, hideKeys } from './config.js';
 import { probe } from './media.js';
 import { popupLead } from './channels.js';
 import { REEL } from './scheduler.js';
@@ -42,9 +42,9 @@ async function serverLyrics(db, stored) {
   if (r.synced?.length >= 2) return { synced: r.synced };
   return r.text ? parseLyrics(r.text) : null;
 }
-// media-server stream URLs carry the API key (Jellyfin / Emby), the token and salt (Navidrome / Subsonic) or the
-// whole account token (Plex): never write them to the logs. One place, so a new source kind is redacted here too.
-export const hideKeys = (s) => String(s).replace(/(api_?key)=[^&\s'"]+/gi, '$1=***').replace(/([?&])(t|s)=[0-9a-f]{8,}/g, '$1$2=***').replace(/X-Plex-Token=[^&\s'"]+/gi, 'X-Plex-Token=***');
+// media-server stream URLs carry the API key, token or salt (see `src/config.js`), so they are redacted here too:
+// this module keeps exporting it because the broadcaster is where a URL reaches ffmpeg's command line.
+export { hideKeys };
 
 const PARKED_CAP = 200;  // files the OS is holding: the live window is bounded, so this is slack, not a target
 const PARKED_TRIES = 10; // syncs a parked file is retried in before it is reported and left to the shutdown

@@ -1,4 +1,4 @@
-import { cfg } from './config.js';
+import { cfg, hideKeys } from './config.js';
 import { run } from './media.js';
 import { tx } from './db.js';
 import { isUrl } from './iptv.js';
@@ -165,24 +165,60 @@ const PLAY_TTL = 20 * 60 * 1000; // a resolved link lasts hours; a short cache m
 export const forgetYt = (ref) => playCache.set(videoId(ref), { at: Date.now(), url: null });
 
 /**
+ * What the resolves have cost: how many came back with nothing this server can read, the reason the last one
+ * gave, and when. A music channel is nothing but `yt:` items, so a blocked or missing yt-dlp leaves every block
+ * skipped and the channel airing its test card - the count is what Setup > Diagnostics reports, so the failure
+ * has a name instead of a shrug. Per process, like the cache it counts.
+ */
+const resolveStat = { failed: 0, reason: null, at: 0 };
+export const ytResolveStatus = () => ({ ...resolveStat });
+/** The reason already logged for each video: a channel of videos YouTube will not serve must not repeat itself. */
+const warned = new Map();
+
+/** The last line yt-dlp left that says why it stopped, or an empty string when it said nothing. */
+const whyLine = (err) => String(err || '').split('\n').map((s) => s.trim()).filter(Boolean).pop() || '';
+
+/**
  * The stream URL to play one video from right now, or null when YouTube offers nothing this server can
  * read as one input.
  *
  * A programme is one ffmpeg input (`runContent`), so the ladder asks for a *combined* format under the
  * stream height and refuses an answer with two URLs: YouTube serves some videos only as separate video
  * and audio tracks, and playing the first line alone would air a picture with no sound.
+ *
+ * yt-dlp is an optional external binary, so the build on PATH can be older than the one the desktop app pins
+ * and reject the whole call over a flag it has never heard of; that one answer is retried once without the
+ * flag, because otherwise a single unsupported argument reads as "every YouTube and music video is broken".
+ * A failure is logged once per video (not once per segment) and counted, so the reason survives the airing.
  */
 export async function resolveYt(ref, { exec = run } = {}) {
   const id = videoId(ref);
   const hit = playCache.get(id);
   if (hit && Date.now() - hit.at < (hit.url ? PLAY_TTL : FAIL_TTL)) return hit.url;
-  const r = await exec(cfg.ytdlp, ['-g', '--no-warnings', '--no-playlist', '--js-runtimes', 'node', '-f', 'b[height<=720]/b', `https://www.youtube.com/watch?v=${id}`], { timeout: 45000 });
+  const watch = `https://www.youtube.com/watch?v=${id}`;
+  const args = (js) => ['-g', '--no-warnings', '--no-playlist', ...(js ? ['--js-runtimes', 'node'] : []), '-f', 'b[height<=720]/b', watch];
+  let r = await exec(cfg.ytdlp, args(true), { timeout: 45000 });
+  let dropped = false;
+  if (/unrecognized arguments|no such option|unknown option/i.test(String(r.err || ''))) {
+    dropped = true;
+    r = await exec(cfg.ytdlp, args(false), { timeout: 45000 });
+  }
   const urls = String(r.out || '').split('\n').map((s) => s.trim()).filter((s) => isUrl(s));
-  const url = r.code === 0 && urls.length === 1 ? urls[0] : null;
-  if (!url && r.code === 0 && urls.length > 1) console.error(`[youtube] ${id} has no combined format at 720p or below; leaving it out`);
-  playCache.set(id, { at: Date.now(), url });
+  const stream = r.code === 0 && urls.length === 1 ? urls[0] : null;
+  if (!stream) {
+    const why = (r.code === 0
+      ? (urls.length > 1 ? 'it has no combined format at 720p or below' : 'yt-dlp returned no stream URL')
+      : (whyLine(r.err) || `yt-dlp exited with code ${r.code}`)) + (dropped ? ' (retried without --js-runtimes)' : '');
+    if (warned.get(id) !== why) {
+      warned.set(id, why);
+      if (warned.size > 500) warned.delete(warned.keys().next().value);
+      console.error(`[youtube] ${id} will not play: ${hideKeys(why)}`);
+    }
+    Object.assign(resolveStat, { failed: resolveStat.failed + 1, reason: hideKeys(why), at: Date.now() });
+  }
+  playCache.set(id, { at: Date.now(), url: stream });
   if (playCache.size > 500) playCache.delete(playCache.keys().next().value);
-  return url;
+  return stream;
 }
 
 /** The URL ffmpeg should read for a stored item path: a file or media-server path as before, a `yt:` video resolved. */

@@ -178,6 +178,40 @@ test('forgetYt is what a failed run asks for, and the next answer is held back b
   assert.equal(await resolveYt('yt:kkkkkkkkkkk', { exec: () => { throw new Error('re-resolved the moment a run failed'); } }), null);
 });
 
+test('a refused video is counted, says why once, and never puts a key in the reason', async () => {
+  const { ytResolveStatus } = await import('../src/youtube.js');
+  const before = ytResolveStatus().failed;
+  const said = [];
+  const orig = console.error;
+  console.error = (...a) => said.push(a.join(' '));
+  try {
+    const refused = async () => ({ code: 1, out: '', err: 'WARNING: falling back\nERROR: Sign in to confirm you are not a bot' });
+    assert.equal(await resolveYt('yt:lllllllllll', { exec: refused }), null);
+    assert.equal(ytResolveStatus().failed, before + 1, 'a refusal is not counted, so Setup > Diagnostics cannot report it');
+    assert.match(ytResolveStatus().reason, /Sign in to confirm you are not a bot/, "the reason on the wire is not the last line yt-dlp left");
+    forgetYt('yt:lllllllllll');
+    assert.equal(await resolveYt('yt:lllllllllll', { exec: refused }), null);
+    assert.equal(said.filter((l) => l.includes('lllllllllll')).length, 1, 'the same reason was logged twice, so a dead channel floods the log');
+
+    const leaky = async () => ({ code: 1, out: '', err: 'ERROR: HTTP 403 from http://h:8096/a?api_key=SECRET9' });
+    assert.equal(await resolveYt('yt:nnnnnnnnnnn', { exec: leaky }), null);
+    assert.ok(!/SECRET9/.test(ytResolveStatus().reason), 'the reason put a media-server key on the wire');
+  } finally { console.error = orig; }
+});
+
+test('a yt-dlp that does not know the flag is retried without it', async () => {
+  const seen = [];
+  const older = async (cmd, args) => {
+    seen.push(args);
+    if (args.includes('--js-runtimes')) return { code: 2, out: '', err: 'usage: yt-dlp [...]\nyt-dlp: error: unrecognized arguments: --js-runtimes node' };
+    return { code: 0, out: 'https://rr1.googlevideo.com/m\n', err: '' };
+  };
+  assert.equal(await resolveYt('yt:mmmmmmmmmmm', { exec: older }), 'https://rr1.googlevideo.com/m', 'one unsupported flag made every video unplayable');
+  assert.equal(seen.length, 2, 'the retry must happen exactly once');
+  assert.ok(!seen[1].includes('--js-runtimes'), 'the retry must drop the flag');
+  assert.ok(seen[1].includes('b[height<=720]/b'), 'the format ladder changed, so the picture may no longer fit the stream height');
+});
+
 test('a plain path is passed straight through, so only a yt: item costs a resolve', async () => {
   const { db, done } = fresh();
   try {
