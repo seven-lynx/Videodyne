@@ -296,6 +296,27 @@ textarea { width: 100%; min-height: 80px; }
 .odep .n { width: 2.2em; color: var(--sel); font-weight: 700; }
 .odep .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .odep .s { color: var(--dim); font-size: .85em; }
+
+/* ---------- on demand: the screens (ODHM X3) ----------
+   Home, Movies and TV Shows are stacks of rails, so the page scrolls one way and a rail scrolls the other -
+   the shape a streaming service has. Everything is built from the guide's own tokens: a rail sits on the
+   background, a tile is a cell, and the tile the cursor is on is `--sel`. A rail the cursor is on lifts its
+   whole row a little, so a screen of eight rails says where you are without eight selections. */
+.odtab { font-weight: 700; }
+.odrails { display: flex; flex-direction: column; gap: 16px; padding: 12px 0 28px; }
+.odrail { padding: 6px 16px 2px; border-radius: var(--radius); }
+.odrail.on { background: linear-gradient(180deg, color-mix(in srgb, var(--cell) 26%, transparent), transparent 72%); }
+.odrailhead { display: flex; align-items: baseline; gap: 12px; padding: 0 2px 8px; }
+.odrailhead h3 { margin: 0; font-size: 1.02em; letter-spacing: .05em; text-transform: var(--upper); color: var(--txt); }
+.odrail.on .odrailhead h3 { color: var(--sel); }
+.odsee { margin-left: auto; padding: 2px 8px; font-size: .82em; background: transparent; border: 1px solid transparent; color: var(--dim); }
+.odsee:hover, .odsee:focus { background: transparent; border-color: var(--accent); color: var(--txt); }
+/* a rail runs off the end rather than wrapping: the page scrolls down, the strip scrolls across */
+.odstrip { display: flex; gap: 12px; overflow-x: auto; overflow-y: hidden; padding: 2px 2px 8px; scroll-snap-type: x proximity; scrollbar-width: thin; }
+.odstrip .odtile { flex: 0 0 150px; width: 150px; scroll-snap-align: start; transition: transform .12s, border-color .12s; }
+.odstrip .odtile:hover { transform: translateY(-3px); }
+.odrail:not(.on) .odtile.sel { border-color: var(--line); outline: none; }
+@media (max-width: 900px) { .odrails { gap: 12px; } .odstrip .odtile { flex-basis: 116px; width: 116px; } }
 [data-theme^="satellite"] .toolbar { background: #141c66; border-top: 0; }
 [data-theme^="satellite"] .chip { border-color: #4d63c4; color: #cfdcff; border-radius: 0; font-weight: 700; }
 [data-theme^="satellite"] .chip.on { background: var(--sel); color: #000; border-color: var(--sel); }

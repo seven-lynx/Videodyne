@@ -14,20 +14,23 @@
 //     module's: `on.play(item, from)` is the host's, and the host picks `/file` or `/stream`.
 
 /** The three orders the grid draws. The ids are what `GET /api/ondemand?sort=` takes. */
-export const SORTS = [['title', 'A–Z'], ['year', 'Newest'], ['genre', 'Genre']];
+export const SORTS = [['title', 'A–Z'], ['year', 'Newest'], ['genre', 'Genre'], ['added', 'Recently added']];
 /** The scopes. An empty id is the whole catalogue, which is what the route does with no `type`. */
 export const TYPES = [['', 'Everything'], ['movie', 'Films'], ['series', 'Series']];
+/** The three screens the toolbar switches between (`GET /api/ondemand/rows?screen=`). */
+export const SCREENS = [['home', 'Home'], ['movies', 'Movies'], ['tv', 'TV Shows']];
 
 /** `src/ondemand.js` DEFAULT_LIMIT: asking for a page asks for that many. */
 export const PAGE = 200;
 /** Under this many seconds a stored place is the beginning, not a resume. */
 export const BACK = 5;
 
-/** A fresh grid: unfiltered, A–Z, first page, nothing drawn yet, cursor on the first tile. */
+/** A fresh view: Home, its rails empty and not drawn yet, cursor on the first tile of the first rail. */
 export function newState() {
   return {
-    sort: 'title', type: '', genre: '', year: '', offset: 0, items: [], total: 0,
-    view: 'grid', item: null, showId: null, loading: true, error: '', sel: 0, epSel: 0,
+    sort: 'title', type: '', genre: '', year: '', decade: '', offset: 0, items: [], total: 0,
+    view: 'rails', screen: 'home', rows: [], row: 0, from: 'rails',
+    item: null, showId: null, loading: true, error: '', sel: 0, epSel: 0,
     facets: { genre: [], year: [], type: { movie: 0, series: 0 } },
   };
 }
@@ -39,10 +42,31 @@ export function listUrl(st) {
   if (st.type) q.set('type', st.type);
   if (st.genre) q.set('genre', st.genre);
   if (st.year) q.set('year', st.year);
+  if (st.decade) q.set('decade', st.decade);
   q.set('offset', String(st.offset || 0));
   q.set('limit', String(PAGE));
   return `/api/ondemand?${q}`;
 }
+
+/** The rails URL a screen asks for: Home, the films or the series, plus whose places to show. */
+export function rowsUrl(st, viewer) {
+  const q = new URLSearchParams({ screen: st.screen || 'home' });
+  if (viewer) q.set('viewer', viewer);
+  return `/api/ondemand/rows?${q}`;
+}
+
+/**
+ * The grid a rail's See all opens: that rail's scope, the first page, and the cursor on the first tile.
+ * A rail carries its own scope so this needs no parsing of its id - "1990s" is a number again.
+ */
+export function railState(st, rail) {
+  const scope = rail?.scope || {};
+  return {
+    ...st, view: 'grid', from: 'rails', offset: 0, sel: 0, epSel: 0, year: '',
+    type: scope.type || '', genre: scope.genre || '', decade: scope.decade || '', sort: scope.sort || 'title',
+  };
+}
+
 
 /** Seconds -> `1:02:03` or `2:05`. Anything that is not a positive number is `0:00`, never `NaN`. */
 export function clock(seconds) {
@@ -108,12 +132,30 @@ export function chips(h, st, on) {
 /** The second line under a tile: what it is, in the words a viewer uses for it. */
 function tileSub(it) {
   if (it.kind === 'series') return `${it.episodes} episode${it.episodes === 1 ? '' : 's'}`;
-  return [it.year ? String(it.year) : '', it.runtime ? `${Math.round(it.runtime / 60)} min` : ''].filter(Boolean).join(' · ');
+  // an episode in a rail says which one it is and what it belongs to; a film just says what it is
+  const where = it.kind === 'episode'
+    ? [it.showTitle || '', it.season != null ? `S${it.season}E${it.episode ?? '?'}` : ''].filter(Boolean).join(' · ')
+    : '';
+  return [where, it.year ? String(it.year) : '', it.runtime ? `${Math.round(it.runtime / 60)} min` : '']
+    .filter(Boolean).join(' · ');
 }
 
 /**
- * The grid: one tile per film or series, with its art, its title and a resume bar when it has a place.
- * A library with no art still draws a tile - the poster is the only thing allowed to be missing.
+ * One tile: the art, the title, what it is, and a resume bar when it has a place. A library with no art
+ * still draws a tile - the poster is the only thing allowed to be missing (OND O5), and the box it leaves
+ * is the same 2:3 a poster would fill, so a rail does not change height per title.
+ */
+function tile(h, art, it, selected, on) {
+  return h('div', { class: `odtile ${selected ? 'sel' : ''}`, tabindex: '0', onclick: () => on.open(it) },
+    it.posterId ? art(it.posterId) : h('div', { class: 'odart' }),
+    h('div', { class: 't' }, it.title),
+    h('div', { class: 's' }, tileSub(it)),
+    it.position ? resumeBar(h, it.position, it.duration) : null);
+}
+
+/**
+ * The grid: one tile per film or series. What a rail's See all opens, so it is the whole shelf at that
+ * scope rather than the twenty a rail draws.
  */
 export function grid(h, art, st, on) {
   if (st.error) return h('div', { class: 'odmsg' }, `Could not read the library: ${st.error}`);
@@ -122,14 +164,35 @@ export function grid(h, art, st, on) {
       : 'Nothing to show: add a library in Setup, or clear a chip.');
   }
   const sel = st.sel ?? 0;
-  return h('div', { class: 'odgrid' }, ...st.items.map((it, i) => h('div', {
-    class: `odtile ${i === sel ? 'sel' : ''}`, tabindex: '0', onclick: () => on.open(it),
-  },
-  it.posterId ? art(it.posterId) : h('div', { class: 'odart' }),
-  h('div', { class: 't' }, it.title),
-  h('div', { class: 's' }, tileSub(it)),
-  it.position ? resumeBar(h, it.position, it.duration) : null)));
+  return h('div', { class: 'odgrid' }, ...st.items.map((it, i) => tile(h, art, it, i === sel, on)));
 }
+
+/**
+ * The screens (ODHM): Home, Movies and TV Shows, each a stack of rails - Continue watching, Recently
+ * added, Recently released, then one per genre and one per decade. The server composes them
+ * (`GET /api/ondemand/rows`), so this draws what it is given and decides nothing about order.
+ *
+ * The cursor is a pair: `st.row` is the rail, `st.sel` the tile in it, so a rail's length is its own
+ * `items.length` and nothing has to be measured in the DOM. Only the rail the cursor is on marks a tile,
+ * which is what keeps a screen with eight rails from looking like eight selections.
+ */
+export function rails(h, art, st, on) {
+  if (st.error) return h('div', { class: 'odmsg' }, `Could not read the library: ${st.error}`);
+  if (!st.rows.length) {
+    return h('div', { class: 'odmsg' }, st.loading ? 'Reading the library…'
+      : 'Nothing to show: add a library in Setup, and the shelves fill in as the scan finds titles.');
+  }
+  const row = st.row ?? 0, sel = st.sel ?? 0;
+  return h('div', { class: 'odrails' }, ...st.rows.map((rail, ri) => h('section', {
+    class: `odrail ${ri === row ? 'on' : ''}`, 'data-rail': rail.id,
+  },
+  h('div', { class: 'odrailhead' },
+    h('h3', {}, rail.title),
+    // a continue rail is all of itself, so there is nothing beyond it to open
+    rail.kind === 'continue' ? null : h('button', { class: 'odsee', onclick: () => on.rail(rail) }, 'See all ›')),
+  h('div', { class: 'odstrip' }, ...rail.items.map((it, i) => tile(h, art, it, ri === row && i === sel, on))))));
+}
+
 
 /**
  * Every episode of a series in the order the page draws them, each carrying `showId` -> `[episode]`.
