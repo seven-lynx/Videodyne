@@ -235,7 +235,23 @@ function paintSel(scrollTo = true) {
   if (S.card) renderInfoCard(true); // the card Enter opened describes the row the arrows are on now
 }
 
-const art = (item) => h('img', { src: `/api/art/${item}`, onerror: (e) => (e.target.style.display = 'none') });
+/**
+ * A poster for an item, or nothing when it has none.
+ *
+ * A row with no poster of its own answers `404` (`src/server.js` `GET /api/art/:id`), and the starter packs write
+ * no poster at all (`src/starter.js`), so "Open Movies" was a row that 404'd on every single tick: the banner is
+ * rebuilt once a second, the image's own `onerror` hid it, and the box it sat in collapsed and grew back. One
+ * request per item per session - and a scan that could have found a poster clears the memory, so a rescan is not
+ * refused for the rest of the session.
+ */
+const noArt = new Set();
+let artScanAt = 0;
+const art = (item) => {
+  // an empty text node, never `null`: two of the three call sites hand the result straight to `replaceChildren`,
+  // which writes a `null` argument out as the word "null"
+  if (!item || noArt.has(item)) return document.createTextNode('');
+  return h('img', { src: `/api/art/${item}`, onerror: (e) => { noArt.add(item); e.target.style.display = 'none'; } });
+};
 
 /**
  * One programme as both the guide header and the info card describe it: title, subtitle, a meta line and the
@@ -340,7 +356,20 @@ async function toggleSubtitles() {
 
 // ---- on-screen banner: channel, what's on with a progress bar + minutes left, what's next, and pause/rewind state
 let osdTimer, osdTick, osdDigits = '', osdSay = '', osdInfo = false; // osdInfo: the I key's details are in it
+let osdKey = ''; // what the banner last drew: a rebuild with the same key is a poster re-decoded and nothing gained
 const playingChannel = () => S.allChannels.find((c) => c.id === S.playing);
+/**
+ * Draw the banner only when the key it was built from changed. The tick is one second, so without this the poster
+ * `<img>` is a new element every second - re-fetched, re-decoded, repainted - and a missing one collapsed the box
+ * around it. The key is the text that is actually drawn, so nothing on the bar can go stale. Returns whether it
+ * painted, which is what decides a caller may move the hide timer.
+ */
+function paintOsd(osd, key, build) {
+  if (key === osdKey) return false;
+  osdKey = key;
+  osd.replaceChildren(...build());
+  return true;
+}
 /** How far behind the live edge we are (seconds), e.g. after pausing or rewinding. */
 function behindSec() {
   if (!S.hls || !S.hls.liveSyncPosition) return 0;
@@ -350,9 +379,9 @@ const fmtClock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padS
 
 function renderOsd() {
   const osd = $('#osd');
-  if (osdDigits) { osd.replaceChildren(h('span', { class: 'n' }, osdDigits + '_')); return; }
+  if (osdDigits) return paintOsd(osd, `digits|${osdDigits}`, () => [h('span', { class: 'n' }, osdDigits + '_')]);
   const ch = playingChannel();
-  if (!ch) { if (osdSay) osd.replaceChildren(h('div', { class: 'l now' }, osdSay)); return; }
+  if (!ch) { if (osdSay) paintOsd(osd, `say|${osdSay}`, () => [h('div', { class: 'l now' }, osdSay)]); return false; }
   const note = osdSay ? [h('div', { class: 'l now' }, osdSay)] : [];
   const fs = !!document.fullscreenElement; // the picture fills the screen, so the arrows (and this hint) are the player's
   const behindRaw = behindSec(), behind = behindRaw > 20 ? behindRaw : 0; // a few seconds of live latency is normal
@@ -366,7 +395,12 @@ function renderOsd() {
   const pct = cur ? Math.min(100, Math.max(0, ((t - from) / Math.max(1, to - from)) * 100)) : 0;
   const left = cur ? Math.max(1, Math.ceil((to - t) / 60)) : 0;
   const det = osdInfo && fs ? nowDetail(ch, t) : null; // the I key: the guide header's words, in this banner
-  osd.replaceChildren(
+  const detItem = osdInfo && fs ? (nowEntry(ch, t)?.item || '') : '';
+  // Everything the bar shows, in the order it shows it: the same key means the same picture, down to the poster.
+  const key = [osdSay, ch.id, ch.number ?? '', ch.name, state, cur?.id ?? '', trk?.[0] ?? '', trk?.[2] ?? '',
+    Math.round(pct), left, fmtTime(to), nxt?.id ?? '', nxtTrk?.[0] ?? '', behind ? 1 : 0, fs ? 1 : 0,
+    `${detItem}:${detItem && S.detail.has(detItem) ? 1 : 0}`].join('|');
+  return paintOsd(osd, key, () => [
     ...note,
     h('div', {}, h('span', { class: 'n' }, ch.number ?? ''), h('span', { class: 'nm' }, ch.name), state ? h('span', { class: 'st' }, state) : null),
     det ? null : cur ? h('div', { class: 'l now' }, trk ? trk[2] : `${cur.title}${cur.subtitle ? ' – ' + cur.subtitle : ''}`) : h('div', { class: 'l now' }, 'Adverts and announcements'),
@@ -374,18 +408,24 @@ function renderOsd() {
     nxtTrk ? h('div', { class: 'l' }, `Next: ${nxtTrk[2]}  (${fmtTime(nxtTrk[0])})`) : nxt ? h('div', { class: 'l' }, `Next: ${nxt.title}  (${fmtTime(nxt.start)})`) : null,
     det,
     fs && !det ? h('div', { class: 'l' }, '←/→ rewind · ↑/↓ channel · -/+ volume') : null,
-    behind ? h('div', { class: 'l' }, 'Press L (or End) to jump back to live') : null);
+    behind ? h('div', { class: 'l' }, 'Press L (or End) to jump back to live') : null,
+  ]);
 }
 function showOsd(ms = 4500) {
-  renderOsd();
+  const osd = $('#osd');
+  const wasUp = osd.classList.contains('show');
+  // A `play` event after a recovered error, or a held key, must not flash a banner that is already up and already
+  // saying this: a redraw with the same key paints nothing, and the hide is only pushed back when the bar was not
+  // up or has just changed.
+  const repainted = renderOsd();
   // a seek or a re-tune moves what the card describes; it stays the same programme otherwise
   if ($('#infocard').classList.contains('show')) renderInfoCard(true);
-  $('#osd').classList.add('show');
-  clearTimeout(osdTimer); clearInterval(osdTick);
+  osd.classList.add('show');
+  clearInterval(osdTick);
   osdTick = setInterval(renderOsd, 1000);
-  if (!video.paused || osdDigits) osdTimer = setTimeout(hideOsd, ms); // stays up while paused
+  if ((repainted || !wasUp) && (!video.paused || osdDigits)) { clearTimeout(osdTimer); osdTimer = setTimeout(hideOsd, ms); } // stays up while paused
 }
-function hideOsd() { clearInterval(osdTick); osdSay = ''; osdInfo = false; $('#osd').classList.remove('show'); closeInfoCard(); }
+function hideOsd() { clearInterval(osdTick); osdSay = ''; osdInfo = false; osdKey = ''; $('#osd').classList.remove('show'); closeInfoCard(); }
 
 /**
  * The I key's read-more, drawn into the banner itself: the poster and the words the guide header gives -
@@ -647,7 +687,8 @@ function renderSetup() {
   const body = h('div', { class: 'body' });
   m.replaceChildren(h('div', { class: 'dlg' },
     h('header', {}, h('img', { src: '/img/logo.png', alt: 'Videodyne', style: 'height:30px;margin-right:10px' }), h('b', { style: 'margin-right:12px' }, 'Setup'),
-      tabs.map(([k, l]) => h('button', { class: `tab ${k === setupTab ? 'on' : ''}`, onclick: () => { setupTab = k; renderSetup(); } }, l)),
+      // the ten tabs live in their own strip: it wraps inside the header instead of pushing Close past the panel's edge
+      h('div', { class: 'tabs' }, tabs.map(([k, l]) => h('button', { class: `tab ${k === setupTab ? 'on' : ''}`, onclick: () => { setupTab = k; renderSetup(); } }, l))),
       h('button', { class: 'x', onclick: closeModal }, 'Close ✕')), body));
   clearInterval(pollTimer);
   ({ libraries: tabLibraries, live: tabLive, channels: tabChannels, ads: tabAds, announce: tabAnnounce, mvdb: tabMusicVideos, settings: tabSettings, appearance: tabAppearance, network: tabNetwork, diagnostics: tabDiagnostics })[setupTab](body);
@@ -740,10 +781,20 @@ function scanStatus(box, onIdle) {
   const tick = async () => {
     const s = await api('/api/scan').catch(() => null);
     if (!s) return;
+    // A scan is the only thing that can give a row a poster it did not have, so the arts that answered 404 are
+    // forgotten when one finishes (`noArt`, above), and the banner asks once more.
+    if (s.finished && s.finished !== artScanAt) { artScanAt = s.finished; noArt.clear(); }
+    // A failed scan names the library and says why. "Could not scan: Hallyu" alone leaves a music channel as a
+    // channel that is simply absent, when the difference between an unmounted share, a missing yt-dlp and a
+    // curator page that answered with nothing is the difference between three fixes.
+    const failed = (s.failed || []).filter((f) => f && f.library);
     box.replaceChildren(s.running
       ? h('div', {}, h('b', {}, `Scanning: ${s.phase}`), s.library ? ` — ${s.library}` : '', h('div', { class: 'bar' }, h('i')),
         h('span', { class: 'note' }, `${s.dirs} folders · ${s.files} files · ${s.changed} new/changed${s.probe ? ` · probing ${s.probe}` : ''}`))
-      : s.error ? h('div', { class: 'err' }, `Last scan failed: ${s.error.split('\n')[0]}`)
+      : s.error ? h('div', { class: 'err' },
+        `Last scan failed: ${s.error.split('\n')[0]}`,
+        failed.length ? h('ul', { class: 'note', style: 'margin:.25em 0 0 1.1em;padding:0' },
+          failed.map((f) => h('li', {}, h('b', {}, f.library), f.reason ? ` — ${f.reason}` : ''))) : null)
         : s.finished ? h('div', { class: 'ok' }, `Last scan: ${s.files} files in ${((s.finished - s.started) / 1000).toFixed(1)}s`) : '');
     if (!s.running) { clearInterval(pollTimer); onIdle(); }
   };
@@ -1581,6 +1632,12 @@ async function tabDiagnostics(body) {
     binaries.status,
     h('h3', {}, 'Right now'),
     row('Scanning', st.scanning || 'idle'),
+    // A music channel resolves each video just before it airs (`src/youtube.js`), so a refusal is not a broken
+    // channel: that block airs the test card. The count and the last reason are the only place that says so, and
+    // a stale count is cleared by restarting the server, which resolves again.
+    row('YouTube resolves', st.yt && st.yt.failed
+      ? `${st.yt.failed} failed since start-up — ${st.yt.reason || 'no reason given'}`
+      : 'none have failed', st.yt && st.yt.failed ? 'err' : ''),
     row('Channels on air', (st.broadcasters || []).length
       ? st.broadcasters.map((c) => `${c.name} (${c.viewers} watching)`).join(', ')
       : 'none'),
