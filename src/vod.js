@@ -14,7 +14,7 @@
 //     whole file has been lied to, so `parseRange` never returns a range it cannot serve, and the route
 //     answers the honest refusal. Only an absent header means "send it all".
 //  3. **The file resolves inside its own library's root**, not inside the browse roots: a library is the
-//     folder the owner declared, and the test is `safePath`'s (`src/server.js:327`) one level down. That
+//     folder the owner declared, and the test is `safePath`'s (`src/server.js:365`) one level down. That
 //     single test already refuses a `yt:`, `ms://` or `starter://` item, because `path.resolve` cannot
 //     place one under a real root - which is why they answer 404 here rather than 500.
 //  4. **A pipe session is an ffmpeg, so it is counted and it is killed.** The cap is a setting

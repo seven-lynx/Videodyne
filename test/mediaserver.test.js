@@ -123,7 +123,7 @@ test('log lines never carry a media server key, in either spelling', async () =>
 });
 
 // Plex puts the whole account token in the URL, and ffmpeg repeats its input line in every error tail
-// (broadcaster.js:600-603): without this rule the token is in the log the first time a piece fails.
+// (broadcaster.js:607-610): without this rule the token is in the log the first time a piece fails.
 test('a Plex part URL is redacted, and the rest of the line survives', async () => {
   const { hideKeys } = await import('../src/broadcaster.js');
   const out = hideKeys('ffmpeg -i http://h:32400/library/parts/141/1699999999/file.mkv?X-Plex-Token=SECRET3 -f hls');

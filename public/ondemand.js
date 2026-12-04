@@ -8,7 +8,7 @@
 // Three things it assumes, each measured rather than guessed:
 //  1. Every row is a film or a series. `src/ondemand.js` filters by kind before it answers, so no
 //     channel, track or clip can arrive - and there is no `tune()` anywhere in this file.
-//  2. `runtime = 0` is ordinary (`src/media.js:106`). The resume bar divides only by a duration it
+//  2. `runtime = 0` is ordinary (`src/media.js:113`). The resume bar divides only by a duration it
 //     actually has, and the label falls back to a clock.
 //  3. Which rung of the ladder plays a file is the server's answer (`GET /vod/:id/verdict`), never this
 //     module's: `on.play(item, from)` is the host's, and the host picks `/file` or `/stream`.

@@ -30,7 +30,7 @@ test('every component is pinned to one immutable name, with the digest its publi
   assert.ok(piper[0].url.includes(`/releases/download/${deps.PIPER_TAG}/`), 'the release the container uses');
   const voices = piper.filter((f) => f.kind === 'voice');
   assert.deepEqual(voices.map((v) => v.name), ['en_GB-alan-medium.onnx', 'en_GB-alan-medium.onnx.json'],
-    'the default voice (src/db.js:254) in both halves Piper needs');
+    'the default voice (src/db.js:261) in both halves Piper needs');
   assert.ok(voices.every((v) => v.url.includes(`/resolve/${deps.VOICES_REV}/`)),
     'a commit, not a branch: a branch would move the bytes out from under the digest');
   assert.equal(new Set(piper.map((p) => p.sha256)).size, piper.length, 'one digest each');
@@ -133,7 +133,7 @@ test('Piper unpacks at the profile root, because the archive carries its own pip
   });
   assert.equal(done[0].ok, true);
   assert.deepEqual(tars, [[path.join(profile, 'downloads', 'piper_windows_amd64.zip'), profile]],
-    'unpacked into the profile, which is exactly `<config>\\piper\\piper.exe` (src/config.js:45)');
+    'unpacked into the profile, which is exactly `<config>\\piper\\piper.exe` (src/config.js:52)');
   assert.equal(fsFake.files.has(tars[0][0]), false, 'the archive is removed once it is unpacked');
   assert.ok(fsFake.files.has(path.join(voices, 'en_GB-alan-medium.onnx')), 'the voice Piper reads');
   assert.ok(fsFake.files.has(path.join(voices, 'en_GB-alan-medium.onnx.json')), 'and its config, or it cannot load');

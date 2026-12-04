@@ -561,7 +561,7 @@ ipcMain.handle('deps:install', async (_e, names) => {
   const done = await deps.install(names, depsOpts());
   log.write(`[deps] ${done.map((d) => `${d.name}: ${d.ok ? (d.skipped ? `already in ${d.where}` : 'installed') : d.error}`).join('; ')}`);
   const error = done.filter((d) => !d.ok).map((d) => `${d.name}: ${d.error}`).join('; ');
-  // The server reads its binaries once, at boot (src/server.js:744), so a new one is only visible after a
+  // The server reads its binaries once, at boot (src/server.js:826), so a new one is only visible after a
   // restart - the same stop-and-start an update does, and the page says so while it happens.
   if (done.some((d) => d.ok && !d.skipped)) await startEmbedded();
   return { ...depsSnapshot(), done, error };

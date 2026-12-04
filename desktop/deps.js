@@ -6,7 +6,7 @@
 //
 // Three things are pinned. The encoder pair comes from `desktop/ffmpeg.js` unchanged - one immutable BtbN
 // tag - yt-dlp from one release tag and that tag's own SHA2-256SUMS, and Piper from the release the
-// container installs (Dockerfile:17) with the voice the settings default to (`src/db.js:254`,
+// container installs (Dockerfile:17) with the voice the settings default to (`src/db.js:261`,
 // `promoVoice: 'alan'`). The voice lives on Hugging Face, so its URL carries a commit: a branch name would
 // move the bytes out from under the digest.
 //
@@ -78,7 +78,7 @@ const DOWNLOAD_TIMEOUT = 900000; // 15 minutes: the encoder archive is 188 MB an
 
 /**
  * The two roots a copy can live in, in the order a started server is told about them. The profile keeps
- * the layout `src/config.js:45-46,100-104` already defaults to (`<config>\piper\piper.exe`,
+ * the layout `src/config.js:52-53,107-111` already defaults to (`<config>\piper\piper.exe`,
  * `<config>\voices`); the installer's copy is flat in `resources\bin`, so the pair sits at the top and the
  * two tools sit in their own folders beside it. `where` is what Diagnostics names on the row.
  */
@@ -166,7 +166,7 @@ function locate(name, o = {}) {
 
 /**
  * What a started server is told: the absolute path of a copy that is *not* on PATH, and `''` where the
- * server's own default is already right (`src/config.js:100-104`, which looks in the config dir).
+ * server's own default is already right (`src/config.js:107-111`, which looks in the config dir).
  * `desktop/embedded.js`'s `serverEnv` turns these into `YTDLP_PATH`, `PIPER_BIN` and `PIPER_VOICES`.
  */
 function envFor(o = {}) {
@@ -255,7 +255,7 @@ async function installOne(name, o) {
 /**
  * One verified download to its place in the profile: yt-dlp into `bin\`, the Piper archive unpacked at the
  * profile root (it carries its own `piper\` directory, which is exactly `<config>\piper\piper.exe`), and
- * each voice file into `voices\`. Those are the paths `src/config.js:45-46,100-104` already defaults to,
+ * each voice file into `voices\`. Those are the paths `src/config.js:52-53,107-111` already defaults to,
  * so a profile install needs no environment at all.
  */
 async function place(item, buf, o) {

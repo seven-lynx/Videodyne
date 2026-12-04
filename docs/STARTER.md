@@ -153,7 +153,7 @@ it has instead is a URL that must be one, an `optIn` mark that keeps it off a fi
 - **Scheduled music.** A music *manifest* needs a `track` decision this catalog cannot make for the
   viewer, and a music library the user already has does that better; the archive's audio items are used
   here for spoken-word programmes only. A **live** music channel has no such decision to make:
-  `kind='live'` goes to `openLive` (`src/broadcaster.js:124`) and never reaches the track picker, so
+  `kind='live'` goes to `openLive` (`src/broadcaster.js:131`) and never reaches the track picker, so
   eleven of the live packs are music.
 - **A music-video pack.** The MTV-shaped channels - one video per song, a presenter between them - are
   not the rights holders' own YouTube feeds: they run as free FAST channels, and a pack pinning one

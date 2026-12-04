@@ -6,17 +6,17 @@ writing.
 
 ## 1. What one scan does, in order
 
-`runScan` (`server.js:76-118`) runs one library at a time, and only one scan at a time — a second
+`runScan` (`server.js:108-166`) runs one library at a time, and only one scan at a time — a second
 request is queued and runs afterwards:
 
 1. **Per library**, dispatch to the right scanner (section 2). A library that cannot be read is
-   recorded in `scan.error` and skipped; the others still run (`server.js:89`).
-2. **Read durations** — `probePending` (`media.js:49-70`) fills in the runtime for every item whose NFO
+   recorded in `scan.error` and skipped; the others still run (`server.js:96`).
+2. **Read durations** — `probePending` (`media.js:118-140`) fills in the runtime for every item whose NFO
    had none, four probes at a time, retrying on the ladder 0 / 1 h / 6 h / 24 h.
 3. **Rebuild channels** — `inferChannels` runs only if the scan found something new or gone, or if
-   there are no channels yet (`server.js:97`). An unchanged library therefore costs nothing.
-4. **Sync live channels** and check their health (`server.js:98-99`).
-5. **Re-plan only the channels that lost programmes** (`server.js:101-105`) — see
+   there are no channels yet (`server.js:104`). An unchanged library therefore costs nothing.
+4. **Sync live channels** and check their health (`server.js:105-106`).
+5. **Re-plan only the channels that lost programmes** (`server.js:108-112`) — see
    [SCHEDULE.md](SCHEDULE.md) §8.
 
 `GET /api/scan` reports the same object the progress callbacks write into: `phase`, `library`, `dirs`,
@@ -24,8 +24,8 @@ request is queued and runs afterwards:
 
 ## 2. Which scanner handles which library type
 
-All fifteen types are accepted by `POST /api/libraries` (`server.js:177`); the dispatch is `scanLibrary`
-(`scanner.js:120-129`). `starter` is the one type no folder creates: `POST /api/starters` (or the first
+All fifteen types are accepted by `POST /api/libraries` (`server.js:184`); the dispatch is `scanLibrary`
+(`scanner.js:127-136`). `starter` is the one type no folder creates: `POST /api/starters` (or the first
 boot, `src/starter.js`) writes the row, and its `path` is `starter://<id>`. `youtube` is a channel URL
 and nothing else: the route refuses a path, and the scan hands the URL to yt-dlp.
 
@@ -36,7 +36,7 @@ and nothing else: the route refuses a path, and the scan hands the URL to yt-dlp
 | `music` (music videos) | the video walk | `musicvideo` items |
 | `clips` | the video walk, title from the file name | `clip` items |
 | `radio` | the audio walk | `track` items |
-| `talk_interviews`, `talk_podcasts`, `talk_audiobooks` | the audio walk with `TALK` (`scanner.js:264-268`) | `talk` items |
+| `talk_interviews`, `talk_podcasts`, `talk_audiobooks` | the audio walk with `TALK` (`scanner.js:275-281`) | `talk` items |
 | `ads`, `ads_tv`, `ads_movies`, `ads_idents` | `scanAdsLibrary` | `ads` rows, `kind` from the library type |
 | `iptv` | `syncIptvLibrary` (`iptv.js`) | `live_streams` rows |
 | `starter` | `syncStarterLibrary` (`src/starter.js`) | `episode` / `movie` / `clip` / `talk` items from the pack's manifest: no filesystem walk, no `ffprobe`, no network. A `live` pack has no manifest, so it writes one `live_streams` row instead (a `youtube` or `hls` single URL) |
@@ -48,62 +48,62 @@ and nothing else: the route refuses a path, and the scan hands the URL to yt-dlp
 Scans `tv`, `movies`, `music` and `clips` libraries, one directory tree at a time, with
 `cfg.scanConcurrency` (24) filesystem operations in flight and inserts batched 400-to-a-transaction.
 
-**What is ignored**: anything not in the video extension set (`scanner.js:13`), and anything that looks
+**What is ignored**: anything not in the video extension set (`scanner.js:20`), and anything that looks
 like an extra — `trailer`, `sample`, `featurette`, `behindthescenes`, `deleted`, `interview`, `clip`
 in the file name, or a folder named `extras`, `trailers`, `behind the scenes`, `@eaDir`, `#recycle`
-(`scanner.js:14-15`).
+(`scanner.js:21-22`).
 
 **A symbolic link is followed once.** `readdir` reports a link as neither a file nor a folder, so the
 walk asks `stat` what it points at and treats the entry as that — one call per link, none for a plain
-folder — and the item is stored under the link's own path (`listEntries`, `scanner.js:70-79`). A library
+folder — and the item is stored under the link's own path (`listEntries`, `scanner.js:77-86`). A library
 assembled from links, the normal shape on a NAS or Unraid, or one media tree used twice, therefore scans
 like a plain folder tree. Each folder is entered once, keyed on the path a link resolves to, so a link
-pointing back up ends the walk instead of running for ever (`walkDirs`, `scanner.js:89-105`). Both
+pointing back up ends the walk instead of running for ever (`walkDirs`, `scanner.js:96-112`). Both
 library walks and the ad scan share those two functions, so the rule is one rule. A broken link is
 skipped exactly as before.
 
-**Change detection** is `mtime` + `size` + the NFO's own `mtime` (`scanner.js:190`). A file whose
+**Change detection** is `mtime` + `size` + the NFO's own `mtime` (`scanner.js:197`). A file whose
 sidecar NFO changed is re-read even when the video did not, because a changed `tvshow.nfo` alters which
-channels exist (`scanner.js:162-166`).
+channels exist (`scanner.js:180`).
 
 **Where the metadata comes from**, in order: the sidecar `<name>.nfo`, then the folder name, then the
 file name. For TV, `tvshow.nfo` is looked for in the episode's folder and, failing that, in its parent
-when the folder is named like a season (`scanner.js:232-240`). Season and episode come from the NFO,
-or from `S01E02` / `1x02` in the file name (`scanner.js:215-219`).
+when the folder is named like a season (`scanner.js:239-247`). Season and episode come from the NFO,
+or from `S01E02` / `1x02` in the file name (`scanner.js:222-226`).
 
 **Posters** are found by name: for an episode `*-thumb.jpg` then `<base>.jpg`; otherwise `-poster`,
-`poster`, `folder`, `<base>`, `cover` with `.jpg/.jpeg/.png/.webp` (`scanner.js:111-118`). A poster is a
+`poster`, `folder`, `<base>`, `cover` with `.jpg/.jpeg/.png/.webp` (`scanner.js:118-125`). A poster is a
 path, not a copy.
 
 **After the walk**: vanished files are removed through `safeRemovals` (section 5), shows with no
-episodes left are deleted, and `libraries.last_scan` is updated (`scanner.js:250-257`).
+episodes left are deleted, and `libraries.last_scan` is updated (`scanner.js:257-264`).
 
 ## 4. The audio walk
 
-`scanRadio` (`scanner.js:299-369`) reads tags with ffprobe, eight files at a time, and only for new or
+`scanRadio` (`scanner.js:310-385`) reads tags with ffprobe, eight files at a time, and only for new or
 changed files.
 
-- **Extensions**: `.mp3 .flac .m4a .aac .ogg .opus .wav .wma .m4b` (`scanner.js:260`).
+- **Extensions**: `.mp3 .flac .m4a .aac .ogg .opus .wav .wma .m4b` (`scanner.js:267`).
 - **Title**: the tag, else `01 - Artist - Title` parsed from the name, else the cleaned file name.
 - **Artist**: `artist`, else `album_artist`, else the leading part of the file name — but a leading
   number is a track number, not an artist, and a library scanned before that rule existed is healed once
-  by setting `mtime=0` on the affected rows (`scanner.js:302-306`).
+  by setting `mtime=0` on the affected rows (`scanner.js:309-313`).
 - **Year**: the first tag that yields 1900–2100, else a `[1985] Album` folder name
-  (`yearFromTags`, `scanner.js:282-289`). A junk date such as `0001-01-01` is zeroed so it is re-read
-  (`scanner.js:307`).
+  (`yearFromTags`, `scanner.js:293-301`). A junk date such as `0001-01-01` is zeroed so it is re-read
+  (`scanner.js:314`).
 - **Cover art**: `cover/folder/front/album/albumart` + an image extension in the folder; failing that,
   the picture embedded in the file, extracted once per album folder into `config/covers` and shared by
-  its tracks (`scanner.js:271-279,342-343`). Tracks scanned before this existed are backfilled at up to
-  25 seconds per scan, four folders at a time (`backfillCovers`, `:375-391`).
+  its tracks (`scanner.js:278-286,349-350`). Tracks scanned before this existed are backfilled at up to
+  25 seconds per scan, four folders at a time (`backfillCovers`, `:386`).
 - **Spoken word**: for `talk_*` libraries the *album* is the show or book, the *artist* is the host or
   author (falling back to the folder names), `disc` and `track` keep chapters in order, `aired` is the
   date from the tags or a `YYYY-MM-DD` file name, and the description becomes the plot
-  (`scanner.js:349-358`).
+  (`scanner.js:356-365`).
 
 ## 5. Removing what vanished — `safeRemovals`
 
 An offline share and an empty folder look exactly like "every file was deleted", and believing it wipes
-a library and its schedule. `safeRemovals` (`scanner.js:25-36`) is the guard:
+a library and its schedule. `safeRemovals` (`scanner.js:32-43`) is the guard:
 
 1. Nothing under a folder that could not be listed is ever removed — it is "unknown", not "gone".
 2. The scan is **suspicious** when nothing at all was seen, or when more than half of a library of 20+
@@ -126,7 +126,7 @@ are kept, and the next scan reconciles them through the same rule.
 
 The credential is never written into a path or a row: the `ms://` reference is resolved to a real URL
 with the key only at the moment ffmpeg needs it (`mediaserver.js`, `plex.js`, `navidrome.js`), and
-`GET /api/sources` never returns a token (`server.js:149`).
+`GET /api/sources` never returns a token (`server.js:156`).
 
 Pictures from a server are downloaded a few hundred at a time per scan, so a big library fills in over
 several scans rather than blocking the first one.
@@ -138,7 +138,7 @@ reading the file.
 ## 7. IPTV libraries
 
 An `iptv` library is a playlist URL, a single HLS stream, a YouTube live link or a playlist file
-(`server.js:178-183`). `syncIptvLibrary` writes one `live_streams` row per entry with its
+(`server.js:185-190`). `syncIptvLibrary` writes one `live_streams` row per entry with its
 `group-title` as `grp`, its logo and `tvg-id`; `alive` and `checked` are filled by the health check
 (`iptv.js`), and only working streams become channels. A large playlist enables the first 80 working
 channels by default.

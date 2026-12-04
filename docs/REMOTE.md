@@ -17,7 +17,7 @@ All three have to be right, and they fail differently, so it helps to know which
 
 | Layer | What it decides | Where it is set |
 |---|---|---|
-| **Bind** | whether the server can be reached from another machine at all | `VIDEODYNE_HOST` (`src/config.js:93`), loopback by default |
+| **Bind** | whether the server can be reached from another machine at all | `VIDEODYNE_HOST` (`src/config.js:100`), loopback by default |
 | **Reach** | whether that machine is your home network or the internet | your router, a VPN, or a tunnel - nothing in this repository |
 | **Lock** | who may read the guide and watch a channel | Setup > Settings > Security (`src/auth.js:123-137`) |
 
@@ -94,7 +94,7 @@ Two things make a tunnel different from a VPN:
   4 is not optional here. If the tunnel provider offers its own access policy (Cloudflare Access is the
   common one), put it in front as well: that gives you a real login page, per person, with no second app
   to install - the closest thing to "just a URL" that is also secure.
-- **`GET /api/*` and `GET /live/*` answer `Access-Control-Allow-Origin: *`** (`src/server.js:57`). That
+- **`GET /api/*` and `GET /live/*` answer `Access-Control-Allow-Origin: *`** (`src/server.js:64`). That
   is deliberate - it lets an IPTV web player on another origin read your guide - and it means a page on
   any website can read the guide and pull a stream if it knows the hostname. Treat the hostname as a
   secret, or put the provider's access policy in front, and do not publish it.
@@ -160,7 +160,7 @@ page then shows the **access key** an app or a script uses instead of logging in
 
 What the password covers (`src/auth.js:13`): everything under `/api/`, `/live/`, `/iptv/`, `/auto/`,
 `/lineup*`, `/discover.json` and `/device.xml`. What it does not cover: the web UI's own files, served
-from `public/` at `/` (`src/server.js:581`), and `/healthz`. A stranger who reaches the port therefore
+from `public/` at `/` (`src/server.js:588`), and `/healthz`. A stranger who reaches the port therefore
 gets the shell of the page and a `401` on the data behind it - the password protects the library and the
 streams, not the fact that a server is there. A wrong password costs the next attempt 0.6 s, capped at
 3 s, and the delay decays after a quiet minute (`src/auth.js:23-28`): a speed bump, not a defence, which
@@ -224,7 +224,7 @@ the worst case and watch the first hour of a new setup. Four things follow from 
 - **Changing `streamHeight` waits for the channel.** It applies the next time a channel starts, and a
   channel that already has a viewer keeps its encoder until the last one leaves.
 - **Expect to be seconds behind live.** Segments are four seconds and the playlist advertises six
-  (`src/broadcaster.js:18,30`), so a tune-in takes a moment and the picture sits roughly 10-20 seconds
+  (`src/broadcaster.js:25,37`), so a tune-in takes a moment and the picture sits roughly 10-20 seconds
   behind the channel's clock. That is the pause window doing its job, not a fault.
 - **Leaving the app stops your encoder.** The phone calls `/live/:id/stop` on the way out, and the server
   stops encoding 25 s after the last viewer leaves. Closing a browser tab hard may not send it, so a

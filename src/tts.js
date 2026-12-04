@@ -1,3 +1,10 @@
+// The announcer: Piper voices installed into the profile, and the speech segments a promo is built from.
+// A voice is used only when its binary and its model are both on disk (`ttsReady`), the segments for one
+// promo are cached by their text so a rotation does not re-synthesise them, and `pruneCache` keeps that
+// cache from growing for ever. Synthesis is queued through a limiter, because a machine already encoding
+// a channel has no spare core for four voices at once, and the scheduler asks `ttsReady` before it puts a
+// promo on air, so a missing voice costs the promo rather than the channel.
+
 import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';

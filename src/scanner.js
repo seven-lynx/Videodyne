@@ -1,3 +1,10 @@
+// Walking a library and writing down what it finds: `walkDirs` hands every directory to `onDir`,
+// `scanLibrary` reads each file's `.nfo`, name and ffprobe tags and upserts the item, and `safeRemovals`
+// deletes only what a complete walk has proved gone, because a scan that errors must never empty a
+// channel. `TALK` is the vocabulary a music video's title is read with, `yearFromTags` finds a release
+// year, and `insertAd` is the one-way door an advert takes into the table. File I/O goes through `DIR_IO`
+// so a test can hand it entries a Windows session cannot make, such as a symlink.
+
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { parseNfo } from './nfo.js';

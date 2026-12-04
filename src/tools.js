@@ -80,8 +80,8 @@ export const PINS = {
  */
 export const TOOLS = {
   // piper's archive carries its own `piper/` top dir, so it unpacks into the config folder and lands
-  // at `<config>/piper/piper(.exe)` - which is already `cfg.piperBin` on Windows (`config.js:45`) and
-  // keeps `cwd: path.dirname(...)` pointing at the `espeak-ng-data` beside it (`tts.js:117`).
+  // at `<config>/piper/piper(.exe)` - which is already `cfg.piperBin` on Windows (`config.js:52`) and
+  // keeps `cwd: path.dirname(...)` pointing at the `espeak-ng-data` beside it (`tts.js:124`).
   piper: { label: 'Piper', why: 'announcements are skipped', dir: (c) => c, file: (p) => path.join('piper', exe('piper', p)), under: 'piperBin' },
   // the yt-dlp release asset *is* the binary: there is nothing to unpack (`plain`).
   ytdlp: { label: 'yt-dlp', why: 'adverts and music videos cannot download', dir: (c) => path.join(c, 'bin'), file: (p) => exe('yt-dlp', p), plain: true, under: 'ytdlp' },
@@ -243,7 +243,7 @@ export function status(o = {}) {
 /**
  * Point `cfg` at whatever an earlier run (or the install just finished) left on disk. This is the
  * whole integration: 16 `cfg.ffmpeg` readers, 9 `cfg.ytdlp` and 21 `cfg.fontFile` already read the
- * object, and `src/server.js:53-57` re-points `cfg.height` the same way. A value that still resolves
+ * object, and `src/server.js:60-64` re-points `cfg.height` the same way. A value that still resolves
  * is never overruled - an owner who set `FFMPEG_PATH` keeps it. Returns the ids it moved.
  */
 export function adopt(o = {}) {
