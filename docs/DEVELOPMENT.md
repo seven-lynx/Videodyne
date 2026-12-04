@@ -88,5 +88,9 @@ framework, no bundler, ever.
   one is a decision for the maintainer, not a refactor. The rename away from the `wbtv` spellings kept the
   old header and cookie accepted (`src/auth.js`) and moves a pre-rename `wbtv.db` on the first boot
   (`src/db.js`); a tuner source has to be re-added for the new `tvg-id` prefix.
-- A change that alters behaviour and is not purely cosmetic needs a note in the changelog of the fork
-  that carries it ([UPSTREAM.md](UPSTREAM.md) exists so a rebase never loses a fix).
+- A change that alters behaviour and is not purely cosmetic gains its line in
+  [`CHANGELOG.md`](../CHANGELOG.md) under `[Unreleased]`, in the same commit, under `Added`,
+  `Changed`, `Fixed` or `Removed`; cutting a release moves that block under a dated version
+  heading. [UPSTREAM.md](UPSTREAM.md) is the other record - what diverged from upstream and what
+  was offered back - and exists so a rebase never loses a fix. A change can appear in both, for
+  different reasons.
