@@ -126,7 +126,7 @@ export async function lookup(o = {}) {
 export function registerNetwork(app, { db, cfg = {}, tls = { on: false }, doFetch, interfaces } = {}) {
   const state = () => describe({
     interfaces: interfaces, port: cfg.port, tlsPort: cfg.tlsPort, echoUrl: cfg.echoUrl, tls: tls, last: recall(db),
-    // the bind comes from the same config the listen call reads (src/config.js:99), so the panel states
+    // the bind comes from the same config the listen call reads (src/config.js:106), so the panel states
     // where this server answers rather than assuming the addresses it holds are the ones it serves
     bind: cfg.host,
   });

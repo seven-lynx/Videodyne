@@ -122,7 +122,7 @@ Two details worth getting right:
 - **Do not log the query string**, or at least not for `/iptv/`: when a password is set, the access key
   travels in `?key=` on those URLs, because that is the only form a player that cannot log in can
   present, and a proxy log is a file that outlives the intent.
-- The session cookie is `HttpOnly; SameSite=Lax` and **not** `Secure` (`src/auth.js:99`), so it will
+- The session cookie is `HttpOnly; SameSite=Lax` and **not** `Secure` (`src/auth.js:120`), so it will
   travel over a plain-http request if one is made. Terminating TLS at the proxy is what keeps it on
   https in practice; do not answer on port 80 as well.
 
