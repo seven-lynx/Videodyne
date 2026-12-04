@@ -24,7 +24,9 @@ const limit = Math.max(1, Number(opt('--limit')) || 12);
 
 /**
  * One row, one yt-dlp call. `entriesFrom` is the scanner's own parser, so what is counted here is exactly
- * what a scan would store - a listing the scanner would reject cannot pass by counting it differently.
+ * what a scan would store - a listing the scanner would reject cannot pass by counting it differently, and
+ * `splitArtist` is the same option `src/scanner.js` passes, so `parseable` counts the titles that really do
+ * come apart as `Artist - Title` rather than reporting 0 for every row.
  */
 function check(c) {
   const r = spawnSync('yt-dlp', ['-J', '--flat-playlist', '--no-warnings', '--ignore-errors', '--playlist-end', String(limit), c.url],
@@ -38,7 +40,7 @@ function check(c) {
   }
   let json;
   try { json = JSON.parse(r.stdout); } catch { return { state: 'DEAD', why: 'the answer was not JSON' }; }
-  const items = entriesFrom(json);
+  const items = entriesFrom(json, { splitArtist: true });
   if (!items.length) return { state: 'DEAD', why: 'it listed no playable video' };
   const minutes = Math.round(items.reduce((n, i) => n + i.runtime, 0) / 60);
   const parseable = items.filter((i) => i.artist).length;
