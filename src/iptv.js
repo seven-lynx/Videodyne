@@ -255,17 +255,28 @@ export async function probeLive(url, timeoutMs = 20000) {
 export async function checkStreams(db, libraryId = null, onProgress) {
   // A Twitch channel is a scheduled event, not a 24/7 feed: it is off air most of the week, so a
   // dead answer must not delete its channel (`syncLiveChannels` keeps it listed) and it must be
-  // asked again rather than once. Everything else keeps the cheap `alive IS NULL` rule.
+  // asked again rather than once.
   const EVENT_KINDS = ['twitch'];
   const EVENT_RECHECK_MS = 10 * 60 * 1000;
+  // Every other source is asked once and then asked **again** six hours later, whatever the answer
+  // was. `alive IS NULL` used to be the only way back into this list, so a single failed probe - a
+  // label's `/live` URL between broadcasts, an HLS origin restarting - wrote `alive=0` for good:
+  // `syncLiveChannels` keeps that channel at `item_count=0` (`channels.js:635`), and both the guide
+  // (`guide.js:78`) and `GET /api/channels` drop anything at 0. A Signature music pack then read
+  // "no items" for the life of the install, with no retry and no reason, and the only cure was
+  // removing the pack and adding it again.
+  const DEAD_RECHECK_MS = 6 * 60 * 60 * 1000;
   // the id is bound, not spliced; an id that is not a number drops the filter instead of asking
   // SQLite for a column called NaN
   const libId = Number(libraryId);
   const scoped = Boolean(libraryId) && Number.isFinite(libId);
   const filter = scoped ? ' AND library_id=?' : '';
+  const now = Date.now();
   const rows = db.prepare(`SELECT id,url,src_kind FROM live_streams
-    WHERE (alive IS NULL OR (src_kind IN (${EVENT_KINDS.map(() => '?').join(',')}) AND (checked IS NULL OR checked < ?)))${filter}`)
-    .all(...EVENT_KINDS, Date.now() - EVENT_RECHECK_MS, ...(scoped ? [libId] : []));
+    WHERE (alive IS NULL
+      OR (src_kind IN (${EVENT_KINDS.map(() => '?').join(',')}) AND (checked IS NULL OR checked < ?))
+      OR (alive = 0 AND (checked IS NULL OR checked < ?)))${filter}`)
+    .all(...EVENT_KINDS, now - EVENT_RECHECK_MS, now - DEAD_RECHECK_MS, ...(scoped ? [libId] : []));
   let i = 0, done = 0;
   const upd = db.prepare('UPDATE live_streams SET alive=?, checked=? WHERE id=?');
   await Promise.all(Array.from({ length: 6 }, async () => {

@@ -91,7 +91,7 @@ and the rest of this document cites those lines.
 | `archive.js` | picks the small h.264 copy of an Internet Archive item, and the ladder that makes it deterministic |
 | `stillcheck.js` | "is this a music video or an album cover with audio", asked before a download is kept |
 | `imvdb.js` | optional music-video discovery and download, gated on a key, a password and a writable folder |
-| `iptv.js` | playlists and live streams as channels, plus the health check that hides the dead ones |
+| `iptv.js` | playlists and live streams as channels, plus the health check that hides the dead ones and asks them again after six hours |
 | `iptvout.js` | the output side: M3U, XMLTV and the HDHomeRun handshake |
 | `guide.js` | one row mapping shared by `/api/epg` and `/api/channels/:id/now`, in a register function so it can be tested |
 | `auth.js` | optional password, session cookie and access key, in one hook rather than in every route |
@@ -179,7 +179,7 @@ start two probes of the same file.
 | TTS cache prune (3 days) | 6 h | `server.js:606` → `tts.js:205` |
 | narration/stream pre-warm | 15 s | `broadcaster.js:126` |
 | segment + viewer reaper | 25 s | `broadcaster.js:127` |
-| live-stream health check | on demand and after a scan | `server.js:101`, `:363` → `iptv.js` |
+| live-stream health check | on demand and after a scan | `server.js:139`, `:568` → `iptv.js` |
 
 Every timer is `setInterval` on the event loop, none is `unref`d — that is why the process stays alive
 between requests, and why a timer that throws is caught at its own call site rather than at the top.

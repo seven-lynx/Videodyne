@@ -253,8 +253,8 @@ column is the whole difference between an antenna and a pasted playlist:
 
 - its channels wear the **Antenna** chip, ahead of `Signature` and `Custom`;
 - they are all switched on, with no 80-channel cap. The owner asked for one place, not for a list to prune,
-  and the health check takes a dead stream off the guide on its own (`item_count`), so nothing has to be
-  switched off to hide it.
+  and the health check takes a dead stream off the guide on its own (`item_count`) and puts it back when
+  the stream answers again, so nothing has to be switched off to hide it.
 
 Installing a place whose playlist was already added by hand adopts that library rather than adding a
 second (`libraries.path` is `UNIQUE`) and keeps the name the owner gave it; a playlist that cannot be read
