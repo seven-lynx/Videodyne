@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   SORTS, TYPES, SCREENS, PAGE, BACK, newState, listUrl, rowsUrl, railState, clock, resumeLabel, progressFraction,
-  chips, grid, rails, detail, seriesView, flatEpisodes,
+  chips, grid, rails, detail, seriesView, flatEpisodes, heroOf, hero, pageHeader, scopeTitle,
 } from '../public/ondemand.js';
 
 // The library view is drawn by a module no browser test can reach - there is no browser here - so it is
@@ -32,7 +32,7 @@ const tagged = (n, tag) => [
   ...((n && typeof n === 'object' ? n.kids ?? [] : []).flatMap((k) => tagged(k, tag))),
 ];
 const handlers = () => ({
-  sort: () => {}, type: () => {}, genre: () => {}, year: () => {},
+  sort: () => {}, type: () => {}, genre: () => {}, year: () => {}, filters: () => {}, screen: () => {},
   open: () => {}, play: () => {}, series: () => {}, episode: () => {}, back: () => {}, rail: () => {},
 });
 
@@ -136,13 +136,86 @@ test('the bar is a fraction of a duration it actually has', () => {
   assert.equal(progressFraction(3000, undefined), 0);
 });
 
-test('the chips draw a facet row only when the catalogue reported one', () => {
+// ODUI D1: a chip says what it would show, never how much of it there is. The counts that used to ride
+// the scope and facet chips are the ask's own complaint - a total about a shelf nobody has opened.
+test('the tools carry an order and a closed disclosure, and no chip carries a count', () => {
   const st = { ...newState(), facets: { genre: [{ name: 'Horror', n: 2 }], year: [], type: { movie: 3, series: 1 } } };
-  const c = chips(h, st, handlers());
-  assert.equal(nodes(c, 'odrow').length, 3, 'sort, scope and one genre row - the empty year row draws nothing');
-  const seen = text(c);
-  assert.match(seen, /Horror/);
-  assert.match(seen, /3/, 'the scope chip carries the count the facets gave it');
+  const chipText = (n) => nodes(n, 'chip').map((c) => text(c)).join(' | ');
+  const closed = chips(h, st, handlers());
+  assert.equal(nodes(closed, 'odsegbtn').length, 4, 'the four orders are one control, not four chips');
+  assert.deepEqual(nodes(closed, 'odsegbtn').map((b) => (b.kids ?? []).join('')), ['A–Z', 'Newest', 'Genre', 'Recently added']);
+  assert.equal(nodes(closed, 'odrow').length, 0, 'nothing is filtered by until the viewer asks for it');
+  assert.doesNotMatch(chipText(closed), /\d/, 'no chip prints a number');
+
+  const open = chips(h, { ...st, filters: true }, handlers());
+  assert.equal(nodes(open, 'odrow').length, 2, 'Show and Genre - the empty year row draws nothing');
+  assert.match(chipText(open), /Horror/);
+  assert.doesNotMatch(chipText(open), /\d/, 'and the counts stay gone when the panel is open');
+});
+
+// ODUI D2: the three screens are the page's tabs. The channel toolbar is the channel's, and a tab is not a
+// filter - which is why they moved, and why a screen no longer needs a count beside its name to exist.
+test('the page header is the three screens, and a grid says what it is scoped to', () => {
+  const head = pageHeader(h, newState(), handlers());
+  assert.deepEqual(nodes(head, 'odtab').map((b) => (b.kids ?? []).join('')), ['Home', 'Movies', 'TV Shows']);
+  assert.deepEqual(nodes(head, 'odtab').map((b) => String(b.props.class).includes('on')), [true, false, false]);
+  assert.equal(nodes(head, 'odcrumb').length, 0, 'a shelf is not a list: no back link and no scope');
+
+  const gridHead = pageHeader(h, { ...newState(), view: 'grid', genre: 'Horror', type: 'movie' }, handlers());
+  assert.equal(nodes(gridHead, 'odcrumb').length, 1);
+  assert.equal(nodes(gridHead, 'odcrumbbtn').length, 1, 'and one way back to the rails');
+  assert.match(text(gridHead), /Horror · Films/);
+  assert.equal(scopeTitle({ genre: 'Horror', type: 'movie' }), 'Horror · Films');
+  assert.equal(scopeTitle({ decade: 1990 }), '1990s');
+  assert.equal(scopeTitle({ year: '2021', type: 'series' }), '2021 · Series');
+  assert.equal(scopeTitle({}), 'Everything');
+});
+
+// ODUI U2: the hero is picked out of the rails the screen already has, so nothing asks the server a second
+// question - and an item with no art is never the hero, because a billboard with a hole in it is worse than
+// the shelf alone (ODHM Q1's default, unbuilt until now).
+const heroRows = () => [
+  { id: 'continue', title: 'Continue watching', kind: 'continue', items: [
+    { id: 9, kind: 'movie', title: 'No Art', posterId: null },
+    { id: 7, kind: 'episode', title: 'Pilot', season: 2, episode: 4, posterId: 7, position: 300, duration: 1800 },
+  ] },
+  { id: 'added', title: 'Recently added', kind: 'added', items: [{ id: 1, kind: 'movie', title: 'Arrival', posterId: 1 }] },
+];
+
+test('the hero is what was being watched, and a screen with no art has none', () => {
+  const picked = heroOf(heroRows());
+  assert.equal(picked.item.title, 'Pilot', 'the first item that has art, not the first item');
+  assert.equal(picked.eyebrow, 'Continue watching', 'the rail it came from is what the eyebrow says');
+
+  assert.equal(heroOf([{ id: 'continue', title: 'Continue watching', kind: 'continue', items: [{ id: 9, posterId: null }] }]), null,
+    'no art anywhere is no hero, not a hero with an empty box');
+  assert.equal(heroOf([heroRows()[1]]).item.title, 'Arrival', 'then Recently added');
+  assert.equal(heroOf([{ id: 'released', title: 'Recently released', kind: 'released', items: [{ id: 3, posterId: 3 }] }]).eyebrow,
+    'Recently released', 'and then Recently released');
+  assert.equal(heroOf([]), null);
+  assert.equal(heroOf(null), null);
+});
+
+test('the hero draws the poster, its blur, the resume label and two buttons', () => {
+  const it = { id: 7, kind: 'episode', title: 'Pilot', sub: 'Nightshade', season: 2, episode: 4, runtime: 1800, posterId: 7 };
+  const v = hero(h, art, it, { position: 1450, duration: 1800 }, handlers(), { eyebrow: 'Continue watching', plot: 'A deputy returns.' });
+  assert.equal(nodes(v, 'odwash').length, 1, 'the wash is its own layer, under the scrim');
+  assert.equal(tagged(v, 'img').length, 2, 'the poster, and a blurred copy of that same poster');
+  assert.deepEqual(labels(v, 'odhacts'), ['▶ Resume at 24:10', 'More info']);
+  const seen = text(v);
+  assert.match(seen, /Continue watching/);
+  assert.match(seen, /Nightshade/);
+  assert.match(seen, /S2E4/);
+  assert.match(seen, /A deputy returns\./);
+  assert.match(seen, /6 min left/, '1800 - 1450 seconds, in whole minutes');
+  assert.equal(/NaN|undefined/.test(seen), false);
+
+  const bare = { id: 9, kind: 'movie', title: 'Untitled', posterId: null, runtime: 0 };
+  const none = hero(h, art, bare, { position: 0, duration: null }, handlers(), {});
+  assert.deepEqual(labels(none, 'odhacts'), ['▶ Play', 'More info'], 'nothing started, so nothing to resume');
+  assert.equal(nodes(none, 'odbar').length, 0, 'and no bar to fill');
+  assert.equal(tagged(none, 'img').length, 0, 'a hero without art still renders its words');
+  assert.match(text(none), /No description|Untitled/);
 });
 
 test('the grid draws a tile per film and says nothing about a channel', () => {

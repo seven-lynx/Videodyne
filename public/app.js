@@ -83,17 +83,12 @@ function renderToolbar() {
   // On Demand is pinned rather than filtered: a chip that nothing answers is hidden by the rule below,
   // and a library with no films in it yet is exactly that case (plan OND, O5).
   const entry = h('button', { class: `chip odentry ${S.mode === 'ondemand' ? 'on' : ''}`, onclick: () => setMode(S.mode === 'ondemand' ? 'guide' : 'ondemand') },
-    S.mode === 'ondemand' ? '← Guide' : 'On Demand', S.ond.total ? h('small', {}, String(S.ond.total)) : null);
+    S.mode === 'ondemand' ? '← Guide' : 'On Demand');
   if (S.mode === 'ondemand') {
-    // The three screens replace the channel chips while the library is up (ODHM): a filter chip is a
-    // predicate over a channel, and there is no channel here. The counts are the two shelves the
-    // catalogue reported, so a screen that holds nothing says so before it is opened.
-    const tabs = od.SCREENS.map(([id, label]) => h('button', {
-      class: `chip odtab ${S.ond.screen === id ? 'on' : ''}`, onclick: () => odScreen(id),
-    }, label,
-    id === 'home' ? null : h('small', {}, String(S.ond.facets.type[id === 'movies' ? 'movie' : 'series'] ?? 0))));
-    $('#toolbar').replaceChildren(entry, ...tabs,
-      S.ond.view === 'grid' ? od.chips(h, S.ond, odChipFx()) : h('span', { class: 'hint' }, '[ ] screens'));
+    // The library's chrome is the page's, not the channel toolbar's (ODUI D1/D2): the entry chip and
+    // nothing else. The three screens are tabs inside the page, and no chip in the library carries a
+    // count - a total of a shelf nobody has opened yet is a number nobody asked for.
+    $('#toolbar').replaceChildren(entry);
     $('#gname').textContent = (od.SCREENS.find(([id]) => id === S.ond.screen) || od.SCREENS[0])[1].toUpperCase();
     return;
   }
@@ -252,6 +247,7 @@ const odChipFx = () => ({
   type: (v) => odReset({ type: v }),
   genre: (v) => odReset({ genre: v }),
   year: (v) => odReset({ year: v }),
+  filters: () => { S.ond.filters = !S.ond.filters; renderGuide(); }, // a disclosure, not a query: no reload
 });
 function odReset(patch) {
   S.ond = { ...S.ond, ...patch, decade: '', offset: 0, view: 'grid', from: 'grid', sel: 0, epSel: 0 };
@@ -260,6 +256,19 @@ function odReset(patch) {
 
 /** The ticket that decides whose answer lands: a slow page must not overwrite a later click's page. */
 let odTicket = 0;
+
+/** The hero's one line of plot, fetched once per item and kept for the session: no rail carries a plot. */
+const heroPlots = new Map();
+async function odHeroPlot(hero, ticket) {
+  const id = hero?.item?.id;
+  if (id == null) return '';
+  if (!heroPlots.has(id)) {
+    const meta = await api(`/api/items/${id}`).catch(() => null);
+    if (ticket !== odTicket) return '';
+    heroPlots.set(id, meta?.plot || '');
+  }
+  return heroPlots.get(id) || '';
+}
 
 async function odLoad() {
   const st = S.ond, ticket = ++odTicket;
@@ -280,14 +289,17 @@ async function odLoad() {
         if (p) { it.position = p.position; it.duration = p.duration; }
       }
     } else {
-      // A screen is one answer: the rails, the chip counts, and the year the "released" rail was read
-      // against, so a client never composes the shelves itself (ODHM D1).
+      // A screen is one answer: the rails and the year the "released" rail was read against, so a client
+      // never composes the shelves itself (ODHM D1). The hero is picked from those same rails (ODUI D5),
+      // so nothing here asks the server a second question about what is on the screen.
       const page = await api(od.rowsUrl(st, viewer));
       if (ticket !== odTicket) return;
       Object.assign(st, { rows: page.rows || [], facets: page.facets || st.facets, year: page.year, loading: false });
-      st.row = Math.min(st.row || 0, Math.max(0, st.rows.length - 1));
-      st.sel = Math.min(st.sel || 0, Math.max(0, (st.rows[st.row]?.items.length || 1) - 1));
-      st.total = (st.facets.type.movie || 0) + (st.facets.type.series || 0);
+      st.hero = od.heroOf(st.rows);
+      // The hero keeps the cursor when it already had it; otherwise the rails re-clamp against what arrived.
+      st.row = st.row === -1 && st.hero ? -1 : Math.max(0, Math.min(st.row || 0, Math.max(0, st.rows.length - 1)));
+      st.sel = st.row === -1 ? 0 : Math.min(st.sel || 0, Math.max(0, (st.rows[st.row]?.items.length || 1) - 1));
+      st.heroPlot = await odHeroPlot(st.hero, ticket);
     }
   } catch (e) {
     if (ticket !== odTicket) return;
@@ -296,14 +308,28 @@ async function odLoad() {
   renderToolbar(); renderGuide();
 }
 
-/** Which page of the mode is up: a screen of rails, the grid behind it, one film or episode, one series. */
+/**
+ * Which page of the mode is up: a screen of rails (its hero above them), the grid behind it, one film or
+ * episode, one series. The page header is drawn here rather than by the view, so every page has the
+ * three screens in the same place (ODUI D2).
+ */
 function renderOnDemand() {
   const st = S.ond, g = $('#guide');
-  if (st.view === 'series' && st.series) return g.replaceChildren(od.seriesView(h, art, st.series, odViewFx(), st.epSel || 0));
-  if (st.view === 'detail' && st.item) return g.replaceChildren(od.detail(h, art, st.item, st.place, odViewFx()));
-  if (st.view === 'rails') return g.replaceChildren(od.rails(h, art, st, odViewFx()));
-  return g.replaceChildren(od.grid(h, art, st, odViewFx()));
+  const head = od.pageHeader(h, st, odHeadFx());
+  if (st.view === 'series' && st.series) return g.replaceChildren(head, od.seriesView(h, art, st.series, odViewFx(), st.epSel || 0));
+  if (st.view === 'detail' && st.item) return g.replaceChildren(head, od.detail(h, art, st.item, st.place, odViewFx()));
+  if (st.view === 'rails') {
+    const hero = st.hero && !st.error
+      ? od.hero(h, art, st.hero.item, { position: st.hero.item.position, duration: st.hero.item.duration }, odViewFx(),
+        { eyebrow: st.hero.eyebrow, plot: st.heroPlot, lit: st.row === -1, btn: st.hbtn || 0 })
+      : null;
+    return g.replaceChildren(...[head, hero, od.rails(h, art, st, odViewFx())].filter(Boolean));
+  }
+  return g.replaceChildren(head, od.chips(h, st, odChipFx()), od.grid(h, art, st, odViewFx()));
 }
+
+/** What the page header does: switch screens, and step off a grid. Built per render, like `odViewFx`. */
+const odHeadFx = () => ({ screen: odScreen, back: odBack });
 
 /** What a tile, a button or an episode row does. Built per render, so a stale closure cannot survive. */
 const odViewFx = () => ({ open: odOpen, play: odPlay, series: odOpenSeries, episode: odOpenEpisode, back: odBack, rail: odOpenRail });
@@ -315,7 +341,7 @@ const odViewFx = () => ({ open: odOpen, play: odPlay, series: odOpenSeries, epis
 function odScreen(id) {
   const st = S.ond;
   st.screen = od.SCREENS.some(([s]) => s === id) ? id : 'home';
-  st.view = 'rails'; st.row = 0; st.sel = 0; st.epSel = 0;
+  st.view = 'rails'; st.row = 0; st.sel = 0; st.epSel = 0; st.hbtn = 0;
   $('#guide').scrollTop = 0;
   renderToolbar(); odLoad();
 }
@@ -423,9 +449,15 @@ function odMove(step, row = false) {
   }
   if (st.view === 'rails') {
     if (!st.rows.length) return;
+    // `row === -1` is the hero (ODUI D6): Up from the first rail stands on it, Down comes back, and
+    // Left/Right pick between its two buttons. A billboard a remote cannot reach is a picture, not a control.
     if (row) {
+      if (st.hero && (st.row ?? 0) <= 0 && step < 0) { st.row = -1; st.hbtn = 0; return odPaintSelection(); }
+      if ((st.row ?? 0) < 0) { st.row = 0; st.hbtn = 0; return odPaintSelection(); }
       st.row = Math.max(0, Math.min(st.rows.length - 1, (st.row || 0) + step));
       st.sel = Math.min(st.sel || 0, Math.max(0, st.rows[st.row].items.length - 1)); // a shorter rail cannot keep the tile index
+    } else if ((st.row ?? 0) < 0) {
+      st.hbtn = Math.max(0, Math.min(1, (st.hbtn || 0) + step));
     } else {
       st.sel = Math.max(0, Math.min((st.rows[st.row]?.items.length || 1) - 1, (st.sel || 0) + step));
     }
@@ -440,12 +472,18 @@ function odMove(step, row = false) {
 /** Re-draw the page and bring the cursor into view, the way the guide's `paintSel` does. */
 function odPaintSelection() {
   renderGuide();
-  $('#guide .odrail.on, #guide .odtile.sel, #guide .odep.sel')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  $('#guide .odhero.sel, #guide .odrail.on, #guide .odtile.sel, #guide .odep.sel')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
 /** Enter: open the tile the cursor is on, open the selected episode, or play the page already open. */
 function odEnter() {
   const st = S.ond;
+  // The hero's two buttons: resume what it describes, or open its page (ODUI D6).
+  if (st.view === 'rails' && (st.row ?? 0) < 0 && st.hero) {
+    const it = st.hero.item;
+    if (st.hbtn) odOpen(it); else odPlay(it, Number(it.position) || 0);
+    return;
+  }
   if (st.view === 'series') {
     const e = od.flatEpisodes(st.series)[st.epSel || 0];
     if (e) odOpenEpisode(e, e.showId);
