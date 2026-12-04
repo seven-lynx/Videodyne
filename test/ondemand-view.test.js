@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  SORTS, TYPES, PAGE, BACK, newState, listUrl, clock, resumeLabel, progressFraction,
-  chips, grid, detail, seriesView, flatEpisodes,
+  SORTS, TYPES, SCREENS, PAGE, BACK, newState, listUrl, rowsUrl, railState, clock, resumeLabel, progressFraction,
+  chips, grid, rails, detail, seriesView, flatEpisodes,
 } from '../public/ondemand.js';
 
 // The library view is drawn by a module no browser test can reach - there is no browser here - so it is
@@ -33,7 +33,7 @@ const tagged = (n, tag) => [
 ];
 const handlers = () => ({
   sort: () => {}, type: () => {}, genre: () => {}, year: () => {},
-  open: () => {}, play: () => {}, series: () => {}, episode: () => {}, back: () => {},
+  open: () => {}, play: () => {}, series: () => {}, episode: () => {}, back: () => {}, rail: () => {},
 });
 
 test('the module imports nothing, and touches no document it was not given', () => {
@@ -47,8 +47,68 @@ test('a click builds the query the route reads', () => {
   const picked = { ...newState(), sort: 'year', type: 'series', genre: 'Horror', year: '2021', offset: 200 };
   assert.equal(listUrl(picked), '/api/ondemand?sort=year&type=series&genre=Horror&year=2021&offset=200&limit=200');
   assert.equal(PAGE, 200, 'the page size is the route default, not a second opinion');
-  assert.deepEqual(SORTS.map(([id]) => id), ['title', 'year', 'genre']);
+  assert.deepEqual(SORTS.map(([id]) => id), ['title', 'year', 'genre', 'added'], 'the grid can order by what the scan found last');
   assert.deepEqual(TYPES.map(([id]) => id), ['', 'movie', 'series']);
+  assert.deepEqual(SCREENS.map(([id]) => id), ['home', 'movies', 'tv'], 'the three screens, in the order the toolbar draws them');
+});
+
+// ODHM: a screen is rails, so what a viewer notices is what is on which rail, which rail is lit, and
+// where See all goes. The rails themselves arrive from `/api/ondemand/rows`; nothing here re-orders them.
+const railSt = (over = {}) => ({
+  ...newState(),
+  loading: false,
+  rows: [
+    { id: 'continue', title: 'Continue watching', kind: 'continue', scope: { type: null }, total: 1,
+      items: [{ id: 7, kind: 'episode', title: 'Pilot', showTitle: 'Nightshade', season: 1, episode: 1, runtime: 1800, posterId: 7, position: 300, duration: 1800 }] },
+    { id: 'added', title: 'Recently added', kind: 'added', scope: { type: null, sort: 'added' }, total: 1,
+      items: [{ id: 1, kind: 'movie', title: 'Arrival', year: 2016, runtime: 6900, posterId: 1 }] },
+    { id: 'genre:Horror', title: 'Horror', kind: 'genre', scope: { type: null, genre: 'Horror' }, total: 1,
+      items: [{ id: 9, kind: 'movie', title: 'No Art', year: null, runtime: 0, posterId: null }] },
+  ],
+  ...over,
+});
+
+test('a screen draws one rail per answer, and marks only the rail the cursor is on', () => {
+  const st = railSt();
+  const view = rails(h, art, st, handlers());
+  const drawn = nodes(view, 'odrail');
+  assert.equal(drawn.length, 3, 'three rails, in the order the server sent them');
+  assert.deepEqual(tagged(view, 'h3').map((n) => (n.kids ?? []).join('')), ['Continue watching', 'Recently added', 'Horror']);
+  assert.deepEqual(drawn.map((n) => String(n.props.class).includes('on')), [true, false, false], 'the first rail is lit');
+  assert.equal(nodes(view, 'odtile').filter((n) => String(n.props.class).split(' ').includes('sel')).length, 1,
+    'exactly one tile is selected, so eight rails do not look like eight selections');
+
+  const moved = rails(h, art, railSt({ row: 2, sel: 0 }), handlers());
+  const lit = nodes(moved, 'odrail').findIndex((n) => String(n.props.class).includes('on'));
+  assert.equal(lit, 2, 'the cursor moves the whole rail, not just a tile in it');
+  assert.equal(nodes(moved, 'odtile').filter((n) => String(n.props.class).split(' ').includes('sel')).length, 1);
+});
+
+test('a rail with no poster, no year and runtime = 0 still draws, and only what has more hides behind See all', () => {
+  const view = rails(h, art, railSt({ row: 2, sel: 0 }), handlers());
+  const seen = text(view);
+  assert.match(seen, /No Art/, 'a tile is a title first and a poster second');
+  assert.equal(nodes(view, 'odart').length, 1, 'the missing poster leaves the same 2:3 box a poster would fill');
+  assert.doesNotMatch(text(nodes(view, 'odrail')[2]), /min/, 'runtime = 0 says nothing rather than "0 min"');
+
+  const seeAll = nodes(view, 'odsee');
+  assert.equal(seeAll.length, 2, 'the continue rail is all of itself, so it carries no See all');
+  assert.deepEqual(seeAll.map((b) => (b.kids ?? []).join('')), ['See all ›', 'See all ›']);
+});
+
+test('See all carries the rail\'s own scope into the grid it opens', () => {
+  const decade = { id: 'decade:1990', scope: { type: 'movie', decade: 1990, sort: 'title' } };
+  const st = railState(newState(), decade);
+  assert.equal(st.view, 'grid', 'a rail opens the page, not another rail');
+  assert.deepEqual([st.type, st.decade, st.genre, st.sort], ['movie', 1990, '', 'title']);
+  assert.equal(listUrl(st), '/api/ondemand?sort=title&type=movie&decade=1990&offset=0&limit=200',
+    'and the query the route reads is built from it, decade included');
+
+  const sorted = railState(newState(), { scope: { type: null, sort: 'added' } });
+  assert.equal(listUrl(sorted), '/api/ondemand?sort=added&offset=0&limit=200', 'Recently added keeps its order');
+
+  assert.equal(rowsUrl({ ...newState(), screen: 'movies' }, 'ana'), '/api/ondemand/rows?screen=movies&viewer=ana');
+  assert.equal(rowsUrl(newState()), '/api/ondemand/rows?screen=home', 'no viewer is no viewer, not a blank one');
 });
 
 test('a clock is never NaN, and a place under five seconds is not a resume', () => {

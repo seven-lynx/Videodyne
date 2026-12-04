@@ -70,11 +70,12 @@ export const CARD = Object.freeze({
 });
 
 /**
- * The library's grid and its pages (OND O6). The arrows move a selection rather than a channel, so they
- * are their own actions - a row step and a one-item step, because a grid's width belongs to the viewport
- * and the host is what knows it - `Enter` opens what is selected and `Escape` goes back one page. A digit
- * is not in this table and not in `SHARED`, so a number stops being a channel number the moment the grid
- * is up: there is no channel there to number.
+ * The library's grid and its pages (OND O6), and the screens they hang from (ODHM X3). The arrows move a
+ * selection rather than a channel, so they are their own actions - a row step and a one-item step, because
+ * a screen is rails and a grid's width belongs to the viewport, and the host is what knows either - `Enter`
+ * opens what is selected, `Escape` goes back one page, and `[` / `]` change the screen (Home, Movies, TV
+ * Shows). A digit is not in this table and not in `SHARED`, so a number stops being a channel number the
+ * moment the library is up: there is no channel there to number.
  */
 export const ONDEMAND = Object.freeze({
   ArrowUp: ['move-row', -1],
@@ -83,6 +84,8 @@ export const ONDEMAND = Object.freeze({
   ArrowRight: ['move', 1],
   Enter: ['open', 0],
   Escape: ['back', 0],
+  '[': ['screen', -1],
+  ']': ['screen', 1],
 });
 
 /**
