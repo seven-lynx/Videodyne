@@ -37,6 +37,11 @@ here.
 
 - The phone's bottom bar and transport row clear the system navigation bar instead of being drawn
   under it, and the settings column clears the keyboard (#167).
+- An Android guide no longer asks the server for an item that cannot exist: a live channel and a
+  closedown slot are rows with no item behind them, so `GET /api/items/0` answered 404 to every tap.
+  The player takes audio focus, so a call ducks the channel and an unplug pauses instead of falling
+  back to the speaker, and the app no longer declares `ACCESS_NETWORK_STATE`, which no Kotlin source
+  read (#177).
 
 ## [0.1.6] - 2026-12-03
 
