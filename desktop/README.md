@@ -68,11 +68,14 @@ picker, and one entry per share - `\\NAS\media` works). It is the only thing tha
 `"embedded": true`, so the section above is what a first run leaves behind.
 
 Ticking **Let the TVs and phones on my network watch too** is the one thing that binds more than this
-machine: the child then gets `VIDEODYNE_HOST=0.0.0.0`, Windows shows its firewall prompt the first time,
-and you allow it on private networks or the TVs cannot reach the server. It is the same exposure as
-running the container with `VIDEODYNE_HOST=0.0.0.0` - plain HTTP, no TLS, so put it behind a reverse proxy
-if it is to leave the house (`docs/ENVIRONMENT.md`, *Exposure*). The wizard's answer is the authority for
-a server this app started: it wins over a `VIDEODYNE_HOST` you export before launching.
+machine: the child then gets `VIDEODYNE_HOST=::`, one dual-stack socket that answers IPv4 and IPv6, because
+this is also the profile that can leave the house and a public IPv6 address is the only door a
+carrier-grade NAT connection has. A machine with no IPv6 stack at all keeps `0.0.0.0`, so an IPv4-only
+network is still served. Windows shows its firewall prompt the first time, and you allow it on private
+networks or the TVs cannot reach the server. It is the same exposure as running the container with
+`VIDEODYNE_HOST=0.0.0.0` - plain HTTP, no TLS, so put it behind a reverse proxy if it is to leave the house
+(`docs/ENVIRONMENT.md`, *Exposure*). The wizard's answer is the authority for a server this app started: it
+wins over a `VIDEODYNE_HOST` you export before launching.
 
 Everything it decided is in `settings.json` in the profile directory (`setup`, `embedded`, `browseRoots`,
 `lan`), so a reset is deleting that file. `Ctrl+Shift+S` points the window at another machine without
