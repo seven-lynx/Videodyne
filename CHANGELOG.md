@@ -64,6 +64,12 @@ here.
   once the device is paired. A refused PIN is still exactly the sentence it was, and a device that has
   never been paired shows nothing.
 
+- A device can ask whether pairing is open **before** it holds a key. `GET /api/pair/status` used to be
+  answered "login required" to anything without a cookie - the same answer a wrong PIN gets - so a phone
+  that had not been paired could not tell that the server was simply not showing a PIN yet. It now answers
+  `{open, expiresAt}` to a device with no credential, and tells it nothing about the PIN itself: the number
+  is the screen's, and a status that carried it would be a pair-free pairing.
+
 - The desktop app's *Let the TVs and phones on my network watch too* now opens one dual-stack socket
   (`::`) instead of an IPv4-only one (`0.0.0.0`). With the old answer a machine whose LAN address is an
   IPv6 one could not be reached from outside the house at all - and behind a carrier-grade NAT an IPv6
