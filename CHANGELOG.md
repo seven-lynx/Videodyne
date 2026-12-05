@@ -18,6 +18,14 @@ here.
   detail route is where it can be learned. Both are columns of the row the route already read, a film with
   no series answers `showId: null`, and nothing else in the answer moved.
 
+- A music-video channel can be a **YouTube playlist** as well as a curator's channel. Paste one under
+  Setup > Libraries > *Music video channels*, pick the genre it airs on, and its videos join that genre's
+  channel with the Artist - Title lower-third and the pop-up facts a music video already gets. The address
+  is read at scan time and played from YouTube, so nothing is downloaded: a 24/7-style rotation kept as a
+  playlist is what this is for. A channel or playlist you paste is listed in that same table with its own
+  on/off and Remove, which it had to be - a `youtube_music` library added by hand used to appear on no
+  table at all, because the generic library table keeps that type out.
+
 - A support page (`.github/SUPPORT.md`), which GitHub links from the page where an issue is opened: the
   documentation read in order, what to send with a report - `/api/status` and the end of the server
   log, wherever the server runs - and the two things that are not a support channel, a public issue

@@ -23,9 +23,9 @@ import { registerPopups } from './popups.js';
 import { registerTracks, trackState } from './tracks.js';
 import { scanLibrary } from './scanner.js';
 import { ensureStarterPacks, addStarterPack, removeStarterPack, starterCatalog } from './starter.js';
-import { musicCatalog, addMusicChannel } from './music.js';
+import { musicCatalog, addMusicChannel, addMusicLibrary, musicOwned } from './music.js';
 import { libraryGenres, ytResolveStatus } from './youtube.js';
-import { inferChannels, syncLiveChannels, talkPerTitle, setChannelNumber, renumberBands, setLibraryEnabled, stampChannelSets, channelSources, createCustomChannel, setCustomChannelSources, finishCustomChannel, CHANNEL_COLUMNS } from './channels.js';
+import { inferChannels, musicGenres, syncLiveChannels, talkPerTitle, setChannelNumber, renumberBands, setLibraryEnabled, stampChannelSets, channelSources, createCustomChannel, setCustomChannelSources, finishCustomChannel, CHANNEL_COLUMNS } from './channels.js';
 import { checkStreams, isUrl, isTwitch, previewSource, ensurePickLibrary, parsePick, syncIptvLibrary, installAntenna } from './iptv.js';
 import { loadPlaces, placeByCode } from './places.js';
 import { discover, forgetSource, normalizeUrl } from './mediaserver.js';
@@ -316,12 +316,12 @@ app.delete('/api/libraries/:id', async (req) => {
   return { ok: true };
 });
 
-// ---- music channels on offer (`src/music.js`): one curator per genre. Not a pack - the row is an address
-// the owner adds, read at scan time, and its videos play by resolving each one as it airs (src/youtube.js).
-app.get('/api/music', () => ({ channels: musicCatalog(db) }));
+// ---- music channels on offer (`src/music.js`): one curator per genre, plus a channel or playlist the
+// owner pastes; both are addresses read at scan time (src/youtube.js), never copies.
+app.get('/api/music', () => ({ channels: musicCatalog(db), mine: musicOwned(db), genres: musicGenres() }));
 app.post('/api/music/channels', async (req, reply) => {
   try {
-    const lib = addMusicChannel(db, req.body?.id, req.body?.name);
+    const lib = req.body?.id ? addMusicChannel(db, req.body.id, req.body.name) : addMusicLibrary(db, req.body || {});
     console.log(`[music] added "${lib.name}" (${lib.path}) - ${libraryGenres(lib).join(', ') || 'no genre'}`);
     runScan([lib.id]); // fire and forget: the scan reads the listing (src/scanner.js)
     return { id: lib.id, name: lib.name };
