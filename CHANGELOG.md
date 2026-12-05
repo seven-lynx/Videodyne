@@ -24,6 +24,13 @@ here.
   the `.appx` a Store submission starts from, and it is a manual run because the identity it is signed
   with is the owner's.
 
+### Fixed
+
+- A fresh install of either Android app opens with an empty **Server address** field, and
+  `192.168.1.110:8420` is a greyed-out example rather than a value **Connect** would dial. It used to
+  be the field's contents, so the first press of Connect reached the author's own LAN on a viewer's
+  network; an empty field now answers "Enter your Videodyne server address" and sends nothing.
+
 ## [0.1.7] - 2026-12-04
 
 ### Added

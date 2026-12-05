@@ -462,7 +462,7 @@ private fun ProgrammeDialog(vm: AppVm, t: WbtvTheme, p: Programme, onDismiss: ()
 @Composable
 private fun PhoneSettings(vm: PhoneAppVm, t: WbtvTheme, modifier: Modifier) {
     val first = vm.server.isBlank()
-    var address by remember { mutableStateOf(vm.server.ifBlank { "192.168.1.110:8420" }) }
+    var address by remember { mutableStateOf(vm.server) }
     var pin by remember { mutableStateOf("") }
     var byHand by remember { mutableStateOf(false) }
     var accessKey by remember { mutableStateOf(vm.api.key) }
@@ -483,7 +483,8 @@ private fun PhoneSettings(vm: PhoneAppVm, t: WbtvTheme, modifier: Modifier) {
         Heading("Connection", t)
         OutlinedTextField(
             value = address, onValueChange = { address = it; error = null }, singleLine = true,
-            label = { Text("Server address") }, modifier = Modifier.fillMaxWidth(),
+            label = { Text("Server address") }, placeholder = { Text("192.168.1.110:8420") },
+            modifier = Modifier.fillMaxWidth(),
         )
         // The PIN first: it is the whole of the setup for anyone who did not build the server, and the key
         // below is for a device that was handed one by hand.
