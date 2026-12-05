@@ -47,6 +47,14 @@ here.
   behind it, and a remuxed or transcoded file is seeked by restarting its pipe at the new position, which
   the bar says out loud rather than freezing.
 
+- A library row says whether it can actually play. `GET /api/ondemand` and `/api/ondemand/rows` now stamp
+  each item with **`file`** - `true` when its path sits inside its own library and the file is still on disk,
+  `false` for a stream address, a path outside the shelf, or a file deleted since the scan, and a series is
+  `true` when any of its episodes is - which is the same rule the `/vod/` routes serve by, answered before a
+  client asks. On Demand draws such a row dimmed and says *there is no file for it* on the click instead of
+  asking the server for a verdict that comes back `404`. The key is additive: an older client ignores it, and
+  a server that sends none behaves exactly as before.
+
 ### Changed
 
 - The library's shelves are pages rather than scroll boxes. A rail draws as many whole posters as the window
