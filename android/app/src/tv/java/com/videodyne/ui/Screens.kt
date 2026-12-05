@@ -388,6 +388,7 @@ private fun Osd(vm: AppVm, t: WbtvTheme, u: Float) {
                 if (next != null) Text("Next: ${next.title}   (${hm(next.start)})", color = t.dim, fontSize = (14 * u).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (vm.paused) Text("Press play to resume  ·  fast-forward to return to live", color = t.dim, fontSize = (12 * u).sp)
                 else if (behind > 0) Text("Press fast-forward to return to live", color = t.dim, fontSize = (12 * u).sp)
+                else Text("Back leaves the channel  ·  OK opens the guide", color = t.dim, fontSize = (12 * u).sp)
             }
         }
     }

@@ -143,7 +143,7 @@ Two apps from one module, and they install side by side: the **TV** one for a re
 
 **Android TV / Fire TV** — `com.videodyne.tv`, landscape, offered only to leanback devices
 
-- Built for the remote: opens on your last channel like switching a TV on, surfs with Up/Down, tunes with the number keys.
+- Built for the remote: opens on your last channel like switching a TV on, surfs with Up/Down, tunes with the number keys, and **Back** leaves the channel for the guide - a stop key does the same where the remote has one - instead of closing the app.
 - The same guide, themes, filter chips and pause/rewind as the web UI.
 - A full **settings screen** on the TV: theme, fullscreen behaviour, access key, and the server's own switches (ad breaks, announcements, logos, idents, closedown, dayparting, era-matched ads, stream size, rescans, scan now).
 - Crash-recovery relaunch, retries while a channel is starting, a "Tuning..." indicator, and surf debouncing so flipping through channels doesn't flood the server.
@@ -152,7 +152,7 @@ Two apps from one module, and they install side by side: the **TV** one for a re
 **Phone** — `com.videodyne.app`, touch, portrait or landscape
 
 - A player pane above a list: **On now** (number, what is on, minutes left, tap to watch) and a **Guide** you open channel by channel, where tapping an airing programme tunes it and any other programme explains itself.
-- Transport by tap: pause, −30 s, back to live, expand to full screen. No D-pad, no focus ring anywhere.
+- Transport by tap: pause, −30 s, back to live, stop, expand to full screen. **Back** collapses a fullscreen player, then leaves the channel, then closes the app. No D-pad, no focus ring anywhere.
 - **Settings** for the connection, the themes and the server's own switches — the same ones the TV app has.
 - Opening the app starts no stream: it tunes when you pick a channel, so a phone in a pocket never makes the server encode.
 
