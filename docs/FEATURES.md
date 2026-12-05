@@ -1,6 +1,6 @@
 # Everything Videodyne does
 
-The complete feature list, by area. For what's new in each version see the [releases](https://github.com/WB2024/WBTV/releases). For where Videodyne is ahead of, and behind, other tools see [COMPARISON.md](COMPARISON.md).
+The complete feature list, by area. For what's new in each version see the [releases](https://github.com/seven-lynx/Videodyne/releases). For where Videodyne is ahead of, and behind, other tools see [COMPARISON.md](COMPARISON.md).
 
 ## Channels, built for you
 
@@ -147,7 +147,7 @@ Two apps from one module, and they install side by side: the **TV** one for a re
 - The same guide, themes, filter chips and pause/rewind as the web UI.
 - A full **settings screen** on the TV: theme, fullscreen behaviour, access key, and the server's own switches (ad breaks, announcements, logos, idents, closedown, dayparting, era-matched ads, stream size, rescans, scan now).
 - Crash-recovery relaunch, retries while a channel is starting, a "Tuning..." indicator, and surf debouncing so flipping through channels doesn't flood the server.
-- Needs Android 8+; tested on a Fire TV (Android 9). APK in each [release](https://github.com/WB2024/WBTV/releases).
+- Needs Android 8+; tested on a Fire TV (Android 9). A signed APK is published on the upstream project's [releases](https://github.com/WB2024/WBTV/releases); the sources are in `android/` and build here.
 
 **Phone** — `com.videodyne.app`, touch, portrait or landscape
 

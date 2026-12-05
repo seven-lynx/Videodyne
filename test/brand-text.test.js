@@ -40,6 +40,7 @@ const SURFACES = [
   '.github/ISSUE_TEMPLATE/bug_report.yml',
   '.github/ISSUE_TEMPLATE/config.yml',
   '.github/ISSUE_TEMPLATE/feature_request.yml',
+  '.github/SUPPORT.md',
 ];
 
 test('the web UI introduces the product by its own name', () => {
