@@ -13,6 +13,11 @@ here.
 
 ### Added
 
+- `/api/items/:id` also answers **`showId`** and **`kind`**, so a client holding a guide row can offer
+  *Go to Series* without a second lookup: a programme in the guide carries no show id of its own, and the
+  detail route is where it can be learned. Both are columns of the row the route already read, a film with
+  no series answers `showId: null`, and nothing else in the answer moved.
+
 - A support page (`.github/SUPPORT.md`), which GitHub links from the page where an issue is opened: the
   documentation read in order, what to send with a report - `/api/status` and the end of the server
   log, wherever the server runs - and the two things that are not a support channel, a public issue
