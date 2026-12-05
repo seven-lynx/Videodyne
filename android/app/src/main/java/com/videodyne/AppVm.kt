@@ -260,8 +260,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         prefs.key = candidate.key
         server = candidate.base
         if (changed) {
-            stopStream()
-            playingId = null
+            stopWatching()
             api = candidate
             prefs.lastChannel = -1
             // the key travels on the stream's own requests too, so the next data source the player builds must carry it
@@ -386,6 +385,18 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         player.stop(); player.clearMediaItems()
         paused = false; behindSec = 0.0
         playingId?.let { id -> viewModelScope.launch { api.leave(id, viewer) } }
+    }
+
+    /**
+     * Leave the channel for good: the phone's stop, and a server switch, both end watching here.
+     * The pending start is cancelled the way [onBackground] cancels it, so a stop inside the 400 ms
+     * tuning window cannot begin the stream it was about to begin.
+     */
+    fun stopWatching() {
+        startJob?.cancel()
+        buffering = false
+        stopStream()
+        playingId = null
     }
 
     /**

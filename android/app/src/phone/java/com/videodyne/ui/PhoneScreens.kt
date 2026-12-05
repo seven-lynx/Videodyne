@@ -59,6 +59,7 @@ import com.videodyne.Channel
 import com.videodyne.ChannelFilter
 import com.videodyne.Pairing
 import com.videodyne.PhoneAppVm
+import com.videodyne.PhoneNav
 import com.videodyne.Programme
 import com.videodyne.R
 import com.videodyne.Themes
@@ -107,7 +108,11 @@ fun PhoneRoot(vm: PhoneAppVm) {
             if (vm.justConnected != null) { tab = Tab.NOW; vm.clearJustConnected() }
         }
 
-        BackHandler(enabled = expanded) { expanded = false }
+        // Back collapses a fullscreen player, then leaves the channel, then lets Android close the app
+        val back = PhoneNav.back(playing = vm.playingId != null, expanded = expanded)
+        BackHandler(enabled = back != PhoneNav.Back.NONE) {
+            if (back == PhoneNav.Back.COLLAPSE) expanded = false else vm.stopWatching()
+        }
 
         Box(Modifier.fillMaxSize().background(t.bg)) {
             Column(Modifier.fillMaxSize()) {
@@ -115,6 +120,8 @@ fun PhoneRoot(vm: PhoneAppVm) {
                     PlayerPane(
                         vm, t, expanded = expanded,
                         onExpand = { expanded = !expanded },
+                        // a stop from fullscreen leaves nothing on screen, so the list comes back with it
+                        onStop = { expanded = false; vm.stopWatching() },
                         modifier = if (expanded) Modifier.weight(1f) else Modifier.fillMaxWidth().aspectRatio(16f / 9f),
                     )
                 }
@@ -169,7 +176,7 @@ private fun BottomBar(tab: Tab, t: WbtvTheme, onTab: (Tab) -> Unit) {
 // ------------------------------------------------------------------ the player
 
 @Composable
-private fun PlayerPane(vm: AppVm, t: WbtvTheme, expanded: Boolean, onExpand: () -> Unit, modifier: Modifier) {
+private fun PlayerPane(vm: AppVm, t: WbtvTheme, expanded: Boolean, onExpand: () -> Unit, onStop: () -> Unit, modifier: Modifier) {
     var controls by remember { mutableStateOf(true) }
     // the transport fades out while something plays; it stays put while paused or tuning, because
     // that is when the viewer is looking for it
@@ -232,6 +239,7 @@ private fun PlayerPane(vm: AppVm, t: WbtvTheme, expanded: Boolean, onExpand: () 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Glyph("⏪ 30", t) { vm.seekBy(-30) }
                     Glyph(if (vm.paused) "▶  Play" else "⏸  Pause", t, on = vm.paused) { vm.togglePause() }
+                    Glyph("⏹", t) { onStop() }
                     Glyph("⏩ 30", t) { vm.seekBy(30) }
                     Spacer(Modifier.weight(1f))
                     Glyph(if (expanded) "⤡" else "⤢", t) { onExpand() }
