@@ -353,6 +353,6 @@ hundreds of live streams fill `600-799` and then `900` and up, never a number a 
 | the countries, broadcast areas and cities a source can be installed for | `src/places.js` (the parse, the cache and the address), `GET /api/live/places`, `POST /api/live/antenna` (`src/server.js:538-558`) |
 | the `network` and `number_locked` columns | `src/db.js:53-57` (fresh), `src/db.js:160-165` (upgrade) |
 | the row the API sends, `network` included | `CHANNEL_COLUMNS` (`src/channels.js:177-178`) |
-| the guide's Networks and Genres chips, which filter that field for video | `FILTERS` (`public/app.js:43-56`) |
+| the guide's Networks and Genres chips, which filter that field for video | `FILTERS` (`public/app.js:49-62`) |
 | what a scan produces | `test/channelnames.test.js` |
 

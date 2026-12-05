@@ -42,7 +42,7 @@ Measured from the source, not from intent:
 | `/api/imvdb/*`, `/api/promo/*`, `/api/hw`, `/api/live/*` | ✓ | ✓ | - setup | - setup | - setup |
 
 Three rectangles of `-` and one reason each. **Desktop** answers every row the web UI answers, because the
-window loads the same pages (`desktop/main.js:31`) - a viewing difference between them is a defect, not a
+window loads the same pages (`desktop/main.js:69`, in `go`) - a viewing difference between them is a defect, not a
 divergence, and the shell's own surfaces (tray, updates, "Install a local build...") are not client
 capabilities. **`setup`** is the web UI's job: libraries, sources, adverts and the music-video tools are
 one settings screen on one surface, and a phone or TV copy would be a second screen to keep in step.

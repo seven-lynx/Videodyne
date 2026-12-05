@@ -40,7 +40,7 @@ files:
   - package.json
 
 # The server the window can carry. `to: payload` is the layout desktop/embedded.js:78-84 resolves against
-# `resources/`, and `fonts/` is where main.js:226-229 looks for the DejaVu the drawtext filters need.
+# `resources/`, and `fonts/` is where `startEmbedded` (`desktop/main.js:394-395`) looks for the DejaVu the drawtext filters need.
 extraResources:
   - from: ../packaging/payload
     to: payload
