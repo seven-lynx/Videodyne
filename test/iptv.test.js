@@ -6,6 +6,7 @@ import path from 'node:path';
 import { parseM3u, classifyPlaylist, isYoutube, isTwitch, isUrl, checkStreams, resolveTwitch, syncIptvLibrary } from '../src/iptv.js';
 import { openDb } from '../src/db.js';
 import { syncLiveChannels } from '../src/channels.js';
+import { cfg } from '../src/config.js';
 
 const LIST = `#EXTM3U x-tvg-url="http://epg.example/guide.xml"
 #EXTINF:-1 tvg-id="BBC1.uk" tvg-logo="http://l/bbc.png" group-title="News, UK",BBC News (UK)
@@ -92,4 +93,37 @@ test('the live-stream check binds the library id instead of splicing it', async 
   const sel = seen.find((sql) => sql.includes('FROM live_streams'));
   assert.match(sel, /AND library_id=\?$/);
   assert.doesNotMatch(sel, /library_id=\d/); // a digit here is the id written into the statement
+});
+
+// A dead stream used to be permanent: `alive IS NULL` was the only way back into the health check, so
+// one failed probe - a label's `/live` URL between broadcasts - wrote `alive=0` for good, and the
+// channel it belonged to sat at `item_count=0` off the guide for the life of the install. What is
+// asserted here is which rows the pass touches, never what a stream answered: `cfg.ffprobe` is pointed
+// at a binary that is not on this machine, so every probe fails at once and costs nothing.
+test('a dead stream is asked again after six hours, and a stream that answers is never re-probed', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-iptv-recheck-'));
+  const db = openDb(dir);
+  const was = cfg.ffprobe;
+  try {
+    cfg.ffprobe = path.join(dir, 'no-such-ffprobe');
+    const lib = Number(db.prepare("INSERT INTO libraries(name,path,type) VALUES('Pack','https://www.youtube.com/@label/live','starter')").run().lastInsertRowid);
+    const hour = 60 * 60 * 1000;
+    const now = Date.now();
+    const ins = db.prepare('INSERT INTO live_streams(library_id,name,url,src_kind,alive,checked) VALUES(?,?,?,?,?,?)');
+    ins.run(lib, 'Dead, long ago', 'https://example.test/dead-old.m3u8', 'hls', 0, now - 7 * hour);
+    ins.run(lib, 'Dead, a minute ago', 'https://example.test/dead-new.m3u8', 'hls', 0, now - hour);
+    ins.run(lib, 'Airing', 'https://example.test/live.m3u8', 'hls', 1, now - 7 * hour);
+    const checks = () => new Map(db.prepare('SELECT url,checked FROM live_streams').all().map((r) => [r.url, r.checked]));
+
+    const before = checks();
+    assert.equal(await checkStreams(db), 1, 'only the row nobody has asked in six hours is asked again');
+    const after = checks();
+
+    assert.notEqual(after.get('https://example.test/dead-old.m3u8'), before.get('https://example.test/dead-old.m3u8'),
+      'a dead stream nobody has asked in six hours is probed, which is how its channel comes back');
+    assert.equal(after.get('https://example.test/dead-new.m3u8'), before.get('https://example.test/dead-new.m3u8'),
+      'a probe from an hour ago is not repeated: six hours is the window, not every pass');
+    assert.equal(after.get('https://example.test/live.m3u8'), before.get('https://example.test/live.m3u8'),
+      'a stream that already answers is never re-probed');
+  } finally { cfg.ffprobe = was; db.close?.(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
