@@ -2,7 +2,10 @@ package com.videodyne
 
 import android.app.Application
 import android.view.KeyEvent
+import androidx.annotation.OptIn
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -14,6 +17,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
@@ -34,6 +38,7 @@ import java.util.UUID
 /** Where the D-pad focus is while the guide is open. */
 enum class Zone { GRID, TOOLBAR }
 
+@OptIn(UnstableApi::class)
 open class AppVm(app: Application) : AndroidViewModel(app) {
     val prefs = Prefs(app)
     private val viewer = UUID.randomUUID().toString().take(12)
@@ -60,12 +65,12 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     var channels by mutableStateOf<List<Channel>>(emptyList()) // after the filter chips
     var filter by mutableStateOf(ChannelFilter.byId(prefs.filter))
     var zone by mutableStateOf(Zone.GRID)
-    var toolbarIdx by mutableStateOf(0)                         // 0..filters.size-1 = chips, filters.size = Settings
+    var toolbarIdx by mutableIntStateOf(0)                         // 0..filters.size-1 = chips, filters.size = Settings
     var programmes by mutableStateOf<Map<Int, List<Programme>>>(emptyMap())
-    var epgFrom by mutableStateOf(0.0)
-    var nowSec by mutableStateOf(serverClock.now())
+    var epgFrom by mutableDoubleStateOf(0.0)
+    var nowSec by mutableDoubleStateOf(serverClock.now())
     var sel by mutableStateOf(Sel(0, null))
-    var viewStart by mutableStateOf(0.0)          // left edge of the guide timeline (epoch s)
+    var viewStart by mutableDoubleStateOf(0.0)          // left edge of the guide timeline (epoch s)
     var playingId by mutableStateOf<Int?>(null)
     var guideVisible by mutableStateOf(true)
     var showSettings by mutableStateOf(false)
@@ -78,12 +83,12 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     var detail by mutableStateOf<ItemDetail?>(null)
     var toast by mutableStateOf<String?>(null)
     var paused by mutableStateOf(false)
-    var behindSec by mutableStateOf(0.0)           // how far behind live we are (after pausing / skipping back)
+    var behindSec by mutableDoubleStateOf(0.0)           // how far behind live we are (after pausing / skipping back)
     var serverSettings by mutableStateOf<JsonObject?>(null)
     var settingsNote by mutableStateOf<String?>(null)
 
     /** Chips that have at least one channel (All is always there), so the row never overflows the screen. */
-    val visibleFilters: List<ChannelFilter> get() = ChannelFilter.entries.filter { it == ChannelFilter.ALL || it == filter || allChannels.any(it.test) } +
+    val visibleFilters: List<ChannelFilter> get() = ChannelFilter.entries.filter { (it == ChannelFilter.ALL || it == filter || allChannels.any(it.test)) } +
         allChannels.mapNotNull { it.grp }.distinct().sorted().map { ChannelFilter.group(it) }
 
     val spanSec get() = SPAN_MIN * 60.0
@@ -107,17 +112,20 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     // Cross-protocol redirects are allowed because the server here is often behind something that canonicalises
     // to https - a tunnel hostname, a reverse proxy - and media3 refuses that redirect by default, which would
     // look like a dead stream on the one setup this app exists for.
-    private val http = DefaultHttpDataSource.Factory()
+    @OptIn(UnstableApi::class)
+    private fun createHttpDataSource(key: String) = DefaultHttpDataSource.Factory()
         .setConnectTimeoutMs(10_000).setReadTimeoutMs(30_000)
         .setAllowCrossProtocolRedirects(true)
-        .setDefaultRequestProperties(authHeaders(api.key))
+        .setDefaultRequestProperties(authHeaders(key))
+
+    private val http = createHttpDataSource(api.key)
 
     // Media audio, and focus is taken: a call or a navigation prompt ducks the channel instead of playing over
     // it, and unplugging the headphones pauses rather than moving the sound to the speaker.
     val player: ExoPlayer = ExoPlayer.Builder(app)
         .setMediaSourceFactory(DefaultMediaSourceFactory(http))
         .setAudioAttributes(
-            AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.CONTENT_TYPE_MOVIE).build(), true,
+            AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true,
         )
         .setHandleAudioBecomingNoisy(true)
         .build().apply {
@@ -175,7 +183,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     }
 
     /** A poster request for the current server. Coil sends the access key as a header, so the image URL carries none. */
-    fun artRequest(item: Int): ImageRequest = ImageRequest.Builder(getApplication<Application>())
+    fun artRequest(item: Int): ImageRequest = ImageRequest.Builder(getApplication())
         .data(api.artUrl(item))
         .headers(Headers.Builder().apply { for ((k, v) in api.headers) add(k, v) }.build())
         .build()
@@ -327,7 +335,9 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             is Number -> JsonPrimitive(value)
             else -> JsonPrimitive(value.toString())
         }
-        if (cur != null) serverSettings = JsonObject(cur + (key to prim))
+        if (cur != null) {
+            serverSettings = JsonObject(cur + (key to prim))
+        }
         viewModelScope.launch {
             runCatching { api.putSettings(mapOf(key to value)) }
                 .onSuccess { serverSettings = it; settingsNote = "Saved. Changes to ads and announcements re-plan the upcoming schedule." }
@@ -521,7 +531,11 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             KeyEvent.KEYCODE_GUIDE -> if (playingId != null) guideVisible = false
             KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SETTINGS -> openSettings()
             KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BUTTON_B -> {
-                if (playingId != null) guideVisible = false else return false
+                if (playingId != null) {
+                    guideVisible = false
+                } else {
+                    return false
+                }
             }
             else -> return false
         }

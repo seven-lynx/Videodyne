@@ -24,7 +24,7 @@ class WbtvApp : Application() {
         val sp = getSharedPreferences("wbtv_crash", Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
         val recent = (sp.getString("t", "") ?: "").split(',').mapNotNull { it.toLongOrNull() }.filter { now - it < 120_000 } + now
-        sp.edit().putString("t", recent.joinToString(",")).commit()
+        sp.edit().putString("t", recent.joinToString(",")).apply()
         if (recent.size > 3) return
         val launch = packageManager.getLaunchIntentForPackage(packageName) ?: return
         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)

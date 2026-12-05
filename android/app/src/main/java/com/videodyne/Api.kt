@@ -54,7 +54,7 @@ class Api(rawBase: String, val key: String = "") {
                 c.setRequestProperty("Content-Type", "application/json")
                 c.outputStream.use { it.write(body.toByteArray()) }
             }
-            if (c.responseCode !in 200..299) throw HttpStatus(c.responseCode)
+            if ((c.responseCode !in 200..299)) throw HttpStatus(c.responseCode)
             c.inputStream.bufferedReader().use { it.readText() }
         } finally { c.disconnect() }
     }
@@ -125,8 +125,8 @@ class Api(rawBase: String, val key: String = "") {
             var s = raw.trim().trimEnd('/')
             if (s.isEmpty()) return Address("", Reach.LAN, null)
             val typed = when {
-                s.startsWith("https://", true) -> "https"
-                s.startsWith("http://", true) -> "http"
+                s.startsWith("https://", ignoreCase = true) -> "https"
+                s.startsWith("http://", ignoreCase = true) -> "http"
                 else -> null
             }
             // anything else with a scheme in it (`ftp://nas`, `rtsp://box/live`, a pasted `file:///…`) is

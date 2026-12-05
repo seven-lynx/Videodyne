@@ -3,7 +3,6 @@ package com.videodyne.ui
 import android.view.LayoutInflater
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -56,7 +55,6 @@ import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import com.videodyne.AppVm
 import com.videodyne.Channel
-import com.videodyne.ChannelFilter
 import com.videodyne.Pairing
 import com.videodyne.PhoneAppVm
 import com.videodyne.PhoneNav
@@ -216,7 +214,7 @@ private fun PlayerPane(vm: AppVm, t: WbtvTheme, expanded: Boolean, onExpand: () 
                     .padding(start = 12.dp, end = 12.dp, top = 24.dp, bottom = 8.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("${ch?.number ?: ""}", color = t.sel, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(ch?.number?.toString() ?: "", color = t.sel, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.width(8.dp))
                     Text(ch?.name ?: "", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.weight(1f))
