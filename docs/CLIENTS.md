@@ -5,10 +5,10 @@ Five ways to watch, one server. Everything a client needs comes from the HTTP AP
 
 | Client | Where | Language | Lines | Playback |
 |---|---|---|---|---|
-| Web UI | `public/` | vanilla JS, no framework and no bundler | 795 (`app.js`) + 18.7 KB CSS | `hls.js` from `/vendor/`, or native HLS on Safari |
-| Android TV / Fire TV | `android/`, the `tv` flavor | Kotlin, Jetpack Compose, Media3 | 544 in `src/tv` + 846 shared | ExoPlayer |
-| Android (phone) | `android/`, the `phone` flavor | Kotlin, Jetpack Compose, Media3 | 610 in `src/phone` + 846 shared | ExoPlayer |
-| Desktop | `desktop/` | Electron shell + Node supervisor (`embedded.js`, `supervisor.js`) | 524 (`main.js`, the supervisor, `preload.js`, `connect.html`) | the web UI in a `BrowserWindow` |
+| Web UI | `public/` | vanilla JS, no framework and no bundler | 2197 (`app.js`) + 35.5 KB CSS | `hls.js` from `/vendor/`, or native HLS on Safari |
+| Android TV / Fire TV | `android/`, the `tv` flavor | Kotlin, Jetpack Compose, Media3 | 552 in `src/tv` + 1151 shared | ExoPlayer |
+| Android (phone) | `android/`, the `phone` flavor | Kotlin, Jetpack Compose, Media3 | 639 in `src/phone` + 1151 shared | ExoPlayer |
+| Desktop | `desktop/` | Electron shell + Node supervisor (`embedded.js`, `supervisor.js`) | 806 (`main.js`, the supervisor, `preload.js`, `connect.html`) | the web UI in a `BrowserWindow` |
 | Roku | `roku/` | BrightScript + SceneGraph, no build step and no bundler | 119 in `source/` + 194 in `components/`, and a 7-line manifest | the device's own `Video` node on the broadcaster's HLS |
 
 The web UI is also the setup screen: libraries, sources, channels, ads, announcements, music videos and
