@@ -6,7 +6,7 @@ Videodyne is one of several projects that turn your media into live TV. They mak
 
 ## The short version
 
-- **Pick Videodyne** if you want something that builds the channels itself from your tagged library (a studio becomes a channel, a genre becomes "The Spooky Channel"), looks like early-2000s TV, has its own Android TV / Fire TV app, and speaks "coming up next" between programmes. It is free and runs as one container.
+- **Pick Videodyne** if you want something that builds the channels itself from your tagged library (a studio becomes a channel, a genre becomes "The Spooky Channel"), looks like early-2000s TV, has its own Android TV / Fire TV app and desktop app, speaks "coming up next" between programmes, and can play anything in the library on demand when you would rather not join something halfway through. It is free, and it installs from one download on Windows or Linux, or runs as one container.
 - **Pick [ErsatzTV](https://github.com/ErsatzTV/ErsatzTV) or [Tunarr](https://github.com/chrisbenincasa/tunarr)** if you want to hand-build channels and schedules, use Plex/Jellyfin/Emby as the source, watch through Plex/Jellyfin/TiviMate or any IPTV player, or need hardware transcoding today.
 - **Pick [FieldStation42](https://fieldstation42.com)** if you want a cable-box simulator on a CRT or Raspberry Pi, with the deepest scheduling and sign-off/bumper authenticity.
 - **Pick [MediaWave2000](https://github.com/Mamaweegee123/MediaWave2000)** if you want a point-and-click desktop app on one Mac or Windows PC.
@@ -24,6 +24,7 @@ Videodyne is one of several projects that turn your media into live TV. They mak
 | Works with no configuration | ✅ | ❌ | 🟡 | ❌ | ✅ |
 | TV guide (EPG grid) in the browser | ✅ | ✅ | ✅ | 🟡 on-screen only | ❌ |
 | **Own native Android TV / Fire TV app** | ✅ | ❌ | ❌ | ❌ | ❌ |
+| **Own desktop app (Windows, Linux)** | ✅ | ❌ | ❌ | ❌ | ✅ |
 | **Spoken "coming up next" announcements** | ✅ | ❌ | ❌ | 🟡 clips | ❌ |
 | Ad breaks from YouTube/archive.org URLs | ✅ | ❌ | ❌ | ❌ | 🟡 beta |
 | Separate ad pools for TV and movie channels | ✅ | ❌ | ❌ | 🟡 | 🟡 |
@@ -31,6 +32,7 @@ Videodyne is one of several projects that turn your media into live TV. They mak
 | Radio channels from audio files | ✅ | ❓ | ❓ | ✅ | ✅ |
 | Live IPTV / M3U / YouTube live as channels | ✅ | ❓ | ❓ | ✅ | 🟡 |
 | Pause / rewind live TV | ✅ | ❓ | ❓ | ❌ | 🟡 |
+| **Play anything in the library on demand**, browsable, with resume | ✅ web UI and desktop app | ❌ | ❌ | ❌ | ❓ |
 | **Automatic dayparting from your metadata** (kids after school, horror late) | ✅ | ❌ | ❌ | ❌ | ❌ |
 | **Adverts matched to the era of the programme** | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Themes (Freeview, Satellite, 90s, Aero, ...) | ✅ 9 | ❌ | ❌ | 🟡 | ✅ |
@@ -48,7 +50,7 @@ Videodyne is one of several projects that turn your media into live TV. They mak
 
 ## What is still missing
 
-Hand-built schedules and a drag-and-drop channel editor, Plex as a source, bitmap subtitles and per-channel language settings, and an established community. Hardware encoding (VAAPI/NVENC) and the arm64 image are new and have had less real-world testing than the CPU/amd64 paths.
+Hand-built schedules and a drag-and-drop channel editor, bitmap subtitles and per-channel language settings, On Demand in the Android and Roku apps (it is in the web UI and the desktop app today), and an established community. Hardware encoding (VAAPI/NVENC) and the arm64 image are new and have had less real-world testing than the CPU/amd64 paths.
 
 ## Notes
 

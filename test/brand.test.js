@@ -60,6 +60,26 @@ test('the tagline is the line the README already ships', () => {
 });
 
 
+test('the support link is one account in every file that carries it', () => {
+  // Three files, five places (`docs/BRAND.md`, "The support link"). The README this fork inherited
+  // named the parent project's account, so every click on the badge, the Sponsor button or the
+  // issue-chooser card paid somebody else - a coffee bought through this repository. A mismatch here
+  // is that defect coming back.
+  const SUPPORT = 'https://buymeacoffee.com/7lynx';
+  const readme = read('README.md');
+  assert.equal(readme.split(SUPPORT).length - 1, 3,
+    'the README carries the link by the headline, in the FAQ and in the support section');
+  assert.match(read('.github/FUNDING.yml'), /^buy_me_a_coffee: 7lynx$/m,
+    'the Sponsor button points at the same account');
+  assert.ok(read('.github/ISSUE_TEMPLATE/config.yml').includes(`url: ${SUPPORT}`),
+    'and so does the card in the issue chooser');
+  for (const file of ['README.md', '.github/FUNDING.yml', '.github/ISSUE_TEMPLATE/config.yml']) {
+    assert.ok(!read(file).includes('succinctrecords'), `${file} still names the account it inherited`);
+  }
+  assert.ok(!readme.toLowerCase().includes('launchorbit'), 'and no launch badge is left in the README');
+});
+
+
 test('the chrome pair is the one the runtime plates draw', () => {
   const bc = read('src/broadcaster.js');
   const hex = (c) => `0x${norm(c).toLowerCase()}`;
