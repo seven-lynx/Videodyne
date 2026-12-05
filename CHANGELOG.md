@@ -19,7 +19,12 @@ here.
   stations at once and a channel address reaches only one of them - so that row has to move with the
   station when a loop is restarted, which `node tools/starter.mjs --live` reports.
 
-- A support page (`.github/SUPPORT.md`), which GitHub links from the page where an issue is opened: the
+- Rhino's remaining themed stations join *The 70s Station* as live packs: **The 80s Station**, **The 80s Rock
+  Station**, **The 90s Station**, **The Soft Rock Station**, **The Metal Station** and **The New Wave
+  Station** can each be added on its own, so the label's whole 24/7 lineup is available channel by channel
+  rather than one loop at a time. Every one answered as Rhino's own stream on 2026-12-05, and each is its
+  own channel under its own name.
+
   documentation read in order, what to send with a report - `/api/status` and the end of the server
   log, wherever the server runs - and the two things that are not a support channel, a public issue
   for a security problem and the coffee button.

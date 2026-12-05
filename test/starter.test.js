@@ -14,7 +14,7 @@ import { syncStarterLibrary, ensureStarterPacks, addStarterPack, removeStarterPa
 // channel that has stopped. Nothing in this file touches the network - `tools/starter.mjs` is what
 // asks archive.org, and it is a tool precisely because a test must not.
 //
-// Fifteen packs have no rows to check at all: a `live` pack is one stream URL and nothing pinned, and
+// Twenty-one packs have no rows to check at all: a `live` pack is one stream URL and nothing pinned, and
 // every one of them is `optIn`, so it is offered in the catalog and never seeded. Both are asserted below.
 
 const BASES = new Set(['pd-us', 'cc-by', 'us-gov', 'artist-permitted', 'official']);

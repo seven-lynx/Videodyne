@@ -87,32 +87,34 @@ mid-programme, a `clips` pack after each half-hour rotation, and a `talk_intervi
 episodes. Nothing airs until the owner switches ad breaks on and adds a pack, a folder or a link, so a
 first boot is still advert-free (`docs/ADPACKS.md`).
 
-Fifteen packs have no catalogue inside them: a **live** pack is a single stream URL with nothing
+Twenty-one packs have no catalogue inside them: a **live** pack is a single stream URL with nothing
 pinned. Its sync writes one `live_streams` row - the row a pasted YouTube link writes - so
 `syncLiveChannels` makes the channel, `/api/epg` gives it a rolling two-hour entry, and the stream check
 marks it dead rather than airing a test card. `yt-dlp` is what turns the URL into something ffmpeg
-opens, so on a host without it the channel is listed and plays nothing. All fifteen are `optIn`: a
+opens, so on a host without it the channel is listed and plays nothing. All twenty-one are `optIn`: a
 first boot seeds the core archive packs and only offers these, because nothing about a live feed can
 be proved offline. The eight optional archive packs above are `optIn` for a different reason - a second
 shelf, not a first-run necessity - and are offered on the same table.
 
 `nasa` is the oldest of them and the reference for the rest: a relay of NASA's own channel, kept because
 the agency retired the HLS feeds it used to publish (`ntv1`, `ntv2` and `ntv3` all stopped answering on
-2026-11-29). The fourteen beside it are the same act on feeds verified live - two film and television
-feeds (**FilmRise Television**, **The Bill**) and twelve music feeds run by the labels, stations and
+2026-11-29). The twenty beside it are the same act on feeds verified live - two film and television
+feeds (**FilmRise Television**, **The Bill**) and eighteen music feeds run by the labels, stations and
 curators themselves (**Nuclear Blast**, **Spinnin' Records**, **Hospital Records**, **FiXT**, **Ninja
 Tune**, **A State of Trance**, **Anjunadeep**, **Corgi Records**, **Nightride FM**, **Lofi Girl**, **The
-Bootleg Boy**, and **Rhino · The 70s Station**). Each is one channel under its own name, and the name says
-whose feed it is before a viewer adds it. A live pack names a channel rather than a programme: the stream
-it holds is whatever the owner is running when you tune in, and its `verified` date says when the feed
-last answered, not what it was airing.
+Bootleg Boy**, and Rhino's seven themed stations, **The 70s Station** through **The Soft Rock
+Station**). Each is one channel under its own name, and the name says whose feed it is before a
+viewer adds it. A live pack names a channel rather than a programme: the stream it holds is whatever
+the owner is running when you tune in, and its `verified` date says when the feed last answered, not
+what it was airing.
 
-Fourteen of the fifteen carry the channel's own `/<handle>/live`, which follows that channel through
-every broadcast. `Rhino · The 70s Station` is the one that cannot: RHINO runs several themed stations at
-once and `/live` resolves to only one of them, so its pack carries that station's own live stream instead
-- verified on 2026-12-05, when the address answered as RHINO's own. The cost is asymmetry: a channel feed
-outlives anything it airs, while a station's stream is an id that a restarted loop replaces, so that row
-has to move with it. `node tools/starter.mjs --live` is what reports the difference.
+Fifteen of the twenty-one carry the channel's own `/<handle>/live`, which follows that channel through
+every broadcast. The six Rhino station packs are the ones that cannot: RHINO runs several themed stations
+at once and `/live` resolves to only one of them, so each carries that station's own live stream instead
+- verified on 2026-12-05, when every one of those addresses answered as RHINO's own. The cost is
+asymmetry: a channel feed outlives anything it airs, while a station's stream is an id that a restarted
+loop replaces, so that row has to move with it. `node tools/starter.mjs --live` is what reports the
+difference, and it reads the station form exactly as it reads a feed.
 
 ## What a basis means
 
@@ -146,7 +148,7 @@ it has instead is a URL that must be one, an `optIn` mark that keeps it off a fi
   reading them means extracting the video - a `watch?v=` address, pulled down and re-served - which is
   outside YouTube's terms. So a channel of uploads is a `youtube` library the viewer adds by hand,
   never a pack (see below). What a pack *can* be is a channel's own live feed: a URL, relayed while the
-  rights holder airs it, never a copy. That is what the fifteen `live` packs are, and what they carry is
+  rights holder airs it, never a copy. That is what the twenty-one `live` packs are, and what they carry is
   a feed's address rather than a video's: a channel's own `/<handle>/live`, or - where a channel runs
   several 24/7 stations and `/live` names only one - that station's own live stream. Each is added only if
   the owner asks for it (`optIn`) - the same act as pasting a YouTube live link, and a `watch?v=` address
@@ -164,15 +166,16 @@ it has instead is a URL that must be one, an `optIn` mark that keeps it off a fi
   viewer, and a music library the user already has does that better; the archive's audio items are used
   here for spoken-word programmes only. A **live** music channel has no such decision to make:
   `kind='live'` goes to `openLive` (`src/broadcaster.js:131`) and never reaches the track picker, so
-  twelve of the live packs are music.
+  eighteen of the live packs are music.
 - **A music-video pack.** The MTV-shaped channels - one video per song, a presenter between them - are
   not the rights holders' own YouTube feeds: they run as free FAST channels, and a pack pinning one
   broadcaster's HLS endpoint would rot the week it changed. Those belong through the Live TV tab's
   *Music channels (iptv-org)* suggestion (`LIVE_PRESETS` in `src/server.js`), which is health-checked
   like any other community list. A live music pack is the label's own stream, which is a different
   thing and does not pretend otherwise - and the label's own *themed station* is that same thing again:
-  Rhino runs 24/7 loops over its own catalogue, so `Rhino · The 70s Station` is a live pack and not the
-  FAST endpoint this paragraph refuses. A music-video *channel* is a third thing, and the section below
+  Rhino runs 24/7 loops over its own catalogue, so its seven themed stations - `Rhino · The 70s Station`
+  through `Rhino · The New Wave Station` - are live packs and not the FAST endpoint this paragraph
+  refuses. A music-video *channel* is a third thing, and the section below
   is it: a curator's own channel offered for the owner to add, read at runtime, never pinned here.
 
 ## A YouTube channel, opt-in

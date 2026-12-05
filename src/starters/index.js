@@ -36,6 +36,12 @@ import ozzie from './ozzie.js';
 import prelingerReel from './prelinger-reel.js';
 import radioComedy from './radio-comedy.js';
 import rhino70s from './rhino-70s.js';
+import rhino80s from './rhino-80s.js';
+import rhino80sRock from './rhino-80s-rock.js';
+import rhino90s from './rhino-90s.js';
+import rhinoMetal from './rhino-metal.js';
+import rhinoNewWave from './rhino-new-wave.js';
+import rhinoSoftRock from './rhino-soft-rock.js';
 import robinHood from './robin-hood.js';
 import royRogers from './roy-rogers.js';
 import screwball from './screwball.js';
@@ -67,8 +73,9 @@ export const PACKS = [
   nasa, filmRise, theBill,
   nuclearBlast, spinninRecords, hospitalRecords, fixt, ninjaTune, stateOfTrance, anjunadeep,
   corgiRecords, nightrideFm, lofiGirl, bootlegBoy,
-  // A themed station rather than a whole channel: `rhino-70s` is one of the several 24/7 loops RHINO
-  // runs, so it carries a station address where the rest carry a channel's `/live` feed.
-  rhino70s,
+  // Themed stations rather than whole channels: RHINO runs several 24/7 loops at once, so these carry
+  // a station address where the rest carry a channel's `/live` feed. One pack per loop, in the order a
+  // viewer would look for them - the decades first, then the themes.
+  rhino70s, rhino80s, rhino80sRock, rhino90s, rhinoSoftRock, rhinoMetal, rhinoNewWave,
 ];
 
