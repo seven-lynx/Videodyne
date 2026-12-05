@@ -11,6 +11,8 @@ here.
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-12-04
+
 ### Added
 
 - The Android TV banner has a master, so the one image a client loads that nothing could regenerate
