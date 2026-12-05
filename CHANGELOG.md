@@ -51,6 +51,13 @@ here.
 
 ### Fixed
 
+- The phone app plays a landscape window full screen. Its player pane asked for 16:9 of the full width,
+  which in a landscape window is taller than the window: the pane ran past the bottom edge, so pause,
+  stop and both seeks were drawn below it, and the list and the bottom bar were squeezed to nothing
+  behind it. A window wider than it is tall now gives the player all of it, **Back** leaves the channel
+  for the list - which, with the guide and the settings, is the portrait layout - and once the controls
+  have faded the channel strip takes their place instead of drawing over them.
+
 - A PIN that works now says so on both Android apps: the phone returns to its channel list instead of
   staying on Settings with a spent PIN in the field, and Settings carries a `✓ Connected to <address>` line
   once the device is paired. A refused PIN is still exactly the sentence it was, and a device that has

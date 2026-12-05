@@ -153,6 +153,7 @@ Two apps from one module, and they install side by side: the **TV** one for a re
 
 - A player pane above a list: **On now** (number, what is on, minutes left, tap to watch) and a **Guide** you open channel by channel, where tapping an airing programme tunes it and any other programme explains itself.
 - Transport by tap: pause, −30 s, back to live, expand to full screen. No D-pad, no focus ring anywhere.
+- Turned sideways the player is the whole window: a channel started in landscape fills it, the expand control is not offered there because there is no other size to give it, and **Back** returns to the list, the guide and the settings, which are the portrait layout.
 - **Settings** for the connection, the themes and the server's own switches — the same ones the TV app has.
 - Opening the app starts no stream: it tunes when you pick a channel, so a phone in a pocket never makes the server encode.
 
