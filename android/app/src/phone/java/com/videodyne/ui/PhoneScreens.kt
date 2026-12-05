@@ -57,6 +57,7 @@ import coil.compose.AsyncImage
 import com.videodyne.AppVm
 import com.videodyne.Channel
 import com.videodyne.ChannelFilter
+import com.videodyne.Pairing
 import com.videodyne.PhoneAppVm
 import com.videodyne.Programme
 import com.videodyne.R
@@ -100,6 +101,11 @@ fun PhoneRoot(vm: PhoneAppVm) {
         var info by remember { mutableStateOf<Programme?>(null) }
         // the view model opens settings by itself when no server has been configured yet
         LaunchedEffect(vm.showSettings) { if (vm.showSettings) tab = Tab.SETTINGS }
+        // and closes it the other way round: a pairing that worked moves the user to what it was for,
+        // instead of leaving them on Settings with a spent PIN and no word that anything happened
+        LaunchedEffect(vm.justConnected) {
+            if (vm.justConnected != null) { tab = Tab.NOW; vm.clearJustConnected() }
+        }
 
         BackHandler(enabled = expanded) { expanded = false }
 
@@ -481,6 +487,11 @@ private fun PhoneSettings(vm: PhoneAppVm, t: WbtvTheme, modifier: Modifier) {
             color = t.dim, fontSize = 12.sp,
         )
         Heading("Connection", t)
+        // the one line a first-time user needs: this app now belongs to that server, and nothing was copied
+        // by hand. Silent where the device has never been paired, because there is nothing to confirm.
+        Pairing.notice(null, vm.server)?.let { said ->
+            Text("✓ $said", color = t.sel, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        }
         OutlinedTextField(
             value = address, onValueChange = { address = it; error = null }, singleLine = true,
             label = { Text("Server address") }, placeholder = { Text("192.168.1.110:8420") },

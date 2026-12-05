@@ -26,6 +26,11 @@ here.
 
 ### Fixed
 
+- A PIN that works now says so on both Android apps: the phone returns to its channel list instead of
+  staying on Settings with a spent PIN in the field, and Settings carries a `✓ Connected to <address>` line
+  once the device is paired. A refused PIN is still exactly the sentence it was, and a device that has
+  never been paired shows nothing.
+
 - The desktop app's *Let the TVs and phones on my network watch too* now opens one dual-stack socket
   (`::`) instead of an IPv4-only one (`0.0.0.0`). With the old answer a machine whose LAN address is an
   IPv6 one could not be reached from outside the house at all - and behind a carrier-grade NAT an IPv6

@@ -69,6 +69,7 @@ import coil.compose.AsyncImage
 import com.videodyne.AppVm
 import com.videodyne.Channel
 import com.videodyne.ChannelFilter
+import com.videodyne.Pairing
 import com.videodyne.Programme
 import com.videodyne.R
 import com.videodyne.Themes
@@ -491,6 +492,11 @@ private fun SettingsScreen(vm: AppVm, t: WbtvTheme, u: Float) {
             }
 
             Heading(if (first) "Address of your Videodyne server" else "Connection", t, u)
+            // the same line the phone app shows: a PIN that worked says so, instead of the screen closing
+            // in silence and leaving the user unsure whether anything happened
+            Pairing.notice(null, vm.server)?.let { said ->
+                Text("✓ $said", color = t.sel, fontSize = (13 * u).sp, fontWeight = FontWeight.Bold)
+            }
             OutlinedTextField(value = address, onValueChange = { address = it; error = null }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                 placeholder = { Text("192.168.1.110:8420") })
             // The PIN is the whole of the setup for anyone who did not build the server: eight characters off
