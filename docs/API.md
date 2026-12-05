@@ -43,7 +43,7 @@ lives in the server's memory, so a restart forgets it.
 | Method & path | Notes |
 |---|---|
 | `POST /api/pair/start` | Arms a pairing and answers `{pin, expiresAt}` in Unix ms. `409` while no password is set, because the key is the thing being handed out |
-| `GET /api/pair/status` | `{open, expiresAt}` - what the panel counts down |
+| `GET /api/pair/status` | `{open, expiresAt}` - the arming state, and nothing else: no PIN, no address. **Open**, because a device that has not paired yet holds no cookie to send and a `401` is the same answer a wrong PIN gets, so it could not tell the two apart |
 | `DELETE /api/pair` | Ends an armed PIN |
 | `POST /api/pair` | `{pin}` → `{key}`. **Open** - the PIN is the credential it asks for. Lower case, spaces and the dash are read past; a glyph outside the alphabet answers `400` naming it; `401` when nothing is armed or the PIN is wrong, and a wrong one is counted like a wrong key (`429` + `Retry-After` past ten a minute) |
 

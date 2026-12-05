@@ -38,7 +38,7 @@ Measured from the source, not from intent:
 | `GET /api/libraries`, `/api/browse`, `/api/sources` | ✓ | ✓ | - setup | - setup | - setup |
 | `GET /api/ads`, `POST /api/ads`, `DELETE /api/ads/:id` | ✓ | ✓ | - setup | - setup | - setup |
 | `/api/auth/*` | ✓ | ✓ | ✓ | ✓ | - uses the key |
-| `POST /api/pair`, `POST /api/pair/start`, `GET /api/pair/status` | ✓ | ✓ | ✓ | ✓ | - uses the key |
+| `POST /api/pair`, `POST /api/pair/start`, `GET /api/pair/status` | ✓ | ✓ | ✓ | ✓ | - uses the key, except the status, which answers before a device holds one |
 | `/api/imvdb/*`, `/api/promo/*`, `/api/hw`, `/api/live/*` | ✓ | ✓ | - setup | - setup | - setup |
 
 Three rectangles of `-` and one reason each. **Desktop** answers every row the web UI answers, because the

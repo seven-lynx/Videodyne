@@ -104,16 +104,27 @@ test('with no password there is nothing to hand out, so arming says so', async (
   assert.equal((await s.redeem('K7M3QR9X')).statusCode, 401);
 });
 
-test("arming and the status are the owner's; the redeem is the one the hook opens", async () => {
+test("arming and the cancel are the owner's; the redeem and the status are the two the hook opens", async () => {
   const s = await setup();
   assert.equal((await s.app.inject({ method: 'POST', url: '/api/pair/start' })).statusCode, 401);
-  assert.equal((await s.status({})).statusCode, 401);
+  // #192: a phone that has not paired yet cannot send a cookie, and a 401 here is the same answer a wrong
+  // PIN gets - so the probe is open and answers the arming state, while both owner routes stay shut
+  const idle = await s.status({});
+  assert.equal(idle.statusCode, 200);
+  assert.deepEqual(idle.json(), { open: false, expiresAt: null });
   // open by the hook, but nothing is armed: the sentence says which of the two it is
   const nothing = await s.redeem('K7M3QR9X');
   assert.equal(nothing.statusCode, 401);
   assert.match(nothing.json().error, /No pairing is open/);
   // the cancel is opened by the hook too, so the route refuses it itself
   assert.equal((await s.cancel({})).statusCode, 401);
+  // and what the open probe answers is the arming state alone - the PIN is the screen's, not the wire's
+  const { pin } = (await s.arm()).json();
+  const armedNow = await s.status({});
+  assert.equal(armedNow.statusCode, 200);
+  assert.deepEqual(Object.keys(armedNow.json()).sort(), ['expiresAt', 'open']);
+  assert.equal(armedNow.json().open, true);
+  assert.equal(JSON.stringify(armedNow.json()).includes(pin), false, "the PIN is the screen's, not the wire's");
 });
 
 test('a wrong PIN is counted like a wrong key, and the eleventh guess in a minute is refused', async () => {
