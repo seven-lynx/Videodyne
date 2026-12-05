@@ -14,7 +14,7 @@ import { syncStarterLibrary, ensureStarterPacks, addStarterPack, removeStarterPa
 // channel that has stopped. Nothing in this file touches the network - `tools/starter.mjs` is what
 // asks archive.org, and it is a tool precisely because a test must not.
 //
-// Fourteen packs have no rows to check at all: a `live` pack is one stream URL and nothing pinned, and
+// Fifteen packs have no rows to check at all: a `live` pack is one stream URL and nothing pinned, and
 // every one of them is `optIn`, so it is offered in the catalog and never seeded. Both are asserted below.
 
 const BASES = new Set(['pd-us', 'cc-by', 'us-gov', 'artist-permitted', 'official']);
@@ -422,20 +422,46 @@ test('a live pack whose URL the catalog moves replaces its stream, and one with 
 });
 
 // The other half of a live pack is what it costs a first boot. A relay needs yt-dlp and a network call,
-// so a pack is offered rather than seeded, and the URL it holds is a channel's own feed rather than one
-// video - a `watch?v=` address is gone the moment that video ends, while `/live` follows the channel.
+// so a pack is offered rather than seeded, and the URL it holds is one of two things: a channel's own
+// feed (`/@handle/live`, which follows the channel through every upload), or **one themed 24/7 station of
+// a channel's own** (`watch?v=<id>`). The second form exists because a channel like RHINO runs several
+// stations at once and `/live` resolves to only one of them, so a station has no channel-shaped address.
+// It costs what the first form does not: a station whose loop is restarted mints a new id, and this row
+// then has to move with it - `node tools/starter.mjs --live` is what catches that. Neither form may be a
+// playlist, a bare channel page or a `youtu.be` short, and a finished upload is still exactly what this
+// is not.
+const CHANNEL_FEED = /^https:\/\/www\.youtube\.com\/(?:@[A-Za-z0-9._-]+\/live|watch\?v=[A-Za-z0-9_-]{11})$/;
 const livePacks = () => PACKS.filter((p) => p.type === 'live');
 
-test('every live pack is offered rather than seeded, and airs a channel feed', () => {
+test('every live pack is offered rather than seeded, and airs a channel or one of its stations', () => {
   const live = livePacks();
   assert.ok(live.length >= 2, 'the catalog should carry more than one live pack');
   for (const p of live) {
     assert.equal(p.optIn, true, `${p.id}: a first boot must not wait on a request, so a live pack is offered only`);
     assert.deepEqual(p.items, [], `${p.id}: a live pack has nothing to fold`);
     assert.equal(p.url, p.source, `${p.id}: the source is the URL it airs`);
-    assert.match(p.url, /^https:\/\/www\.youtube\.com\/@[A-Za-z0-9._-]+\/live$/, `${p.id}: ${p.url} is not a channel's live feed`);
+    assert.match(p.url, CHANNEL_FEED, `${p.id}: ${p.url} is not a channel's feed or one of its stations`);
   }
 });
+
+// Widening that form is only safe while it still refuses what it was written against: a playlist is
+// somebody's list rather than a feed, a channel page has no stream behind it, a short link hides which of
+// the two it is, and a video inside a playlist is the playlist again by another name.
+test('a live pack airs a feed or a station, and nothing else', () => {
+  for (const url of [
+    'https://www.youtube.com/@nasa/live',
+    'https://www.youtube.com/@The_FirstTake/live',
+    'https://www.youtube.com/watch?v=lTBjUv3-fsM',
+  ]) assert.match(url, CHANNEL_FEED, `${url} should be acceptable`);
+  for (const url of [
+    'https://www.youtube.com/playlist?list=PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI',
+    'https://www.youtube.com/@nasa',
+    'https://www.youtube.com/watch?v=lTBjUv3-fsM&list=PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI',
+    'https://youtu.be/lTBjUv3-fsM',
+    'https://www.youtube.com/watch?v=too-short',
+  ]) assert.doesNotMatch(url, CHANNEL_FEED, `${url} should be refused`);
+});
+
 
 // Two packs are two libraries, so two live streams and two channels: nothing in the catalog shares a
 // stream between channels, and a key collision here would show one channel's picture under another's name.

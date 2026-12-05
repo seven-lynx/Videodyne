@@ -13,6 +13,12 @@ here.
 
 ### Added
 
+- Rhino's own themed 24/7 stations can be added as live channels: **Rhino · The 70s Station** joins the
+  live packs and relays the label's own classic-rock, disco and pop music-video loop. It is the first
+  live pack addressed by a station rather than by a channel's `/live` feed, because Rhino runs several
+  stations at once and a channel address reaches only one of them - so that row has to move with the
+  station when a loop is restarted, which `node tools/starter.mjs --live` reports.
+
 - A support page (`.github/SUPPORT.md`), which GitHub links from the page where an issue is opened: the
   documentation read in order, what to send with a report - `/api/status` and the end of the server
   log, wherever the server runs - and the two things that are not a support channel, a public issue

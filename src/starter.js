@@ -12,7 +12,7 @@ import { isUrl, isYoutube } from './iptv.js';
 // and `group_mode='single'` are what make the pack one channel, and the libraries route lets a user change
 // them, so a scan that wrote them back would quietly undo that choice on the hour.
 //
-// Fourteen packs have no manifest: a `live` pack (`src/starters/nasa.js` is the reference for them) is a
+// Fifteen packs have no manifest: a `live` pack (`src/starters/nasa.js` is the reference for them) is a
 // single stream URL, and its sync writes the `live_streams` row an `iptv` library writes for a pasted
 // link. Everything after that - the channel, the guide entry, the health check that marks it dead -
 // already exists, so the catalog needed a pack type and not a second mechanism.

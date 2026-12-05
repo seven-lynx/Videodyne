@@ -35,6 +35,7 @@ import openMovies from './open-movies.js';
 import ozzie from './ozzie.js';
 import prelingerReel from './prelinger-reel.js';
 import radioComedy from './radio-comedy.js';
+import rhino70s from './rhino-70s.js';
 import robinHood from './robin-hood.js';
 import royRogers from './roy-rogers.js';
 import screwball from './screwball.js';
@@ -66,5 +67,8 @@ export const PACKS = [
   nasa, filmRise, theBill,
   nuclearBlast, spinninRecords, hospitalRecords, fixt, ninjaTune, stateOfTrance, anjunadeep,
   corgiRecords, nightrideFm, lofiGirl, bootlegBoy,
+  // A themed station rather than a whole channel: `rhino-70s` is one of the several 24/7 loops RHINO
+  // runs, so it carries a station address where the rest carry a channel's `/live` feed.
+  rhino70s,
 ];
 
