@@ -24,6 +24,11 @@ here.
   the `.appx` a Store submission starts from, and it is a manual run because the identity it is signed
   with is the owner's.
 
+- A channel started on the phone can be stopped. Its player's transport gains a stop control beside
+  pause, and **Back** collapses a fullscreen player, returns to the list, then closes the app - it used
+  to close the app from the collapsed player, and leaving the app was the only way to free the server's
+  encoder.
+
 ## [0.1.7] - 2026-12-04
 
 ### Added
