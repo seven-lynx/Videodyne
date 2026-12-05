@@ -26,6 +26,12 @@ here.
 
 ### Fixed
 
+- The desktop app's *Let the TVs and phones on my network watch too* now opens one dual-stack socket
+  (`::`) instead of an IPv4-only one (`0.0.0.0`). With the old answer a machine whose LAN address is an
+  IPv6 one could not be reached from outside the house at all - and behind a carrier-grade NAT an IPv6
+  address is the only door there is. A machine with no IPv6 stack keeps the IPv4 wildcard, so nothing that
+  worked before stops working.
+
 - A fresh install of either Android app opens with an empty **Server address** field, and
   `192.168.1.110:8420` is a greyed-out example rather than a value **Connect** would dial. It used to
   be the field's contents, so the first press of Connect reached the author's own LAN on a viewer's

@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const os = require('node:os');
-const { createEmbedded, resolveRuntime, serverEnv, DEFAULT_PORT } = require('./embedded');
+const { createEmbedded, resolveRuntime, serverEnv, lanHost, DEFAULT_PORT } = require('./embedded');
 const { killTree, createLog } = require('./supervisor');
 const { LEAVE_CHANNEL, closeAction, escapeAction } = require('./session');
 const { needsWizard, applyAnswers, wizardEnv, firewallNote } = require('./wizard/rules');
@@ -395,8 +395,10 @@ async function startEmbedded() {
     path.join(process.env.WINDIR || 'C:\\Windows', 'Fonts', 'arialbd.ttf'),
   ].find((f) => fs.existsSync(f)) || '';
   const port = Number(process.env.PORT) || DEFAULT_PORT;
-  // the wizard's LAN answer is the only thing that binds more than loopback (wizard/rules.js)
-  const { host } = wizardEnv(st);
+  // the wizard's LAN answer is the only thing that binds more than loopback (wizard/rules.js), and it
+  // reaches the child dual-stack wherever this machine has an IPv6 stack: `0.0.0.0` alone answers IPv4,
+  // so a LAN profile could never serve the public IPv6 address a phone outside the house dials (#191)
+  const host = await lanHost(wizardEnv(st).host);
   const encoders = await resolveEncoders(userData);
   // the three optional binaries: an absolute path where the profile or the setup's `resources\bin` holds
   // one, and nothing where the server's own default already answers (desktop/deps.js `envFor`)

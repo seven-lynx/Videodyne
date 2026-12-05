@@ -102,7 +102,7 @@ export const cfg = {
   port: Number(env.PORT || 8080),
   // Loopback unless told otherwise: one machine serves its own TVs, and a desktop app must not be
   // reachable from the LAN by default (D15). The container sets VIDEODYNE_HOST=0.0.0.0 to keep
-  // publishing 8420, and a LAN toggle is `VIDEODYNE_HOST=0.0.0.0` on a workstation.
+  // publishing 8420; the desktop app's LAN answer is `::` instead, one socket for both families (#191).
   host: env.VIDEODYNE_HOST || '127.0.0.1',
   configDir: env.VIDEODYNE_CONFIG || env.WBTV_CONFIG || d.configDir,
   tmpDir: env.VIDEODYNE_TMP || env.WBTV_TMP || d.tmpDir,
