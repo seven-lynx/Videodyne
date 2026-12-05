@@ -69,6 +69,8 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     var playingId by mutableStateOf<Int?>(null)
     var guideVisible by mutableStateOf(true)
     var showSettings by mutableStateOf(false)
+    /** The server just joined by a PIN or a key. Read by both settings screens, and by the phone to leave. */
+    var justConnected by mutableStateOf<String?>(null)
     var osdUntil by mutableLongStateOf(0L)
     var osdDigits by mutableStateOf("")
     var status by mutableStateOf<String?>(null)    // loading / error text
@@ -265,9 +267,13 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             http.setDefaultRequestProperties(authHeaders(candidate.key))
         }
         showSettings = false
+        justConnected = candidate.base // recorded before the caller is told, so the screen can say it worked
         onResult(null)
         refresh(changed)
     }
+
+    /** The confirmation has been read and the screen has moved: clear it, so it never fires a second time. */
+    fun clearJustConnected() { justConnected = null }
 
     fun setTheme(id: String) { themeId = id; prefs.theme = id }
     fun updateAutoFullscreen(on: Boolean) { autoFullscreen = on; prefs.autoFullscreen = on }

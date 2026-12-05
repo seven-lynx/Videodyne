@@ -29,6 +29,24 @@ here.
   to close the app from the collapsed player, and leaving the app was the only way to free the server's
   encoder.
 
+### Fixed
+
+- A PIN that works now says so on both Android apps: the phone returns to its channel list instead of
+  staying on Settings with a spent PIN in the field, and Settings carries a `✓ Connected to <address>` line
+  once the device is paired. A refused PIN is still exactly the sentence it was, and a device that has
+  never been paired shows nothing.
+
+- The desktop app's *Let the TVs and phones on my network watch too* now opens one dual-stack socket
+  (`::`) instead of an IPv4-only one (`0.0.0.0`). With the old answer a machine whose LAN address is an
+  IPv6 one could not be reached from outside the house at all - and behind a carrier-grade NAT an IPv6
+  address is the only door there is. A machine with no IPv6 stack keeps the IPv4 wildcard, so nothing that
+  worked before stops working.
+
+- A fresh install of either Android app opens with an empty **Server address** field, and
+  `192.168.1.110:8420` is a greyed-out example rather than a value **Connect** would dial. It used to
+  be the field's contents, so the first press of Connect reached the author's own LAN on a viewer's
+  network; an empty field now answers "Enter your Videodyne server address" and sends nothing.
+
 ## [0.1.7] - 2026-12-04
 
 ### Added

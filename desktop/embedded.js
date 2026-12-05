@@ -66,6 +66,18 @@ async function bindable(port, o = {}) {
   return true;
 }
 
+/** The socket the wizard's LAN answer becomes. `0.0.0.0` is IPv4 only, so a server it opened could never
+ * answer a public IPv6 address - the one the phone actually reached in R6. `::` is a single dual-stack
+ * listener that answers both, and it is what this app binds wherever the machine has an IPv6 stack. A host
+ * where the family is missing (ms_tcpip6 unbound, as this workstation once was) cannot bind `::` at all,
+ * so there the wildcard stays IPv4 rather than restart-looping a child that could never listen. Port 0
+ * asks about the stack, never about a busy port. */
+async function lanHost(host, o = {}) {
+  if (host !== '0.0.0.0') return host; // loopback is already exactly what was asked for
+  const attempt = o.canBind ?? canBind;
+  return (await attempt('::', 0)) ? '::' : host;
+}
+
 /** The first free port at or after `start`, so a busy 8420 still starts on 8421. */
 async function freePort(start = DEFAULT_PORT, probe = bindable) {
   for (let p = start; p < start + 100; p += 1) if (await probe(p)) return p;
@@ -217,5 +229,5 @@ function createEmbedded(o) {
 
 module.exports = {
   DEFAULT_PORT, HEALTH_TIMEOUT, HEALTH_INTERVAL, BACKOFF, GIVE_UP_AFTER, STABLE_AFTER,
-  nextBackoff, serverEnv, BIND_HOSTS, bindable, freePort, waitForHealth, resolveRuntime, createEmbedded,
+  nextBackoff, serverEnv, BIND_HOSTS, bindable, freePort, lanHost, waitForHealth, resolveRuntime, createEmbedded,
 };

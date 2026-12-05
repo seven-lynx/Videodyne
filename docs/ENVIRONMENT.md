@@ -126,6 +126,12 @@ The server binds `VIDEODYNE_HOST` (`server.js:859`): `127.0.0.1` on a workstatio
 image (`Dockerfile:33`) so a published port still reaches it. That port is plain http, which is right for
 the LAN: the TVs, the desktop window and the web UI dial it and never meet a certificate.
 
+The desktop app's LAN answer is `::` rather than `0.0.0.0` (`desktop/embedded.js` `lanHost`): one
+dual-stack socket answering both families, which is what lets the same profile serve a public IPv6
+address - the only inbound door a carrier-grade NAT connection has. The app asks the stack first and keeps
+`0.0.0.0` where IPv6 cannot be bound, so an IPv4-only machine is not left with a child that cannot listen.
+`src/config.js:106` takes the value as given, so `VIDEODYNE_HOST=::` is all it takes by hand as well.
+
 **A second listener is what the internet uses.** Set `VIDEODYNE_TLS_CERT` and `VIDEODYNE_TLS_KEY` and the
 same server answers HTTPS on `VIDEODYNE_TLS_PORT` as well - two doors, one Fastify instance, so no route
 exists on one and is missing from the other (`src/tls.js`). It never replaces the plain one: a certificate
@@ -176,7 +182,8 @@ nothing that changes data is opened up.
 `npm start` is enough on Windows and Linux: `platformDefaults` puts the config dir, the tmp dir, the
 browse roots and the font on the machine the server is actually running on, so the container's paths
 are only a default *inside* the container. Set `VIDEODYNE_BROWSE_ROOTS` when the media lives somewhere
-unusual, and `VIDEODYNE_HOST=0.0.0.0` when a TV, phone or tuner on the LAN has to reach it — loopback
+unusual, and `VIDEODYNE_HOST=0.0.0.0` (or `::` for one socket answering IPv4 and IPv6) when a TV, phone
+or tuner on the LAN has to reach it — loopback
 is the default, so a TV cannot see the server until you say so. `ffmpeg`/`ffprobe` must be on `PATH`:
 `GET /api/status` names every binary it could not find, and the Diagnostics tab in Setup shows the same
 list.

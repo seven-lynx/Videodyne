@@ -1,0 +1,48 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+// A PIN that worked was silent. `connect()` clears `vm.showSettings` (AppVm.kt:276), and the only listener
+// on that flag moved the tab *to* Settings - `if (vm.showSettings) tab = Tab.SETTINGS` - so nothing moved it
+// back: a successful pairing left the user standing on Settings with a spent PIN in the field and no word
+// that the phone now belonged to the server. The move back is a `LaunchedEffect` inside a Composable, and
+// the recorded server is `mutableStateOf` in the view model, so no Kotlin test can see either; they are read
+// as text here, the way `test/android-address-hint.test.js` reads the same screens.
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
+
+const PHONE = 'android/app/src/phone/java/com/videodyne/ui/PhoneScreens.kt';
+const TV = 'android/app/src/tv/java/com/videodyne/ui/Screens.kt';
+const VM = 'android/app/src/main/java/com/videodyne/AppVm.kt';
+
+test('a phone that pairs leaves Settings, instead of standing there with a spent PIN', () => {
+  const text = read(PHONE);
+  const at = text.indexOf('LaunchedEffect(vm.justConnected)');
+  assert.ok(at >= 0, `${PHONE} does not watch vm.justConnected, so a successful pair changes nothing on screen`);
+  const effect = text.slice(at, at + 240);
+  assert.match(effect, /tab = Tab\.NOW/, `${PHONE} never takes the tab back to NOW, so the user stays on Settings`);
+  assert.match(effect, /clearJustConnected\(\)/, `${PHONE} never clears the signal, so it fires on every recomposition`);
+});
+
+test('the view model records the pairing it just made, and offers to clear it', () => {
+  const vm = read(VM);
+  assert.match(vm, /var justConnected by mutableStateOf<String\?>\(null\)/, 'AppVm has no justConnected to watch');
+  assert.match(vm, /fun clearJustConnected\(\)/, 'AppVm records a pairing it never clears');
+  // One success path, not two: pairWithPin() hands the key to connect(), so the record lives in connect().
+  const at = vm.indexOf('fun connect(');
+  assert.ok(at >= 0, 'AppVm has no connect() to check');
+  const body = vm.slice(at, vm.indexOf('fun pairWithPin(', at));
+  assert.match(body, /justConnected = candidate\.base/, 'connect() succeeds without recording the server it joined');
+  assert.match(vm, /connect\(candidate\.base, key, onResult\)/, 'pairWithPin() does not go through connect() any more');
+});
+
+test('both settings screens say what a pairing did', () => {
+  for (const file of [PHONE, TV]) {
+    const text = read(file);
+    assert.match(text, /Pairing\.notice\(/, `${file} shows no pairing confirmation`);
+    assert.match(text, /✓ /, `${file} shows the confirmation without its tick`);
+  }
+});

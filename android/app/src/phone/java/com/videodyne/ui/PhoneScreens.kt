@@ -57,6 +57,7 @@ import coil.compose.AsyncImage
 import com.videodyne.AppVm
 import com.videodyne.Channel
 import com.videodyne.ChannelFilter
+import com.videodyne.Pairing
 import com.videodyne.PhoneAppVm
 import com.videodyne.PhoneNav
 import com.videodyne.Programme
@@ -101,6 +102,11 @@ fun PhoneRoot(vm: PhoneAppVm) {
         var info by remember { mutableStateOf<Programme?>(null) }
         // the view model opens settings by itself when no server has been configured yet
         LaunchedEffect(vm.showSettings) { if (vm.showSettings) tab = Tab.SETTINGS }
+        // and closes it the other way round: a pairing that worked moves the user to what it was for,
+        // instead of leaving them on Settings with a spent PIN and no word that anything happened
+        LaunchedEffect(vm.justConnected) {
+            if (vm.justConnected != null) { tab = Tab.NOW; vm.clearJustConnected() }
+        }
 
         // Back collapses a fullscreen player, then leaves the channel, then lets Android close the app
         val back = PhoneNav.back(playing = vm.playingId != null, expanded = expanded)
@@ -470,7 +476,7 @@ private fun ProgrammeDialog(vm: AppVm, t: WbtvTheme, p: Programme, onDismiss: ()
 @Composable
 private fun PhoneSettings(vm: PhoneAppVm, t: WbtvTheme, modifier: Modifier) {
     val first = vm.server.isBlank()
-    var address by remember { mutableStateOf(vm.server.ifBlank { "192.168.1.110:8420" }) }
+    var address by remember { mutableStateOf(vm.server) }
     var pin by remember { mutableStateOf("") }
     var byHand by remember { mutableStateOf(false) }
     var accessKey by remember { mutableStateOf(vm.api.key) }
@@ -489,9 +495,15 @@ private fun PhoneSettings(vm: PhoneAppVm, t: WbtvTheme, modifier: Modifier) {
             color = t.dim, fontSize = 12.sp,
         )
         Heading("Connection", t)
+        // the one line a first-time user needs: this app now belongs to that server, and nothing was copied
+        // by hand. Silent where the device has never been paired, because there is nothing to confirm.
+        Pairing.notice(null, vm.server)?.let { said ->
+            Text("✓ $said", color = t.sel, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        }
         OutlinedTextField(
             value = address, onValueChange = { address = it; error = null }, singleLine = true,
-            label = { Text("Server address") }, modifier = Modifier.fillMaxWidth(),
+            label = { Text("Server address") }, placeholder = { Text("192.168.1.110:8420") },
+            modifier = Modifier.fillMaxWidth(),
         )
         // The PIN first: it is the whole of the setup for anyone who did not build the server, and the key
         // below is for a device that was handed one by hand.
