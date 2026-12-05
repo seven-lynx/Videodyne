@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import {
   SORTS, TYPES, SCREENS, PAGE, BACK, newState, listUrl, rowsUrl, railState, clock, resumeLabel, progressFraction,
   chips, grid, rails, detail, seriesView, flatEpisodes, heroOf, hero, pageHeader, scopeTitle,
+  fitStrip, railPager, odInfo,
 } from '../public/ondemand.js';
 
 // The library view is drawn by a module no browser test can reach - there is no browser here - so it is
@@ -33,7 +34,7 @@ const tagged = (n, tag) => [
 ];
 const handlers = () => ({
   sort: () => {}, type: () => {}, genre: () => {}, year: () => {}, filters: () => {}, screen: () => {},
-  open: () => {}, play: () => {}, series: () => {}, episode: () => {}, back: () => {}, rail: () => {},
+  open: () => {}, play: () => {}, series: () => {}, episode: () => {}, back: () => {}, rail: () => {}, page: () => {},
 });
 
 test('the module imports nothing, and touches no document it was not given', () => {
@@ -310,3 +311,73 @@ test('the cursor marks one tile, and a series flattens to the order the page dra
   assert.equal(rows.filter((r) => String(r.props.class).includes('sel')).length, 1);
   assert.match(String(rows[2].props.class), /\bsel\b/, 'the third episode is the cursor');
 });
+
+// ODPL A1: the scrollbar is gone, so the rail's own arithmetic has to be right - a wrong `per` cuts a
+// poster in half or hides one, and there is no scrollbar left to reach it with.
+test('the fit is arithmetic: a whole number of posters, inside the room the arrows leave', () => {
+  const room = (w) => fitStrip(w - 56, 20); // a rail's content box: the guide less its 28px padding a side
+  const wide = room(1920), mid = room(1400), narrow = room(1100);
+  assert.ok(wide.per > mid.per && mid.per > narrow.per, 'a wider window holds more posters');
+  for (const [w, f] of [[1920, wide], [1400, mid], [1100, narrow]]) {
+    assert.ok(f.tile >= 148 && f.tile <= 240, `${w}px: a poster is still a poster`);
+    assert.ok(f.pages * f.per >= 20, `${w}px: every one of the twenty titles is on some page`);
+    assert.ok(f.per * f.tile + (f.per - 1) * 20 <= w - 56, `${w}px: and they fit the rail without being cut`);
+  }
+  assert.deepEqual(fitStrip(0, 7), { tile: 200, per: 7, pages: 1 }, 'nothing measured is one page, never a lost title');
+  assert.equal(fitStrip(4000, 5).pages, 1, 'a rail shorter than a page has one page');
+  assert.equal(railPager(h, 0, 1, () => {}), null, 'and then draws no arrows at all');
+});
+
+test('a rail pages: a page of posters, an arrow at each end, and nothing drawn past the page', () => {
+  const many = {
+    id: 'genre:Horror', title: 'Horror', kind: 'genre', scope: { genre: 'Horror' }, total: 12,
+    items: Array.from({ length: 12 }, (_, i) => ({ id: 100 + i, kind: 'movie', title: `Film ${i + 1}`, posterId: 100 + i })),
+  };
+  const short = {
+    id: 'decade:1990', title: '1990s', kind: 'decade', scope: { decade: 1990 }, total: 2,
+    items: [{ id: 1, kind: 'movie', title: 'One' }, { id: 2, kind: 'movie', title: 'Two' }],
+  };
+  const fit = { 'genre:Horror': { tile: 204, per: 4, pages: 3 }, 'decade:1990': { tile: 204, per: 4, pages: 1 } };
+  const st = (page) => railSt({ rows: [many, short], row: 0, sel: 0, fit, page });
+  // the tiles of one rail: a rail that fits draws all of its own, so the page is asserted per rail
+  const titles = (view, ri = 0) => nodes(nodes(view, 'odrail')[ri], 'odtile').map((n) => (n.kids[1]?.kids ?? []).join(''));
+  const arrows = (view) => nodes(view, 'odpagebtn');
+
+  const first = rails(h, art, st({}), handlers());
+  assert.deepEqual(titles(first), ['Film 1', 'Film 2', 'Film 3', 'Film 4'], 'one page of four, not all twelve');
+  assert.deepEqual(titles(first, 1), ['One', 'Two'], 'and a rail that fits draws every tile it has');
+  assert.equal(arrows(first).length, 2, 'the long rail pages; the short one has no arrows to draw');
+  assert.deepEqual(arrows(first).map((b) => b.kids.join('')), ['‹', '›']);
+  assert.equal(arrows(first)[0].props.disabled, true, 'nothing before the first page');
+  assert.equal(arrows(first)[1].props.disabled, null, 'and somewhere to go after it');
+
+  const last = rails(h, art, st({ 'genre:Horror': 2 }), handlers());
+  assert.deepEqual(titles(last), ['Film 9', 'Film 10', 'Film 11', 'Film 12'], 'the third page is the rest of them');
+  assert.equal(arrows(last)[1].props.disabled, true, 'and the last page has no next one');
+
+  const moved = rails(h, art, { ...st({ 'genre:Horror': 2 }), sel: 8 }, handlers());
+  assert.equal(nodes(moved, 'odtile').filter((n) => String(n.props.class).split(' ').includes('sel')).length, 1,
+    'the cursor is marked on the page it is on, and only there');
+});
+
+// ODPL A3: the guide header used to keep describing whatever had aired last while the library was up.
+test('the header describes the poster, and says something without a plot or a runtime', () => {
+  const [poster, body] = odInfo(h, art, {
+    title: 'Arrival', kind: 'movie', year: 2016, runtime: 6900, rating: 7.9, posterId: 1, plot: 'A linguist is asked to listen.',
+  }, 'Recently added');
+  assert.equal(poster.tag, 'img', 'the poster is the first thing in the box, as the guide draws it');
+  assert.match(text(body), /Recently added/, 'the rail the tile came from is the eyebrow');
+  assert.match(text(body), /Arrival/);
+  assert.match(text(body), /Film · 2016 · 115 min · ★ 7\.9/, 'what it is, in one line');
+  assert.match(text(body), /A linguist is asked to listen\./);
+
+  const episode = odInfo(h, art, { title: 'Pilot', kind: 'episode', season: 1, episode: 2, showTitle: 'Nightshade' }, '')[1];
+  assert.match(text(episode), /S1E2/, 'an episode says which one it is');
+
+  const [none, plain] = odInfo(h, art, { title: 'No Art', kind: 'movie', runtime: 0, posterId: null }, '');
+  assert.equal(none, null, 'no poster is no image, rather than an empty box');
+  assert.match(text(plain), /Film/, 'and the box still says what it is');
+  assert.doesNotMatch(text(plain), /0 min/, 'runtime = 0 says nothing rather than "0 min"');
+  assert.match(text(plain), /On demand/, 'an eyebrow falls back to the mode, never to a rail that is not there');
+});
+

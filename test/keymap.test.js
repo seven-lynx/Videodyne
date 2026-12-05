@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveKey, PLAYER, GUIDE, SHARED, CARD, ONDEMAND, VOLUME_STEP, SEEK_STEP } from '../public/keymap.js';
+import { resolveKey, PLAYER, GUIDE, SHARED, CARD, ONDEMAND, FILM, VOLUME_STEP, SEEK_STEP } from '../public/keymap.js';
 
 // The web player's key map is one exported table (`public/keymap.js`, D4) so this file can prove every
 // key resolves to its action. The listener itself cannot be tested - `public/app.js` reads the document
@@ -11,7 +11,7 @@ import { resolveKey, PLAYER, GUIDE, SHARED, CARD, ONDEMAND, VOLUME_STEP, SEEK_ST
 const press = (key, ctx = {}) => resolveKey(key, ctx);
 
 test('every key in the table resolves to the action the table gives it', () => {
-  const cases = [[PLAYER, { fullscreen: true }], [GUIDE, {}], [SHARED, { fullscreen: true }], [SHARED, {}], [CARD, { card: true }], [ONDEMAND, { ondemand: true }]];
+  const cases = [[PLAYER, { fullscreen: true }], [GUIDE, {}], [SHARED, { fullscreen: true }], [SHARED, {}], [CARD, { card: true }], [ONDEMAND, { ondemand: true }], [FILM, { film: true }]];
   for (const [table, ctx] of cases) {
     for (const [key, [action, step]] of Object.entries(table)) {
       assert.deepEqual(press(key, ctx), { action, step }, `${key} does not resolve to ${action} with ${JSON.stringify(ctx)}`);
@@ -127,4 +127,23 @@ test('the library grid has its own keys, and a digit is not a channel number the
   assert.deepEqual(leaks(PLAYER), [], 'no grid action leaked into the player table');
   assert.deepEqual(leaks(GUIDE), [], 'nor into the guide table');
   assert.deepEqual(leaks(SHARED), [], 'nor into the mode-free table');
+});
+
+// ODPL D9: a file playing is not a channel. The defect this fixes was the arrows moving the library's cursor
+// behind the picture - a viewer pressing Right on a film scrolled the shelf instead of scrubbing the film.
+test('with a film playing the arrows scrub it, and OK is play/pause', () => {
+  assert.deepEqual(press('ArrowLeft', { film: true }), { action: 'seek', step: -SEEK_STEP });
+  assert.deepEqual(press('ArrowRight', { film: true }), { action: 'seek', step: SEEK_STEP });
+  assert.deepEqual(press('ArrowLeft', { film: true, ondemand: true }), { action: 'seek', step: -SEEK_STEP },
+    'the library behind the picture does not get them back');
+  assert.deepEqual(press('ArrowRight', { film: true, fullscreen: true }), { action: 'seek', step: SEEK_STEP });
+  assert.equal(press('Enter', { film: true, fullscreen: true }).action, 'pause', 'OK on a picture that is not a channel');
+  assert.equal(press('Enter', { film: true, ondemand: true }).action, 'open',
+    'but the library keeps Enter while it is up: it opens the tile under the cursor');
+  assert.deepEqual(press(' ', { film: true }).action, 'pause', 'Space is still pause');
+  assert.equal(press('s', { film: true }).action, 'stop', 'and S still stops');
+  assert.deepEqual(press('ArrowDown', { film: true, ondemand: true }), { action: 'move-row', step: 1 },
+    'Up and Down still browse the library while a film plays in the window');
+  assert.equal(resolveKey('ArrowLeft', {}).action, 'browse-programme', 'and with no film the guide is untouched');
+  assert.equal(FILM.Escape, undefined, 'Esc is the browser leaving fullscreen, never a stop');
 });

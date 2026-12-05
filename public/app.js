@@ -315,10 +315,12 @@ async function odLoad() {
  */
 function renderOnDemand() {
   const st = S.ond, g = $('#guide');
+  odInfoPanel(); // the header describes the poster under the cursor, on every page (ODPL A3)
   const head = od.pageHeader(h, st, odHeadFx());
   if (st.view === 'series' && st.series) return g.replaceChildren(head, od.seriesView(h, art, st.series, odViewFx(), st.epSel || 0));
   if (st.view === 'detail' && st.item) return g.replaceChildren(head, od.detail(h, art, st.item, st.place, odViewFx()));
   if (st.view === 'rails') {
+    st.fit = odFit(); // measured before the draw: the fit decides which posters are on a page (ODPL A1)
     const hero = st.hero && !st.error
       ? od.hero(h, art, st.hero.item, { position: st.hero.item.position, duration: st.hero.item.duration }, odViewFx(),
         { eyebrow: st.hero.eyebrow, plot: st.heroPlot, lit: st.row === -1, btn: st.hbtn || 0 })
@@ -332,7 +334,7 @@ function renderOnDemand() {
 const odHeadFx = () => ({ screen: odScreen, back: odBack });
 
 /** What a tile, a button or an episode row does. Built per render, so a stale closure cannot survive. */
-const odViewFx = () => ({ open: odOpen, play: odPlay, series: odOpenSeries, episode: odOpenEpisode, back: odBack, rail: odOpenRail });
+const odViewFx = () => ({ open: odOpen, play: odPlay, series: odOpenSeries, episode: odOpenEpisode, back: odBack, rail: odOpenRail, page: odPage });
 
 /**
  * One screen of the library: Home, the films or the series. The cursor goes back to the first tile of
@@ -342,6 +344,7 @@ function odScreen(id) {
   const st = S.ond;
   st.screen = od.SCREENS.some(([s]) => s === id) ? id : 'home';
   st.view = 'rails'; st.row = 0; st.sel = 0; st.epSel = 0; st.hbtn = 0;
+  st.page = {}; // a rail's page belongs to the screen that loaded it (ODPL A1)
   $('#guide').scrollTop = 0;
   renderToolbar(); odLoad();
 }
@@ -461,6 +464,7 @@ function odMove(step, row = false) {
     } else {
       st.sel = Math.max(0, Math.min((st.rows[st.row]?.items.length || 1) - 1, (st.sel || 0) + step));
     }
+    if ((st.row ?? 0) >= 0) odPageTo(st.rows[st.row]); // the cursor may have walked off the page it was on
     return odPaintSelection();
   }
   if (st.view !== 'grid' || !st.items.length) return; // a detail page has nothing to move around
@@ -473,6 +477,87 @@ function odMove(step, row = false) {
 function odPaintSelection() {
   renderGuide();
   $('#guide .odhero.sel, #guide .odrail.on, #guide .odtile.sel, #guide .odep.sel')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
+/**
+ * How much room a rail has, and so how many posters it holds (ODPL A1). Measured from `#guide` at render
+ * rather than assumed, because a whole number of posters is the point of the change: the rail's own padding
+ * comes off here - 28px a side, 16px under the 900px breakpoint (`style.css` `.odrail`) - and `fitStrip`
+ * divides what is left into tiles and arrows. The page is as wide as the guide, so a narrow window and a
+ * closed Setup dialog each measure themselves.
+ */
+function odFit() {
+  const wide = $('#guide').clientWidth || 0;
+  const pad = wide < 900 ? 16 : 28;
+  const avail = Math.max(0, wide - pad * 2);
+  const fit = {};
+  for (const r of S.ond.rows || []) fit[r.id] = od.fitStrip(avail, r.items.length);
+  return fit;
+}
+
+/**
+ * A rail's arrow (ODPL D1): one page of posters, and the cursor comes with it - a shelf that pages out from
+ * under a cursor left behind shows a selection nobody can see. A rail the cursor is not on pages alone.
+ */
+function odPage(railId, dir) {
+  const st = S.ond;
+  const ri = (st.rows || []).findIndex((r) => r.id === railId);
+  const fit = st.fit?.[railId];
+  if (ri < 0 || !fit) return;
+  const rail = st.rows[ri];
+  const page = Math.max(0, Math.min(fit.pages - 1, (Number(st.page[railId]) || 0) + dir));
+  st.page[railId] = page;
+  if ((st.row ?? 0) === ri) st.sel = Math.max(0, Math.min(rail.items.length - 1, page * fit.per));
+  odPaintSelection();
+}
+
+/** Keep the cursor's own tile on the page its rail shows, so the selection is never paged out of sight. */
+function odPageTo(rail) {
+  const st = S.ond, fit = st.fit?.[rail?.id];
+  if (!rail || !fit || fit.pages < 2) return;
+  st.page[rail.id] = Math.min(fit.pages - 1, Math.floor((st.sel || 0) / fit.per));
+}
+
+/**
+ * The guide's header while the library is up (ODPL A3): `#info` describes whatever the cursor is on, and
+ * what it is on here is a poster - the hero counts as one, because the cursor can stand on it. Leaving the
+ * mode hands the box back to `showInfo`, so the header never describes a film the viewer has walked away from.
+ *
+ * The one line of plot is not in a catalogue row, so it comes from `/api/items/:id` once per item and stays
+ * in `heroPlots`, the cache the hero already fills. A cursor that moves before the answer lands asks about
+ * the next title rather than the same one twice, and an answer repaints the header only while it is still
+ * describing that title.
+ */
+let odShown = null;            // the item the header is describing: a late plot lands on the right one
+const odAsking = new Set();    // items already asked about, so a held arrow key is not a request per press
+function odPlot(it) {
+  const id = it?.id;
+  if (id == null) return '';
+  if (!heroPlots.has(id) && !odAsking.has(id)) {
+    odAsking.add(id);
+    api(`/api/items/${id}`).then((m) => {
+      heroPlots.set(id, m?.plot || '');
+      if (S.mode === 'ondemand' && odShown?.id === id) odInfoPanel();
+    }).catch(() => {}).finally(() => odAsking.delete(id));
+  }
+  return heroPlots.get(id) || '';
+}
+
+/** Write the header for the page that is up, and say nothing when there is nothing to describe. */
+function odInfoPanel() {
+  const st = S.ond, info = $('#info');
+  if (!info) return;
+  const tile = (items, i, eyebrow) => ({ it: items?.[i], eyebrow });
+  const pick = st.view === 'rails'
+    ? (st.row === -1 ? { it: st.hero?.item, eyebrow: st.hero?.eyebrow }
+      : tile(st.rows?.[st.row]?.items, st.sel ?? 0, st.rows?.[st.row]?.title))
+    : st.view === 'grid' ? tile(st.items, st.sel ?? 0, od.scopeTitle(st))
+      : st.view === 'detail' ? { it: st.item, eyebrow: st.item?.sub || 'Film' }
+        : st.view === 'series' ? { it: st.series, eyebrow: 'Series' } : {};
+  const it = pick.it;
+  if (!it) return;
+  odShown = it;
+  info.replaceChildren(...od.odInfo(h, art, { ...it, plot: it.plot || odPlot(it) }, pick.eyebrow).filter(Boolean));
 }
 
 /** Enter: open the tile the cursor is on, open the selected episode, or play the page already open. */
@@ -509,7 +594,13 @@ async function odPlay(it, from) {
   if (autoFullscreen()) goFullscreen(); // before any await: this needs the click it came from
   leave(); // the guide's channel, if one was playing: this file is its own source
   S.playing = null;
-  S.playingVod = { id: it.id, title: it.title };
+  S.playingVod = {
+    id: it.id, title: it.title, mode: v.mode, url,
+    // a `direct` file keeps its own clock, so its position is `currentTime`; a pipe restarts at 0 every time
+    // it is re-spawned, so it counts from the position it was asked for (ODPL D8)
+    base: v.mode === 'direct' ? 0 : at,
+    dur: Number(v.duration) || 0, // the probe's, from the verdict: the pipe itself reports `Infinity`
+  };
   document.querySelectorAll('.chan').forEach((e) => e.classList.remove('playing'));
   $('#nosignal').classList.add('hidden');
   S.hls?.destroy(); S.hls = null; // hls.js is the live guide's, never a file's
@@ -519,11 +610,16 @@ async function odPlay(it, from) {
   showOsd();
 }
 
-/** Report the place this viewer has reached: the row is what a later play resumes from (the pipe cannot seek). */
+/**
+ * Report the place this viewer has reached: the row is what a later play resumes from (the pipe cannot
+ * seek). The position comes from `vodPos()`/`vodDur()` rather than the element, because a remuxed or
+ * transcoded file reports `Infinity` for one and restarts the other at 0 - which is why this wrote nothing
+ * at all for those files before (ODPL A4).
+ */
 function odReport() {
   const p = S.playingVod;
-  const d = Number(video.duration), t = Number(video.currentTime);
-  if (!p || !Number.isFinite(d) || !(d > 0) || !Number.isFinite(t)) return;
+  const d = vodDur(), t = vodPos();
+  if (!p || !(d > 0) || !Number.isFinite(t)) return;
   api('/api/ondemand/progress', { method: 'POST', body: { viewer, item: p.id, position: t, duration: d } }).catch(() => {});
 }
 
@@ -757,11 +853,12 @@ function showOsd(ms = 4500) {
   // a seek or a re-tune moves what the card describes; it stays the same programme otherwise
   if ($('#infocard').classList.contains('show')) renderInfoCard(true);
   osd.classList.add('show');
+  paintFilm(); // a film's transport is the banner's company: one comes up, the other does (ODPL A4)
   clearInterval(osdTick);
   osdTick = setInterval(renderOsd, 1000);
   if ((repainted || !wasUp) && (!video.paused || osdDigits)) { clearTimeout(osdTimer); osdTimer = setTimeout(hideOsd, ms); } // stays up while paused
 }
-function hideOsd() { clearInterval(osdTick); osdSay = ''; osdInfo = false; osdKey = ''; $('#osd').classList.remove('show'); closeInfoCard(); }
+function hideOsd() { clearInterval(osdTick); osdSay = ''; osdInfo = false; osdKey = ''; $('#osd').classList.remove('show'); closeInfoCard(); paintFilm(); }
 
 /**
  * The I key's read-more, drawn into the banner itself: the poster and the words the guide header gives -
@@ -871,17 +968,114 @@ function say(text, ms = 4500) {
 video.addEventListener('pause', () => { if (S.playing != null && video.readyState > 0) showOsd(); });
 video.addEventListener('play', () => { if (S.playing != null) showOsd(3000); });
 
-// ---- pause / rewind live TV (the server keeps a rolling buffer; see "Pause buffer" in Settings)
+// ---- pause / rewind live TV (the server keeps a rolling buffer; see "Pause buffer" in Settings), and the
+// transport a film gets: the two are one pair of keys over two very different sources (ODPL A4)
 function togglePause() {
-  if (S.playing == null) return;
+  if (S.playing == null && !S.playingVod) return;
   if (video.paused) video.play().catch(() => {}); else video.pause();
+  paintFilm();
 }
+
+/**
+ * Where the film is, in the file's own seconds.
+ *
+ * A remuxed or transcoded file is one forward-only fragmented pipe (`src/vod.js:162-172`), so every seek
+ * re-spawns it at a new `?pos=` and the element's own clock starts again at zero. The position is therefore
+ * the base the pipe was asked for plus what has played since - the one number neither the element nor the
+ * file knows on its own (ODPL D8).
+ */
+function vodPos() {
+  const base = Number(S.playingVod?.base) || 0;
+  const t = Number(video.currentTime);
+  return base + (Number.isFinite(t) ? t : 0);
+}
+
+/** The film's length: the probe's, from the verdict, because a fragmented pipe reports `Infinity` (ODPL D8). */
+function vodDur() {
+  const d = Number(S.playingVod?.dur);
+  if (Number.isFinite(d) && d > 0) return d;
+  const own = Number(video.duration);
+  return Number.isFinite(own) && own > 0 ? own : 0;
+}
+
+/**
+ * Ten seconds either way for whatever is playing.
+ *
+ * A channel seeks inside its rolling buffer, which the server has already written, so it is free. A `direct`
+ * file is the browser's: `currentTime` is set and it asks for a `Range`. A remuxed or transcoded file is one
+ * forward-only pipe, so a seek tears it down and asks again at the new position - a second or two of black,
+ * said out loud ("Starting at 12:34…") rather than shown as a frozen frame.
+ */
 function seekBy(sec) {
+  if (S.playingVod) return odSeek(sec);
   if (S.playing == null || !video.seekable.length) return;
   const lo = video.seekable.start(0), hi = video.seekable.end(video.seekable.length - 1);
   video.currentTime = Math.min(hi - 1, Math.max(lo, video.currentTime + sec));
   showOsd();
 }
+
+/** One seek on the film that is playing, whichever rung of the ladder it needed (`odPlay` knows the rung). */
+function odSeek(sec) {
+  const p = S.playingVod;
+  if (!p) return;
+  const dur = vodDur();
+  const at = Math.max(0, Math.min(dur > 0 ? dur - 1 : Infinity, vodPos() + sec));
+  if (p.mode === 'direct') {
+    video.currentTime = at; // the browser answers with a Range; no encoder is involved
+    showOsd(1500);
+  } else {
+    p.base = at;
+    p.url = `/vod/${p.id}/stream?pos=${Math.round(at)}`;
+    video.src = p.url;
+    video.play().catch(() => {});
+    say(`Starting at ${od.clock(at)}…`, 2500);
+  }
+  paintFilm();
+  odReport(); // a seek is a place worth storing, even if the tab closes a second later
+}
+
+/**
+ * The film's transport (ODPL A4): pause, ten seconds either way, stop, a bar and `12:34 / 1:52:00`.
+ *
+ * It is built here rather than in `index.html` because that file is brand-only (`L2 8eafa5a`), and it is
+ * the same control for both rungs of the ladder: the buttons ask `odSeek`, so nothing here needs to know
+ * whether the picture is a file the browser reads or one the encoder is building.
+ */
+const filmEls = { el: null, play: null, time: null, fill: null };
+function filmBar() {
+  if (filmEls.el) return filmEls.el;
+  const btn = (label, title, onclick) => h('button', { class: 'odfbtn', title, onclick }, label);
+  filmEls.play = btn('⏸', 'Pause (Space)', () => togglePause());
+  filmEls.time = h('span', { class: 'odftime' });
+  filmEls.fill = h('i');
+  filmEls.el = h('div', { class: 'odfilm', id: 'odfilm' },
+    btn('⏪', 'Back 10 seconds (,)', () => odSeek(-10)),
+    filmEls.play,
+    btn('⏩', 'Forward 10 seconds (.)', () => odSeek(10)),
+    btn('✕', 'Stop watching (S)', () => stopPlaying()),
+    h('div', { class: 'odftrack' }, filmEls.fill),
+    filmEls.time);
+  $('#player').append(filmEls.el);
+  return filmEls.el;
+}
+
+/**
+ * Draw the transport, or take it away. In a window it stays up for as long as the film does; in fullscreen it
+ * is the banner's company - both up, or neither - and the banner is what `showOsd`/`hideOsd` already decide.
+ */
+function paintFilm() {
+  const el = filmBar(), on = !!S.playingVod;
+  el.classList.toggle('show', on && (!document.fullscreenElement || $('#osd').classList.contains('show')));
+  if (!on) return;
+  const at = vodPos(), dur = vodDur();
+  filmEls.play.textContent = video.paused ? '▶' : '⏸';
+  filmEls.play.title = video.paused ? 'Play (Space)' : 'Pause (Space)';
+  filmEls.fill.style.width = `${dur > 0 ? Math.min(100, Math.max(0, (at / dur) * 100)) : 0}%`;
+  filmEls.time.textContent = `${od.clock(at)} / ${dur > 0 ? od.clock(dur) : '—'}`;
+}
+video.addEventListener('timeupdate', () => { if (S.playingVod) paintFilm(); });
+video.addEventListener('play', () => { if (S.playingVod) paintFilm(); });
+video.addEventListener('pause', () => { if (S.playingVod) paintFilm(); });
 function goLive() {
   if (!S.hls) return;
   video.currentTime = S.hls.liveSyncPosition || video.currentTime;
@@ -896,6 +1090,7 @@ $('#video').addEventListener('dblclick', toggleFullscreen);
 $('#backBtn').addEventListener('click', exitFullscreen);
 $('#stopBtn').addEventListener('click', stopPlaying);
 document.addEventListener('fullscreenchange', () => {
+  paintFilm(); // out of fullscreen the transport stays up for as long as the film does (ODPL A4, Q3)
   // back on the guide: highlight what is currently playing
   if (!document.fullscreenElement && S.playing != null) {
     const ci = S.channels.findIndex((c) => c.id === S.playing);
@@ -946,6 +1141,7 @@ addEventListener('keydown', (e) => {
     modal: !$('#modal').classList.contains('hidden'),
     card: S.card,
     ondemand: S.mode === 'ondemand', // the grid, its detail pages and the series page (OND O6)
+    film: !!S.playingVod, // a file is playing: the arrows are its transport, not the library's (ODPL A4)
   });
   if (!act) return;
   switch (act.action) {
@@ -990,6 +1186,10 @@ addEventListener('keydown', (e) => {
   }
   e.preventDefault();
 });
+
+// A rail's page is measured from the window, so a resize re-measures instead of waiting for the next key
+// press to notice the posters no longer fit (ODPL A1).
+addEventListener('resize', () => { if (S.mode === 'ondemand' && S.ond.view === 'rails') renderGuide(); });
 
 // clock + periodic refresh
 setInterval(() => {

@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import Fastify from 'fastify';
 import { openDb } from '../src/db.js';
-import { browse, rows, series, continueWatching, positionOf, recordProgress, registerOnDemand } from '../src/ondemand.js';
+import { browse, rows, series, continueWatching, positionOf, recordProgress, registerOnDemand, dayOf, shuffled } from '../src/ondemand.js';
 
 // The On Demand view reads the same two tables the guide does, but nothing it shows ever went through
 // `programmes`: a film is a row in `items`, and a series is the `shows` row its episodes hang from.
@@ -406,11 +406,47 @@ test('a genre or a decade under four titles is not a shelf, and a decade groups 
     assert.equal(ids.includes('genre:Action'), true, 'four is a shelf');
     assert.equal(ids.includes('decade:1990'), true);
 
-    const nineties = railOf(rows(db, { screen: 'movies' }), 'decade:1990');
-    assert.deepEqual(nineties.items.map((r) => r.title), ['Alpha', 'Bravo', 'Charlie', 'Delta'], 'a rail is in title order');
+    const day = '2026-12-04';
+    const nineties = railOf(rows(db, { screen: 'movies', day }), 'decade:1990');
+    assert.deepEqual(nineties.items.map((r) => r.title).sort(), ['Alpha', 'Bravo', 'Charlie', 'Delta'],
+      'a decade rail holds its own four, in whatever order the day gave them');
+    assert.deepEqual(railOf(rows(db, { screen: 'movies', day }), 'decade:1990').items.map((r) => r.title),
+      nineties.items.map((r) => r.title), 'and the same day answers the same shelf twice');
     assert.deepEqual(browse(db, { decade: 1990 }).items.map((r) => r.title), ['Alpha', 'Bravo', 'Charlie', 'Delta'],
-      'and its See all narrows the grid to the same four');
+      'and its See all narrows the grid to the same four, which the grid still sorts by title');
   } finally { done(); }
+});
+
+// The shelves a viewer browses are shuffled from the day (ODPL A2/D2), and the four rails whose order *is*
+// their meaning are not: an "added" rail in a random order is a rail that has stopped being recently added.
+test('the shelves shuffle from the day, and the rails with a meaning keep their order', () => {
+  const { db, lib, film, done } = fresh('videodyne-ond-shuffle-');
+  try {
+    const movies = lib('Films', 'movies');
+    const titles = Array.from({ length: 12 }, (_, i) => `Film ${String(i + 1).padStart(2, '0')}`);
+    titles.forEach((t) => film(movies, t, { year: 1999, genres: ['Action'] }));
+
+    const shelf = (day) => railOf(rows(db, { screen: 'movies', day }), 'decade:1990').items.map((r) => r.title);
+    const one = shelf('2026-12-04');
+    assert.deepEqual(shelf('2026-12-04'), one, 'the same day gives every viewer, and every reload, the same shelf');
+    assert.notDeepEqual(shelf('2026-12-05'), one, 'and the next day gives another one');
+    assert.deepEqual([...one].sort(), titles, 'while holding exactly the same titles, so nothing is gained or lost');
+
+    const added = railOf(rows(db, { screen: 'movies', day: '2026-12-04' }), 'added').items.map((r) => r.title);
+    assert.deepEqual(added, titles.slice().reverse(), 'recently added is still the scan order, newest file first');
+    assert.deepEqual(railOf(rows(db, { screen: 'movies', day: '2026-12-05' }), 'added').items.map((r) => r.title), added,
+      'and no day shuffles it');
+  } finally { done(); }
+});
+
+test('a shuffle is decided by its seed, and never loses or reorders what it was given', () => {
+  const list = ['a', 'b', 'c', 'd', 'e'];
+  assert.deepEqual(shuffled(list, 'x'), shuffled(list, 'x'), 'one seed, one order - everywhere');
+  assert.deepEqual([...shuffled(list, 'x')].sort(), list, 'every title survives it');
+  assert.deepEqual(list, ['a', 'b', 'c', 'd', 'e'], 'and the list it was handed is not reordered in place');
+  assert.deepEqual(shuffled([], 'x'), [], 'nothing shuffles to nothing');
+  assert.deepEqual(shuffled(['only'], 'x'), ['only'], 'and one title has nowhere to go');
+  assert.match(dayOf(new Date(2026, 11, 4, 23, 59).getTime()), /^2026-12-04$/, 'the day is the local date, not UTC');
 });
 
 test('the rails route answers a screen, and a continue rail holds only what that screen plays', async () => {

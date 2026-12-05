@@ -32,6 +32,7 @@ export function newState() {
     view: 'rails', screen: 'home', rows: [], row: 0, from: 'rails',
     item: null, showId: null, loading: true, error: '', sel: 0, epSel: 0,
     hero: null, heroPlot: '', hbtn: 0, filters: false,
+    page: {}, fit: {}, // per-rail page index and the measured fit that decides one (ODPL A1)
     facets: { genre: [], year: [], type: { movie: 0, series: 0 } },
   };
 }
@@ -96,6 +97,29 @@ export function progressFraction(position, duration) {
   const p = Number(position) || 0, d = Number(duration) || 0;
   if (!(d > 0) || p <= 0) return 0;
   return Math.min(1, p / d);
+}
+
+/**
+ * What a rail has room for: the tile width, how many of them fit, and how many pages that makes (ODPL A1).
+ *
+ * The arrows take their room out of the row rather than out of the last poster - that is the difference
+ * between "the strip runs off the end" and "the strip holds a whole number of them". `avail` less a gutter
+ * at each edge is divided into as many whole tiles as fit, and the tile becomes the exact width that fills
+ * what is left, clamped to 148..240 so a narrow window gets one poster of a usable size rather than a giant
+ * one. Pure: the measurement is the caller's, which is what lets a test assert three widths without a
+ * browser.
+ *
+ * `avail` of 0 - a hidden page, or a caller with nothing to measure - answers one page of everything. A
+ * wrong measurement may make the shelf ugly; it must never make a title unreachable.
+ */
+export function fitStrip(avail, count, { tile = 200, gap = 20, arrow = 44, min = 148, max = 240 } = {}) {
+  const n = Math.max(0, Number(count) || 0);
+  const a = Number(avail) || 0;
+  if (!(a > 0)) return { tile, per: Math.max(1, n), pages: 1 };
+  const room = Math.max(min, a - 2 * arrow); // the arrow gutters, as `.odstrip.paged` pads them in style.css
+  const per = Math.max(1, Math.floor((room + gap) / (tile + gap)));
+  const width = Math.max(min, Math.min(max, Math.floor((room - (per - 1) * gap) / per)));
+  return { tile: width, per, pages: Math.max(1, Math.ceil(n / per)) };
 }
 
 // ------------------------------------------------------------------ the views
@@ -263,6 +287,23 @@ export function grid(h, art, st, on) {
 }
 
 /**
+ * A rail's two arrows (ODPL D1): `‹` and `›`, disabled at an end so the pair never moves under the pointer,
+ * and absent entirely when the rail fits on one page - a button that is not drawn cannot be mistaken for a
+ * scrollbar, and a rail of six titles has nothing to page. `page` is 0-based.
+ */
+export function railPager(h, page, pages, on) {
+  if (!(pages > 1)) return null;
+  const arrow = (dir, label) => {
+    const off = dir < 0 ? page <= 0 : page >= pages - 1;
+    return h('button', {
+      class: `odpagebtn ${dir < 0 ? 'prev' : 'next'}`, 'aria-label': dir < 0 ? 'Earlier titles' : 'Later titles',
+      disabled: off ? true : null, onclick: () => { if (!off) on(dir); },
+    }, label);
+  };
+  return [arrow(-1, '‹'), arrow(1, '›')];
+}
+
+/**
  * The screens (ODHM): Home, Movies and TV Shows, each a stack of rails - Continue watching, Recently
  * added, Recently released, then one per genre and one per decade. The server composes them
  * (`GET /api/ondemand/rows`), so this draws what it is given and decides nothing about order.
@@ -270,6 +311,11 @@ export function grid(h, art, st, on) {
  * The cursor is a pair: `st.row` is the rail, `st.sel` the tile in it, so a rail's length is its own
  * `items.length` and nothing has to be measured in the DOM. Only the rail the cursor is on marks a tile,
  * which is what keeps a screen with eight rails from looking like eight selections.
+ *
+ * A rail holds one page of posters at a time (ODPL A1): `st.fit` is the measured fit and `st.page` the
+ * rail's own page, so the strip is never scrolled - it is cut - and the arrows page exactly what was cut.
+ * The page index rather than a pixel offset is what lets a re-render put the same tiles back, which
+ * `odPaintSelection` in the host does on every cursor move.
  */
 export function rails(h, art, st, on) {
   if (st.error) return h('div', { class: 'odmsg' }, `Could not read the library: ${st.error}`);
@@ -278,16 +324,52 @@ export function rails(h, art, st, on) {
       : 'Nothing to show: add a library in Setup, and the shelves fill in as the scan finds titles.');
   }
   const row = st.row ?? 0, sel = st.sel ?? 0;
-  return h('div', { class: 'odrails' }, ...st.rows.map((rail, ri) => h('section', {
-    class: `odrail ${ri === row ? 'on' : ''}`, 'data-rail': rail.id,
-  },
-  h('div', { class: 'odrailhead' },
-    h('h3', {}, rail.title),
-    // a continue rail is all of itself, so there is nothing beyond it to open
-    rail.kind === 'continue' ? null : h('button', { class: 'odsee', onclick: () => on.rail(rail) }, 'See all ›')),
-  h('div', { class: 'odstrip' }, ...rail.items.map((it, i) => tile(h, art, it, ri === row && i === sel, on))))));
+  return h('div', { class: 'odrails' }, ...st.rows.map((rail, ri) => {
+    const fit = st.fit?.[rail.id] || fitStrip(0, rail.items.length);
+    const page = Math.min(Math.max(0, Number(st.page?.[rail.id]) || 0), Math.max(0, fit.pages - 1));
+    const from = page * fit.per;
+    const shown = rail.items.slice(from, from + fit.per);
+    return h('section', { class: `odrail ${ri === row ? 'on' : ''}`, 'data-rail': rail.id },
+      h('div', { class: 'odrailhead' },
+        h('h3', {}, rail.title),
+        // a continue rail is all of itself, so there is nothing beyond it to open
+        rail.kind === 'continue' ? null : h('button', { class: 'odsee', onclick: () => on.rail(rail) }, 'See all ›')),
+      h('div', { class: 'odrailbody' },
+        h('div', { class: `odstrip ${fit.pages > 1 ? 'paged' : ''}`, style: `--od-tile:${fit.tile}px` },
+          ...shown.map((it, i) => tile(h, art, it, ri === row && from + i === sel, on))),
+        ...(railPager(h, page, fit.pages, (dir) => on.page(rail.id, dir)) || [])));
+  }));
 }
 
+
+/**
+ * The library's reading of the guide header (ODPL A3/D6).
+ *
+ * `#info` exists to describe whatever the cursor is on - a programme while the guide is up, a file while
+ * the library is - so this is the same box with the same words, built from a catalogue row: the poster, the
+ * title, what it is, and one line of plot. It replaces the schedule's body rather than sitting beside it,
+ * because a header naming a programme the viewer is not looking at is the one thing it must never do. The
+ * classes are the ones `showInfo` already draws (`.sub`, `.meta`, `.plot`), so no theme block is edited and
+ * every one of the twelve themes keeps its own type.
+ *
+ * The poster is the only thing allowed to be missing (`runtime = 0` is ordinary, `src/media.js`), and a
+ * title with no art keeps the box the art would have filled rather than collapsing the header.
+ */
+export function odInfo(h, art, it, eyebrow) {
+  const where = it.season != null && it.episode != null ? `S${it.season}E${it.episode}`
+    : it.kind === 'series' ? 'Series' : 'Film';
+  const bits = [it.sub || '', it.year ? String(it.year) : '', it.mpaa || '',
+    it.runtime ? `${Math.round(it.runtime / 60)} min` : '',
+    it.rating ? `★ ${Number(it.rating).toFixed(1)}` : ''].filter(Boolean);
+  return [
+    it.posterId ? art(it.posterId) : null,
+    h('div', { style: 'min-width:0' },
+      h('div', { class: 'sub' }, eyebrow || 'On demand'),
+      h('h2', {}, it.title || 'Untitled'),
+      h('div', { class: 'meta' }, [where, ...bits].filter(Boolean).join(' · ')),
+      h('div', { class: 'plot' }, it.plot || '')),
+  ];
+}
 
 /**
  * Every episode of a series in the order the page draws them, each carrying `showId` -> `[episode]`.
