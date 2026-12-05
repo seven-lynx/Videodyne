@@ -13,6 +13,12 @@ here.
 
 ### Added
 
+- The Android TV banner has a master, so the one image a client loads that nothing could regenerate
+  is now produced like every other. `Images/Assets/12.png` is a 640x360 plate with the wordmark
+  composited onto it, `brand/brand.json` names it as the `banner` master, and `node brand/export.mjs`
+  writes `android/app/src/main/res/drawable-nodpi/banner.png` from it byte for byte (#48). The
+  wordmark is composited and not generated: the model that draws the plate misspells type.
+
 - A device pairs from its own screen. The server mints an eight-character PIN that lives five
   minutes, is spent by the first device that types it, and is drawn from an alphabet with no `0`,
   `1`, `I`, `O`, `L` or `U`, so nothing shown on a screen can be read as something else and typed
