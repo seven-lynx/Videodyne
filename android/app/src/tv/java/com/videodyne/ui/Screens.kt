@@ -414,7 +414,7 @@ private fun SettingsScreen(vm: AppVm, t: WbtvTheme, u: Float) {
     val first = vm.server.isBlank()
     BackHandler(enabled = !first) { vm.showSettings = false }
     val initialFocus = remember { FocusRequester() }
-    var address by remember { mutableStateOf(vm.server.ifBlank { "192.168.1.110:8420" }) }
+    var address by remember { mutableStateOf(vm.server) }
     var pin by remember { mutableStateOf("") }
     var accessKey by remember { mutableStateOf(vm.api.key) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -491,7 +491,8 @@ private fun SettingsScreen(vm: AppVm, t: WbtvTheme, u: Float) {
             }
 
             Heading(if (first) "Address of your Videodyne server" else "Connection", t, u)
-            OutlinedTextField(value = address, onValueChange = { address = it; error = null }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = address, onValueChange = { address = it; error = null }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("192.168.1.110:8420") })
             // The PIN is the whole of the setup for anyone who did not build the server: eight characters off
             // its own screen, spent once. The key below is only for a device handed one by hand.
             Text("PIN from the server's screen (Setup ▸ Network ▸ Pair a device)", color = t.dim, fontSize = (12 * u).sp)
