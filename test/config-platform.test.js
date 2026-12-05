@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 // lost every ident for want of a font it never had. `platformDefaults` is a function so both halves
 // are checked from either OS - a workstation is Windows and the image the Linux half must match, and
 // CI runs this file on Linux, so no assertion here may depend on the runner's own platform.
-const { platformDefaults, isNetworkPath, binFound, cfg } = await import('../src/config.js');
+const { platformDefaults, isNetworkPath, binFound, readConfig } = await import('../src/config.js');
 
 const existsIn = (...paths) => Object.assign((p) => paths.includes(p), { paths });
 
@@ -37,7 +37,11 @@ test('Linux keeps exactly the paths the image and the compose file already name'
 });
 
 test('the server listens on loopback unless a host is asked for', () => {
-  assert.equal(cfg.host, '127.0.0.1', 'a desktop app must not be reachable from the LAN by default');
+  // Read from an empty environment rather than the imported `cfg`: that object is this process's own, so
+  // a developer with VIDEODYNE_HOST exported used to be the one deciding whether this passed (#196).
+  assert.equal(readConfig({}).host, '127.0.0.1', 'a desktop app must not be reachable from the LAN by default');
+  assert.equal(readConfig({ VIDEODYNE_HOST: '0.0.0.0' }).host, '0.0.0.0', 'and the container override is the same read');
+  assert.equal(readConfig({ WBTV_CONFIG: 'D:\\profile' }).configDir, 'D:\\profile', 'the pre-rename name is still read behind the new one');
 });
 
 test('a UNC share is refused for the database, a drive letter is not', () => {

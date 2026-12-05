@@ -104,8 +104,10 @@ test('a spawn that fails rejects without starting the sample', async () => {
 });
 
 test('a probe that has not answered by the deadline rejects instead of hanging', async () => {
+  // both binaries are this node: the sample and the probe each answer deterministically, so the 0 ms
+  // deadline is the only thing left racing and the outcome is the timer rather than a missing ffmpeg (#166)
   await assert.rejects(
-    motionOf(path.join(os.tmpdir(), 'wbtv-still-wedged.mp4'), { ffprobe: process.execPath, timeoutMs: 0 }),
+    motionOf(path.join(os.tmpdir(), 'wbtv-still-wedged.mp4'), { ffmpeg: process.execPath, ffprobe: process.execPath, timeoutMs: 0 }),
     /ffprobe did not answer within 0 ms/,
   );
 });

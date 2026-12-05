@@ -47,7 +47,9 @@ const mock = http.createServer((req, res) => {
 await new Promise((r) => mock.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${mock.address().port}`;
 test.after(() => { mock.closeAllConnections?.(); mock.close(); });
-const ask = (meta, opts = {}) => mbSearch(meta, { base, gapMs: 0, ...opts });
+// The production budget is four seconds and no case here needs it: `Slow` never answers, so it passes its
+// own 40 ms over this, and a case that wedged for some other reason fails in a blink instead of in seconds.
+const ask = (meta, opts = {}) => mbSearch(meta, { base, gapMs: 0, timeoutMs: 400, ...opts });
 
 test('an official video beats the album track of the same year, and the id, year and relations come back', async () => {
   const hit = await ask({ artist: 'Mark Ronson', title: 'Uptown Funk', year: 2014 });
