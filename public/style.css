@@ -385,13 +385,22 @@ textarea { width: 100%; min-height: 80px; }
 .odrail.on .odrailhead h3 { color: var(--sel); }
 .odsee { margin-left: auto; padding: 4px 12px; font-size: .84em; background: transparent; border: 1px solid transparent; border-radius: 999px; color: var(--dim); }
 .odsee:hover, .odsee:focus { background: transparent; border-color: var(--accent); color: var(--txt); }
-/* a rail runs off the end rather than wrapping: the page scrolls down, the strip scrolls across */
-.odstrip { display: flex; gap: 20px; overflow-x: auto; overflow-y: hidden; padding: 14px 2px 16px; scroll-snap-type: x proximity; scrollbar-width: thin; }
-.odstrip .odtile { flex: 0 0 200px; width: 200px; scroll-snap-align: start; }
+/* A rail holds one page of posters rather than a scroll container (ODPL A1): `--od-tile` is measured by the
+   view so a whole number fits, and `.paged`'s 44px gutters are the room `fitStrip` reserves for the arrows.
+   Nothing here scrolls - the page scrolls down, a rail pages across in whole posters. The 8px the strip keeps
+   for itself is what lets a card's focus ring and its 6px lift be drawn instead of clipped. */
+.odrailbody { position: relative; }
+.odstrip { display: flex; gap: 20px; overflow: hidden; padding: 14px 8px 16px; }
+.odstrip.paged { padding-left: 44px; padding-right: 44px; }
+.odstrip .odtile { flex: 0 0 var(--od-tile, 200px); width: var(--od-tile, 200px); }
+.odpagebtn { position: absolute; top: 50%; width: 40px; height: 84px; transform: translateY(-50%); z-index: 3; display: flex; align-items: center; justify-content: center; font-size: 1.7em; line-height: 1; color: var(--txt); border: 1px solid var(--od-edge); border-radius: var(--od-r); background: color-mix(in srgb, var(--bg) 78%, transparent); cursor: pointer; }
+.odpagebtn.prev { left: 2px; }
+.odpagebtn.next { right: 2px; }
+.odpagebtn:hover:not(:disabled) { border-color: var(--accent); background: color-mix(in srgb, var(--cell) 74%, transparent); }
+.odpagebtn:focus-visible { outline: 3px solid var(--sel); outline-offset: 2px; }
+.odpagebtn:disabled { opacity: .26; cursor: default; }
 .odrail:not(.on) .odtile.sel { border-color: var(--od-edge); outline: none; transform: none; box-shadow: 0 2px 6px rgba(0, 0, 0, .3); }
-@media (max-width: 1400px) { .odstrip .odtile { flex-basis: 176px; width: 176px; } }
 @media (max-width: 1100px) {
-  .odstrip .odtile { flex-basis: 148px; width: 148px; }
   .odgrid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 18px; }
   .odposter { flex-basis: 140px; width: 140px; }
 }
@@ -423,3 +432,18 @@ textarea { width: 100%; min-height: 80px; }
 [data-theme="satellite"] .cell .s { color: #c9d7fb; }
 [data-theme="satellite"] .cell.sel .s { color: #222; }
 [data-theme="satellite-hd"] .cell.now.sel .t { color: var(--sel-txt); }
+
+/* The file's transport (ODPL A4). It lives in the player because it is the picture's, built in JS because
+   `index.html` is brand-only, and it sits at the top of the frame rather than the bottom: the banner owns
+   the bottom in fullscreen, and a transport that covers the banner hides the thing it is driving. Every
+   measure is a token a theme already sets, so all twelve keep their own glass and their own accent. */
+.odfilm { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 5; display: none; align-items: center; gap: 6px; max-width: calc(100% - 16px); padding: 6px 10px; border-radius: 999px; background: color-mix(in srgb, var(--cell2) 92%, transparent); border: 1px solid var(--frame); }
+.odfilm.show { display: flex; }
+.odfbtn { flex: 0 0 auto; width: 28px; height: 28px; padding: 0; border-radius: 50%; font-size: .9em; line-height: 1; }
+.odfbtn:hover { border-color: var(--accent); }
+.odftrack { flex: 1 1 60px; min-width: 28px; height: 5px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, var(--txt) 22%, transparent); }
+.odftrack i { display: block; height: 100%; width: 0; background: var(--sel); }
+.odftime { flex: 0 0 auto; font-size: .76em; color: var(--dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.player:fullscreen .odfilm { top: 14px; padding: 8px 14px; gap: 10px; }
+.player:fullscreen .odfbtn { width: 38px; height: 38px; font-size: 1.1em; }
+.player:fullscreen .odftime { font-size: .95em; }

@@ -29,6 +29,21 @@ here.
   to close the app from the collapsed player, and leaving the app was the only way to free the server's
   encoder.
 
+- A film has a transport of its own: pause, ten seconds either way, stop and a `12:34 / 1:52:00` bar, in
+  a window and in fullscreen. The arrows and `,`/`.` scrub the film instead of moving the library's cursor
+  behind it, and a remuxed or transcoded file is seeked by restarting its pipe at the new position, which
+  the bar says out loud rather than freezing.
+
+### Changed
+
+- The library's shelves are pages rather than scroll boxes. A rail draws as many whole posters as the window
+  holds and turns them with an arrow at each end, so no shelf carries a scrollbar and no poster is cut off at
+  the end of one; the genre and decade rails are shuffled once a day, so a shelf is the same all day and a
+  different one tomorrow, while Continue watching and the two recently rails keep the order their names give
+  them.
+- The header beside the player describes the poster under the cursor while the library is up - title, year,
+  runtime, rating and one line of plot - instead of the last programme that aired.
+
 ### Fixed
 
 - A PIN that works now says so on both Android apps: the phone returns to its channel list instead of
@@ -46,6 +61,10 @@ here.
   `192.168.1.110:8420` is a greyed-out example rather than a value **Connect** would dial. It used to
   be the field's contents, so the first press of Connect reached the author's own LAN on a viewer's
   network; an empty field now answers "Enter your Videodyne server address" and sends nothing.
+
+- A resume place is stored again for a file the server has to remux or transcode. That pipe reports an
+  infinite duration and restarts its own clock at every seek, so those files recorded no position at all;
+  the bar and the stored place now count from the offset the pipe was asked for.
 
 ## [0.1.7] - 2026-12-04
 

@@ -96,17 +96,39 @@ export const ONDEMAND = Object.freeze({
 const GRID_SHARED = new Set(['volume', 'seek', 'pause', 'stop', 'subtitles', 'fullscreen', 'mute', 'guide']);
 
 /**
+ * A file playing (ODPL D9). The arrows scrub the film instead of moving a selection behind it, and OK is
+ * play/pause - a picture that is not a channel must not answer as one. `Enter` is the library's while the
+ * library is up, because there it opens the tile the cursor is on; `resolveKey` is where that exception
+ * lives, so this table stays a plain reading of what the transport owns.
+ */
+export const FILM = Object.freeze({
+  ArrowLeft: ['seek', -SEEK_STEP],
+  ArrowRight: ['seek', SEEK_STEP],
+  Enter: ['pause', 0],
+});
+
+/**
  * Resolve one keystroke to an action, or `null` when the player has no use for it.
  * @param {string} key `KeyboardEvent.key`
- * @param {{fullscreen?: boolean, typing?: boolean, modal?: boolean, card?: boolean, ondemand?: boolean}} [ctx]
+ * @param {{fullscreen?: boolean, typing?: boolean, modal?: boolean, card?: boolean, ondemand?: boolean,
+ *   film?: boolean}} [ctx]
  *   `fullscreen` is the player filling the screen (the arrows are its own there), `typing` the event's
- *   target being an input, `modal` the setup dialog being open, `card` the guide's programme card, and
- *   `ondemand` the library's grid or one of its pages.
+ *   target being an input, `modal` the setup dialog being open, `card` the guide's programme card,
+ *   `ondemand` the library's grid or one of its pages, and `film` a file playing - the video's own source
+ *   rather than a channel's.
  * @returns {{action: string, step: number}|null} `step` is 0 for an action with no direction.
  */
 export function resolveKey(key, ctx = {}) {
   if (!key) return null;
   if (ctx.typing || ctx.modal) return null; // a dialog or a text field owns its own keys
+  // A film claims the transport keys before anything else answers (ODPL D9): with one playing, the arrows
+  // scrub it rather than moving a selection behind the picture, and OK is play/pause instead of a channel
+  // on a source that is not one. `Enter` is the library's while the library is up - there it opens the tile
+  // the cursor is on, because browsing with a film in the small player is a normal thing to be doing.
+  if (ctx.film) {
+    const mine = key === 'Enter' && ctx.ondemand ? null : FILM[key];
+    if (mine) return { action: mine[0], step: mine[1] };
+  }
   if (ctx.ondemand) {
     const grid = ONDEMAND[key];
     if (grid) return { action: grid[0], step: grid[1] };

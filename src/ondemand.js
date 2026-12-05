@@ -169,15 +169,63 @@ const SCREENS = new Set(['home', 'movies', 'tv']);
 const rail = (id, title, kind, scope, items) => ({ id, title, kind, scope, total: items.length, items });
 
 /**
+ * The day a screen is shuffled for, in the server's own timezone -> `YYYY-MM-DD` (ODPL A2).
+ *
+ * A shelf that reorders on every request is a shelf nobody can find anything on twice, so the seed is the
+ * date: one order for a whole day, for every viewer and every reload, and another one tomorrow. The local
+ * date rather than UTC, because "today" is the day the rest of the guide uses.
+ */
+export function dayOf(now = Date.now()) {
+  const d = new Date(now);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** A 32-bit seed from a string: FNV-1a, so the same day and rail name seed the same shuffle everywhere. */
+function seedOf(text) {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+
+/** mulberry32: one state word and four lines of arithmetic, and the same sequence for the same seed. */
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * A copy of `list` in an order only `seed` decides (ODPL A2): Fisher-Yates, so every arrangement is as likely
+ * as any other. Sorting by a hash would be one line shorter and worse - ties fall back to the order the
+ * catalogue happened to arrive in, which reads as an A-titled shelf with a few titles moved.
+ */
+export function shuffled(list, seed) {
+  const a = list.slice(), next = rng(typeof seed === 'number' ? seed : seedOf(String(seed)));
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(next() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/**
  * The screens a client asks for.
- * `q`: { screen: home|movies|tv, viewer }
+ * `q`: { screen: home|movies|tv, viewer, day }
  * -> { screen, now, year, rows: [{id, title, kind, scope, total, items}], facets }
+ *
+ * `day` is the server's own - a shelf is shuffled for a date, and the route passes today - and exists as an
+ * argument only so a test can ask for two of them (ODPL A2).
  */
 export function rows(db, q = {}) {
   const screen = SCREENS.has(q.screen) ? q.screen : 'home';
   const type = screen === 'movies' ? 'movie' : screen === 'tv' ? 'series' : null;
   const shelf = catalogue(db).filter((r) => !type || r.kind === type);
   const year = new Date().getFullYear();
+  const day = q.day || dayOf();
   const out = [];
 
   // Continue watching is the one rail that is not the catalogue: a place belongs to a file, so an
@@ -206,20 +254,22 @@ export function rows(db, q = {}) {
   }
 
   // One rail per genre, biggest first, then one per decade (Q2). A genre is the item's own first tag,
-  // as the chip row counts it, so a film tagged Action/Sci-Fi appears in Action alone.
+  // as the chip row counts it, so a film tagged Action/Sci-Fi appears in Action alone. The shelves are
+  // shuffled from the day (ODPL D2/D3), so a viewer meets a different twenty each day and the same twenty
+  // within it; the slice comes after the shuffle, or the seed would only reorder the same A-titled list.
   const genres = [...tally(shelf, (r) => (r.genres.length ? [r.genres[0]] : []))]
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, MAX_GENRES);
   for (const [name, n] of genres) {
     if (n < MIN_RAIL) continue;
     out.push(rail(`genre:${name}`, name, 'genre', { type, genre: name },
-      shelf.filter((r) => r.genres.includes(name)).sort(byTitle).slice(0, RAIL)));
+      shuffled(shelf.filter((r) => r.genres.includes(name)), `${day}|genre:${name}`).slice(0, RAIL)));
   }
   const decades = [...tally(shelf, (r) => (r.year ? [decadeOf(r.year)] : []))]
     .sort((a, b) => b[1] - a[1] || b[0] - a[0]).slice(0, MAX_DECADES);
   for (const [d, n] of decades) {
     if (n < MIN_RAIL) continue;
     out.push(rail(`decade:${d}`, `${d}s`, 'decade', { type, decade: d },
-      shelf.filter((r) => decadeOf(r.year) === d).sort(byTitle).slice(0, RAIL)));
+      shuffled(shelf.filter((r) => decadeOf(r.year) === d), `${day}|decade:${d}`).slice(0, RAIL)));
   }
 
   return { screen, now: Math.floor(Date.now() / 1000), year, rows: out, facets: facetsOf(shelf) };
@@ -356,8 +406,12 @@ export function positionOf(db, viewer, item) {
 export function registerOnDemand(app, db) {
   app.get('/api/ondemand', (req) => browse(db, req.query || {}));
   // The same shelf read as rails, for the Home / Movies / TV Shows screens: bounded per rail, so a
-  // library of thousands answers a screen rather than a dump (ODHM).
-  app.get('/api/ondemand/rows', (req) => rows(db, req.query || {}));
+  // library of thousands answers a screen rather than a dump (ODHM). `day` is deliberately not taken from
+  // the query - a shelf's order belongs to the server's calendar, not to a client's (ODPL A2).
+  app.get('/api/ondemand/rows', (req) => {
+    const q = req.query || {};
+    return rows(db, { screen: q.screen, viewer: q.viewer });
+  });
   app.get('/api/shows/:id', (req, reply) => {
     const s = series(db, req.params.id);
     if (!s) return reply.code(404).send({ error: 'no such series' });
