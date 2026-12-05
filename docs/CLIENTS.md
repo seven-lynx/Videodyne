@@ -5,10 +5,10 @@ Five ways to watch, one server. Everything a client needs comes from the HTTP AP
 
 | Client | Where | Language | Lines | Playback |
 |---|---|---|---|---|
-| Web UI | `public/` | vanilla JS, no framework and no bundler | 795 (`app.js`) + 18.7 KB CSS | `hls.js` from `/vendor/`, or native HLS on Safari |
-| Android TV / Fire TV | `android/`, the `tv` flavor | Kotlin, Jetpack Compose, Media3 | 544 in `src/tv` + 846 shared | ExoPlayer |
-| Android (phone) | `android/`, the `phone` flavor | Kotlin, Jetpack Compose, Media3 | 610 in `src/phone` + 846 shared | ExoPlayer |
-| Desktop | `desktop/` | Electron shell + Node supervisor (`embedded.js`, `supervisor.js`) | 524 (`main.js`, the supervisor, `preload.js`, `connect.html`) | the web UI in a `BrowserWindow` |
+| Web UI | `public/` | vanilla JS, no framework and no bundler | 2197 (`app.js`) + 35.5 KB CSS | `hls.js` from `/vendor/`, or native HLS on Safari |
+| Android TV / Fire TV | `android/`, the `tv` flavor | Kotlin, Jetpack Compose, Media3 | 552 in `src/tv` + 1151 shared | ExoPlayer |
+| Android (phone) | `android/`, the `phone` flavor | Kotlin, Jetpack Compose, Media3 | 639 in `src/phone` + 1151 shared | ExoPlayer |
+| Desktop | `desktop/` | Electron shell + Node supervisor (`embedded.js`, `supervisor.js`) | 806 (`main.js`, the supervisor, `preload.js`, `connect.html`) | the web UI in a `BrowserWindow` |
 | Roku | `roku/` | BrightScript + SceneGraph, no build step and no bundler | 119 in `source/` + 194 in `components/`, and a 7-line manifest | the device's own `Video` node on the broadcaster's HLS |
 
 The web UI is also the setup screen: libraries, sources, channels, ads, announcements, music videos and
@@ -100,6 +100,7 @@ it; `−`/`+` volume, `,`/`.` seek, Enter, 0–9, Space, `S` to stop watching, `
   `Access-Control-Allow-Origin: *` (`server.js:45-49`), so an IPTV or web player served from another
   host can read the guide and the streams. Nothing that changes data is opened up.
 - **The TV app starts on the last channel**, like a television, rather than on the guide. **The phone app starts on the list** and tunes only when a channel is tapped, because opening an app is not watching.
+- **The phone's player carries a transport bar** under the picture - 30 seconds either way, pause, stop, and fullscreen - and **Back** collapses it, then leaves the channel, and only then closes the app. The TV app draws no bar at all: rewind, fast-forward and pause are keys on the remote, there is no stop, and Back there asks twice before the app closes.
 - **The desktop app is a shell around the web UI**, not a fourth UI. It can point at another machine's
   server, or carry one itself: `src/server.js` runs as a child of the window (`desktop/embedded.js`),
   on port 8420 or the next free one, and is restarted with a backoff if it dies. Closing the window

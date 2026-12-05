@@ -57,7 +57,9 @@ import coil.compose.AsyncImage
 import com.videodyne.AppVm
 import com.videodyne.Channel
 import com.videodyne.ChannelFilter
+import com.videodyne.Pairing
 import com.videodyne.PhoneAppVm
+import com.videodyne.PhoneNav
 import com.videodyne.Programme
 import com.videodyne.R
 import com.videodyne.Themes
@@ -100,8 +102,17 @@ fun PhoneRoot(vm: PhoneAppVm) {
         var info by remember { mutableStateOf<Programme?>(null) }
         // the view model opens settings by itself when no server has been configured yet
         LaunchedEffect(vm.showSettings) { if (vm.showSettings) tab = Tab.SETTINGS }
+        // and closes it the other way round: a pairing that worked moves the user to what it was for,
+        // instead of leaving them on Settings with a spent PIN and no word that anything happened
+        LaunchedEffect(vm.justConnected) {
+            if (vm.justConnected != null) { tab = Tab.NOW; vm.clearJustConnected() }
+        }
 
-        BackHandler(enabled = expanded) { expanded = false }
+        // Back collapses a fullscreen player, then leaves the channel, then lets Android close the app
+        val back = PhoneNav.back(playing = vm.playingId != null, expanded = expanded)
+        BackHandler(enabled = back != PhoneNav.Back.NONE) {
+            if (back == PhoneNav.Back.COLLAPSE) expanded = false else vm.stopWatching()
+        }
 
         Box(Modifier.fillMaxSize().background(t.bg)) {
             Column(Modifier.fillMaxSize()) {
@@ -109,6 +120,8 @@ fun PhoneRoot(vm: PhoneAppVm) {
                     PlayerPane(
                         vm, t, expanded = expanded,
                         onExpand = { expanded = !expanded },
+                        // a stop from fullscreen leaves nothing on screen, so the list comes back with it
+                        onStop = { expanded = false; vm.stopWatching() },
                         modifier = if (expanded) Modifier.weight(1f) else Modifier.fillMaxWidth().aspectRatio(16f / 9f),
                     )
                 }
@@ -163,7 +176,7 @@ private fun BottomBar(tab: Tab, t: WbtvTheme, onTab: (Tab) -> Unit) {
 // ------------------------------------------------------------------ the player
 
 @Composable
-private fun PlayerPane(vm: AppVm, t: WbtvTheme, expanded: Boolean, onExpand: () -> Unit, modifier: Modifier) {
+private fun PlayerPane(vm: AppVm, t: WbtvTheme, expanded: Boolean, onExpand: () -> Unit, onStop: () -> Unit, modifier: Modifier) {
     var controls by remember { mutableStateOf(true) }
     // the transport fades out while something plays; it stays put while paused or tuning, because
     // that is when the viewer is looking for it
@@ -226,6 +239,7 @@ private fun PlayerPane(vm: AppVm, t: WbtvTheme, expanded: Boolean, onExpand: () 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Glyph("⏪ 30", t) { vm.seekBy(-30) }
                     Glyph(if (vm.paused) "▶  Play" else "⏸  Pause", t, on = vm.paused) { vm.togglePause() }
+                    Glyph("⏹", t) { onStop() }
                     Glyph("⏩ 30", t) { vm.seekBy(30) }
                     Spacer(Modifier.weight(1f))
                     Glyph(if (expanded) "⤡" else "⤢", t) { onExpand() }
@@ -462,7 +476,7 @@ private fun ProgrammeDialog(vm: AppVm, t: WbtvTheme, p: Programme, onDismiss: ()
 @Composable
 private fun PhoneSettings(vm: PhoneAppVm, t: WbtvTheme, modifier: Modifier) {
     val first = vm.server.isBlank()
-    var address by remember { mutableStateOf(vm.server.ifBlank { "192.168.1.110:8420" }) }
+    var address by remember { mutableStateOf(vm.server) }
     var pin by remember { mutableStateOf("") }
     var byHand by remember { mutableStateOf(false) }
     var accessKey by remember { mutableStateOf(vm.api.key) }
@@ -481,9 +495,15 @@ private fun PhoneSettings(vm: PhoneAppVm, t: WbtvTheme, modifier: Modifier) {
             color = t.dim, fontSize = 12.sp,
         )
         Heading("Connection", t)
+        // the one line a first-time user needs: this app now belongs to that server, and nothing was copied
+        // by hand. Silent where the device has never been paired, because there is nothing to confirm.
+        Pairing.notice(null, vm.server)?.let { said ->
+            Text("✓ $said", color = t.sel, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        }
         OutlinedTextField(
             value = address, onValueChange = { address = it; error = null }, singleLine = true,
-            label = { Text("Server address") }, modifier = Modifier.fillMaxWidth(),
+            label = { Text("Server address") }, placeholder = { Text("192.168.1.110:8420") },
+            modifier = Modifier.fillMaxWidth(),
         )
         // The PIN first: it is the whole of the setup for anyone who did not build the server, and the key
         // below is for a device that was handed one by hand.

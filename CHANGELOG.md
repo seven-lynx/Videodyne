@@ -24,6 +24,11 @@ here.
   the `.appx` a Store submission starts from, and it is a manual run because the identity it is signed
   with is the owner's.
 
+- A channel started on the phone can be stopped. Its player's transport gains a stop control beside
+  pause, and **Back** collapses a fullscreen player, returns to the list, then closes the app - it used
+  to close the app from the collapsed player, and leaving the app was the only way to free the server's
+  encoder.
+
 - A film has a transport of its own: pause, ten seconds either way, stop and a `12:34 / 1:52:00` bar, in
   a window and in fullscreen. The arrows and `,`/`.` scrub the film instead of moving the library's cursor
   behind it, and a remuxed or transcoded file is seeked by restarting its pipe at the new position, which
@@ -40,6 +45,22 @@ here.
   runtime, rating and one line of plot - instead of the last programme that aired.
 
 ### Fixed
+
+- A PIN that works now says so on both Android apps: the phone returns to its channel list instead of
+  staying on Settings with a spent PIN in the field, and Settings carries a `✓ Connected to <address>` line
+  once the device is paired. A refused PIN is still exactly the sentence it was, and a device that has
+  never been paired shows nothing.
+
+- The desktop app's *Let the TVs and phones on my network watch too* now opens one dual-stack socket
+  (`::`) instead of an IPv4-only one (`0.0.0.0`). With the old answer a machine whose LAN address is an
+  IPv6 one could not be reached from outside the house at all - and behind a carrier-grade NAT an IPv6
+  address is the only door there is. A machine with no IPv6 stack keeps the IPv4 wildcard, so nothing that
+  worked before stops working.
+
+- A fresh install of either Android app opens with an empty **Server address** field, and
+  `192.168.1.110:8420` is a greyed-out example rather than a value **Connect** would dial. It used to
+  be the field's contents, so the first press of Connect reached the author's own LAN on a viewer's
+  network; an empty field now answers "Enter your Videodyne server address" and sends nothing.
 
 - A resume place is stored again for a file the server has to remux or transcode. That pipe reports an
   infinite duration and restarts its own clock at every seek, so those files recorded no position at all;

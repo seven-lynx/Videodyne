@@ -34,4 +34,16 @@ object Pairing {
 
     /** All eight characters are there and all of them can be in a PIN. */
     fun complete(typed: String): Boolean = problem(typed) == null
+
+    /**
+     * What the screen says about a pairing: the refusal when there was one, the confirmation when there
+     * was not, and nothing at all when this device has never been paired. A PIN that worked used to close
+     * Settings in silence, which reads exactly like the button having done nothing - and the PIN is the
+     * whole of the setup for anyone who did not build the server.
+     */
+    fun notice(error: String?, server: String): String? = when {
+        error != null -> error
+        server.isBlank() -> null
+        else -> "Connected to $server"
+    }
 }

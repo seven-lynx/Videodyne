@@ -10,7 +10,7 @@ import supervisor from '../desktop/supervisor.js';
 // whether a server starts, stays up or is left running is proved here through the seams each module
 // offers: a fake spawn, a fake port probe, a fake fetch, a fake clock. No socket is bound, no ffmpeg
 // is run and no process is signalled.
-const { serverEnv, nextBackoff, bindable, freePort, waitForHealth, resolveRuntime, createEmbedded,
+const { serverEnv, nextBackoff, bindable, freePort, lanHost, waitForHealth, resolveRuntime, createEmbedded,
   DEFAULT_PORT, BACKOFF, GIVE_UP_AFTER, BIND_HOSTS } = embedded;
 const { killTree, killArgs, createLog } = supervisor;
 
@@ -82,6 +82,25 @@ test('a port the container holds on the wildcard is taken, even where loopback a
   assert.equal(await probe(DEFAULT_PORT), false, 'loopback alone calls the container\'s port free');
   assert.equal(await freePort(DEFAULT_PORT, probe), DEFAULT_PORT + 1,
     'so the window lands on 8421, not on the container that already answers there');
+});
+
+test('the LAN answer reaches the child dual-stack, and stays IPv4 where the machine has no IPv6', async () => {
+  // #191: the wizard answers `0.0.0.0`, which is IPv4 only - so a server this app started could never
+  // answer the public IPv6 address a phone on mobile data actually used, and the only door a carrier-grade
+  // NAT connection has is an IPv6 one. `::` answers both families on one listener.
+  assert.equal(await lanHost('0.0.0.0', { canBind: async () => true }), '::',
+    'a machine with an IPv6 stack gets the one socket that answers IPv4 and IPv6');
+  assert.equal(await lanHost('0.0.0.0', { canBind: async () => false }), '0.0.0.0',
+    'no IPv6 stack: the wildcard stays IPv4 rather than a child that cannot bind and restart-loops');
+  assert.equal(
+    await lanHost('127.0.0.1', { canBind: async () => { throw new Error('probed loopback'); } }),
+    '127.0.0.1',
+    'loopback is not a LAN answer, so the stack is never asked',
+  );
+  assert.equal(
+    await lanHost('0.0.0.0', { canBind: async (host, port) => host === '::' && port === 0 }), '::',
+    'the probe asks port 0: it is a question about the family, never about a busy port',
+  );
 });
 
 test('the health gate waits through refusals until /healthz answers ok', async () => {
