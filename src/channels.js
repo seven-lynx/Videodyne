@@ -903,3 +903,13 @@ export function setCustomChannelSources(db, channelId, { libraryIds = [] } = {})
   inferChannels(db);
   return db.prepare(`SELECT ${CHANNEL_COLUMNS} FROM channels WHERE id=?`).get(ch.id);
 }
+
+/**
+ * The genres a music-video channel may be filed under, one per roster family and named by the tag that
+ * family keys on. The offer's rows already treat a family's first tag as the one that resolves to its
+ * brand (`test/music.test.js`), so a channel the owner pastes picks from this list rather than inventing
+ * one: a tag no family names files every video under the catch-all, and the owner is told nothing.
+ */
+export function musicGenres() {
+  return MUSIC_FAMILIES.map((f) => ({ tag: f.genres[0], brand: f.brand, videoOnly: !!f.videoOnly }));
+}

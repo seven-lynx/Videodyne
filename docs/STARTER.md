@@ -161,7 +161,9 @@ it has instead is a URL that must be one, an `optIn` mark that keeps it off a fi
   *Music channels (iptv-org)* suggestion (`LIVE_PRESETS` in `src/server.js`), which is health-checked
   like any other community list. A live music pack is the label's own stream, which is a different
   thing and does not pretend otherwise. A music-video *channel* is a third thing, and the section below
-  is it: a curator's own channel offered for the owner to add, read at runtime, never pinned here.
+  is it: a curator's own channel offered for the owner to add, read at runtime, never pinned here - and a
+  **playlist** the owner pastes is that same thing in the shape such a rotation usually travels in, added
+  the same way and pinned no more than a channel is.
 
 ## A YouTube channel, opt-in
 
@@ -177,6 +179,15 @@ uploads shorter than 40 minutes are dropped and the rest are stored as films wit
 newest first. That is what turns an official channel of full games into a replay channel rather than a
 shuffle of highlights. The minimum is a scanner option (`src/youtube.js`), not a setting: a channel that
 posts no long video is left as it was, with the scan saying why.
+
+Filing that same paste under one of the guide's own music genres makes it a **music video channel**
+instead. On the Libraries tab's *Music video channels* table, `POST /api/music/channels {url, genre}`
+takes a channel page **or a playlist** and adds it as a `youtube_music` library (`src/music.js`). A
+playlist is the shape a 24/7-style rotation usually travels in - a curator's queue kept on YouTube - so
+this is how one is rebuilt here without relaying anybody's stream: it is still an address read at scan
+time and never a copy, and its videos land on that genre's channel with the Artist - Title lower-third,
+and with the pop-up facts (POP) a music video already gets. The genre has to be one `MUSIC_FAMILIES`
+names, or the videos fall to the catch-all and the owner is offered a channel that never fills.
 
 A listing that comes back empty, a channel yt-dlp cannot read and a missing yt-dlp all leave the
 library as it was and say so in the scan, because "every video was deleted" and "a sign-in wall" look

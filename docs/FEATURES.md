@@ -94,6 +94,7 @@ The complete feature list, by area. For what's new in each version see the [rele
 ## Music and radio
 
 - **Music-video channels** playing back to back with an **Artist - Title lower-third**. Uses `<musicvideo>` NFOs, or just name files `Artist - Title.mp4`.
+- **Your own music-video channel from a YouTube playlist**: paste the playlist under *Music video channels* in Setup, pick the genre it airs on, and its videos join that genre's channel with the same **Artist - Title lower-third** - and the same **pop-up facts**, when they are switched on. Read at scan time and played from YouTube, so nothing is downloaded.
 - **Radio stations** from audio files (mp3, flac, m4a, ogg, ...): the screen shows **cover art, now-playing text and a live waveform**.
   - **Tidy stations**: a song plays once across different releases, tracks under 45 seconds or over 15 minutes are skipped (both adjustable), and sub-genres fold into one station per family.
   - **Station look** (Setup): classic, a blurred cover-art backdrop, or frequency bars.
