@@ -30,6 +30,7 @@ checked rather than believed.
 | script it or build a client | [API.md](API.md) — every route, payload and authentication rule |
 | know how it compares with other tools | [COMPARISON.md](COMPARISON.md) |
 | know what this fork changed, and what it offered back | [UPSTREAM.md](UPSTREAM.md) |
+| see what changed for me, release by release | [CHANGELOG.md](../CHANGELOG.md) — every notable change, newest first |
 
 ## Reading orders
 

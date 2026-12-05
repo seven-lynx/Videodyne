@@ -1,14 +1,14 @@
 # Data model
 
-One SQLite file, `<config>/videodyne.db`, opened by `src/db.js:88-108` with `journal_mode=WAL`,
+One SQLite file, `<config>/videodyne.db`, opened by `src/db.js:95-115` with `journal_mode=WAL`,
 `synchronous=NORMAL`, `foreign_keys=ON` and `busy_timeout=5000`. `node:sqlite`'s `DatabaseSync` is
 synchronous, so every write is a blocking call on the event loop — which is why transactions are kept
-short and never contain an `await` (`db.js:141-144`).
+short and never contain an `await` (`db.js:148-151`).
 
 ## 1. Rules that outlive any one table
 
-- **A new column is two edits.** It goes into `SCHEMA` (`db.js:7-83`) *and* into a `migrate()` block
-  (`db.js:110-139`). A fresh database gets it from `SCHEMA`; an installed one gets it from the ALTER.
+- **A new column is two edits.** It goes into `SCHEMA` (`db.js:14-90`) *and* into a `migrate()` block
+  (`db.js:117-146`). A fresh database gets it from `SCHEMA`; an installed one gets it from the ALTER.
   Adding only one half is the defect that produced issue #2.
 - **JSON lives in TEXT.** `studios`, `genres`, `actors` on `shows`/`items` and `segments` on
   `promos` are `JSON.stringify`d arrays. Readers parse them directly (`guide.js:30`), so a writer that
@@ -21,9 +21,9 @@ short and never contain an `await` (`db.js:141-144`).
   a row, a path or a log line.
 - **Validity before value.** `runtime = 0` means "unknown", not "zero seconds". `probed` is
   `0` never, `1` known (measured or supplied by an NFO), `2` failed — and a failure is retried on the
-  ladder in `media.js:103` (`0`, 1 h, 6 h, 24 h) by `probePending` with four workers, giving up after
+  ladder (`RETRY`, `media.js:115`: `0`, 1 h, 6 h, 24 h) by `probePending` with four workers, giving up after
   the fourth attempt with one log line. A failed probe never zeroes a duration the NFO supplied
-  (`media.js:120-121`).
+  (`media.js:127-128`).
 - **The dead column is gone.** `items.channel_id` and `idx_items_channel` were written by nothing —
   membership is `channel_items` — so #34 removed both: `SCHEMA` no longer creates them and `migrate()`
   drops them from a database that still has one (the index first, because SQLite refuses an indexed
@@ -37,22 +37,22 @@ else reading them is a consumer.
 
 | Table | Holds | Writer | Cascades |
 |---|---|---|---|
-| `settings` | one row per setting, plus three unfitted rows: `auth`, `imvdb_key`, `talk_per_title_<libId>` | `db.setSettings`, `auth.js`, `imvdb.js`, `server.js:233` | — |
+| `settings` | one row per setting, plus three unfitted rows: `auth`, `imvdb_key`, `talk_per_title_<libId>` | `db.setSettings`, `auth.js`, `imvdb.js`, `server.js:240` | — |
 | `libraries` | each scan root: `type` (13 values), `path`, `channel_group`, `group_mode` | `server.js` | deleting one cascades to `shows`, `items`, `live_streams`, `ads` |
-| `sources` | Jellyfin/Emby/Plex/Navidrome servers: `kind`, `url`, `token`, `salt` | `server.js:138-150` | **none** — the link to `libraries` is the `ms://<id>/` path prefix, so a source delete does it by hand (`server.js:154`) |
+| `sources` | Jellyfin/Emby/Plex/Navidrome servers: `kind`, `url`, `token`, `salt` | `server.js:145-157` | **none** — the link to `libraries` is the `ms://<id>/` path prefix, so a source delete does it by hand (`server.js:161`) |
 | `mv_jobs` | the IMVDb download queue: `status` ∈ `queued`, `running`, `done`, `failed`, `cancelled` | `imvdb.js` | — |
 | `shows` | a series as its NFO describes it: studio, genre, poster | `scanner.js`, `tracks.js` (`audio_pref`) | `items.show_id` cascades from it |
 | `items` | one playable file: `kind` ∈ `episode`, `movie`, `track`, `musicvideo`, `clip`, `talk`, `live` | `scanner.js` | cascades from `libraries` and `shows`; deleting one cascades to `channel_items`, `programmes`, `blocks` |
 | `live_streams` | one IPTV/HLS/YouTube source: `src_kind` ∈ `hls`, `youtube`, playlist entry, with `alive` and `checked` | `iptv.js` | cascades from `libraries` |
 | `channels` | one station: `key` (unique), `kind`, `auto_name`, `name_override`, `number`, `enabled`, `item_count`, `grp`, `network`, `number_locked`, `ads` | `channels.js` | cascades to `channel_items`, `programmes`, `blocks` |
-| `channel_items` | membership, `PRIMARY KEY (channel_id, item_id)` | `channels.js:262` | both sides cascade |
+| `channel_items` | membership, `PRIMARY KEY (channel_id, item_id)` | `channels.js:269` | both sides cascade |
 | `ads` | an advert, ident or bumper: `status` ∈ `pending`, `resolving`, `ready`, `error`; `kind` ∈ `all`, `tv`, `movie`, `ident` | `ads.js`, `scanner.js` (an ads library) | cascades from `libraries` |
 | `ads_shown` | the advert rotation window: the break number each advert last aired in, per channel. A settings key could not hold it — `setSettings` drops a key that is not in `DEFAULTS`, and there is one of these per advert per channel | `scheduler.js:124` | cascades from `ads` and `channels` |
 | `programmes` | what the guide shows: one row per airing, `start`/`end` | `scheduler.js` | cascades from `channels` and `items` |
 | `blocks` | the playable pieces inside an airing: `kind` ∈ `content`, `ad`, `promo`, `ident`, `signoff`; `in_point` is the offset into the file | `scheduler.js` | cascades from channel, programme, item and ad |
 | `promos` | a generated announcement: `segments` (JSON) and `est` seconds | `scheduler.js:345` (`insPromo`) | **none** — `blocks.promo_id` is a plain integer, so a deleted promo leaves a dangling id and the block simply has no narration |
 | `popup_facts` | the pop-up facts for a music video: one row per track, keyed by artist, title and year, holding either the facts or a recorded miss with its expiry | `popups.js:61` | — |
-| `watch_state` | a viewer's place in one file: the position, the duration it was measured against, the file's mtime when the row was written, and whether it is finished | `ondemand.js:174` (`recordProgress`) | cascades from `items` |
+| `watch_state` | a viewer's place in one file: the position, the duration it was measured against, the file's mtime when the row was written, and whether it is finished | `ondemand.js:274` (`recordProgress`) | cascades from `items` |
 
 ## 3. Columns, in full
 
@@ -62,7 +62,7 @@ Every column below exists in `SCHEMA`; the note is only where the name does not 
 |---|---|
 | `settings` | `key` PK, `value` — the value is `JSON.stringify`d and re-fitted on read (`getSettings`), so a hand-edited bad row is ignored rather than trusted |
 | `libraries` | `id`, `name`, `path` UNIQUE, `type`, `last_scan` (ms), `channel_group` (the guide chip, and the channel name in `single`/`both` mode - never a chip on a `starter` library, whose group names the pack's one channel), `group_mode` ∈ `inferred`, `single`, `both`, `enabled`, `live_pick` (the stream URLs a playlist library keeps, JSON; NULL mirrors every entry) |
-| `sources` | `id`, `kind` ∈ `jellyfin`, `emby`, `plex`, `navidrome`, `name`, `url` UNIQUE, `token`, `user_id`, `salt` (Navidrome only) — never returned by a route (`server.js:134`) |
+| `sources` | `id`, `kind` ∈ `jellyfin`, `emby`, `plex`, `navidrome`, `name`, `url` UNIQUE, `token`, `user_id`, `salt` (Navidrome only) — never returned by a route (`server.js:141`) |
 | `mv_jobs` | `id`, `imvdb_id` UNIQUE, `artist`, `title`, `year`, `status`, `error` (last 300 chars), `file` (relative to the library), `created`, `updated` (ms), `force` (keep it even if it looks like a still or a lyric video) |
 | `shows` | `id`, `library_id`, `path` UNIQUE, `title`, `plot`, `year`, `rating`, `mpaa`, `studios`, `genres`, `poster` (a file under `config/covers`), `audio_pref` (the audio language chosen for the whole show, fitted with `normLang` on read; NULL = the global `language`) |
 | `items` | `id`, `library_id`, `show_id`, `kind`, `path` UNIQUE, `title`, `plot`, `year`, `season`, `episode`, `aired`, `rating`, `mpaa`, `runtime`, `probed`, `studios`, `genres`, `actors`, `poster`, `mtime`, `size`, `nfo_mtime` (when the sidecar was last read), `artist`, `album`, `probe_attempts`, `probe_checked` (seconds) |
@@ -110,12 +110,12 @@ rewriting every path.
 | `mv_jobs` | one row per queued video | `DELETE /api/imvdb/jobs` clears done/failed/cancelled |
 | `config/covers` | one image per poster, capped at 300 downloads per scan | nothing |
 | `config/tts` | one audio file per announcement | `pruneCache`, 3 days, every 6 h |
-| `config/live/*` (tmpfs) | 4-second segments | the broadcaster's 25 s reaper and the boot-time wipe (`server.js:541`) |
+| `config/live/*` (tmpfs) | 4-second segments | the broadcaster's 25 s reaper and the boot-time wipe (`server.js:548`) |
 | `watch_state` | one row per viewer per unfinished file | nothing yet — the row goes when the file does, and a viewer who never comes back leaves theirs behind |
 
 ## 6. Migrations that exist today
 
-`migrate()` (`db.js:110-141`) is six independent repairs, each guarded by what it finds, so it is safe
+`migrate()` (`db.js:117-148`) is six independent repairs, each guarded by what it finds, so it is safe
 to run on every open:
 
 1. a pre-`music` `libraries` table whose `CHECK` refused every new type is rebuilt without it

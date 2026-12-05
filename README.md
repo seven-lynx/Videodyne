@@ -5,19 +5,14 @@
 <h3 align="center">Your own media, broadcast as real live TV.<br>No setup, no schedules to build. Point it at your library and press play.</h3>
 
 <p align="center">
-  <a href="https://github.com/WB2024/WBTV/releases/latest"><img src="https://img.shields.io/github/v/release/WB2024/WBTV?style=flat-square&color=0a84ff" alt="Latest release"></a>
-  <a href="https://hub.docker.com/r/wb20244/wbtv"><img src="https://img.shields.io/docker/pulls/wb20244/wbtv?style=flat-square&color=2496ed&logo=docker&logoColor=white" alt="Docker pulls"></a>
-  <a href="https://github.com/WB2024/WBTV/actions/workflows/docker.yml"><img src="https://img.shields.io/github/actions/workflow/status/WB2024/WBTV/docker.yml?style=flat-square&label=build" alt="Build"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/WB2024/WBTV?style=flat-square" alt="MIT licence"></a>
-  <a href="https://github.com/WB2024/WBTV/stargazers"><img src="https://img.shields.io/github/stars/WB2024/WBTV?style=flat-square&color=ffd400" alt="Stars"></a>
+  <a href="https://github.com/seven-lynx/Videodyne/releases"><img src="https://img.shields.io/github/v/release/seven-lynx/Videodyne?include_prereleases&style=flat-square&color=0a84ff&label=desktop" alt="Desktop release"></a>
+  <a href="https://github.com/seven-lynx/Videodyne/actions/workflows/docker.yml"><img src="https://img.shields.io/github/actions/workflow/status/seven-lynx/Videodyne/docker.yml?style=flat-square&label=build" alt="Build"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/seven-lynx/Videodyne?style=flat-square" alt="MIT licence"></a>
+  <a href="https://github.com/seven-lynx/Videodyne/stargazers"><img src="https://img.shields.io/github/stars/seven-lynx/Videodyne?style=flat-square&color=ffd400" alt="Stars"></a>
 </p>
 
 <p align="center">
-  <a href="https://buymeacoffee.com/succinctrecords"><img src="https://img.shields.io/badge/Buy%20Me%20A%20Coffee-Support%20Videodyne-FFDD00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black" alt="Buy Me A Coffee" height="48"></a>
-</p>
-
-<p align="center">
-  <a href="https://launchorbit.co" target="_blank" rel="noopener noreferrer"><img src="https://launchorbit.co/api/badge?theme=dark&v=9" alt="View this product on Launch Orbit" width="240" height="64" /></a>
+  <a href="https://buymeacoffee.com/7lynx"><img src="https://img.shields.io/badge/Buy%20Me%20A%20Coffee-Support%20Videodyne-FFDD00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black" alt="Buy Me A Coffee" height="48"></a>
 </p>
 
 <p align="center"><b>Videodyne is free, open source and always will be. If it brings you joy, a coffee keeps the updates coming. ☕</b></p>
@@ -27,7 +22,34 @@
   <sub>The guide, browsing and filtering a real library: every channel, then TV, Movies, Radio, Live, Networks and Genres, then the groups you made.</sub>
 </p>
 
-## Quick start: one container, one volume
+## Quick start: Windows or Linux
+
+Download the installer from [releases](https://github.com/seven-lynx/Videodyne/releases): `Videodyne-Desktop-<version>-win-setup.exe` (per-user, so no admin prompt) or `-win-portable.exe` on Windows, the `.AppImage`, `.deb` or `.rpm` on Linux. That is the whole install — a window around the server, and no terminal at all.
+
+The first run asks two questions instead of guessing: **run the server on this machine**, or **use one already on the network**, and then which folders hold your videos. Tick **Let the TVs and phones on my network watch too** and the Android TV app, the phones, this app on another PC and any IPTV player can reach it (allow it on private networks if Windows asks about the firewall).
+
+The server it starts finds its own encoder: ffmpeg, yt-dlp and a Piper voice are fetched when it needs them, or later from **Setup > Diagnostics**, one row at a time. [desktop/README.md](desktop/README.md) covers the keys, the updates and the portable install.
+
+## Quick start: the server on its own
+
+For a headless box, or if you would rather run the server yourself. Node 22.13 or newer, with `ffmpeg` and `ffprobe` on `PATH`.
+
+```bash
+npm ci
+# Linux / macOS
+PORT=8420 VIDEODYNE_HOST=0.0.0.0 VIDEODYNE_CONFIG=~/.videodyne VIDEODYNE_TMP=/tmp/videodyne \
+  VIDEODYNE_BROWSE_ROOTS=/srv/media npm start
+```
+
+```powershell
+# Windows, in PowerShell
+npm ci
+$env:PORT=8420; $env:VIDEODYNE_HOST='0.0.0.0'; $env:VIDEODYNE_BROWSE_ROOTS='D:\media'; npm start
+```
+
+`VIDEODYNE_HOST=0.0.0.0` is what lets the TVs and phones connect; left alone, the server answers this machine only. On Linux the config, temp and browse paths default to the container's (`/config`, `/tmp/videodyne`, `/mnt,/media`), so point them somewhere yours, as above; on Windows they default to `%APPDATA%\Videodyne` and your Videos folder. `VIDEODYNE_FONT` names a font for the captions and the channel bug. Every name is in [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md).
+
+## Quick start: the container (optional)
 
 ```bash
 docker run -d --name videodyne --restart unless-stopped -p 8420:8080 -e TZ=Europe/London \
@@ -35,7 +57,11 @@ docker run -d --name videodyne --restart unless-stopped -p 8420:8080 -e TZ=Europ
   wb20244/wbtv:latest
 ```
 
-Change `/path/to/your/media` to your media folder (it is mounted **read-only**, Videodyne never changes your files) and your timezone. That's the whole install.
+Change `/path/to/your/media` to your media folder (it is mounted **read-only**, Videodyne never changes your files) and your timezone.
+
+- Mount your media at `/media` (or `/mnt`, `/data`) so the folder browser can see it. Other places: set `VIDEODYNE_BROWSE_ROOTS`.
+- Works on Unraid, Synology/QNAP (Container Manager), TrueNAS, Proxmox LXC and plain Linux. Images are published for **amd64**; an **arm64** build (Raspberry Pi 4/5, Apple silicon) is produced by CI, see [Status](#status).
+- Media can be anywhere the container can read, including network shares.
 
 <details>
 <summary>Prefer Docker Compose?</summary>
@@ -62,7 +88,7 @@ docker compose up -d
 ```
 </details>
 
-Then:
+**First run, whichever way you installed it**
 
 1. Open **`http://<your-server>:8420`** and click **Setup**.
 2. **Libraries > Add**: browse to your TV, movie, music, or audiobook folders and say what each one contains.
@@ -71,10 +97,8 @@ Then:
 That's it. Everything else (ad breaks, voice-overs, themes, idents, the Android TV app) is optional and one click away.
 
 **Good to know**
-- Mount your media at `/media` (or `/mnt`, `/data`) so the folder browser can see it. Other places: set `VIDEODYNE_BROWSE_ROOTS`.
 - You need roughly **one CPU core per channel being watched** (every watched channel is encoded live, and all viewers of a channel share one encode). Details in [performance](#performance).
-- Works on Unraid, Synology/QNAP (Container Manager), TrueNAS, Proxmox LXC and plain Linux. Images are published for **amd64**; an **arm64** build (Raspberry Pi 4/5, Apple silicon) is produced by CI, see [Status](#status).
-- Media can be anywhere Docker can read, including network shares. Rescans are incremental and quick.
+- Rescans are incremental and quick, wherever the media lives.
 
 ---
 
@@ -87,6 +111,8 @@ It scans your folders, reads your `.nfo` tags, and **builds the channels itself*
 every genre a themed one (*The Spooky Channel*, *1990s Cinema*, *Jazz FM*). Then it "broadcasts" them on a real, persistent schedule with
 a proper TV guide, ad breaks, a voice telling you what's on next, and a native Android TV app. Switch on, tune in, and you join whatever is
 on *right now*. The same way you did in 1998.
+
+And for the nights you would rather not join something halfway through, there is **On Demand**: the same library as a Home screen of posters — Continue watching, Recently added, Recently released, then a rail per genre and per decade — with a page for every film, series and episode, and a resume that picks up where you stopped.
 
 <table>
 <tr>
@@ -106,6 +132,7 @@ to something else to watch it. Videodyne does it the other way round.
 | Channels | **Built automatically** from your studio and genre tags | You create each one |
 | First run | **Signature channels already airing**; add a folder for your own | Channels, schedules, sources, players to configure |
 | Watching | Own **web UI + native Android TV / Fire TV app**, or any IPTV/Plex/Jellyfin app | Needs a separate player or Plex/Jellyfin |
+| Watch anything, any time | ✅ **On Demand**: the same library as a poster Home screen, with resume | Open a separate player |
 | "Coming up next" voice-overs | ✅ local neural voices, one-click installs | ❌ |
 | Time-of-day scheduling | ✅ cartoons after school, horror late, from *your* metadata | Hand-built |
 | Adverts | ✅ YouTube / archive.org / local, **matched to the programme's era** | ❌ or basic |
@@ -139,6 +166,7 @@ Rename, renumber or switch off anything in **Setup**. Your edits survive rescans
 - ⏯️ **Pause, rewind and skip live TV**, with a "N min left" progress banner and a one-key jump back to live
 - 🕰️ **A real schedule**: planned ahead, saved, and always matching what's on screen. Scroll back through history
 - 📡 **Always tunable**: even between programmes, a channel is still on air
+- 🎬 **On Demand**: one click on the guide's toolbar and the library becomes a Home screen — a hero poster of what you were last watching, then Continue watching, Recently added, Recently released and a rail per genre and decade, with **Movies** and **TV Shows** as tabs. Every film, series and episode has its own page, and the resume survives a reload. A file the browser can play is served straight off the disk with no encoder at all
 
 **Authentic presentation**
 - 🗣️ **"Coming up next" announcements**: a clip from the next programme with a voice reading what's on next and after that, generated **locally and offline** (Piper), with natural pronunciation of years, episode codes and abbreviations. More voices install in one click
@@ -289,8 +317,8 @@ The HDHomeRun emulation serves a normal MPEG-TS stream without re-encoding, so i
   <img src="Images/Assets/2.png" alt="Videodyne app icon" width="120">
 </p>
 
-A native Kotlin / Jetpack Compose / Media3 app. It opens on your last channel, like switching a TV on, and is built for the remote. Download the APK from the
-[latest release](https://github.com/WB2024/WBTV/releases/latest) and install it (`adb install -r`, or use a "Downloader"-style app on Fire TV). On first launch it asks for your server address,
+A native Kotlin / Jetpack Compose / Media3 app. It opens on your last channel, like switching a TV on, and is built for the remote. Take the APK from the upstream project's
+[latest release](https://github.com/WB2024/WBTV/releases/latest) — that is where a signed build is published — and install it (`adb install -r`, or use a "Downloader"-style app on Fire TV), or build it from `android/` in this repository with the commands below. On first launch it asks for your server address,
 e.g. `192.168.1.110:8420`. Needs Android 8 or newer; tested on a Fire TV (Android 9).
 
 <p align="center">
@@ -384,7 +412,7 @@ Settings > Video encoding is **Automatic** by default: Videodyne runs a real tes
 - **Intel / AMD (VAAPI):** add `devices: ["/dev/dri:/dev/dri"]` to the compose service (on Proxmox LXC, pass `/dev/dri/renderD128` through to the container first).
 - **NVIDIA (NVENC):** install the NVIDIA container toolkit and add `runtime: nvidia` with `NVIDIA_VISIBLE_DEVICES=all` and `NVIDIA_DRIVER_CAPABILITIES=video,compute,utility`.
 
-Scaling and on-screen captions still run on the CPU; only the H.264 encode moves. *(New in 0.8 and so far tested only through its self-test and fallback path. If you have a GPU, [please tell me how it goes](https://github.com/WB2024/WBTV/issues/1).)*
+Scaling and on-screen captions still run on the CPU; only the H.264 encode moves. *(New in 0.8 and so far tested only through its self-test and fallback path. If you have a GPU, [please tell me how it goes](https://github.com/seven-lynx/Videodyne/issues/new/choose).)*
 
 ## Configuration
 
@@ -411,6 +439,8 @@ Videodyne is young, maintained by one person, and developed on real hardware (a 
 |---|---|
 | Web UI, scheduling, ads, announcements, music/radio/lyrics, live IPTV/YouTube, M3U/XMLTV/HDHomeRun | ✅ In daily use |
 | Android TV / Fire TV app | ✅ Tested on a Fire TV (Android 9); ran for a full night without a crash |
+| On Demand (poster Home screen, film/series pages, resume) | ✅ Web UI and the desktop app. Not on the Android apps or Roku yet |
+| Desktop app (Windows, Linux) | ✅ The installer, its updater and the embedded server; published as `desktop-v*` pre-releases while the app settles |
 | CPU (x264) encoding, amd64 | ✅ The tested path |
 | Hardware encoding (VAAPI / NVENC) | 🟡 New. Self-test and fallback verified; not yet seen on a real GPU |
 | arm64 (Raspberry Pi 4/5) | 🟡 Built by CI; not yet run on real hardware |
@@ -420,7 +450,7 @@ Videodyne is young, maintained by one person, and developed on real hardware (a 
 | Hand-built schedules / drag-and-drop channel editor | ❌ By design for now: channels are inferred. Overrides for names, numbers and on/off exist |
 | Subtitles and audio-track choice | ✅ Preferred-language audio, and subtitles burned into the picture when needed (text subtitles, from a file beside the video or inside it). Bitmap subtitles (PGS/DVD) are not supported yet |
 
-If something misbehaves, please [open an issue](https://github.com/WB2024/WBTV/issues/new/choose) and include the output of `http://<server>:8420/api/status` and `docker logs videodyne`.
+If something misbehaves, please [open an issue](https://github.com/seven-lynx/Videodyne/issues/new/choose) and include the output of `http://<server>:8420/api/status` and the end of the server log — `docker logs videodyne` for the container, `server.log` in the profile folder for the desktop app.
 
 ## FAQ
 
@@ -434,7 +464,7 @@ If something misbehaves, please [open an issue](https://github.com/WB2024/WBTV/i
 
 **Can several people watch at once?** Yes. Viewers on the same channel share one encode; each extra channel being watched costs about one core.
 
-**Is it really free? What's the catch?** There is none. It's MIT licensed and will stay free. If you like it, you can [buy me a coffee](https://buymeacoffee.com/succinctrecords).
+**Is it really free? What's the catch?** There is none. It's MIT licensed and will stay free. If you like it, you can [buy me a coffee](https://buymeacoffee.com/7lynx).
 
 **Where do the ads come from?** From you: YouTube / archive.org / direct links (downloaded once with yt-dlp) or local folders. Videodyne ships with none.
 
@@ -475,7 +505,7 @@ Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 Videodyne is **free, open source and will stay that way**. It is built and tested in spare time on real hardware. If you enjoy it, please consider supporting development. Every coffee goes straight into new features and keeping things working.
 
 <p align="center">
-  <a href="https://buymeacoffee.com/succinctrecords"><img src="https://img.shields.io/badge/Buy%20Me%20A%20Coffee-Support%20Videodyne-FFDD00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black" alt="Buy Me A Coffee" height="56"></a>
+  <a href="https://buymeacoffee.com/7lynx"><img src="https://img.shields.io/badge/Buy%20Me%20A%20Coffee-Support%20Videodyne-FFDD00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black" alt="Buy Me A Coffee" height="56"></a>
 </p>
 
 Not able to donate? A star on the repo and telling a friend helps just as much. ⭐

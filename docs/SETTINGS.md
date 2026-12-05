@@ -1,12 +1,12 @@
 # Settings
 
 Everything a user toggles lives in the `settings` table, one row per key, and every read goes through
-`getSettings(db)` (`db.js:194-201`). Deploy-time facts are environment variables and are documented in
+`getSettings(db)` (`db.js:201-208`). Deploy-time facts are environment variables and are documented in
 [ENVIRONMENT.md](ENVIRONMENT.md) — a restart applies those, not a click.
 
 ## How a value is stored, validated and read
 
-`fitSetting` (`db.js:175-193`) is the single gate, applied on the way in *and* on the way out:
+`fitSetting` (`db.js:290-308`) is the single gate, applied on the way in *and* on the way out:
 
 | Declared type | Accepted | Rejected |
 |---|---|---|
@@ -14,7 +14,7 @@ Everything a user toggles lives in the `settings` table, one row per key, and ev
 | number | finite, coerced; clamped to `RANGES`, or restricted to `ENUMS` when the key has one | `null`, `''`, a boolean, `NaN` |
 | string | a member of `ENUMS` when the key has one; `HH:MM` for the two times | anything else |
 
-`setSettings` ignores a value it cannot use rather than writing a default over it (`db.js:202-209`),
+`setSettings` ignores a value it cannot use rather than writing a default over it (`db.js:317-326`),
 and `getSettings` re-fits each stored row, so a hand-edited bad value cannot reach the scheduler. A key
 that is not in `DEFAULTS` is not a setting: it is ignored on write and on read.
 
@@ -72,7 +72,7 @@ returns them and no route can echo them:
 |---|---|---|
 | `auth` | `auth.js:167` | the credential record (salt, hash, API key, cookie secret). Reading it requires the password. |
 | `imvdb_key` | `imvdb.js:167` | an API key. `GET /api/settings` never includes it; `/api/imvdb/status` returns only whether it is set. |
-| `talk_per_title_<libId>` | `server.js:233` | a per-library flag ("one channel per show/book"), keyed by library id, so it cannot live in a fixed schema. |
+| `talk_per_title_<libId>` | `server.js:240` | a per-library flag ("one channel per show/book"), keyed by library id, so it cannot live in a fixed schema. |
 
 ## What a change actually does
 
@@ -81,11 +81,11 @@ schedule rebuilt, and one waits for the encoder to restart:
 
 | Change | Takes effect |
 |---|---|
-| `adsEnabled`, `alignMinutes`, `break*`, `fillGaps`, `promos*`, `identsEnabled`, `signOff*`, `autoDaypart`, `eraAds` | after `rescheduleFuture` — the settings route calls it (`server.js:392-415`) |
+| `adsEnabled`, `alignMinutes`, `break*`, `fillGaps`, `promos*`, `identsEnabled`, `signOff*`, `autoDaypart`, `eraAds` | after `rescheduleFuture` — the settings route calls it (`server.js:399-422`) |
 | `minChannelMinutes`, `minTrackSeconds`, `maxTrackSeconds`, `tvGenre*`, `movie*` | after `inferChannels` — the channel list and its counts are rebuilt |
 | `streamHeight`, `hwEncoder` | the next channel start; a running channel keeps its encoder until the last viewer leaves |
 | `language`, `subtitleMode`, `channelBug`, `radioStyle`, `lyrics` | the next *programme* on each channel, because the filtergraph is built per block |
 | `pauseBufferMinutes` | the next playlist sync — the buffer is a file window, not something the encoder knows |
-| `autoScan`, `scanIntervalMinutes`, `scanOnStartup` | the next minute — the scan ticker re-reads settings every 60 s (`server.js:562-566`) |
+| `autoScan`, `scanIntervalMinutes`, `scanOnStartup` | the next minute — the scan ticker re-reads settings every 60 s (`server.js:569-573`) |
 | `promoVoice` | the next announcement generated; audio already cached keeps its voice |
 | `promoVolume` | the next announcement, cached or not — the level is applied when the slot airs, so speech already generated follows it |

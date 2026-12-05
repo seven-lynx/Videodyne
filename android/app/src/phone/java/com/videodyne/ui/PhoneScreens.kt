@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -134,8 +136,11 @@ private fun tune(vm: AppVm, index: Int) {
 
 @Composable
 private fun BottomBar(tab: Tab, t: WbtvTheme, onTab: (Tab) -> Unit) {
+    // The window is edge to edge (phone/MainActivity: `setDecorFitsSystemWindows(window, false)`), so the
+    // navigation bar or the gesture pill is drawn over whatever reaches the bottom. The background goes
+    // under it - that is what edge to edge is for - and the labels move up clear of it.
     Row(
-        Modifier.fillMaxWidth().background(t.panel).padding(vertical = 6.dp),
+        Modifier.fillMaxWidth().background(t.panel).navigationBarsPadding().padding(vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -192,6 +197,9 @@ private fun PlayerPane(vm: AppVm, t: WbtvTheme, expanded: Boolean, onExpand: () 
             Column(
                 Modifier.align(Alignment.BottomStart).fillMaxWidth()
                     .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xD9000000))))
+                    // full screen is the one state where this row reaches the bottom of the display, so it is
+                    // the one state that has the navigation bar to clear (see BottomBar)
+                    .then(if (expanded) Modifier.navigationBarsPadding() else Modifier)
                     .padding(start = 12.dp, end = 12.dp, top = 24.dp, bottom = 8.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -251,7 +259,7 @@ private fun OsdStrip(vm: AppVm, t: WbtvTheme, modifier: Modifier) {
     val ch = vm.allChannels.firstOrNull { it.id == vm.playingId } ?: return
     val cur = vm.currentProgramme(ch)
     Row(
-        modifier.fillMaxWidth().background(Color(0x99000000)).padding(horizontal = 14.dp, vertical = 10.dp),
+        modifier.fillMaxWidth().background(Color(0x99000000)).navigationBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text("${ch.number ?: ""}", color = t.sel, fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -455,13 +463,15 @@ private fun ProgrammeDialog(vm: AppVm, t: WbtvTheme, p: Programme, onDismiss: ()
 private fun PhoneSettings(vm: PhoneAppVm, t: WbtvTheme, modifier: Modifier) {
     val first = vm.server.isBlank()
     var address by remember { mutableStateOf(vm.server.ifBlank { "192.168.1.110:8420" }) }
+    var pin by remember { mutableStateOf("") }
+    var byHand by remember { mutableStateOf(false) }
     var accessKey by remember { mutableStateOf(vm.api.key) }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     LaunchedEffect(vm.server) { vm.loadServerSettings() }
 
     Column(
-        modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(if (first) "Welcome to Videodyne" else "Settings", color = t.txt, fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -475,15 +485,34 @@ private fun PhoneSettings(vm: PhoneAppVm, t: WbtvTheme, modifier: Modifier) {
             value = address, onValueChange = { address = it; error = null }, singleLine = true,
             label = { Text("Server address") }, modifier = Modifier.fillMaxWidth(),
         )
+        // The PIN first: it is the whole of the setup for anyone who did not build the server, and the key
+        // below is for a device that was handed one by hand.
         OutlinedTextField(
-            value = accessKey, onValueChange = { accessKey = it; error = null }, singleLine = true,
-            label = { Text("Access key, only if the server has a password") }, modifier = Modifier.fillMaxWidth(),
+            value = pin, onValueChange = { pin = it; error = null }, singleLine = true,
+            label = { Text("PIN from the server's screen") }, modifier = Modifier.fillMaxWidth(),
         )
         error?.let { Text(it, color = Color(0xFFFF8A8A), fontSize = 12.sp) }
         Button(
-            onClick = { busy = true; vm.connect(address, accessKey) { e -> busy = false; error = e } },
+            onClick = { busy = true; vm.pairWithPin(address, pin) { e -> busy = false; error = e } },
             colors = ButtonDefaults.buttonColors(containerColor = t.sel),
-        ) { Text(if (busy) "Connecting…" else if (first) "Connect" else "Save address", color = t.selTxt) }
+        ) { Text(if (busy) "Pairing…" else "Pair this device", color = t.selTxt) }
+        Text(
+            "On the server, open Setup ▸ Network ▸ Pair a device: it shows eight characters, good once and for five minutes, and the address to put above.",
+            color = t.dim, fontSize = 11.sp,
+        )
+        TextButton(onClick = { byHand = !byHand }) {
+            Text(if (byHand) "Hide the access key" else "Or enter an access key by hand", color = t.accent, fontSize = 12.sp)
+        }
+        if (byHand) {
+            OutlinedTextField(
+                value = accessKey, onValueChange = { accessKey = it; error = null }, singleLine = true,
+                label = { Text("Access key, only if the server has a password") }, modifier = Modifier.fillMaxWidth(),
+            )
+            Button(
+                onClick = { busy = true; vm.connect(address, accessKey) { e -> busy = false; error = e } },
+                colors = ButtonDefaults.buttonColors(containerColor = t.cell),
+            ) { Text(if (busy) "Connecting…" else if (first) "Connect" else "Save address", color = t.txt) }
+        }
 
         if (!first) {
             Heading("Appearance", t)

@@ -12,9 +12,9 @@ import { choose, normLang } from './streams.js';
 //
 // A film has no show to remember a language on, so the answer says `saved: "once"` and stores nothing: the
 // player holds that choice for the viewing (a per-viewer stream is a session, not a table row).
-const PICKABLE = new Set(['episode', 'movie']); // what `plan.content` airs with a subtitle/audio pick (broadcaster.js:228)
+const PICKABLE = new Set(['episode', 'movie']); // what `plan.content` airs with a subtitle/audio pick (broadcaster.js:235)
 
-const memo = new Map(); // file -> { at, info }: a click is not worth another network-share round trip (broadcaster.js:19)
+const memo = new Map(); // file -> { at, info }: a click is not worth another network-share round trip (broadcaster.js:26)
 async function probeFile(file) {
   const hit = memo.get(file);
   if (hit && Date.now() - hit.at < 3600 * 1000) return hit.info;

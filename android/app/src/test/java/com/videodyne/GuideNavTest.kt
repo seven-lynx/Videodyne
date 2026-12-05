@@ -81,4 +81,15 @@ class GuideNavTest {
     @Test fun afterTheLastProgrammeFallsBackToTheLastOne() {
         assertEquals(12, gapNav.atNow(0, 999.0).prog?.id)
     }
+
+    // ---- the detail request: a live or closedown row has no item behind it ----
+
+    @Test fun onlyARealItemIsAskedFor() {
+        // The guide sends the sentinel `item: 0` for a live channel (`src/guide.js:83`) and for closedown
+        // (`:92`), and GET /api/items/0 answers 404, so those rows must not spend the request at all.
+        assertNull(GuideNav.detailId(Programme(id = -1001, item = 0, start = 0.0, end = 7200.0, title = "One")))
+        assertNull(GuideNav.detailId(Programme(id = -5000001, item = 0, start = 0.0, end = 7200.0, title = "Off air")))
+        assertEquals(42, GuideNav.detailId(Programme(id = 7, item = 42, start = 0.0, end = 100.0)))
+        assertNull(GuideNav.detailId(null)) // an empty row selects a channel, not a programme
+    }
 }

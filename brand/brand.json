@@ -105,7 +105,7 @@
       "usedBy": ["README.md"]
     },
     "banner": {
-      "master": null,
+      "master": "Images/Assets/12.png",
       "copies": [{ "to": "android/app/src/main/res/drawable-nodpi/banner.png" }],
       "usedBy": []
     }

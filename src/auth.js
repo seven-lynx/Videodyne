@@ -11,7 +11,7 @@ const DAYS = 30;
 // `/vod/` is a media file served straight off the owner's disk (src/vod.js), so it is behind the lock with
 // everything else that hands out bytes rather than metadata.
 const PROTECTED = ['/api/', '/live/', '/iptv/', '/auto/', '/vod/', '/lineup', '/discover.json', '/device.xml'];
-const OPEN = new Set(['/api/auth/status', '/api/auth/login', '/api/auth/logout']);
+const OPEN = new Set(['/api/auth/status', '/api/auth/login', '/api/auth/logout', '/api/pair']);
 
 const rand = (n) => crypto.randomBytes(n).toString('base64url');
 const same = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
@@ -87,6 +87,25 @@ export function createLimiter({ now = Date.now, windowMs = LIMIT_WINDOW_MS, max 
 // What a log line may say about a request: the method, the path, who asked - never the query string,
 // because that is where a player that cannot send a header puts the key (`?key=`).
 export const reqSerializer = (req) => ({ method: req.method, url: String(req.url || '').split('?')[0], remoteAddress: req.ip });
+
+// A PIN is the access key handed over without the key: eight characters read off the server's own screen,
+// spent once, and alive for five minutes. The alphabet leaves out every glyph a person reads twice (0/O,
+// 1/I/L) and U, so nothing on that screen can be mistaken for something else when it is typed on a phone.
+// 30^8 is about 6.6e11, which against ten tries a minute (createLimiter below) is not a guess anybody
+// finishes; the five minutes are what make even that generous.
+export const PIN_ALPHABET = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
+export const PIN_LENGTH = 8;
+export const PIN_TTL_MS = 5 * 60000;
+
+/** Eight glyphs from the alphabet - `randomInt` rejects rather than folds the range, so no glyph is likelier. */
+export const mintPin = () => Array.from({ length: PIN_LENGTH }, () => PIN_ALPHABET[crypto.randomInt(PIN_ALPHABET.length)]).join('');
+
+/**
+ * What a person typed, as the glyphs alone: lower case, a space and the dash the screen draws are how a PIN
+ * gets written down on paper, so all three are read past. Anything outside the alphabet is refused by the
+ * route with a sentence naming it - a `0` that the alphabet does not contain is a typo, not a near-miss.
+ */
+export const readPin = (typed) => String(typed ?? '').toUpperCase().replace(/[\s-]/g, '');
 
 export function initAuth(app, db, { now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), limiter = createLimiter({ now }) } = {}) {
   const load = () => { try { return JSON.parse(db.prepare("SELECT value FROM settings WHERE key='auth'").get()?.value || 'null'); } catch { return null; } };
@@ -174,6 +193,55 @@ export function initAuth(app, db, { now = Date.now, sleep = (ms) => new Promise(
     if (!auth) return { key: '' };
     auth.apiKey = rand(24); save(auth);
     return { key: auth.apiKey };
+  });
+
+  // ---- pairing (a PIN instead of 32 characters) -----------------------------------------------
+  // Arm, show, spend. The record is one PIN and the moment it dies - never the key - and it lives in this
+  // closure rather than the settings table on purpose: a restart forgets a pairing, which is the property
+  // an owner pressing a button for eight seconds expects.
+  let pair = null;
+  const armed = () => (pair && pair.expiresAt > now() ? pair : null);
+
+  app.post('/api/pair/start', async (req, reply) => {
+    // With no password there is no key to hand out and the app needs nothing to connect, so a pairing
+    // would give a phone nothing: one sentence beats a button that cannot work.
+    if (!auth) return reply.code(409).send({ error: 'Set a password first: pairing hands out the access key, and with no password there is nothing to hand out.' });
+    // A second press replaces the first PIN rather than leaving two live: the screen shows one.
+    pair = { pin: mintPin(), expiresAt: now() + PIN_TTL_MS };
+    req.log.info({ expiresAt: pair.expiresAt }, 'pairing armed'); // the PIN itself never reaches a log line
+    return { pin: pair.pin, expiresAt: pair.expiresAt };
+  });
+  // The one route a device calls before it holds a credential, and the reason it sits in `OPEN`: the PIN is
+  // the credential it is asking for. Its neighbours stay behind the hook, so only the owner can arm a pairing.
+  app.post('/api/pair', async (req, reply) => {
+    const open = armed();
+    if (!open) { pair = null; return reply.code(401).send({ error: 'No pairing is open. Press "Pair a device" on the server, then type the PIN it shows.' }); }
+    // The shape is checked before the count, because a short PIN or a glyph the alphabet does not contain
+    // is a typo rather than a guess and must not spend one of the peer's ten attempts a minute.
+    const typed = readPin(req.body?.pin);
+    const wrong = [...typed].find((g) => !PIN_ALPHABET.includes(g));
+    if (wrong) return reply.code(400).send({ error: `"${wrong}" cannot be in a PIN: the eight characters are 2-9 and the letters other than I, O, L and U.` });
+    if (typed.length !== PIN_LENGTH) return reply.code(400).send({ error: `A PIN is ${PIN_LENGTH} characters; that was ${typed.length}.` });
+    const lim = limiter.take(req.ip);
+    if (lim.limited) return reply.code(429).header('Retry-After', String(lim.retryAfter)).send({ error: 'too many attempts, wait a minute' });
+    if (!same(typed, open.pin)) {
+      req.log.warn({ peer: req.ip }, 'pairing refused'); // counted above, and never echoed back
+      return reply.code(401).send({ error: 'That PIN is not the one the server is showing.' });
+    }
+    // Spent whatever the device does next: a PIN that outlives its own redemption is a second key.
+    pair = null;
+    limiter.clear(req.ip); // a correct PIN is not a guess: the count a mistyped one built starts from nothing
+    req.log.info({ peer: req.ip }, 'device paired');
+    return { key: auth.apiKey };
+  });
+  app.get('/api/pair/status', async () => (armed() ? { open: true, expiresAt: pair.expiresAt } : { open: false, expiresAt: null }));
+  // Changing your mind before the five minutes are up: the one thing that cannot be waited out while a
+  // stranger is on the same wifi. `OPEN` is a set of paths, so the hook lets a `DELETE` here through too
+  // (a `POST` to this same path is the redeem above, which must stay open); the owner check is the route's.
+  app.delete('/api/pair', async (req, reply) => {
+    if (!valid(req)) return reply.code(401).header('WWW-Authenticate', 'Bearer').send({ error: 'login required' });
+    pair = null;
+    return { open: false, expiresAt: null };
   });
 
   return { getToken: () => auth?.apiKey || '' };

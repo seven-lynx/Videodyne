@@ -1,3 +1,10 @@
+// Channels, and the guide numbers they live on. A channel is inferred from what a library holds
+// (`inferChannels`) or minted by the owner (`createCustomChannel`), and its number is allocated inside
+// the band reserved for its kind, so a channel created later can never take a number a roster entry
+// already holds. `grp` is the filter chip, and a starter pack's channel must carry none, or eighteen
+// seeded packs arrive as eighteen tabs. Everything here takes a `db` and answers rows: nothing in this
+// module knows about HTTP, a schedule, or ffmpeg.
+
 import { tx, getSettings } from './db.js';
 import { TALK } from './scanner.js';
 
@@ -699,7 +706,7 @@ export function setLibraryEnabled(db, libraryId, on) {
  * logged: a guide that reorders is something the owner should be able to see, not discover.
  *
  * The marker is written straight into `settings` because `setSettings` skips a key that is not in
- * `DEFAULTS` (`db.js:240,248`), which also keeps it out of `/api/settings` - the `starter_seeded`
+ * `DEFAULTS` (`db.js:247,255`), which also keeps it out of `/api/settings` - the `starter_seeded`
  * precedent in `src/starter.js`.
  */
 export function renumberBands(db) {

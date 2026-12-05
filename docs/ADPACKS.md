@@ -51,7 +51,7 @@ they belong against. The reason is recorded at `src/adpacks/index.js:22`.
 - **It is streamed, not copied.** The row's `file` is an `https://archive.org/download/...` URL and
   ffmpeg reads it over HTTP, the way a remote library is played. Adding a pack writes no file at all:
   the rows arrive `ready`, so the download queue never sees them.
-- **Its year is in its title.** `addAdPack` (`src/ads.js:95`) writes `Title (1985)`, which is exactly
+- **Its year is in its title.** `addAdPack` (`src/ads.js:115`) writes `Title (1985)`, which is exactly
   the shape `guessAdYear` reads (`src/daypart.js:67`), so a 1989 programme draws 1980s spots at 8x
   weight and 1970s ones at 0.6x (`src/daypart.js:79`). A spot with no year is neutral rather than
   excluded.
@@ -61,8 +61,8 @@ they belong against. The reason is recorded at `src/adpacks/index.js:22`.
   in `ads.cuts`, `docs/SCHEDULE.md` §4), but a pack's rows are streamed and never downloaded, so nothing is
   scanned for them and every `ads-reels` row keeps the random chunk. Two channels airing reels at once is
   two range requests to archive.org, not two copies on disk.
-- **A hole in the schedule can be filled from a pack.** `pickFiller` (`src/broadcaster.js:391`) asks
-  `adPlayable` (`src/ads.js:155`) rather than checking for a local file, which is what lets a streamed
+- **A hole in the schedule can be filled from a pack.** `pickFiller` (`src/broadcaster.js:428`) asks
+  `adPlayable` (`src/ads.js:175`) rather than checking for a local file, which is what lets a streamed
   spot cover a gap.
 - **A spot made for television is television wherever it airs.** A pack declares `kind` (`tv`), and
   `AD_KINDS` (`src/scheduler.js:315`) decides which kinds accept it: a `tv` spot airs on TV, clips and
@@ -86,11 +86,11 @@ they belong against. The reason is recorded at `src/adpacks/index.js:22`.
 | `DELETE /api/adpacks/:id` | removes that pack's rows and nothing else |
 
 Nothing stores which pack a row belongs to. A pack owns the rows whose `source` is one of its items'
-pages, and `ads.source` is `UNIQUE` (`src/db.js:59`), so the set is exact — which is why the catalog
+pages, and `ads.source` is `UNIQUE` (`src/db.js:66`), so the set is exact — which is why the catalog
 needs no table, no column and no migration, and why one spot must never appear in two packs.
 
 Removing a pack **leaves the airtime in place**: `blocks.ad_id` cascades on delete, so
-`removeAdPack` (`src/ads.js:115`) clears `ad_id` first and the break stays scheduled for another ad.
+`removeAdPack` (`src/ads.js:135`) clears `ad_id` first and the break stays scheduled for another ad.
 No file is unlinked, because a streamed ad has no file of ours. The full contract is in
 [API.md](API.md).
 

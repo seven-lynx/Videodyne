@@ -46,11 +46,24 @@ test('the one command never writes to a master', () => {
 });
 
 test('a role with no master is reported rather than regenerated', () => {
-  const { jobs, skipped } = plan(brand);
-  assert.ok(skipped.some((s) => s.role === 'banner' && s.why.startsWith('no master')),
-    'the banner has no master yet, so its copy is hand-made and the command has to say so');
-  assert.ok(!jobs.some((j) => j.role === 'banner'));
+  // The banner was this test's example of a masterless role until #48 gave it one, so the example is
+  // a manifest that declares one: the rule under test is what the command does with a masterless
+  // role, not which role happens to be masterless today.
+  const doctored = structuredClone(brand);
+  doctored.assets.still = { master: null, copies: [{ to: 'public/img/still.png' }], usedBy: [] };
+  const { jobs, skipped } = plan(doctored);
+  assert.ok(skipped.some((s) => s.role === 'still' && s.why.startsWith('no master')),
+    'a role with no master is named, because its copy is hand-made and the command has to say so');
+  assert.ok(!jobs.some((j) => j.role === 'still'));
   assert.ok(!jobs.some((j) => j.role === 'hero'), 'a master README reads directly needs no copy');
+});
+
+test('the banner has a master, so its copy is regenerated from it', () => {
+  const { jobs, drift } = check(brand);
+  assert.ok(jobs.some((j) => j.role === 'banner' && j.from === 'Images/Assets/12.png'),
+    '#48: the banner master exists, so one command owns its copy instead of a hand-made file');
+  assert.deepEqual(drift.filter((d) => d.startsWith('banner:')), [],
+    'the copy on disk is the master it is listed under');
 });
 
 test('drift names the copy that has to be regenerated', () => {

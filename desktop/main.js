@@ -4,6 +4,7 @@ const { app, BrowserWindow, Menu, Tray, dialog, ipcMain, shell, session, nativeI
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
+const os = require('node:os');
 const { createEmbedded, resolveRuntime, serverEnv, DEFAULT_PORT } = require('./embedded');
 const { killTree, createLog } = require('./supervisor');
 const { LEAVE_CHANNEL, closeAction, escapeAction } = require('./session');
@@ -184,6 +185,79 @@ ipcMain.handle('wizard:save', async (_e, answers) => {
 // that question - which is what writes it. Without any of them the app is the client it always was.
 const embeddedWanted = () => process.env.VIDEODYNE_EMBEDDED === '1' || load().embedded === true;
 
+// ---- reach: can another device find this server? ------------------------------------------------
+// The wizard's `lan` answer (wizard/rules.js) is the one thing that binds the child to every interface, and
+// until this block it could only be given once, on the very first start - which is how a phone comes to say
+// "nothing is listening" about a server that is running perfectly. This is that same value, one click, with
+// the answer to the question the click asks: does the address it produced actually answer? The switch is a
+// restart, because the bind is read from the child's environment when the child starts (embedded.js
+// `serverEnv`), and it is off by default - a desktop that puts itself on the network unasked is a surprise
+// on a shared wifi.
+const reachOn = () => load().lan === true;
+
+// src/network.js is ESM and this shell is CJS, and `/api/network` needs the key while the embedded window
+// holds none - so the addresses are read from the machine, which is where that module reads them too, and
+// `/healthz` (the route that never needs a credential) is what proves each one answers.
+const lanUrls = (port) => Object.values(os.networkInterfaces())
+  .flat().filter((a) => a && !a.internal && (a.family === 'IPv4' || a.family === 4))
+  .map((a) => `http://${a.address}:${port}`)
+  .sort((x, y) => x.localeCompare(y, undefined, { numeric: true }));
+
+// What the last check said, and every field is something the page can print rather than invent: `urls` are
+// the addresses this machine holds now, `reachable` the ones that answered, and `checked` false means
+// nobody has asked yet - which is not the same sentence as "nothing answered".
+let reach = { checked: false, checking: false, port: null, urls: [], reachable: [], error: '' };
+const reachSnapshot = () => ({ embedded: embeddedWanted(), on: reachOn(), ...reach });
+const tellReach = () => { if (win && !win.isDestroyed()) win.webContents.send('videodyne:reach', reachSnapshot()); };
+
+async function reachCheck() {
+  const port = server && server.state.state === 'ready' ? server.state.port : null;
+  const urls = port ? lanUrls(port) : [];
+  reach = { ...reach, checking: true, error: '' };
+  tellReach();
+  const reachable = [];
+  if (port && reachOn()) {
+    for (const url of urls) {
+      try {
+        // 2.5s apiece: an address this machine holds either answers at once or is being refused by
+        // something (Windows Firewall, usually), and a spinner is not worth a minute of it
+        const h = await fetch(url + '/healthz', { signal: AbortSignal.timeout(2500) });
+        if (h.ok) reachable.push(url);
+      } catch { /* refused or filtered: the panel says which of the two that means */ }
+    }
+  }
+  reach = { checked: true, checking: false, port, urls, reachable, error: '' };
+  tellReach();
+  if (urls.length && reachOn()) {
+    log.write(`[reach] ${reachable.length ? `reachable at ${reachable.join(', ')}` : `bound, but nothing answered on ${urls.join(', ')}`}`);
+  }
+  return reachSnapshot();
+}
+
+async function setReach(on) {
+  if (reachOn() === on) return reachSnapshot();
+  save({ ...load(), lan: on });
+  log.write(`[reach] ${on ? 'every interface' : 'loopback only'} on the next start`);
+  if (server) {
+    // A new supervisor, not `restart()`: the host is read once when the supervisor is built, so a restart
+    // inside the old one would bind exactly what it bound before.
+    const before = current ? Number((/:(\d+)$/.exec(current.origin) || [])[1]) : null;
+    await startEmbedded();
+    const ready = server && server.state.state === 'ready';
+    const after = ready ? server.state.port : null;
+    // Reaching the same port means the page is already where it belongs: only a moved port forces a load,
+    // which is why the panel's own vote can wait for the answer instead of the window reloading under it.
+    if (after && after !== before) { current = { origin: `http://127.0.0.1:${after}`, key: '' }; await go(current); }
+  }
+  buildMenu();
+  updateTray();
+  return reachCheck();
+}
+
+ipcMain.handle('reach:get', () => reachSnapshot());
+ipcMain.handle('reach:check', () => reachCheck());
+ipcMain.handle('reach:set', async (_e, on) => setReach(on === true));
+
 
 const label = (st) => ({
   idle: 'Server idle',
@@ -230,6 +304,11 @@ function updateTray() {
     { label: 'Open in browser', click: () => shell.openExternal(`http://127.0.0.1:${st.port}/`) },
     { label: 'Server status…', click: showStatus },
     { label: 'Restart server…', click: restartServer },
+    // The same switch the menu carries, where a tray-only user looks for it: on, a phone on the same network
+    // can reach this server (a restart applies it), off, only this machine can.
+    { type: 'separator' },
+    { label: 'Let other devices connect', type: 'checkbox', checked: reachOn(), enabled: !!server,
+      click: (item) => { setReach(item.checked).catch((e) => log.write(`[reach] ${(e && e.message) || e}`)); } },
     // the same two things the menu offers, where a tray-only user will look for them
     { label: pending.downloaded ? `Restart to update to ${pending.downloaded.version}` : 'Check for updates…',
       click: () => (pending.downloaded ? installUpdate() : checkForUpdates({ quiet: false })) },
@@ -265,6 +344,9 @@ function buildTray() {
 
 function onServerState(st) {
   updateTray();
+  // The addresses a phone could use are only knowable once the server answers, so the self-check follows
+  // every ready - a couple of requests to this machine, and the panel then states where it can be reached.
+  if (st.state === 'ready') reachCheck().catch((e) => log.write(`[reach] ${(e && e.message) || e}`));
   if (st.state === 'ready' && (!win || win.isDestroyed())) {
     current = { origin: `http://127.0.0.1:${st.port}`, key: '' };
     create();
@@ -493,7 +575,7 @@ ipcMain.handle('deps:install', async (_e, names) => {
   const done = await deps.install(names, depsOpts());
   log.write(`[deps] ${done.map((d) => `${d.name}: ${d.ok ? (d.skipped ? `already in ${d.where}` : 'installed') : d.error}`).join('; ')}`);
   const error = done.filter((d) => !d.ok).map((d) => `${d.name}: ${d.error}`).join('; ');
-  // The server reads its binaries once, at boot (src/server.js:744), so a new one is only visible after a
+  // The server reads its binaries once, at boot (src/server.js:826), so a new one is only visible after a
   // restart - the same stop-and-start an update does, and the page says so while it happens.
   if (done.some((d) => d.ok && !d.skipped)) await startEmbedded();
   return { ...depsSnapshot(), done, error };
@@ -537,6 +619,31 @@ async function installLocalBuild() {
   }
   app.quit();
 }
+// The application menu, in one function because one of its rows is state: the bind switch shows whether it
+// is on, so the menu is rebuilt when that changes rather than being built once at startup.
+function buildMenu() {
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    { label: 'Videodyne', submenu: [
+      { label: 'Change server…', accelerator: 'CmdOrCtrl+Shift+S', click: showConnect },
+      { label: 'Reload', accelerator: 'CmdOrCtrl+R', click: () => win && !win.isDestroyed() && win.webContents.reload() },
+      { label: 'Fullscreen', accelerator: 'F11', click: () => win && !win.isDestroyed() && win.setFullScreen(!win.isFullScreen()) },
+      { type: 'separator' },
+      // Only a window that carries the server has a bind to offer: pointed at another machine, this row
+      // would change nothing a viewer could reach, and it would be a switch over someone else's setting.
+      ...(embeddedWanted() ? [
+        { label: 'Let other devices connect', type: 'checkbox', checked: reachOn(),
+          click: (item) => { setReach(item.checked).catch((e) => log.write(`[reach] ${(e && e.message) || e}`)); } },
+        { type: 'separator' },
+      ] : []),
+      { label: 'Check for updates…', click: () => checkForUpdates({ quiet: false }) },
+      // only an installed copy has a copy to replace: a checkout *is* the code being edited, and a Store
+      // copy lives in WindowsApps, where an installer has nothing of its own to replace
+      ...(app.isPackaged && !fromStore() ? [{ label: 'Install a local build…', click: installLocalBuild }] : []),
+      { type: 'separator' }, { role: 'quit' },
+    ] },
+  ]));
+}
+
 app.on('second-instance', () => {
   if (win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
 });
@@ -546,19 +653,7 @@ app.whenReady().then(async () => {
   // started still has somewhere to say so (Server status… tails this file)
   log = createLog(path.join(app.getPath('userData'), 'server.log'));
   log.trim();
-  Menu.setApplicationMenu(Menu.buildFromTemplate([
-    { label: 'Videodyne', submenu: [
-      { label: 'Change server…', accelerator: 'CmdOrCtrl+Shift+S', click: showConnect },
-      { label: 'Reload', accelerator: 'CmdOrCtrl+R', click: () => win && !win.isDestroyed() && win.webContents.reload() },
-      { label: 'Fullscreen', accelerator: 'F11', click: () => win && !win.isDestroyed() && win.setFullScreen(!win.isFullScreen()) },
-      { type: 'separator' },
-      { label: 'Check for updates…', click: () => checkForUpdates({ quiet: false }) },
-      // only an installed copy has a copy to replace: a checkout *is* the code being edited, and a Store
-      // copy lives in WindowsApps, where an installer has nothing of its own to replace
-      ...(app.isPackaged && !fromStore() ? [{ label: 'Install a local build…', click: installLocalBuild }] : []),
-      { type: 'separator' }, { role: 'quit' },
-    ] },
-  ]));
+  buildMenu();
   setupUpdater();
   // a first run asks what to start before it starts anything: no tray, no child, no address yet (D3)
   if (needsWizard(load())) { create(); return; }

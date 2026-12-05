@@ -29,6 +29,38 @@ two 1024 px icons that shipped 60 KB heavier than their master are the reason. A
 one is the master, byte for byte. The step-by-step is
 [`DEVELOPMENT.md` §3](DEVELOPMENT.md#3-five-checklists), "Replace a brand asset".
 
+## The repository's About card
+
+The About card on the repository page is the one identity surface that lives outside this tree, so
+nothing here fails when it drifts - and it had: it described the product as an Android TV app, with no
+On Demand and no Windows or Linux install, and the support link it offered belonged to the parent
+project. The values are written down here so the next change to the opening of `README.md` carries
+them along.
+
+| Field | Value |
+|---|---|
+| Description | `Your own media library as real live TV, plus On Demand: an EPG-style guide, channels auto-built from NFO tags, retro ad breaks and 'coming up next' voice-overs. On Demand is a poster Home screen that resumes what you were watching. Install on Windows or Linux; Android TV and Roku apps too. Free, MIT.` |
+| Homepage | empty - the product has no site of its own yet |
+| Topics | `self-hosted`, `docker`, `iptv`, `live-tv`, `epg`, `xmltv`, `plex`, `jellyfin`, `emby`, `android-tv`, `fire-tv`, `roku`, `electron`, `ffmpeg`, `hls`, `media-server`, `homelab`, `tv-guide` |
+| Social preview | `Images/Assets/6.png`, the 1280x640 `socialCard` master. Uploaded by hand: the API has no field for it |
+
+The description names On Demand and the Windows/Linux installer because the README now leads with
+them, and a container appears nowhere in it. A change to that opening is a change to this row.
+
+### The support link
+
+Three files, five places: `README.md` states it three times (under the headline, in the FAQ and in
+`## ☕ Support Videodyne`), `.github/FUNDING.yml` draws the repository's Sponsor button, and
+`.github/ISSUE_TEMPLATE/config.yml` the card in the issue chooser. It is the owner's own account,
+`https://buymeacoffee.com/7lynx`. The README this fork inherited named the parent project's account,
+so a coffee bought through this repository paid somebody else; `test/brand.test.js` now pins the five
+places against each other.
+
+Questions go to [`.github/SUPPORT.md`](../.github/SUPPORT.md), which GitHub links from the page where
+an issue is opened: it names the documentation in reading order, what a report has to carry, and the
+two routes that are not support. The coffee link is deliberately not repeated there, so the places
+counted above are all of them.
+
 ## Attribution
 
 The fork relationship is stated once, in [`NOTICE`](../NOTICE): this is a fork of WBTV, both are MIT,

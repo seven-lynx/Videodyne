@@ -1,0 +1,290 @@
+# Changelog
+
+Every notable change to this fork, newest first. It describes what a change does for the person
+running the server or using a client, not which file moved.
+
+Versions follow the `desktop-v*` release line, the only tag family this fork publishes; the plain
+`v` tags on the repository are upstream's and belong to the server image. The fork starts from
+upstream `v0.9.3`. [docs/UPSTREAM.md](docs/UPSTREAM.md) records what changed against upstream and
+what was offered back, and [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) says when an entry is owed
+here.
+
+## [Unreleased]
+
+### Added
+
+- A support page (`.github/SUPPORT.md`), which GitHub links from the page where an issue is opened: the
+  documentation read in order, what to send with a report - `/api/status` and the end of the server
+  log, wherever the server runs - and the two things that are not a support channel, a public issue
+  for a security problem and the coffee button.
+
+- A Microsoft Store copy of the desktop app is updated by the Store and never by electron-updater: the
+  window answers before the updater is loaded, the menu leaves out *Install a local build...*, and the
+  updates line opens the Store's own page rather than a release download. `npm run dist:store` builds
+  the `.appx` a Store submission starts from, and it is a manual run because the identity it is signed
+  with is the owner's.
+
+## [0.1.7] - 2026-12-04
+
+### Added
+
+- The Android TV banner has a master, so the one image a client loads that nothing could regenerate
+  is now produced like every other. `Images/Assets/12.png` is a 640x360 plate with the wordmark
+  composited onto it, `brand/brand.json` names it as the `banner` master, and `node brand/export.mjs`
+  writes `android/app/src/main/res/drawable-nodpi/banner.png` from it byte for byte (#48). The
+  wordmark is composited and not generated: the model that draws the plate misspells type.
+
+- A device pairs from its own screen. The server mints an eight-character PIN that lives five
+  minutes, is spent by the first device that types it, and is drawn from an alphabet with no `0`,
+  `1`, `I`, `O`, `L` or `U`, so nothing shown on a screen can be read as something else and typed
+  confidently wrong. A character outside the alphabet is refused by name rather than silently
+  swapped. The phone and TV settings screens ask for the PIN first, with the access key behind
+  "Or enter an access key by hand" (#167).
+- A desktop switch puts the embedded server on the network. The child bound loopback unless the
+  first-run wizard's LAN box was ticked, once, ever - so a phone reported that nothing was
+  listening about a server that was running. **Let other devices connect**, in the menu and the
+  tray, writes the profile and re-creates the child, then proves itself by dialling `/healthz` on
+  every address the machine holds: Setup > Network says reachable at the address, or bound but
+  nothing answered, which is usually the firewall. Off by default, and `GET /api/network` reports
+  the bind it actually took (#167).
+
+### Fixed
+
+- The phone's bottom bar and transport row clear the system navigation bar instead of being drawn
+  under it, and the settings column clears the keyboard (#167).
+- An Android guide no longer asks the server for an item that cannot exist: a live channel and a
+  closedown slot are rows with no item behind them, so `GET /api/items/0` answered 404 to every tap.
+  The player takes audio focus, so a call ducks the channel and an unplug pauses instead of falling
+  back to the speaker, and the app no longer declares `ACCESS_NETWORK_STATE`, which no Kotlin source
+  read (#177).
+
+## [0.1.6] - 2026-12-03
+
+### Added
+
+- On Demand is a set of screens rather than one grid: Home, Movies and TV Shows, each with rails
+  for recently added, recently released, one per genre and one per decade, and a continue-watching
+  row filtered to the screen in view. Every rail opens its own full list, and a film, season or
+  episode page carries the series it belongs to (OND O5, ODHM X2-X3).
+- The On Demand grid and its detail pages can be driven without a mouse (OND O6).
+
+### Changed
+
+- A rail's "recently added" follows the scan's own insert order, so the file a scan has just found
+  leads the row.
+
+### Fixed
+
+- A library that cannot scan and a video that cannot resolve say why. An unmounted share, a
+  missing `yt-dlp` and a curator page that answered with nothing used to read as one name; Setup >
+  Libraries now lists each failed library with its reason, and Diagnostics gains a
+  `YouTube resolves` row.
+- A `yt-dlp` too old for the flag it is given is retried once without it instead of failing the
+  resolve.
+- The guide banner no longer flickers on a programme that has no poster of its own.
+- Setup keeps its width: the tab strip wraps, so the panel no longer paints Close outside the
+  window.
+- The curator checker counts the titles it splits, so a music library's total matches what aired.
+
+## [0.1.5] - 2026-12-03
+
+### Added
+
+- Setup asks once and installs what is missing. The Windows installer offers Full, Lite or Custom
+  after the folder is chosen: Full fetches the encoder pair, `yt-dlp` and Piper with one voice,
+  each pinned to an immutable release and checked against its digest, and a failed download is a
+  Retry or Cancel that finishes the install without that piece. Setup > Diagnostics adds any of
+  the three later, one row at a time, and restarts the server so it sees them. A silent install
+  fetches nothing (#139).
+- HTTPS beside the plain LAN port. Point the certificate and key settings at a pair and the same
+  server answers on its own port, so the televisions and this window keep using the LAN address.
+  `GET /api/status` says whether TLS is on, the name the certificate is for and how many days it
+  has left, and a pair that is missing or does not match stops the start instead of leaving the
+  connection quietly on cleartext (#147).
+- Setup > Network says what a connection actually is: every address this server answers on with
+  the port already on it, the public address the internet sees when asked, whether that address
+  is carrier-grade, whether it has moved since the last look, and the exact URL to type.
+- A fifth client: a Roku channel that lists the channels and plays one live (ROKU R1).
+- The library as a catalogue beside the guide, and a library file served directly with ranges, so
+  a film starts where it was asked to (#141, #145).
+- Pop-up trivia over a programme: four keyless sources assembled into the burned captions, a
+  MusicBrainz search for a track's recording or an honest miss, and the facts cached so a repeat
+  airing costs nothing (#137, #143, #146).
+- Optional music-video channels per genre, streamed from the curator's own channel (#140).
+- The channels that come with it are Signature, the Libraries tab shows one row per channel, and
+  the first-run row names them.
+
+### Changed
+
+- A public port costs a wrong guess more: ten login attempts a minute per address, then a wait,
+  and a rejected access key is counted the same way. No log line carries a key.
+- The arrow keys are the remote and the programme information folds into the banner; the footer
+  says -/+ volume.
+- Every released file is attested: `SHA256SUMS.txt` covers the artefacts and the two update
+  metadata files, and an attestation proves the bytes came out of this repository's own workflow
+  (#132).
+
+### Fixed
+
+- A taken port fails fast: the embedded server asks the wildcard when it probes for a free port,
+  so a port the container already published is skipped instead of claimed (#81).
+- A filter path that holds a quote no longer stops an apostrophe from airing (#133).
+- A channel starts in a fresh live folder when the old one cannot be cleaned, instead of keeping
+  a folder no viewer can play (#134).
+- A library built from symlinks is walked instead of being reported empty (#138).
+- An announcer voice is pinned to a revision the speech engine can load, and a voice that cannot
+  speak says why and proves its volume with a sample (#153).
+- The Android client: the access key leaves a URL, cleartext stops reaching the internet (#149),
+  a redirect is followed, the key is not backed up, and a retry that should give up does.
+
+## [0.1.4] - 2026-12-02
+
+### Added
+
+- The guide controls the browser already had came to the window: a click on a row opens a
+  programme card, Enter watches that programme, Up and Down are the volume, Left and Right change
+  channel, the comma and full stop seek, and Page Up and Page Down keep the channel step. With
+  nothing playing, the arrows browse the guide (#117, #128).
+- A break is filled by a combination of whole spots that lands within a second of the length set,
+  instead of one pick at a time, and one advert is held out of the next five breaks so a small
+  library does not repeat itself straight away (#120, #122).
+- A recorded ad break is scanned once at import and cut into the adverts it holds, so each plays
+  whole at its own start instead of entering the recording at a random offset (#124).
+- Archive.org ad packs can be added from a rebuilt Ads tab, and a channel can take its adverts
+  from folders or from a playlist of your own, one chip per channel set (#115, #116).
+- Live sources are installed by country, broadcast area or city under the Antenna chip (#118).
+- A missing optional binary is offered as an installer with a pinned, hash-checked download
+  instead of a warning (#119).
+- Optional classic packs and live replay sources (#112), and one work stays one channel however
+  it is addressed (#113).
+
+### Changed
+
+- Loudness is measured once per file instead of on every scan, applied as a gain to programme
+  audio, and the announcer has a volume of its own (#111, #114).
+- `packaging/versions.json` is the single version source for the fork's packages, with a build
+  script per format and a two-platform matrix (#127).
+- The break policy is written down and the spot floor has one owner (#129).
+
+## [0.1.3] - 2026-12-01
+
+### Added
+
+- The app updates itself, so it is the last build anyone installs by hand. It checks about fifteen
+  seconds after it starts, and Setup > Settings > Desktop app puts the running version on screen
+  with one button beside it: Check for updates, Restart and update once a build has downloaded, or
+  Open the download page where a copy cannot replace itself - a portable exe, a deb or an rpm. A
+  setup exe built locally can be installed from the menu (#109, #110).
+- Eighteen starter channels from archive.org, up from eight: 252 validated rows, with the
+  rights-uncertain packs marked item by item (#104).
+- The rights holders' own live channels, offered as opt-in packs rather than seeded (#103).
+- A channel can be a YouTube library, each video resolved at air time.
+- Station logos downloaded in the background for studio, group and genre channels, never
+  replacing one set by hand (#100).
+- A library can be switched off without losing its items, names or numbers (#96).
+- The live buffer reports what it holds at the stream height in use, so Diagnostics says what
+  pause and rewind cost before a channel is blamed (#99).
+- A show's audio choice outranks the global language, and a channel's audio track is a choice the
+  show keeps.
+
+### Changed
+
+- A starter pack is a channel, not a filter chip: it answers TV, Movies or Radio like any other,
+  and a guide that already has the old chips loses them on the next start with nothing to reset
+  (#108).
+- Guide numbers sit in bands by kind, and an existing guide is rebanded once with every move
+  logged.
+- Every channel row carries the network its chip filters on, and a radio station appears in
+  neither the Networks nor the Genres chip (#101).
+- A bumper named for the network plays on its channels.
+
+### Fixed
+
+- Esc leaves fullscreen whatever asked for it, and the window comes back with its title bar and
+  resize border (#107).
+
+## [0.1.2] - 2026-11-29
+
+### Fixed
+
+- The desktop app starts its server on the port it reserved. A taken 8420 meant the app reserved
+  the next free port, waited on it, retried five times and quit saying it could not start the
+  server; the server is now told the port that was actually reserved, and a second Save in the
+  first-run wizard stops the previous server instead of leaving a second one running (#80, #82).
+
+## [0.1.1] - 2026-11-29
+
+The first build anyone could download, and the release that carried the rename.
+
+### Added
+
+- A desktop app for Windows and Linux: a portable exe, a per-user installer that needs no admin
+  prompt, an AppImage, a deb and an rpm, with `SHA256SUMS.txt` over all of them (#75, #77). It
+  opens the guide at a remembered address, F11 goes fullscreen, Ctrl+Shift+S changes the server
+  and Ctrl+R reloads, and a link to another site opens in the normal browser. It can carry the
+  server itself as a supervised child, wait for the health check to answer, and fetch the encoder
+  pair a first run needs (#67, #68).
+- A first-run wizard that asks what to start and names what a bug report needs (#69).
+- The identity in one file, with one command regenerating every asset copy from its master, so a
+  copy a client loads cannot drift from the master it came from (#70, #71).
+- A public-domain channel catalog from archive.org, synced into a library the scanner can rescan
+  (#79, #83).
+- The tracked documentation set, with the API reference checked against the routes the server
+  registers and the index checked against the directory it lists (#40).
+- Plex requests signed with the install's own client identifier (#66).
+
+### Changed
+
+- Every surface carries the fork's own name, with the old header and cookie still accepted so an
+  existing client keeps working (#44).
+- Channels are named after networks rather than after the medium (#59).
+- A duplicate guide number is refused, and the dead per-item channel column is gone (#60).
+- The stream height default is read from configuration once, instead of a second environment read
+  that could outrank the documented setting.
+
+### Fixed
+
+- A fresh database gains the three columns only the migration added, so a new install is correct
+  without it (#2).
+- A channel id and a library id are bound in the two statements that spliced them into SQL text,
+  and a filter that is not a number is dropped instead of being written into the query.
+- The still-check's probe is bounded by a kill timer that is cleared when the child closes, so a
+  probe wedged on a network file rejects instead of holding the download worker for ever, and a
+  failed spawn settles once instead of starting a sample for it (#56).
+- A mistyped password no longer slows every later login: the wait decays with idle time and is
+  capped at three seconds.
+- The guide is asked for the horizon the scheduler actually plans instead of one two and a half
+  times larger, so an IPTV player's grid does not end a third of the way through the document.
+- The on-now route answers in the guide's own programme shape, so a client renders it with the
+  code it already has.
+- A media server's cover art keeps its two id namespaces apart when a series and an item share an
+  id, and the covers already downloaded keep their names.
+- A file the probe could not read is retried after a growing wait - an hour, then six, then a day
+  - instead of being written off, and a failed probe no longer zeroes a duration an NFO supplied.
+- Only a unique violation on the adverts source counts as a duplicate, so a failing insert reaches
+  the scan result instead of being dropped as already present.
+- The process stops every channel and exits 1 when it breaks, instead of leaving encoders running
+  behind a server that is gone (#64).
+
+### Removed
+
+- The Samsung (Tizen) TV client (#46).
+
+## [0.1.0] - 2026-11-09
+
+- The tree as it stood at upstream `v0.9.3`, taken as the starting point of this fork's release
+  line. Nothing was published for this tag and no entry describes it: `0.1.1` is the first build
+  anyone could download.
+
+## Adding an entry
+
+A change that alters behaviour and is not purely cosmetic adds its line to `[Unreleased]` under
+the heading it earns - `Added`, `Changed`, `Fixed`, `Removed` - in the same commit that changes
+the behaviour, not in a follow-up. Cutting a release moves the block under a new
+`## [<version>] - <date>` heading and leaves `[Unreleased]` empty above it.
+
+Two things this file is not. It is not the upstream ledger: [docs/UPSTREAM.md](docs/UPSTREAM.md)
+records what diverged from upstream and what was offered back, which is a different question, and
+a change can appear in both for different reasons. And it is not a commit log: internal churn - a
+refactor, a test, a dependency bump, a document that trued up a change already listed - earns no
+line, because a reader is trying to find out what changed for them.
