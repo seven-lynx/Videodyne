@@ -56,6 +56,11 @@ Three files, five places: `README.md` states it three times (under the headline,
 so a coffee bought through this repository paid somebody else; `test/brand.test.js` now pins the five
 places against each other.
 
+Questions go to [`.github/SUPPORT.md`](../.github/SUPPORT.md), which GitHub links from the page where
+an issue is opened: it names the documentation in reading order, what a report has to carry, and the
+two routes that are not support. The coffee link is deliberately not repeated there, so the places
+counted above are all of them.
+
 ## Attribution
 
 The fork relationship is stated once, in [`NOTICE`](../NOTICE): this is a fork of WBTV, both are MIT,
