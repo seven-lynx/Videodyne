@@ -11,6 +11,13 @@ here.
 
 ## [Unreleased]
 
+### Added
+
+- A support page (`.github/SUPPORT.md`), which GitHub links from the page where an issue is opened: the
+  documentation read in order, what to send with a report - `/api/status` and the end of the server
+  log, wherever the server runs - and the two things that are not a support channel, a public issue
+  for a security problem and the coffee button.
+
 ## [0.1.7] - 2026-12-04
 
 ### Added
