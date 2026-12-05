@@ -2,6 +2,7 @@ package com.videodyne
 
 import android.content.Context
 import androidx.core.content.edit
+import java.util.UUID
 
 class Prefs(context: Context) {
     private val sp = context.getSharedPreferences("wbtv", Context.MODE_PRIVATE)
@@ -29,4 +30,18 @@ class Prefs(context: Context) {
     var lastChannel: Int
         get() = sp.getInt("lastChannel", -1)
         set(v) = sp.edit { putInt("lastChannel", v) }
+
+    /**
+     * This install's viewer id, which is what a resume point is filed under: `/live/:id/index.m3u8?v=` uses
+     * it for the pause window and `POST /api/ondemand/progress` for a place in a file. Minted on the first
+     * read and kept, because a place belongs to the same viewer across sessions - a new id every launch would
+     * be a library that forgets where the viewer was.
+     */
+    var viewer: String
+        get() {
+            val kept = sp.getString("viewer", "").orEmpty()
+            if (kept.isNotEmpty()) return kept
+            return UUID.randomUUID().toString().also { sp.edit { putString("viewer", it) } }
+        }
+        set(v) = sp.edit { putString("viewer", v) }
 }

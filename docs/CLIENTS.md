@@ -51,11 +51,11 @@ one live (`roku/`), so the rows it reaches are ticks and every row it has not re
 segment that will - a `-` without a reason is the drift this table exists to catch, and
 `test/roku-client.test.js` fails a tick the channel's own source does not back.
 
-Both Android flavours carry the access key as a header (`Authorization: Bearer`, `Api.kt:39`) on every
+Both Android flavours carry the access key as a header (`Authorization: Bearer`, `Api.kt:42`) on every
 request they make - the JSON API, the HLS playlist and its segments, and each poster - so no URL either
 flavour opens contains the key. A typed cleartext `http://` address on the public internet is refused
 rather than sent, and an address with no scheme is `http://` on the viewer's own network and `https://`
-anywhere else (`Api.kt:110`). `?key=` (`src/auth.js:21`) stays supported, and is the form the Roku
+anywhere else (`Api.kt:201`). `?key=` (`src/auth.js:21`) stays supported, and is the form the Roku
 channel uses on every request it makes, because a Roku's own `Video` node cannot send a header - the
 server copies the key onto each segment line for a player that arrives that way (`src/server.js:779-780`).
 The web UI logs in and holds a cookie, the desktop window carries the key as a header

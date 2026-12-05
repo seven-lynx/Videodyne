@@ -608,7 +608,7 @@ app.get('/api/items/:id', async (req, reply) => {
   if (!r) return reply.code(404).send();
   return {
     id: r.id, title: r.title, artist: r.artist, album: r.album, showTitle: r.show_title, plot: r.plot || r.show_plot || '', year: r.year, rating: r.rating, mpaa: r.mpaa,
-    runtime: r.runtime, season: r.season, episode: r.episode, aired: r.aired, actors: JSON.parse(r.actors || '[]'),
+    runtime: r.runtime, season: r.season, episode: r.episode, aired: r.aired, actors: JSON.parse(r.actors || '[]'), showId: r.show_id ?? null, kind: r.kind, // showId + kind: what "Go to Series" needs from a guide row, which carries no show id of its own (src/guide.js:58)
     genres: [...new Set([...JSON.parse(r.genres || '[]'), ...JSON.parse(r.show_genres || '[]')])],
     studios: [...new Set([...JSON.parse(r.studios || '[]'), ...JSON.parse(r.show_studios || '[]')])],
   };

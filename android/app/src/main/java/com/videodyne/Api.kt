@@ -12,6 +12,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 import javax.net.ssl.SSLException
 
 /** Where a typed address points: the owner's own network, or the public internet. */
@@ -114,7 +115,83 @@ class Api(rawBase: String, val key: String = "") {
         }
     }
 
+    // ---- the library: the catalogue, one series, one file and one place ----
+    //
+    // Every call carries the key as a header and - where the answer is somebody's - the viewer as a query,
+    // never both in a URL (`headers`, above; `docs/CLIENTS.md`). The builders are separate from the calls
+    // so a JVM test can read the query without a socket.
+
+    /** `GET /api/ondemand`: one page of the catalogue, narrowed by a rail's scope. */
+    suspend fun ondemand(scope: RailScope = RailScope(), offset: Int = 0, limit: Int = DEFAULT_LIMIT): Catalogue =
+        json.decodeFromString(get(ondemandUrl(scope, offset, limit)))
+
+    /**
+     * The catalogue query the web client asks (`public/ondemand.js`), field for field: `sort` always, then
+     * whichever narrowing is set, then the page. A genre is escaped the way the web escapes it, because
+     * `Science Fiction` read back as `Science+Fiction` is a genre no item carries.
+     */
+    fun ondemandUrl(scope: RailScope = RailScope(), offset: Int = 0, limit: Int = DEFAULT_LIMIT): String {
+        val parts = mutableListOf("sort=" + (scope.sort?.takeIf { it.isNotEmpty() } ?: "title"))
+        for ((name, value) in listOf("type" to scope.type, "genre" to scope.genre, "year" to scope.year)) {
+            value?.takeIf { it.isNotEmpty() }?.let { parts += "$name=${enc(it)}" }
+        }
+        scope.decade?.let { parts += "decade=$it" }
+        parts += "offset=${offset.coerceAtLeast(0)}"
+        parts += "limit=${if (limit > 0) limit else DEFAULT_LIMIT}"
+        return "$base/api/ondemand?" + parts.joinToString("&")
+    }
+
+    /** `GET /api/ondemand/rows`: one screen of the library drawn as rails, with the chip counts behind it. */
+    suspend fun rows(screen: String = "home", viewer: String = ""): Rows =
+        json.decodeFromString(get(rowsUrl(screen, viewer)))
+
+    /** The screen query: `screen` always (one the server does not know is Home), `viewer` when there is one. */
+    fun rowsUrl(screen: String = "home", viewer: String = ""): String {
+        val parts = mutableListOf("screen=" + enc(screen.ifEmpty { "home" }))
+        viewer.takeIf { it.isNotEmpty() }?.let { parts += "viewer=" + enc(it) }
+        return "$base/api/ondemand/rows?" + parts.joinToString("&")
+    }
+
+    /** `GET /api/shows/:id`: one series and its seasons. A show that does not exist is `HttpStatus(404)`. */
+    suspend fun series(showId: Int): ShowPage = json.decodeFromString(get("/api/shows/$showId"))
+
+    /**
+     * `GET /vod/:id/verdict`: which rung of the ladder a file needs, asked before anything plays. A Signature
+     * title, a file outside its own shelf and a file that vanished are all `HttpStatus(404)` - the server
+     * refuses them alike, which is what lets a sheet offer nothing instead of a button that fails.
+     */
+    suspend fun verdict(item: Int): Verdict = json.decodeFromString(get("/vod/$item/verdict"))
+
+    /** The file itself, for the player and for a download: no key in it, `headers` carries that. */
+    fun vodFileUrl(item: Int) = "$base/vod/$item/file"
+
+    /** `GET /api/ondemand/progress`: where this viewer stopped in this file, zeroes when nowhere. */
+    suspend fun place(viewer: String, item: Int): Place = json.decodeFromString(get(placeUrl(viewer, item)))
+
+    fun placeUrl(viewer: String, item: Int) = "$base/api/ondemand/progress?viewer=${enc(viewer)}&item=$item"
+
+    /**
+     * `POST /api/ondemand/progress`: report a place in a file. `duration` is optional; with it the server
+     * clamps the position to the length and marks the file finished at 95%, the same arithmetic the web
+     * client's ten-second report leans on, so a resume lands where it left off on either client.
+     */
+    suspend fun savePlace(viewer: String, item: Int, position: Double, duration: Double? = null): Place {
+        val body = buildJsonObject {
+            put("viewer", viewer)
+            put("item", item)
+            put("position", position)
+            if (duration != null) put("duration", duration)
+        }
+        return json.decodeFromString(request("POST", "/api/ondemand/progress", body.toString()))
+    }
+
+    /** A query value escaped the way `encodeURIComponent` escapes it on the web. */
+    private fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
+
     companion object {
+        /** The page `/api/ondemand` answers unless a caller asks for another (`src/ondemand.js`). */
+        private const val DEFAULT_LIMIT = 200
+
         /**
          * Read the address a viewer typed. The owner's own network (`10.`, `192.168.`, `172.16-31.`, `169.254.`,
          * carrier-grade NAT, `localhost`, a name with no dot, `.local`) may be plain `http://`; anything else is
