@@ -586,6 +586,10 @@ function odEnter() {
  * cap, or a file that went away - is said out loud rather than shown as a black picture.
  */
 async function odPlay(it, from) {
+  // A row the catalogue stamped `file: false` has nothing to serve - a stream address, a path outside its
+  // shelf, a file deleted since the scan - so the verdict for it is a 404 and this is the round trip the
+  // stamp exists to save (#198). A server that sends no stamp answers exactly as it did.
+  if (it.file === false) { say('Cannot play that: there is no file for it.'); return; }
   let v;
   try { v = await api(`/vod/${it.id}/verdict`); }
   catch (e) { say(`Cannot play that: ${e.message}`); return; }
