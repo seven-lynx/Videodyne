@@ -2256,7 +2256,9 @@ async function tabNetwork(body) {
       const btn = h('button', { class: 'sm' }, 'Pair a device');
       // The addresses are the machine's, the bind is the server's: handing out an address the server is not
       // answering on is how a phone ends up saying nothing is listening, so a loopback bind pairs nothing.
-      const address = loopbackBind() || !n.lan.length ? '' : n.lan[0].url;
+      // The server ranks them too (`pair`, src/network.js): a VPN or a hypervisor switch sorts behind the
+      // physical NIC, and an older server that sends no ranking falls back to the first row as before (#193).
+      const address = loopbackBind() || !n.lan.length ? '' : (n.pair?.url || n.lan[0].url);
       let timer = null;
       const stop = () => { if (timer) { clearInterval(timer); timer = null; } };
       const show = (p) => {

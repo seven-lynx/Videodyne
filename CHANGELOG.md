@@ -77,6 +77,13 @@ here.
   `{open, expiresAt}` to a device with no credential, and tells it nothing about the PIN itself: the number
   is the screen's, and a status that carried it would be a pair-free pairing.
 
+- **Pair a device** offers the address a phone can actually dial. A workstation with Docker, WSL, a Hyper-V
+  switch or a VPN holds several private addresses at once and the card used to show whichever sorted first -
+  often `vEthernet (Default Switch)` or a Tailscale `100.x`, which nothing on the house wifi can reach. The
+  server ranks them now: a private address before a carrier-grade or a public one, and a virtual or tunnel
+  adapter behind every row of its own kind. The list beside it still shows every interface the machine has,
+  so a VPN address a more distant device does need is still there to read.
+
 - The desktop app's *Let the TVs and phones on my network watch too* now opens one dual-stack socket
   (`::`) instead of an IPv4-only one (`0.0.0.0`). With the old answer a machine whose LAN address is an
   IPv6 one could not be reached from outside the house at all - and behind a carrier-grade NAT an IPv6
