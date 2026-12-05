@@ -93,6 +93,11 @@ the block is not drawn there at all.
 - **Windows portable exe, `.deb`, `.rpm`** - these do not replace themselves, and the app says so: a
   portable exe would get a second copy installed beside it, and a `.deb`/`.rpm` belongs to the package
   that installed it, which needs root. A check tells you the newer version exists and opens the page.
+- **Microsoft Store copy** - updated by the Store and never by this app. The package lives in
+  `WindowsApps`, which no installer here may write, so the Settings line offers **Open the Microsoft
+  Store** instead of a check, and the menu does not offer **Install a local build…** either - an MSIX
+  has no installer of its own to hand over to. This is the one channel that installs without the
+  SmartScreen prompt described below, because Microsoft signs the package at certification.
 
 The check is one HTTPS request to `api.github.com` for the release list; nothing about your library,
 your channels or your settings leaves the machine. **`VIDEODYNE_NO_UPDATE_CHECK=1`** turns it off
@@ -108,6 +113,13 @@ package carries one - so the update's integrity rests on the SHA-512 in `latest.
 GitHub) and on `SHA256SUMS.txt` beside it, not on the installer's author. Signing is what closes that,
 and it is a decision about the release line rather than about this code. A copy installed before this
 feature existed has no updater in it: install the first build that carries one by hand, once.
+
+The Store package is the warning-free route and not a certificate bought: `npm run dist:store` runs
+electron-builder over the `appx:` block in `packaging/electron-builder.yml`, which declares an
+identity, an identity name and the two capabilities the app needs, and a submitted package is then
+signed by Microsoft at certification. The identity and the publisher in that block are placeholders
+until a Partner Center reservation exists, so a package built today is only good for a sideload - and
+the five files on a release page are unchanged by any of it.
 
 Every file on a `desktop-v*` release also carries a build attestation, because it is the one check that
 does not depend on the release page being honest. `gh attestation verify Videodyne-Desktop-<version>-win-setup.exe --repo seven-lynx/Videodyne` proves the bytes came out of this repository's own workflow run and are the bytes that were published; it covers the five artefacts, the two `latest*.yml` files and `SHA256SUMS.txt`. It is provenance and not Authenticode - it gives the installer no publisher name, so the SmartScreen sentence above still stands.

@@ -18,6 +18,12 @@ here.
   log, wherever the server runs - and the two things that are not a support channel, a public issue
   for a security problem and the coffee button.
 
+- A Microsoft Store copy of the desktop app is updated by the Store and never by electron-updater: the
+  window answers before the updater is loaded, the menu leaves out *Install a local build...*, and the
+  updates line opens the Store's own page rather than a release download. `npm run dist:store` builds
+  the `.appx` a Store submission starts from, and it is a manual run because the identity it is signed
+  with is the owner's.
+
 ## [0.1.7] - 2026-12-04
 
 ### Added

@@ -16,7 +16,7 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8').replace(/\r\n/g, '\n');
 const abs = (name) => path.join(path.parse(process.cwd()).root, name);
 
-const { ability, feed, versionNote, manualUrl, RELEASES, panel } = update;
+const { ability, feed, versionNote, manualUrl, RELEASES, STORE_UPDATES, panel } = update;
 
 test('only the installer and the AppImage replace themselves; every other copy is told where to download', () => {
   assert.equal(ability({ packaged: true, platform: 'win32', env: {} }).mode, 'self',
@@ -31,7 +31,15 @@ test('only the installer and the AppImage replace themselves; every other copy i
     'a checkout is the code being edited, not a copy of a release');
   assert.equal(ability({ packaged: true, platform: 'darwin', env: {} }).mode, 'manual');
 
-  for (const a of [ability({ packaged: true }), ability({ packaged: false }), ability({ packaged: true, platform: 'linux' })]) {
+  // A Microsoft Store copy is the fourth answer, and it outranks the rest: an MSIX is packaged, so without
+  // this line it would be handed the NSIS updater - which cannot write inside WindowsApps at all.
+  assert.equal(ability({ packaged: true, platform: 'win32', windowsStore: true }).mode, 'store',
+    'the Store replaces its own copy: electron-updater must never be asked');
+  assert.equal(ability({ packaged: true, platform: 'win32', windowsStore: true, env: { PORTABLE_EXECUTABLE_DIR: 'D:\\Apps' } }).mode, 'store',
+    'and no other marker may talk it out of that answer');
+
+  for (const a of [ability({ packaged: true }), ability({ packaged: false }), ability({ packaged: true, platform: 'linux' }),
+    ability({ packaged: true, windowsStore: true })]) {
     assert.ok(a.why.length > 10, 'every answer carries the sentence the dialog shows');
   }
 });
@@ -48,6 +56,11 @@ test('a note names the newer version first, because that is the number being com
   assert.match(versionNote('0.1.3', '0.1.4'), /^0\.1\.4 .*0\.1\.3/);
   assert.equal(versionNote('0.1.3', null), 'you have 0.1.3', 'up to date says the version and nothing else');
   assert.equal(manualUrl(), RELEASES, 'the download page is the release line, not a URL built twice');
+  assert.equal(manualUrl('manual'), RELEASES, 'every copy that cannot update itself goes to the same page');
+  // a Store copy is not offered the release page: that is a second installer beside the one Microsoft
+  // already deployed, and the Store is the only thing that may replace it
+  assert.equal(manualUrl('store'), STORE_UPDATES, 'the Store answer opens the Store');
+  assert.match(STORE_UPDATES, /^ms-windows-store:\/\//, 'a protocol the shell hands to the Store app');
   assert.match(RELEASES, /seven-lynx\/Videodyne\/releases$/);
 });
 
@@ -82,6 +95,12 @@ test('the Settings line says one thing and offers one action, whichever state th
   assert.equal(off.action, 'open', 'a checkout is told where the releases are, and nothing else');
   assert.match(off.line, /does not update itself/);
 
+  const store = panel({ mode: 'store', why: 'the Store owns the files this copy runs from', version: '0.1.6' });
+  assert.equal(store.action, 'open', 'a Store copy is sent to the Store: nothing else may replace it');
+  assert.equal(store.label, 'Open the Microsoft Store');
+  assert.match(store.line, /Microsoft Store/, 'and the sentence says who updates it');
+  assert.equal(store.busy, false, 'nothing is ever in flight there: the release line is never asked');
+
   const failed = panel({ ...self, error: 'getaddrinfo ENOTFOUND api.github.com' });
   assert.match(failed.line, /^Could not check for updates: getaddrinfo/);
   assert.equal(failed.label, 'Try again');
@@ -89,7 +108,7 @@ test('the Settings line says one thing and offers one action, whichever state th
 
   // every state has both halves: a button with no sentence is the screen that looks like it worked
   const all = [self, { ...self, checked: true }, { ...self, checking: true }, { ...self, available: '0.1.4' },
-    { ...self, mode: 'manual', available: '0.1.4' }, { ...self, downloaded: '0.1.4' }, off, failed];
+    { ...self, mode: 'manual', available: '0.1.4' }, { ...self, downloaded: '0.1.4' }, off, store, failed];
   for (const s of all) {
     const p = panel(s);
     assert.ok(p.line.length > 15 && p.label && ['check', 'install', 'open'].includes(p.action),
@@ -114,11 +133,38 @@ test('the build publishes its update metadata, and the app carries the updater a
   const pkg = JSON.parse(read('desktop/package.json'));
   assert.match(pkg.dependencies['electron-updater'], /^\^6\./, 'pinned to 6.x: 7 refuses an unsigned build');
   assert.equal('electron-updater' in (pkg.devDependencies || {}), false, 'a dev dependency is never packed');
-  for (const script of ['dist:win', 'dist:linux']) {
+  for (const script of ['dist:win', 'dist:linux', 'dist:store']) {
     // the tag run publishes through the workflow's own step; a second uploader would race it for the
     // same release, and electron-builder would need a token this step does not have
     assert.match(pkg.scripts[script], /--publish never/, `${script} must not publish`);
   }
+});
+
+test('the Store package is a second channel: built by hand, never uploaded, and the release legs are unchanged', () => {
+  const yml = read('packaging/electron-builder.yml');
+  const pkg = JSON.parse(read('desktop/package.json'));
+  assert.match(pkg.scripts['dist:store'], /--win appx --publish never/,
+    'nothing uploads it: no token here, and no race with the tag run');
+  // The release line is exactly the two Windows targets it was. A target added to `win` would put a fourth
+  // Windows file on a release page whose globs, sums and attestation all name five artefacts.
+  const win = (/^win:\n\s+target:\n((?:\s+- \w+\n)+)/m.exec(yml) || [, ''])[1]
+    .split('\n').filter(Boolean).map((l) => l.trim().replace('- ', ''));
+  assert.deepEqual(win, ['portable', 'nsis'], 'the Store target is reached by script, not by the tag run');
+  const block = (/^appx:\n((?:[ \t]+.*\n|\s*\n)+)/m.exec(yml) || [, ''])[1];
+  assert.match(block, /identityName:/, 'the package needs an identity, even a placeholder one');
+  assert.match(block, /publisher: CN=placeholder/, 'and a publisher, which must be the certificate subject');
+  // electron-builder 25.1.8 accepts a closed set of keys and rejects the file outright on an unknown one
+  // (measured 2026-12-04: `capabilities` and `customManifestPath` arrive in v26, and both were refused).
+  // So this pins the block to the keys that version knows, and a future bump that changes the set has to
+  // say so here rather than silently ignore a line. `runFullTrust` is not listed because 25.1.8's own
+  // manifest template writes it for every package - that is what lets the app start the server it carries.
+  const known = ['applicationId', 'artifactName', 'backgroundColor', 'customExtensionsPath', 'displayName',
+    'electronUpdaterAware', 'identityName', 'languages', 'makeappxArgs', 'maxVersionTested', 'minVersion',
+    'publisher', 'publisherDisplayName', 'setBuildNumber', 'showNameOnTiles'];
+  const keys = [...block.matchAll(/^ {2}([A-Za-z]+):/gm)].map((m) => m[1]);
+  assert.deepEqual(keys.filter((k) => !known.includes(k)), [], 'a key electron-builder 25.1.8 does not have');
+  assert.match(block, /artifactName: Videodyne-Desktop-\$\{version\}-win-store\.\$\{ext\}/,
+    'a fourth name, distinct from the portable exe and the installer');
 });
 
 test('an update is installed only after the server has stopped, and a checkout never loads the updater', () => {
@@ -133,6 +179,27 @@ test('an update is installed only after the server has stopped, and a checkout n
   assert.ok(stop > 0 && install > 0, 'it stops the child and hands over to the installer');
   assert.ok(stop < install, 'the child is stopped first: a live node.exe and its ffmpeg hold the files being replaced');
   assert.match(main, /Install a local build…/, 'and an untagged build can be installed from the same menu');
+});
+
+test('a Store copy never loads electron-updater and never offers to install a local build', () => {
+  const main = read('desktop/main.js');
+  assert.match(main, /const fromStore = \(\) => process\.windowsStore === true/,
+    'Electron sets that flag only for an MSIX, a sideloaded one included');
+  assert.match(main, /windowsStore: fromStore\(\)/, 'and it is handed to ability() beside the other markers');
+  const at = main.indexOf('function setupUpdater()');
+  assert.ok(at > 0, 'the updater is set up in one place');
+  const body = main.slice(at, main.indexOf('\n}\n', at));
+  const guard = body.indexOf('mode === STORE');
+  const load = body.indexOf("require('electron-updater')");
+  assert.ok(guard > 0 && load > 0, 'both the guard and the require are inside setupUpdater');
+  assert.ok(guard < load, 'the Store answer returns before the updater is required: nothing may check inside WindowsApps');
+  // an MSIX lives in WindowsApps, so a setup exe has nothing of its own to replace there
+  assert.match(main, /app\.isPackaged && !fromStore\(\) \? \[\{ label: 'Install a local build…'/,
+    'the local-build item is not offered in a Store copy');
+  const open = main.indexOf("ipcMain.handle('update:open'");
+  assert.ok(open > 0, 'the Settings button has its handler');
+  assert.match(main.slice(open, open + 220), /manualUrl\(updateState\.mode\)/,
+    'the open button knows which door this copy uses');
 });
 
 test('the guide reaches the updater only through the preload bridge, and only when there is a shell', () => {

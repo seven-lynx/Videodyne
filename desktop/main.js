@@ -11,7 +11,7 @@ const { LEAVE_CHANNEL, closeAction, escapeAction } = require('./session');
 const { needsWizard, applyAnswers, wizardEnv, firewallNote } = require('./wizard/rules');
 const { plan: planEncoders, ensure: ensureEncoders } = require('./ffmpeg');
 const deps = require('./deps'); // the optional binaries a setup or Diagnostics can install (DEPI)
-const { ability, feed, manualUrl, versionNote, panel, SELF, MANUAL, OFF } = require('./update');
+const { ability, feed, manualUrl, versionNote, panel, SELF, MANUAL, OFF, STORE } = require('./update');
 const { checkBuild, installPlan } = require('./localbuild');
 
 
@@ -421,11 +421,21 @@ async function startEmbedded() {
 // ---- updates ---------------------------------------------------------------------------------
 // An installed copy gets new code from the `desktop-v*` releases. desktop/update.js decides what this
 // particular artefact may do with one - an installer and an AppImage replace themselves, a portable exe
-// and a .deb cannot - and electron-updater does the work. Nothing here runs in a checkout: `ability`
-// answers `off` before electron-updater is even loaded.
+// and a .deb cannot, and a Microsoft Store copy is the Store's to replace - and electron-updater does the
+// work. Nothing here runs in a checkout or in a Store copy: `ability` answers `off` or `store` before
+// electron-updater is loaded.
+//
+// Electron sets `process.windowsStore` only when the app runs from an MSIX, a sideloaded one included, so
+// this is the same signal the Store's own copy reports and a dev MSIX can test the path.
+const fromStore = () => process.windowsStore === true;
 function setupUpdater() {
-  updateState = ability({ packaged: app.isPackaged, platform: process.platform, env: process.env });
+  updateState = ability({
+    packaged: app.isPackaged, platform: process.platform, env: process.env, windowsStore: fromStore(),
+  });
   if (updateState.mode === OFF) return;
+  // the Store's copy is signed, packaged and replaced by the Store: a check here would fail on a folder
+  // this process may not write, and the answer is the Store's own updates page
+  if (updateState.mode === STORE) return;
   const { autoUpdater } = require('electron-updater');
   updater = autoUpdater;
   // the updater's own lines land in the log Server status… already tails, so a failed check is a
@@ -510,11 +520,15 @@ async function checkForUpdates({ quiet = false } = {}) {
 }
 
 function notUpdatable() {
+  // A Store copy is told where its updates are, not where the downloads are: the release page would offer
+  // it a second installer beside the one Microsoft already deployed.
+  const store = updateState.mode === STORE;
   dialog.showMessageBox({
     type: 'info', title: 'Updates', message: `This copy does not update itself (${app.getVersion()})`,
-    detail: `${updateState.why}. The newest build is on the release page.`,
-    buttons: ['Open the release page', 'Close'], defaultId: 1, cancelId: 1,
-  }).then(({ response }) => { if (response === 0) shell.openExternal(manualUrl()); });
+    detail: store ? `${updateState.why}. The Microsoft Store updates it in place.`
+      : `${updateState.why}. The newest build is on the release page.`,
+    buttons: [store ? 'Open the Microsoft Store' : 'Open the release page', 'Close'], defaultId: 1, cancelId: 1,
+  }).then(({ response }) => { if (response === 0) shell.openExternal(manualUrl(updateState.mode)); });
 }
 
 async function promptRestart(info) {
@@ -543,7 +557,7 @@ async function installUpdate() {
 ipcMain.handle('update:get', () => updateSnapshot());
 ipcMain.handle('update:check', () => askReleaseLine());
 ipcMain.handle('update:install', async () => { await installUpdate(); return updateSnapshot(); });
-ipcMain.handle('update:open', async () => { await shell.openExternal(manualUrl()); return updateSnapshot(); });
+ipcMain.handle('update:open', async () => { await shell.openExternal(manualUrl(updateState.mode)); return updateSnapshot(); });
 
 // ---- the optional binaries (DEPI/S2) -----------------------------------------------------------
 // Desktop/deps.js decides where each one goes and what counts as installed; these two handlers are the
@@ -622,8 +636,9 @@ function buildMenu() {
         { type: 'separator' },
       ] : []),
       { label: 'Check for updates…', click: () => checkForUpdates({ quiet: false }) },
-      // only an installed copy has a copy to replace: a checkout *is* the code being edited
-      ...(app.isPackaged ? [{ label: 'Install a local build…', click: installLocalBuild }] : []),
+      // only an installed copy has a copy to replace: a checkout *is* the code being edited, and a Store
+      // copy lives in WindowsApps, where an installer has nothing of its own to replace
+      ...(app.isPackaged && !fromStore() ? [{ label: 'Install a local build…', click: installLocalBuild }] : []),
       { type: 'separator' }, { role: 'quit' },
     ] },
   ]));
