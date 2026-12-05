@@ -55,6 +55,35 @@ test('the answer says which address the server is bound to, because that is why 
 test('a box with only loopback answers an empty list rather than a wrong address', () => {
   const out = describe({ interfaces: { lo: NIC.lo }, port: 8420, tls: PLAIN, echoUrl: CFG.echoUrl });
   assert.deepEqual(out.lan, []);
+  assert.equal(out.pair, null, 'and there is nothing to type into a phone');
+});
+
+test('the address a phone is handed is the physical NIC, not a VPN or a hypervisor switch', () => {
+  // The shapes a workstation with Docker, WSL or Tailscale really holds. Every row here is private or
+  // private-adjacent, so the address kind alone would hand the phone a switch it cannot reach (#193).
+  const box = {
+    'vEthernet (Default Switch)': [{ address: '172.29.16.1', family: 'IPv4', internal: false }],
+    Tailscale: [{ address: '100.101.102.103', family: 'IPv4', internal: false }],
+    Ethernet: [{ address: '192.168.1.110', family: 'IPv4', internal: false }],
+  };
+  const out = describe({ interfaces: box, port: 8420, tls: PLAIN, echoUrl: CFG.echoUrl });
+  assert.deepEqual(out.lan.map((r) => r.iface), ['Tailscale', 'vEthernet (Default Switch)', 'Ethernet'],
+    'lan still lists every row the machine holds, in address order');
+  assert.deepEqual(out.pair, { iface: 'Ethernet', address: '192.168.1.110', url: 'http://192.168.1.110:8420' });
+
+  // A private address beats a public one and a carrier-grade one without any name being consulted: the
+  // kind is the first thing the ranking reads, and a phone on the wifi cannot reach the internet's address.
+  const kinds = {
+    wan: [{ address: '203.0.113.9', family: 'IPv4', internal: false }],
+    phone: [{ address: '100.101.102.103', family: 'IPv4', internal: false }],
+    lan0: [{ address: '10.0.0.7', family: 'IPv4', internal: false }],
+  };
+  assert.equal(describe({ interfaces: kinds, port: 8420, tls: PLAIN, echoUrl: CFG.echoUrl }).pair.address, '10.0.0.7');
+
+  // Ranked, never dropped: with nothing but a tunnel to offer, the tunnel is still the answer.
+  const vpn = describe({ interfaces: { Tailscale: box.Tailscale }, port: 8420, tls: PLAIN, echoUrl: CFG.echoUrl });
+  assert.equal(vpn.pair.address, '100.101.102.103');
+  assert.equal(vpn.lan.length, 1, 'and the row it was ranked from is untouched');
 });
 
 test('an address is classified by the block it sits in', () => {

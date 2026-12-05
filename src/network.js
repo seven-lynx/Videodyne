@@ -33,7 +33,15 @@ export function ipKind(address) {
 }
 
 /**
- * The whole answer, from what the process can see without asking anyone: `{port, lan, tls, echo, public}`.
+ * The adapters a phone on the same wifi cannot dial: a hypervisor's switch, a container bridge, a tunnel or
+ * a VPN. Each is a real interface with a real address, so `lan` keeps it - but none of them is the address
+ * to type into a phone, and the one that sorts first used to be handed over anyway (`#193`).
+ */
+const VIRTUAL = /^(vEthernet|Hyper-V|VMware|VirtualBox|vboxnet|tailscale|ZeroTier|zt|wg|tun|tap|utun|ppp|docker|br-|virbr|veth)/i;
+
+/**
+ * The whole answer, from what the process can see without asking anyone: `{port, bind, lan, pair, tls,
+ * echo, public}`. `pair` is the one row of `lan` a phone should type (`#193`).
  * `interfaces` is injected by the suite (a workstation's real addresses are not a fixture); `tls` is
  * `statusOf(tlsState)` from `src/tls.js`, and `last` is `recall(db)`.
  */
@@ -57,12 +65,26 @@ export function describe(o = {}) {
     }
   }
   lan.sort((x, y) => x.address.localeCompare(y.address, undefined, { numeric: true }));
+  // Which of those rows the pairing card hands over. Ranked rather than filtered, because `lan` is the
+  // machine's list and the panel should still show what `ipconfig` shows: a private address is what the
+  // house's own wifi dials, carrier-grade NAT is next (a phone on mobile data reaches it through the
+  // carrier), then a link-local one, and a public address last - it is not what a device on the sofa should
+  // be told to type. An adapter named like a hypervisor switch or a VPN is ranked behind every row of its
+  // own kind: `vEthernet (Default Switch)` and a Tailscale 100.x are private on paper and undiallable from
+  // the next room. Address order - the sort above - breaks the last tie, so the answer is stable.
+  const rank = { private: 0, cgnat: 1, link: 2, public: 3, loopback: 4 };
+  const [best] = lan
+    .map((row, i) => ({ row, i, virtual: VIRTUAL.test(row.iface) }))
+    .sort((x, y) => (rank[ipKind(x.row.address)] ?? 5) - (rank[ipKind(y.row.address)] ?? 5)
+      || Number(x.virtual) - Number(y.virtual) || x.i - y.i);
   const seen = last && last.address ? last.address : null;
   const previous = last && last.prev && last.prev.address ? last.prev.address : null;
   return {
     port,
     bind,
     lan,
+    // the one row a phone should type; null when this machine holds no address to dial at all
+    pair: best ? best.row : null,
     tls,
     echo: { url: echoUrl, enabled: !!echoUrl, default: DEFAULT_ECHO },
     public: seen ? {
