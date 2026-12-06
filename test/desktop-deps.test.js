@@ -39,6 +39,25 @@ test('every component is pinned to one immutable name, with the digest its publi
     'no ARM64 Piper build: offered in Custom, never installed as a binary that cannot run');
 });
 
+test('a Raspberry Pi is offered the aarch64 builds rather than told there is no pin', () => {
+  // The Pi installs the desktop app as an arm64 deb, and Diagnostics inside it is the only way that machine
+  // can add these: the server's own install path is not wired to a route yet. Without a row here the page
+  // answered "no piper build is pinned for linux-arm64" on the one platform the package targets.
+  const pi = { platform: 'linux', arch: 'arm64' };
+  const [yt] = deps.files('ytdlp', pi);
+  assert.equal(yt.name, 'yt-dlp_linux_aarch64', 'the aarch64 executable from the same tag');
+  assert.equal(yt.sha256, 'fb847a2e4a9ddc8cf5fcfb4bb7f42ba8969ecf72068def0278074f9d300bd13c', 'that tag\'s sum');
+  assert.equal(yt.size, 40807480, 'a size, so the Full preset is a number the page can add up');
+  const piper = deps.files('piper', pi);
+  assert.deepEqual(piper.map((f) => f.name), ['piper_linux_aarch64.tar.gz', 'en_GB-alan-medium.onnx', 'en_GB-alan-medium.onnx.json'],
+    'the archive and the one voice, as on every other platform');
+  assert.equal(piper[0].sha256, 'fea0fd2d87c54dbc7078d0f878289f404bd4d6eea6e7444a77835d1537ab88eb');
+  // The Linux archive carries its own `piper/piper` and `place()` already expects that, so the Pi needs no
+  // second unpack path - and `tar -xf` is what the default tarImpl runs.
+  assert.deepEqual(deps.files('ffmpeg', pi), [],
+    'no arm64 encoder pin: the deb declares Depends: ffmpeg and apt supplies it (packaging/electron-builder.yml)');
+});
+
 test('the bundled voice is the dated revision whose config this Piper can load', () => {
   // Measured 2026-12-03: the library's 2026-11-09/12-01 retrains gave `en_GB-alan-medium` five
   // diphthong keys in `phoneme_id_map` (aɪ aʊ ɔɪ eɪ oʊ), and piper 2023.11.14-2 aborts on any config

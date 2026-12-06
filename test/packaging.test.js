@@ -13,7 +13,7 @@ import { versions, matrix, parseArgs, resolve, control, payload, UsageError } fr
 // and a package is built by whoever clones the branch rather than by the machine that wrote it.
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
+const read = (p) => fs.readFileSync(path.join(root, p), 'utf8').replace(/\r\n/g, '\n');
 const V = versions();
 const M = matrix();
 const build = (artefact, ...args) => spawnSync(process.execPath,
@@ -25,7 +25,9 @@ test('versions.json carries one number for every artefact this tree builds', () 
     assert.equal(typeof V[artefact], 'string', `versions.json has no ${artefact} row`);
     assert.equal(V[artefact], V.version, `${artefact} ships ${V[artefact]} while the product is ${V.version}`);
   }
-  assert.equal(Object.keys(M.artefacts).length, 2, 'the matrix names the two debs');
+  // The Pi's app package is not in this matrix: it is the desktop's own `deb` target (`dist:pi`), and a
+  // second hand-built deb for the same payload was retired on 2026-12-05.
+  assert.deepEqual(Object.keys(M.artefacts), ['server'], 'the matrix names the one deb built here');
 });
 
 test('the product version is the fork release line, and the two upstream manifests stay pinned', () => {
@@ -56,7 +58,7 @@ test('resolve names the artefact, its version and its architecture, and refuses 
     assert.equal(server.package, 'videodyne-server');
     assert.equal(path.basename(server.file), `videodyne-server_${V.version}_${arch}.deb`);
     assert.equal(server.dpkgArch, arch);
-    assert.equal(resolve('viewer', { arch }).dpkgArch, arch);
+    assert.throws(() => resolve('viewer', { arch }), UsageError, 'the retired kiosk artefact is gone, not renamed');
   }
   assert.throws(() => resolve('server', { arch: 'riscv64' }), UsageError);
   assert.throws(() => resolve('nope', { arch: 'arm64' }), UsageError);
@@ -81,30 +83,62 @@ test('the payload installs under /usr/lib/videodyne, and the server ships the to
   for (const row of installed) assert.ok(row.startsWith('/usr/lib/videodyne/'), `${row} installs outside the prefix`);
   assert.ok(installed.includes('/usr/lib/videodyne/tools'), 'src/imvdb.js imports mvlib.mjs, so tools/ is not optional');
   assert.ok(installed.includes('/usr/lib/videodyne/bin/node'), 'D3: Node is bundled, not taken from the distro');
-  const viewer = payload(resolve('viewer', { arch: 'arm64' }));
-  assert.equal(viewer.length, 1);
-  assert.ok(viewer[0].to.endsWith('/videodyne/viewer'), 'the two packages install side by side');
+  assert.equal(new Set(installed).size, installed.length, 'no row installs to the same place twice');
 });
 
-test('both build scripts dry-run for both architectures, and refuse one they do not build', () => {
-  for (const artefact of ['server', 'viewer']) {
-    for (const arch of ['arm64', 'amd64']) {
-      const out = build(artefact, '--arch', arch, '--dry-run');
-      assert.equal(out.status, 0, `${artefact} ${arch} dry run failed: ${out.stderr}`);
-      assert.ok(out.stdout.includes(`videodyne-${artefact}_${V.version}_${arch}.deb`), `no artefact named: ${out.stdout}`);
-      assert.ok(out.stdout.includes('Depends: ffmpeg'), 'the control file is printed, so a reader sees it');
-    }
-    assert.equal(build(artefact, '--arch', 'riscv64', '--dry-run').status, 2, 'a bad --arch is exit 2, not a stack trace');
-    assert.equal(build(artefact, '--help').status, 0);
+test('the build script dry-runs for both architectures, and refuses one it does not build', () => {
+  for (const arch of ['arm64', 'amd64']) {
+    const out = build('server', '--arch', arch, '--dry-run');
+    assert.equal(out.status, 0, `server ${arch} dry run failed: ${out.stderr}`);
+    assert.ok(out.stdout.includes(`videodyne-server_${V.version}_${arch}.deb`), `no artefact named: ${out.stdout}`);
+    assert.ok(out.stdout.includes('Depends: ffmpeg'), 'the control file is printed, so a reader sees it');
   }
+  assert.equal(build('server', '--arch', 'riscv64', '--dry-run').status, 2, 'a bad --arch is exit 2, not a stack trace');
+  assert.equal(build('server', '--help').status, 0);
+  assert.equal(fs.existsSync(path.join(root, 'packaging', 'build-viewer.mjs')), false,
+    'the kiosk artefact became the desktop deb, so no second script may reappear for that payload');
 });
 
 test('the skeleton adds no dependency: it imports Node and nothing else', () => {
-  for (const file of ['packaging/build.mjs', 'packaging/build-server.mjs', 'packaging/build-viewer.mjs']) {
+  for (const file of ['packaging/build.mjs', 'packaging/build-server.mjs']) {
     for (const [, module] of read(file).matchAll(/from\s+'([^']+)'/g)) {
       assert.ok(module.startsWith('node:') || module.startsWith('./'), `${file} imports ${module}`);
     }
   }
   assert.deepEqual(Object.keys(JSON.parse(read('package.json')).dependencies).sort(),
     ['@fastify/static', 'fast-xml-parser', 'fastify', 'hls.js'], 'packaging added a runtime dependency');
+});
+
+// The Pi's package is not built by the scripts above: it is the desktop app's own `deb` target, and these
+// three cases pin the parts of that a rename or a stray flag would quietly break. Nothing here builds a
+// package - `dpkg` lives on Debian and in the container - so what is proved is the configuration a build
+// would run, which is the most a Windows workstation can say.
+
+test('the Pi installs the desktop app itself: an arm64 deb, a launcher, and no kiosk', () => {
+  const yml = read('packaging/electron-builder.yml');
+  const pkg = JSON.parse(read('desktop/package.json'));
+  assert.match(pkg.scripts['dist:pi'], /--linux deb --arm64 --publish never/,
+    'the Pi target is the deb alone, for arm64, and the workflow publishes, not this script');
+  assert.match(yml, /^\s+category: AudioVideo$/m, 'the launcher groups under Sound & Video');
+  assert.match(yml, /^executableName: videodyne$/m, 'the command the package installs is the one the docs name');
+  assert.match(yml, /artifactName: Videodyne-Desktop-\$\{version\}-linux-\$\{arch\}\.\$\{ext\}/,
+    'the architecture is in the name, or two Linux legs write one basename onto one release');
+  assert.match(yml, /^deb:\n\s+depends:\n(?:[ ]+- [\w.-]+\n)*[ ]+- ffmpeg/m,
+    'ruling 12: the distribution encoder is a dependency, never a 417 MB copy inside the package');
+  assert.ok(!/--no-sandbox/.test(yml + JSON.stringify(pkg)), 'the Chromium sandbox stays on, on every platform');
+  // electron-builder's own after-install template does the rest: /usr/bin via update-alternatives, the
+  // .desktop entry, the hicolor icons, update-desktop-database, and 4755 on chrome-sandbox only where the
+  // kernel refuses user namespaces. Nothing of that is written by hand here.
+  assert.doesNotMatch(yml, /^\s*(afterInstall|afterRemove|preinst|postinst):/m, 'no hand-written package hooks: the target emits them');
+});
+
+test('the Pi leg is an arm64 host, and it uploads its deb without the x64 update metadata', () => {
+  const wf = read('.github/workflows/desktop.yml');
+  assert.match(wf, /- os: ubuntu-24\.04-arm\n\s+script: dist:pi/,
+    'a cross-build from x64 would stage an x64 Node inside an arm64 package (prepare.cjs stages process.execPath)');
+  assert.match(wf, /script: dist:pi\n\s+files: desktop\/dist\/Videodyne-Desktop-\*$/m,
+    'the deb alone: latest*.yml is what an AppImage updates from, and a deb has no update path');
+  assert.match(wf, /path: \$\{\{ matrix\.files \}\}/, 'each leg uploads the list its own row names');
+  assert.equal((wf.match(/desktop\/dist\/latest\*\.yml/g) || []).length, 2,
+    'the two legs that carry update metadata, and not the Pi');
 });

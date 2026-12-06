@@ -3,6 +3,11 @@
 # electron-builder calls the project - not to this file's own directory.
 appId: com.videodyne.desktop
 productName: Videodyne
+# The command the deb installs under /usr/bin, and the name its launcher runs. Spelled out because the
+# Raspberry Pi leg (`dist:pi`) publishes a second Linux package of the same app: a command a reader can
+# type is the point of that package, and leaving it to the target's own sanitization is a rule this file
+# cannot check from a Windows workstation.
+executableName: videodyne
 copyright: Copyright © 2026 Videodyne
 
 directories:
@@ -107,6 +112,11 @@ appx:
 # rpm rides the same `linux` group, so it inherits the artifactName above and the release glob at
 # .github/workflows/desktop.yml:48 needs no new pattern. There is no `rpm.depends`: ruling 12's `ffmpeg` line
 # is the deb's, and an rpm keeps electron-builder's own list rather than a second one restated here.
+#
+# `${arch}` is in the name because the Raspberry Pi leg (`dist:pi`) builds this same `deb` for arm64: without
+# it both legs write `Videodyne-Desktop-<v>-linux.deb` and the release keeps whichever uploaded last. A Pi
+# is not a second target - `deb` already installs `/usr/bin/<name>`, the `.desktop` entry under
+# `applications/`, the hicolor icons and runs `update-desktop-database`, from its own templates.
 linux:
   target:
     - AppImage
@@ -114,7 +124,7 @@ linux:
     - rpm
   category: AudioVideo
   maintainer: seven-lynx
-  artifactName: Videodyne-Desktop-${version}-linux.${ext}
+  artifactName: Videodyne-Desktop-${version}-linux-${arch}.${ext}
 
 # Ruling 12: the .deb takes the distribution's ffmpeg and the app skips its download, because a PATH hit is
 # preferred before the fetch (desktop/ffmpeg.js). `depends` REPLACES electron-builder's defaults instead of

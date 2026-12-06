@@ -1,6 +1,7 @@
 name: Desktop
 
-# Builds the Windows (portable + installer) and Linux (AppImage, deb + rpm) desktop clients.
+# Builds the Windows (portable + installer) and Linux (AppImage, deb + rpm) desktop clients, plus the
+# Raspberry Pi's arm64 deb - the same app, packaged for a Pi OS Trixie box with a menu entry.
 # Push a tag like desktop-v0.1.1 to attach them to a GitHub release; otherwise run it by hand to get workflow artifacts.
 on:
   push:
@@ -18,8 +19,22 @@ jobs:
         include:
           - os: windows-latest
             script: dist:win
+            files: |
+              desktop/dist/Videodyne-Desktop-*
+              desktop/dist/latest*.yml
           - os: ubuntu-latest
             script: dist:linux
+            files: |
+              desktop/dist/Videodyne-Desktop-*
+              desktop/dist/latest*.yml
+          # The Raspberry Pi leg: the same `deb` target, arm64, on an arm64 host. It must be a native arm64
+          # runner - packaging/prepare.cjs stages `process.execPath` as the payload's Node, so a cross-build
+          # from x64 would put an x64 `node` inside an arm64 package and the embedded server would die on
+          # `node:sqlite` the moment a channel started. `latest*.yml` is deliberately not in its list: that
+          # file is what the x64 AppImage updates from, and a deb has no in-place update path to point at.
+          - os: ubuntu-24.04-arm
+            script: dist:pi
+            files: desktop/dist/Videodyne-Desktop-*
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -28,7 +43,8 @@ jobs:
     # ubuntu-latest reads a package's %files from a buildroot that 1.9.3 no longer fills: the tag run died
     # two seconds into the rpm with "File not found" for every entry (fpm#2076, fixed in fpm 1.16.0).
     # `USE_SYSTEM_FPM` is app-builder's own switch for running the fpm on PATH instead, so the Linux leg
-    # installs one below and this turns it on. The Windows leg never reaches fpm: portable and nsis only.
+    # installs one below and this turns it on. The Windows leg never reaches fpm: portable and nsis only,
+    # and neither does the Pi leg - `deb` is assembled by app-builder itself, so it needs no fpm at all.
     env:
       USE_SYSTEM_FPM: 'true'
     steps:
@@ -52,18 +68,15 @@ jobs:
       - run: npm run ${{ matrix.script }}
       # latest.yml (and latest-linux.yml) is what an installed copy reads to find a newer one, so it has
       # to reach the release beside the artefacts it describes; each leg writes its own platform's file.
+      # The lists are the matrix rows' because the Pi leg carries its deb alone.
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-${{ matrix.os }}
-          path: |
-            desktop/dist/Videodyne-Desktop-*
-            desktop/dist/latest*.yml
+          path: ${{ matrix.files }}
       - if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: |
-            desktop/dist/Videodyne-Desktop-*
-            desktop/dist/latest*.yml
+          files: ${{ matrix.files }}
           prerelease: true
           make_latest: false
 
@@ -71,7 +84,7 @@ jobs:
   # the identity and the publisher in `packaging/electron-builder.yml` are placeholders until a Partner
   # Center reservation exists, so what this produces is a package to sideload rather than one to submit,
   # and a tag run must not grow a sixth file that no release step publishes. It uploads a workflow
-  # artifact and touches no release, so the globs, the sums and the attestation above stay exactly five
+  # artifact and touches no release, so the globs, the sums and the attestation above stay exactly six
   # artefacts plus the two `latest*.yml` files.
   store:
     if: github.event_name == 'workflow_dispatch'

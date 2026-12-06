@@ -3,13 +3,11 @@
   "arches": {
     "arm64": {
       "dpkg": "arm64",
-      "node": "node-v24.18.1-linux-arm64",
-      "unpacked": "linux-arm64-unpacked"
+      "node": "node-v24.18.1-linux-arm64"
     },
     "amd64": {
       "dpkg": "amd64",
-      "node": "node-v24.18.1-linux-x64",
-      "unpacked": "linux-unpacked"
+      "node": "node-v24.18.1-linux-x64"
     }
   },
   "artefacts": {
@@ -18,12 +16,6 @@
       "script": "build-server.mjs",
       "depends": "ffmpeg",
       "description": "Videodyne server: the scheduler, the broadcaster and the web UI on port 8420"
-    },
-    "viewer": {
-      "package": "videodyne-viewer",
-      "script": "build-viewer.mjs",
-      "depends": "ffmpeg",
-      "description": "Videodyne viewer: the desktop window on a kiosk seat, with the server it can carry"
     }
   }
 }

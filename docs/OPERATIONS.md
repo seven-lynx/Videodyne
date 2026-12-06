@@ -93,6 +93,27 @@ videodyne.db`. Nothing else on disk moves, and a backup taken before the upgrade
 name. A tool that opens the file directly (`tools/mvtool.mjs --db`) has to respect the order: boot the
 server once, then point `--db` at `videodyne.db`.
 
+### The Raspberry Pi package
+
+`Videodyne-Desktop-<version>-linux-arm64.deb` is the desktop app itself, built for Raspberry Pi OS
+**Trixie 64-bit** — the release whose `ffmpeg` is 7.1, the same lineage the container runs. It is not a
+kiosk and not a service: it installs a launcher under **Sound & Video**, the `videodyne` command, and the
+copy of the server it carries, which starts with the app and serves the channels to everything on the LAN.
+
+```bash
+sudo apt install ./Videodyne-Desktop-0.1.7-linux-arm64.deb   # apt, not `dpkg -i`: this pulls ffmpeg
+videodyne                                                    # what the launcher runs
+```
+
+Upgrading is the same command with the newer file. `apt` replaces the package and leaves your settings and
+the database alone — they live in the app's user-data folder, not inside the package. There is no
+self-update on Linux: **Check for updates…** opens the release page.
+
+Two things about the window. Closing it hides it rather than ending it, because the server inside is still
+serving every TV and phone pointed at the box; clicking the launcher again re-shows that window instead of
+starting a second copy. **Quit** is the one action that stops the guide, and it stops it for everyone
+watching.
+
 ## 6. The three things that use disk
 
 | Path | Size is driven by | Trimmed by |

@@ -133,7 +133,7 @@ test('the build publishes its update metadata, and the app carries the updater a
   const pkg = JSON.parse(read('desktop/package.json'));
   assert.match(pkg.dependencies['electron-updater'], /^\^6\./, 'pinned to 6.x: 7 refuses an unsigned build');
   assert.equal('electron-updater' in (pkg.devDependencies || {}), false, 'a dev dependency is never packed');
-  for (const script of ['dist:win', 'dist:linux', 'dist:store']) {
+  for (const script of ['dist:win', 'dist:linux', 'dist:pi', 'dist:store']) {
     // the tag run publishes through the workflow's own step; a second uploader would race it for the
     // same release, and electron-builder would need a token this step does not have
     assert.match(pkg.scripts[script], /--publish never/, `${script} must not publish`);

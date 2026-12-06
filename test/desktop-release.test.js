@@ -42,21 +42,24 @@ test('the release is created on a tag, by a job allowed to write it', () => {
   assert.match(wf, /permissions:\n\s+contents: write/, 'attaching assets needs a writable token');
   assert.match(wf, /startsWith\(github\.ref, 'refs\/tags\/'\)/, 'the release step is skipped on a manual run');
   // the update metadata rides beside the artefacts: an installed copy reads latest.yml to find them, so a
-  // release without it is a release the app cannot see
-  assert.match(wf, /files: \|\n\s+desktop\/dist\/Videodyne-Desktop-\*\n\s+desktop\/dist\/latest\*\.yml/,
-    'and it takes the built artefacts plus the metadata that points at them');
+  // release without it is a release the app cannot see. The list is the matrix row's (`matrix.files`)
+  // because the Raspberry Pi leg carries its deb and no metadata: a deb has nothing to update itself from.
+  assert.match(wf, /files: \$\{\{ matrix\.files \}\}/, 'the release takes the artefacts plus the metadata');
+  assert.match(wf, /script: dist:linux\n\s+files: \|\n\s+desktop\/dist\/Videodyne-Desktop-\*\n\s+desktop\/dist\/latest\*\.yml/,
+    'the x64 Linux leg takes both the artefacts and the metadata that points at them');
 });
 
-test('a tag attaches five names: the portable exe, the installer, the AppImage, the deb and the rpm', () => {
+test('a tag attaches six names: the portable exe, the installer, the AppImage, the deb, the rpm and the Pi deb', () => {
   const wf = read('.github/workflows/desktop.yml');
   const yml = read('packaging/electron-builder.yml');
   const glob = /files: \|\n\s+desktop\/dist\/(Videodyne-Desktop-\*)/.exec(wf);
   assert.ok(glob, 'the release glob is where the names come from');
-  // One artifactName per target group (#53 gave the two Windows targets one each), and the two legs upload
-  // into one release: two Windows names plus three Linux ones is the "five artifacts" DESK/H1 asks for. The
-  // rpm rides the `linux` group, so it is the third file that group's single name already covers. The Store
+  // One artifactName per target group (#53 gave the two Windows targets one each), and the three legs upload
+  // into one release: two Windows names plus three Linux ones is the "five artifacts" DESK/H1 asks for, and
+  // the Raspberry Pi's arm64 deb is the sixth file - it rides the same single `linux` name, which carries
+  // `${arch}` so the two Linux legs cannot write one basename. The rpm rides that group too. The Store
   // package (SIGN/S2) is a fourth name and a second channel - built by hand and never attached to a release,
-  // which is why the five above are still five and the sums job still hashes what the tag run carried.
+  // which is why the sums job still hashes what the tag run carried, and nothing else.
   const names = [...yml.matchAll(/artifactName: (\S+)/g)].map((m) => m[1]);
   assert.equal(names.length, 4, 'one name per group: portable, nsis, appx, linux');
   const prefix = glob[1].replace('*', '');

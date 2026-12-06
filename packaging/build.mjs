@@ -1,6 +1,9 @@
-// The two artefact builds (PI/P1, 2026-12-02): one script per deb - build-server.mjs and
-// build-viewer.mjs - over this one module, so the architecture, the version and the artefact's own name
-// are parsed in one place. `packaging/versions.json` is the single version source (PLAN ruling 14: the
+// The headless artefact (PI/P1, 2026-12-02): `build-server.mjs` over this module, so the architecture, the
+// version and the artefact's own name are parsed in one place. The Pi's *other* package is not built here -
+// it is the desktop app's own `deb` target (`dist:pi` in `desktop/package.json`), which installs the menu
+// entry, the icon and the `/usr/bin` command from electron-builder's templates; a hand-built kiosk tree for
+// the same payload was retired on 2026-12-05.
+// `packaging/versions.json` is the single version source (PLAN ruling 14: the
 // fork's release line is the product version, and the two upstream-owned manifests stay pinned) and
 // `packaging/matrix.json` is the build matrix, which may not contradict the container: docker.yml:48
 // already builds `linux/amd64,linux/arm64` and is frozen (R5), so those two are the only two here.
@@ -17,7 +20,8 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.resolve(HERE, '..');
 export const OUT = path.join(HERE, 'out');
-// Both debs install side by side: the server at the root, the viewer in `viewer/` beside it.
+// The headless deb installs the payload at the root of this prefix. The Pi's app package installs itself
+// wherever electron-builder puts it (`/opt/<name>` plus `/usr/bin`), and never under this one.
 const PREFIX = '/usr/lib/videodyne';
 
 /** What the caller got wrong, as a sentence and exit code 2 - never a stack trace. */
@@ -30,7 +34,7 @@ export function versions(file = path.join(HERE, 'versions.json')) {
   return readJson(file);
 }
 
-/** The build matrix: two platforms, two architectures, two artefacts. */
+/** The build matrix: two platforms, two architectures, the headless artefact. */
 export function matrix(file = path.join(HERE, 'matrix.json')) {
   return readJson(file);
 }
@@ -71,7 +75,7 @@ export function resolve(artefact, o = {}) {
   const out = path.resolve(o.out || OUT);
   return {
     artefact, package: a.package, version, arch: o.arch, dpkgArch: row.dpkg,
-    node: row.node, unpacked: row.unpacked, depends: a.depends, description: a.description,
+    node: row.node, depends: a.depends, description: a.description,
     file: path.join(out, `${stem}.deb`), dir: path.join(out, stem),
   };
 }
@@ -93,26 +97,20 @@ export function control(r, o = {}) {
   ].join('\n') + '\n';
 }
 
-/** Everything a deb installs, as `{ what, from, to }` pairs - the shape packaging/prepare.cjs already
- *  uses. The server rows are P2's layout, the viewer row is P3's: the electron-builder tree for this
- *  architecture, which already carries the server payload prepare.cjs staged into it. */
+/** Everything the headless deb installs, as `{ what, from, to }` pairs - the shape packaging/prepare.cjs
+ *  already uses, and P2's layout: the bundled aarch64/x64 Node, the server's four directories, and the
+ *  production `node_modules`. `tools/` is not optional (`src/imvdb.js` imports `mvlib.mjs`). */
 export function payload(r, o = {}) {
   const root = path.resolve(o.root || ROOT);
   const to = (p) => path.posix.join(PREFIX, p);
-  if (r.artefact === 'server') {
-    const node = o.nodeBin || path.join(root, 'packaging', 'cache', r.node, 'bin', 'node');
-    return [
-      { what: 'node', from: node, to: to('bin/node'), hint: `unpack ${r.node} into packaging/cache/ (P2) or pass --node-bin` },
-      { what: 'src', from: path.join(root, 'src'), to: to('src') },
-      { what: 'public', from: path.join(root, 'public'), to: to('public') },
-      { what: 'tools', from: path.join(root, 'tools'), to: to('tools'), hint: 'Dockerfile:29 copies it because src/imvdb.js imports mvlib.mjs' },
-      { what: 'node_modules', from: path.join(root, 'node_modules'), to: to('node_modules'), hint: 'run `npm ci` at the repository root first' },
-      { what: 'package.json', from: path.join(root, 'package.json'), to: to('package.json') },
-    ];
-  }
-  const unpacked = path.join(root, 'desktop', 'dist', r.unpacked);
+  const node = o.nodeBin || path.join(root, 'packaging', 'cache', r.node, 'bin', 'node');
   return [
-    { what: 'viewer', from: unpacked, to: path.posix.join(PREFIX, 'viewer'), hint: `run \`npm run dist:linux\` in desktop/ for ${r.arch} first` },
+    { what: 'node', from: node, to: to('bin/node'), hint: `unpack ${r.node} into packaging/cache/ (P2) or pass --node-bin` },
+    { what: 'src', from: path.join(root, 'src'), to: to('src') },
+    { what: 'public', from: path.join(root, 'public'), to: to('public') },
+    { what: 'tools', from: path.join(root, 'tools'), to: to('tools'), hint: 'Dockerfile:29 copies it because src/imvdb.js imports mvlib.mjs' },
+    { what: 'node_modules', from: path.join(root, 'node_modules'), to: to('node_modules'), hint: 'run `npm ci` at the repository root first' },
+    { what: 'package.json', from: path.join(root, 'package.json'), to: to('package.json') },
   ];
 }
 

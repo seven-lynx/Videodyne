@@ -45,12 +45,12 @@ Videodyne is one of several projects that turn your media into live TV. They mak
 | Sign-off and station bumpers | ✅ closedown + generated or your own idents | ❌ | ❌ | ✅ | ❌ |
 | Subtitles / audio track choice | 🟡 burned-in text subs, preferred-language audio | ✅ | ✅ | ❓ | 🟡 |
 | Login / API key | ✅ optional password | ❓ | ❓ | 🟡 API key | n/a |
-| ARM / Raspberry Pi image | 🟡 arm64, new | ✅ | ✅ | ✅ | ❌ |
+| ARM / Raspberry Pi | 🟡 arm64 package (no image yet), new | ✅ | ✅ | ✅ | ❌ |
 | Established community and docs site | ❌ new | ✅ | ✅ | ✅ | 🟡 |
 
 ## What is still missing
 
-Hand-built schedules and a drag-and-drop channel editor, bitmap subtitles and per-channel language settings, On Demand in the Android and Roku apps (it is in the web UI and the desktop app today), and an established community. Hardware encoding (VAAPI/NVENC) and the arm64 image are new and have had less real-world testing than the CPU/amd64 paths.
+Hand-built schedules and a drag-and-drop channel editor, bitmap subtitles and per-channel language settings, On Demand in the Android and Roku apps (it is in the web UI and the desktop app today), and an established community. Hardware encoding (VAAPI/NVENC) and the arm64 package are new and have had less real-world testing than the CPU/amd64 paths; the Pi installs the desktop app as a normal arm64 `.deb`, not as an image.
 
 ## Notes
 
