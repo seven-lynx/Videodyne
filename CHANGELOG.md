@@ -23,6 +23,10 @@ here.
   build.
 - The guide's **Music Videos** chip, on the web and on Android. It lists every music-video channel that
   has been added, hides itself when none has, and keeps the `music` id so a saved filter still applies.
+- **On Demand** from what you are already looking at. The fullscreen info box and the guide's header
+  carry a button that opens the library's own page for the program or film they describe - play it,
+  resume it, or read its page and reach its series - and it is drawn only when that program has
+  something in the library. A channel that is only a stream offers no button.
 
 ### Changed
 

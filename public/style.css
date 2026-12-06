@@ -222,7 +222,9 @@ textarea { width: 100%; min-height: 80px; }
 .osd .osdwho { display: flex; align-items: baseline; flex: 1; min-width: 0; }
 .osd .st { margin-left: auto; color: var(--sel); font-weight: 700; }
 .osd .acts { display: flex; gap: 8px; margin-left: 12px; }
-.osd .acts button { pointer-events: auto; padding: 4px 12px; font-size: .68em; border-radius: 999px; }
+/* the button the two info surfaces share: the library's page for whatever they describe (PLYR C4) */
+.osdbtn { pointer-events: auto; border-radius: 999px; padding: 3px 12px; font-size: .7em; }
+.infacts { display: flex; gap: 8px; margin-top: 8px; }
 .osd .l.now { color: var(--txt); font-weight: 700; margin-top: 4px; font-size: 1.05em; }
 /* the window's own clock: a live channel has no transport in a window, so the box keeps its bar there */
 .osd .prog { display: flex; align-items: center; gap: 12px; margin: 7px 0 3px; }

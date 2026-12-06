@@ -40,6 +40,6 @@ test('the info box owns the top of a fullscreen picture and carries Back to Guid
   assert.match(rule('.player:fullscreen .osd'), /bottom: auto/, 'the box is anchored to both edges at once');
   assert.match(web, /onclick: \(\) => exitFullscreen\(\) \}, '☰ Back to Guide'\)/, 'Back to Guide left the box');
   assert.match(web, /const ch = playingChannel\(\), vod = S\.playingVod;/, 'a film has no box of its own to hang its buttons on');
-  assert.match(rule('.osd .acts button'), /pointer-events: auto/, 'the box swallows its own buttons');
+  assert.match(rule('.osdbtn'), /pointer-events: auto/, 'the box swallows its own buttons');
   assert.match(web, /!fs && cur \? h\('div', \{ class: 'prog' \}/, "the window's own bar left the preview with nothing to show");
 });

@@ -401,6 +401,28 @@ async function odOpen(it) {
   renderGuide();
 }
 
+/**
+ * The On Demand button (PLYR C4): the library's page for one item, asked for by whatever is describing it -
+ * the player's info box or the guide's header. One `/api/items/:id` (the guide's own cache answers when it
+ * has already described the item), then the series page or the film's own, with the guide left behind and a
+ * fullscreen picture collapsed first: a detail page cannot be read behind a fullscreen video.
+ */
+async function odShowItem(id) {
+  const item = Number(id) || 0;
+  if (!item) return;
+  const meta = S.detail.get(item) || await api(`/api/items/${item}`).catch(() => null);
+  if (!meta) { say('That one is not in the library.'); return; }
+  S.detail.set(item, meta);
+  exitFullscreen();
+  setMode('ondemand');
+  if (meta.kind === 'series') return odOpenSeries(item);
+  S.ond.from = S.ond.view === 'rails' ? 'rails' : 'grid'; // where Back returns to
+  S.ond.item = odItem({ id: item, kind: meta.kind, posterId: item }, meta);
+  S.ond.place = await odPlace(item) || { position: 0, duration: null };
+  S.ond.view = 'detail';
+  renderGuide();
+}
+
 /** Go to Series: its own page, with the seasons and episodes the route returned. */
 async function odOpenSeries(showId) {
   let s;
@@ -690,6 +712,8 @@ const art = (item) => {
  * plot, plus what the detail request adds (genres, cast, studio). They draw the same row from the same
  * source, so a viewer who presses I reads the same words the guide was already showing.
  * `o.channel: false` drops the "110 Name · " lead - the card's own channel line says it above.
+ * `o.ondemand` adds the button that opens the library's page for that item (PLYR C4): the guide's header asks
+ * for it, the info card and the fullscreen box do not.
  */
 function entryBody(p, ch, d, o = {}) {
   const now = Date.now() / 1000;
@@ -702,7 +726,8 @@ function entryBody(p, ch, d, o = {}) {
       (d?.genres?.length ? ` · ${d.genres.join(', ')}` : p.genres.length ? ` · ${p.genres.join(', ')}` : '')),
     h('div', { class: 'plot' }, d?.plot || p.plot || ''),
     d?.actors?.length ? h('div', { class: 'cast' }, 'Starring: ' + d.actors.slice(0, 6).map((a) => a.name).join(', ')) : null,
-    d?.studios?.length ? h('div', { class: 'cast' }, 'Studio: ' + d.studios.join(', ')) : null);
+    d?.studios?.length ? h('div', { class: 'cast' }, 'Studio: ' + d.studios.join(', ')) : null,
+    o.ondemand ? h('div', { class: 'infacts' }, h('button', { class: 'osdbtn', onclick: () => odShowItem(o.ondemand) }, 'On Demand')) : null);
 }
 
 async function showInfo(p, ch) {
@@ -710,7 +735,8 @@ async function showInfo(p, ch) {
   // a music slot is half an hour of tracks: the picture and description belong to the track playing now, not the slot's first track
   const nowT = Date.now() / 1000, tr = p.trk?.find((x) => x[0] <= nowT && x[1] > nowT);
   if (tr?.[3] && tr[3] !== p.item) p = { ...p, item: tr[3], title: tr[2], plot: '' };
-  const render = (d) => info.replaceChildren(art(p.item), entryBody(p, ch, d));
+  // the header is the guide's top info box, so it carries the library's door for the programme it describes
+  const render = (d) => info.replaceChildren(art(p.item), entryBody(p, ch, d, { ondemand: p.item }));
   render(S.detail.get(p.item));
   if (!S.detail.has(p.item)) {
     const d = await api(`/api/items/${p.item}`).catch(() => null);
@@ -872,17 +898,19 @@ function renderOsd() {
   const [from, to] = trk ? [trk[0], trk[1]] : cur ? [cur.start, cur.end] : [0, 1];
   const pct = cur ? Math.min(100, Math.max(0, ((t - from) / Math.max(1, to - from)) * 100)) : 0;
   const left = cur ? Math.max(1, Math.ceil((to - t) / 60)) : 0;
-  // the poster belongs to what is playing - the programme or track on a channel, the file itself for a film -
-  // and it fills the top box of a fullscreen picture (PLYR C1); a window's strip keeps the size it had
-  const poster = fs ? (ch ? (nowEntry(ch, t)?.item || '') : vod.id) : '';
+  // what is playing, as the library knows it: the programme's item on a channel, the file's own for a film
+  const item = ch ? (nowEntry(ch, t)?.item || 0) : (vod?.id ?? 0);
+  const poster = fs && item ? item : '';
   const det = ch && osdInfo && fs ? nowDetail(ch, t) : null; // the I key: the guide header's words, in this banner
   const detItem = det ? (nowEntry(ch, t)?.item || '') : '';
-  // the buttons the box carries in fullscreen - out to the guide, and (PLYR C4) into the library for this programme
-  const acts = fs ? h('div', { class: 'acts' }, h('button', { class: 'osdbtn', onclick: () => exitFullscreen() }, '☰ Back to Guide')) : null;
+  // the buttons the box carries in fullscreen: into the library for this programme, and out to the guide (PLYR C4)
+  const acts = fs ? h('div', { class: 'acts' },
+    item ? h('button', { class: 'osdbtn', onclick: () => odShowItem(item) }, 'On Demand') : null,
+    h('button', { class: 'osdbtn', onclick: () => exitFullscreen() }, '☰ Back to Guide')) : null;
   // Everything the bar shows, in the order it shows it: the same key means the same picture, down to the poster.
   // A window's clock rides on this banner; a fullscreen picture's rides on the transport, which repaints itself.
   const key = [osdSay, ch?.id ?? `vod${vod.id}`, ch?.number ?? '', ch?.name ?? vod.title ?? '', state, cur?.id ?? '',
-    trk?.[0] ?? '', trk?.[2] ?? '', nxt?.id ?? '', nxtTrk?.[0] ?? '', behind ? 1 : 0, fs ? 1 : 0, poster,
+    trk?.[0] ?? '', trk?.[2] ?? '', nxt?.id ?? '', nxtTrk?.[0] ?? '', behind ? 1 : 0, fs ? 1 : 0, poster, item,
     ...(fs ? [] : [Math.round(pct), left, fmtTime(to)]),
     `${detItem}:${detItem && S.detail.has(detItem) ? 1 : 0}`].join('|');
   return paintOsd(osd, key, () => [
