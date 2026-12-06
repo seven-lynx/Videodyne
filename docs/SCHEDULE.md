@@ -138,7 +138,7 @@ the broadcaster plays a test card for it.
 
 ## 8. Why a rescan does not reshuffle the guide
 
-`runScan` (`server.js:108-166`) records how many upcoming programs each channel has **before**
+`runScan` (`server.js:109-167`) records how many upcoming programs each channel has **before**
 scanning, then again after, and re-plans only the channels that lost some (their media vanished). A
 scan that found no change does not even rebuild the channel list (`server.js:121`). That is what keeps
 "what's on at 8" stable across an hourly rescan — the alternative, re-planning everything, would change

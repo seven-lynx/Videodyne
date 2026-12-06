@@ -13,6 +13,12 @@ here.
 
 ### Added
 
+- A **Skip Ads** button over the picture while an advert break is on air. It ends the break on the channel
+  and pulls everything that channel airs next back by the time it saved, so the program resumes at once and
+  the guide still matches what is on screen. The button appears only while a break is airing with both
+  advert switches on, never over a program, and a press cuts the break for every viewer of that channel: a
+  channel is one stream they share, so there is nothing per-viewer to skip.
+
 - `/api/items/:id` also answers **`showId`** and **`kind`**, so a client holding a guide row can offer
   *Go to Series* without a second lookup: a program in the guide carries no show id of its own, and the
   detail route is where it can be learned. Both are columns of the row the route already read, a film with

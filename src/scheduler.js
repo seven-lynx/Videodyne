@@ -648,3 +648,55 @@ export function getBlockAt(db, channelId, t) {
     LEFT JOIN items i ON i.id = b.item_id LEFT JOIN ads a ON a.id = b.ad_id LEFT JOIN shows s ON s.id = i.show_id
     WHERE b.channel_id=? AND b.start<=? AND b.end>? ORDER BY b.start DESC LIMIT 1`).get(channelId, t, t);
 }
+
+/**
+ * The advert break covering `t`: the ad block airing now plus every ad that follows it without a gap. A
+ * break inside a programme and a break between two programmes are the same rows - the second kind simply
+ * carries no `programme_id` - so nothing here reads the programme. `null` when `t` is not in an advert,
+ * which is the answer for a programme, a hole, an ident and a closedown alike.
+ */
+export function breakAt(db, channelId, t) {
+  const now = db.prepare("SELECT start, end FROM blocks WHERE channel_id=? AND kind='ad' AND start<=? AND end>? ORDER BY start DESC LIMIT 1")
+    .get(channelId, t, t);
+  if (!now) return null;
+  const next = db.prepare("SELECT start, end FROM blocks WHERE channel_id=? AND kind='ad' AND start>=? ORDER BY start LIMIT 1");
+  let end = now.end;
+  // the walk ends on the first block that starts after the end so far (a gap), or on a zero-length row that
+  // could otherwise spin this loop for ever
+  for (;;) {
+    const n = next.get(channelId, end);
+    if (!n || n.start > end + 0.001 || n.end <= end) break;
+    end = n.end;
+  }
+  return { start: now.start, end };
+}
+
+/**
+ * End the break airing at `t` early - the viewer's Skip Ads button (`src/skip.js`).
+ *
+ * The spots that have not aired leave the schedule, and everything the channel airs from the end of the
+ * break onwards moves back by the time saved. That is the whole difference between skipping a break and
+ * pausing the channel: the picture has to run *ahead* of the guide rather than wait for the wall clock,
+ * because a piece is produced at the rate it plays - jump the cursor over a three-minute break and leave
+ * the schedule where it was, and the broadcaster's own `ahead` guard stops encoding until the wall clock
+ * catches up, which every viewer sees as a stall as long as the break they skipped.
+ *
+ * One transaction, and both halves of it: a shift that landed without its delete would overlap two
+ * pieces, and a delete without its shift would leave a hole where the break used to be.
+ */
+export function skipBreak(db, channelId, t = Date.now() / 1000) {
+  const br = breakAt(db, channelId, t);
+  if (!br) return { skipped: false };
+  const seconds = br.end - t;
+  if (seconds < 1) return { skipped: false }; // the break is over; cutting it would be a cut of nothing
+  tx(db, () => {
+    // this break only: a later break starts at or after `br.end`, so it is shifted below, never deleted
+    db.prepare("DELETE FROM blocks WHERE channel_id=? AND kind='ad' AND end>? AND start<?").run(channelId, t, br.end);
+    db.prepare('UPDATE blocks SET start=start-?, end=end-? WHERE channel_id=? AND start>=?').run(seconds, seconds, channelId, br.end);
+    // the programme on air keeps the start it already aired from and loses the skipped seconds from its end,
+    // once - the second statement would otherwise shift it a second time
+    db.prepare('UPDATE programmes SET end=end-? WHERE channel_id=? AND start<=? AND end>?').run(seconds, channelId, t, t);
+    db.prepare('UPDATE programmes SET start=start-?, end=end-? WHERE channel_id=? AND start>=?').run(seconds, seconds, channelId, br.end);
+  });
+  return { skipped: true, seconds };
+}

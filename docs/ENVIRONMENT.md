@@ -15,7 +15,7 @@ Twenty-four names are read by the server. `Where` is the line that reads it — 
 | `PORT` | `8080` | `config.js:102` | the only listening port |
 | `VIDEODYNE_HOST` | `127.0.0.1` | `config.js:106` | the address to bind; `0.0.0.0` puts it on the LAN (see *Exposure*) |
 | `VIDEODYNE_CONFIG` | `/config`, or `%APPDATA%\Videodyne` on Windows | `config.js:107` | database, covers, downloaded ads, logos, TTS cache, installed voices |
-| `VIDEODYNE_TMP` | `/tmp/videodyne`, or `%LOCALAPPDATA%\Videodyne\tmp` | `config.js:108` | live HLS segments; wiped at boot (`server.js:831`) |
+| `VIDEODYNE_TMP` | `/tmp/videodyne`, or `%LOCALAPPDATA%\Videodyne\tmp` | `config.js:108` | live HLS segments; wiped at boot (`server.js:836`) |
 | `VIDEODYNE_BROWSE_ROOTS` | `/mnt,/media,~/Videos`, or `%USERPROFILE%\Videos` plus every drive root | `config.js:109` | comma-separated roots the folder browser and library paths are confined to |
 | `VIDEODYNE_WIDTH` | `1280` | `config.js:110` | encoded width |
 | `VIDEODYNE_HEIGHT` | `720` | `config.js:111` | encoded height, and the default for the `streamHeight` setting |
@@ -51,7 +51,7 @@ Two of these are traps worth knowing:
 - **`VIDEODYNE_HEIGHT` is not a live knob.** It seeds `streamHeight` (`db.js:253`), which is then fitted to
   `480 | 576 | 720 | 1080`. A value off that ladder (say `VIDEODYNE_HEIGHT=900`) silently becomes 720.
   1080p costs about twice the CPU of 720p, so it is a deliberate choice rather than a default.
-- **`VIDEODYNE_HWACCEL` beats the setting.** `hw.js:132` reads it over the value `server.js:877` passes, so a
+- **`VIDEODYNE_HWACCEL` beats the setting.** `hw.js:132` reads it over the value `server.js:882` passes, so a
   container left with `VIDEODYNE_HWACCEL=none` will ignore a user who selects VAAPI in the UI.
 
 Two facts about the defaults themselves:
@@ -122,7 +122,7 @@ what the app fetches lives in the profile, which is where `config.js:52-53,107-1
 
 ## Exposure
 
-The server binds `VIDEODYNE_HOST` (`server.js:859`): `127.0.0.1` on a workstation, `0.0.0.0` in the
+The server binds `VIDEODYNE_HOST` (`server.js:864`): `127.0.0.1` on a workstation, `0.0.0.0` in the
 image (`Dockerfile:33`) so a published port still reaches it. That port is plain http, which is right for
 the LAN: the TVs, the desktop window and the web UI dial it and never meet a certificate.
 

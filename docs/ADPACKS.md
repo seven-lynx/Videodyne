@@ -61,7 +61,7 @@ they belong against. The reason is recorded at `src/adpacks/index.js:22`.
   in `ads.cuts`, `docs/SCHEDULE.md` §4), but a pack's rows are streamed and never downloaded, so nothing is
   scanned for them and every `ads-reels` row keeps the random chunk. Two channels airing reels at once is
   two range requests to archive.org, not two copies on disk.
-- **A hole in the schedule can be filled from a pack.** `pickFiller` (`src/broadcaster.js:428`) asks
+- **A hole in the schedule can be filled from a pack.** `pickFiller` (`src/broadcaster.js:435`) asks
   `adPlayable` (`src/ads.js:175`) rather than checking for a local file, which is what lets a streamed
   spot cover a gap.
 - **A spot made for television is television wherever it airs.** A pack declares `kind` (`tv`), and

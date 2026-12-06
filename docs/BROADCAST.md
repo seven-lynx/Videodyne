@@ -29,7 +29,7 @@ Every run ends with the same HLS arguments (`broadcaster.js:596-598`):
 -hls_segment_filename <dir>/r<n>_%05d.ts <dir>/r<n>.m3u8
 ```
 
-and the same picture pipeline (`encodeArgs`, `broadcaster.js:442-449`):
+and the same picture pipeline (`encodeArgs`, `broadcaster.js:467-476`):
 
 `yadif` (deinterlace) → `scale` + `pad` to `cfg.width × cfg.height` (aspect preserved, black bars) →
 `setsar=1` → `fps=25` → `format=yuv420p`, then the hardware tail when VAAPI is active.
@@ -72,7 +72,7 @@ A quote is the one thing it cannot escape (#24): neither one nor two backslashes
 two parsing levels, so a file from outside the channel's own folder is **copied in first**. `stageAsset`
 (`streams.js:149`) writes it into `<this.dir>/assets` under a name hashed from its path, modification
 time and size — a re-uploaded logo is a new copy — and the graph names the copy (`asset`,
-`broadcaster.js:466`). That covers every option carrying a config or media path: `movie=` for the
+`broadcaster.js:491`). That covers every option carrying a config or media path: `movie=` for the
 channel logo, `subtitles=filename=` and `fontsdir=`, and every `drawtext` `fontfile=`
 (`broadcaster.js:408-409,494-495,610,623-624,645-646`). A copy that fails hands back the
 original path, so a staging problem costs the logo, never the channel. What this instance writes itself
@@ -83,7 +83,7 @@ When no font file exists, every `drawtext` layer is skipped rather than failing 
 
 ## 5. The loop that decides what plays
 
-`loop` (`broadcaster.js:225` onward) is one `while (!this.stopped)` cycle: ask the schedule for the
+`loop` (`broadcaster.js:226` onward) is one `while (!this.stopped)` cycle: ask the schedule for the
 block at `now + LEAD` (`getBlockAt`, `scheduler.js:642`), then dispatch on `block.kind`:
 
 | Block kind | Played by |

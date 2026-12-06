@@ -6,7 +6,7 @@ writing.
 
 ## 1. What one scan does, in order
 
-`runScan` (`server.js:108-166`) runs one library at a time, and only one scan at a time — a second
+`runScan` (`server.js:109-167`) runs one library at a time, and only one scan at a time — a second
 request is queued and runs afterwards:
 
 1. **Per library**, dispatch to the right scanner (section 2). A library that cannot be read is
@@ -14,7 +14,7 @@ request is queued and runs afterwards:
 2. **Read durations** — `probePending` (`media.js:118-140`) fills in the runtime for every item whose NFO
    had none, four probes at a time, retrying on the ladder 0 / 1 h / 6 h / 24 h.
 3. **Rebuild channels** — `inferChannels` runs only if the scan found something new or gone, or if
-   there are no channels yet (`server.js:104`). An unchanged library therefore costs nothing.
+   there are no channels yet (`server.js:105`). An unchanged library therefore costs nothing.
 4. **Sync live channels** and check their health (`server.js:105-106`).
 5. **Re-plan only the channels that lost programs** (`server.js:108-112`) — see
    [SCHEDULE.md](SCHEDULE.md) §8.

@@ -12,7 +12,7 @@ run it, and it does three unremarkable things that shape the codebase:
 - it **listens at import time** (`server.js:603`), so no test may import it — which is why
   `guide.js`, `iptvout.js`, `imvdb.js` and `auth.js` export a `register…` function and are given the
   Fastify instance instead of owning it (`guide.js:5-6` explains this in the source);
-- it **opens the database at import** (`server.js:51`), so every module below it receives `db` as an
+- it **opens the database at import** (`server.js:52`), so every module below it receives `db` as an
   argument and none of them opens its own;
 - it **registers the same four hooks for every route** — the auth gate (`auth.js:123`), CORS for `GET`
   `/api/*` and `/live/*` (`server.js:66-69`), gzip above 1.4 KB (`server.js:76-83`) and a buffer
@@ -165,9 +165,9 @@ start two probes of the same file.
 4. Every segment request is `/live/:id/:seg` with a name matched against `^r\d+_\d+\.ts$`
    (`server.js:553-555`) — a name the channel does not have is a 404, never a path traversal.
 5. A viewer leaves by `POST /live/:id/stop` or by the connection closing; the broadcaster's own
-   25-second reaper (`broadcaster.js:134-137`) both deletes segments older than 25 s and stops the
+   25-second reaper (`broadcaster.js:135-137`) both deletes segments older than 25 s and stops the
    encoder when no viewer has been seen for 25 s.
-6. `SIGTERM`/`SIGINT` stops every broadcaster and exits (`server.js:624-626`), so a container restart
+6. `SIGTERM`/`SIGINT` stops every broadcaster and exits (`server.js:900-902`), so a container restart
    does not leave orphan encoders.
 
 ## 6. Timers and background work
@@ -175,7 +175,7 @@ start two probes of the same file.
 | What | Period | Where |
 |---|---|---|
 | schedule top-up | 10 min | `server.js:882` → `ensureSchedule` |
-| auto-scan check | 60 s | `server.js:890-894` |
+| auto-scan check | 60 s | `server.js:894-898` |
 | TTS cache prune (3 days) | 6 h | `server.js:884` → `tts.js:248` |
 | narration/stream pre-warm | 15 s | `broadcaster.js:145` |
 | segment + viewer reaper | 25 s | `broadcaster.js:146` |
