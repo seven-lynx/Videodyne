@@ -1,5 +1,5 @@
 // The entry point: a Fastify instance that listens at import, which is why anything a test must drive
-// lives in its own module behind a `register` function (`guide.js`, `iptvout.js`, `imvdb.js`). It opens
+// lives in its own module behind a `register` function (`guide.js`, `iptvout.js`, `popups.js`). It opens
 // the database, wires the broadcaster map and the scheduler, and registers the HTTP surface - `/api`,
 // `/live`, `/iptv`, `/auto` and the tuner's discovery routes, all behind the key or the session cookie
 // `auth.js` reads. Every path a route hands to ffmpeg passes `safePath`, and a logged error passes
@@ -32,7 +32,6 @@ import { loadPlaces, placeByCode } from './places.js';
 import { discover, forgetSource, normalizeUrl } from './mediaserver.js';
 import { discoverPlex, plexClientId } from './plex.js';
 import { subsonicDiscover } from './navidrome.js';
-import { registerImvdb } from './imvdb.js';
 import { ensureSchedule, ensureChannelSchedule, rescheduleFuture } from './scheduler.js';
 import { probePending } from './media.js';
 import { Broadcaster, hideKeys, tuneIn } from './broadcaster.js';
@@ -810,7 +809,6 @@ app.post('/live/:id/stop', async (req) => { live.get(Number(req.params.id))?.lea
 // because it is the broadcaster map it needs - one stream per channel, and this is what ends it (src/skip.js)
 registerSkip(app, db, { live });
 
-registerImvdb(app, { db, authEnabled: () => !!getToken(), runScan });
 registerIptvOut(app, db, broadcaster, getToken);
 
 // ---------------------------------------------------------------- static

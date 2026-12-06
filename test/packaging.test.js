@@ -82,11 +82,11 @@ test('the control file is what dpkg reads, with the encoder declared and never b
   assert.match(control(resolve('server', { arch: 'arm64' })), /Maintainer: \(set VIDEODYNE_MAINTAINER/);
 });
 
-test('the payload installs under /usr/lib/videodyne, and the server ships the tools/ it is imported from', () => {
+test('the payload installs under /usr/lib/videodyne, with the tools/ the utilities ship in', () => {
   const server = payload(resolve('server', { arch: 'arm64' }));
   const installed = server.map((row) => row.to);
   for (const row of installed) assert.ok(row.startsWith('/usr/lib/videodyne/'), `${row} installs outside the prefix`);
-  assert.ok(installed.includes('/usr/lib/videodyne/tools'), 'src/imvdb.js imports mvlib.mjs, so tools/ is not optional');
+  assert.ok(installed.includes('/usr/lib/videodyne/tools'), 'mvtool and mvdl are documented utilities, so tools/ ships');
   assert.ok(installed.includes('/usr/lib/videodyne/bin/node'), 'D3: Node is bundled, not taken from the distro');
   assert.equal(new Set(installed).size, installed.length, 'no row installs to the same place twice');
 });

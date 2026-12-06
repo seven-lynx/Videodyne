@@ -6,6 +6,9 @@
 //   node tools/music.mjs --id hallyu     check one row
 //   node tools/music.mjs --limit 25      read more of each listing (default 12)
 //
+// The binary is `YTDLP_PATH` when that is set and `yt-dlp` otherwise, the same rule `cfg.ytdlp` gives
+// the server (`src/config.js`), so a check can use the build the install actually plays with.
+//
 // What it answers per row: whether the channel still lists videos the scanner can use, how many minutes
 // that is (a genre channel needs `minChannelMinutes`, 30 by default, before the planner creates it), and
 // how many of the titles come apart as `Artist - Title` - the number that decides whether the guide reads
@@ -14,10 +17,12 @@
 // check. A row that comes back DEAD or SHORT should be replaced or dropped, never shipped as it stands.
 import { spawnSync } from 'node:child_process';
 import { MUSIC_CHANNELS } from '../src/music.js';
-import { artistAndTitle, entriesFrom } from '../src/youtube.js';
+import { artistAndTitle, entriesFrom, scanUrl } from '../src/youtube.js';
 
 const args = process.argv.slice(2);
 const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : null; };
+/** The scanner's own binary (`cfg.ytdlp`): an environment override first, then PATH. */
+const YTDLP = process.env.YTDLP_PATH || 'yt-dlp';
 /** The planner's own threshold (`minChannelMinutes`, `src/db.js`): below this a genre channel is not made. */
 const MIN_MINUTES = 30;
 const limit = Math.max(1, Number(opt('--limit')) || 12);
@@ -29,7 +34,7 @@ const limit = Math.max(1, Number(opt('--limit')) || 12);
  * come apart as `Artist - Title` rather than reporting 0 for every row.
  */
 function check(c) {
-  const r = spawnSync('yt-dlp', ['-J', '--flat-playlist', '--no-warnings', '--ignore-errors', '--playlist-end', String(limit), c.url],
+  const r = spawnSync(YTDLP, ['-J', '--flat-playlist', '--no-warnings', '--ignore-errors', '--playlist-end', String(limit), scanUrl(c.url)],
     { encoding: 'utf8', timeout: 180000, maxBuffer: 64 * 1024 * 1024 });
   // Nothing but yt-dlp can read a YouTube channel, so a host without it cannot answer this at all: say that
   // once and do not report every row as broken when the tool is what is missing.

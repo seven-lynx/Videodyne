@@ -31,3 +31,19 @@ test('the Android guide filters the same way', () => {
   const genres = kt.split('\n').find((l) => l.includes('GENRES = ChannelFilter(')) || '';
   assert.match(genres, /kind != "radio"/, `the Android Genres chip lists a radio station: ${genres || '(chip not found)'}`);
 });
+
+test('the music chip is the music-video chip, in both clients and under one label', () => {
+  // `kind='music'` is built only from `musicvideo` items (`src/channels.js:454`); an audio track is
+  // `radio`. So the chip that names this medium lists exactly the music-video channels, and a second
+  // chip beside it would list the same channels twice.
+  const web = read('public/app.js');
+  const line = chipLine(web, 'music');
+  assert.match(line, /'Music Videos'/, `the web chip is not labelled for what it lists: ${line || '(chip not found)'}`);
+  assert.match(line, /c\.kind === 'music'/, 'and it still selects by kind');
+  assert.equal(chipLine(web, 'network').includes("'Music Videos'"), false, 'no second chip copies it');
+  const kt = read('android/app/src/main/java/com/videodyne/Filters.kt');
+  const music = kt.split('\n').find((l) => l.includes('MUSIC = ChannelFilter(')) || '';
+  assert.match(music, /"Music Videos"/, `the Android chip is not labelled the same: ${music || '(chip not found)'}`);
+  assert.match(music, /it\.kind == "music"/, 'and it selects the same channels');
+  assert.match(music, /"music"/, 'the id stays `music`, so a saved filter survives the rename');
+});

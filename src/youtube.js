@@ -30,10 +30,20 @@ const videoId = (p) => String(p).slice(YT.length);
 
 /**
  * The decoration YouTube brackets around a song's name ("(Official Video)", "[HD]", "(Lyric Video)"),
- * stripped so the guide shows the song. Only bracketed qualifiers are removed: a bare word in a title is
- * part of the title, and a parser that ate those would rename half a catalogue.
+ * stripped so the guide shows the song. Only bracketed qualifiers are removed here: a bare word in a
+ * title is part of the title, and a parser that ate those would rename half a catalogue. The one bare
+ * form that is decoration is `TAIL` below.
  */
 const NOISE = /\s*[([{]\s*(?:official\s*(?:music\s*)?video|official\s*audio|lyric\s*video|lyrics?|audio(?:\s*only)?|visuali[sz]er|hd|hq|uhd|4k|8k|explicit|clean|m\/v|mv)\s*[)\]}]/gi;
+/**
+ * The same decoration without brackets, at the end of an upload title: `EXO-KASE - 'Waking Up The
+ * City' MV` is one spelling of the same thing as `... (Official Video)`, and a K-pop or label
+ * channel writes most of its titles that way. Only a standalone word at the very end is dropped, so
+ * a song called `MTV` keeps its name.
+ */
+const TAIL = /\s+(?:official\s+)?(?:mv|m\/v|music\s+video|official\s+music\s+video|lyric\s+video|lyrics?)\s*$/i;
+/** A title the uploader wrapped in quotes is the song's name, and the marks are not part of it. */
+const QUOTED = /^['"\u2018\u2019\u201c\u201d]\s*(.+?)\s*['"\u2018\u2019\u201c\u201d]$/;
 /** The dash between an artist and a song: hyphen, en dash or em dash, with space either side. */
 const SPLIT = /\s+[-\u2013\u2014]\s+/;
 
@@ -44,13 +54,26 @@ const SPLIT = /\s+[-\u2013\u2014]\s+/;
  * the era stays null: an upload date is not a release year (`docs/STARTER.md`).
  */
 export function artistAndTitle(raw) {
-  const clean = String(raw || '').replace(NOISE, '').replace(/\s+/g, ' ').trim();
+  const source = String(raw || '');
+  // the marker is read before the decoration is stripped: it is what says a sentence is a video
+  const video = TAIL.test(source.trim());
+  const clean = source.replace(NOISE, ' ').replace(/\s+/g, ' ').trim();
   const m = SPLIT.exec(clean);
-  if (!m || m.index < 1) return { artist: '', title: clean };
-  const artist = clean.slice(0, m.index).trim();
-  const title = clean.slice(m.index + m[0].length).trim();
-  if (!artist || !title || artist.length > 80) return { artist: '', title: clean };
-  return { artist, title };
+  if (m && m.index >= 1) {
+    const artist = clean.slice(0, m.index).trim();
+    const tail = clean.slice(m.index + m[0].length).trim().replace(TAIL, '').trim();
+    const title = (QUOTED.exec(tail)?.[1] || tail).trim();
+    if (artist && title && artist.length <= 80) return { artist, title };
+    return { artist: '', title: clean };
+  }
+  // `TAEYEON 'Unspecial' MV`: no dash, but the song is quoted and the title ends in the video marker.
+  // Refused when the part before the quote is bracketed or piped - a `[SM Classics]` section or a
+  // T-Series credit line - because neither is an artist.
+  if (video) {
+    const q = /^([^[\]|()]{2,80}?)\s+['"\u2018\u2019\u201c\u201d](.+?)['"\u2018\u2019\u201c\u201d]$/.exec(clean.replace(TAIL, '').trim());
+    if (q) return { artist: q[1].trim(), title: q[2].trim() };
+  }
+  return { artist: '', title: clean };
 }
 
 /**
@@ -94,6 +117,18 @@ export function libraryGenres(lib) {
 }
 
 /**
+ * The address a scan asks yt-dlp about. A bare channel page now answers with its *tabs* as entries
+ * ("- Videos", "- Live", "- Shorts"), none of which carries a duration, so the scanner refused all
+ * three and a channel that lists hundreds of videos read as empty. The Videos tab is the listing
+ * itself. A playlist, one video and an address that already names a tab keep what they were given.
+ */
+export function scanUrl(raw) {
+  const v = String(raw || '').trim();
+  const m = /^https?:\/\/(?:www\.|m\.)?youtube\.com\/(@[\w.-]+|channel\/[\w-]+|c\/[\w.-]+|user\/[\w.-]+)\/?$/.exec(v);
+  return m ? `https://www.youtube.com/${m[1]}/videos` : v;
+}
+
+/**
  * Fold one channel's listing into its library: insert a video that is new, update one whose title or
  * runtime moved, delete one the channel dropped - and write nothing when none of that happened, so a
  * rescan is free. `progress` is the scan's counters, so this reports what it did like any other library.
@@ -105,7 +140,7 @@ export function libraryGenres(lib) {
 export async function scanYoutubeLibrary(db, lib, progress, { exec = run, limit = LIMIT, minRuntime = 0, kind = KIND, genres = [], splitArtist = false } = {}) {
   const url = String(lib.path || '').trim();
   if (!isUrl(url)) throw new Error(`[youtube] "${lib.name}" points at ${url}, which is not a channel URL`);
-  const r = await exec(cfg.ytdlp, ['-J', '--flat-playlist', '--no-warnings', '--ignore-errors', '--playlist-end', String(limit), url], { timeout: 180000 });
+  const r = await exec(cfg.ytdlp, ['-J', '--flat-playlist', '--no-warnings', '--ignore-errors', '--playlist-end', String(limit), scanUrl(url)], { timeout: 180000 });
   if (r.code !== 0) {
     const err = String(r.err || '').trim();
     const why = /ENOENT|not recognized|not found/i.test(err)

@@ -40,7 +40,7 @@ export function parseNfo(text) {
       showtitle: str(n.showtitle),
       artist: list(n.artist)[0] || '',
       album: str(n.album),
-      // the IMVDb downloader writes both of these (imvdb.js:149) and POP reads them for a pop-up fact
+      // `tools/mvfix.mjs` writes both of these (`nfoXml`) and POP reads them for a pop-up fact
       director: str(n.director),
       rating,
       mpaa: str(n.mpaa || n.certification),

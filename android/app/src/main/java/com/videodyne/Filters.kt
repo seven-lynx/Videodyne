@@ -9,7 +9,7 @@ class ChannelFilter(val id: String, val label: String, val test: (Channel) -> Bo
         val ALL = ChannelFilter("all", "All channels") { true }
         val TV = ChannelFilter("tv", "TV") { it.kind == "tv" || it.kind == "clips" } // clips and interviews sit with TV
         val MOVIES = ChannelFilter("movie", "Movies") { it.kind == "movie" }
-        val MUSIC = ChannelFilter("music", "Music") { it.kind == "music" }
+        val MUSIC = ChannelFilter("music", "Music Videos") { it.kind == "music" } // a music-video channel: audio tracks are Radio
         val RADIO = ChannelFilter("radio", "Radio") { it.kind == "radio" }
         val LIVE = ChannelFilter("live", "Live") { it.kind == "live" }
         val NETWORKS = ChannelFilter("network", "Networks") { it.key.startsWith("tv:studio:") }

@@ -196,7 +196,7 @@ shuffle of highlights. The minimum is a scanner option (`src/youtube.js`), not a
 posts no long video is left as it was, with the scan saying why.
 
 Filing that same paste under one of the guide's own music genres makes it a **music video channel**
-instead. On the Libraries tab's *Music video channels* table, `POST /api/music/channels {url, genre}`
+instead. On the Music videos tab, `POST /api/music/channels {url, genre}`
 takes a channel page **or a playlist** and adds it as a `youtube_music` library (`src/music.js`). A
 playlist is the shape a 24/7-style rotation usually travels in - a curator's queue kept on YouTube - so
 this is how one is rebuilt here without relaying anybody's stream: it is still an address read at scan
@@ -216,8 +216,9 @@ adds one - that is the whole of the opt-in.
 
 ## Music video channels, opt-in
 
-The Libraries tab offers one music-video channel per genre (`src/music.js`), each naming the curator whose
-channel it reads: UKF for drum & bass, NewRetroWave for synthwave, GemsOnVHS for americana, and so on.
+The Music videos tab offers one music-video channel for every genre the roster names (`src/music.js`),
+each naming the curator whose channel it reads: UKF for drum & bass, NewRetroWave for synthwave, Motown
+for R&B, Blue Note for jazz, and so on.
 Press Add and the row becomes a `youtube_music` library - the same listing as a YouTube channel, stored as
 `musicvideo` items under the genres the row carries, with the artist taken out of the upload title.
 Playback is the same resolve-as-it-airs path, so nothing is downloaded and no disk is used, and

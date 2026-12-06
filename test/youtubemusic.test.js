@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { openDb, setSettings } from '../src/db.js';
 import { inferChannels } from '../src/channels.js';
-import { entriesFrom, artistAndTitle, libraryGenres, scanYoutubeLibrary } from '../src/youtube.js';
+import { entriesFrom, artistAndTitle, libraryGenres, scanYoutubeLibrary, scanUrl } from '../src/youtube.js';
 
 // A music channel is the same listing as a YouTube one, read differently: every upload becomes a
 // `musicvideo` filed under the genres its source carries, and the artist comes out of the title. yt-dlp is
@@ -44,6 +44,45 @@ test('an upload title becomes an artist and a song, and the decoration is droppe
   assert.deepEqual(artistAndTitle('Some  channel   live'), { artist: '', title: 'Some channel live' }, 'a title that is not Artist - Song stays whole');
   assert.deepEqual(artistAndTitle('Song (Audio)'), { artist: '', title: 'Song' });
   assert.deepEqual(artistAndTitle(''), { artist: '', title: '' });
+});
+
+test('a bare MV or a quoted title is decoration too, and a song named MTV is not', () => {
+  assert.deepEqual(artistAndTitle("EXO-KASE - 'Waking Up The City' MV"), { artist: 'EXO-KASE', title: 'Waking Up The City' });
+  assert.deepEqual(artistAndTitle('Aespa - Supernova MV'), { artist: 'Aespa', title: 'Supernova' });
+  assert.deepEqual(artistAndTitle('Aespa - Supernova music video'), { artist: 'Aespa', title: 'Supernova' });
+  assert.deepEqual(artistAndTitle('Aespa - MTV'), { artist: 'Aespa', title: 'MTV' }, 'a title that ends in a word is still a title');
+  assert.deepEqual(artistAndTitle('Aespa - "Supernova"'), { artist: 'Aespa', title: 'Supernova' });
+  // a K-pop or label channel writes most of its titles this way, and the marker is what licenses it
+  assert.deepEqual(artistAndTitle("TAEYEON 'Unspecial' MV"), { artist: 'TAEYEON', title: 'Unspecial' });
+  assert.deepEqual(artistAndTitle("PLAVE X RIIZE 'Lowkey' MV"), { artist: 'PLAVE X RIIZE', title: 'Lowkey' });
+  assert.deepEqual(artistAndTitle("[SM Classics] '  (Orchestra Ver.)' MV"), { artist: '', title: "[SM Classics] ' (Orchestra Ver.)' MV" },
+    'a bracketed section is not an artist, so nothing is guessed, and the title is left as uploaded');
+  assert.deepEqual(artistAndTitle("Someone said 'hello' there"), { artist: '', title: "Someone said 'hello' there" },
+    'without the video marker a quoted phrase is just a sentence');
+});
+
+test('a channel is read at its Videos tab, because a bare channel page answers with tabs', () => {
+  // Measured 2026-12-06 against yt-dlp 2026.12.06: `@handle` returns three entries named
+  // "… - Videos", "… - Live" and "… - Shorts", none with a duration, so every one was refused and a
+  // channel listing hundreds of videos read as empty. `/videos` is the listing itself.
+  assert.equal(scanUrl('https://www.youtube.com/@UKFDrumandBass'), 'https://www.youtube.com/@UKFDrumandBass/videos');
+  assert.equal(scanUrl('https://youtube.com/@SMTOWN/'), 'https://www.youtube.com/@SMTOWN/videos');
+  assert.equal(scanUrl('https://www.youtube.com/channel/UCr8oc-LOaApCXWLjL7vdsgw'), 'https://www.youtube.com/channel/UCr8oc-LOaApCXWLjL7vdsgw/videos');
+  assert.equal(scanUrl('https://www.youtube.com/playlist?list=PLabc-123'), 'https://www.youtube.com/playlist?list=PLabc-123', 'a playlist is already a listing');
+  assert.equal(scanUrl('https://www.youtube.com/watch?v=aaaaaaaaaaa'), 'https://www.youtube.com/watch?v=aaaaaaaaaaa');
+  assert.equal(scanUrl('https://www.youtube.com/@SMTOWN/videos'), 'https://www.youtube.com/@SMTOWN/videos');
+});
+
+test('a scan asks yt-dlp for the Videos tab, and still stores the library address it was given', async () => {
+  const { db, done } = fresh();
+  try {
+    const lib = addLib(db);
+    const seen = [];
+    const exec = async (bin, args) => { seen.push(args[args.length - 1]); return { code: 0, out: JSON.stringify(LISTING), err: '' }; };
+    await scanYoutubeLibrary(db, lib, {}, { exec, kind: 'musicvideo', genres: libraryGenres(lib), splitArtist: true });
+    assert.equal(seen[0], `${URL}/videos`);
+    assert.equal(db.prepare('SELECT path FROM libraries WHERE id=?').get(lib.id).path, URL, 'the library keeps the address the owner gave');
+  } finally { done(); }
 });
 
 test('a music listing is stored as music videos, with the artist and the source genres', async () => {

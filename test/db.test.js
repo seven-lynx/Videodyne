@@ -51,10 +51,6 @@ CREATE TABLE ads (
 CREATE TABLE sources (
   id INTEGER PRIMARY KEY, kind TEXT NOT NULL DEFAULT 'jellyfin', name TEXT, url TEXT NOT NULL UNIQUE, token TEXT, user_id TEXT
 );
-CREATE TABLE mv_jobs (
-  id INTEGER PRIMARY KEY, imvdb_id TEXT NOT NULL UNIQUE, artist TEXT NOT NULL, title TEXT, year INTEGER,
-  status TEXT NOT NULL DEFAULT 'queued', error TEXT, file TEXT, created INTEGER, updated INTEGER
-);
 `;
 
 /** Write a pre-migration database in `dir` holding one library, one channel and one item. */
@@ -90,7 +86,6 @@ test('an old database gains the columns only migrate() knows about, and keeps it
     assert.ok(columns(db, 'blocks').includes('promo_id'));
     assert.ok(columns(db, 'ads').includes('kind'));
     assert.ok(columns(db, 'sources').includes('salt'));
-    assert.ok(columns(db, 'mv_jobs').includes('force'));
     assert.ok(columns(db, 'shows').includes('audio_pref'), 'a show written before the column existed gains it');
 
     const lib = db.prepare('SELECT name,path,group_mode FROM libraries WHERE id=1').get();

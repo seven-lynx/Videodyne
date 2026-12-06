@@ -137,21 +137,13 @@ that was handed the key, which is the whole point: `POST /api/auth/key` issues a
 | `GET /api/network` | What this connection actually is, and nothing it cannot know: `lan: [{iface, address, url}]` for the non-loopback IPv4 addresses with the port they answer on, and `pair`, the one of those rows to hand a device - a private address before a carrier-grade or a public one, and an adapter named like a hypervisor switch or a VPN ranked behind every other row of its kind, because a phone on the house wifi cannot dial one - or `null` when the machine holds nothing to dial, while `lan` keeps listing every row either way; `bind`, the address the server was started on (`127.0.0.1` unless told otherwise, `0.0.0.0` when it answers on the network), which is what decides whether those rows are reachable at all; `tls`, the same block `GET /api/status` publishes, so the certificate's days left are read in one place; `echo: {url, enabled, default}` for the one configured echo URL; and `public`, the address the internet saw the last time it was asked - `{address, kind, seenAt, previous, changed, url, note}`, where `kind` is `public`, `private`, `cgnat` (`100.64.0.0/10`) or `link`, `changed` compares it with the look before it (`null` when there is nothing to compare), `previous` is that address, and `url` is `https://<address>:<tls port>` only while the TLS listener is up, because a public address over cleartext is what the phone refuses. It makes no network call: `public` is `null` until `POST /api/network/lookup` has been called |
 | `POST /api/network/lookup` | Asks the configured echo URL (`VIDEODYNE_ECHO_URL`, default `https://api.ipify.org`) what public address the internet sees, records it, and answers the same shape as `GET /api/network`. The address is looked up only when this is called - never at boot, never by a panel load - so "static or dynamic" is answered by observation rather than by guess. An empty `VIDEODYNE_ECHO_URL` answers unchanged and makes no call; an echo URL that cannot be reached, answers a non-`200`, or answers something that is not an address gives `502` with `error`, and the record the server already had is left alone |
 
-## Music videos (IMVDb)
+## Music videos
 
-Needs an IMVDb app key (Settings > Music videos) and a music-video library the server can write to.
-`/api/imvdb/status` says which of the two is missing, and the rest answer `400` with that reason until
-both are there.
-
-| Method & path | Notes |
-|---|---|
-| `GET /api/imvdb/status` | `{keySet, authEnabled, library, ready, problems}` |
-| `PUT /api/imvdb/key` | `{key}` — needs a password on the server first, because the key is a credential |
-| `GET /api/imvdb/artists?q=` | Artists already in your library, filtered |
-| `GET /api/imvdb/search?q=` | Search IMVDb for artists and videos to download |
-| `GET /api/imvdb/entity/:id?artist=` | One entity's videos, each marked `have` (already in the library) and `job` (its download state) |
-| `GET /api/imvdb/jobs`, `POST /api/imvdb/jobs`, `DELETE /api/imvdb/jobs` | The download queue, newest first, capped at 300 rows. `POST` `{artist, videos: [{id, title, year}]}` queues up to 300; `DELETE` clears what is done, failed or cancelled and answers `{removed}` |
-| `POST /api/imvdb/jobs/:id/retry`, `POST /api/imvdb/jobs/:id/cancel` | `{force?}` re-queues a failed or cancelled download and keeps it even if it looked like a still image or a lyric upload; `cancel` drops a queued one |
+Setup > **Music videos** is the offer of optional music-video channels (`src/music.js`): a curator for
+every genre the roster names, plus a channel or playlist the owner pastes. The two routes are documented
+with the libraries above; nothing is downloaded and no disk is used, because every video stays an address
+that is resolved as it airs (`src/youtube.js`). Each channel the offer creates is a `kind: music` row in
+`GET /api/channels`, which is what the web and Android guides filter under their **Music Videos** chip.
 
 ## HDHomeRun XML
 
