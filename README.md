@@ -7,7 +7,7 @@
 <p align="center">
   <a href="https://github.com/seven-lynx/Videodyne/releases"><img src="https://img.shields.io/github/v/release/seven-lynx/Videodyne?include_prereleases&style=flat-square&color=0a84ff&label=desktop" alt="Desktop release"></a>
   <a href="https://github.com/seven-lynx/Videodyne/actions/workflows/docker.yml"><img src="https://img.shields.io/github/actions/workflow/status/seven-lynx/Videodyne/docker.yml?style=flat-square&label=build" alt="Build"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/seven-lynx/Videodyne?style=flat-square" alt="MIT licence"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/seven-lynx/Videodyne?style=flat-square" alt="MIT license"></a>
   <a href="https://github.com/seven-lynx/Videodyne/stargazers"><img src="https://img.shields.io/github/stars/seven-lynx/Videodyne?style=flat-square&color=ffd400" alt="Stars"></a>
 </p>
 
@@ -117,7 +117,7 @@ And for the nights you would rather not join something halfway through, there is
 <table>
 <tr>
 <td width="33%" valign="top"><b>🧙 Zero setup</b><br>Add a folder. Channels, numbers, names and a 14-hour guide appear on their own. No schedule editor to learn.</td>
-<td width="33%" valign="top"><b>📺 Feels like TV</b><br>A guide grid, channel surfing, programmes that start on the dot, ad breaks, idents, a closedown test card and a voice saying "coming up next".</td>
+<td width="33%" valign="top"><b>📺 Feels like TV</b><br>A guide grid, channel surfing, programs that start on the dot, ad breaks, idents, a closedown test card and a voice saying "coming up next".</td>
 <td width="33%" valign="top"><b>📱 Built for the sofa</b><br>A native Android TV / Fire TV app made for the remote, plus the web UI, plus Plex, Jellyfin, Emby and TiviMate through its tuner output.</td>
 </tr>
 </table>
@@ -135,7 +135,7 @@ to something else to watch it. Videodyne does it the other way round.
 | Watch anything, any time | ✅ **On Demand**: the same library as a poster Home screen, with resume | Open a separate player |
 | "Coming up next" voice-overs | ✅ local neural voices, one-click installs | ❌ |
 | Time-of-day scheduling | ✅ cartoons after school, horror late, from *your* metadata | Hand-built |
-| Adverts | ✅ YouTube / archive.org / local, **matched to the programme's era** | ❌ or basic |
+| Adverts | ✅ YouTube / archive.org / local, **matched to the program's era** | ❌ or basic |
 | Music videos, radio, **audiobooks, podcasts, interviews**, live IPTV and YouTube live | ✅ all in the same guide | Partial |
 | Lyrics and cover art on radio | ✅ time-synced `.lrc` | ❌ |
 | Looks | ✅ 9 themes, incl. Freeview and early-2000s satellite guides | Plain |
@@ -165,12 +165,12 @@ Rename, renumber or switch off anything in **Setup**. Your edits survive rescans
 - 📺 **EPG guide grid** with posters, plots, cast and studio, filter chips (TV, Movies, Music, Radio, Live, Networks, Genres) and 9 themes
 - ⏯️ **Pause, rewind and skip live TV**, with a "N min left" progress banner and a one-key jump back to live
 - 🕰️ **A real schedule**: planned ahead, saved, and always matching what's on screen. Scroll back through history
-- 📡 **Always tunable**: even between programmes, a channel is still on air
+- 📡 **Always tunable**: even between programs, a channel is still on air
 - 🎬 **On Demand**: one click on the guide's toolbar and the library becomes a Home screen — a hero poster of what you were last watching, then Continue watching, Recently added, Recently released and a rail per genre and decade, with **Movies** and **TV Shows** as tabs. Every film, series and episode has its own page, and the resume survives a reload. A file the browser can play is served straight off the disk with no encoder at all
 
 **Authentic presentation**
-- 🗣️ **"Coming up next" announcements**: a clip from the next programme with a voice reading what's on next and after that, generated **locally and offline** (Piper), with natural pronunciation of years, episode codes and abbreviations. More voices install in one click
-- 📼 **Classic ad breaks**: 960+ curated commercials from the 1950s to the 2000s in one click, or your own from YouTube, archive.org, direct links or local folders, **matched to each programme's era**, with separate pools for TV and movie channels
+- 🗣️ **"Coming up next" announcements**: a clip from the next program with a voice reading what's on next and after that, generated **locally and offline** (Piper), with natural pronunciation of years, episode codes and abbreviations. More voices install in one click
+- 📼 **Classic ad breaks**: 960+ curated commercials from the 1950s to the 2000s in one click, or your own from YouTube, archive.org, direct links or local folders, **matched to each program's era**, with separate pools for TV and movie channels
 - 🌙 **Station idents (generated, or your own clips), channel logos and an overnight closedown test card**
 - 💬 **Audio language and subtitles**: the track in your language is used, and subtitles are burned in when a file has no audio in it (anime, foreign films), including forced subtitles for foreign dialogue
 - 🧠 **Smart dayparting** from your genres and age ratings: cartoons on Saturday morning, mature and horror late
@@ -191,8 +191,8 @@ Rename, renumber or switch off anything in **Setup**. Your edits survive rescans
 > The complete list of everything Videodyne does is in **[docs/FEATURES.md](docs/FEATURES.md)**.
 
 <p align="center">
-  <img src="Images/Screenshots/coming-up-next.gif" alt="A programme with the channel name in the corner, then the UP NEXT announcement over a clip from the next programme" width="640"><br>
-  <sub>A programme with its channel bug, then the <b>"coming up next"</b> slot: a clip from the next programme under an UP NEXT caption, with a voice reading out what's on (generated locally, offline). The demo uses clips from the CC-licensed film <i>Big Buck Bunny</i> (&copy; Blender Foundation).</sub>
+  <img src="Images/Screenshots/coming-up-next.gif" alt="A program with the channel name in the corner, then the UP NEXT announcement over a clip from the next program" width="640"><br>
+  <sub>A program with its channel bug, then the <b>"coming up next"</b> slot: a clip from the next program under an UP NEXT caption, with a voice reading out what's on (generated locally, offline). The demo uses clips from the CC-licensed film <i>Big Buck Bunny</i> (&copy; Blender Foundation).</sub>
 </p>
 
 <table align="center">
@@ -235,9 +235,9 @@ Rename, renumber or switch off anything in **Setup**. Your edits survive rescans
 2. **Live TV**: add an IPTV playlist, a stream or a YouTube live link.
 3. **Channels**: check what was built (there is a search box), rename or renumber things, switch channels on and off, upload a logo.
 4. **Ads** (optional): turn on ad breaks, set how long and how often, add a whole decade of commercials in one click, or your own ad folders and links.
-5. **Announcements**: switch the voice-overs on or off, pick the voice (with a sample button) or install more, and choose how many programmes to mention.
+5. **Announcements**: switch the voice-overs on or off, pick the voice (with a sample button) or install more, and choose how many programs to mention.
 6. **Settings**: automatic rescans, the pause/rewind buffer, how many channels get created, presentation (logos, idents, closedown, dayparting, lyrics), video encoding, and security.
-7. **Appearance**: pick a theme, and whether selecting a programme jumps straight to fullscreen.
+7. **Appearance**: pick a theme, and whether selecting a program jumps straight to fullscreen.
 
 ### Music, radio and live channels
 
@@ -322,7 +322,7 @@ A native Kotlin / Jetpack Compose / Media3 app. It opens on your last channel, l
 e.g. `192.168.1.110:8420`. Needs Android 8 or newer; tested on a Fire TV (Android 9).
 
 <p align="center">
-  <img src="Images/Screenshots/tv-guide.gif" alt="The Android TV app: opening the guide with the remote and moving through channels and programmes" width="640"><br>
+  <img src="Images/Screenshots/tv-guide.gif" alt="The Android TV app: opening the guide with the remote and moving through channels and programs" width="640"><br>
   <sub>Recorded on a Fire TV in the Sky-style Satellite theme: Right opens the guide, then flick through channels with the d-pad. The poster, plot and what's on update as you go.</sub>
 </p>
 
@@ -338,8 +338,8 @@ e.g. `192.168.1.110:8420`. Needs Android 8 or newer; tested on a Fire TV (Androi
 | Key | Watching | In the guide |
 |---|---|---|
 | Up / Down, CH+ / CH- | next / previous channel | move between channels; Up from the top row goes to the filter chips and **Settings**. **Rewind / Fast-forward** step through the filter chips from anywhere |
-| Left | last channel | previous programme |
-| Right / OK / Guide | open the guide | next programme / tune it |
+| Left | last channel | previous program |
+| Right / OK / Guide | open the guide | next program / tune it |
 | Info | info banner (progress, minutes left) | |
 | Play / Pause | pause or resume live TV | same |
 | Rewind / Fast-forward | back 30 s / forward 30 s (past the live edge = back to live) | |
@@ -347,7 +347,7 @@ e.g. `192.168.1.110:8420`. Needs Android 8 or newer; tested on a Fire TV (Androi
 | Menu | settings | settings |
 | Back | press twice to exit | close the guide |
 
-**Settings** (Menu, or Up from the top row of the guide then the Settings button): theme, fullscreen behaviour, an access key, and the server's own switches (ad breaks, announcements, logos, idents, closedown, dayparting, era-matched ads, stream size, rescans), so you can change them without a laptop.
+**Settings** (Menu, or Up from the top row of the guide then the Settings button): theme, fullscreen behavior, an access key, and the server's own switches (ad breaks, announcements, logos, idents, closedown, dayparting, era-matched ads, stream size, rescans), so you can change them without a laptop.
 
 <details>
 <summary>Build it yourself</summary>
@@ -518,9 +518,9 @@ The demo clips in this README use *Big Buck Bunny* (&copy; 2008 Blender Foundati
 
 Videodyne is a fork of [WB2024's project](https://github.com/WB2024/WBTV), MIT licensed like this one. The name, the wordmark and the artwork are this fork's; there is no connection with any earlier company of the same name. [NOTICE](NOTICE) states the relationship in full, and [docs/UPSTREAM.md](docs/UPSTREAM.md) records what the fork changed and what it offered back.
 
-## Licence
+## License
 
-[MIT](LICENSE), with the fork's attribution in [NOTICE](NOTICE). Piper (speech) and ffmpeg and yt-dlp are separate projects with their own licences; the container image bundles them.
+[MIT](LICENSE), with the fork's attribution in [NOTICE](NOTICE). Piper (speech) and ffmpeg and yt-dlp are separate projects with their own licenses; the container image bundles them.
 
 <p align="center">
   <img src="Images/Assets/3.png" alt="Videodyne" width="160">
