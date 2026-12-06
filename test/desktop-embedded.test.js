@@ -134,7 +134,7 @@ test('a packaged app runs the bundled node from its payload; a checkout runs the
   assert.equal(packed.command, path.join(packed.root, 'bin', process.platform === 'win32' ? 'node.exe' : 'node'),
     'the bundled runtime, never Electron\'s own');
   assert.deepEqual(packed.args, ['--disable-warning=ExperimentalWarning', path.join(packed.root, 'src', 'server.js')],
-    'the same flags the container passes (Dockerfile:40)');
+    'the same flags the container passes (Dockerfile:49)');
 
   const dev = resolveRuntime({ dir: path.join(separator, 'opt', 'videodyne', 'desktop') });
   assert.equal(dev.command, 'node', 'a checkout has no bin/ - it uses the node that is running the tools');

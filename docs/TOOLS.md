@@ -1,7 +1,7 @@
 # Tools
 
 Scripts under `tools/`. Two of them are **part of the server**, which is why the directory is copied into
-the image (`Dockerfile:29`) rather than shipped alongside it.
+the image (`Dockerfile:38`) rather than shipped alongside it.
 
 | Tool | Runs where | What it does |
 |---|---|---|
@@ -18,7 +18,7 @@ the image (`Dockerfile:29`) rather than shipped alongside it.
 ## The load-bearing two
 
 `mvlib.mjs` and `mvfix.mjs` are imported by `mvtool.mjs` and by `mvdl.py`'s own Python, so `tools/`
-travels with the image (`Dockerfile:29`) and with the headless deb. The server itself no longer imports
+travels with the image (`Dockerfile:38`) and with the headless deb. The server itself no longer imports
 from `tools/`: a change to either file is a change to those commands, not to the process that airs.
 by the suite (`test/mvlib.test.js`, `test/mvfix.test.js`).
 

@@ -3,12 +3,21 @@ FROM node:24-trixie-slim
 # BuildKit sets TARGETARCH (amd64 or arm64) for multi-arch builds
 ARG TARGETARCH
 
+# yt-dlp: the tag and the asset's digest come from packaging/versions.json - the same release the
+# desktop installer pins (desktop/deps.js) - so a published image can say which build it carries and a
+# `latest` that regresses never reaches a viewer's channel (#212).
+COPY packaging/versions.json /tmp/versions.json
+
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ffmpeg ca-certificates curl fonts-dejavu-core mesa-va-drivers vainfo \
  && if [ "${TARGETARCH:-amd64}" = "amd64" ]; then apt-get install -y --no-install-recommends intel-media-va-driver i965-va-driver; fi \
  && if [ "$TARGETARCH" = "arm64" ]; then YT=yt-dlp_linux_aarch64; else YT=yt-dlp_linux; fi \
- && curl -fsSL "https://github.com/yt-dlp/yt-dlp/releases/latest/download/$YT" -o /usr/local/bin/yt-dlp \
+ && YT_TAG="$(node -p "require('/tmp/versions.json').ytdlp.tag")" \
+ && YT_SUM="$(node -p "require('/tmp/versions.json').ytdlp.sha256['$YT']")" \
+ && curl -fsSL "https://github.com/yt-dlp/yt-dlp/releases/download/$YT_TAG/$YT" -o /usr/local/bin/yt-dlp \
+ && echo "$YT_SUM  /usr/local/bin/yt-dlp" | sha256sum -c - \
  && chmod +x /usr/local/bin/yt-dlp \
+ && rm -f /tmp/versions.json \
  && rm -rf /var/lib/apt/lists/*
 
 # Piper: offline neural TTS for "coming up next" (engine + two British voices at one commit, never main - docs/ENVIRONMENT.md, "Optional binaries")

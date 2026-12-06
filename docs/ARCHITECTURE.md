@@ -6,7 +6,7 @@ plain source; nothing is compiled.
 
 ## 1. The entry point
 
-`src/server.js` is the only executable. `npm start`, `Dockerfile:40` and the desktop supervisor all
+`src/server.js` is the only executable. `npm start`, `Dockerfile:49` and the desktop supervisor all
 run it, and it does three unremarkable things that shape the codebase:
 
 - it **listens at import time** (`server.js:603`), so no test may import it — which is why
@@ -101,7 +101,7 @@ Three consequences worth knowing before adding a module:
 - **`db` is passed, never imported twice.** A module that needs storage takes it as its first
   argument; that is what keeps the suite able to run against `new DatabaseSync(':memory:')`.
 - **`tools/` ships with the server.** The `mvtool` and `mvdl` utilities are documented on their own
-  (`tools/README.md`), and `Dockerfile:29` copies the directory; nothing in `src/` imports from it, so a
+  (`tools/README.md`), and `Dockerfile:38` copies the directory; nothing in `src/` imports from it, so a
   missing `tools/` costs those commands and not the server.
 - **Importing `server.js` is a cycle by definition**, and it binds a port — never do it from a test.
 
@@ -127,7 +127,7 @@ growing another responsibility.
 | 2 | `server.js:41-79` | Fastify instance, the CORS and gzip `onSend` hooks, the image-body parser |
 | 3 | `server.js:66` | `initAuth` — the gate, then the six `/api/auth/*` routes |
 | 4 | `server.js:129-565` | the library, channel, schedule, settings, ad, promo and live routes |
-| 5 | `server.js:535`, `:808`, `:809` | `registerGuide`, `registerPopups`, `registerIptvOut` — the modules that own their routes |
+| 5 | `server.js:535`, `:543`, `:812` | `registerGuide`, `registerPopups`, `registerIptvOut` — the modules that own their routes |
 | 6 | `server.js:567-568` | static: `public/` at `/`, `hls.js` at `/vendor/` |
 | 7 | `server.js:585-586` | creates the tmp dir and **deletes `live/` inside it from the previous run** |
 | 8 | `server.js:598-602` | `ensureStarterPacks` — on a first boot only, the starter packs and their channels, before the bind |

@@ -74,7 +74,7 @@ test('the control file is what dpkg reads, with the encoder declared and never b
     'Depends: ffmpeg, ca-certificates, fonts-dejavu-core']) {
     assert.ok(text.split('\n').includes(line), `the control file has no \`${line}\``);
   }
-  // The three the container installs for the same jobs (Dockerfile:6-8): `drawtext` needs a font a headless
+  // The three the container installs for the same jobs (Dockerfile:11-13): `drawtext` needs a font a headless
   // Pi OS Lite does not carry, and every cover and manifest fetch is HTTPS. The encoder is the first of them
   // and the one D2 fixes: declared, never bundled.
   assert.match(text, /^Depends: ffmpeg,/m, 'the distribution encoder comes first, and there is never a copy inside');
@@ -172,7 +172,7 @@ test('the headless package installs the unit a Pi boots, and the unit names what
     'ReadOnlyPaths=-/media',
   ]) assert.ok(lines.includes(line), `the unit has no \`${line}\``);
   assert.match(text, /^ExecStart=\/usr\/lib\/videodyne\/bin\/node --disable-warning=ExperimentalWarning src\/server\.js$/m,
-    "the bundled runtime and the container's own command line (Dockerfile:41)");
+    "the bundled runtime and the container's own command line (Dockerfile:50)");
   assert.match(text, /^Environment=PORT=8420$/m,
     '8420 is the port every client is given; the 8080 in src/config.js is the container inner port');
   // A unit file is world-readable, so it is the last place a key may appear; and the sandbox note in the

@@ -104,7 +104,7 @@ test('every knob keeps the old name behind the new one, and the container agrees
   assert.match(read('src/broadcaster.js'), /VIDEODYNE_DEBUG \|\| process\.env\.WBTV_DEBUG/, 'the verbose log switch');
   // D2 made the defaults per platform: Windows writes to its own profile and never to `C:\config`, so
   // the pair that still has to agree is the Linux one - the image, its compose file and the container
-  // are Linux, and the Linux branch is what Dockerfile:33-36 spells. The Windows half is pinned in
+  // are Linux, and the Linux branch is what Dockerfile:40-45 spells. The Windows half is pinned in
   // test/config-platform.test.js, where it can be checked from either OS.
   const linux = platformDefaults('linux', { home: '/home/me' });
   assert.ok(read('docker-compose.yml').includes(`${linux.tmpDir}:size=`), 'the compose tmpfs mounts the Linux default');

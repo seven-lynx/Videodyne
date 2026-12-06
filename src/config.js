@@ -32,7 +32,7 @@ function driveRoots(exists) {
 /**
  * The defaults a bare `node src/server.js` gets on this platform.
  *
- * `/config`, `/tmp/videodyne` and `/mnt,/media` are the container's answers (`Dockerfile:33-36`), not a
+ * `/config`, `/tmp/videodyne` and `/mnt,/media` are the container's answers (`Dockerfile:40-45`), not a
  * portable ones: a Windows checkout used them, tried to create `C:\config`, and lost every ident for
  * want of a font it never had. The branch is a function so both halves are tested on either OS - `o`
  * carries `env`, `exists` and `home` for exactly that.
