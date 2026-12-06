@@ -39,6 +39,9 @@ here.
   **Stop**, a seek bar and `12:34 / 29:00` runs along the bottom. A channel counts the programme it is
   airing, a film counts its own file, and it is the same bar for both - so the separate **Stop
   watching** button in the corner has gone.
+- The mouse stops owning a fullscreen picture. The cursor, the info box and the transport answer it and
+  then step out of the way three seconds after it stops moving; a move brings all three back, and a
+  paused picture keeps them, because a paused screen with no controls on it reads as a broken screen.
 
 ### Removed
 

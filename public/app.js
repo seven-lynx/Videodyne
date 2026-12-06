@@ -915,7 +915,16 @@ function showOsd(ms = 4500) {
   paintTransport(); // a new picture or a pause moves what its two clocks read
   clearInterval(osdTick);
   osdTick = setInterval(renderOsd, 1000);
-  if ((repainted || !wasUp) && (!video.paused || osdDigits)) { clearTimeout(osdTimer); osdTimer = setTimeout(hideOsd, ms); } // stays up while paused
+  if (document.fullscreenElement) wake(); // a key's box is the chrome waking, so the pointer's clock starts again
+  if (repainted || !wasUp) armOsd(ms);
+}
+/**
+ * Put the box's hide back on its clock, which is what keeps it in step with the pointer: a move while it is up
+ * pushes the hide back instead of letting it fall away under the mouse (PLYR C2). A paused picture keeps it up,
+ * the way it always has - it is the only thing left saying the picture is paused.
+ */
+function armOsd(ms = 4500) {
+  if (!video.paused || osdDigits) { clearTimeout(osdTimer); osdTimer = setTimeout(hideOsd, ms); }
 }
 function hideOsd() { clearInterval(osdTick); osdSay = ''; osdInfo = false; osdKey = ''; $('#osd').classList.remove('show'); closeInfoCard(); paintTransport(); }
 
@@ -1160,8 +1169,8 @@ function paintTransport() {
   transportEls.left.textContent = p.dur > 0 ? `${od.clock(Math.max(0, p.dur - p.at))} left` : '';
 }
 video.addEventListener('timeupdate', () => paintTransport());
-video.addEventListener('play', () => paintTransport());
-video.addEventListener('pause', () => paintTransport());
+video.addEventListener('play', () => { paintTransport(); wake(); });
+video.addEventListener('pause', () => { paintTransport(); wake(); }); // a paused picture keeps its chrome (PLYR C2)
 function goLive() {
   if (!S.hls) return;
   video.currentTime = S.hls.liveSyncPosition || video.currentTime;
@@ -1172,9 +1181,29 @@ const autoFullscreen = () => stored('autofs', '1') !== '0';
 const goFullscreen = () => { if (!document.fullscreenElement) $('#player').requestFullscreen?.().catch(() => {}); };
 const exitFullscreen = () => { if (document.fullscreenElement) document.exitFullscreen(); };
 const toggleFullscreen = () => (document.fullscreenElement ? exitFullscreen() : goFullscreen());
+/**
+ * The pointer in fullscreen (PLYR C2): the chrome answers the mouse and then gets out of the way. Back to Guide
+ * and Stop live in the info box, so one idle class takes the cursor, the box and the transport together. A paused
+ * picture keeps them - a paused screen with no controls on it reads as a broken screen - and so does a channel
+ * number being typed.
+ */
+const IDLE_MS = 3000;
+let idleTimer;
+function wake() {
+  const el = $('#player');
+  clearTimeout(idleTimer);
+  el.classList.remove('fs-idle');
+  if (!document.fullscreenElement) return;
+  idleTimer = setTimeout(() => { if (!video.paused) el.classList.add('fs-idle'); }, IDLE_MS);
+  // the pointer is company for the box too: up when it is down, and held while it keeps moving
+  if ($('#osd').classList.contains('show')) armOsd(); else showOsd();
+}
+addEventListener('pointermove', wake, { passive: true });
 $('#video').addEventListener('dblclick', toggleFullscreen);
 document.addEventListener('fullscreenchange', () => {
   paintTransport(); // out of fullscreen the transport stays up for a film alone (PLYR C1)
+  if (document.fullscreenElement) wake(); // in, the chrome is up and its clock is running
+  else { clearTimeout(idleTimer); $('#player').classList.remove('fs-idle'); }
   // back on the guide: highlight what is currently playing
   if (!document.fullscreenElement && S.playing != null) {
     const ci = S.channels.findIndex((c) => c.id === S.playing);

@@ -24,5 +24,5 @@ test('the banner is only rebuilt when what it says changed', () => {
 
 test('a repeated play event does not push the hide back', () => {
   assert.match(web, /const wasUp = osd\.classList\.contains\('show'\)/, 'showOsd cannot tell a bar already up from one it has to raise');
-  assert.match(web, /if \(\(repainted \|\| !wasUp\)/, 'every play re-arms the timer, so a recovered stream keeps the bar up');
+  assert.match(web, /if \(repainted \|\| !wasUp\) armOsd\(ms\);/, 'every play re-arms the timer, so a recovered stream keeps the bar up');
 });

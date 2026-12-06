@@ -451,7 +451,7 @@ textarea { width: 100%; min-height: 80px; }
 /* The player's transport (PLYR C1). It sits at the bottom of the frame and the info box owns the top, so the
    two never cover each other; in fullscreen it is up for a channel and a film alike, and in a window for a
    film alone. Every measure is a token a theme already sets, so all twelve keep their own glass and accent. */
-.transport { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 6; display: none; align-items: center; gap: 6px; max-width: calc(100% - 16px); padding: 6px 10px; border-radius: 999px; background: color-mix(in srgb, var(--cell2) 92%, transparent); border: 1px solid var(--frame); }
+.transport { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 6; display: none; align-items: center; gap: 6px; max-width: calc(100% - 16px); padding: 6px 10px; border-radius: 999px; background: color-mix(in srgb, var(--cell2) 92%, transparent); border: 1px solid var(--frame); transition: opacity .3s; }
 .transport.show { display: flex; }
 .tbtn { flex: 0 0 auto; width: 28px; height: 28px; padding: 0; border-radius: 50%; font-size: .9em; line-height: 1; }
 .tbtn:hover { border-color: var(--accent); }
@@ -461,3 +461,8 @@ textarea { width: 100%; min-height: 80px; }
 .player:fullscreen .transport { bottom: 18px; padding: 8px 14px; gap: 10px; }
 .player:fullscreen .tbtn { width: 38px; height: 38px; font-size: 1.1em; }
 .player:fullscreen .ttime { font-size: .95em; }
+/* PLYR C2: the pointer rests. One class takes the cursor, the info box and the transport together, and a move
+   brings all three back - the box's own clock runs on `armOsd`, so it is held up rather than falling away under
+   the mouse. A paused picture never gets the class: JavaScript does not set it while `video.paused`. */
+.player:fullscreen.fs-idle { cursor: none; }
+.player:fullscreen.fs-idle .osd, .player:fullscreen.fs-idle .transport { opacity: 0; pointer-events: none; }
