@@ -46,6 +46,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -94,10 +95,20 @@ private enum class Tab(val label: String, val glyph: String) {
 @Composable
 fun PhoneRoot(vm: PhoneAppVm) {
     val t = themeById(vm.themeId)
+    // A window wider than it is tall is the one shape a 16:9 pane cannot promise: 16:9 of the full width
+    // is taller than a landscape window, so the pane overran the bottom edge and drew the transport -
+    // pause, stop, the seeks - below it, with the list and the bar squeezed behind. Landscape is
+    // therefore the player at the size of the window, and the list, the guide and the settings are what
+    // turning the phone back to portrait gives you.
+    val cfg = LocalConfiguration.current
+    val landscape = cfg.screenWidthDp > cfg.screenHeightDp
     MaterialTheme(colorScheme = darkColorScheme()) {
         var tab by remember { mutableStateOf(Tab.NOW) }
         var expanded by remember { mutableStateOf(false) }
         var info by remember { mutableStateOf<Programme?>(null) }
+        // full screen: a pane the viewer expanded, or any landscape window with a channel on it. It asks
+        // for a playing channel as well, or a landscape window with nothing on would draw neither pane
+        val full = vm.playingId != null && (expanded || landscape)
         // the view model opens settings by itself when no server has been configured yet
         LaunchedEffect(vm.showSettings) { if (vm.showSettings) tab = Tab.SETTINGS }
         // and closes it the other way round: a pairing that worked moves the user to what it was for,
@@ -107,23 +118,26 @@ fun PhoneRoot(vm: PhoneAppVm) {
         }
 
         // Back collapses a fullscreen player, then leaves the channel, then lets Android close the app
-        val back = PhoneNav.back(playing = vm.playingId != null, expanded = expanded)
+        val back = PhoneNav.back(playing = vm.playingId != null, expanded = expanded, landscape = landscape)
         BackHandler(enabled = back != PhoneNav.Back.NONE) {
-            if (back == PhoneNav.Back.COLLAPSE) expanded = false else vm.stopWatching()
+            // either way the list is where the viewer lands: a landscape window shows it again once the
+            // channel is gone, and a portrait pane comes back at its own size
+            expanded = false
+            if (back == PhoneNav.Back.STOP) vm.stopWatching()
         }
 
         Box(Modifier.fillMaxSize().background(t.bg)) {
             Column(Modifier.fillMaxSize()) {
                 if (vm.playingId != null) {
                     PlayerPane(
-                        vm, t, expanded = expanded,
+                        vm, t, full = full, landscape = landscape,
                         onExpand = { expanded = !expanded },
                         // a stop from fullscreen leaves nothing on screen, so the list comes back with it
                         onStop = { expanded = false; vm.stopWatching() },
-                        modifier = if (expanded) Modifier.weight(1f) else Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+                        modifier = if (full) Modifier.weight(1f) else Modifier.fillMaxWidth().aspectRatio(16f / 9f),
                     )
                 }
-                if (!expanded) {
+                if (!full) {
                     when (tab) {
                         Tab.NOW -> NowList(vm, t, Modifier.weight(1f)) { i -> tune(vm, i) }
                         Tab.GUIDE -> GuideList(vm, t, Modifier.weight(1f), onTune = { i -> tune(vm, i) }, onInfo = { info = it })
@@ -132,7 +146,6 @@ fun PhoneRoot(vm: PhoneAppVm) {
                     BottomBar(tab, t) { tab = it }
                 }
             }
-            if (expanded) OsdStrip(vm, t, Modifier.align(Alignment.BottomCenter))
             info?.let { p -> ProgrammeDialog(vm, t, p) { info = null } }
         }
     }
@@ -174,7 +187,7 @@ private fun BottomBar(tab: Tab, t: WbtvTheme, onTab: (Tab) -> Unit) {
 // ------------------------------------------------------------------ the player
 
 @Composable
-private fun PlayerPane(vm: AppVm, t: WbtvTheme, expanded: Boolean, onExpand: () -> Unit, onStop: () -> Unit, modifier: Modifier) {
+private fun PlayerPane(vm: AppVm, t: WbtvTheme, full: Boolean, landscape: Boolean, onExpand: () -> Unit, onStop: () -> Unit, modifier: Modifier) {
     var controls by remember { mutableStateOf(true) }
     // the transport fades out while something plays; it stays put while paused or tuning, because
     // that is when the viewer is looking for it
@@ -210,7 +223,7 @@ private fun PlayerPane(vm: AppVm, t: WbtvTheme, expanded: Boolean, onExpand: () 
                     .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xD9000000))))
                     // full screen is the one state where this row reaches the bottom of the display, so it is
                     // the one state that has the navigation bar to clear (see BottomBar)
-                    .then(if (expanded) Modifier.navigationBarsPadding() else Modifier)
+                    .then(if (full) Modifier.navigationBarsPadding() else Modifier)
                     .padding(start = 12.dp, end = 12.dp, top = 24.dp, bottom = 8.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -240,9 +253,14 @@ private fun PlayerPane(vm: AppVm, t: WbtvTheme, expanded: Boolean, onExpand: () 
                     Glyph("⏹", t) { onStop() }
                     Glyph("⏩ 30", t) { vm.seekBy(30) }
                     Spacer(Modifier.weight(1f))
-                    Glyph(if (expanded) "⤡" else "⤢", t) { onExpand() }
+                    // a landscape window is the whole screen already, so there is no other size to offer
+                    if (!landscape) Glyph(if (full) "⤡" else "⤢", t) { onExpand() }
                 }
             }
+        } else if (full) {
+            // the transport has faded: the strip keeps saying which channel this is. It belongs here, not
+            // beside the pane in PhoneRoot, where as a sibling of the transport it drew over the buttons.
+            OsdStrip(vm, t, Modifier.align(Alignment.BottomCenter))
         }
     }
 }

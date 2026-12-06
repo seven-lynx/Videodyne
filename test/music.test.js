@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { openDb, setSettings } from '../src/db.js';
-import { inferChannels } from '../src/channels.js';
-import { MUSIC_CHANNELS, musicChannel, musicCatalog, addMusicChannel } from '../src/music.js';
+import { inferChannels, musicGenres } from '../src/channels.js';
+import { MUSIC_CHANNELS, musicChannel, musicCatalog, addMusicChannel, channelUrl, addMusicLibrary, musicOwned } from '../src/music.js';
 
 // The offer is a table of curators, and the two things it must not drift on are: a row's genre reaches a
 // channel with that row's brand (`src/channels.js`), and a row is an address the owner adds rather than a
@@ -77,6 +77,83 @@ test('a row becomes one library, and the offer says so afterwards', () => {
     assert.throws(() => addMusicChannel(db, c.id), (e) => e.statusCode === 409, 'a second press added a second library');
     assert.throws(() => addMusicChannel(db, 'no-such-channel'), (e) => e.statusCode === 404);
     assert.equal(musicChannel('no-such-channel'), null);
+  } finally { done(); }
+});
+
+// ---- a channel or playlist the owner pastes -------------------------------------------------------
+// The offer is a table this repository vouches for; this is the other door, and the two things it must not
+// get wrong are the address (a channel page or a playlist, never one upload) and the genre (one the roster
+// names, or its videos fall to the catch-all and the owner is never told).
+
+test('a pasted address is a channel page or a playlist, and nothing else', () => {
+  assert.equal(channelUrl('https://www.youtube.com/playlist?list=PLabc-123&si=tracking'), 'https://www.youtube.com/playlist?list=PLabc-123');
+  assert.equal(channelUrl('https://youtube.com/@Rhino/'), 'https://www.youtube.com/@Rhino');
+  assert.equal(channelUrl('http://m.youtube.com/@Rhino'), 'https://www.youtube.com/@Rhino', 'the mobile host and the scheme are one channel');
+  for (const bad of ['https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'https://youtu.be/dQw4w9WgXcQ',
+    'https://www.youtube.com/playlist?list=', 'https://www.youtube.com/channel/UCabc',
+    'https://www.youtube.com.evil.example/@a', 'ftp://www.youtube.com/@a', 'not a url', '']) {
+    assert.equal(channelUrl(bad), null, `${bad || 'nothing'} was taken as a channel`);
+  }
+});
+
+test('a pasted playlist becomes one library, filed under a genre the roster names', () => {
+  const { db, done } = fresh();
+  try {
+    const lib = addMusicLibrary(db, { url: 'https://www.youtube.com/playlist?list=PLabc123&si=x', genre: 'Pop' });
+    assert.equal(lib.type, 'youtube_music');
+    assert.equal(lib.path, 'https://www.youtube.com/playlist?list=PLabc123', 'the tracking parameter is not part of the address');
+    assert.equal(lib.genres, '["pop"]', 'the tag is folded, and it is the one the roster keys on');
+    assert.equal(lib.group_mode, 'inferred', 'a pasted channel is placed by genre, not made into a group of its own');
+    assert.equal(lib.name, 'Gloss', 'a playlist with no name is called after the channel it airs on');
+
+    const named = addMusicLibrary(db, { url: 'https://www.youtube.com/@someone', genre: 'metal', name: 'My Metal' });
+    assert.equal(named.name, 'My Metal');
+    assert.equal(named.path, 'https://www.youtube.com/@someone');
+    assert.equal(named.genres, '["metal"]');
+  } finally { done(); }
+});
+
+test('an address the roster cannot place, or a second copy of one, is refused', () => {
+  const { db, done } = fresh();
+  try {
+    assert.throws(() => addMusicLibrary(db, { url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', genre: 'pop' }), (e) => e.statusCode === 400);
+    assert.throws(() => addMusicLibrary(db, { url: 'https://www.youtube.com/@a', genre: 'polka' }),
+      (e) => e.statusCode === 400 && /genre channel/.test(e.message), 'a genre the roster never named filed the videos nowhere');
+    addMusicLibrary(db, { url: 'https://www.youtube.com/playlist?list=PLabc123', genre: 'rock' });
+    assert.throws(() => addMusicLibrary(db, { url: 'https://www.youtube.com/playlist?list=PLabc123&si=y', genre: 'metal' }),
+      (e) => e.statusCode === 409, 'the same playlist was added twice');
+    db.prepare("INSERT INTO libraries(name,path,type) VALUES('Mine','https://www.youtube.com/@taken','youtube')").run();
+    assert.throws(() => addMusicLibrary(db, { url: 'https://www.youtube.com/@taken', genre: 'rock' }),
+      (e) => e.statusCode === 409 && /already a library/.test(e.message), 'an address another library owns was taken over');
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM libraries WHERE type='youtube_music'").get().n, 1, 'a refused add left a library behind');
+  } finally { done(); }
+});
+
+test('a pasted library is listed as yours, and never as one of the offers', () => {
+  const { db, done } = fresh();
+  try {
+    const offered = addMusicChannel(db, MUSIC_CHANNELS[0].id);
+    assert.deepEqual(musicOwned(db), [], "an offered row is the offer's, not the owner's");
+    const mine = addMusicLibrary(db, { url: 'https://www.youtube.com/@someone', genre: 'jazz', name: 'Late' });
+    assert.deepEqual(musicOwned(db).map((r) => [r.added, r.name, r.genres]), [[mine.id, 'Late', ['jazz']]]);
+    assert.equal(musicCatalog(db).some((r) => r.added === mine.id), false, 'a pasted library appeared in the offer');
+    assert.equal(musicCatalog(db).find((r) => r.id === MUSIC_CHANNELS[0].id).added, offered.id);
+  } finally { done(); }
+});
+
+test('every genre a pasted channel may be filed under reaches that brand in the music band', () => {
+  const { db, done } = fresh();
+  try {
+    const lib = Number(db.prepare("INSERT INTO libraries(name,path,type) VALUES('Pasted','/video','music')").run().lastInsertRowid);
+    const ins = db.prepare('INSERT INTO items(library_id,kind,path,title,runtime,probed,genres) VALUES(?,?,?,?,300,1,?)');
+    musicGenres().forEach((g, i) => ins.run(lib, 'musicvideo', `/video/p${i}.mp4`, g.brand, JSON.stringify([g.tag])));
+    inferChannels(db);
+    const ch = db.prepare('SELECT COALESCE(name_override, auto_name) AS name, number FROM channels WHERE item_count>0').all();
+    for (const g of musicGenres()) {
+      const hit = ch.find((x) => x.name === g.brand);
+      assert.ok(hit, `${g.tag} reached no ${g.brand} channel - the roster and the picker disagree`);
+      assert.equal(hit.number >= 500 && hit.number <= 599, true, `${g.brand} sits outside the 5xx band: ${hit.number}`);
+    }
   } finally { done(); }
 });
 

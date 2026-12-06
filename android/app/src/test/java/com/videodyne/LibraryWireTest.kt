@@ -1,0 +1,134 @@
+package com.videodyne
+
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The library's answers, read from the shapes `docs/API.md` documents for them: `/api/ondemand` and its
+ * `/rows` screen, one series, one verdict and one place. Every field a client may not need is defaulted, so
+ * a server that leaves one out has to decode rather than throw - the rule `docs/CLIENTS.md` asks of both
+ * flavours, and the reason each case below carries a payload with keys missing rather than a fixture that
+ * happens to be complete.
+ */
+class LibraryWireTest {
+    private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
+
+    @Test
+    fun theRailsDecodeWithTheirScopeAndChips() {
+        val text = """{"screen":"movies","now":1764979200,"year":2026,"rows":[
+            {"id":"added","title":"Recently added","kind":"added","scope":{"type":"movie","sort":"added"},"total":2,"items":[
+              {"key":"m1","kind":"movie","id":1,"title":"Dune: Part Two","year":2024,"genres":["Science Fiction"],"runtime":9960,"episodes":0,"newest":1,"posterId":1},
+              {"key":"m2","kind":"movie","id":2,"title":"Heat","year":1995,"genres":["Crime"],"runtime":10200,"episodes":0,"newest":2,"posterId":null}]},
+            {"id":"continue","title":"Continue watching","kind":"continue","scope":{"type":"movie"},"total":1,"items":[
+              {"key":"c3","kind":"movie","id":3,"title":"Sicario","year":2015,"genres":[],"runtime":7260,"episodes":0,"newest":0,"posterId":3,"position":842.0,"duration":7260.0,"updated":1764970000}]}],
+          "facets":{"genre":[{"name":"Crime","n":1}],"year":[{"year":1995,"n":1}],"type":{"movie":2,"series":0}}}"""
+        val page = json.decodeFromString<Rows>(text)
+        assertEquals("movies", page.screen)
+        assertEquals(2026, page.year)
+        assertEquals(2, page.rows.size)
+        assertEquals(2, page.rows[0].total)
+        // the scope is what a See all opens: the type first, and the ordering when the rail has one
+        assertEquals("movie", page.rows[0].scope.type)
+        assertEquals("added", page.rows[0].scope.sort)
+        assertNull(page.rows[1].scope.sort)
+        assertNull(page.rows[0].items[1].posterId) // a file that carries no art of its own
+        // a Continue watching tile is one **file**, so it carries the place and the file's own numbers
+        val resumed = page.rows[1].items[0]
+        assertEquals(842.0, resumed.position!!, 0.0)
+        assertEquals(7260.0, resumed.duration!!, 0.0)
+        assertEquals(1764970000L, resumed.updated)
+        // the chips are counted for a grid behind a See all, so they arrive with the screen
+        assertEquals(2, page.facets.type.movie)
+        assertEquals("Crime", page.facets.genre[0].name)
+        assertEquals(1995, page.facets.year[0].year)
+    }
+
+    @Test
+    fun aCataloguePageDecodesWhenTheServerLeavesFieldsOut() {
+        val text = """{"items":[
+            {"key":"s9","kind":"series","id":9,"title":"Severance","genres":["Drama"],"runtime":7440,"episodes":3,"newest":42,"posterId":41},
+            {"key":"m1","kind":"movie","id":1,"title":"Untitled"}],
+          "total":2,"sort":"title","type":"all","offset":0,"limit":200,
+          "facets":{"genre":[{"name":"Drama","n":1}],"year":[],"type":{"movie":1,"series":1}}}"""
+        val page = json.decodeFromString<Catalogue>(text)
+        assertEquals(2, page.total)
+        assertEquals(200, page.limit)
+        assertEquals("all", page.type)
+        // a series is one tile, and it counts what it folded in
+        assertEquals(3, page.items[0].episodes)
+        assertEquals(42, page.items[0].newest)
+        assertNull(page.items[0].year)     // the server's null survives as null
+        assertNull(page.items[0].position) // a catalogue tile has no place in it
+        // the second tile names nothing but the keys every tile carries
+        assertEquals("m1", page.items[1].key)
+        assertEquals(0, page.items[1].episodes)
+        assertEquals(0, page.items[1].runtime)
+        assertEquals(0, page.items[1].newest)
+        assertEquals(emptyList<String>(), page.items[1].genres)
+        assertNull(page.items[1].posterId)
+        assertEquals(1, page.facets.type.series)
+        assertEquals(emptyList<YearCount>(), page.facets.year)
+    }
+
+    @Test
+    fun aSeriesPageKeepsItsSeasonsAndEpisodesInOrder() {
+        val text = """{"id":9,"title":"Severance","plot":"","year":2022,"rating":8.7,"mpaa":"TV-MA",
+          "genres":["Drama"],"studios":["Apple TV+"],"episodes":2,"posterId":41,"seasons":[
+            {"season":1,"episodes":[
+              {"id":41,"title":"Good News About Hell","plot":"","year":2022,"rating":8.6,"mpaa":"TV-MA","runtime":3420,"season":1,"episode":1,"aired":"2022-02-18"},
+              {"id":42,"title":"Half Loop","plot":"","year":2022,"rating":8.4,"mpaa":"TV-MA","runtime":3300,"season":1,"episode":2,"aired":"2022-02-18"}]}]}"""
+        val page = json.decodeFromString<ShowPage>(text)
+        assertEquals("Severance", page.title)
+        assertEquals(2, page.episodes)
+        assertEquals(41, page.posterId) // an item id, because /api/art/:id is item-keyed
+        assertEquals(1, page.seasons.size)
+        assertEquals(1, page.seasons[0].season)
+        assertEquals(listOf(1, 2), page.seasons[0].episodes.map { it.episode })
+        assertEquals(3420, page.seasons[0].episodes[0].runtime)
+        assertEquals("2022-02-18", page.seasons[0].episodes[1].aired)
+    }
+
+    @Test
+    fun aVerdictAndAPlaceDecodeFromBothAnswers() {
+        val verdict = json.decodeFromString<Verdict>("""{"id":7,"mode":"direct","duration":6300.0}""")
+        assertEquals(7, verdict.id)
+        assertEquals("direct", verdict.mode)
+        assertEquals(6300.0, verdict.duration!!, 0.0)
+        // the read: the stored place, with a duration only once one has been reported
+        val read = json.decodeFromString<Place>("""{"item":7,"position":0.0,"duration":null,"done":false}""")
+        assertEquals(7, read.item)
+        assertEquals(0.0, read.position, 0.0)
+        assertNull(read.duration)
+        assertFalse(read.done)
+        // the write: the server's answer for the same row, which names no item
+        val written = json.decodeFromString<Place>("""{"ok":true,"position":6100.0,"done":true}""")
+        assertTrue(written.ok)
+        assertTrue(written.done) // past 95% of the length the file counts as finished
+        assertEquals(6100.0, written.position, 0.0)
+        assertEquals(0, written.item)
+    }
+
+    @Test
+    fun anItemDetailCarriesItsShowWhenTheServerSaysSo() {
+        val text = """{"id":42,"title":"Half Loop","artist":"","album":"","showTitle":"Severance","plot":"","year":2022,
+          "rating":8.4,"mpaa":"TV-MA","runtime":3300,"season":1,"episode":2,"aired":"2022-02-18",
+          "actors":[{"name":"Adam Scott","role":"Mark"}],"genres":["Drama"],"studios":["Apple TV+"],"showId":9,"kind":"episode"}"""
+        val detail = json.decodeFromString<ItemDetail>(text)
+        assertEquals(9, detail.showId)
+        assertEquals("episode", detail.kind)
+        assertEquals(3300, detail.runtime)
+        assertEquals("Adam Scott", detail.actors[0].name)
+        // a server from before these keys answered has to decode rather than throw, so a sheet still offers
+        // what the item itself supports
+        val older = json.decodeFromString<ItemDetail>("""{"id":7,"title":"Heat","year":1995}""")
+        assertNull(older.showId)
+        assertEquals("", older.kind)
+        assertNull(older.runtime)
+        assertEquals(emptyList<Actor>(), older.actors)
+        assertEquals(emptyList<String>(), older.studios)
+    }
+}

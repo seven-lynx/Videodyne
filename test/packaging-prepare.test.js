@@ -30,7 +30,7 @@ test('the payload is node, the server tree, its manifest, and a font when the ma
 test('a machine with no DejaVu is reported, not quietly shipped without one', () => {
   const font = prepare.plan({ root, out, fontSource: '', exists: () => false }).find((s) => s.what === 'font');
   assert.equal(font.from, null, 'nothing to copy');
-  assert.match(font.skipped, /main\.js:226-229/, 'and the line that falls back to the system font is named');
+  assert.match(font.skipped, /main\.js:394-395/, 'and the line that falls back to the system font is named');
 });
 
 test('a missing node_modules is called out with the command that fixes it', () => {

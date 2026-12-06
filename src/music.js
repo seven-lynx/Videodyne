@@ -11,9 +11,18 @@
 // source under these tags, and the planner puts them on that brand's channel in the 5xx band. `verified`
 // is the date the curator's page last answered, which is all an HTTP check can say; `node
 // tools/music.mjs --check` is the stronger test, because it counts what the source actually lists.
+//
+// A channel the owner pastes is the same act one step further: not a row this repository vouches for, but
+// an address they chose, read at runtime and never copied - the same thing pasting a YouTube channel into
+// Setup does. It may be a **playlist**, because that is the shape a 24/7-style rotation actually has, and
+// its genre is checked against the roster so the videos still reach the brand's channel.
+
+import { musicGenres } from './channels.js';
 
 /** An error the route can answer with: Fastify reads `statusCode` off a thrown error. */
 const withStatus = (statusCode, message) => Object.assign(new Error(message), { statusCode });
+/** A `libraries.genres` JSON array, read without throwing: a row written by hand may hold anything. */
+const tags = (raw) => { try { const v = JSON.parse(raw || '[]'); return Array.isArray(v) ? v.map(String) : []; } catch { return []; } };
 
 /**
  * One offered channel: `{ id, brand, genres, url, curator, note, verified }`.
@@ -152,3 +161,72 @@ export function addMusicChannel(db, id, name) {
     .run(String(name || '').trim().slice(0, 60) || c.brand, c.url, JSON.stringify(c.genres));
   return db.prepare('SELECT * FROM libraries WHERE id=?').get(Number(r.lastInsertRowid));
 }
+
+// ---------------------------------------------------------------- a channel the owner pastes
+// The offer above is a table because a pinned *video* address is somebody else's upload re-served
+// (`docs/STARTER.md`). A channel or playlist the owner pastes is the other thing: an address read at
+// scan time and never copied, exactly as pasting a YouTube channel into Setup already works. A playlist
+// is the shape a 24/7-style rotation actually has - a curator's queue kept on YouTube - so it is what
+// this takes besides a channel page. A single video is refused: one upload is not a channel, and it
+// belongs to a `youtube` library.
+
+/**
+ * The canonical address for a channel page or a playlist, or null when it is neither. A tracking
+ * parameter, a mobile host and the scheme are normalised away, because they are the same channel: the
+ * path is what `libraries.path` stores and what the scan hands to yt-dlp.
+ */
+export function channelUrl(raw) {
+  const v = String(raw || '').trim();
+  if (!/^https?:\/\//i.test(v)) return null;
+  let u;
+  try { u = new URL(v); } catch { return null; }
+  if (u.hostname.toLowerCase().replace(/^(www|m)\./, '') !== 'youtube.com') return null;
+  const pathname = u.pathname.replace(/\/+$/, '');
+  if (pathname === '/playlist') {
+    const list = String(u.searchParams.get('list') || '');
+    return /^[\w-]{2,64}$/.test(list) ? `https://www.youtube.com/playlist?list=${list}` : null;
+  }
+  const m = /^\/@([\w.-]+)$/.exec(pathname);
+  return m ? `https://www.youtube.com/@${m[1]}` : null;
+}
+
+/**
+ * Add a music-video channel the owner pasted, filed under one genre the roster already names. The scan
+ * then reads it exactly as an offered row does (`src/scanner.js`), so its videos land on that brand's
+ * channel in the 5xx band with an artist split out of each title - which is what gives them the
+ * Artist - Title lower-third and the pop-up facts a music video already gets. Nothing is downloaded and
+ * nothing is pinned.
+ *
+ * The genre is checked against the roster rather than trusted, for the reason `musicGenres` gives.
+ */
+export function addMusicLibrary(db, { url, genre, name } = {}) {
+  const path = channelUrl(url);
+  if (!path) throw withStatus(400, 'enter a YouTube channel or playlist URL, e.g. https://www.youtube.com/playlist?list=…');
+  const tag = String(genre || '').trim().toLowerCase();
+  const known = musicGenres().find((g) => g.tag === tag);
+  if (!known) throw withStatus(400, `pick the genre channel it airs on: ${musicGenres().map((g) => g.tag).join(', ')}`);
+  const taken = db.prepare('SELECT type FROM libraries WHERE path=?').get(path);
+  if (taken) {
+    throw withStatus(409, taken.type === 'youtube_music'
+      ? 'that channel is already a music video library'
+      : `that address is already a library (${taken.type}) - remove it on the Libraries tab first, then add it again`);
+  }
+  const handle = /\/@([\w.-]+)$/.exec(path)?.[1];
+  const r = db.prepare("INSERT INTO libraries(name,path,type,genres) VALUES(?,?,'youtube_music',?)")
+    .run(String(name || '').trim().slice(0, 60) || handle || known.brand, path, JSON.stringify([tag]));
+  return db.prepare('SELECT * FROM libraries WHERE id=?').get(Number(r.lastInsertRowid));
+}
+
+/**
+ * The music-video libraries this install holds that no row of the offer accounts for - a channel or
+ * playlist the owner pasted. The tab needs them: `OFFER_TYPES` keeps `youtube_music` out of the generic
+ * library table (`public/app.js`), so without this list a library the owner added would be invisible and
+ * unremovable without the API.
+ */
+export function musicOwned(db) {
+  const offered = new Set(MUSIC_CHANNELS.map((c) => c.url));
+  return db.prepare("SELECT id,name,path,enabled,genres FROM libraries WHERE type='youtube_music' ORDER BY name COLLATE NOCASE").all()
+    .filter((r) => !offered.has(r.path))
+    .map((r) => ({ added: r.id, name: r.name, path: r.path, enabled: !!r.enabled, genres: tags(r.genres) }));
+}
+

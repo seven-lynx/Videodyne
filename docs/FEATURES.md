@@ -94,6 +94,7 @@ The complete feature list, by area. For what's new in each version see the [rele
 ## Music and radio
 
 - **Music-video channels** playing back to back with an **Artist - Title lower-third**. Uses `<musicvideo>` NFOs, or just name files `Artist - Title.mp4`.
+- **Your own music-video channel from a YouTube playlist**: paste the playlist under *Music video channels* in Setup, pick the genre it airs on, and its videos join that genre's channel with the same **Artist - Title lower-third** - and the same **pop-up facts**, when they are switched on. Read at scan time and played from YouTube, so nothing is downloaded.
 - **Radio stations** from audio files (mp3, flac, m4a, ogg, ...): the screen shows **cover art, now-playing text and a live waveform**.
   - **Tidy stations**: a song plays once across different releases, tracks under 45 seconds or over 15 minutes are skipped (both adjustable), and sub-genres fold into one station per family.
   - **Station look** (Setup): classic, a blurred cover-art backdrop, or frequency bars.
@@ -153,6 +154,7 @@ Two apps from one module, and they install side by side: the **TV** one for a re
 
 - A player pane above a list: **On now** (number, what is on, minutes left, tap to watch) and a **Guide** you open channel by channel, where tapping an airing programme tunes it and any other programme explains itself.
 - Transport by tap: pause, −30 s, back to live, stop, expand to full screen. **Back** collapses a fullscreen player, then leaves the channel, then closes the app. No D-pad, no focus ring anywhere.
+- Turned sideways the player is the whole window: a channel started in landscape fills it, the expand control is not offered there because there is no other size to give it, and **Back** returns to the list, the guide and the settings, which are the portrait layout.
 - **Settings** for the connection, the themes and the server's own switches — the same ones the TV app has.
 - Opening the app starts no stream: it tunes when you pick a channel, so a phone in a pocket never makes the server encode.
 

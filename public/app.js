@@ -586,6 +586,10 @@ function odEnter() {
  * cap, or a file that went away - is said out loud rather than shown as a black picture.
  */
 async function odPlay(it, from) {
+  // A row the catalogue stamped `file: false` has nothing to serve - a stream address, a path outside its
+  // shelf, a file deleted since the scan - so the verdict for it is a 404 and this is the round trip the
+  // stamp exists to save (#198). A server that sends no stamp answers exactly as it did.
+  if (it.file === false) { say('Cannot play that: there is no file for it.'); return; }
   let v;
   try { v = await api(`/vod/${it.id}/verdict`); }
   catch (e) { say(`Cannot play that: ${e.message}`); return; }
@@ -1433,36 +1437,66 @@ function starterPacks(box, reload, poll) {
 }
 
 /**
- * The music channels on offer (`src/music.js`): one curator per genre, added on request. Not a pack and
- * not a download - a row is a channel address, so its videos are read at scan time and played from
- * YouTube as they air, and the guide files them onto that genre's channel by itself.
+ * The music channels on offer (`src/music.js`): one curator per genre, added on request, plus a channel
+ * or playlist the owner pastes and files under a genre the roster already names. Not a pack and not a
+ * download - an address is read at scan time and its videos play from YouTube as they air, so the genre
+ * channel in the guide fills up by itself, with an artist from each title.
+ *
+ * A pasted library is listed here and nowhere else: `OFFER_TYPES` keeps `youtube_music` out of the
+ * generic library table, so without this list the owner could add one and never see it again.
  */
 function musicChannels(box, reload, poll) {
-  const drop = (c) => {
-    if (!confirm(`Remove "${c.name}" from Videodyne? Adding it back reads ${c.curator}'s channel again.`)) return;
-    api(`/api/libraries/${c.added}`, { method: 'DELETE' }).then(() => { reload(); poll(); }).catch((e) => alert(e.message));
+  const off = (id, enabled) => h('label', { class: 'note', title: 'Off keeps the channel and its videos and stops it airing.' },
+    h('input', { type: 'checkbox', checked: enabled, onchange: async (e) => {
+      await api(`/api/libraries/${id}`, { method: 'PATCH', body: { enabled: e.target.checked } }).catch((err) => alert(err.message));
+      reload(); poll();
+    } }), ' on');
+  const drop = (id, label) => {
+    if (!confirm(`Remove "${label}" from Videodyne? Adding it back reads its channel again.`)) return;
+    api(`/api/libraries/${id}`, { method: 'DELETE' }).then(() => { reload(); poll(); }).catch((e) => alert(e.message));
   };
-  api('/api/music').then(({ channels }) => box.replaceChildren(
-    h('h3', {}, 'Music video channels'),
-    h('p', { class: 'note' }, 'One curator per genre: a label, a studio or a named curator that publishes its own music videos. Adding one reads its channel with yt-dlp and plays the videos straight from YouTube as they air, so nothing is downloaded and no disk is used - the genre channel in the guide fills up on its own, with an artist from each title. Your own music videos are the other road: add the folder as Music videos in "Add a library" below, and its videos land on the same genre channels. Off until you add one, and the rights in what it airs stay the curator\'s: a video being on YouTube is not a licence to keep a copy of it.'),
-    channels.length ? h('table', {}, h('tr', {}, ['Channel', 'Genre', 'Curator', ''].map((t) => h('th', {}, t))),
-      channels.map((c) => h('tr', {},
-        h('td', {}, c.name, h('div', { class: 'note' }, c.note)),
-        h('td', {}, c.genres.join(', ')),
-        h('td', {}, c.curator, h('div', { class: 'note' }, `checked ${c.verified}`)),
-        h('td', {}, c.added
-          ? h('span', {}, h('label', { class: 'note', title: 'Off keeps the channel and its videos and stops it airing.' },
-            h('input', { type: 'checkbox', checked: c.enabled, onchange: async (e) => {
-              await api(`/api/libraries/${c.added}`, { method: 'PATCH', body: { enabled: e.target.checked } }).catch((err) => alert(err.message));
-              reload(); poll();
-            } }), ' on'), ' ', h('button', { class: 'sm danger', onclick: () => drop(c) }, 'Remove'))
-          : h('button', { class: 'sm', onclick: async (e) => {
-            e.target.disabled = true; e.target.textContent = 'Adding...';
-            try { await api('/api/music/channels', { method: 'POST', body: { id: c.id } }); reload(); poll(); }
-            catch (err) { e.target.textContent = err.message; e.target.disabled = false; }
-          } }, 'Add')))))
-    : h('p', { class: 'note' }, 'Every channel on offer is already in your guide.'))
-  ).catch(() => box.replaceChildren());
+  return api('/api/music').then(({ channels, mine, genres }) => {
+    const url = h('input', { type: 'text', placeholder: 'https://www.youtube.com/playlist?list=…', style: 'flex:1;min-width:280px' });
+    const genre = h('select', {}, (genres || []).map((g) => h('option', { value: g.tag }, g.brand)));
+    const named = h('input', { type: 'text', placeholder: 'Name (optional)', style: 'width:160px' });
+    const msg = h('span', { class: 'note' });
+    const add = async (btn) => {
+      btn.disabled = true;
+      try {
+        await api('/api/music/channels', { method: 'POST', body: { url: url.value.trim(), genre: genre.value, name: named.value.trim() || undefined } });
+        url.value = ''; named.value = '';
+        msg.className = 'note'; msg.textContent = 'Added — reading the listing…';
+        reload(); poll();
+      } catch (e) { msg.className = 'err'; msg.textContent = e.message; }
+      btn.disabled = false;
+    };
+    box.replaceChildren(
+      h('h3', {}, 'Music video channels'),
+      h('p', { class: 'note' }, 'One curator per genre: a label, a studio or a named curator that publishes its own music videos. Adding one reads its channel with yt-dlp and plays the videos straight from YouTube as they air, so nothing is downloaded and no disk is used - the genre channel in the guide fills up on its own, with an artist from each title. Your own music videos are the other road: add the folder as Music videos in "Add a library" below, and its videos land on the same genre channels. Off until you add one, and the rights in what it airs stay the curator\'s: a video being on YouTube is not a licence to keep a copy of it. A playlist is a rotation in the shape it usually travels in: paste one below, pick its genre, and its videos air with the same lower-third and pop-up facts - the titles need to read as Artist - Title for either to show anything.'),
+      channels.length ? h('table', {}, h('tr', {}, ['Channel', 'Genre', 'Curator', ''].map((t) => h('th', {}, t))),
+        channels.map((c) => h('tr', {},
+          h('td', {}, c.name, h('div', { class: 'note' }, c.note)),
+          h('td', {}, c.genres.join(', ')),
+          h('td', {}, c.curator, h('div', { class: 'note' }, `checked ${c.verified}`)),
+          h('td', {}, c.added
+            ? h('span', {}, off(c.added, c.enabled), ' ', h('button', { class: 'sm danger', onclick: () => drop(c.added, c.name) }, 'Remove'))
+            : h('button', { class: 'sm', onclick: async (e) => {
+              e.target.disabled = true; e.target.textContent = 'Adding...';
+              try { await api('/api/music/channels', { method: 'POST', body: { id: c.id } }); reload(); poll(); }
+              catch (err) { e.target.textContent = err.message; e.target.disabled = false; }
+            } }, 'Add')))))
+        : h('p', { class: 'note' }, 'Every channel on offer is already in your guide.'),
+      h('h3', {}, 'A channel or playlist of your own'),
+      h('div', { class: 'row2' }, url, genre, named, h('button', { class: 'sm', onclick: (e) => add(e.currentTarget) }, 'Add')),
+      msg,
+      mine && mine.length
+        ? h('table', {}, h('tr', {}, ['Channel', 'Genre', ''].map((t) => h('th', {}, t))),
+          mine.map((m) => h('tr', {},
+            h('td', {}, m.name, h('div', { class: 'note' }, m.path)),
+            h('td', {}, m.genres.join(', ') || 'no genre'),
+            h('td', {}, off(m.added, m.enabled), ' ', h('button', { class: 'sm danger', onclick: () => drop(m.added, m.name) }, 'Remove')))))
+        : h('p', { class: 'note' }, 'Nothing pasted yet. A playlist of music videos is read exactly like a curator\'s channel.'));
+  }).catch(() => box.replaceChildren());
 }
 
 async function tabLibraries(body) {
@@ -2226,7 +2260,9 @@ async function tabNetwork(body) {
       const btn = h('button', { class: 'sm' }, 'Pair a device');
       // The addresses are the machine's, the bind is the server's: handing out an address the server is not
       // answering on is how a phone ends up saying nothing is listening, so a loopback bind pairs nothing.
-      const address = loopbackBind() || !n.lan.length ? '' : n.lan[0].url;
+      // The server ranks them too (`pair`, src/network.js): a VPN or a hypervisor switch sorts behind the
+      // physical NIC, and an older server that sends no ranking falls back to the first row as before (#193).
+      const address = loopbackBind() || !n.lan.length ? '' : (n.pair?.url || n.lan[0].url);
       let timer = null;
       const stop = () => { if (timer) { clearInterval(timer); timer = null; } };
       const show = (p) => {
