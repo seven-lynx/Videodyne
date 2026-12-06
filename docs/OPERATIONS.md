@@ -101,7 +101,7 @@ kiosk and not a service: it installs a launcher under **Sound & Video**, the `vi
 copy of the server it carries, which starts with the app and serves the channels to everything on the LAN.
 
 ```bash
-sudo apt install ./Videodyne-Desktop-0.1.7-linux-arm64.deb   # apt, not `dpkg -i`: this pulls ffmpeg
+sudo apt install ./Videodyne-Desktop-<version>-linux-arm64.deb   # apt, not `dpkg -i`: this pulls ffmpeg
 videodyne                                                    # what the launcher runs
 ```
 
@@ -122,7 +122,7 @@ runtime of its own, because the Node in the distribution is older than `node:sql
 `videodyne` system account and a unit that starts it at boot and restarts it if it stops.
 
 ```bash
-sudo apt install ./videodyne-server_0.1.7_arm64.deb   # apt, not `dpkg -i`: this pulls ffmpeg and the fonts
+sudo apt install ./videodyne-server_<version>_arm64.deb   # apt, not `dpkg -i`: this pulls ffmpeg and the fonts
 sudo systemctl status videodyne-server
 journalctl -u videodyne-server -f                     # one [chN] line per channel start-up
 curl -s localhost:8420/healthz                        # {"ok":true} once it is listening
