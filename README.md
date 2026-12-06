@@ -26,11 +26,32 @@
 
 Download the installer from [releases](https://github.com/seven-lynx/Videodyne/releases): `Videodyne-Desktop-<version>-win-setup.exe` (per-user, so no admin prompt) or `-win-portable.exe` on Windows, the `.AppImage`, `.deb` or `.rpm` on Linux. That is the whole install — a window around the server, and no terminal at all.
 
-The Raspberry Pi is the same app: `Videodyne-Desktop-<version>-linux-arm64.deb` on 64-bit Raspberry Pi OS Trixie installs it into the menu under **Sound & Video**, and the server it carries serves the TVs the same way. [docs/OPERATIONS.md](docs/OPERATIONS.md) has the two commands and what closing the window does.
-
 The first run asks two questions instead of guessing: **run the server on this machine**, or **use one already on the network**, and then which folders hold your videos. Tick **Let the TVs and phones on my network watch too** and the Android TV app, the phones, this app on another PC and any IPTV player can reach it (allow it on private networks if Windows asks about the firewall).
 
 The server it starts finds its own encoder: ffmpeg, yt-dlp and a Piper voice are fetched when it needs them, or later from **Setup > Diagnostics**, one row at a time. [desktop/README.md](desktop/README.md) covers the keys, the updates and the portable install.
+
+## Quick start: the Raspberry Pi
+
+64-bit **Raspberry Pi OS Trixie** on a Pi 4 or 5, and one of two packages from [releases](https://github.com/seven-lynx/Videodyne/releases) — they sit on the same page as the Windows and Linux installers:
+
+| Download | What it gives you |
+|---|---|
+| `Videodyne-Desktop-<version>-linux-arm64.deb` | The app, on a Pi with a screen: a launcher under **Sound & Video**, the `videodyne` command, and the server it carries, serving the TVs and phones on your network |
+| `videodyne-server_<version>_arm64.deb` | No window, on a Pi that is only the box behind the televisions: the server and the web UI under `/usr/lib/videodyne` with a Node runtime of its own, a `videodyne` account, and a unit that starts it at boot and restarts it if it stops |
+
+```bash
+sudo apt install ./Videodyne-Desktop-<version>-linux-arm64.deb   # a Pi with a screen
+sudo apt install ./videodyne-server_<version>_arm64.deb          # a Pi with no screen
+```
+
+Install with `apt`, not `dpkg -i`: that is what pulls `ffmpeg` and the fonts the channel graphics need from the distribution. One package per Pi — each serves port 8420 — and upgrading is the same command with the newer file.
+
+- **With the app:** closing the window hides it rather than ending it, because the server inside is still serving every TV and phone pointed at the box. **Quit** is the one action that stops the guide, and it stops it for everyone watching.
+- **Headless:** the guide is at `http://<your-pi>:8420`, and `sudo systemctl status videodyne-server` says whether it is up. The database, the covers and the settings live in `/var/lib/videodyne`: `apt remove` keeps them, `apt purge` deletes them. Change a setting with `sudo systemctl edit videodyne-server` rather than editing a file an upgrade replaces.
+- **Speed:** the Pi encodes on its CPU like any other machine, so the [one core per channel at 720p](#performance) rule is the one to plan against, and **Setup > Settings > Video encoding** is where the stream size drops to 576p or 480p if a second channel at once is too much for the board.
+- The arm64 packages are new: CI builds them, and they have not run on real Pi hardware yet. [Please tell me how it goes](https://github.com/seven-lynx/Videodyne/issues/new/choose).
+
+What each package does in full — upgrading, what closing the window does, and the unit — is in [docs/OPERATIONS.md](docs/OPERATIONS.md#the-raspberry-pi-package), with the headless half in its [own section](docs/OPERATIONS.md#the-headless-server-package).
 
 ## Quick start: the server on its own
 
@@ -62,7 +83,7 @@ docker run -d --name videodyne --restart unless-stopped -p 8420:8080 -e TZ=Europ
 Change `/path/to/your/media` to your media folder (it is mounted **read-only**, Videodyne never changes your files) and your timezone.
 
 - Mount your media at `/media` (or `/mnt`, `/data`) so the folder browser can see it. Other places: set `VIDEODYNE_BROWSE_ROOTS`.
-- Works on Unraid, Synology/QNAP (Container Manager), TrueNAS, Proxmox LXC and plain Linux. Images are published for **amd64**; an **arm64** build (Raspberry Pi 4/5, Apple silicon) is produced by CI, see [Status](#status).
+- Works on Unraid, Synology/QNAP (Container Manager), TrueNAS, Proxmox LXC and plain Linux. Images are published for **amd64**; an **arm64** build (Raspberry Pi 4/5, Apple silicon) is produced by CI, see [Status](#status). On 64-bit Raspberry Pi OS the two packages [above](#quick-start-the-raspberry-pi) are the shorter path.
 - Media can be anywhere the container can read, including network shares.
 
 <details>
