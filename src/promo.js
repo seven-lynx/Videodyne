@@ -65,7 +65,7 @@ const GENERIC_EPISODE = /^(episode|ep\.?|part|chapter)\s*\d+$|^s\d+e\d+$/i;
 /** What an announcer would call this programme. */
 export function spokenTitle(item) {
   const raw = item.kind === 'movie' ? item.title : (item.show_title || item.title);
-  return cleanText(raw).replace(/\s*\(\d{4}\)\s*$/, '').replace(/\s*\{[^}]*\}/g, '').trim() || 'the next programme';
+  return cleanText(raw).replace(/\s*\(\d{4}\)\s*$/, '').replace(/\s*\{[^}]*\}/g, '').trim() || 'the next program';
 }
 
 /** The "what's it about" part, with fallbacks for missing descriptions. */

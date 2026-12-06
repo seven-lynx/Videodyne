@@ -786,8 +786,8 @@ async function toggleSubtitles() {
   const next = s.subtitleMode === 'off' ? subsPrev : 'off';
   if (s.subtitleMode !== 'off') { subsPrev = s.subtitleMode; remember('subs', subsPrev); }
   try { await put({ subtitleMode: next }); } catch (e) { say(`Subtitles: ${e.message}`); return; }
-  say(next === 'off' ? 'Subtitles off (the whole server), from the next programme'
-    : `Subtitles ${next === 'always' ? 'always' : 'only when the audio is not your language'} (the whole server), from the next programme`);
+  say(next === 'off' ? 'Subtitles off (the whole server), from the next program'
+    : `Subtitles ${next === 'always' ? 'always' : 'only when the audio is not your language'} (the whole server), from the next program`);
 }
 
 // ---- on-screen banner: channel, what's on with a progress bar + minutes left, what's next, and pause/rewind state
@@ -1162,7 +1162,7 @@ addEventListener('keydown', (e) => {
     case 'tune': {
       const ch = S.channels[S.selCh], p = S.selProg;
       if (tunable(ch, p)) { closeInfoCard(); tune(S.selCh); } // the card described the channel we are leaving, or the one we are watching
-      else if (S.card) say(p ? 'That programme has not started yet' : 'Nothing on that channel yet');
+      else if (S.card) say(p ? 'That program has not started yet' : 'Nothing on that channel yet');
       break;
     }
     case 'open-card': openCard(); break;
@@ -1415,8 +1415,8 @@ function starterPacks(box, reload, poll) {
   };
   api('/api/starters').then(({ packs }) => box.replaceChildren(
     h('h3', {}, 'Signature channels'),
-    h('p', { class: 'note' }, 'Public-domain and openly licensed programmes, one channel per pack, streamed from archive.org: no library of yours, no disk space. A first boot adds the core packs; optional archive packs and live streams are offered here and added only when you ask. A pack you remove stays removed until you add it again. The live packs - NASA TV, FilmRise, The Bill and the music channels the labels run themselves - are streams rather than catalogues of files: they are offered here, never added for you, and they play through yt-dlp like any YouTube live link.'),
-    h('table', {}, h('tr', {}, ['Channel', 'Programmes', 'Your name', ''].map((t) => h('th', {}, t))),
+    h('p', { class: 'note' }, 'Public-domain and openly licensed programs, one channel per pack, streamed from archive.org: no library of yours, no disk space. A first boot adds the core packs; optional archive packs and live streams are offered here and added only when you ask. A pack you remove stays removed until you add it again. The live packs - NASA TV, FilmRise, The Bill and the music channels the labels run themselves - are streams rather than catalogs of files: they are offered here, never added for you, and they play through yt-dlp like any YouTube live link.'),
+    h('table', {}, h('tr', {}, ['Channel', 'Programs', 'Your name', ''].map((t) => h('th', {}, t))),
       packs.map((p) => {
         const toggle = h('label', { class: 'note', title: 'Off keeps the pack and its channel and stops it airing: switch it back on here, or on the Libraries tab above.' },
           h('input', { type: 'checkbox', checked: p.enabled, onchange: async (e) => { await api(`/api/libraries/${p.libraryId}`, { method: 'PATCH', body: { enabled: e.target.checked } }).catch((err) => alert(err.message)); reload(); poll(); } }), ' on');
@@ -1472,7 +1472,7 @@ function musicChannels(box, reload, poll) {
     };
     box.replaceChildren(
       h('h3', {}, 'Music video channels'),
-      h('p', { class: 'note' }, 'One curator per genre: a label, a studio or a named curator that publishes its own music videos. Adding one reads its channel with yt-dlp and plays the videos straight from YouTube as they air, so nothing is downloaded and no disk is used - the genre channel in the guide fills up on its own, with an artist from each title. Your own music videos are the other road: add the folder as Music videos in "Add a library" below, and its videos land on the same genre channels. Off until you add one, and the rights in what it airs stay the curator\'s: a video being on YouTube is not a licence to keep a copy of it. A playlist is a rotation in the shape it usually travels in: paste one below, pick its genre, and its videos air with the same lower-third and pop-up facts - the titles need to read as Artist - Title for either to show anything.'),
+      h('p', { class: 'note' }, 'One curator per genre: a label, a studio or a named curator that publishes its own music videos. Adding one reads its channel with yt-dlp and plays the videos straight from YouTube as they air, so nothing is downloaded and no disk is used - the genre channel in the guide fills up on its own, with an artist from each title. Your own music videos are the other road: add the folder as Music videos in "Add a library" below, and its videos land on the same genre channels. Off until you add one, and the rights in what it airs stay the curator\'s: a video being on YouTube is not a license to keep a copy of it. A playlist is a rotation in the shape it usually travels in: paste one below, pick its genre, and its videos air with the same lower-third and pop-up facts - the titles need to read as Artist - Title for either to show anything.'),
       channels.length ? h('table', {}, h('tr', {}, ['Channel', 'Genre', 'Curator', ''].map((t) => h('th', {}, t))),
         channels.map((c) => h('tr', {},
           h('td', {}, c.name, h('div', { class: 'note' }, c.note)),
@@ -1674,7 +1674,7 @@ function logoCell(c) {
   const cell = h('span', {});
   const draw = (has) => {
     cell.replaceChildren(
-      has ? h('img', { src: `/api/channels/${c.id}/logo?t=${Date.now()}`, style: 'height:22px;vertical-align:middle;margin-right:6px', title: 'Shown on screen in the corner of programmes' }) : null,
+      has ? h('img', { src: `/api/channels/${c.id}/logo?t=${Date.now()}`, style: 'height:22px;vertical-align:middle;margin-right:6px', title: 'Shown on screen in the corner of programs' }) : null,
       h('button', { onclick: () => file.click() }, has ? 'Change' : 'Add'),
       has ? h('button', { onclick: async () => { await api(`/api/channels/${c.id}/logo`, { method: 'DELETE' }); draw(false); } }, '✕') : null);
   };
@@ -1905,14 +1905,14 @@ async function tabAds(body) {
     } }, p.added ? 'Add the rest' : 'Add'));
   body.append(
     status,
-    boolField(s, 'adsEnabled', 'Enable ad breaks', 'Mid-programme breaks, and programmes start on the time grid. Needs some ads: a pack, a folder or a link below.'),
+    boolField(s, 'adsEnabled', 'Enable ad breaks', 'Mid-program breaks, and programs start on the time grid. Needs some ads: a pack, a folder or a link below.'),
     h('h3', {}, 'Ad break timing'),
     numField(s, 'breakLengthMinutes', 'Length of each ad break (minutes)', 'Target length; ads play whole, so a break can run a little over.', { min: 0.5, step: 0.5 }),
-    numField(s, 'breakEveryMinutes', 'Ad break roughly every (minutes)', 'Programmes under 15 minutes never get a mid-break.', { min: 5 }),
-    boolField(s, 'fillGaps', 'Fill the gap between programmes with ads', 'So the next programme starts exactly on the time grid.'),
-    numField(s, 'alignMinutes', 'Programme start grid (minutes)', '5 = :00, :05, :10… ; 30 is very authentic. Also the longest gap-filler.', { min: 1 }),
+    numField(s, 'breakEveryMinutes', 'Ad break roughly every (minutes)', 'Programs under 15 minutes never get a mid-break.', { min: 5 }),
+    boolField(s, 'fillGaps', 'Fill the gap between programs with ads', 'So the next program starts exactly on the time grid.'),
+    numField(s, 'alignMinutes', 'Program start grid (minutes)', '5 = :00, :05, :10… ; 30 is very authentic. Also the longest gap-filler.', { min: 1 }),
     h('h3', {}, 'Ad packs'), packMsg,
-    h('p', { class: 'note' }, 'Commercials from archive.org, grouped by decade and streamed straight from the archive as they air: nothing is downloaded, nothing is stored on your disk, and adding a pack costs no network at all because every spot in it is already pinned. A spot is matched to the age of the programme before it, so a 1989 show gets 1980s adverts (Match adverts to the era, in Settings). A pack is added whole and removed whole, and removing one leaves a break it had been placed in to another ad rather than to nothing.'),
+    h('p', { class: 'note' }, 'Commercials from archive.org, grouped by decade and streamed straight from the archive as they air: nothing is downloaded, nothing is stored on your disk, and adding a pack costs no network at all because every spot in it is already pinned. A spot is matched to the age of the program before it, so a 1989 show gets 1980s adverts (Match adverts to the era, in Settings). A pack is added whole and removed whole, and removing one leaves a break it had been placed in to another ad rather than to nothing.'),
     h('table', {}, h('tr', {}, ['Pack', 'Spots', 'Length', ''].map((t) => h('th', {}, t))),
       packs.map((p) => h('tr', {},
         h('td', {}, p.name, h('div', { class: 'note' }, `${AD_BASIS[p.basis] || p.basis}${p.added > 0 && p.added < p.spots ? ` · ${p.added} of ${p.spots} in the pool` : ''}`)),
@@ -1921,7 +1921,7 @@ async function tabAds(body) {
         h('td', {}, packAction(p))))),
     h('h3', {}, 'Ad folders'),
     addLibraryForm(() => { reload(); scanStatus(status, reload); }, ['ads_tv', 'ads_movies', 'ads', 'ads_idents']),
-    h('p', { class: 'note' }, 'Tag a folder as TV and its ads only appear on TV channels; tag one as Movies (adverts + trailers) for movie channels. A folder of short clips (up to 20 seconds) tagged Station idents is played before programmes instead of the generated ident card (turn idents on in Settings).'),
+    h('p', { class: 'note' }, 'Tag a folder as TV and its ads only appear on TV channels; tag one as Movies (adverts + trailers) for movie channels. A folder of short clips (up to 20 seconds) tagged Station idents is played before programs instead of the generated ident card (turn idents on in Settings).'),
     h('div', {}, libTable(adLibs, reload, () => scanStatus(status, reload))),
     h('h3', {}, 'Ads from links'), ta,
     h('div', { class: 'row2' }, h('span', {}, 'Show on:'), kindSel,
@@ -1985,15 +1985,15 @@ async function tabAnnounce(body) {
     broken.length ? h('p', { class: 'err' }, `${broken.map((v) => v.label).join(', ')} cannot be used by this speech engine: ${broken[0].problem}. Those voices are left out of the list above, because choosing one would leave the announcements silent.`) : '',
     st.available && !installed.length ? h('p', { class: 'err' }, 'Piper is installed, but no announcer voice is: install one below.') : '',
     st.available && installed.length && !usable.length ? h('p', { class: 'err' }, 'None of the installed voices can be loaded by this speech engine, so nothing would be said. A newer Videodyne, or a voice this one can load, is what fixes it.') : '',
-    boolField(s, 'promosEnabled', 'Announce what is coming up next', 'Between programmes: a clip from the next programme, with a voice reading out what is on next and after that.'),
+    boolField(s, 'promosEnabled', 'Announce what is coming up next', 'Between programs: a clip from the next program, with a voice reading out what is on next and after that.'),
     h('div', { class: 'row2' }, h('label', { style: 'width:280px' }, 'Announcer voice'), voiceSel,
       h('button', { onclick: playSample }, '▶ Play sample'), sampleMsg),
     h('div', { class: 'row2' }, h('label', { style: 'width:280px' }, 'Announcer volume'), volIn, volOut,
-      h('span', { class: 'note' }, 'How loud the voice sits over the programme clip, and the sample plays at this level too. 100% is the level the voice is generated at. The next announcement follows it, whether its speech is already cached or not.')),
+      h('span', { class: 'note' }, 'How loud the voice sits over the program clip, and the sample plays at this level too. 100% is the level the voice is generated at. The next announcement follows it, whether its speech is already cached or not.')),
     moreVoices(st),
-    numField(s, 'promoCount', 'Programmes to mention', 'Up next, after that, later… (1 to 4). Short gaps automatically mention fewer.', { min: 1 }),
+    numField(s, 'promoCount', 'Programs to mention', 'Up next, after that, later… (1 to 4). Short gaps automatically mention fewer.', { min: 1 }),
     boolField(s, 'promoReadPlots', 'Read out descriptions', 'Uses the plot from each NFO; falls back to the title, genre and year when there is none.'),
-    numField(s, 'promoMaxSeconds', 'Longest announcement (seconds)', 'The slot sits just before the next programme, after any ads, so programmes still start on the time grid.', { min: 15 }),
+    numField(s, 'promoMaxSeconds', 'Longest announcement (seconds)', 'The slot sits just before the next program, after any ads, so programs still start on the time grid.', { min: 15 }),
     h('p', { class: 'note' }, 'Voices are generated locally (Piper, offline, no cost) a moment before they air and cached. Changing these re-plans everything that has not aired yet.'));
 }
 
@@ -2037,12 +2037,12 @@ async function tabSettings(body) {
     securityBlock(au.enabled, apiKey),
     h('h3', {}, 'Smart scheduling'),
     boolField(s, 'autoDaypart', 'Schedule to suit the time of day', 'Uses your genres and age ratings: cartoons and family shows after school and on Saturday mornings, mature and horror late at night, factual by day. Soft preferences, so channels never run dry. Re-plans the schedule.'),
-    boolField(s, 'eraAds', 'Match adverts to the era', 'A 1990s programme gets 1990s adverts more often. Videodyne reads the year from the ad title or folder name ("1994", "1990s", "80s"). Ads with no year are unaffected.'),
+    boolField(s, 'eraAds', 'Match adverts to the era', 'A 1990s program gets 1990s adverts more often. Videodyne reads the year from the ad title or folder name ("1994", "1990s", "80s"). Ads with no year are unaffected.'),
     h('h3', {}, 'Presentation'),
-    boolField(s, 'channelBug', 'Channel bug on programmes', 'A small channel logo (add logos in the Channels tab) or, without one, the channel name, in the top-right corner.'),
+    boolField(s, 'channelBug', 'Channel bug on programs', 'A small channel logo (add logos in the Channels tab) or, without one, the channel name, in the top-right corner.'),
     boolField(s, 'lyrics', 'Show lyrics on music radio', 'Uses a .lrc (time-synced), .srt or .txt file with the same name as the track, or lyrics stored in the file tags. Plain text is paged across the song as an estimate.'),
     boolField(s, 'popupsEnabled', 'Pop-up facts on music videos', 'Short trivia burned into a music video, clear of the track lower third: from MusicBrainz, Wikidata, Wikipedia and the NFO beside the file. A track with nothing to say airs exactly as it does now, and nothing is fetched while it plays.'),
-    boolField(s, 'identsEnabled', 'Station idents', 'A short ident before each programme: by default a generated 5 second card (big channel number and name), or your own clips if you add a Station idents folder in the Ads tab. Re-plans the schedule.'),
+    boolField(s, 'identsEnabled', 'Station idents', 'A short ident before each program: by default a generated 5 second card (big channel number and name), or your own clips if you add a Station idents folder in the Ads tab. Re-plans the schedule.'),
     boolField(s, 'signOffEnabled', 'Closedown overnight', 'TV and movie channels show a test card and tone between these times, then start up again. The guide shows "Off air".'),
     h('div', { class: 'row2' }, h('label', { style: 'width:280px' }, 'Closedown from / to'),
       h('input', { type: 'time', style: 'width:120px', value: s.signOffFrom, onchange: (e) => put({ signOffFrom: e.target.value }) }),
@@ -2069,7 +2069,7 @@ async function tabSettings(body) {
     h('div', { class: 'row2' }, h('label', { style: 'width:280px' }, 'Hardware encoding'),
       h('select', { onchange: async (e) => { await put({ hwEncoder: e.target.value }); renderSetup(); } },
         [['auto', 'Automatic'], ['none', 'Off (CPU only)'], ['vaapi', 'Intel / AMD GPU (VAAPI)'], ['qsv', 'Intel GPU (Quick Sync)'], ['nvenc', 'NVIDIA (NVENC)'], ['amf', 'AMD GPU (AMF)']].map(([v, l]) => h('option', { value: v, selected: v === s.hwEncoder }, l)))),
-    h('p', { class: 'note' }, 'Now: ' + hwi.note + ' Automatic tries what this machine has: VAAPI then NVENC in a container, NVENC, Quick Sync then AMF on Windows. Videodyne proves an encoder with a test encode first and falls back to the CPU if it does not work, so nothing here can break a channel. Applies from the next programme.'),
+    h('p', { class: 'note' }, 'Now: ' + hwi.note + ' Automatic tries what this machine has: VAAPI then NVENC in a container, NVENC, Quick Sync then AMF on Windows. Videodyne proves an encoder with a test encode first and falls back to the CPU if it does not work, so nothing here can break a channel. Applies from the next program.'),
     h('h3', {}, 'Channel building'),
     numField(s, 'minChannelMinutes', 'Minimum channel size (minutes)', 'A studio/genre needs this much content to get its own channel. Lower = more channels. 0 = every studio.'),
     numField(s, 'minTrackSeconds', 'Shortest radio track (seconds)', 'Radio skips anything shorter: a sting, a skit, an intro. 45 by default.'),
@@ -2401,10 +2401,10 @@ const THEMES = [
 function tabAppearance(body) {
   const cur = document.documentElement.dataset.theme;
   body.append(
-    h('h3', { style: 'margin-top:0' }, 'Behaviour'),
-    h('div', { class: 'row2' }, h('label', {}, h('input', { type: 'checkbox', checked: autoFullscreen(), onchange: (e) => remember('autofs', e.target.checked ? '1' : '0') }), ' Go fullscreen when I select a programme'),
+    h('h3', { style: 'margin-top:0' }, 'Behavior'),
+    h('div', { class: 'row2' }, h('label', {}, h('input', { type: 'checkbox', checked: autoFullscreen(), onchange: (e) => remember('autofs', e.target.checked ? '1' : '0') }), ' Go fullscreen when I select a program'),
       h('span', { class: 'note' }, 'Off: the channel plays in the small preview and you press Enter on it again (or F) for fullscreen.')),
-    h('h3', {}, 'Theme'), h('p', { class: 'note' }, 'Behaviour and theme are remembered in this browser.'),
+    h('h3', {}, 'Theme'), h('p', { class: 'note' }, 'Behavior and theme are remembered in this browser.'),
     h('div', { class: 'themes' }, THEMES.map(([id, name, sw]) => h('button', {
       class: `theme ${id === cur ? 'on' : ''}`,
       onclick: () => { document.documentElement.dataset.theme = id; remember('theme', id); renderSetup(); },

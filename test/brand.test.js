@@ -111,7 +111,7 @@ test('the ident record rebuilds the lines the broadcaster writes today', () => {
   // what has to match: `${this.chInfo().name} has closed down for the night` and the resume line.
   assert.ok(bc.includes(`\${this.chInfo().name}${brand.ident.closedown.replace('{channel}', '')}`),
     'the closedown template is the line the sign-off writes');
-  assert.ok(brand.ident.resume.startsWith('Programmes resume at ') && bc.includes('Programmes resume at ${st.signOffTo}'),
+  assert.ok(brand.ident.resume.startsWith('Programs resume at ') && bc.includes('Programs resume at ${st.signOffTo}'),
     'the resume template is the line the sign-off writes');
   assert.ok(bc.includes(`label: '${brand.ident.liveRadio}'`), 'the radio label is the recorded one');
   assert.equal(norm(brand.ident.text), 'FFFFFF', 'the channel number is white, as on air');

@@ -618,7 +618,7 @@ export class Broadcaster {
     let vf = 'format=yuv420p';
     if (fs.existsSync(cfg.fontFile)) {
       const l1 = this.textFile('so1', `${this.chInfo().name} has closed down for the night`);
-      const l2 = this.textFile('so2', `Programmes resume at ${st.signOffTo}`);
+      const l2 = this.textFile('so2', `Programs resume at ${st.signOffTo}`);
       vf += `,drawbox=x=iw*0.12:y=ih*0.38:w=iw*0.76:h=ih*0.24:color=black@0.82:t=fill` +
         `,drawtext=fontfile=${filterPath(this.asset(cfg.fontFile))}:textfile=${l1}:expansion=none:x=(w-tw)/2:y=h*0.43:fontsize=${Math.round(H * 0.05)}:fontcolor=white` +
         `,drawtext=fontfile=${filterPath(this.asset(cfg.fontFile))}:textfile=${l2}:expansion=none:x=(w-tw)/2:y=h*0.52:fontsize=${Math.round(H * 0.04)}:fontcolor=0xffd400`;
