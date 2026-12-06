@@ -1,7 +1,6 @@
 {
   "version": "0.1.7",
   "server": "0.1.7",
-  "viewer": "0.1.7",
   "desktop": "0.1.7",
   "pinned": {
     "package.json": "0.9.3",

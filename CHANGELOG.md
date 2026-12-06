@@ -13,6 +13,22 @@ here.
 
 ### Added
 
+- A **headless server package** for the Raspberry Pi: `videodyne-server_<version>_arm64.deb`, with an
+  amd64 build beside it. It installs the server, the web UI and a Node runtime of its own under
+  `/usr/lib/videodyne`, creates a `videodyne` system account, and ships a systemd unit that starts it at
+  boot and restarts it if it stops — so a Pi with no screen is the box behind the televisions. `ffmpeg`
+  and the fonts the channel graphics need come from the distribution, `apt remove` keeps your database and
+  settings, and `apt purge` is the one command that deletes them. A Pi with a screen is better served by
+  the app package below, which is the same server in a window.
+
+- A **Raspberry Pi build** of the desktop app: `Videodyne-Desktop-<version>-linux-arm64.deb`, the same
+  window and the same embedded server, packaged for Raspberry Pi OS Trixie 64-bit. It installs as an
+  ordinary package — a launcher under **Sound & Video**, the `videodyne` command, `Depends: ffmpeg` from the
+  distribution — rather than as a kiosk or a service, and closing its window keeps the guide on air for
+  everything on the LAN. It is built on an arm64 host, because the server the app carries needs an aarch64
+  Node inside the package. Diagnostics on that machine installs the same pinned yt-dlp and Piper builds as
+  the other platforms, so YouTube downloads and announcements work there too.
+
 - A **Skip Ads** button over the picture while an advert break is on air. It ends the break on the channel
   and pulls everything that channel airs next back by the time it saved, so the program resumes at once and
   the guide still matches what is on screen. The button appears only while a break is airing with both

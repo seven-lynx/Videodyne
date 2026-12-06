@@ -1,0 +1,15 @@
+#!/bin/sh
+# dpkg runs this after a removal and after a purge. `remove` keeps /var/lib/videodyne, so reinstalling
+# finds the library, the schedule and the settings again; `purge` is the one argument that deletes it.
+# /media is never in that directory - it is the owner's library, and nothing here writes to it.
+set -e
+
+if [ -d /run/systemd/system ]; then
+  systemctl --system daemon-reload >/dev/null || true
+fi
+
+if [ "$1" = "purge" ]; then
+  rm -rf -- /var/lib/videodyne
+fi
+
+exit 0

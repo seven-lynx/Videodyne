@@ -1,6 +1,8 @@
 name: Desktop
 
-# Builds the Windows (portable + installer) and Linux (AppImage, deb + rpm) desktop clients.
+# Builds the Windows (portable + installer) and Linux (AppImage, deb + rpm) desktop clients, plus the
+# Raspberry Pi's arm64 deb - the same app, packaged for a Pi OS Trixie box with a menu entry - and the
+# headless videodyne-server debs for a Pi with no screen.
 # Push a tag like desktop-v0.1.1 to attach them to a GitHub release; otherwise run it by hand to get workflow artifacts.
 on:
   push:
@@ -18,8 +20,22 @@ jobs:
         include:
           - os: windows-latest
             script: dist:win
+            files: |
+              desktop/dist/Videodyne-Desktop-*
+              desktop/dist/latest*.yml
           - os: ubuntu-latest
             script: dist:linux
+            files: |
+              desktop/dist/Videodyne-Desktop-*
+              desktop/dist/latest*.yml
+          # The Raspberry Pi leg: the same `deb` target, arm64, on an arm64 host. It must be a native arm64
+          # runner - packaging/prepare.cjs stages `process.execPath` as the payload's Node, so a cross-build
+          # from x64 would put an x64 `node` inside an arm64 package and the embedded server would die on
+          # `node:sqlite` the moment a channel started. `latest*.yml` is deliberately not in its list: that
+          # file is what the x64 AppImage updates from, and a deb has no in-place update path to point at.
+          - os: ubuntu-24.04-arm
+            script: dist:pi
+            files: desktop/dist/Videodyne-Desktop-*
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -27,8 +43,10 @@ jobs:
     # The rpm target's packager is the fpm 1.9.3 that app-builder 25.1.8 downloads, and the rpm 6.0.1 on
     # ubuntu-latest reads a package's %files from a buildroot that 1.9.3 no longer fills: the tag run died
     # two seconds into the rpm with "File not found" for every entry (fpm#2076, fixed in fpm 1.16.0).
-    # `USE_SYSTEM_FPM` is app-builder's own switch for running the fpm on PATH instead, so the Linux leg
-    # installs one below and this turns it on. The Windows leg never reaches fpm: portable and nsis only.
+    # `USE_SYSTEM_FPM` is app-builder's own switch for running the fpm on PATH instead, and it is set on the
+    # job, so it reaches every leg. The Windows leg never reaches fpm - portable and nsis only - but both
+    # Linux legs do, so the step below is not limited to the one that also builds an rpm: the Pi leg died on
+    # `exec: "fpm": executable file not found in $PATH` the first time it ran (run 47615164712).
     env:
       USE_SYSTEM_FPM: 'true'
     steps:
@@ -44,26 +62,63 @@ jobs:
         working-directory: .
         run: npm ci
       - run: npm install --no-audit --no-fund
-      - name: fpm for the rpm target
-        if: matrix.script == 'dist:linux'
+      - name: fpm, for both Linux legs
+        if: matrix.script != 'dist:win'
         run: |
           sudo gem install fpm --no-document -v '1.18.0'
           fpm --version
       - run: npm run ${{ matrix.script }}
       # latest.yml (and latest-linux.yml) is what an installed copy reads to find a newer one, so it has
       # to reach the release beside the artefacts it describes; each leg writes its own platform's file.
+      # The lists are the matrix rows' because the Pi leg carries its deb alone.
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-${{ matrix.os }}
-          path: |
-            desktop/dist/Videodyne-Desktop-*
-            desktop/dist/latest*.yml
+          path: ${{ matrix.files }}
       - if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: |
-            desktop/dist/Videodyne-Desktop-*
-            desktop/dist/latest*.yml
+          files: ${{ matrix.files }}
+          prerelease: true
+          make_latest: false
+
+  # The headless package (PI/P2): `videodyne-server`, the same server with no window, as a deb that
+  # installs a systemd unit. Unlike the app's arm64 deb this leg needs no arm64 host - `packaging/build.mjs`
+  # copies a downloaded tarball of the target's own architecture, never `process.execPath` - so one x64
+  # runner assembles both architectures from the runtimes `packaging/matrix.json` names.
+  server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # the payload ships this tree's production dependencies, and the script refuses to stage without them
+      - run: npm ci
+      - name: The two Node runtimes the debs carry
+        run: |
+          mkdir -p packaging/cache
+          for arch in arm64 amd64; do
+            url=$(node -e "const m=require('./packaging/matrix.json');const t=m.arches['$arch'].node;process.stdout.write('https://nodejs.org/dist/v'+t.split('-')[1].slice(1)+'/'+t+'.tar.xz')")
+            echo "$url"
+            curl -fsSL "$url" | tar -xJ -C packaging/cache
+          done
+      - name: Build both debs
+        env:
+          # the one field a control file cannot answer for itself; a real build refuses without it
+          VIDEODYNE_MAINTAINER: seven-lynx
+        run: |
+          for arch in arm64 amd64; do
+            node packaging/build-server.mjs --arch "$arch"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: videodyne-server
+          path: packaging/out/*.deb
+      - if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: packaging/out/*.deb
           prerelease: true
           make_latest: false
 
@@ -71,7 +126,7 @@ jobs:
   # the identity and the publisher in `packaging/electron-builder.yml` are placeholders until a Partner
   # Center reservation exists, so what this produces is a package to sideload rather than one to submit,
   # and a tag run must not grow a sixth file that no release step publishes. It uploads a workflow
-  # artifact and touches no release, so the globs, the sums and the attestation above stay exactly five
+  # artifact and touches no release, so the globs, the sums and the attestation above stay exactly six
   # artefacts plus the two `latest*.yml` files.
   store:
     if: github.event_name == 'workflow_dispatch'
@@ -99,12 +154,12 @@ jobs:
           name: desktop-store
           path: desktop/dist/Videodyne-Desktop-*-win-store.*
 
-  # The sums have to cover every file both legs above uploaded, so neither leg can write them: this job
+  # The sums have to cover every file the legs above uploaded, so no leg can write them: this job
   # downloads what the release actually carries and hashes those bytes. `--pattern` keeps a re-run from
   # hashing the SHA256SUMS.txt it uploaded itself, and `--clobber` makes that re-run converge instead of fail.
   # The global `permissions: contents: write` above is the whole authority it needs.
   sums:
-    needs: build
+    needs: [build, server]
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     # A job-level `permissions:` replaces the workflow-level one above instead of adding to it, so
@@ -118,10 +173,10 @@ jobs:
       - uses: actions/checkout@v4
       # the update metadata is hashed too: latest.yml is the file an installed copy trusts for the
       # installer's SHA-512, so the sums are the human check on exactly those bytes
-      - run: mkdir -p out && gh release download "$GITHUB_REF_NAME" --pattern 'Videodyne-Desktop-*' --pattern 'latest*.yml' --dir out
+      - run: mkdir -p out && gh release download "$GITHUB_REF_NAME" --pattern 'Videodyne-Desktop-*' --pattern 'videodyne-server_*' --pattern 'latest*.yml' --dir out
         env:
           GH_TOKEN: ${{ github.token }}
-      - run: cd out && sha256sum Videodyne-Desktop-* latest*.yml > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - run: cd out && sha256sum Videodyne-Desktop-* videodyne-server_* latest*.yml > SHA256SUMS.txt && cat SHA256SUMS.txt
       # The one thing a downloader can check that does not rest on the release page being honest: a
       # short-lived Sigstore certificate, issued to this workflow run, over the digest of every file below.
       # It is taken here, after the sums file exists and before anything is uploaded, so the attestation

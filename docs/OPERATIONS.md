@@ -93,6 +93,55 @@ videodyne.db`. Nothing else on disk moves, and a backup taken before the upgrade
 name. A tool that opens the file directly (`tools/mvtool.mjs --db`) has to respect the order: boot the
 server once, then point `--db` at `videodyne.db`.
 
+### The Raspberry Pi package
+
+`Videodyne-Desktop-<version>-linux-arm64.deb` is the desktop app itself, built for Raspberry Pi OS
+**Trixie 64-bit** — the release whose `ffmpeg` is 7.1, the same lineage the container runs. It is not a
+kiosk and not a service: it installs a launcher under **Sound & Video**, the `videodyne` command, and the
+copy of the server it carries, which starts with the app and serves the channels to everything on the LAN.
+
+```bash
+sudo apt install ./Videodyne-Desktop-0.1.7-linux-arm64.deb   # apt, not `dpkg -i`: this pulls ffmpeg
+videodyne                                                    # what the launcher runs
+```
+
+Upgrading is the same command with the newer file. `apt` replaces the package and leaves your settings and
+the database alone — they live in the app's user-data folder, not inside the package. There is no
+self-update on Linux: **Check for updates…** opens the release page.
+
+Two things about the window. Closing it hides it rather than ending it, because the server inside is still
+serving every TV and phone pointed at the box; clicking the launcher again re-shows that window instead of
+starting a second copy. **Quit** is the one action that stops the guide, and it stops it for everyone
+watching.
+
+### The headless server package
+
+`videodyne-server_<version>_arm64.deb` is the same server with no window, for a Pi that is only the box
+behind the televisions. It installs `/usr/lib/videodyne` — the server, the web UI, `tools/` and a Node
+runtime of its own, because the Node in the distribution is older than `node:sqlite` needs — plus a
+`videodyne` system account and a unit that starts it at boot and restarts it if it stops.
+
+```bash
+sudo apt install ./videodyne-server_0.1.7_arm64.deb   # apt, not `dpkg -i`: this pulls ffmpeg and the fonts
+sudo systemctl status videodyne-server
+journalctl -u videodyne-server -f                     # one [chN] line per channel start-up
+curl -s localhost:8420/healthz                        # {"ok":true} once it is listening
+```
+
+The database, the covers, the announcements and the settings live in `/var/lib/videodyne`, owned by that
+account. Change a knob by overriding the unit rather than editing a file an upgrade replaces:
+
+```bash
+sudo systemctl edit videodyne-server     # [Service]  Environment=VIDEODYNE_CRF=21
+sudo systemctl restart videodyne-server
+```
+
+`apt remove videodyne-server` stops the unit and keeps `/var/lib/videodyne`, so a reinstall finds the
+library and the schedule again; `apt purge` deletes that directory as well. Neither touches `/media`, and
+upgrading is `apt install` with the newer file over the top. The unit runs as the `videodyne` account with
+`/media` mounted read-only to it, serves port 8420 to the LAN, and needs no password beyond what you set in
+Setup — the same rules the container has.
+
 ## 6. The three things that use disk
 
 | Path | Size is driven by | Trimmed by |

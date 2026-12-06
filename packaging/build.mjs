@@ -1,6 +1,9 @@
-// The two artefact builds (PI/P1, 2026-12-02): one script per deb - build-server.mjs and
-// build-viewer.mjs - over this one module, so the architecture, the version and the artefact's own name
-// are parsed in one place. `packaging/versions.json` is the single version source (PLAN ruling 14: the
+// The headless artefact (PI/P1, 2026-12-02): `build-server.mjs` over this module, so the architecture, the
+// version and the artefact's own name are parsed in one place. The Pi's *other* package is not built here -
+// it is the desktop app's own `deb` target (`dist:pi` in `desktop/package.json`), which installs the menu
+// entry, the icon and the `/usr/bin` command from electron-builder's templates; a hand-built kiosk tree for
+// the same payload was retired on 2026-12-05.
+// `packaging/versions.json` is the single version source (PLAN ruling 14: the
 // fork's release line is the product version, and the two upstream-owned manifests stay pinned) and
 // `packaging/matrix.json` is the build matrix, which may not contradict the container: docker.yml:48
 // already builds `linux/amd64,linux/arm64` and is frozen (R5), so those two are the only two here.
@@ -17,8 +20,15 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.resolve(HERE, '..');
 export const OUT = path.join(HERE, 'out');
-// Both debs install side by side: the server at the root, the viewer in `viewer/` beside it.
+// The headless deb installs the payload at the root of this prefix. The Pi's app package installs itself
+// wherever electron-builder puts it (`/opt/<name>` plus `/usr/bin`), and never under this one.
 const PREFIX = '/usr/lib/videodyne';
+// What a deb needs beside its payload: the unit it installs and the three scripts dpkg runs around it.
+// They land outside the prefix, which is why `support()` is a second row set and `payload()` stays
+// "everything under /usr/lib/videodyne" - a test pins exactly that.
+const UNIT = 'videodyne-server.service';
+const SYSTEMD = '/lib/systemd/system';
+const DEB = path.join(HERE, 'deb');
 
 /** What the caller got wrong, as a sentence and exit code 2 - never a stack trace. */
 export class UsageError extends Error {}
@@ -30,7 +40,7 @@ export function versions(file = path.join(HERE, 'versions.json')) {
   return readJson(file);
 }
 
-/** The build matrix: two platforms, two architectures, two artefacts. */
+/** The build matrix: two platforms, two architectures, the headless artefact. */
 export function matrix(file = path.join(HERE, 'matrix.json')) {
   return readJson(file);
 }
@@ -71,7 +81,7 @@ export function resolve(artefact, o = {}) {
   const out = path.resolve(o.out || OUT);
   return {
     artefact, package: a.package, version, arch: o.arch, dpkgArch: row.dpkg,
-    node: row.node, unpacked: row.unpacked, depends: a.depends, description: a.description,
+    node: row.node, depends: a.depends, description: a.description,
     file: path.join(out, `${stem}.deb`), dir: path.join(out, stem),
   };
 }
@@ -93,26 +103,34 @@ export function control(r, o = {}) {
   ].join('\n') + '\n';
 }
 
-/** Everything a deb installs, as `{ what, from, to }` pairs - the shape packaging/prepare.cjs already
- *  uses. The server rows are P2's layout, the viewer row is P3's: the electron-builder tree for this
- *  architecture, which already carries the server payload prepare.cjs staged into it. */
+/** Everything the headless deb installs, as `{ what, from, to }` pairs - the shape packaging/prepare.cjs
+ *  already uses, and P2's layout: the bundled aarch64/x64 Node, the server's four directories, and the
+ *  production `node_modules`. `tools/` is not optional (`src/imvdb.js` imports `mvlib.mjs`). */
 export function payload(r, o = {}) {
   const root = path.resolve(o.root || ROOT);
   const to = (p) => path.posix.join(PREFIX, p);
-  if (r.artefact === 'server') {
-    const node = o.nodeBin || path.join(root, 'packaging', 'cache', r.node, 'bin', 'node');
-    return [
-      { what: 'node', from: node, to: to('bin/node'), hint: `unpack ${r.node} into packaging/cache/ (P2) or pass --node-bin` },
-      { what: 'src', from: path.join(root, 'src'), to: to('src') },
-      { what: 'public', from: path.join(root, 'public'), to: to('public') },
-      { what: 'tools', from: path.join(root, 'tools'), to: to('tools'), hint: 'Dockerfile:29 copies it because src/imvdb.js imports mvlib.mjs' },
-      { what: 'node_modules', from: path.join(root, 'node_modules'), to: to('node_modules'), hint: 'run `npm ci` at the repository root first' },
-      { what: 'package.json', from: path.join(root, 'package.json'), to: to('package.json') },
-    ];
-  }
-  const unpacked = path.join(root, 'desktop', 'dist', r.unpacked);
+  const node = o.nodeBin || path.join(root, 'packaging', 'cache', r.node, 'bin', 'node');
   return [
-    { what: 'viewer', from: unpacked, to: path.posix.join(PREFIX, 'viewer'), hint: `run \`npm run dist:linux\` in desktop/ for ${r.arch} first` },
+    { what: 'node', from: node, to: to('bin/node'), hint: `unpack ${r.node} into packaging/cache/ (P2) or pass --node-bin` },
+    { what: 'src', from: path.join(root, 'src'), to: to('src') },
+    { what: 'public', from: path.join(root, 'public'), to: to('public') },
+    { what: 'tools', from: path.join(root, 'tools'), to: to('tools'), hint: 'Dockerfile:29 copies it because src/imvdb.js imports mvlib.mjs' },
+    { what: 'node_modules', from: path.join(root, 'node_modules'), to: to('node_modules'), hint: 'run `npm ci` at the repository root first' },
+    { what: 'package.json', from: path.join(root, 'package.json'), to: to('package.json') },
+  ];
+}
+
+/** The package's own files, as `{ what, from, to }` pairs. `payload()` cannot carry these: the unit
+ *  installs under `/lib/systemd/system` and the scripts under `DEBIAN/`, and dpkg will not run a maintainer
+ *  script without the executable bit - so each script row carries its `mode` and `stage()` applies it. */
+export function support() {
+  const at = (file) => path.join(DEB, file);
+  const row = (what, file, to, mode) => ({ what, from: at(file), to, kind: 'support', ...(mode ? { mode } : {}) });
+  return [
+    row('unit', UNIT, path.posix.join(SYSTEMD, UNIT)),
+    row('postinst', 'postinst', 'DEBIAN/postinst', 0o755),
+    row('prerm', 'prerm', 'DEBIAN/prerm', 0o755),
+    row('postrm', 'postrm', 'DEBIAN/postrm', 0o755),
   ];
 }
 
@@ -125,12 +143,14 @@ export function missing(rows, exists = fs.existsSync) {
 /** Write the deb tree: the payload rows, then `DEBIAN/control`. A row's `to` is where the file lands on
  *  the Pi, so the tree root is prefixed here and the plan reads the way `dpkg -c` will. The output
  *  directory is cleared first, so a row withdrawn from the plan is not left behind in a package that is
- *  otherwise a copy of today. */
+ *  otherwise a copy of today. A row with a `mode` is a maintainer script, and dpkg silently refuses one it
+ *  cannot execute - hence the chmod rather than whatever the checkout happened to hand the copy. */
 export function stage(r, rows, o = {}) {
   const rm = o.rm || fs.rmSync;
   const mkdir = o.mkdir || fs.mkdirSync;
   const cp = o.cp || fs.cpSync;
   const write = o.write || fs.writeFileSync;
+  const chmod = o.chmod || fs.chmodSync;
   const say = o.say || ((line) => console.log(line));
   const inside = (p) => path.join(r.dir, p.replace(/^\/+/, ''));
   rm(r.dir, { recursive: true, force: true });
@@ -138,6 +158,7 @@ export function stage(r, rows, o = {}) {
     if (!row.from) continue;
     mkdir(path.dirname(inside(row.to)), { recursive: true });
     cp(row.from, inside(row.to), { recursive: true, dereference: true });
+    if (row.mode) chmod(inside(row.to), row.mode);
     say(`[build] ${row.what} -> ${row.to}`);
   }
   mkdir(inside('DEBIAN'), { recursive: true });
@@ -146,10 +167,12 @@ export function stage(r, rows, o = {}) {
   return r.dir;
 }
 
-/** `dpkg-deb --build`, and its exit code is the answer - never stderr. */
+/** `dpkg-deb --build`, and its exit code is the answer - never stderr. `--root-owner-group` makes every
+ *  entry root:root inside the archive, which is what a package must carry; without it a build run as a
+ *  normal user either needs fakeroot or ships that user's ids. */
 export function deb(r, o = {}) {
   const run = o.spawn || spawnSync;
-  const done = run('dpkg-deb', ['--build', r.dir, r.file], { stdio: 'inherit' });
+  const done = run('dpkg-deb', ['--root-owner-group', '--build', r.dir, r.file], { stdio: 'inherit' });
   if (done.error) return { code: 1, why: `no dpkg-deb on this machine (${done.error.code}); it ships with dpkg, so a deb is built on Debian or in the container` };
   return { code: done.status ?? 1, why: done.status ? `dpkg-deb exited ${done.status}` : null };
 }
@@ -183,12 +206,12 @@ export function main(artefact, argv = [], io = {}) {
     return 0;
   }
   const r = resolve(artefact, { arch: o.arch, out: o.out });
-  const rows = payload(r, { nodeBin: o.nodeBin });
+  const rows = [...payload(r, { nodeBin: o.nodeBin }), ...support()];
   const absent = missing(rows, io.exists || fs.existsSync);
   say(`[build] ${r.package} ${r.version} ${r.dpkgArch}${o.dryRun ? ' - dry run, nothing is written' : ''}`);
   say(`[build] artefact ${r.file}`);
   for (const line of control(r, o).trimEnd().split('\n')) say(`[build] control  ${line}`);
-  for (const row of rows) say(`[build] payload  ${row.what}: ${row.from} -> ${row.to}`);
+  for (const row of rows) say(`[build] ${row.kind || 'payload'}  ${row.what}: ${row.from} -> ${row.to}`);
   for (const line of absent) say(`[build] absent   ${line}`);
   if (o.dryRun) return 0;
   if (!o.maintainer) {

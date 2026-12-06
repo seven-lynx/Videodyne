@@ -155,8 +155,12 @@ test('the shell keeps the old header and the old profile, and CI follows the art
   assert.match(main, /\{ 'x-videodyne-key': s\.key, 'x-wbtv-key': s\.key \}/, 'the status probe carries both too');
   assert.match(main, /appData'\), 'WBTV', 'settings\.json'/, 'the profile moved with productName, so the old one is read');
   assert.match(main, /catch \{ \/\* unreadable profile/, 'carrying the profile over may not stop the launch');
-  // the checkout may hand this file CRLF endings, so the line break is optional in the pattern
-  assert.match(read('.github/workflows/desktop.yml'), /path: \|\r?\n\s+desktop\/dist\/Videodyne-Desktop-\*/, 'the uploaded artefact');
+  // the checkout may hand this file CRLF endings, so the line break is optional in the pattern. The list of
+  // files moved onto the matrix rows on 2026-12-05 - the Raspberry Pi leg uploads its deb and no update
+  // metadata - so both halves are pinned: the glob a row names, and the step that reads the row.
+  const wf = read('.github/workflows/desktop.yml');
+  assert.match(wf, /files: \|\r?\n\s+desktop\/dist\/Videodyne-Desktop-\*/, 'the uploaded artefact');
+  assert.match(wf, /path: \$\{\{ matrix\.files \}\}/, 'and the upload step takes the list its own row names');
 });
 
 // The fork relationship is the one claim nothing in the suite read: `NOTICE` cannot join `SURFACES`,

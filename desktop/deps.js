@@ -20,20 +20,27 @@ const encoders = require('./ffmpeg');
 const YTDLP_TAG = '2026.11.23';
 const YTDLP_BASE = `https://github.com/yt-dlp/yt-dlp/releases/download/${YTDLP_TAG}`;
 // One executable per architecture, with the digest each one carries in that tag's SHA2-256SUMS.
-// Windows ARM64 runs its own build, so it is pinned rather than left to x64 emulation.
+// Windows ARM64 runs its own build, so it is pinned rather than left to x64 emulation. Linux aarch64 is what
+// a Raspberry Pi runs, and its row is the one that makes Diagnostics work there instead of answering "no
+// yt-dlp build is pinned for linux-arm64". The two `size` figures on the Linux rows are that tag's own asset
+// sizes from the release API - the sum the page shows is what a Full preset actually downloads.
 const YTDLP = {
   'win32-x64': { file: 'yt-dlp.exe', sha256: '622ed48023cac1daa52a3bf3a6ac38f03514de214b5f0fa069389fd0f6d17e5c', size: 23627865 },
   'win32-arm64': { file: 'yt-dlp_arm64.exe', sha256: '9bb324203d02970b70dab6c9f6a48bd5ff185db7859d562cdacd1dc655ccb72a', size: 22824772 },
-  'linux-x64': { file: 'yt-dlp_linux', sha256: '249ddb058234276bc449b9cd9492aad9f133bda5923c61a9e39983ae114ef17d', size: null },
+  'linux-x64': { file: 'yt-dlp_linux', sha256: '249ddb058234276bc449b9cd9492aad9f133bda5923c61a9e39983ae114ef17d', size: 41184064 },
+  'linux-arm64': { file: 'yt-dlp_linux_aarch64', sha256: 'fb847a2e4a9ddc8cf5fcfb4bb7f42ba8969ecf72068def0278074f9d300bd13c', size: 40807480 },
 };
 
 // Piper's own last release, the one `Dockerfile:17` installs. There is no Windows ARM64 build of it, so
 // that machine gets the pair and yt-dlp and is offered the voice in Custom rather than being given a
-// binary it cannot run.
+// binary it cannot run. Linux aarch64 does exist, and that row is what a Raspberry Pi installs: the archive
+// unpacks its own `piper/` directory with a `piper` binary, exactly what `place()` already expects.
 const PIPER_TAG = '2023.11.14-2';
 const PIPER_BASE = `https://github.com/rhasspy/piper/releases/download/${PIPER_TAG}`;
 const PIPER = {
   'win32-x64': { archive: 'piper_windows_amd64.zip', sha256: 'f3c58906402b24f3a96d92145f58acba6d86c9b5db896d207f78dc80811efcea', size: 22477236 },
+  'linux-x64': { archive: 'piper_linux_x86_64.tar.gz', sha256: 'a50cb45f355b7af1f6d758c1b360717877ba0a398cc8cbe6d2a7a3a26e225992', size: 26460462 },
+  'linux-arm64': { archive: 'piper_linux_aarch64.tar.gz', sha256: 'fea0fd2d87c54dbc7078d0f878289f404bd4d6eea6e7444a77835d1537ab88eb', size: 26004717 },
 };
 
 // The voice: `en_GB-alan-medium`, at one commit of the voices repository. The onnx is an LFS object, so
