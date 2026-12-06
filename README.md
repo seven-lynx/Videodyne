@@ -18,7 +18,7 @@
 <p align="center"><b>Videodyne is free, open source and always will be. If it brings you joy, a coffee keeps the updates coming. ☕</b></p>
 
 <p align="center">
-  <img src="Images/Screenshots/guide-browse.gif" alt="The guide in the satellite-hd theme: a Freeview-style grid built from your own library, stepping through the filter chips - every channel, then TV, Movies, Radio, Live, Networks and Genres, then each group of channels you made" width="900"><br>
+  <img src="Images/Screenshots/guide-browse.gif" alt="The guide in the satellite-hd theme: a Freeview-style grid built from your own library, stepping through the filter chips - every channel, then TV, Movies, Music Videos, Radio, Live, Networks and Genres, then each group of channels you made" width="900"><br>
   <sub>The guide, browsing and filtering a real library: every channel, then TV, Movies, Radio, Live, Networks and Genres, then the groups you made.</sub>
 </p>
 
@@ -185,7 +185,7 @@ Rename, renumber or switch off anything in **Setup**. Your edits survive rescans
 ## Highlights
 
 **The TV experience**
-- 📺 **EPG guide grid** with posters, plots, cast and studio, filter chips (TV, Movies, Music, Radio, Live, Networks, Genres) and 9 themes
+- 📺 **EPG guide grid** with posters, plots, cast and studio, filter chips (TV, Movies, Music Videos, Radio, Live, Networks, Genres) and 9 themes
 - ⏯️ **Pause, rewind and skip live TV**, with a "N min left" progress banner and a one-key jump back to live
 - 🕰️ **A real schedule**: planned ahead, saved, and always matching what's on screen. Scroll back through history
 - 📡 **Always tunable**: even between programs, a channel is still on air
@@ -290,9 +290,9 @@ Big playlists (more than 80 streams) start with the first 80 *working* channels 
 
 **Web keys:** the arrows read like a set-top box's remote — in fullscreen Up/Down change channel and Left/Right rewind or fast-forward, with the guide up they browse it, and `-` and `+` are the volume — Enter to watch, 0-9 for a channel number, Space to pause, **S** to stop watching, L to go back to live, **C** to turn subtitles on or off, F for fullscreen, G for the guide, `,` and `.` to rewind or skip, `[` and `]` for the filter chips.
 
-### Find and download music videos (optional)
+### Add music video channels (optional)
 
-Setup > **Music videos** can look up each artist in your music library on [IMVDb](https://imvdb.com/developers/api) (bring your own free app key), show which of their videos you already have, and download the rest into your Music Video folder with the right name, year and genre. It needs a Videodyne password and that one folder mounted **writable** (drop the `:ro` on just that volume). See [docs/FEATURES.md](docs/FEATURES.md#music-video-discovery-and-download-imvdb-optional).
+Setup > **Music videos** offers one optional channel for every genre the guide already names - 28 of them, each naming the curator whose channel it reads (UKF, THE FIRST TAKE, Motown, Nuclear Blast, Blue Note...) - and a channel page or playlist you paste. Adding one files its videos under that genre, so they air on the genre's channel with an Artist - Title lower-third and the pop-up facts. Nothing is downloaded and no disk is used. See [docs/FEATURES.md](docs/FEATURES.md#music-videos).
 
 ### Tidy your music videos (optional)
 
@@ -446,7 +446,7 @@ Scaling and on-screen captions still run on the CPU; only the H.264 encode moves
 | `VIDEODYNE_BROWSE_ROOTS` | `/mnt,/media,/data` | Folders the in-app folder browser may show |
 | `VIDEODYNE_DEBUG` | off | Log every channel start-up with timings |
 
-There are fifteen more: `PORT`, `VIDEODYNE_CONFIG`, `VIDEODYNE_TMP`, `VIDEODYNE_CRF`, `VIDEODYNE_PRESET`, `FFMPEG_PATH`, `FFPROBE_PATH`, `YTDLP_PATH`, `PIPER_BIN`, `PIPER_VOICES`, `VIDEODYNE_FONT`, `VIDEODYNE_SCAN_CONCURRENCY`, `VIDEODYNE_HWACCEL`, `VIDEODYNE_VAAPI_DEVICE` and `IMVDB_BASE`. [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md) lists every one with its default and effect.
+There are fourteen more: `PORT`, `VIDEODYNE_CONFIG`, `VIDEODYNE_TMP`, `VIDEODYNE_CRF`, `VIDEODYNE_PRESET`, `FFMPEG_PATH`, `FFPROBE_PATH`, `YTDLP_PATH`, `PIPER_BIN`, `PIPER_VOICES`, `VIDEODYNE_FONT`, `VIDEODYNE_SCAN_CONCURRENCY`, `VIDEODYNE_HWACCEL` and `VIDEODYNE_VAAPI_DEVICE`. [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md) lists every one with its default and effect.
 
 ### Security
 
