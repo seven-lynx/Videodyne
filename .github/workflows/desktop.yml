@@ -43,9 +43,10 @@ jobs:
     # The rpm target's packager is the fpm 1.9.3 that app-builder 25.1.8 downloads, and the rpm 6.0.1 on
     # ubuntu-latest reads a package's %files from a buildroot that 1.9.3 no longer fills: the tag run died
     # two seconds into the rpm with "File not found" for every entry (fpm#2076, fixed in fpm 1.16.0).
-    # `USE_SYSTEM_FPM` is app-builder's own switch for running the fpm on PATH instead, so the Linux leg
-    # installs one below and this turns it on. The Windows leg never reaches fpm: portable and nsis only,
-    # and neither does the Pi leg - `deb` is assembled by app-builder itself, so it needs no fpm at all.
+    # `USE_SYSTEM_FPM` is app-builder's own switch for running the fpm on PATH instead, and it is set on the
+    # job, so it reaches every leg. The Windows leg never reaches fpm - portable and nsis only - but both
+    # Linux legs do, so the step below is not limited to the one that also builds an rpm: the Pi leg died on
+    # `exec: "fpm": executable file not found in $PATH` the first time it ran (run 47615164712).
     env:
       USE_SYSTEM_FPM: 'true'
     steps:
@@ -61,8 +62,8 @@ jobs:
         working-directory: .
         run: npm ci
       - run: npm install --no-audit --no-fund
-      - name: fpm for the rpm target
-        if: matrix.script == 'dist:linux'
+      - name: fpm, for both Linux legs
+        if: matrix.script != 'dist:win'
         run: |
           sudo gem install fpm --no-document -v '1.18.0'
           fpm --version

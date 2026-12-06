@@ -168,3 +168,16 @@ test('a tag also attaches the headless server debs, built for both architectures
     'a tag attaches it; a manual run keeps it as an artifact and touches no release');
 });
 
+
+// The job-wide `USE_SYSTEM_FPM` is what makes a PATH fpm mandatory on every leg, and the arm64 runner was
+// the one with none: `dist:pi` failed on `exec: "fpm": executable file not found in $PATH` the first time
+// the Pi leg ran (run 47615164712), seconds after electron-builder started. The step that installs it is
+// therefore conditioned on the platform rather than on the one leg that also builds an rpm.
+test('every leg the job-wide system-fpm switch reaches installs fpm first', () => {
+  const wf = read('.github/workflows/desktop.yml');
+  assert.match(wf, /env:\n\s+USE_SYSTEM_FPM: 'true'/, 'the switch is on the job, so it reaches every matrix leg');
+  assert.match(wf, /if: matrix\.script != 'dist:win'\n\s+run: \|\n\s+sudo gem install fpm --no-document -v '1\.18\.0'/,
+    'both Linux legs install it: the rpm one for fpm#2076, and the deb-only Pi leg because the switch is job-wide');
+  assert.match(wf, /fpm --version/, 'and the step proves the binary it installed is the one on PATH');
+});
+
