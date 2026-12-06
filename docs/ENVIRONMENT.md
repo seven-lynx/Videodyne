@@ -68,13 +68,13 @@ Two facts about the defaults themselves:
 | Fact | Value | Where |
 |---|---|---|
 | base image | `node:24-trixie-slim` | `Dockerfile:1` |
-| system packages | `ffmpeg`, `ca-certificates`, `curl`, `fonts-dejavu-core`, `mesa-va-drivers`, `vainfo` (+ Intel drivers on amd64) | `Dockerfile:6-8` |
-| downloaded at build | `yt-dlp` (arch-specific), Piper 2023.11.14-2, two British voices (`alan`, `jenny_dioco`) | `Dockerfile:9-22` |
-| shipped code | `package.json`, `package-lock.json`, `src/`, `public/`, `tools/` | `Dockerfile:25-29` |
-| runtime env | `NODE_ENV=production`, `PORT`, `VIDEODYNE_HOST=0.0.0.0`, `VIDEODYNE_CONFIG=/config`, `VIDEODYNE_TMP=/tmp/videodyne`, `VIDEODYNE_BROWSE_ROOTS=/mnt,/media,/data` | `Dockerfile:31-36` |
-| volume | `/config` | `Dockerfile:38` |
-| health | `GET /healthz` every 30 s, 5 s timeout, 60 s grace, 5 retries | `Dockerfile:40` |
-| command | `node --disable-warning=ExperimentalWarning src/server.js` | `Dockerfile:41` |
+| system packages | `ffmpeg`, `ca-certificates`, `curl`, `fonts-dejavu-core`, `mesa-va-drivers`, `vainfo` (+ Intel drivers on amd64) | `Dockerfile:11-13` |
+| downloaded at build | `yt-dlp` at the tag `packaging/versions.json` names, checked against that row's `sha256` before it is installed; Piper 2023.11.14-2; two British voices (`alan`, `jenny_dioco`) | `Dockerfile:9-30` |
+| shipped code | `package.json`, `package-lock.json`, `src/`, `public/`, `tools/` | `Dockerfile:34-38` |
+| runtime env | `NODE_ENV=production`, `PORT`, `VIDEODYNE_HOST=0.0.0.0`, `VIDEODYNE_CONFIG=/config`, `VIDEODYNE_TMP=/tmp/videodyne`, `VIDEODYNE_BROWSE_ROOTS=/mnt,/media,/data` | `Dockerfile:40-45` |
+| volume | `/config` | `Dockerfile:47` |
+| health | `GET /healthz` every 30 s, 5 s timeout, 60 s grace, 5 retries | `Dockerfile:49` |
+| command | `node --disable-warning=ExperimentalWarning src/server.js` | `Dockerfile:50` |
 
 The compose file publishes **8420 → 8080**, mounts `./config` and the media read-only, and gives
 `/tmp/videodyne` a 2 GB tmpfs (`docker-compose.yml:7-23`). The tmpfs size is the pause/rewind ceiling, and
@@ -123,7 +123,7 @@ what the app fetches lives in the profile, which is where `config.js:52-53,107-1
 ## Exposure
 
 The server binds `VIDEODYNE_HOST` (`server.js:864`): `127.0.0.1` on a workstation, `0.0.0.0` in the
-image (`Dockerfile:33`) so a published port still reaches it. That port is plain http, which is right for
+image (`Dockerfile:42`) so a published port still reaches it. That port is plain http, which is right for
 the LAN: the TVs, the desktop window and the web UI dial it and never meet a certificate.
 
 The desktop app's LAN answer is `::` rather than `0.0.0.0` (`desktop/embedded.js` `lanHost`): one

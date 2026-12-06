@@ -6,7 +6,7 @@ plain source; nothing is compiled.
 
 ## 1. The entry point
 
-`src/server.js` is the only executable. `npm start`, `Dockerfile:40` and the desktop supervisor all
+`src/server.js` is the only executable. `npm start`, `Dockerfile:49` and the desktop supervisor all
 run it, and it does three unremarkable things that shape the codebase:
 
 - it **listens at import time** (`server.js:603`), so no test may import it — which is why
@@ -105,7 +105,7 @@ Three consequences worth knowing before adding a module:
 - **`db` is passed, never imported twice.** A module that needs storage takes it as its first
   argument; that is what keeps the suite able to run against `new DatabaseSync(':memory:')`.
 - **`tools/` is part of the server.** `imvdb.js:11-12` imports `mvlib.mjs` and `mvfix.mjs`, and
-  `Dockerfile:29` copies the directory. Deleting `tools/` breaks the image at import, not at runtime.
+  `Dockerfile:38` copies the directory. Deleting `tools/` breaks the image at import, not at runtime.
 - **Importing `server.js` is a cycle by definition**, and it binds a port — never do it from a test.
 
 ## 3. The six surfaces

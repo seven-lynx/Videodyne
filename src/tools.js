@@ -2,11 +2,11 @@
 // or caption font costs exactly one feature (docs/ENVIRONMENT.md, "Optional binaries"), so the
 // warning that names it carries the button that fetches it: a pinned archive, hash-checked before a
 // single byte is unpacked, into the config folder - the one place that survives a container
-// recreate (`Dockerfile:38`).
+// recreate (`Dockerfile:47`).
 //
 // The shape is `desktop/ffmpeg.js`'s on purpose: that file already solves this download, so this is
 // the same pins, the same constant-time digest, the same `tar -xf`. `desktop/` is not shipped
-// (`Dockerfile:27-29`), which is why the two copies exist and `test/tools-install.test.js` asserts
+// (`Dockerfile:36-38`), which is why the two copies exist and `test/tools-install.test.js` asserts
 // they agree.
 //
 // Nothing optional is spawned or imported here: a missing binary is still discovered by the feature
@@ -24,8 +24,9 @@ const DOWNLOAD_TIMEOUT = 900000; // 15 minutes: ffmpeg is 188 MB on a slow line
 const exe = (name, platform) => name + (platform === 'win32' ? '.exe' : '');
 
 /**
- * One immutable tag per tool, and a digest per platform - never `latest` (`Dockerfile:9-11` can
- * float, a button cannot: a digest is the only thing that makes a download safe to run).
+ * One immutable tag per tool, and a digest per platform - never `latest` (the container takes the same
+ * kind of row from `packaging/versions.json`, at `Dockerfile:14-19`, and R9 fails a fetch that floats: a
+ * digest is the only thing that makes a download safe to run).
  *
  *  - piper `2023.11.14-2` publishes no checksums file, so its three digests were measured here on
  *    2026-12-01 by downloading each archive and hashing it with `Get-FileHash -Algorithm SHA256`.

@@ -1,7 +1,7 @@
 # Tools
 
 Scripts under `tools/`. Two of them are **part of the server**, which is why the directory is copied into
-the image (`Dockerfile:29`) rather than shipped alongside it.
+the image (`Dockerfile:38`) rather than shipped alongside it.
 
 | Tool | Runs where | What it does |
 |---|---|---|

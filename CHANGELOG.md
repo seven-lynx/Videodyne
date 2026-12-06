@@ -11,6 +11,15 @@ here.
 
 ## [Unreleased]
 
+### Fixed
+
+- The **container installs a named yt-dlp release** — the same one the desktop installer pins — and
+  checks the file against a recorded digest before it runs it. Until now the image took whatever the
+  project's newest release was on the day it was built, so two images a week apart could resolve a music
+  channel differently and neither could say which build it carried. `packaging/versions.json` now holds
+  the release and the two Linux digests, the build reads that row and refuses a file whose digest is not
+  the one recorded, and a newer release cannot reach a channel merely by being newer.
+
 ## [0.1.8] - 2026-12-06
 
 ### Added

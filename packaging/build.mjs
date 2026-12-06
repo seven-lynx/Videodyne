@@ -114,7 +114,7 @@ export function payload(r, o = {}) {
     { what: 'node', from: node, to: to('bin/node'), hint: `unpack ${r.node} into packaging/cache/ (P2) or pass --node-bin` },
     { what: 'src', from: path.join(root, 'src'), to: to('src') },
     { what: 'public', from: path.join(root, 'public'), to: to('public') },
-    { what: 'tools', from: path.join(root, 'tools'), to: to('tools'), hint: 'Dockerfile:29 copies it because src/imvdb.js imports mvlib.mjs' },
+    { what: 'tools', from: path.join(root, 'tools'), to: to('tools'), hint: 'Dockerfile:38 copies it because src/imvdb.js imports mvlib.mjs' },
     { what: 'node_modules', from: path.join(root, 'node_modules'), to: to('node_modules'), hint: 'run `npm ci` at the repository root first' },
     { what: 'package.json', from: path.join(root, 'package.json'), to: to('package.json') },
   ];
