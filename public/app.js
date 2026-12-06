@@ -830,7 +830,9 @@ async function toggleSubtitles() {
     : `Subtitles ${next === 'always' ? 'always' : 'only when the audio is not your language'} (the whole server), from the next program`);
 }
 
-// ---- on-screen banner: channel, what's on with a progress bar + minutes left, what's next, and pause/rewind state
+// ---- the player's info box: channel or film, what's on, the buttons, and pause/rewind state. It owns the
+// top of a fullscreen picture; the transport (further down this file) owns the bottom, and the two clocks
+// live there (PLYR C1).
 let osdTimer, osdTick, osdDigits = '', osdSay = '', osdInfo = false; // osdInfo: the I key's details are in it
 let osdKey = ''; // what the banner last drew: a rebuild with the same key is a poster re-decoded and nothing gained
 const playingChannel = () => S.allChannels.find((c) => c.id === S.playing);
@@ -856,13 +858,13 @@ const fmtClock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padS
 function renderOsd() {
   const osd = $('#osd');
   if (osdDigits) return paintOsd(osd, `digits|${osdDigits}`, () => [h('span', { class: 'n' }, osdDigits + '_')]);
-  const ch = playingChannel();
-  if (!ch) { if (osdSay) paintOsd(osd, `say|${osdSay}`, () => [h('div', { class: 'l now' }, osdSay)]); return false; }
+  const ch = playingChannel(), vod = S.playingVod;
+  if (!ch && !vod) { if (osdSay) paintOsd(osd, `say|${osdSay}`, () => [h('div', { class: 'l now' }, osdSay)]); return false; }
   const note = osdSay ? [h('div', { class: 'l now' }, osdSay)] : [];
   const fs = !!document.fullscreenElement; // the picture fills the screen, so the arrows (and this hint) are the player's
-  const behindRaw = behindSec(), behind = behindRaw > 20 ? behindRaw : 0; // a few seconds of live latency is normal
+  const behindRaw = ch ? behindSec() : 0, behind = behindRaw > 20 ? behindRaw : 0; // a few seconds of live latency is normal
   const t = Date.now() / 1000 - behind;                                    // the broadcast time we are actually watching
-  const cur = currentOf(ch, t), nxt = nextOf(ch, t);
+  const cur = ch ? currentOf(ch, t) : null, nxt = ch ? nextOf(ch, t) : null;
   const state = video.paused ? '⏸ Paused' : behind ? `⏪ ${fmtClock(behind)} behind live` : '';
   // music and radio: follow the track being watched (a programme is half an hour of tracks)
   const trk = cur?.trk?.find((x) => x[0] <= t && x[1] > t);
@@ -870,21 +872,34 @@ function renderOsd() {
   const [from, to] = trk ? [trk[0], trk[1]] : cur ? [cur.start, cur.end] : [0, 1];
   const pct = cur ? Math.min(100, Math.max(0, ((t - from) / Math.max(1, to - from)) * 100)) : 0;
   const left = cur ? Math.max(1, Math.ceil((to - t) / 60)) : 0;
-  const det = osdInfo && fs ? nowDetail(ch, t) : null; // the I key: the guide header's words, in this banner
-  const detItem = osdInfo && fs ? (nowEntry(ch, t)?.item || '') : '';
+  // the poster belongs to what is playing - the programme or track on a channel, the file itself for a film -
+  // and it fills the top box of a fullscreen picture (PLYR C1); a window's strip keeps the size it had
+  const poster = fs ? (ch ? (nowEntry(ch, t)?.item || '') : vod.id) : '';
+  const det = ch && osdInfo && fs ? nowDetail(ch, t) : null; // the I key: the guide header's words, in this banner
+  const detItem = det ? (nowEntry(ch, t)?.item || '') : '';
+  // the buttons the box carries in fullscreen - out to the guide, and (PLYR C4) into the library for this programme
+  const acts = fs ? h('div', { class: 'acts' }, h('button', { class: 'osdbtn', onclick: () => exitFullscreen() }, '☰ Back to Guide')) : null;
   // Everything the bar shows, in the order it shows it: the same key means the same picture, down to the poster.
-  const key = [osdSay, ch.id, ch.number ?? '', ch.name, state, cur?.id ?? '', trk?.[0] ?? '', trk?.[2] ?? '',
-    Math.round(pct), left, fmtTime(to), nxt?.id ?? '', nxtTrk?.[0] ?? '', behind ? 1 : 0, fs ? 1 : 0,
+  // A window's clock rides on this banner; a fullscreen picture's rides on the transport, which repaints itself.
+  const key = [osdSay, ch?.id ?? `vod${vod.id}`, ch?.number ?? '', ch?.name ?? vod.title ?? '', state, cur?.id ?? '',
+    trk?.[0] ?? '', trk?.[2] ?? '', nxt?.id ?? '', nxtTrk?.[0] ?? '', behind ? 1 : 0, fs ? 1 : 0, poster,
+    ...(fs ? [] : [Math.round(pct), left, fmtTime(to)]),
     `${detItem}:${detItem && S.detail.has(detItem) ? 1 : 0}`].join('|');
   return paintOsd(osd, key, () => [
     ...note,
-    h('div', {}, h('span', { class: 'n' }, ch.number ?? ''), h('span', { class: 'nm' }, ch.name), state ? h('span', { class: 'st' }, state) : null),
-    det ? null : cur ? h('div', { class: 'l now' }, trk ? trk[2] : `${cur.title}${cur.subtitle ? ' – ' + cur.subtitle : ''}`) : h('div', { class: 'l now' }, 'Adverts and announcements'),
-    cur ? h('div', { class: 'prog' }, h('div', { class: 'bar' }, h('i', { style: `width:${pct}%` })), h('span', {}, trk ? `${fmtClock(Math.max(0, to - t))} left · until ${fmtTime(to)}` : `${left} min left · until ${fmtTime(cur.end)}`)) : null,
-    nxtTrk ? h('div', { class: 'l' }, `Next: ${nxtTrk[2]}  (${fmtTime(nxtTrk[0])})`) : nxt ? h('div', { class: 'l' }, `Next: ${nxt.title}  (${fmtTime(nxt.start)})`) : null,
-    det,
-    fs && !det ? h('div', { class: 'l' }, '←/→ rewind · ↑/↓ channel · -/+ volume') : null,
-    behind ? h('div', { class: 'l' }, 'Press L (or End) to jump back to live') : null,
+    h('div', { class: 'osdtop' },
+      poster ? h('div', { class: 'osdart' }, art(poster)) : null,
+      h('div', { class: 'osdtext' },
+        h('div', { class: 'osdline' },
+          h('div', { class: 'osdwho' }, h('span', { class: 'n' }, ch?.number ?? ''), h('span', { class: 'nm' }, ch ? ch.name : vod.title), state ? h('span', { class: 'st' }, state) : null),
+          acts),
+        ch ? (det ? null : cur ? h('div', { class: 'l now' }, trk ? trk[2] : `${cur.title}${cur.subtitle ? ' – ' + cur.subtitle : ''}`) : h('div', { class: 'l now' }, 'Adverts and announcements')) : null,
+        // a window keeps the progress bar this box has always drawn: a live channel has no transport there
+        !fs && cur ? h('div', { class: 'prog' }, h('div', { class: 'bar' }, h('i', { style: `width:${pct}%` })), h('span', {}, trk ? `${fmtClock(Math.max(0, to - t))} left · until ${fmtTime(to)}` : `${left} min left · until ${fmtTime(cur.end)}`)) : null,
+        nxtTrk ? h('div', { class: 'l' }, `Next: ${nxtTrk[2]}  (${fmtTime(nxtTrk[0])})`) : nxt ? h('div', { class: 'l' }, `Next: ${nxt.title}  (${fmtTime(nxt.start)})`) : null,
+        det,
+        fs && !det ? h('div', { class: 'l' }, ch ? '←/→ rewind · ↑/↓ channel · -/+ volume' : '←/→ rewind · Space pause') : null,
+        behind ? h('div', { class: 'l' }, 'Press L (or End) to jump back to live') : null)),
   ]);
 }
 function showOsd(ms = 4500) {
@@ -897,16 +912,16 @@ function showOsd(ms = 4500) {
   // a seek or a re-tune moves what the card describes; it stays the same programme otherwise
   if ($('#infocard').classList.contains('show')) renderInfoCard(true);
   osd.classList.add('show');
-  paintFilm(); // a film's transport is the banner's company: one comes up, the other does (ODPL A4)
+  paintTransport(); // a new picture or a pause moves what its two clocks read
   clearInterval(osdTick);
   osdTick = setInterval(renderOsd, 1000);
   if ((repainted || !wasUp) && (!video.paused || osdDigits)) { clearTimeout(osdTimer); osdTimer = setTimeout(hideOsd, ms); } // stays up while paused
 }
-function hideOsd() { clearInterval(osdTick); osdSay = ''; osdInfo = false; osdKey = ''; $('#osd').classList.remove('show'); closeInfoCard(); paintFilm(); }
+function hideOsd() { clearInterval(osdTick); osdSay = ''; osdInfo = false; osdKey = ''; $('#osd').classList.remove('show'); closeInfoCard(); paintTransport(); }
 
 /**
- * The I key's read-more, drawn into the banner itself: the poster and the words the guide header gives -
- * title, times, plot, cast - so fullscreen has one box, at the bottom, instead of a second one over the
+ * The I key's read-more, drawn into the info box itself: the poster and the words the guide header gives -
+ * title, times, plot, cast - so fullscreen has one box, at the top, instead of a second one over the
  * picture. A gap in the schedule says so in place of a title.
  */
 function nowDetail(ch, t) {
@@ -1017,7 +1032,7 @@ video.addEventListener('play', () => { if (S.playing != null) showOsd(3000); });
 function togglePause() {
   if (S.playing == null && !S.playingVod) return;
   if (video.paused) video.play().catch(() => {}); else video.pause();
-  paintFilm();
+  paintTransport();
 }
 
 /**
@@ -1074,52 +1089,79 @@ function odSeek(sec) {
     video.play().catch(() => {});
     say(`Starting at ${od.clock(at)}…`, 2500);
   }
-  paintFilm();
+  paintTransport();
   odReport(); // a seek is a place worth storing, even if the tab closes a second later
 }
 
 /**
- * The film's transport (ODPL A4): pause, ten seconds either way, stop, a bar and `12:34 / 1:52:00`.
+ * The player's transport (PLYR C1): pause, ten seconds either way, stop, a track and `12:34 / 29:00`.
  *
- * It is built here rather than in `index.html` because that file is brand-only (`L2 8eafa5a`), and it is
- * the same control for both rungs of the ladder: the buttons ask `odSeek`, so nothing here needs to know
- * whether the picture is a file the browser reads or one the encoder is building.
+ * One bar for both sources. A file counts in its own seconds (`vodPos`/`vodDur`); a channel counts the
+ * programme it is airing - a music channel's track - and `-10s`/`+10s` move the server's rolling buffer
+ * inside that window. The buttons ask the keys' own functions (`seekBy`, `togglePause`, `stopPlaying`),
+ * so nothing here knows whether the picture is a file, a pipe or a live channel. Built here rather than
+ * in `index.html` because that file is brand-only (`L2 8eafa5a`).
  */
-const filmEls = { el: null, play: null, time: null, fill: null };
-function filmBar() {
-  if (filmEls.el) return filmEls.el;
-  const btn = (label, title, onclick) => h('button', { class: 'odfbtn', title, onclick }, label);
-  filmEls.play = btn('⏸', 'Pause (Space)', () => togglePause());
-  filmEls.time = h('span', { class: 'odftime' });
-  filmEls.fill = h('i');
-  filmEls.el = h('div', { class: 'odfilm', id: 'odfilm' },
-    btn('⏪', 'Back 10 seconds (,)', () => odSeek(-10)),
-    filmEls.play,
-    btn('⏩', 'Forward 10 seconds (.)', () => odSeek(10)),
+const transportEls = { el: null, play: null, time: null, left: null, fill: null };
+function transportBar() {
+  if (transportEls.el) return transportEls.el;
+  const btn = (label, title, onclick) => h('button', { class: 'tbtn', title, onclick }, label);
+  transportEls.play = btn('⏸', 'Pause (Space)', () => togglePause());
+  transportEls.time = h('span', { class: 'ttime' });
+  transportEls.left = h('span', { class: 'ttime' });
+  transportEls.fill = h('i');
+  transportEls.el = h('div', { class: 'transport', id: 'transport' },
+    btn('⏪', 'Back 10 seconds (,)', () => seekBy(-10)),
+    transportEls.play,
+    btn('⏩', 'Forward 10 seconds (.)', () => seekBy(10)),
     btn('✕', 'Stop watching (S)', () => stopPlaying()),
-    h('div', { class: 'odftrack' }, filmEls.fill),
-    filmEls.time);
-  $('#player').append(filmEls.el);
-  return filmEls.el;
+    h('div', { class: 'ttrack' }, transportEls.fill),
+    transportEls.time,
+    transportEls.left);
+  $('#player').append(transportEls.el);
+  return transportEls.el;
+}
+
+/** The window a channel is playing through right now: a music slot follows the track being heard. */
+function airWindow(ch, t) {
+  const cur = ch ? currentOf(ch, t) : null;
+  const trk = cur?.trk?.find((x) => x[0] <= t && x[1] > t);
+  return trk ? [trk[0], trk[1]] : cur ? [cur.start, cur.end] : null;
 }
 
 /**
- * Draw the transport, or take it away. In a window it stays up for as long as the film does; in fullscreen it
- * is the banner's company - both up, or neither - and the banner is what `showOsd`/`hideOsd` already decide.
+ * Where the track's fill sits, and what the two clocks read: the film's own seconds, or the programme the
+ * channel is airing at the broadcast time actually on screen (a rewind moves the window with it).
  */
-function paintFilm() {
-  const el = filmBar(), on = !!S.playingVod;
-  el.classList.toggle('show', on && (!document.fullscreenElement || $('#osd').classList.contains('show')));
-  if (!on) return;
-  const at = vodPos(), dur = vodDur();
-  filmEls.play.textContent = video.paused ? '▶' : '⏸';
-  filmEls.play.title = video.paused ? 'Play (Space)' : 'Pause (Space)';
-  filmEls.fill.style.width = `${dur > 0 ? Math.min(100, Math.max(0, (at / dur) * 100)) : 0}%`;
-  filmEls.time.textContent = `${od.clock(at)} / ${dur > 0 ? od.clock(dur) : '—'}`;
+function transportPlace() {
+  if (S.playingVod) { const at = vodPos(), dur = vodDur(); return { at, dur }; }
+  const ch = playingChannel();
+  if (!ch) return null;
+  const raw = behindSec(), behind = raw > 20 ? raw : 0; // a few seconds of live latency is normal
+  const t = Date.now() / 1000 - behind, win = airWindow(ch, t);
+  return win ? { at: Math.max(0, t - win[0]), dur: Math.max(0, win[1] - win[0]) } : { at: 0, dur: 0 };
 }
-video.addEventListener('timeupdate', () => { if (S.playingVod) paintFilm(); });
-video.addEventListener('play', () => { if (S.playingVod) paintFilm(); });
-video.addEventListener('pause', () => { if (S.playingVod) paintFilm(); });
+
+/**
+ * Draw the transport, or take it away. In fullscreen it is up for whatever plays - a channel or a film,
+ * because pause and stop are the same two keys either way; in a window it stays up for a film alone,
+ * which is where it shipped (ODPL A4). Nothing here waits on the info box: each one owns its half of
+ * the frame (PLYR C1).
+ */
+function paintTransport() {
+  const el = transportBar(), film = !!S.playingVod, live = S.playing != null;
+  el.classList.toggle('show', (film || live) && (!!document.fullscreenElement || film));
+  if (!film && !live) return;
+  transportEls.play.textContent = video.paused ? '▶' : '⏸';
+  transportEls.play.title = video.paused ? 'Play (Space)' : 'Pause (Space)';
+  const p = transportPlace() || { at: 0, dur: 0 };
+  transportEls.fill.style.width = `${p.dur > 0 ? Math.min(100, Math.max(0, (p.at / p.dur) * 100)) : 0}%`;
+  transportEls.time.textContent = `${od.clock(p.at)} / ${p.dur > 0 ? od.clock(p.dur) : '—'}`;
+  transportEls.left.textContent = p.dur > 0 ? `${od.clock(Math.max(0, p.dur - p.at))} left` : '';
+}
+video.addEventListener('timeupdate', () => paintTransport());
+video.addEventListener('play', () => paintTransport());
+video.addEventListener('pause', () => paintTransport());
 function goLive() {
   if (!S.hls) return;
   video.currentTime = S.hls.liveSyncPosition || video.currentTime;
@@ -1131,10 +1173,8 @@ const goFullscreen = () => { if (!document.fullscreenElement) $('#player').reque
 const exitFullscreen = () => { if (document.fullscreenElement) document.exitFullscreen(); };
 const toggleFullscreen = () => (document.fullscreenElement ? exitFullscreen() : goFullscreen());
 $('#video').addEventListener('dblclick', toggleFullscreen);
-$('#backBtn').addEventListener('click', exitFullscreen);
-$('#stopBtn').addEventListener('click', stopPlaying);
 document.addEventListener('fullscreenchange', () => {
-  paintFilm(); // out of fullscreen the transport stays up for as long as the film does (ODPL A4, Q3)
+  paintTransport(); // out of fullscreen the transport stays up for a film alone (PLYR C1)
   // back on the guide: highlight what is currently playing
   if (!document.fullscreenElement && S.playing != null) {
     const ci = S.channels.findIndex((c) => c.id === S.playing);

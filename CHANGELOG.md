@@ -34,6 +34,11 @@ here.
   quotes an uploader wrapped the song in, so `EXO-KASE - 'Waking Up The City' MV` becomes `EXO-KASE` /
   `Waking Up The City`. Only the end of a title is touched, so a song called `MTV` keeps its name, and
   the bracketed forms behave exactly as before.
+- The fullscreen player is one layout instead of two corners. **Back to Guide** and the picture's
+  poster and words sit in an info box at the top; a transport with pause, ten seconds either way,
+  **Stop**, a seek bar and `12:34 / 29:00` runs along the bottom. A channel counts the programme it is
+  airing, a film counts its own file, and it is the same bar for both - so the separate **Stop
+  watching** button in the corner has gone.
 
 ### Removed
 

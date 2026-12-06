@@ -79,7 +79,7 @@ button, input, select, textarea { font: inherit; color: inherit; text-transform:
 .osd .n { font-size: 1.6em; font-weight: 700; color: var(--sel); margin-right: 10px; }
 .osd .nm { font-weight: 700; }
 .osd .l { color: var(--dim); font-size: .9em; margin-top: 2px; }
-.player:fullscreen .osd { font-size: 1.4em; }
+.player:fullscreen .osd { font-size: 1.4em; top: 4%; bottom: auto; }
 /* the I key in fullscreen folds the guide header's reading into the banner: poster, title, plot, cast. One
    box, at the bottom of the picture - nothing sits over the video it describes. */
 .osd .det { display: flex; gap: 14px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--frame); }
@@ -111,18 +111,15 @@ button, input, select, textarea { font: inherit; color: inherit; text-transform:
    above it is transformed, so it lands over the guide. Under the setup dialog (z-index 50), and it takes no
    clicks itself - the pointer passes through to the guide, so clicking another row moves the card. */
 .infocard.guide { position: fixed; left: 50%; top: 50%; right: auto; transform: translate(-50%, -50%); width: min(680px, 88vw); max-height: 84vh; overflow: hidden; display: block; z-index: 45; box-shadow: 0 18px 60px rgba(0, 0, 0, .6); }
-.backbtn { position: absolute; top: 16px; left: 16px; z-index: 5; opacity: 0; pointer-events: none; transition: opacity .25s; padding: 8px 16px; font-size: 1em; }
-.player:fullscreen:hover .backbtn { opacity: 1; pointer-events: auto; }
-.player:not(:fullscreen) .backbtn { display: none; }
-/* the player's second control: "stop watching" sits opposite Back, and leaves the stream the way S does */
-.stopbtn { left: auto; right: 16px; }
-/* Skip Ads (src/skip.js): the one control that has to be up without being asked for, so it sits top-centre -
-   clear of Back on the left, Stop on the right and the banner at the bottom - on a translucent plate, and it
-   is drawn only while the server says a break it can cut is on air. Above the OSD and the CRT texture (2),
-   below the setup dialog (50). */
-.skipbtn { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 6; padding: 6px 16px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .45); background: rgba(0, 0, 0, .55); color: #fff; font-weight: 700; letter-spacing: .02em; cursor: pointer; opacity: .72; transition: opacity .2s, background .2s; }
+/* Back to Guide and Stop are not corner buttons any more: they are drawn inside the player's info box, so
+   they travel with the rest of the chrome instead of hovering over the picture (PLYR C1). */
+/* Skip Ads (src/skip.js): the one control that has to be up without being asked for, so it sits bottom-right,
+   clear of the info box at the top and just above the transport - on a translucent plate, and it is drawn
+   only while the server says a break it can cut is on air. Above the OSD and the CRT texture (2), below the
+   setup dialog (50). */
+.skipbtn { position: absolute; right: 16px; bottom: 66px; z-index: 6; padding: 6px 16px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .45); background: rgba(0, 0, 0, .55); color: #fff; font-weight: 700; letter-spacing: .02em; cursor: pointer; opacity: .72; transition: opacity .2s, background .2s; }
 .skipbtn:hover, .skipbtn:focus-visible { opacity: 1; background: rgba(0, 0, 0, .8); }
-.player:fullscreen .skipbtn { font-size: 1.4em; padding: 8px 22px; }
+.player:fullscreen .skipbtn { bottom: 92px; font-size: 1.4em; padding: 8px 22px; }
 
 .info { flex: 1; min-width: 0; display: flex; gap: 14px; }
 .info img { height: 150px; border-radius: var(--radius); border: 2px solid var(--frame); align-self: flex-start; background: #000; }
@@ -217,10 +214,17 @@ textarea { width: 100%; min-height: 80px; }
 .logochip { margin-left: 8px; color: var(--accent); font-size: .8em; white-space: nowrap; }
 .guide { border-top: 0; }
 
-/* ---------- info banner: progress + minutes left, pause / rewind state ---------- */
-.osd > div:first-child { display: flex; align-items: baseline; }
+/* ---------- the info box: what is playing, its buttons, and pause / rewind state ---------- */
+.osd .osdtop { display: flex; gap: 14px; align-items: flex-start; }
+.osd .osdart img { height: 76px; border-radius: var(--radius); border: 2px solid var(--frame); background: #000; }
+.osd .osdtext { flex: 1; min-width: 0; }
+.osd .osdline { display: flex; align-items: baseline; }
+.osd .osdwho { display: flex; align-items: baseline; flex: 1; min-width: 0; }
 .osd .st { margin-left: auto; color: var(--sel); font-weight: 700; }
+.osd .acts { display: flex; gap: 8px; margin-left: 12px; }
+.osd .acts button { pointer-events: auto; padding: 4px 12px; font-size: .68em; border-radius: 999px; }
 .osd .l.now { color: var(--txt); font-weight: 700; margin-top: 4px; font-size: 1.05em; }
+/* the window's own clock: a live channel has no transport in a window, so the box keeps its bar there */
 .osd .prog { display: flex; align-items: center; gap: 12px; margin: 7px 0 3px; }
 .osd .prog .bar { flex: 1; height: 9px; border-radius: 5px; background: rgba(255, 255, 255, .2); overflow: hidden; }
 .osd .prog .bar i { display: block; height: 100%; background: var(--accent); border-radius: 5px; }
@@ -444,17 +448,16 @@ textarea { width: 100%; min-height: 80px; }
 [data-theme="satellite"] .cell.sel .s { color: #222; }
 [data-theme="satellite-hd"] .cell.now.sel .t { color: var(--sel-txt); }
 
-/* The file's transport (ODPL A4). It lives in the player because it is the picture's, built in JS because
-   `index.html` is brand-only, and it sits at the top of the frame rather than the bottom: the banner owns
-   the bottom in fullscreen, and a transport that covers the banner hides the thing it is driving. Every
-   measure is a token a theme already sets, so all twelve keep their own glass and their own accent. */
-.odfilm { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 5; display: none; align-items: center; gap: 6px; max-width: calc(100% - 16px); padding: 6px 10px; border-radius: 999px; background: color-mix(in srgb, var(--cell2) 92%, transparent); border: 1px solid var(--frame); }
-.odfilm.show { display: flex; }
-.odfbtn { flex: 0 0 auto; width: 28px; height: 28px; padding: 0; border-radius: 50%; font-size: .9em; line-height: 1; }
-.odfbtn:hover { border-color: var(--accent); }
-.odftrack { flex: 1 1 60px; min-width: 28px; height: 5px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, var(--txt) 22%, transparent); }
-.odftrack i { display: block; height: 100%; width: 0; background: var(--sel); }
-.odftime { flex: 0 0 auto; font-size: .76em; color: var(--dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.player:fullscreen .odfilm { top: 14px; padding: 8px 14px; gap: 10px; }
-.player:fullscreen .odfbtn { width: 38px; height: 38px; font-size: 1.1em; }
-.player:fullscreen .odftime { font-size: .95em; }
+/* The player's transport (PLYR C1). It sits at the bottom of the frame and the info box owns the top, so the
+   two never cover each other; in fullscreen it is up for a channel and a film alike, and in a window for a
+   film alone. Every measure is a token a theme already sets, so all twelve keep their own glass and accent. */
+.transport { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 6; display: none; align-items: center; gap: 6px; max-width: calc(100% - 16px); padding: 6px 10px; border-radius: 999px; background: color-mix(in srgb, var(--cell2) 92%, transparent); border: 1px solid var(--frame); }
+.transport.show { display: flex; }
+.tbtn { flex: 0 0 auto; width: 28px; height: 28px; padding: 0; border-radius: 50%; font-size: .9em; line-height: 1; }
+.tbtn:hover { border-color: var(--accent); }
+.ttrack { flex: 1 1 60px; min-width: 28px; height: 5px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, var(--txt) 22%, transparent); }
+.ttrack i { display: block; height: 100%; width: 0; background: var(--sel); }
+.ttime { flex: 0 0 auto; font-size: .76em; color: var(--dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.player:fullscreen .transport { bottom: 18px; padding: 8px 14px; gap: 10px; }
+.player:fullscreen .tbtn { width: 38px; height: 38px; font-size: 1.1em; }
+.player:fullscreen .ttime { font-size: .95em; }
