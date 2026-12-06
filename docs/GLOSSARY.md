@@ -12,9 +12,9 @@ Terms that mean something specific here, with the file that decides them.
 | **program** | one entry in the guide: a start, an end, an item | `db.js:85-89` |
 | **block** | one playable piece inside a program. A program is usually several blocks | `db.js:90-96` |
 | **segment** | a 4-second HLS file written by ffmpeg; what a player actually fetches | `broadcaster.js` `SEG_SECONDS` |
-| **run** | one ffmpeg process, one block; `r<n>_<seg>.ts` is its output | `runFfmpeg` `broadcaster.js:663-694` |
+| **run** | one ffmpeg process, one block; `r<n>_<seg>.ts` is its output | `runFfmpeg` `broadcaster.js:688-719` |
 | **reel** | an advert longer than 10 minutes — a recorded ad break, entered at a random offset unless its adverts were cut out at import (`ads.cuts`) | `scheduler.js:105` `REEL`, `adSpots` `scheduler.js:183` |
-| **ident** | a short station identity clip before a program: generated, or one of yours | `IDENT_SECONDS` `scheduler.js:269`, `runIdent` `broadcaster.js:633-653` |
+| **ident** | a short station identity clip before a program: generated, or one of yours | `IDENT_SECONDS` `scheduler.js:269`, `runIdent` `broadcaster.js:658-678` |
 | **promo** | the "coming up next" announcement: a script, then a Piper recording | `promo.js`, `tts.js` |
 | **closedown / sign-off** | the overnight test card | `signOffEnd` `scheduler.js:293-305` |
 | **horizon** | how far ahead the schedule exists: 14 hours | `HORIZON_HOURS` `scheduler.js:16` |

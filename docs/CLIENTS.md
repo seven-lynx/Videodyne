@@ -33,6 +33,7 @@ Measured from the source, not from intent:
 | `GET /vod/:id/stream?pos=` | ✓ | ✓ | - no app yet | - no app yet | - no app yet |
 | `GET /live/:id/index.m3u8` + segments | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `POST /live/:id/stop` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `GET /api/channels/:id/airing`, `POST /api/channels/:id/skip` | ✓ | ✓ | - planned | - planned | - planned |
 | `GET /api/settings`, `PUT /api/settings` | ✓ | ✓ | ✓ | ✓ | - keeps its own |
 | `GET /api/scan`, `POST /api/scan` | ✓ | ✓ | ✓ | ✓ | - setup |
 | `GET /api/libraries`, `/api/browse`, `/api/sources` | ✓ | ✓ | - setup | - setup | - setup |
@@ -108,7 +109,7 @@ it; `−`/`+` volume, `,`/`.` seek, Enter, 0–9, Space, `S` to stop watching, `
   and every encoder it started. Leaving the stream is `/live/:id/stop` for this viewer alone, so a TV
   watching the same channel is untouched. Embedded mode is a flag
   in the profile (`"embedded": true`, or `VIDEODYNE_EMBEDDED=1`) until the first-run wizard offers it.
-  It binds every interface rather than loopback only, because `server.js:534` still hardcodes `0.0.0.0`.
+  It binds every interface rather than loopback only, because `server.js:535` still hardcodes `0.0.0.0`.
   Fullscreen is always escapable: `Esc` leaves it whether the player asked for it or `F11` did, and the
   window comes back with its title bar and resize border (`desktop/session.js`, `escapeAction`).
 - **The desktop app updates itself, and says which copies cannot.** An installed copy reads

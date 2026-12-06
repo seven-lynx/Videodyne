@@ -71,6 +71,11 @@ The complete feature list, by area. For what's new in each version see the [rele
   - **Natural speech**: years ("nineteen eighty-nine"), episode codes ("season four, episode ten"), abbreviations, numbers and punctuation pauses are said the way a person would say them.
   - Choose how many programs to mention and how long the slot may run; announcements never hold up a tune-in.
 - **Classic ad breaks**: mid-program breaks of a length and frequency you set, on TV and film channels, after each half-hour rotation on a clips channel, and between the programs of a spoken-word station. Every channel has its own switch (Setup > Channels, the **Ads** column), and a channel you made starts with it off.
+- **Skip Ads**: while a break is on air the player offers a translucent **Skip Ads** button. It ends the break
+  on the channel and pulls the rest of that channel's evening back by the time it saved, so the picture
+  resumes at once and the guide still describes what is on screen instead of waiting out the spots. A
+  channel is one stream every viewer shares, so a press skips the break for all of them - and the button is
+  drawn only while a break is airing with both advert switches on, the master one and the channel's own.
   - **No repeat inside a rotation window**: adverts are chosen one file at a time, and one that has aired sits out five breaks before it can play again — fewer, when your library is too small to cover five.
   - **Breaks land on the length you set**: the adverts chosen add up to within a second of the break, and every one plays whole so nothing is cut to fit. A library too thin to fill a break plays a shorter one and says so in the log — except in the gap before a program starts, where the last advert is trimmed (never below three seconds) so the program still starts on its grid line.
   - Sources: YouTube, archive.org, direct links (downloaded once with yt-dlp), or **local folders** tagged *TV* or *Movies* so trailers only play on movie channels.

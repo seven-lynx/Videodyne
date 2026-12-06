@@ -742,10 +742,12 @@ async function tune(ci) {
     });
   } else { video.src = url; video.play().catch(() => {}); }
   closeInfoCard(); // it described the channel we just left
+  watchAiring(); // is a break on air on the channel we just tuned?
   showOsd();
 }
 function leave() {
   if (S.playing != null) fetch(`/live/${S.playing}/stop?v=${viewer}`, { method: 'POST', keepalive: true }).catch(() => {});
+  stopAiring();
   S.hls?.destroy(); S.hls = null;
 }
 /**
@@ -775,6 +777,44 @@ function stopPlaying() {
 addEventListener('pagehide', leave);
 // the shell is closing this window down to the tray: stop playing here first (preload.js -> main.js)
 window.videodyneDesktop?.onLeave?.(() => stopPlaying());
+
+// ---- Skip Ads: the pill over the picture while an advert break is on air.
+// The server owns the verdict (src/skip.js): a break has to be airing, the master switch on, the channel's
+// own Ads switch on and at least two seconds left - so no client clock can put this over a programme. A
+// channel is one stream that every viewer shares, so a press cuts the break for everyone watching it.
+const skipBtn = h('button', { class: 'skipbtn hidden', id: 'skipBtn', onclick: () => skipAds() }, 'Skip Ads');
+$('#player').append(skipBtn);
+let airing = null, airTimer = null;
+/** Draw the pill, or take it away. Hidden for a file playing here (on demand) as well as for a programme. */
+function paintSkip() {
+  skipBtn.classList.toggle('hidden', !(airing?.canSkip && S.playing != null && !S.playingVod));
+}
+async function pollAiring() {
+  const id = S.playing;
+  if (id == null || S.playingVod) { airing = null; paintSkip(); return; }
+  try { airing = await api(`/api/channels/${id}/airing`); } catch { airing = null; }
+  if (S.playing === id) paintSkip(); // the channel did not change while the answer was on its way
+}
+/** Start watching this channel's air time: one question now, then every three seconds while it plays. */
+function watchAiring() {
+  stopAiring();
+  pollAiring();
+  airTimer = setInterval(() => { pollAiring(); }, 3000);
+}
+function stopAiring() {
+  clearInterval(airTimer); airTimer = null;
+  airing = null; paintSkip();
+}
+async function skipAds() {
+  const id = S.playing;
+  if (id == null) return;
+  airing = null; paintSkip(); // the pill goes before the request, so a slow answer cannot leave it over the programme
+  try {
+    const r = await api(`/api/channels/${id}/skip`, { method: 'POST' });
+    say(r.seconds ? `Skipped ${r.seconds}s of ads` : 'The break is over');
+    loadGuide(true).catch(() => {}); // the rest of this channel's evening moved back with the cut
+  } catch (e) { say(e.message); }
+}
 
 // ---- subtitles: burned into the picture at encode time, so the key is a shortcut for the setting
 // ("Language and subtitles" in Setup). It is one setting for the whole server, and it applies from the

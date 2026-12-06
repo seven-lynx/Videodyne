@@ -21,6 +21,7 @@ import { registerOnDemand } from './ondemand.js';
 import { registerVod, stopVod, vodSessions } from './vod.js';
 import { registerPopups } from './popups.js';
 import { registerTracks, trackState } from './tracks.js';
+import { registerSkip } from './skip.js';
 import { scanLibrary } from './scanner.js';
 import { ensureStarterPacks, addStarterPack, removeStarterPack, starterCatalog } from './starter.js';
 import { musicCatalog, addMusicChannel, addMusicLibrary, musicOwned } from './music.js';
@@ -804,6 +805,10 @@ app.get('/live/:id/:seg', async (req, reply) => {
 });
 
 app.post('/live/:id/stop', async (req) => { live.get(Number(req.params.id))?.leave(req.query.v || req.body?.v); return { ok: true }; });
+
+// Skip Ads: whether the break on air may be cut, and cutting it. Registered here rather than with the guide
+// because it is the broadcaster map it needs - one stream per channel, and this is what ends it (src/skip.js)
+registerSkip(app, db, { live });
 
 registerImvdb(app, { db, authEnabled: () => !!getToken(), runScan });
 registerIptvOut(app, db, broadcaster, getToken);
