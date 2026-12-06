@@ -49,7 +49,7 @@ test('the release is created on a tag, by a job allowed to write it', () => {
     'the x64 Linux leg takes both the artefacts and the metadata that points at them');
 });
 
-test('a tag attaches six names: the portable exe, the installer, the AppImage, the deb, the rpm and the Pi deb', () => {
+test('a tag attaches eight names: two Windows, three Linux, the Pi deb, and the two headless server debs', () => {
   const wf = read('.github/workflows/desktop.yml');
   const yml = read('packaging/electron-builder.yml');
   const glob = /files: \|\n\s+desktop\/dist\/(Videodyne-Desktop-\*)/.exec(wf);
@@ -104,20 +104,20 @@ test('every line the setup draws names the product with one capital V', () => {
 
 });
 
-test('a tag also publishes SHA-256 sums, computed from the released bytes after both legs', () => {
+test('a tag also publishes SHA-256 sums, computed from the released bytes after every leg', () => {
   const wf = read('.github/workflows/desktop.yml');
   const at = wf.indexOf('\n  sums:');
   assert.ok(at > 0, 'the sums job exists beside `build`');
   const job = wf.slice(at);
   // A sums step inside either matrix leg would only see that leg's own two or three files, and the Windows
-  // leg finishes whenever it finishes; `needs: build` waits for every leg, so all five names are on the
+  // leg finishes whenever it finishes; `needs: [build, server]` waits for every leg, so every name is on the
   // release before anything is hashed.
-  assert.match(job, /needs: build/, 'it runs after every matrix leg, not before');
+  assert.match(job, /needs: \[build, server\]/, 'it runs after every leg, not before');
   assert.match(job, /startsWith\(github\.ref, 'refs\/tags\/'\)/, 'a manual run attaches no sums either');
-  assert.match(job, /gh release download "\$GITHUB_REF_NAME" --pattern 'Videodyne-Desktop-\*' --pattern 'latest\*\.yml'/,
+  assert.match(job, /gh release download "\$GITHUB_REF_NAME" --pattern 'Videodyne-Desktop-\*' --pattern 'videodyne-server_\*' --pattern 'latest\*\.yml'/,
     'the hashes cover the uploaded artefacts and the metadata an installed copy reads, not whatever is left in desktop/dist');
-  assert.match(job, /sha256sum Videodyne-Desktop-\* latest\*\.yml > SHA256SUMS\.txt/,
-    'one line per artefact, and one for latest.yml / latest-linux.yml');
+  assert.match(job, /sha256sum Videodyne-Desktop-\* videodyne-server_\* latest\*\.yml > SHA256SUMS\.txt/,
+    'one line per artefact - the app, the headless debs - and one for latest.yml / latest-linux.yml');
   assert.match(job, /gh release upload "\$GITHUB_REF_NAME" out\/SHA256SUMS\.txt --clobber/,
     'a re-run replaces the sums instead of dying on a file that is already there');
 });
@@ -146,3 +146,25 @@ test('the packaging workflow carries no Docker job, so a tag publishes no image'
   assert.deepEqual(actions.filter((a) => /docker/i.test(a)), [], 'the image is upstream docker.yml, never this file');
   assert.doesNotMatch(wf, /docker\.yml/, 'and it does not reach into that workflow either');
 });
+
+// PI/P2: the headless package is the one deb this tree assembles, and the leg that builds it is where the
+// dry run stops being the only proof. Nothing here builds it - the run does - so what is pinned is the
+// shape a reader cannot check by eye: one x64 runner for both architectures, the runtimes the matrix
+// names, the maintainer a control file demands, and a tag that attaches the deb rather than a manual run
+// that keeps it as an artifact.
+test('a tag also attaches the headless server debs, built for both architectures on one runner', () => {
+  const wf = read('.github/workflows/desktop.yml');
+  const at = wf.indexOf('\n  server:');
+  assert.ok(at > 0, 'the server job exists beside `build`');
+  const job = wf.slice(at, wf.indexOf('\n  sums:'));
+  assert.match(job, /runs-on: ubuntu-latest/,
+    'no arm64 host: this deb bundles a downloaded tarball, never process.execPath, so one runner assembles both');
+  assert.match(job, /for arch in arm64 amd64; do/, 'both architectures `packaging/matrix.json` names');
+  assert.match(job, /node packaging\/build-server\.mjs --arch "\$arch"/, 'through the script that owns the layout');
+  assert.match(job, /VIDEODYNE_MAINTAINER:/,
+    'the control file needs a Maintainer, and a real build refuses to run without one');
+  assert.match(job, /path: packaging\/out\/\*\.deb/, 'the artifact is the deb itself, not the tree it was made from');
+  assert.match(job, /startsWith\(github\.ref, 'refs\/tags\/'\)[\s\S]{0,240}files: packaging\/out\/\*\.deb/,
+    'a tag attaches it; a manual run keeps it as an artifact and touches no release');
+});
+

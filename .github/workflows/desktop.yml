@@ -1,7 +1,8 @@
 name: Desktop
 
 # Builds the Windows (portable + installer) and Linux (AppImage, deb + rpm) desktop clients, plus the
-# Raspberry Pi's arm64 deb - the same app, packaged for a Pi OS Trixie box with a menu entry.
+# Raspberry Pi's arm64 deb - the same app, packaged for a Pi OS Trixie box with a menu entry - and the
+# headless videodyne-server debs for a Pi with no screen.
 # Push a tag like desktop-v0.1.1 to attach them to a GitHub release; otherwise run it by hand to get workflow artifacts.
 on:
   push:
@@ -80,6 +81,46 @@ jobs:
           prerelease: true
           make_latest: false
 
+  # The headless package (PI/P2): `videodyne-server`, the same server with no window, as a deb that
+  # installs a systemd unit. Unlike the app's arm64 deb this leg needs no arm64 host - `packaging/build.mjs`
+  # copies a downloaded tarball of the target's own architecture, never `process.execPath` - so one x64
+  # runner assembles both architectures from the runtimes `packaging/matrix.json` names.
+  server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # the payload ships this tree's production dependencies, and the script refuses to stage without them
+      - run: npm ci
+      - name: The two Node runtimes the debs carry
+        run: |
+          mkdir -p packaging/cache
+          for arch in arm64 amd64; do
+            url=$(node -e "const m=require('./packaging/matrix.json');const t=m.arches['$arch'].node;process.stdout.write('https://nodejs.org/dist/v'+t.split('-')[1].slice(1)+'/'+t+'.tar.xz')")
+            echo "$url"
+            curl -fsSL "$url" | tar -xJ -C packaging/cache
+          done
+      - name: Build both debs
+        env:
+          # the one field a control file cannot answer for itself; a real build refuses without it
+          VIDEODYNE_MAINTAINER: seven-lynx
+        run: |
+          for arch in arm64 amd64; do
+            node packaging/build-server.mjs --arch "$arch"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: videodyne-server
+          path: packaging/out/*.deb
+      - if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: packaging/out/*.deb
+          prerelease: true
+          make_latest: false
+
   # The second channel (SIGN/S2, ruling 27): the Microsoft Store package. By hand, and never on a tag -
   # the identity and the publisher in `packaging/electron-builder.yml` are placeholders until a Partner
   # Center reservation exists, so what this produces is a package to sideload rather than one to submit,
@@ -112,12 +153,12 @@ jobs:
           name: desktop-store
           path: desktop/dist/Videodyne-Desktop-*-win-store.*
 
-  # The sums have to cover every file both legs above uploaded, so neither leg can write them: this job
+  # The sums have to cover every file the legs above uploaded, so no leg can write them: this job
   # downloads what the release actually carries and hashes those bytes. `--pattern` keeps a re-run from
   # hashing the SHA256SUMS.txt it uploaded itself, and `--clobber` makes that re-run converge instead of fail.
   # The global `permissions: contents: write` above is the whole authority it needs.
   sums:
-    needs: build
+    needs: [build, server]
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     # A job-level `permissions:` replaces the workflow-level one above instead of adding to it, so
@@ -131,10 +172,10 @@ jobs:
       - uses: actions/checkout@v4
       # the update metadata is hashed too: latest.yml is the file an installed copy trusts for the
       # installer's SHA-512, so the sums are the human check on exactly those bytes
-      - run: mkdir -p out && gh release download "$GITHUB_REF_NAME" --pattern 'Videodyne-Desktop-*' --pattern 'latest*.yml' --dir out
+      - run: mkdir -p out && gh release download "$GITHUB_REF_NAME" --pattern 'Videodyne-Desktop-*' --pattern 'videodyne-server_*' --pattern 'latest*.yml' --dir out
         env:
           GH_TOKEN: ${{ github.token }}
-      - run: cd out && sha256sum Videodyne-Desktop-* latest*.yml > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - run: cd out && sha256sum Videodyne-Desktop-* videodyne-server_* latest*.yml > SHA256SUMS.txt && cat SHA256SUMS.txt
       # The one thing a downloader can check that does not rest on the release page being honest: a
       # short-lived Sigstore certificate, issued to this workflow run, over the digest of every file below.
       # It is taken here, after the sums file exists and before anything is uploaded, so the attestation
