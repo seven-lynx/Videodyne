@@ -42,6 +42,18 @@ here.
   log, wherever the server runs - and the two things that are not a support channel, a public issue
   for a security problem and the coffee button.
 
+- Rhino's own themed 24/7 stations can be added as live channels: **Rhino · The 70s Station** joins the
+  live packs and relays the label's own classic-rock, disco and pop music-video loop. It is the first
+  live pack addressed by a station rather than by a channel's `/live` feed, because Rhino runs several
+  stations at once and a channel address reaches only one of them - so that row has to move with the
+  station when a loop is restarted, which `node tools/starter.mjs --live` reports.
+
+- Rhino's remaining themed stations join *The 70s Station* as live packs: **The 80s Station**, **The 80s Rock
+  Station**, **The 90s Station**, **The Soft Rock Station**, **The Metal Station** and **The New Wave
+  Station** can each be added on its own, so the label's whole 24/7 lineup is available channel by channel
+  rather than one loop at a time. Every one answered as Rhino's own stream on 2026-12-05, and each is its
+  own channel under its own name.
+
 - A Microsoft Store copy of the desktop app is updated by the Store and never by electron-updater: the
   window answers before the updater is loaded, the menu leaves out *Install a local build...*, and the
   updates line opens the Store's own page rather than a release download. `npm run dist:store` builds
