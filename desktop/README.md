@@ -9,6 +9,11 @@ A window around your Videodyne server's web UI, for a PC. Enter the server addre
   size it is designed at, so the page is zoomed to the 1080p layout - and the type is still drawn at the
   panel's own resolution, because this is a layout scale rather than a stretched picture. **Videodyne ▸ Fit
   the screen (1080p)** turns it off; a 1080p screen is the same either way.
+- **TV mode** fills the screen with nothing around it, for a machine that only ever drives one television:
+  **Videodyne ▸ TV mode (full screen)**, or `"kiosk": true` in the profile. A screen with no title bar has
+  no close button, so the page carries one - **Quit** in the guide's footer and in the corner of the
+  picture, in two presses, the second of which quits and therefore stops any server this window carries.
+  `Esc` is still an ordinary window, and nothing new appears in a browser tab.
 - Links to other sites open in your normal browser.
 - Windows: `Videodyne-Desktop-<version>-win-portable.exe` (one file, run it from anywhere) or `Videodyne-Desktop-<version>-win-setup.exe` (the installer: per-user, no admin prompt). Linux: `Videodyne-Desktop-<version>-linux.AppImage` (`chmod +x` and run) or `Videodyne-Desktop-<version>-linux.deb`, which asks the distribution for `ffmpeg` instead of downloading its own. `Videodyne-Desktop-<version>-linux.rpm` is that same package for Fedora and RHEL, minus the `ffmpeg` dependency - a machine without it downloads its own on the first start.
 
