@@ -33,6 +33,7 @@ Measured from the source, not from intent:
 | `GET /vod/:id/stream?pos=` | ✓ | ✓ | - no app yet | - no app yet | - no app yet |
 | `GET /live/:id/index.m3u8` + segments | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `POST /live/:id/stop` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `GET /api/channels/:id/airing`, `POST /api/channels/:id/skip` | ✓ | ✓ | - planned | - planned | - planned |
 | `GET /api/settings`, `PUT /api/settings` | ✓ | ✓ | ✓ | ✓ | - keeps its own |
 | `GET /api/scan`, `POST /api/scan` | ✓ | ✓ | ✓ | ✓ | - setup |
 | `GET /api/libraries`, `/api/browse`, `/api/sources` | ✓ | ✓ | - setup | - setup | - setup |
@@ -51,9 +52,9 @@ one live (`roku/`), so the rows it reaches are ticks and every row it has not re
 segment that will - a `-` without a reason is the drift this table exists to catch, and
 `test/roku-client.test.js` fails a tick the channel's own source does not back.
 
-Both Android flavours carry the access key as a header (`Authorization: Bearer`, `Api.kt:42`) on every
+Both Android flavors carry the access key as a header (`Authorization: Bearer`, `Api.kt:42`) on every
 request they make - the JSON API, the HLS playlist and its segments, and each poster - so no URL either
-flavour opens contains the key. A typed cleartext `http://` address on the public internet is refused
+flavor opens contains the key. A typed cleartext `http://` address on the public internet is refused
 rather than sent, and an address with no scheme is `http://` on the viewer's own network and `https://`
 anywhere else (`Api.kt:201`). `?key=` (`src/auth.js:21`) stays supported, and is the form the Roku
 channel uses on every request it makes, because a Roku's own `Video` node cannot send a header - the
@@ -78,9 +79,9 @@ Every client implements the same shape, because they render the same `/api/epg` 
 - **channel surfing**: number entry, channel up/down, last channel;
 - nine themes (Classic, Vintage, 90s, Modern, Aero, Teletext, Synthwave, and two Satellite looks).
 
-The web UI additionally opens a programme's card from the guide: a click on a row (or Enter with nothing
+The web UI additionally opens a program's card from the guide: a click on a row (or Enter with nothing
 playing) shows the channel, title, times, poster and a two-line description over the guide instead of
-changing the channel, Enter inside the card watches that programme, `Esc` closes it, and the arrows keep
+changing the channel, Enter inside the card watches that program, `Esc` closes it, and the arrows keep
 browsing while it is open. It has keyboard control that reads like a set-top box's remote (in fullscreen
 `↑`/`↓` change channel and `←`/`→` rewind or fast-forward; with the guide on screen all four arrows browse
 it; `−`/`+` volume, `,`/`.` seek, Enter, 0–9, Space, `S` to stop watching, `C` for subtitles, `L`, `F`, `G`,
@@ -108,7 +109,7 @@ it; `−`/`+` volume, `,`/`.` seek, Enter, 0–9, Space, `S` to stop watching, `
   and every encoder it started. Leaving the stream is `/live/:id/stop` for this viewer alone, so a TV
   watching the same channel is untouched. Embedded mode is a flag
   in the profile (`"embedded": true`, or `VIDEODYNE_EMBEDDED=1`) until the first-run wizard offers it.
-  It binds every interface rather than loopback only, because `server.js:534` still hardcodes `0.0.0.0`.
+  It binds every interface rather than loopback only, because `server.js:535` still hardcodes `0.0.0.0`.
   Fullscreen is always escapable: `Esc` leaves it whether the player asked for it or `F11` did, and the
   window comes back with its title bar and resize border (`desktop/session.js`, `escapeAction`).
 - **The desktop app updates itself, and says which copies cannot.** An installed copy reads

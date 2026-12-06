@@ -116,6 +116,13 @@ button, input, select, textarea { font: inherit; color: inherit; text-transform:
 .player:not(:fullscreen) .backbtn { display: none; }
 /* the player's second control: "stop watching" sits opposite Back, and leaves the stream the way S does */
 .stopbtn { left: auto; right: 16px; }
+/* Skip Ads (src/skip.js): the one control that has to be up without being asked for, so it sits top-centre -
+   clear of Back on the left, Stop on the right and the banner at the bottom - on a translucent plate, and it
+   is drawn only while the server says a break it can cut is on air. Above the OSD and the CRT texture (2),
+   below the setup dialog (50). */
+.skipbtn { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 6; padding: 6px 16px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .45); background: rgba(0, 0, 0, .55); color: #fff; font-weight: 700; letter-spacing: .02em; cursor: pointer; opacity: .72; transition: opacity .2s, background .2s; }
+.skipbtn:hover, .skipbtn:focus-visible { opacity: 1; background: rgba(0, 0, 0, .8); }
+.player:fullscreen .skipbtn { font-size: 1.4em; padding: 8px 22px; }
 
 .info { flex: 1; min-width: 0; display: flex; gap: 14px; }
 .info img { height: 150px; border-radius: var(--radius); border: 2px solid var(--frame); align-self: flex-start; background: #000; }

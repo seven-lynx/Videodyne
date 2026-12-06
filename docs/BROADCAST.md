@@ -29,7 +29,7 @@ Every run ends with the same HLS arguments (`broadcaster.js:596-598`):
 -hls_segment_filename <dir>/r<n>_%05d.ts <dir>/r<n>.m3u8
 ```
 
-and the same picture pipeline (`encodeArgs`, `broadcaster.js:442-449`):
+and the same picture pipeline (`encodeArgs`, `broadcaster.js:467-476`):
 
 `yadif` (deinterlace) → `scale` + `pad` to `cfg.width × cfg.height` (aspect preserved, black bars) →
 `setsar=1` → `fps=25` → `format=yuv420p`, then the hardware tail when VAAPI is active.
@@ -49,15 +49,15 @@ to catch up after a slow seek. A URL input (`ms://` resolved, archive.org, a liv
 |---|---|---|
 | content | `runContent` (`:473-508`) | the file, with the preferred audio track selected, subtitles burned in when needed, pop-up facts on a music video when the switch is on, the channel bug, and a lower-third for a music video |
 | a radio track | `runAudio` (`:531-559`) + `audioVisual` (`:509-530`) | generated background, cover art, now-playing text, a live waveform, and synced lyrics when the track has them |
-| an announcement | `runPromo` (`:368-427`) | a clip from inside the next programme at 0.18 volume under the announcer at `promoVolume` (70 % unless it is changed), with UP NEXT / AFTER THAT captions in a bar at the bottom |
-| a station ident | `runIdent` (`:633-653`) | a solid colour chosen by channel id, the channel number and name, a fade, and a 659 Hz sting |
-| closedown | `runSignoff` (`:614-632`) | `pal75bars` with a caption — "has closed down for the night" and when programmes resume — over a quiet 1 kHz tone |
+| an announcement | `runPromo` (`:368-427`) | a clip from inside the next program at 0.18 volume under the announcer at `promoVolume` (70 % unless it is changed), with UP NEXT / AFTER THAT captions in a bar at the bottom |
+| a station ident | `runIdent` (`:633-653`) | a solid color chosen by channel id, the channel number and name, a fade, and a 659 Hz sting |
+| closedown | `runSignoff` (`:614-632`) | `pal75bars` with a caption — "has closed down for the night" and when programs resume — over a quiet 1 kHz tone |
 | a failure slate | `runSlate` (`:654-662`) | `smptebars` and a tone: what a viewer sees when there is nothing playable |
 
 The radio picture deserves a note because it is the most complex graph in the codebase
 (`audioVisual`, `:509-530`): the audio is split, one branch drives `showwaves` (classic) or `showfreqs`
 (bars), a second supplies the background — a blurred, enlarged copy of the cover in `blur` style, or a
-flat colour — the waveform is overlaid at the bottom, the cover is overlaid on the left, and four
+flat color — the waveform is overlaid at the bottom, the cover is overlaid on the left, and four
 `drawtext` layers read their text from files. Text lives in files because a caption with an apostrophe
 or a comma in it is otherwise a filtergraph injection (`textFile`, `:452-458`).
 
@@ -72,18 +72,18 @@ A quote is the one thing it cannot escape (#24): neither one nor two backslashes
 two parsing levels, so a file from outside the channel's own folder is **copied in first**. `stageAsset`
 (`streams.js:149`) writes it into `<this.dir>/assets` under a name hashed from its path, modification
 time and size — a re-uploaded logo is a new copy — and the graph names the copy (`asset`,
-`broadcaster.js:466`). That covers every option carrying a config or media path: `movie=` for the
+`broadcaster.js:491`). That covers every option carrying a config or media path: `movie=` for the
 channel logo, `subtitles=filename=` and `fontsdir=`, and every `drawtext` `fontfile=`
 (`broadcaster.js:408-409,494-495,610,623-624,645-646`). A copy that fails hands back the
 original path, so a staging problem costs the logo, never the channel. What this instance writes itself
 (`captions/*.txt`, the lyrics `.ass`) already lives in that folder and goes straight through `filterPath`.
 
 When no font file exists, every `drawtext` layer is skipped rather than failing the run
-(`:395,489,608,619,641`) — the programme still plays, it just has no captions or bug.
+(`:395,489,608,619,641`) — the program still plays, it just has no captions or bug.
 
 ## 5. The loop that decides what plays
 
-`loop` (`broadcaster.js:225` onward) is one `while (!this.stopped)` cycle: ask the schedule for the
+`loop` (`broadcaster.js:226` onward) is one `while (!this.stopped)` cycle: ask the schedule for the
 block at `now + LEAD` (`getBlockAt`, `scheduler.js:642`), then dispatch on `block.kind`:
 
 | Block kind | Played by |

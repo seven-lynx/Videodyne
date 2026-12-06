@@ -6,7 +6,7 @@ Videodyne is one of several projects that turn your media into live TV. They mak
 
 ## The short version
 
-- **Pick Videodyne** if you want something that builds the channels itself from your tagged library (a studio becomes a channel, a genre becomes "The Spooky Channel"), looks like early-2000s TV, has its own Android TV / Fire TV app and desktop app, speaks "coming up next" between programmes, and can play anything in the library on demand when you would rather not join something halfway through. It is free, and it installs from one download on Windows or Linux, or runs as one container.
+- **Pick Videodyne** if you want something that builds the channels itself from your tagged library (a studio becomes a channel, a genre becomes "The Spooky Channel"), looks like early-2000s TV, has its own Android TV / Fire TV app and desktop app, speaks "coming up next" between programs, and can play anything in the library on demand when you would rather not join something halfway through. It is free, and it installs from one download on Windows or Linux, or runs as one container.
 - **Pick [ErsatzTV](https://github.com/ErsatzTV/ErsatzTV) or [Tunarr](https://github.com/chrisbenincasa/tunarr)** if you want to hand-build channels and schedules, use Plex/Jellyfin/Emby as the source, watch through Plex/Jellyfin/TiviMate or any IPTV player, or need hardware transcoding today.
 - **Pick [FieldStation42](https://fieldstation42.com)** if you want a cable-box simulator on a CRT or Raspberry Pi, with the deepest scheduling and sign-off/bumper authenticity.
 - **Pick [MediaWave2000](https://github.com/Mamaweegee123/MediaWave2000)** if you want a point-and-click desktop app on one Mac or Windows PC.
@@ -17,7 +17,7 @@ Videodyne is one of several projects that turn your media into live TV. They mak
 
 | | **Videodyne** | ErsatzTV | Tunarr | FieldStation42 | MediaWave2000 |
 |---|---|---|---|---|---|
-| Free and open source | ✅ | ✅ | ✅ | ✅ | 🟡 free, licence not stated |
+| Free and open source | ✅ | ✅ | ✅ | ✅ | 🟡 free, license not stated |
 | Reads local folders directly | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Uses Kodi/Jellyfin `.nfo` metadata | ✅ | 🟡 | ✅ | 🟡 | ❌ |
 | **Builds channels automatically from studio/genre tags** | ✅ | ❌ | ❌ | ❌ | 🟡 folder = channel |
@@ -34,7 +34,7 @@ Videodyne is one of several projects that turn your media into live TV. They mak
 | Pause / rewind live TV | ✅ | ❓ | ❓ | ❌ | 🟡 |
 | **Play anything in the library on demand**, browsable, with resume | ✅ web UI and desktop app | ❌ | ❌ | ❌ | ❓ |
 | **Automatic dayparting from your metadata** (kids after school, horror late) | ✅ | ❌ | ❌ | ❌ | ❌ |
-| **Adverts matched to the era of the programme** | ✅ | ❌ | ❌ | ❌ | ❌ |
+| **Adverts matched to the era of the program** | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Themes (Freeview, Satellite, 90s, Aero, ...) | ✅ 9 | ❌ | ❌ | 🟡 | ✅ |
 | One-container Docker install | ✅ | ✅ | ✅ | ❌ | n/a |
 | Plex / Jellyfin / Emby as a source | 🟡 Jellyfin, Emby, Plex and Navidrome (films and TV from all three; music from Navidrome) | ✅ | ✅ | ❌ | ❌ |

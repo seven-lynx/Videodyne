@@ -9,17 +9,17 @@ Terms that mean something specific here, with the file that decides them.
 | **show** | a series as its `tvshow.nfo` describes it; episodes hang off it | `db.js:33-38` |
 | **channel** | a station: `tv`, `movie`, `music`, `radio`, `clips`, `live`, `talk`. Inferred, never created by hand | `channels.js:inferChannels` |
 | **channel group** (`grp`) | a name that merges several libraries into one channel, and a chip in the guide (a starter pack's group names its channel but is no chip) | `libraries.channel_group`, `group_mode` |
-| **programme** | one entry in the guide: a start, an end, an item | `db.js:85-89` |
-| **block** | one playable piece inside a programme. A programme is usually several blocks | `db.js:90-96` |
+| **program** | one entry in the guide: a start, an end, an item | `db.js:85-89` |
+| **block** | one playable piece inside a program. A program is usually several blocks | `db.js:90-96` |
 | **segment** | a 4-second HLS file written by ffmpeg; what a player actually fetches | `broadcaster.js` `SEG_SECONDS` |
-| **run** | one ffmpeg process, one block; `r<n>_<seg>.ts` is its output | `runFfmpeg` `broadcaster.js:663-694` |
+| **run** | one ffmpeg process, one block; `r<n>_<seg>.ts` is its output | `runFfmpeg` `broadcaster.js:688-719` |
 | **reel** | an advert longer than 10 minutes — a recorded ad break, entered at a random offset unless its adverts were cut out at import (`ads.cuts`) | `scheduler.js:105` `REEL`, `adSpots` `scheduler.js:183` |
-| **ident** | a short station identity clip before a programme: generated, or one of yours | `IDENT_SECONDS` `scheduler.js:269`, `runIdent` `broadcaster.js:633-653` |
+| **ident** | a short station identity clip before a program: generated, or one of yours | `IDENT_SECONDS` `scheduler.js:269`, `runIdent` `broadcaster.js:658-678` |
 | **promo** | the "coming up next" announcement: a script, then a Piper recording | `promo.js`, `tts.js` |
 | **closedown / sign-off** | the overnight test card | `signOffEnd` `scheduler.js:293-305` |
 | **horizon** | how far ahead the schedule exists: 14 hours | `HORIZON_HOURS` `scheduler.js:16` |
 | **dayparting** | leaning the schedule towards what suits the hour, by genre and age rating | `daypart.js` |
-| **era ad** | an advert whose year matches the programme's | `daypart.js:guessAdYear` |
+| **era ad** | an advert whose year matches the program's | `daypart.js:guessAdYear` |
 | **`ms://` path** | an item that lives on a media server: `ms://<sourceId>/<ref>`, resolved only at play time | `mediaserver.js`, `plex.js`, `navidrome.js` |
 | **probe** | an `ffprobe` call that learns a file's duration and tracks; `probed` records whether it worked | `media.js:28-38` |
 | **safe removal** | an item is only deleted when two scans agree, and never under an unreadable folder | `scanner.js:32-43` |

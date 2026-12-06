@@ -68,7 +68,7 @@ Six more channels share a network without pairing with one:
 | Inkwell Cel Frame | Inkwell | anime |
 
 The scheduler's station idents read the same slugs: a bumper whose file name carries a network
-(`bump-nightshade.mp4`, `Chortle Bump.mov`) plays before every programme on that network's channels,
+(`bump-nightshade.mp4`, `Chortle Bump.mov`) plays before every program on that network's channels,
 and a network with no bumper of its own keeps the random choice from the rest of the ident library.
 
 ## Film-only brands
@@ -201,12 +201,12 @@ A group that also keeps its genre channels (`group_mode='both'`) is a category, 
 chip of its own name, beside the set labels. All three labels are reserved - `createCustomChannel` refuses
 them as a channel name, because a channel of that name would put its own group on the chip row.
 
-One pack has no catalogue to fold: a `live` pack (`nasa`, then the thirteen channels that follow it) has
+One pack has no catalog to fold: a `live` pack (`nasa`, then the thirteen channels that follow it) has
 its sync write a single `live_streams` row - the row a pasted YouTube link writes - and `syncLiveChannels`
 (`src/channels.js:501-540`) makes its channel the way it makes any other live one. That is why the guide
 gives it a rolling entry instead of a schedule, and why it needs `yt-dlp` to play. They are all `optIn`,
 so a first boot offers them and does not add them. A Twitch source is a live event rather than a 24/7
-stream: `syncLiveChannels` keeps it at one programme even when the check says it is off air, and the
+stream: `syncLiveChannels` keeps it at one program even when the check says it is off air, and the
 guide says `Off air` instead of dropping the channel.
 
 ## Custom channels
@@ -244,7 +244,7 @@ is `UNIQUE` - so two custom channels from one city list share it and each keeps 
 
 Setup > Live TV installs a **place** rather than a list: pick a country, a broadcast area (an ISO 3166-2
 subdivision - a US state, a Spanish province) or a city, and every free channel iptv-org publishes for it
-arrives as one `iptv` library. The catalogue is iptv-org's own `PLAYLISTS.md` (`src/places.js`): it is the
+arrives as one `iptv` library. The catalog is iptv-org's own `PLAYLISTS.md` (`src/places.js`): it is the
 index of the playlists that exist, nested country > area > city, so a pick cannot 404 a moment later -
 which a list built from their JSON city database, most of which has no playlist, could.
 
@@ -262,7 +262,7 @@ leaves no source behind. Removing the source removes its channels, as it does fo
 
 ## Logos
 
-A channel can wear a logo in the corner of every programme. It is one file per channel in
+A channel can wear a logo in the corner of every program. It is one file per channel in
 `config/logos/<channelId>.png|jpg|webp` (`src/logos.js`); the broadcaster scales it to 7.5% of the
 picture height and overlays it at 75% opacity, and a channel without one falls back to its name
 (`src/broadcaster.js`). The file is not a database blob, so it survives a rescan and is not carried by
@@ -282,10 +282,10 @@ channel (named after something in the library) and whose items come from a libra
 `youtube`, `youtube_games` or `starter`. Live channels, IPTV playlists, YouTube channels, replay
 channels, starter packs, talk stations,
 music/radio channels, the roster brands and the catch-alls are skipped - a television network's mark on
-a radio station or on Nightshade is the wrong answer, and tv-logos has no catalogue for either. A
+a radio station or on Nightshade is the wrong answer, and tv-logos has no catalog for either. A
 channel that already has a logo is skipped, so a run is safe to repeat.
 
-The catalogue is organised by country and three folders are used: `united-states` (790 files),
+The catalog is organized by country and three folders are used: `united-states` (790 files),
 `united-kingdom` (747) and `canada` (291). A channel name is matched against a file's base name
 (`abc-us.png` -> `abc`, `bbc-one-uk.png` -> `bbc-one`), with `&` read as `and` and `+` as `plus`
 (`A&E` -> `a-and-e`, `Disney+` -> `disney-plus`), and with dashes ignored when that is the only way to
@@ -301,7 +301,7 @@ The artwork is **not bundled** with Videodyne: tv-logos is CC BY-SA / CC BY-NC-S
 belongs to its holder, so a downloaded logo is for the owner's own screen and is never redistributed
 by the app (`BRAND.md`).
 
-A logo appears on the channel's next programme, not mid-programme: the broadcaster builds the
+A logo appears on the channel's next program, not mid-program: the broadcaster builds the
 filtergraph for one item at a time, so no viewer's stream is restarted to add one.
 
 ## Numbers

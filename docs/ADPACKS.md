@@ -33,17 +33,17 @@ is used literally: it is the reason the material can be aired, and it travels wi
 |---|---|
 | `pd-us` | an American work from before 1964, most often in the public domain because its copyright was not renewed |
 | `uploader-claim` | after 1963, so **no series-wide public-domain claim can carry it**. The basis is the uploader's, as archive.org hosts it, and it is unverified |
-| `cc-by` | offered under a Creative Commons licence |
+| `cc-by` | offered under a Creative Commons license |
 | `us-gov` | a work of the US federal government |
 
 Advertising is a weak claim even in its best decade, which is why only the 1950s pack rests on
-`pd-us`: the first spot sampled after 1963 carried no licence mark at all. A pack from 1964 onwards
+`pd-us`: the first spot sampled after 1963 carried no license mark at all. A pack from 1964 onwards
 therefore says what it really is instead of quietly asserting a public-domain claim it cannot support —
 and every pack is opt-in, so this is an offer an owner accepts, not something a first boot switches on.
 
 There is no 2010s pack. On those uploads archive.org's `year` is the year the uploader posted, not the
 year the advert aired: a dozen sampled rows in the 2010s bucket were 1970s-to-2000s spots, so the pack
-would have dated them a generation late and the era matcher would have avoided exactly the programmes
+would have dated them a generation late and the era matcher would have avoided exactly the programs
 they belong against. The reason is recorded at `src/adpacks/index.js:22`.
 
 ## How a spot airs
@@ -52,7 +52,7 @@ they belong against. The reason is recorded at `src/adpacks/index.js:22`.
   ffmpeg reads it over HTTP, the way a remote library is played. Adding a pack writes no file at all:
   the rows arrive `ready`, so the download queue never sees them.
 - **Its year is in its title.** `addAdPack` (`src/ads.js:115`) writes `Title (1985)`, which is exactly
-  the shape `guessAdYear` reads (`src/daypart.js:67`), so a 1989 programme draws 1980s spots at 8x
+  the shape `guessAdYear` reads (`src/daypart.js:67`), so a 1989 program draws 1980s spots at 8x
   weight and 1970s ones at 0.6x (`src/daypart.js:79`). A spot with no year is neutral rather than
   excluded.
 - **A recorded break plays a random chunk.** Anything over ten minutes is a reel
@@ -61,7 +61,7 @@ they belong against. The reason is recorded at `src/adpacks/index.js:22`.
   in `ads.cuts`, `docs/SCHEDULE.md` §4), but a pack's rows are streamed and never downloaded, so nothing is
   scanned for them and every `ads-reels` row keeps the random chunk. Two channels airing reels at once is
   two range requests to archive.org, not two copies on disk.
-- **A hole in the schedule can be filled from a pack.** `pickFiller` (`src/broadcaster.js:428`) asks
+- **A hole in the schedule can be filled from a pack.** `pickFiller` (`src/broadcaster.js:435`) asks
   `adPlayable` (`src/ads.js:175`) rather than checking for a local file, which is what lets a streamed
   spot cover a gap.
 - **A spot made for television is television wherever it airs.** A pack declares `kind` (`tv`), and
@@ -70,11 +70,11 @@ they belong against. The reason is recorded at `src/adpacks/index.js:22`.
   no movie-trailer pack yet; the column is there for one.
 - **A channel can be switched off for adverts.** `channels.ads` (`src/db.js`) is the owner's switch, and
   `extendOne` (`src/scheduler.js:583`) hands the planner an empty pool when it is 0 - no break, and no
-  filler before a programme, on that channel alone. A channel made in Setup > Channels starts at 0
+  filler before a program, on that channel alone. A channel made in Setup > Channels starts at 0
   (`createCustomChannel`), so a custom channel is a channel and not a commercial break between two films
   until its owner says otherwise.
-- **Every channel that can break does.** A TV and a film channel break mid-programme, a clips channel
-  breaks after each 30-minute rotation entry, and a spoken-word station breaks between two programmes.
+- **Every channel that can break does.** A TV and a film channel break mid-program, a clips channel
+  breaks after each 30-minute rotation entry, and a spoken-word station breaks between two programs.
   A music or radio station plays back to back and never breaks (`docs/SCHEDULE.md` §5).
 
 ## Adding and removing
@@ -113,7 +113,7 @@ its copy has moved; the `verified` date in each pack is when that last ran clean
 One rule the tool enforces on titles: **no year survives in a manifest title.** The row carries its
 own year, `addAdPack` appends it for the pool, and `guessAdYear` reads the *first* year it finds — so a
 year left inside a title hijacks the era match for that spot, and a 1988 promo titled after its 2009
-DVD release would air against noughties programmes.
+DVD release would air against noughties programs.
 
 ## Where the code is
 
