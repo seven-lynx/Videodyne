@@ -27,7 +27,7 @@ by the suite (`test/mvlib.test.js`, `test/mvfix.test.js`).
 - **`mvtool`** has three verbs and is a dry run by default: `audit` (read-only report), `fix` (renames
   and writes, `--apply` to act) and `undo` (replays the log in `<folder>/.mvtool/<date>/undo.json`).
   It reads years and genres from the server's own database — the earliest real year of the matching
-  song and its genre — and leaves a folder it does not recognise alone.
+  song and its genre — and leaves a folder it does not recognize alone.
 - **`mvdl.py`** keeps only official uploads, rejects lyric and audio videos and still images, and can
   read text files of YouTube links (`top 20 --lists lists` writes one empty file per artist).
 - **`jfplan.mjs`** proposes; it never writes to Jellyfin or to the server.

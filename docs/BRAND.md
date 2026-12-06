@@ -1,6 +1,6 @@
 # Brand and identity
 
-Where the name, the wordmark, the colours and the artwork live, and the one rule that keeps them from
+Where the name, the wordmark, the colors and the artwork live, and the one rule that keeps them from
 drifting: **one file holds the values and one command regenerates every copy from it.** A page that
 restated them would be a second source, free to disagree with the first.
 
@@ -15,9 +15,9 @@ the surface that shows it, so the file and the clients cannot part company witho
 | `onAir` | the name a viewer sees on air | the plates the broadcaster draws |
 | `wordmark` | the spelling and the letterforms of the mark | `Images/Assets/` |
 | `tagline` | the one line under the name | `README.md` |
-| `palette.art` | the art's colours | `Images/Assets/` |
-| `palette.chrome` | the two colours the runtime plates and the UI chrome use | `src/broadcaster.js`, `public/` |
-| `ident` | the ident card's colours, its two closing lines and the live-radio plate | `src/broadcaster.js` |
+| `palette.art` | the art's colors | `Images/Assets/` |
+| `palette.chrome` | the two colors the runtime plates and the UI chrome use | `src/broadcaster.js`, `public/` |
+| `ident` | the ident card's colors, its two closing lines and the live-radio plate | `src/broadcaster.js` |
 | `assets` | every master, the copies made from it, and the files that refer to it | `Images/`, `public/img/`, the clients |
 
 ## The artwork

@@ -49,15 +49,15 @@ to catch up after a slow seek. A URL input (`ms://` resolved, archive.org, a liv
 |---|---|---|
 | content | `runContent` (`:473-508`) | the file, with the preferred audio track selected, subtitles burned in when needed, pop-up facts on a music video when the switch is on, the channel bug, and a lower-third for a music video |
 | a radio track | `runAudio` (`:531-559`) + `audioVisual` (`:509-530`) | generated background, cover art, now-playing text, a live waveform, and synced lyrics when the track has them |
-| an announcement | `runPromo` (`:368-427`) | a clip from inside the next programme at 0.18 volume under the announcer at `promoVolume` (70 % unless it is changed), with UP NEXT / AFTER THAT captions in a bar at the bottom |
-| a station ident | `runIdent` (`:633-653`) | a solid colour chosen by channel id, the channel number and name, a fade, and a 659 Hz sting |
-| closedown | `runSignoff` (`:614-632`) | `pal75bars` with a caption — "has closed down for the night" and when programmes resume — over a quiet 1 kHz tone |
+| an announcement | `runPromo` (`:368-427`) | a clip from inside the next program at 0.18 volume under the announcer at `promoVolume` (70 % unless it is changed), with UP NEXT / AFTER THAT captions in a bar at the bottom |
+| a station ident | `runIdent` (`:633-653`) | a solid color chosen by channel id, the channel number and name, a fade, and a 659 Hz sting |
+| closedown | `runSignoff` (`:614-632`) | `pal75bars` with a caption — "has closed down for the night" and when programs resume — over a quiet 1 kHz tone |
 | a failure slate | `runSlate` (`:654-662`) | `smptebars` and a tone: what a viewer sees when there is nothing playable |
 
 The radio picture deserves a note because it is the most complex graph in the codebase
 (`audioVisual`, `:509-530`): the audio is split, one branch drives `showwaves` (classic) or `showfreqs`
 (bars), a second supplies the background — a blurred, enlarged copy of the cover in `blur` style, or a
-flat colour — the waveform is overlaid at the bottom, the cover is overlaid on the left, and four
+flat color — the waveform is overlaid at the bottom, the cover is overlaid on the left, and four
 `drawtext` layers read their text from files. Text lives in files because a caption with an apostrophe
 or a comma in it is otherwise a filtergraph injection (`textFile`, `:452-458`).
 
@@ -79,7 +79,7 @@ original path, so a staging problem costs the logo, never the channel. What this
 (`captions/*.txt`, the lyrics `.ass`) already lives in that folder and goes straight through `filterPath`.
 
 When no font file exists, every `drawtext` layer is skipped rather than failing the run
-(`:395,489,608,619,641`) — the programme still plays, it just has no captions or bug.
+(`:395,489,608,619,641`) — the program still plays, it just has no captions or bug.
 
 ## 5. The loop that decides what plays
 
