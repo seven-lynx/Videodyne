@@ -6,7 +6,7 @@ How to find out what the server is doing, and what to do when a channel misbehav
 
 | Route | Answers |
 |---|---|
-| `GET /healthz` | `{ok:true}` — always open, and deliberately shallow: it does not touch the database, so it proves the process is listening, nothing more. The container health check uses it (`Dockerfile:40`). |
+| `GET /healthz` | `{ok:true}` — always open, and deliberately shallow: it does not touch the database, so it proves the process is listening, nothing more. The container health check uses it (`Dockerfile:49`). |
 | `GET /api/status` | the real answer (below) |
 | `GET /api/scan` | `phase`, `library`, `dirs`, `files`, `changed`, `removed`, `probe`, `started`, `finished`, `error`, `autoScan`, `nextAuto` |
 

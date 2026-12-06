@@ -123,7 +123,7 @@ test('a font family is reduced to the one file the captions name', async (t) => 
 });
 
 test('the two ffmpeg pins - this one and the desktop downloader\'s - name the same build', () => {
-  // `desktop/` is not shipped (`Dockerfile:27-29`), so the pair is pinned twice. Both copies exist to
+  // `desktop/` is not shipped (`Dockerfile:36-38`), so the pair is pinned twice. Both copies exist to
   // make one launch work; a silent drift between them is a desktop that downloads one encoder and a
   // server that expects another.
   for (const key of Object.keys(ffmpegDesktop.PINS)) {

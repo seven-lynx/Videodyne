@@ -41,7 +41,7 @@ or, keeping it in the file `.env.example` describes:
 node --env-file=.env src/server.js
 ```
 
-The container needs nothing: the image already sets `VIDEODYNE_HOST=0.0.0.0` (`Dockerfile:33`) and
+The container needs nothing: the image already sets `VIDEODYNE_HOST=0.0.0.0` (`Dockerfile:42`) and
 publishes 8420 -> 8080, which is why `http://<your-server>:8420` works from the LAN on a first run. The
 desktop app opens it too, when the first-run wizard is answered "let other devices on my network
 connect" (`desktop/wizard/rules.js:44-50`) and Windows then asks once about the firewall - **allow it on

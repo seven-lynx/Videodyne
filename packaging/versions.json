@@ -5,5 +5,12 @@
   "pinned": {
     "package.json": "0.9.3",
     "android/app/build.gradle.kts": "0.10.0"
+  },
+  "ytdlp": {
+    "tag": "2026.11.23",
+    "sha256": {
+      "yt-dlp_linux": "249ddb058234276bc449b9cd9492aad9f133bda5923c61a9e39983ae114ef17d",
+      "yt-dlp_linux_aarch64": "fb847a2e4a9ddc8cf5fcfb4bb7f42ba8969ecf72068def0278074f9d300bd13c"
+    }
   }
 }

@@ -6,7 +6,7 @@
 //
 // Three things are pinned. The encoder pair comes from `desktop/ffmpeg.js` unchanged - one immutable BtbN
 // tag - yt-dlp from one release tag and that tag's own SHA2-256SUMS, and Piper from the release the
-// container installs (Dockerfile:17) with the voice the settings default to (`src/db.js:261`,
+// container installs (Dockerfile:26) with the voice the settings default to (`src/db.js:261`,
 // `promoVoice: 'alan'`). The voice lives on Hugging Face, so its URL carries a commit: a branch name would
 // move the bytes out from under the digest.
 //
@@ -31,7 +31,7 @@ const YTDLP = {
   'linux-arm64': { file: 'yt-dlp_linux_aarch64', sha256: 'fb847a2e4a9ddc8cf5fcfb4bb7f42ba8969ecf72068def0278074f9d300bd13c', size: 40807480 },
 };
 
-// Piper's own last release, the one `Dockerfile:17` installs. There is no Windows ARM64 build of it, so
+// Piper's own last release, the one `Dockerfile:26` installs. There is no Windows ARM64 build of it, so
 // that machine gets the pair and yt-dlp and is offered the voice in Custom rather than being given a
 // binary it cannot run. Linux aarch64 does exist, and that row is what a Raspberry Pi installs: the archive
 // unpacks its own `piper/` directory with a `piper` binary, exactly what `place()` already expects.
