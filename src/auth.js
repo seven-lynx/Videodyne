@@ -11,7 +11,7 @@ const DAYS = 30;
 // `/vod/` is a media file served straight off the owner's disk (src/vod.js), so it is behind the lock with
 // everything else that hands out bytes rather than metadata.
 const PROTECTED = ['/api/', '/live/', '/iptv/', '/auto/', '/vod/', '/lineup', '/discover.json', '/device.xml'];
-const OPEN = new Set(['/api/auth/status', '/api/auth/login', '/api/auth/logout', '/api/pair']);
+const OPEN = new Set(['/api/auth/status', '/api/auth/login', '/api/auth/logout', '/api/pair', '/api/pair/status']); // the pre-pair probe: see the route below (#192)
 
 const rand = (n) => crypto.randomBytes(n).toString('base64url');
 const same = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
@@ -234,6 +234,10 @@ export function initAuth(app, db, { now = Date.now, sleep = (ms) => new Promise(
     req.log.info({ peer: req.ip }, 'device paired');
     return { key: auth.apiKey };
   });
+  // The one question a device holding no credential may ask: is anything armed to pair with? A phone that
+  // has not paired has no cookie to send, and a `401` is the answer a wrong PIN gets as well, so it could
+  // not tell "the server is not showing a PIN" from "I typed it wrong" - which is why this sits in `OPEN`.
+  // It answers the arming state alone: never the PIN, never an address.
   app.get('/api/pair/status', async () => (armed() ? { open: true, expiresAt: pair.expiresAt } : { open: false, expiresAt: null }));
   // Changing your mind before the five minutes are up: the one thing that cannot be waited out while a
   // stranger is on the same wifi. `OPEN` is a set of paths, so the hook lets a `DELETE` here through too

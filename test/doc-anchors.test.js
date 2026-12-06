@@ -5,13 +5,18 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // A `file.js:N` in a document or a comment is a claim about one line of one file. `#126` was that
-// claim going false: one anchor in `scheduler.js` was blank and `extendOne` was cited at a line inside
+// a claim going false: one anchor in `scheduler.js` was blank and `extendOne` was cited at a line inside
 // `extendRotation`, which one case then held for that module alone. On 2026-12-04, `dev` @ `739c198`
-// still carried eight citations into blank lines elsewhere, so this case holds every `src/*.js`
-// citation in the tree to the module it names: the line exists, it is not whitespace, and when the
-// citing sentence names a symbol, the line sits inside that symbol's span. Adding a note to the top
-// of a module moves every anchor below it, so this is the case that stays red until the documents
-// follow the code rather than the other way round.
+// still carried eight citations into blank lines elsewhere, so this case holds every citation in the tree
+// to the module it names: the line exists, it is not whitespace, and when the citing sentence names a
+// symbol, the line sits inside that symbol's span. Adding a note to the top of a module moves every anchor
+// below it, so this is the case that stays red until the documents follow the code rather than the other
+// way round.
+//
+// It read `src/` alone until 2026-12-05, which is why `#186` could sit there: `docs/CLIENTS.md` cited a
+// `catch` in `desktop/main.js` for the line that loads the window, and two `packaging/` files cited a font
+// lookup that had moved 160 lines down. A module outside `src/` now resolves too, and a sentence that names
+// no symbol is only ever held to the blank-line rule - so the correction carries a name beside its number.
 //
 // A citation that points at a comment is allowed - `docs/SCHEDULE.md` cites `scheduler.js:8-13`
 // deliberately - but a sentence that names a symbol may not land outside it.
@@ -19,12 +24,21 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
-/** Every module a citation may name, as its lines. */
-const modules = new Map(
-  fs.readdirSync(path.join(ROOT, 'src'))
-    .filter((f) => f.endsWith('.js'))
-    .map((f) => [f.slice(0, -3), read(`src/${f}`).split('\n')]),
-);
+/**
+ * Every module a citation may name, as its lines, from the four trees that carry them: `src/`, and the
+ * `desktop/`, `public/` and `packaging/` code that both cites and is cited. The key is the bare name a
+ * citation writes before `.js`, so `src/` claims a name first - `ondemand` is `src/ondemand.js` - and a
+ * tree outside it only answers for a name nothing in `src/` took (#186).
+ */
+const CODE = ['.js', '.cjs', '.mjs'];
+const modules = new Map();
+for (const rel of ['src', 'desktop', 'public', 'packaging'].flatMap((d) => fs
+  .readdirSync(path.join(ROOT, d), { withFileTypes: true })
+  .filter((e) => e.isFile() && CODE.some((x) => e.name.endsWith(x)))
+  .map((e) => `${d}/${e.name}`))) {
+  const name = path.basename(rel).replace(/\.(?:c|m)?js$/, '');
+  if (!modules.has(name)) modules.set(name, read(rel).split('\n'));
+}
 
 /** A declaration and its span: a function, a `const`, or a method. `docs-config.test.js` reads the first
  *  two off `scheduler.js`; the third is what a `broadcaster.js` anchor or a `channels.js` helper is. */
@@ -43,19 +57,22 @@ function spansOf(lines) {
 
 const spans = new Map([...modules].map(([name, lines]) => [name, spansOf(lines)]));
 
-/** Every tracked surface that cites a module: the documents, the readme and the four code trees. */
+/** Every tracked surface that cites a module: the documents, the readme and the five code trees. */
 function targets() {
-  const dir = (d) => fs.readdirSync(path.join(ROOT, d), { withFileTypes: true })
-    .filter((e) => e.isFile() && e.name.endsWith('.js'))
+  const dir = (d, exts = ['.js']) => fs.readdirSync(path.join(ROOT, d), { withFileTypes: true })
+    .filter((e) => e.isFile() && exts.some((x) => e.name.endsWith(x)))
     .map((e) => `${d}/${e.name}`);
   return [
     ...fs.readdirSync(path.join(ROOT, 'docs')).filter((f) => f.endsWith('.md')).map((f) => `docs/${f}`),
     'README.md',
-    ...dir('src'), ...dir('test'), ...dir('desktop'), ...dir('public'),
+    ...dir('src'), ...dir('test'), ...dir('desktop', CODE), ...dir('public'),
+    // `packaging/` is where the desktop build's citations live: the builder manifest is YAML and the
+    // pre-flight is CJS, and both pointed at `main.js` lines that had not carried a font lookup for months
+    ...dir('packaging', [...CODE, '.yml', '.md']),
   ];
 }
 
-test('every src/ line a document or a comment cites is the line that carries it', () => {
+test('every line a document or a comment cites is the line that carries it', () => {
   const bad = [];
   for (const file of targets()) {
     read(file).split('\n').forEach((line, i) => {
@@ -83,7 +100,7 @@ test('every src/ line a document or a comment cites is the line that carries it'
       }
     });
   }
-  assert.deepEqual(bad, [], 'a citation names a line of a src/ module that does not carry what its sentence names');
+  assert.deepEqual(bad, [], 'a citation names a line of a module that does not carry what its sentence names');
 });
 
 test('the nine core modules open with a design note a reader meets before the code', () => {

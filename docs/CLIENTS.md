@@ -38,11 +38,11 @@ Measured from the source, not from intent:
 | `GET /api/libraries`, `/api/browse`, `/api/sources` | ✓ | ✓ | - setup | - setup | - setup |
 | `GET /api/ads`, `POST /api/ads`, `DELETE /api/ads/:id` | ✓ | ✓ | - setup | - setup | - setup |
 | `/api/auth/*` | ✓ | ✓ | ✓ | ✓ | - uses the key |
-| `POST /api/pair`, `POST /api/pair/start`, `GET /api/pair/status` | ✓ | ✓ | ✓ | ✓ | - uses the key |
+| `POST /api/pair`, `POST /api/pair/start`, `GET /api/pair/status` | ✓ | ✓ | ✓ | ✓ | - uses the key, except the status, which answers before a device holds one |
 | `/api/imvdb/*`, `/api/promo/*`, `/api/hw`, `/api/live/*` | ✓ | ✓ | - setup | - setup | - setup |
 
 Three rectangles of `-` and one reason each. **Desktop** answers every row the web UI answers, because the
-window loads the same pages (`desktop/main.js:31`) - a viewing difference between them is a defect, not a
+window loads the same pages (`desktop/main.js:69`, in `go`) - a viewing difference between them is a defect, not a
 divergence, and the shell's own surfaces (tray, updates, "Install a local build...") are not client
 capabilities. **`setup`** is the web UI's job: libraries, sources, adverts and the music-video tools are
 one settings screen on one surface, and a phone or TV copy would be a second screen to keep in step.
@@ -51,11 +51,11 @@ one live (`roku/`), so the rows it reaches are ticks and every row it has not re
 segment that will - a `-` without a reason is the drift this table exists to catch, and
 `test/roku-client.test.js` fails a tick the channel's own source does not back.
 
-Both Android flavours carry the access key as a header (`Authorization: Bearer`, `Api.kt:39`) on every
+Both Android flavours carry the access key as a header (`Authorization: Bearer`, `Api.kt:42`) on every
 request they make - the JSON API, the HLS playlist and its segments, and each poster - so no URL either
 flavour opens contains the key. A typed cleartext `http://` address on the public internet is refused
 rather than sent, and an address with no scheme is `http://` on the viewer's own network and `https://`
-anywhere else (`Api.kt:110`). `?key=` (`src/auth.js:21`) stays supported, and is the form the Roku
+anywhere else (`Api.kt:201`). `?key=` (`src/auth.js:21`) stays supported, and is the form the Roku
 channel uses on every request it makes, because a Roku's own `Video` node cannot send a header - the
 server copies the key onto each segment line for a player that arrives that way (`src/server.js:779-780`).
 The web UI logs in and holds a cookie, the desktop window carries the key as a header

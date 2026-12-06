@@ -312,6 +312,10 @@ textarea { width: 100%; min-height: 80px; }
 .odtile .s { padding: 3px 10px 10px; color: var(--dim); font-size: .8em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .odtile:hover, .odtile:focus-visible { outline: none; border-color: var(--accent); transform: translateY(-6px) scale(1.02); box-shadow: var(--od-lift); }
 .odtile.sel { border-color: var(--sel); outline: 3px solid var(--sel); outline-offset: 3px; transform: translateY(-6px) scale(1.02); box-shadow: var(--od-lift); }
+/* a row the catalogue said has no file behind it (#198): still a tile, still openable, and it does not lift
+   as if it were about to play */
+.odtile.nofile { opacity: .45; }
+.odtile.nofile:hover, .odtile.nofile:focus-visible { transform: none; border-color: var(--od-edge); box-shadow: none; }
 .odbar { margin-top: auto; height: 5px; background: color-mix(in srgb, var(--txt) 14%, transparent); }
 .odbar i { display: block; height: 100%; background: var(--accent); }
 .odmsg { padding: 56px 28px; text-align: center; color: var(--dim); }

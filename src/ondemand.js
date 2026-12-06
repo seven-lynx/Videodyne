@@ -15,6 +15,8 @@
 // server.js listens at import, so a register function is the only shape a test can drive without
 // binding a port.
 
+import { fileAt } from './vod.js';
+
 /** The catalogue is paged: a library of thousands of films must not arrive in one answer. */
 const MAX_LIMIT = 500;
 const DEFAULT_LIMIT = 200;
@@ -31,13 +33,18 @@ const listOf = (s) => { try { const a = JSON.parse(s || '[]'); return Array.isAr
  * person picks ("Go to Series"), and the series page is what lists the episodes.
  */
 function catalogue(db) {
-  const movies = db.prepare(`SELECT i.id, i.title, i.year, i.genres, i.runtime, i.poster,
+  // `l.path` comes along with every row so the catalogue can answer "is there a file behind this?" with the
+  // rule `/vod/` serves by (`fileAt`, src/vod.js) rather than a second copy of it (#198). It costs one
+  // `statSync` per row, on a join the row already had.
+  const movies = db.prepare(`SELECT i.id, i.title, i.year, i.genres, i.runtime, i.poster, i.path, l.path AS lib_root,
       s.title AS show_title, s.poster AS show_poster
-    FROM items i LEFT JOIN shows s ON s.id=i.show_id WHERE i.kind='movie'`).all();
+    FROM items i LEFT JOIN shows s ON s.id=i.show_id LEFT JOIN libraries l ON l.id=i.library_id
+    WHERE i.kind='movie'`).all();
 
-  const episodes = db.prepare(`SELECT i.id, i.title, i.year, i.genres, i.runtime, i.poster,
+  const episodes = db.prepare(`SELECT i.id, i.title, i.year, i.genres, i.runtime, i.poster, i.path, l.path AS lib_root,
       s.id AS show_id, s.title AS show_title, s.year AS show_year, s.genres AS show_genres, s.poster AS show_poster
-    FROM items i JOIN shows s ON s.id=i.show_id WHERE i.kind='episode'
+    FROM items i JOIN shows s ON s.id=i.show_id LEFT JOIN libraries l ON l.id=i.library_id
+    WHERE i.kind='episode'
     ORDER BY s.title COLLATE NOCASE, i.season, i.episode, i.id`).all();
 
   const rows = movies.map((r) => ({
@@ -48,6 +55,9 @@ function catalogue(db) {
     newest: r.id,
     // `/api/art/:id` serves the item's poster and falls back to its show's, so a film names itself
     posterId: r.poster || r.show_poster ? r.id : null,
+    // what `/vod/:id/verdict` would say, answered before a client asks: a row with nothing to serve is a
+    // 404 the client need not spend a round trip on (D6 - additive, so a reader that ignores it is unaffected)
+    file: !!fileAt(r.path, r.lib_root),
   }));
 
   const byShow = new Map();
@@ -59,12 +69,15 @@ function catalogue(db) {
         year: e.show_year || e.year, genres: listOf(e.show_genres), runtime: 0, episodes: 0,
         // an **episode** id, never the show id: `/api/art/:id` looks up `items`, so a show id would
         // name an unrelated item and show the wrong picture
-        posterId: null, newest: 0, _first: e.id,
+        posterId: null, newest: 0, _first: e.id, file: false,
       };
       byShow.set(e.show_id, s);
     }
     s.episodes++;
     s.runtime += e.runtime || 0;
+    // a series is what a person picks and an episode is what plays, so the row says it can play when any
+    // one of its episodes can
+    s.file ||= !!fileAt(e.path, e.lib_root);
     // a series arrived when its newest episode did, which is the file the scan inserted last
     s.newest = Math.max(s.newest, e.id);
     if (!s.genres.length) s.genres = listOf(e.genres);

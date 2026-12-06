@@ -97,38 +97,45 @@ export function binFound(bin, o = {}) {
   return dirs.some((dir) => exts.some((ext) => exists(p.join(dir, bin + ext))));
 }
 
-const d = platformDefaults();
-export const cfg = {
-  port: Number(env.PORT || 8080),
-  // Loopback unless told otherwise: one machine serves its own TVs, and a desktop app must not be
-  // reachable from the LAN by default (D15). The container sets VIDEODYNE_HOST=0.0.0.0 to keep
-  // publishing 8420; the desktop app's LAN answer is `::` instead, one socket for both families (#191).
-  host: env.VIDEODYNE_HOST || '127.0.0.1',
-  configDir: env.VIDEODYNE_CONFIG || env.WBTV_CONFIG || d.configDir,
-  tmpDir: env.VIDEODYNE_TMP || env.WBTV_TMP || d.tmpDir,
-  browseRoots: (env.VIDEODYNE_BROWSE_ROOTS || env.WBTV_BROWSE_ROOTS || d.browseRoots.join(',')).split(',').map((s) => path.resolve(s.trim())).filter(Boolean),
-  width: Number(env.VIDEODYNE_WIDTH || env.WBTV_WIDTH || 1280),
-  height: Number(env.VIDEODYNE_HEIGHT || env.WBTV_HEIGHT || 720),
-  crf: Number(env.VIDEODYNE_CRF || env.WBTV_CRF || 23),
-  preset: env.VIDEODYNE_PRESET || env.WBTV_PRESET || 'veryfast',
-  ffmpeg: env.FFMPEG_PATH || 'ffmpeg',
-  ffprobe: env.FFPROBE_PATH || 'ffprobe',
-  ytdlp: env.YTDLP_PATH || 'yt-dlp',
-  piperBin: env.PIPER_BIN || d.piperBin,
-  voiceDir: env.PIPER_VOICES || d.voiceDir,
-  fontFile: env.VIDEODYNE_FONT || env.WBTV_FONT || d.fontFile,
-  scanConcurrency: Number(env.VIDEODYNE_SCAN_CONCURRENCY || env.WBTV_SCAN_CONCURRENCY || 24),
-  // TLS is opt-in and it is a second listener, never a replacement: a certificate covers the address the
-  // internet dials, and not the LAN's, so the plaintext port keeps answering the TVs (`src/tls.js`,
-  // `docs/ENVIRONMENT.md` §Exposure). Both files or neither - `readTls` refuses half a pair.
-  tlsCert: env.VIDEODYNE_TLS_CERT || '',
-  tlsKey: env.VIDEODYNE_TLS_KEY || '',
-  tlsPort: Number(env.VIDEODYNE_TLS_PORT || 8443),
-  // The public address cannot be read from inside the house, so Setup > Network asks one echo URL when the
-  // owner presses the button - never at boot, never on a page load. Empty is a documented answer rather than
-  // a misconfiguration: the panel then reports the LAN addresses alone (`src/network.js`).
-  echoUrl: env.VIDEODYNE_ECHO_URL ?? 'https://api.ipify.org',
-};
+export function readConfig(env = process.env) {
+  const d = platformDefaults(); return {
+    port: Number(env.PORT || 8080),
+    // Loopback unless told otherwise: one machine serves its own TVs, and a desktop app must not be
+    // reachable from the LAN by default (D15). The container sets VIDEODYNE_HOST=0.0.0.0 to keep
+    // publishing 8420; the desktop app's LAN answer is `::` instead, one socket for both families (#191).
+    host: env.VIDEODYNE_HOST || '127.0.0.1',
+    configDir: env.VIDEODYNE_CONFIG || env.WBTV_CONFIG || d.configDir,
+    tmpDir: env.VIDEODYNE_TMP || env.WBTV_TMP || d.tmpDir,
+    browseRoots: (env.VIDEODYNE_BROWSE_ROOTS || env.WBTV_BROWSE_ROOTS || d.browseRoots.join(',')).split(',').map((s) => path.resolve(s.trim())).filter(Boolean),
+    width: Number(env.VIDEODYNE_WIDTH || env.WBTV_WIDTH || 1280),
+    height: Number(env.VIDEODYNE_HEIGHT || env.WBTV_HEIGHT || 720),
+    crf: Number(env.VIDEODYNE_CRF || env.WBTV_CRF || 23),
+    preset: env.VIDEODYNE_PRESET || env.WBTV_PRESET || 'veryfast',
+    ffmpeg: env.FFMPEG_PATH || 'ffmpeg',
+    ffprobe: env.FFPROBE_PATH || 'ffprobe',
+    ytdlp: env.YTDLP_PATH || 'yt-dlp',
+    piperBin: env.PIPER_BIN || d.piperBin,
+    voiceDir: env.PIPER_VOICES || d.voiceDir,
+    fontFile: env.VIDEODYNE_FONT || env.WBTV_FONT || d.fontFile,
+    scanConcurrency: Number(env.VIDEODYNE_SCAN_CONCURRENCY || env.WBTV_SCAN_CONCURRENCY || 24),
+    // TLS is opt-in and it is a second listener, never a replacement: a certificate covers the address the
+    // internet dials, and not the LAN's, so the plaintext port keeps answering the TVs (`src/tls.js`,
+    // `docs/ENVIRONMENT.md` §Exposure). Both files or neither - `readTls` refuses half a pair.
+    tlsCert: env.VIDEODYNE_TLS_CERT || '',
+    tlsKey: env.VIDEODYNE_TLS_KEY || '',
+    tlsPort: Number(env.VIDEODYNE_TLS_PORT || 8443),
+    // The public address cannot be read from inside the house, so Setup > Network asks one echo URL when the
+    // owner presses the button - never at boot, never on a page load. Empty is a documented answer rather than
+    // a misconfiguration: the panel then reports the LAN addresses alone (`src/network.js`).
+    echoUrl: env.VIDEODYNE_ECHO_URL ?? 'https://api.ipify.org',
+  };
+}
+export const cfg = readConfig();
 // The old WBTV_ name is still read behind the new one so an install that has not touched its compose
 // file keeps working across the rename; the new name wins when both are set. Kept below the object so
 // every `config.js:NN` anchor in the docs keeps pointing at the line it names.
+//
+// `readConfig` takes the environment as an argument and `cfg` is it applied to this process's own, so a
+// test can state the environment it means to test rather than inheriting the developer's shell (#196).
+// The body opens on the `platformDefaults()` line and closes on the object's brace for that same reason:
+// the anchors above land on the knob they name, and moving them would renumber a whole doc table.

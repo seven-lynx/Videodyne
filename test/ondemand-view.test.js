@@ -381,3 +381,19 @@ test('the header describes the poster, and says something without a plot or a ru
   assert.match(text(plain), /On demand/, 'an eyebrow falls back to the mode, never to a rail that is not there');
 });
 
+
+test('a row the catalogue stamped as having no file is drawn as a tile that will not play', () => {
+  // #198: the catalogue answers what `/vod/:id/verdict` would have said, so the grid can say it before a
+  // click. A row that ignores the key - or a server too old to send it - draws the tile it always drew.
+  const g = grid(h, art, { ...newState(), items: [
+    { key: 'm1', kind: 'movie', id: 1, title: 'There', file: true },
+    { key: 'm2', kind: 'movie', id: 2, title: 'Gone', file: false },
+    { key: 'm3', kind: 'movie', id: 3, title: 'Unknown' },
+  ] }, handlers());
+  const tiles = nodes(g, 'odtile');
+  assert.equal(tiles.length, 3, 'all three are drawn: a file that is gone is still a title in the library');
+  assert.equal(tiles[0].props.class.includes('nofile'), false, 'a row with a file behind it is unchanged');
+  assert.equal(tiles[1].props.class.includes('nofile'), true, 'and one without says so');
+  assert.equal(tiles[2].props.class.includes('nofile'), false, 'an absent flag is unknown, which is not false');
+});
+

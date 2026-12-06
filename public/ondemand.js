@@ -265,7 +265,10 @@ function tileSub(it) {
  * is the same 2:3 a poster would fill, so a rail does not change height per title.
  */
 function tile(h, art, it, selected, on) {
-  return h('div', { class: `odtile ${selected ? 'sel' : ''}`, tabindex: '0', onclick: () => on.open(it) },
+  // `file: false` is the catalogue saying the row has nothing to serve: the tile is drawn, and drawn as one
+  // that will not play - the click still opens the detail page, and `odPlay` refuses it without a round trip
+  const noFile = it.file === false ? ' nofile' : '';
+  return h('div', { class: `odtile ${selected ? 'sel' : ''}${noFile}`, tabindex: '0', onclick: () => on.open(it) },
     it.posterId ? art(it.posterId) : h('div', { class: 'odart' }),
     h('div', { class: 't' }, it.title),
     h('div', { class: 's' }, tileSub(it)),

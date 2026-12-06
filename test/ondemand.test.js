@@ -480,3 +480,47 @@ test('the rails route answers a screen, and a continue rail holds only what that
 
 
 
+
+test('the catalogue says whether each row has a file, by the rule the vod routes serve by', () => {
+  // #198: a row whose file is gone, whose path is a stream address, or who never had one used to look
+  // exactly like a playable one until the click came back `404`. The stamp is `/vod/:id`'s own rule
+  // (`fileAt`), asked once per row, and it is additive - nothing that was in the row moved.
+  const { db, lib, done } = fresh('videodyne-ond-file-');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'videodyne-ond-shelf-'));
+  try {
+    fs.writeFileSync(path.join(root, 'there.mkv'), 'x');
+    fs.writeFileSync(path.join(root, 'half-two.mkv'), 'x');
+    const shelf = Number(db.prepare('INSERT INTO libraries(name,path,type) VALUES(?,?,?)').run('Shelf', root, 'movies').lastInsertRowid);
+    const film = (name, title) => Number(db.prepare(`INSERT INTO items(library_id,kind,path,title,probed)
+      VALUES (?,'movie',?,?,1)`).run(shelf, name, title).lastInsertRowid);
+    const there = film(path.join(root, 'there.mkv'), 'There');
+    const gone = film(path.join(root, 'gone.mkv'), 'Gone');
+    const elsewhere = film(path.join(os.tmpdir(), 'videodyne-ond-outside.mkv'), 'Outside');
+    // a stream address in a library of its own: no file can sit behind one, whatever the folder holds
+    const stream = Number(db.prepare(`INSERT INTO items(library_id,kind,path,title,probed)
+      VALUES (?,'movie','yt:dQw4w9WgXcQ','URL',1)`).run(lib('Streams', 'youtube')).lastInsertRowid);
+    // a series plays when one of its episodes does, and is dead when none of them can
+    const half = Number(db.prepare('INSERT INTO shows(library_id,path,title) VALUES(?,?,?)').run(shelf, path.join(root, 'half'), 'Half').lastInsertRowid);
+    const none = Number(db.prepare('INSERT INTO shows(library_id,path,title) VALUES(?,?,?)').run(shelf, path.join(root, 'none'), 'None').lastInsertRowid);
+    const episode = (showId, name, title) => db.prepare(`INSERT INTO items(library_id,show_id,kind,path,title,season,episode,probed)
+      VALUES (?,?,'episode',?,?,1,1,1)`).run(shelf, showId, path.join(root, name), title);
+    episode(half, 'half-one.mkv', 'One');
+    episode(half, 'half-two.mkv', 'Two');
+    episode(none, 'none-one.mkv', 'One');
+
+    const byId = new Map(browse(db, { limit: 500 }).items.map((r) => [r.id, r]));
+    assert.equal(byId.get(there).file, true, 'a file inside its own library plays');
+    assert.equal(byId.get(gone).file, false, 'a file deleted since the scan does not');
+    assert.equal(byId.get(elsewhere).file, false, 'and a path outside the shelf never does, even when it exists');
+    assert.equal(byId.get(stream).file, false, 'a stream address is not a file');
+    assert.equal(byId.get(half).file, true, 'a series plays when one episode does');
+    assert.equal(byId.get(none).file, false, 'and not when none of them can');
+    // the rest of the row is untouched: `newest` and `file` are additions, not a new shape
+    assert.deepEqual(Object.keys(byId.get(there)).sort(),
+      ['episodes', 'file', 'genres', 'id', 'key', 'kind', 'newest', 'posterId', 'runtime', 'title', 'year']);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+    done();
+  }
+});
+

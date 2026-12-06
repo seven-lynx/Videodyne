@@ -111,18 +111,40 @@ const inside = (root, real) => {
  * container is the extension rather than ffprobe's `format_name`, because `format_name` for an MP4 is
  * `mov,mp4,m4a,3gp,3g2,mj2` and the ladder would call that a `remux` of a file the browser plays.
  */
+/**
+ * The file a path names, when it may be served: `{real, st}` inside the library root and still on disk, else
+ * null. One rule with two callers - `fileFor` below answers a play with it, and the catalogue asks it of a
+ * row before any client asks for one (#198) - because a second copy of this would be a second answer.
+ */
+export function fileAt(file, root) {
+  if (!file || !root) return null;
+  const real = path.resolve(file);
+  if (!inside(root, real)) return null; // a stream address, or a path outside the shelf
+  const st = fs.statSync(real, { throwIfNoEntry: false });
+  return st?.isFile() ? { real, st } : null;
+}
+
+/**
+ * The file behind an item id -> { real, size, mtime, container, type }, or null when there is nothing
+ * servable there.
+ *
+ * Null covers every way that happens and the route answers all of them as 404: no such item, an item whose
+ * path is a `yt:`/`ms://` address or otherwise outside its library, a library whose root is gone, and a
+ * file deleted since the scan. A caller behind the password does not get to tell those apart.
+ *
+ * `mtime` is part of the probe's cache key, so a file replaced under its name is measured again; the
+ * container is the extension rather than ffprobe's `format_name`, because `format_name` for an MP4 is
+ * `mov,mp4,m4a,3gp,3g2,mj2` and the ladder would call that a `remux` of a file the browser plays.
+ */
 function fileFor(db, id) {
   const n = Number(id);
   if (!Number.isInteger(n)) return null;
   const row = db.prepare(`SELECT i.path, l.path AS root FROM items i
     JOIN libraries l ON l.id=i.library_id WHERE i.id=?`).get(n);
-  if (!row?.path || !row.root) return null;
-  const real = path.resolve(row.path);
-  if (!inside(row.root, real)) return null; // a stream address, or a path outside the shelf
-  const st = fs.statSync(real, { throwIfNoEntry: false });
-  if (!st?.isFile()) return null;
-  const container = path.extname(real).slice(1).toLowerCase();
-  return { real, size: st.size, mtime: st.mtimeMs, container, type: TYPES[container] || 'application/octet-stream' };
+  const at = fileAt(row?.path, row?.root);
+  if (!at) return null;
+  const container = path.extname(at.real).slice(1).toLowerCase();
+  return { real: at.real, size: at.st.size, mtime: at.st.mtimeMs, container, type: TYPES[container] || 'application/octet-stream' };
 }
 
 // ---------------------------------------------------------------- the pipe (B in D1's ladder)

@@ -13,6 +13,24 @@ here.
 
 ### Added
 
+- `/api/items/:id` also answers **`showId`** and **`kind`**, so a client holding a guide row can offer
+  *Go to Series* without a second lookup: a programme in the guide carries no show id of its own, and the
+  detail route is where it can be learned. Both are columns of the row the route already read, a film with
+  no series answers `showId: null`, and nothing else in the answer moved.
+
+- A music-video channel can be a **YouTube playlist** as well as a curator's channel. Paste one under
+  Setup > Libraries > *Music video channels*, pick the genre it airs on, and its videos join that genre's
+  channel with the Artist - Title lower-third and the pop-up facts a music video already gets. The address
+  is read at scan time and played from YouTube, so nothing is downloaded: a 24/7-style rotation kept as a
+  playlist is what this is for. A channel or playlist you paste is listed in that same table with its own
+  on/off and Remove, which it had to be - a `youtube_music` library added by hand used to appear on no
+  table at all, because the generic library table keeps that type out.
+
+- A support page (`.github/SUPPORT.md`), which GitHub links from the page where an issue is opened: the
+  documentation read in order, what to send with a report - `/api/status` and the end of the server
+  log, wherever the server runs - and the two things that are not a support channel, a public issue
+  for a security problem and the coffee button.
+
 - Rhino's own themed 24/7 stations can be added as live channels: **Rhino · The 70s Station** joins the
   live packs and relays the label's own classic-rock, disco and pop music-video loop. It is the first
   live pack addressed by a station rather than by a channel's `/live` feed, because Rhino runs several
@@ -24,10 +42,6 @@ here.
   Station** can each be added on its own, so the label's whole 24/7 lineup is available channel by channel
   rather than one loop at a time. Every one answered as Rhino's own stream on 2026-12-05, and each is its
   own channel under its own name.
-
-  documentation read in order, what to send with a report - `/api/status` and the end of the server
-  log, wherever the server runs - and the two things that are not a support channel, a public issue
-  for a security problem and the coffee button.
 
 - A Microsoft Store copy of the desktop app is updated by the Store and never by electron-updater: the
   window answers before the updater is loaded, the menu leaves out *Install a local build...*, and the
@@ -45,6 +59,14 @@ here.
   behind it, and a remuxed or transcoded file is seeked by restarting its pipe at the new position, which
   the bar says out loud rather than freezing.
 
+- A library row says whether it can actually play. `GET /api/ondemand` and `/api/ondemand/rows` now stamp
+  each item with **`file`** - `true` when its path sits inside its own library and the file is still on disk,
+  `false` for a stream address, a path outside the shelf, or a file deleted since the scan, and a series is
+  `true` when any of its episodes is - which is the same rule the `/vod/` routes serve by, answered before a
+  client asks. On Demand draws such a row dimmed and says *there is no file for it* on the click instead of
+  asking the server for a verdict that comes back `404`. The key is additive: an older client ignores it, and
+  a server that sends none behaves exactly as before.
+
 ### Changed
 
 - The library's shelves are pages rather than scroll boxes. A rail draws as many whole posters as the window
@@ -57,10 +79,30 @@ here.
 
 ### Fixed
 
+- The phone app plays a landscape window full screen. Its player pane asked for 16:9 of the full width,
+  which in a landscape window is taller than the window: the pane ran past the bottom edge, so pause,
+  stop and both seeks were drawn below it, and the list and the bottom bar were squeezed to nothing
+  behind it. A window wider than it is tall now gives the player all of it, **Back** leaves the channel
+  for the list - which, with the guide and the settings, is the portrait layout - and once the controls
+  have faded the channel strip takes their place instead of drawing over them.
+
 - A PIN that works now says so on both Android apps: the phone returns to its channel list instead of
   staying on Settings with a spent PIN in the field, and Settings carries a `✓ Connected to <address>` line
   once the device is paired. A refused PIN is still exactly the sentence it was, and a device that has
   never been paired shows nothing.
+
+- A device can ask whether pairing is open **before** it holds a key. `GET /api/pair/status` used to be
+  answered "login required" to anything without a cookie - the same answer a wrong PIN gets - so a phone
+  that had not been paired could not tell that the server was simply not showing a PIN yet. It now answers
+  `{open, expiresAt}` to a device with no credential, and tells it nothing about the PIN itself: the number
+  is the screen's, and a status that carried it would be a pair-free pairing.
+
+- **Pair a device** offers the address a phone can actually dial. A workstation with Docker, WSL, a Hyper-V
+  switch or a VPN holds several private addresses at once and the card used to show whichever sorted first -
+  often `vEthernet (Default Switch)` or a Tailscale `100.x`, which nothing on the house wifi can reach. The
+  server ranks them now: a private address before a carrier-grade or a public one, and a virtual or tunnel
+  adapter behind every row of its own kind. The list beside it still shows every interface the machine has,
+  so a VPN address a more distant device does need is still there to read.
 
 - The desktop app's *Let the TVs and phones on my network watch too* now opens one dual-stack socket
   (`::`) instead of an IPv4-only one (`0.0.0.0`). With the old answer a machine whose LAN address is an

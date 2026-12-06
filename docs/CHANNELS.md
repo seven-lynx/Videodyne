@@ -344,7 +344,7 @@ hundreds of live streams fill `600-799` and then `900` and up, never a number a 
 | the one-time pass that lays an existing guide out | `src/channels.js:585-604` |
 | the music families and the station dial positions | `MUSIC_FAMILIES` (`src/channels.js:190-208`), and the lookup that picks one (`musicFamily`, `:232-247`) |
 | the genres that reach a channel but no station | `videoOnly` rows in `src/channels.js:212-222` |
-| the music channels the Libraries tab offers, and the curator behind each | `src/music.js` (the rows, `GET /api/music`, `POST /api/music/channels`), `tools/music.mjs` (the check) |
+| the music channels the Libraries tab offers, the curator behind each, and the ones the owner pasted | `src/music.js` (the rows, `musicCatalog`, `musicOwned`, `channelUrl`, `addMusicLibrary`, `GET /api/music`, `POST /api/music/channels`), `musicGenres` (`src/channels.js`) for the genres a pasted channel may be filed under, `tools/music.mjs` (the check) |
 | a YouTube channel read as music videos: the artist split and the source's genres | `artistAndTitle` + `libraryGenres` (`src/youtube.js`), `libraries.genres` (`src/db.js:23`), the `youtube_music` branch of `scanLibrary` (`src/scanner.js:134-137`) |
 | the era table | `src/channels.js:217-236` |
 | the catch-alls | `src/channels.js:240-245` |
@@ -353,6 +353,6 @@ hundreds of live streams fill `600-799` and then `900` and up, never a number a 
 | the countries, broadcast areas and cities a source can be installed for | `src/places.js` (the parse, the cache and the address), `GET /api/live/places`, `POST /api/live/antenna` (`src/server.js:538-558`) |
 | the `network` and `number_locked` columns | `src/db.js:53-57` (fresh), `src/db.js:160-165` (upgrade) |
 | the row the API sends, `network` included | `CHANNEL_COLUMNS` (`src/channels.js:177-178`) |
-| the guide's Networks and Genres chips, which filter that field for video | `FILTERS` (`public/app.js:43-56`) |
+| the guide's Networks and Genres chips, which filter that field for video | `FILTERS` (`public/app.js:49-62`) |
 | what a scan produces | `test/channelnames.test.js` |
 
