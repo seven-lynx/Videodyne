@@ -47,4 +47,36 @@ function fitOnStart(profile = {}) {
   return profile.fit !== false;
 }
 
-module.exports = { DESIGN, uiScale, fitOnStart };
+/**
+ * Whether the window fills the screen on this start - TV mode, the shape a set-top box has: no title bar,
+ * no panel, nothing but the guide. Off unless the profile asks for it, because a desktop is the default
+ * machine and a window with nothing around it is a surprise on one.
+ *
+ * @param {object} [profile] the shell's `settings.json`
+ * @returns {boolean}
+ */
+function kioskOnStart(profile = {}) {
+  return profile.kiosk === true;
+}
+
+/** How long a "press again" stays armed, in milliseconds. Long enough to read, short enough to forget. */
+const EXIT_CONFIRM_MS = 2500;
+
+/**
+ * What a press on the on-screen exit does, given when the last one armed it.
+ *
+ * `'arm'` - the first press: the page says what the next one does, and the clock starts.
+ * `'quit'` - a second press inside `EXIT_CONFIRM_MS`: leave. A press after the window has closed arms
+ * again instead, because a stray key on a sofa must not stop every channel in the house, and a clock
+ * that went backwards (a timezone or NTP correction) re-arms rather than trusting the difference.
+ *
+ * @param {{armedAt?: number}} [state] when the last press armed it, in `Date.now()` terms; 0 is not armed
+ * @param {number} [now] `Date.now()` at this press
+ * @returns {{action: 'arm'|'quit', armedAt: number}}
+ */
+function exitPress({ armedAt = 0 } = {}, now = 0) {
+  const live = armedAt > 0 && now >= armedAt && now - armedAt <= EXIT_CONFIRM_MS;
+  return live ? { action: 'quit', armedAt: 0 } : { action: 'arm', armedAt: now };
+}
+
+module.exports = { DESIGN, EXIT_CONFIRM_MS, uiScale, fitOnStart, kioskOnStart, exitPress };

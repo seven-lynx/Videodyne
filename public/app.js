@@ -778,6 +778,51 @@ addEventListener('pagehide', leave);
 // the shell is closing this window down to the tray: stop playing here first (preload.js -> main.js)
 window.videodyneDesktop?.onLeave?.(() => stopPlaying());
 
+// ---- the way out of a screen with nothing around it (TV mode) -------------------------------------
+// The desktop shell can put its window on the whole screen, which is the shape a television wants and a
+// trap for a remote: no title bar to close, and a Pi under a TV may show no tray icon to bring it back
+// from. So the page carries the way out, in the two places a viewer looks for one - the guide's footer
+// beside Setup, and the corner of the picture - and only where the shell is there to answer, which is the
+// rule the Settings block and the Diagnostics tab already follow: a browser tab draws neither.
+//
+// The press that quits is the second one. The shell holds the clock and the rule (`desktop/window.js`,
+// `exitPress`), and says which press this was in the state it pushes back, so this file draws an answer
+// and never invents one: "Quit" becomes "Press again", and a press that lands after the window has closed
+// goes back to "Quit" rather than stopping every channel in the house from a stray key on a sofa.
+const shellWindow = window.videodyneDesktop?.window;
+const tvExit = $('#tvExit'); // the footer's, beside Setup
+const tvExitChip = h('button', { class: 'tvexit hidden', title: 'Quit Videodyne', onclick: () => shellWindow?.quit?.() }, '⏻');
+$('#player').append(tvExitChip);
+let winState = { kiosk: false, fullscreen: false, confirm: false };
+/**
+ * Draw the two exits, or take them away. The shell on the whole screen is the one case that needs them,
+ * and there are two shapes of it: the guide up (the footer is the page's bottom bar, so the button is
+ * there, beside Setup) and the picture filling the screen on top of it (then the footer is behind the
+ * picture, and the chip in its corner is the one that can be pressed). Never both, and never in a window
+ * that still has a title bar to close.
+ */
+function paintTvExit() {
+  if (!shellWindow) return;
+  const tv = winState.fullscreen, picture = !!document.fullscreenElement;
+  tvExit.classList.toggle('hidden', !tv || picture);
+  tvExitChip.classList.toggle('hidden', !tv || !picture);
+  tvExit.textContent = winState.confirm ? '⏻ Press again' : '⏻ Quit';
+  tvExitChip.textContent = winState.confirm ? '⏻ Press again' : '⏻';
+}
+if (shellWindow) {
+  const sync = (s) => {
+    if (!s) return;
+    const armed = !winState.confirm && s.confirm; // this press armed it, so say what the next one does
+    winState = { ...winState, ...s };
+    paintTvExit();
+    if (armed) say('Press OK again to quit', 2500);
+  };
+  shellWindow.state?.().then(sync).catch(() => {});
+  shellWindow.onChange?.(sync);
+  tvExit.addEventListener('click', () => shellWindow.quit?.());
+  document.addEventListener('fullscreenchange', paintTvExit);
+}
+
 // ---- Skip Ads: the pill over the picture while an advert break is on air.
 // The server owns the verdict (src/skip.js): a break has to be airing, the master switch on, the channel's
 // own Ads switch on and at least two seconds left - so no client clock can put this over a programme. A

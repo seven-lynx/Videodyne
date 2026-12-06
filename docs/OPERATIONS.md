@@ -120,6 +120,17 @@ screen (1080p)** turns that off. It does not change the Pi's display mode - that
 `raspi-config` - and leaving the Pi at 1920x1080 is worth doing anyway, because Chromium decodes in
 software here and a 4K window costs frames the board does not have.
 
+**Videodyne ▸ TV mode (full screen)** is for the Pi that never leaves the television: the window is the
+whole screen, with no title bar and no panel, and `"kiosk": true` in its profile starts it that way. It
+brings the way out with it, because a screen with nothing around it has no close button: **Quit** sits in
+the guide's footer and in the corner of the picture, and it takes two presses - the second stops the guide
+for every television pointed at this box, which is what the menu's **Quit** does. `Esc` returns an
+ordinary window without stopping anything.
+
+To have it come up with the Pi, add the launcher to the session - `~/.config/autostart/videodyne.desktop`,
+a `[Desktop Entry]` with `Type=Application` and `Exec=videodyne`. There is no service and no kiosk session
+to build: the package is a launcher, and a window that carries the server is all a television needs.
+
 ### The headless server package
 
 `videodyne-server_<version>_arm64.deb` is the same server with no window, for a Pi that is only the box

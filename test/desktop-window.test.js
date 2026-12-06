@@ -49,13 +49,48 @@ test('fitting is on unless the profile says otherwise', () => {
 
 test('the shell applies it on a load, on a display change, and on its own menu row', () => {
   const main = read('desktop/main.js');
-  assert.match(main, /const \{ uiScale, fitOnStart \} = require\('\.\/window'\)/, 'the rule is imported, not copied');
+  assert.match(main, /const \{[^}]*uiScale[^}]*\} = require\('\.\/window'\)/, 'the rule is imported, not copied');
   assert.match(main, /getDisplayMatching\(target\.getBounds\(\)\)\.size/, 'the size is the display under this window');
   assert.match(main, /setZoomFactor\(fitOnStart\(load\(\)\) \? uiScale\(\{ width, height \}\) : 1\)/,
     'one expression decides, and "off" is a real 1');
-  assert.match(main, /webContents\.on\('did-finish-load', \(\) => applyFit\(win\)\)/, 'a zoom is per document');
+  assert.match(main, /did-finish-load', \(\) => \{ applyFit\(win\)/, 'a zoom is per document');
   assert.match(main, /screen\.on\('display-metrics-changed', \(\) => applyFit\(\)\)/, 'and it follows the display');
-  assert.match(read('desktop/main.js'), /label: 'Fit the screen \(1080p\)'/, 'the row a viewer can turn it off with');
+  assert.match(main, /label: 'Fit the screen \(1080p\)'/, 'the row a viewer can turn it off with');
   assert.match(main, /save\(\{ \.\.\.load\(\), fit: item\.checked \}\); applyFit\(\); buildMenu\(\);/,
     'the switch writes the profile, applies it and redraws itself - the pattern the reach row uses');
 });
+test('TV mode is off unless the profile asks for it', () => {
+  assert.equal(win.kioskOnStart(), false, 'a desktop is the default machine');
+  assert.equal(win.kioskOnStart({}), false);
+  assert.equal(win.kioskOnStart({ kiosk: true }), true, 'the one value that fills the screen');
+  assert.equal(win.kioskOnStart({ kiosk: 'yes' }), false, 'only a real true fills it');
+  assert.equal(win.kioskOnStart({ fit: true }), false, 'fitting the layout is not filling the screen');
+});
+
+test('the way out takes two presses, and a stray one does not stop the house', () => {
+  assert.deepEqual(win.exitPress({}, 1000), { action: 'arm', armedAt: 1000 }, 'the first press says what the next does');
+  assert.deepEqual(win.exitPress({ armedAt: 1000 }, 1500), { action: 'quit', armedAt: 0 }, 'the second press leaves');
+  assert.deepEqual(win.exitPress({ armedAt: 1000 }, 1000 + win.EXIT_CONFIRM_MS), { action: 'quit', armedAt: 0 },
+    'the last millisecond inside the window still counts');
+  assert.equal(win.exitPress({ armedAt: 1000 }, 1001 + win.EXIT_CONFIRM_MS).action, 'arm',
+    'one millisecond past it arms again, rather than stopping every channel from a stray key');
+  assert.equal(win.exitPress({ armedAt: 1000 }, 900).action, 'arm', 'a clock that went backwards re-arms');
+  assert.equal(win.exitPress().action, 'arm', 'no argument at all is not a crash');
+});
+
+test('the shell fills the screen, and the page carries the way out of it', () => {
+  const main = read('desktop/main.js');
+  assert.match(main, /if \(kioskOnStart\(st\)\) win\.setFullScreen\(true\)/, 'TV mode is a window fullscreen');
+  assert.match(main, /label: 'TV mode \(full screen\)'/, 'and the row that turns it on');
+  assert.match(main, /ipcMain\.handle\('win:quit'/, 'the page asks and the shell decides');
+  assert.match(main, /const step = exitPress\(\{ armedAt: quitArmedAt \}, Date\.now\(\)\)/, 'the rule is the tested one');
+  assert.match(main, /app\.quit\(\); \/\/ before-quit stops the embedded server/, 'and quitting is the menu Quit, not a second policy');
+  assert.match(read('desktop/preload.js'), /window: \{\n    state: \(\) => ipcRenderer\.invoke\('win:state'\)/,
+    'the page gets a state and a quit, and nothing else');
+  const app = read('public/app.js');
+  assert.match(app, /const shellWindow = window\.videodyneDesktop\?\.window;/, 'a browser tab has no shellWindow');
+  assert.match(app, /if \(shellWindow\) \{/, 'so the whole block never runs there');
+  assert.match(app, /tvExitChip\.classList\.toggle\('hidden', !tv \|\| !picture\)/, 'the chip is the picture\'s, the footer button the guide\'s');
+  assert.match(read('public/index.html'), /<button id="tvExit" class="hidden">/, 'and it is hidden before any script runs');
+});
+
