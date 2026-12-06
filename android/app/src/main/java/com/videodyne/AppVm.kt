@@ -480,13 +480,10 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             KeyEvent.KEYCODE_MEDIA_PAUSE -> if (!paused) togglePause()
             KeyEvent.KEYCODE_MEDIA_REWIND, KeyEvent.KEYCODE_MEDIA_SKIP_BACKWARD, KeyEvent.KEYCODE_MEDIA_STEP_BACKWARD -> seekBy(-30)
             KeyEvent.KEYCODE_MEDIA_FAST_FORWARD, KeyEvent.KEYCODE_MEDIA_SKIP_FORWARD, KeyEvent.KEYCODE_MEDIA_STEP_FORWARD -> seekBy(30)
-            KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BUTTON_B -> {
-                val now = System.currentTimeMillis()
-                if (now - lastBack < 2000) return false // second Back inside 2s -> let the system close the app
-                lastBack = now
-                toast = "Press Back again to exit"
-                viewModelScope.launch { delay(2000); toast = null }
-            }
+            // a remote that has a stop key leaves the channel the way Back does; a Fire TV remote has none
+            KeyEvent.KEYCODE_MEDIA_STOP -> stopAndShowGuide()
+            KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BUTTON_B ->
+                if (TvNav.back(playingId != null) == TvNav.Back.STOP) stopAndShowGuide() else return exitPrompt()
             else -> return false
         }
         return true
@@ -530,11 +527,13 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             }
             KeyEvent.KEYCODE_GUIDE -> if (playingId != null) guideVisible = false
             KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SETTINGS -> openSettings()
+            KeyEvent.KEYCODE_MEDIA_STOP -> if (playingId != null) stopAndShowGuide() else return false
             KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BUTTON_B -> {
                 if (playingId != null) {
                     guideVisible = false
                 } else {
-                    return false
+                    // nothing playing: this is the last way out, and it asks twice like the picture does
+                    return exitPrompt()
                 }
             }
             else -> return false
@@ -565,6 +564,28 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         val idx = playingIndex().takeIf { it >= 0 } ?: sel.ch
         nowSec = serverClock.now()
         setSel(nav.atNow(idx, nowSec), snapView = true)
+    }
+
+    /**
+     * Leave the channel and land on the guide: the TV's stop, reached from the picture by Back or by
+     * a stop key, and from the guide's own preview. The row the viewer was on keeps the cursor, so
+     * the slot they left is where they stopped rather than the top of the grid.
+     */
+    private fun stopAndShowGuide() {
+        val row = playingIndex()
+        stopWatching()
+        openGuide()
+        if (row >= 0) setSel(nav.atNow(row, nowSec), snapView = true)
+    }
+
+    /** Back with nothing left to leave: ask once more before the activity closes. */
+    private fun exitPrompt(): Boolean {
+        val now = System.currentTimeMillis()
+        if (now - lastBack < 2000) return false // second Back inside 2s -> let the system close the app
+        lastBack = now
+        toast = "Press Back again to exit"
+        viewModelScope.launch { delay(2000); toast = null }
+        return true
     }
 
     private fun wrap(i: Int) = if (channels.isEmpty()) 0 else ((i % channels.size) + channels.size) % channels.size

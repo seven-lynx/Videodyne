@@ -32,6 +32,11 @@ here.
   on/off and Remove, which it had to be - a `youtube_music` library added by hand used to appear on no
   table at all, because the generic library table keeps that type out.
 
+- A channel started on the **TV** app can be stopped, not only paused: **Back** leaves it and puts
+  the guide back with the row you were watching under the cursor, and a remote that has a stop key
+  does the same in one press. Leaving the app used to be the only way to free the server's encoder,
+  and the banner now says what Back does.
+
 - A support page (`.github/SUPPORT.md`), which GitHub links from the page where an issue is opened: the
   documentation read in order, what to send with a report - `/api/status` and the end of the server
   log, wherever the server runs - and the two things that are not a support channel, a public issue

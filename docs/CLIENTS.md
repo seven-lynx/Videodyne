@@ -101,7 +101,7 @@ it; `−`/`+` volume, `,`/`.` seek, Enter, 0–9, Space, `S` to stop watching, `
   `Access-Control-Allow-Origin: *` (`server.js:45-49`), so an IPTV or web player served from another
   host can read the guide and the streams. Nothing that changes data is opened up.
 - **The TV app starts on the last channel**, like a television, rather than on the guide. **The phone app starts on the list** and tunes only when a channel is tapped, because opening an app is not watching.
-- **The phone's player carries a transport bar** under the picture - 30 seconds either way, pause, stop, and fullscreen - and **Back** collapses it, then leaves the channel, and only then closes the app. The TV app draws no bar at all: rewind, fast-forward and pause are keys on the remote, there is no stop, and Back there asks twice before the app closes.
+- **The phone's player carries a transport bar** under the picture - 30 seconds either way, pause, stop, and fullscreen - and **Back** collapses it, then leaves the channel, and only then closes the app. The TV app draws no bar at all: rewind, fast-forward and pause are keys on the remote, the stop is **Back**, which leaves the channel and returns to the guide (a stop key does the same, where the remote has one), and with nothing playing Back asks twice before the app closes.
 - **The desktop app is a shell around the web UI**, not a fourth UI. It can point at another machine's
   server, or carry one itself: `src/server.js` runs as a child of the window (`desktop/embedded.js`),
   on port 8420 or the next free one, and is restarted with a backoff if it dies. Closing the window
