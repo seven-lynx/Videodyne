@@ -14,7 +14,7 @@ here.
 ### Added
 
 - `/api/items/:id` also answers **`showId`** and **`kind`**, so a client holding a guide row can offer
-  *Go to Series* without a second lookup: a programme in the guide carries no show id of its own, and the
+  *Go to Series* without a second lookup: a program in the guide carries no show id of its own, and the
   detail route is where it can be learned. Both are columns of the row the route already read, a film with
   no series answers `showId: null`, and nothing else in the answer moved.
 
@@ -63,7 +63,7 @@ here.
   different one tomorrow, while Continue watching and the two recently rails keep the order their names give
   them.
 - The header beside the player describes the poster under the cursor while the library is up - title, year,
-  runtime, rating and one line of plot - instead of the last programme that aired.
+  runtime, rating and one line of plot - instead of the last program that aired.
 
 ### Fixed
 
@@ -164,7 +164,7 @@ here.
   `YouTube resolves` row.
 - A `yt-dlp` too old for the flag it is given is retried once without it instead of failing the
   resolve.
-- The guide banner no longer flickers on a programme that has no poster of its own.
+- The guide banner no longer flickers on a program that has no poster of its own.
 - Setup keeps its width: the tab strip wraps, so the panel no longer paints Close outside the
   window.
 - The curator checker counts the titles it splits, so a music library's total matches what aired.
@@ -188,9 +188,9 @@ here.
   the port already on it, the public address the internet sees when asked, whether that address
   is carrier-grade, whether it has moved since the last look, and the exact URL to type.
 - A fifth client: a Roku channel that lists the channels and plays one live (ROKU R1).
-- The library as a catalogue beside the guide, and a library file served directly with ranges, so
+- The library as a catalog beside the guide, and a library file served directly with ranges, so
   a film starts where it was asked to (#141, #145).
-- Pop-up trivia over a programme: four keyless sources assembled into the burned captions, a
+- Pop-up trivia over a program: four keyless sources assembled into the burned captions, a
   MusicBrainz search for a track's recording or an honest miss, and the facts cached so a repeat
   airing costs nothing (#137, #143, #146).
 - Optional music-video channels per genre, streamed from the curator's own channel (#140).
@@ -201,9 +201,9 @@ here.
 
 - A public port costs a wrong guess more: ten login attempts a minute per address, then a wait,
   and a rejected access key is counted the same way. No log line carries a key.
-- The arrow keys are the remote and the programme information folds into the banner; the footer
+- The arrow keys are the remote and the program information folds into the banner; the footer
   says -/+ volume.
-- Every released file is attested: `SHA256SUMS.txt` covers the artefacts and the two update
+- Every released file is attested: `SHA256SUMS.txt` covers the artifacts and the two update
   metadata files, and an attestation proves the bytes came out of this repository's own workflow
   (#132).
 
@@ -225,7 +225,7 @@ here.
 ### Added
 
 - The guide controls the browser already had came to the window: a click on a row opens a
-  programme card, Enter watches that programme, Up and Down are the volume, Left and Right change
+  program card, Enter watches that program, Up and Down are the volume, Left and Right change
   channel, the comma and full stop seek, and Page Up and Page Down keep the channel step. With
   nothing playing, the arrows browse the guide (#117, #128).
 - A break is filled by a combination of whole spots that lands within a second of the length set,
@@ -243,7 +243,7 @@ here.
 
 ### Changed
 
-- Loudness is measured once per file instead of on every scan, applied as a gain to programme
+- Loudness is measured once per file instead of on every scan, applied as a gain to program
   audio, and the announcer has a volume of its own (#111, #114).
 - `packaging/versions.json` is the single version source for the fork's packages, with a build
   script per format and a two-platform matrix (#127).
@@ -338,7 +338,7 @@ The first build anyone could download, and the release that carried the rename.
   capped at three seconds.
 - The guide is asked for the horizon the scheduler actually plans instead of one two and a half
   times larger, so an IPTV player's grid does not end a third of the way through the document.
-- The on-now route answers in the guide's own programme shape, so a client renders it with the
+- The on-now route answers in the guide's own program shape, so a client renders it with the
   code it already has.
 - A media server's cover art keeps its two id namespaces apart when a series and an item share an
   id, and the covers already downloaded keep their names.
@@ -361,9 +361,9 @@ The first build anyone could download, and the release that carried the rename.
 
 ## Adding an entry
 
-A change that alters behaviour and is not purely cosmetic adds its line to `[Unreleased]` under
+A change that alters behavior and is not purely cosmetic adds its line to `[Unreleased]` under
 the heading it earns - `Added`, `Changed`, `Fixed`, `Removed` - in the same commit that changes
-the behaviour, not in a follow-up. Cutting a release moves the block under a new
+the behavior, not in a follow-up. Cutting a release moves the block under a new
 `## [<version>] - <date>` heading and leaves `[Unreleased]` empty above it.
 
 Two things this file is not. It is not the upstream ledger: [docs/UPSTREAM.md](docs/UPSTREAM.md)

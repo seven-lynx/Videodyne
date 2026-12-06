@@ -16,7 +16,7 @@ request is queued and runs afterwards:
 3. **Rebuild channels** — `inferChannels` runs only if the scan found something new or gone, or if
    there are no channels yet (`server.js:104`). An unchanged library therefore costs nothing.
 4. **Sync live channels** and check their health (`server.js:105-106`).
-5. **Re-plan only the channels that lost programmes** (`server.js:108-112`) — see
+5. **Re-plan only the channels that lost programs** (`server.js:108-112`) — see
    [SCHEDULE.md](SCHEDULE.md) §8.
 
 `GET /api/scan` reports the same object the progress callbacks write into: `phase`, `library`, `dirs`,

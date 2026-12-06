@@ -8,7 +8,7 @@ neither is a build step for the web UI, which is still plain files.
 
 `versions.json` is the single version source. Its `version` row is **the fork's release line, and that is
 the product version** - the number the `desktop-v*` tag family carries, which is why `desktop` and the two
-Pi artefacts read it. The two manifests this tree does not own stay **pinned** in the `pinned` block: a bump
+Pi artifacts read it. The two manifests this tree does not own stay **pinned** in the `pinned` block: a bump
 made here would make every rebase of `package.json` or `android/app/build.gradle.kts` conflict, so a bump is
 an upstream PR of its own. `npm test` (`test/packaging.test.js`) holds the file against both the manifest it
 follows and the two it only records.
@@ -27,7 +27,7 @@ node packaging/build-server.mjs --arch arm64 --dry-run   # the headless deb
 node packaging/build-viewer.mjs --arch amd64 --dry-run   # the kiosk deb
 ```
 
-`--dry-run` prints the artefact, its `control` file and every payload row, and writes nothing; it is the
+`--dry-run` prints the artifact, its `control` file and every payload row, and writes nothing; it is the
 only form that runs on a machine that is not Debian, and it is what the P1 gate checks for both
 architectures. Dropping `--dry-run` stages the tree under `out/` and calls `dpkg-deb --build`, which needs
 `dpkg` and, for the server, a Maintainer (`VIDEODYNE_MAINTAINER` or `--maintainer "Name <email>"`) plus the

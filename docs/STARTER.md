@@ -1,7 +1,7 @@
 # Signature channels
 
 A first run should have something to watch before a library is added. The starter catalog is that
-content: a curated allowlist of public-domain and Creative Commons programmes on archive.org, plus the
+content: a curated allowlist of public-domain and Creative Commons programs on archive.org, plus the
 24/7 channels their own owners run, held as data in `src/starters/` and validated by a tool. The guide
 calls the set **Signature** - the channels Videodyne signs its name to - while the code and this page
 keep the older word: a pack is `libraries.type='starter'`, its path is `starter://<id>`, and each one
@@ -83,11 +83,11 @@ differs - `src/archive.js` picks the playable audio copy (the longest derivative
 `.flac`) instead of the video one.
 
 When ad breaks are switched on, these channels take them like any other: a `tv` or `movies` pack breaks
-mid-programme, a `clips` pack after each half-hour rotation, and a `talk_interviews` pack between two
+mid-program, a `clips` pack after each half-hour rotation, and a `talk_interviews` pack between two
 episodes. Nothing airs until the owner switches ad breaks on and adds a pack, a folder or a link, so a
 first boot is still advert-free (`docs/ADPACKS.md`).
 
-Fourteen packs have no catalogue inside them: a **live** pack is a single stream URL with nothing
+Fourteen packs have no catalog inside them: a **live** pack is a single stream URL with nothing
 pinned. Its sync writes one `live_streams` row - the row a pasted YouTube link writes - so
 `syncLiveChannels` makes the channel, `/api/epg` gives it a rolling two-hour entry, and the stream check
 marks it dead rather than airing a test card. `yt-dlp` is what turns the URL into something ffmpeg
@@ -103,7 +103,7 @@ and television feeds (**FilmRise Television**, **The Bill**) and eleven music fe
 stations and curators themselves (**Nuclear Blast**, **Spinnin' Records**, **Hospital Records**,
 **FiXT**, **Ninja Tune**, **A State of Trance**, **Anjunadeep**, **Corgi Records**, **Nightride FM**,
 **Lofi Girl**, **The Bootleg Boy**). Each is one channel under its own name, and the name says whose feed
-it is before a viewer adds it. A live pack names a channel rather than a programme: the stream it holds
+it is before a viewer adds it. A live pack names a channel rather than a program: the stream it holds
 is whatever the owner is running when you tune in, and its `verified` date says when the feed last
 answered, not what it was airing.
 
@@ -152,7 +152,7 @@ it has instead is a URL that must be one, an `optIn` mark that keeps it off a fi
 - **Restored or colorized transfers**, for the reason in the table above.
 - **Scheduled music.** A music *manifest* needs a `track` decision this catalog cannot make for the
   viewer, and a music library the user already has does that better; the archive's audio items are used
-  here for spoken-word programmes only. A **live** music channel has no such decision to make:
+  here for spoken-word programs only. A **live** music channel has no such decision to make:
   `kind='live'` goes to `openLive` (`src/broadcaster.js:131`) and never reaches the track picker, so
   eleven of the live packs are music.
 - **A music-video pack.** The MTV-shaped channels - one video per song, a presenter between them - are
@@ -193,8 +193,8 @@ A listing that comes back empty, a channel yt-dlp cannot read and a missing yt-d
 library as it was and say so in the scan, because "every video was deleted" and "a sign-in wall" look
 identical from here.
 
-What that means for the licence: an upload is not public domain by being on YouTube. The table above is
-what this catalog vouches for. An official channel of a programme you already own, or an uploader who
+What that means for the license: an upload is not public domain by being on YouTube. The table above is
+what this catalog vouches for. An official channel of a program you already own, or an uploader who
 publishes under Creative Commons, is the viewer's own call, and it has to be theirs because nothing here
 can check it. Reading a channel means yt-dlp and YouTube's terms, and the library is off until somebody
 adds one - that is the whole of the opt-in.

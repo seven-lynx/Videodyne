@@ -51,9 +51,9 @@ one live (`roku/`), so the rows it reaches are ticks and every row it has not re
 segment that will - a `-` without a reason is the drift this table exists to catch, and
 `test/roku-client.test.js` fails a tick the channel's own source does not back.
 
-Both Android flavours carry the access key as a header (`Authorization: Bearer`, `Api.kt:42`) on every
+Both Android flavors carry the access key as a header (`Authorization: Bearer`, `Api.kt:42`) on every
 request they make - the JSON API, the HLS playlist and its segments, and each poster - so no URL either
-flavour opens contains the key. A typed cleartext `http://` address on the public internet is refused
+flavor opens contains the key. A typed cleartext `http://` address on the public internet is refused
 rather than sent, and an address with no scheme is `http://` on the viewer's own network and `https://`
 anywhere else (`Api.kt:201`). `?key=` (`src/auth.js:21`) stays supported, and is the form the Roku
 channel uses on every request it makes, because a Roku's own `Video` node cannot send a header - the
@@ -78,9 +78,9 @@ Every client implements the same shape, because they render the same `/api/epg` 
 - **channel surfing**: number entry, channel up/down, last channel;
 - nine themes (Classic, Vintage, 90s, Modern, Aero, Teletext, Synthwave, and two Satellite looks).
 
-The web UI additionally opens a programme's card from the guide: a click on a row (or Enter with nothing
+The web UI additionally opens a program's card from the guide: a click on a row (or Enter with nothing
 playing) shows the channel, title, times, poster and a two-line description over the guide instead of
-changing the channel, Enter inside the card watches that programme, `Esc` closes it, and the arrows keep
+changing the channel, Enter inside the card watches that program, `Esc` closes it, and the arrows keep
 browsing while it is open. It has keyboard control that reads like a set-top box's remote (in fullscreen
 `↑`/`↓` change channel and `←`/`→` rewind or fast-forward; with the guide on screen all four arrows browse
 it; `−`/`+` volume, `,`/`.` seek, Enter, 0–9, Space, `S` to stop watching, `C` for subtitles, `L`, `F`, `G`,

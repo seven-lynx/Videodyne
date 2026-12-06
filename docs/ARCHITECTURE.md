@@ -189,7 +189,7 @@ between requests, and why a timer that throws is caught at its own call site rat
 The rule is that a broken piece degrades and the channel keeps airing:
 
 - no ffmpeg, a bad file or a failed probe → the test card (`broadcaster.js` shows a generated card);
-- no Piper → the announcement is skipped, the programme still plays;
+- no Piper → the announcement is skipped, the program still plays;
 - no GPU → x264 (`hw.js:67`);
 - no `yt-dlp` → a download fails with its reason in `ads.error` / `mv_jobs.error`;
 - an unhandled rejection from a peer that hung up → logged, and the server keeps serving
