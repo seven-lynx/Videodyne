@@ -43,7 +43,7 @@ Measured from the source, not from intent:
 | `/api/promo/*`, `/api/hw`, `/api/live/*` | ✓ | ✓ | - setup | - setup | - setup |
 
 Three rectangles of `-` and one reason each. **Desktop** answers every row the web UI answers, because the
-window loads the same pages (`desktop/main.js:69`, in `go`) - a viewing difference between them is a defect, not a
+window loads the same pages (`desktop/main.js:79`, in `go`) - a viewing difference between them is a defect, not a
 divergence, and the shell's own surfaces (tray, updates, "Install a local build...") are not client
 capabilities. **`setup`** is the web UI's job: libraries, sources, adverts and the music channels are
 one settings screen on one surface, and a phone or TV copy would be a second screen to keep in step.
@@ -60,7 +60,7 @@ anywhere else (`Api.kt:201`). `?key=` (`src/auth.js:21`) stays supported, and is
 channel uses on every request it makes, because a Roku's own `Video` node cannot send a header - the
 server copies the key onto each segment line for a player that arrives that way (`src/server.js:779-780`).
 The web UI logs in and holds a cookie, the desktop window carries the key as a header
-(`desktop/main.js:51`), and the Roku concatenates it in one helper (`roku/source/api.brs`) and never
+(`desktop/main.js:75`), and the Roku concatenates it in one helper (`roku/source/api.brs`) and never
 writes a URL to a log.
 
 Android asks for the guide with `slim=1` (`Api.kt`), which is the same payload with empty fields
@@ -112,6 +112,13 @@ it; `−`/`+` volume, `,`/`.` seek, Enter, 0–9, Space, `S` to stop watching, `
   It binds every interface rather than loopback only, because `server.js:535` still hardcodes `0.0.0.0`.
   Fullscreen is always escapable: `Esc` leaves it whether the player asked for it or `F11` did, and the
   window comes back with its title bar and resize border (`desktop/session.js`, `escapeAction`).
+  **The window also fits the screen it is on.** The guide, the toolbar and the footer are laid out for
+  1920x1080, so a 4K panel would draw every one of them at half the size; the shell zooms the page to the
+  1080p layout instead (`desktop/window.js`, `uiScale`), which keeps the type at the panel's own
+  resolution because a zoom is a layout scale and not a stretched picture.
+  **Videodyne ▸ Fit the screen (1080p)** is the row that turns it off, and `"fit": false` in the profile
+  remembers the answer. The app does not change the display mode itself - that is the operating
+  system's, and on a Raspberry Pi it is also the cheaper picture while the decoder is software.
 - **The desktop app updates itself, and says which copies cannot.** An installed copy reads
   `latest.yml` from the `desktop-v*` releases (`desktop/update.js`): the Windows installer and the Linux
   AppImage replace their own files, while a portable exe and a `.deb`/`.rpm` are told where to download,

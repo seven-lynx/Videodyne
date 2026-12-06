@@ -5,6 +5,10 @@ A window around your Videodyne server's web UI, for a PC. Enter the server addre
 - **F11** fullscreen, **Esc** out of it, **Ctrl+Shift+S** change server, **Ctrl+R** reload. Whichever put the
   window in fullscreen - a channel tuned with *fullscreen when I select a program*, or F11 - Esc brings the
   title bar and the resize border back.
+- The window fits the screen it is on. On a 4K television the guide would otherwise be drawn at half the
+  size it is designed at, so the page is zoomed to the 1080p layout - and the type is still drawn at the
+  panel's own resolution, because this is a layout scale rather than a stretched picture. **Videodyne ▸ Fit
+  the screen (1080p)** turns it off; a 1080p screen is the same either way.
 - Links to other sites open in your normal browser.
 - Windows: `Videodyne-Desktop-<version>-win-portable.exe` (one file, run it from anywhere) or `Videodyne-Desktop-<version>-win-setup.exe` (the installer: per-user, no admin prompt). Linux: `Videodyne-Desktop-<version>-linux.AppImage` (`chmod +x` and run) or `Videodyne-Desktop-<version>-linux.deb`, which asks the distribution for `ffmpeg` instead of downloading its own. `Videodyne-Desktop-<version>-linux.rpm` is that same package for Fedora and RHEL, minus the `ffmpeg` dependency - a machine without it downloads its own on the first start.
 
