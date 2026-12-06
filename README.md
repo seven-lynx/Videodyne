@@ -26,6 +26,8 @@
 
 Download the installer from [releases](https://github.com/seven-lynx/Videodyne/releases): `Videodyne-Desktop-<version>-win-setup.exe` (per-user, so no admin prompt) or `-win-portable.exe` on Windows, the `.AppImage`, `.deb` or `.rpm` on Linux. That is the whole install — a window around the server, and no terminal at all.
 
+The Raspberry Pi is the same app: `Videodyne-Desktop-<version>-linux-arm64.deb` on 64-bit Raspberry Pi OS Trixie installs it into the menu under **Sound & Video**, and the server it carries serves the TVs the same way. [docs/OPERATIONS.md](docs/OPERATIONS.md) has the two commands and what closing the window does.
+
 The first run asks two questions instead of guessing: **run the server on this machine**, or **use one already on the network**, and then which folders hold your videos. Tick **Let the TVs and phones on my network watch too** and the Android TV app, the phones, this app on another PC and any IPTV player can reach it (allow it on private networks if Windows asks about the firewall).
 
 The server it starts finds its own encoder: ffmpeg, yt-dlp and a Piper voice are fetched when it needs them, or later from **Setup > Diagnostics**, one row at a time. [desktop/README.md](desktop/README.md) covers the keys, the updates and the portable install.
