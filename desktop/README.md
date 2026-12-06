@@ -3,12 +3,12 @@
 A window around your Videodyne server's web UI, for a PC. Enter the server address once (for example `192.168.1.110:8420`, or `192.168.1.110:8420?key=YOURKEY` if it has a password) and it opens straight to the guide next time.
 
 - **F11** fullscreen, **Esc** out of it, **Ctrl+Shift+S** change server, **Ctrl+R** reload. Whichever put the
-  window in fullscreen - a channel tuned with *fullscreen when I select a programme*, or F11 - Esc brings the
+  window in fullscreen - a channel tuned with *fullscreen when I select a program*, or F11 - Esc brings the
   title bar and the resize border back.
 - Links to other sites open in your normal browser.
 - Windows: `Videodyne-Desktop-<version>-win-portable.exe` (one file, run it from anywhere) or `Videodyne-Desktop-<version>-win-setup.exe` (the installer: per-user, no admin prompt). Linux: `Videodyne-Desktop-<version>-linux.AppImage` (`chmod +x` and run) or `Videodyne-Desktop-<version>-linux.deb`, which asks the distribution for `ffmpeg` instead of downloading its own. `Videodyne-Desktop-<version>-linux.rpm` is that same package for Fedora and RHEL, minus the `ffmpeg` dependency - a machine without it downloads its own on the first start.
 
-Download from the [releases](https://github.com/seven-lynx/Videodyne/releases): one `desktop-v*` tag attaches all five files named above, plus `SHA256SUMS.txt` - whose lines cover the five artefacts **and** the `latest.yml` / `latest-linux.yml` the app's updater reads - and `sha256sum -c SHA256SUMS.txt` tells you the bytes arrived intact. `desktop-v` is this app's tag family - the plain `v*` tags on the same repository are the server's, and they build no installer. The Windows build is not code-signed, so SmartScreen may ask you to click "More info, Run anyway".
+Download from the [releases](https://github.com/seven-lynx/Videodyne/releases): one `desktop-v*` tag attaches all five files named above, plus `SHA256SUMS.txt` - whose lines cover the five artifacts **and** the `latest.yml` / `latest-linux.yml` the app's updater reads - and `sha256sum -c SHA256SUMS.txt` tells you the bytes arrived intact. `desktop-v` is this app's tag family - the plain `v*` tags on the same repository are the server's, and they build no installer. The Windows build is not code-signed, so SmartScreen may ask you to click "More info, Run anyway".
 
 This is a separate application from the pre-rename `WBTV` desktop client: installing it does not upgrade that one, which stays where it is until you remove it. Your remembered server address is carried over on the first start, from the old profile directory.
 
@@ -125,7 +125,7 @@ until a Partner Center reservation exists, so a package built today is only good
 the five files on a release page are unchanged by any of it.
 
 Every file on a `desktop-v*` release also carries a build attestation, because it is the one check that
-does not depend on the release page being honest. `gh attestation verify Videodyne-Desktop-<version>-win-setup.exe --repo seven-lynx/Videodyne` proves the bytes came out of this repository's own workflow run and are the bytes that were published; it covers the five artefacts, the two `latest*.yml` files and `SHA256SUMS.txt`. It is provenance and not Authenticode - it gives the installer no publisher name, so the SmartScreen sentence above still stands.
+does not depend on the release page being honest. `gh attestation verify Videodyne-Desktop-<version>-win-setup.exe --repo seven-lynx/Videodyne` proves the bytes came out of this repository's own workflow run and are the bytes that were published; it covers the five artifacts, the two `latest*.yml` files and `SHA256SUMS.txt`. It is provenance and not Authenticode - it gives the installer no publisher name, so the SmartScreen sentence above still stands.
 
 ### Reviewing a build you just made
 
@@ -133,7 +133,7 @@ An update only ever moves forward to a *published* version, so an untagged chang
 **Videodyne ▸ Install a local build…**: run `npm run dist:win` (or `dist:linux`), pick
 `dist/Videodyne-Desktop-<version>-win-setup.exe` in that dialog, and the app stops its server, hands over
 to the installer and closes. On Windows the installer runs silently into the folder this copy is
-installed in, so it replaces it instead of landing beside it; on Linux the artefact goes to the desktop
+installed in, so it replaces it instead of landing beside it; on Linux the artifact goes to the desktop
 (an AppImage is run, a `.deb` belongs to the package manager) and the window closes. The menu item is
 there only in an installed copy - `npm start` in a checkout already *is* the code being edited.
 

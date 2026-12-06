@@ -24,7 +24,7 @@ import { warmFacts } from './popup-sources.js';
 import { select as selectStreams, subtitleFilter, filterPath, stageAsset, announceVolume } from './streams.js';
 import { openLive, forgetLive, isUrl } from './iptv.js';
 import { isYtPath, playableFor, forgetYt } from './youtube.js';
-import { getBlockAt, ensureChannelSchedule } from './scheduler.js';
+import { getBlockAt, ensureChannelSchedule, skipBreak as cutBreak } from './scheduler.js';
 
 const SEG_SECONDS = 4;
 const probeMemo = new Map(); // file -> { at, info }: remembering what a file contains saves a slow network-share round trip on every tune-in
@@ -112,6 +112,7 @@ export class Broadcaster {
     // start's wipe of this.dir: injected by a test, because a folder a player still holds cannot be made on demand
     this.rm = (d) => fs.rmSync(d, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
     this.streamTime = 0; this.stopped = false;
+    this.skipTo = 0; // set by skipBreak(): the instant the loop should carry on from after a cut break
     this.viewers = new Map();
     this.startedAt = Date.now();
     this.marks = {}; this.firstKind = '';
@@ -225,6 +226,9 @@ export class Broadcaster {
   async loop() {
     let cursor = Date.now() / 1000;
     while (!this.stopped) {
+      // a skip has cut the break on air: carry on from the instant it was cut at, which is where the shifted
+      // schedule now puts the next piece (scheduler.skipBreak moved it back by the time saved)
+      if (this.skipTo) { cursor = Math.max(cursor, this.skipTo); this.skipTo = 0; }
       const wall = Date.now() / 1000;
       let block = getBlockAt(this.db, this.id, cursor);
       if (!block) { try { ensureChannelSchedule(this.db, this.id); } catch { /* ignore */ } block = getBlockAt(this.db, this.id, cursor); }
@@ -282,6 +286,9 @@ export class Broadcaster {
       }
 
       if (this.stopped) return;
+      // a piece cut short by a skip is not a damaged file: the loop picks up at the break's end instead of
+      // scoring the run and reaching for the test card
+      if (this.skipTo) continue;
       // a piece that keeps dying after a second or two (damaged file) must not respawn ffmpeg in a tight loop: give up on it
       if (ok && produced < Math.min(dur - 1.2, 3)) this.shortRuns = (this.shortRuns || 0) + 1; else this.shortRuns = 0;
       if (this.shortRuns >= 3) { this.shortRuns = 0; ok = false; if (plan && isYtPath(plan.stored)) forgetYt(plan.stored); console.error(`[ch${this.id}] a piece keeps failing, showing the test card instead: ${hideKeys(plan?.file || 'generated')}`); }
@@ -437,6 +444,24 @@ export class Broadcaster {
     const offset = ad.duration > REEL ? Math.random() * (ad.duration - dur) : 0;
     console.log(`[ch${this.id}] schedule hole of ${gap.toFixed(0)}s filled with ad`);
     return { file: ad.file, offset, dur };
+  }
+
+  /**
+   * A viewer pressed Skip Ads: end the break on air now instead of at its scheduled end (src/skip.js).
+   *
+   * The schedule is cut first, so the block the loop reads next already starts where the break used to be;
+   * then the piece being encoded is killed, which is what makes the cut immediate rather than at the end of
+   * whatever advert is running. `skipTo` is how the loop learns the short run was deliberate: without it a
+   * run that stopped after two seconds would be counted as a failing file and replaced with the test card.
+   * Every viewer of this channel is cut with it - there is one stream and one child process behind it.
+   */
+  skipBreak(t = Date.now() / 1000) {
+    const cut = cutBreak(this.db, this.id, t);
+    if (!cut.skipped) return cut;
+    this.skipTo = Math.max(this.skipTo || 0, t);
+    try { this.proc?.kill('SIGKILL'); } catch { /* already gone */ }
+    console.log(`[ch${this.id}] advert break skipped: ${cut.seconds.toFixed(0)}s of it never aired`);
+    return cut;
   }
 
   encodeArgs() {
@@ -618,7 +643,7 @@ export class Broadcaster {
     let vf = 'format=yuv420p';
     if (fs.existsSync(cfg.fontFile)) {
       const l1 = this.textFile('so1', `${this.chInfo().name} has closed down for the night`);
-      const l2 = this.textFile('so2', `Programmes resume at ${st.signOffTo}`);
+      const l2 = this.textFile('so2', `Programs resume at ${st.signOffTo}`);
       vf += `,drawbox=x=iw*0.12:y=ih*0.38:w=iw*0.76:h=ih*0.24:color=black@0.82:t=fill` +
         `,drawtext=fontfile=${filterPath(this.asset(cfg.fontFile))}:textfile=${l1}:expansion=none:x=(w-tw)/2:y=h*0.43:fontsize=${Math.round(H * 0.05)}:fontcolor=white` +
         `,drawtext=fontfile=${filterPath(this.asset(cfg.fontFile))}:textfile=${l2}:expansion=none:x=(w-tw)/2:y=h*0.52:fontsize=${Math.round(H * 0.04)}:fontcolor=0xffd400`;

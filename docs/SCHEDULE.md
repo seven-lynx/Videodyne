@@ -5,7 +5,7 @@ always describe the same thing, and "what was on an hour ago" is a query rather 
 (`scheduler.js:8-13`).
 
 Two tables carry it: `programmes` is what the guide shows, `blocks` is what actually plays. One
-programme is usually several blocks — the content slices and the adverts between them.
+program is usually several blocks — the content slices and the adverts between them.
 
 ## 1. The window
 
@@ -32,7 +32,7 @@ when a setting, a library or a channel changes.
 
 ## 3. Choosing what airs
 
-`makePicker` (`scheduler.js:30-81`) reads the last 400 programmes on the channel and then:
+`makePicker` (`scheduler.js:30-81`) reads the last 400 programs on the channel and then:
 
 | Channel kind | Rule |
 |---|---|
@@ -51,30 +51,30 @@ just plays the right things more often.
 
 ## 4. Filling one slot, in order
 
-For every programme the planner emits (`extendChannel`, `scheduler.js:317-427`):
+For every program the planner emits (`extendChannel`, `scheduler.js:317-427`):
 
 1. **Closedown first.** If the clock is inside the sign-off window, one `signoff` block covers the
    whole window and planning resumes when it ends (`scheduler.js:357-359`).
-2. **Before the programme**: adverts up to the next grid line (`alignMinutes`), then the "coming up
+2. **Before the program**: adverts up to the next grid line (`alignMinutes`), then the "coming up
    next" announcement, then the station ident. The order is deliberate — the promise is that the
-   programme starts on the grid line, so the filler goes before it, sized to fit.
+   program starts on the grid line, so the filler goes before it, sized to fit.
 3. **The ident** is the user's own clip when an ident library has one of 1–20 s — the clip whose file
    name carries the channel's network (`bump-nightshade.mp4`) when there is one, any of them
    otherwise — else a generated card of `IDENT_SECONDS = 5` (`scheduler.js:269,370-373`).
-4. **The programme is split** only when adverts are on and it runs at least 15 minutes:
+4. **The program is split** only when adverts are on and it runs at least 15 minutes:
    `breakSegments(D, every) = clamp(round(D / everyMinutes), 2, 40)` parts (`scheduler.js:283-286`),
    each cut nudged by ±6 % of a part so breaks do not land on the same beat every time.
 5. **Each mid-break** targets `breakLengthMinutes × 60 × rand(0.7, 1.2)` seconds (`scheduler.js:418`),
    filled by `fillAds` to within a second, out of whole spots.
 6. The `programmes` row is inserted with `end = start` and corrected once its last block is placed
-   (`scheduler.js:413,424`) — a programme's duration is the sum of its blocks, not the file's runtime.
+   (`scheduler.js:413,424`) — a program's duration is the sum of its blocks, not the file's runtime.
 
 `fillAds` (`scheduler.js:223-267`) is worth knowing when adverts look odd. A break is a
 **combination** of spots landing within a second (`FILL_TOLERANCE`) of the slot it was given — a bounded
 search over `ads.duration` (`bestFill`, `:195-216`, at most 24 ranked candidates) rather than one pick at
 a time, so a 66 s slot against 24/23/22/21 s spots plays 23 + 22 + 21 whole instead of reaching 69 s and
 cutting one. An ad is never repeated inside one break, and never the same one twice running across
-breaks. Where the slot itself is the promise — the fill before a programme starts on its grid line — the
+breaks. Where the slot itself is the promise — the fill before a program starts on its grid line — the
 last spot is trimmed onto it, never below `FILL_FLOOR` seconds (`CUT_FLOOR = 3` in `media.js:43`, where
 the number lives, so the scan and the break drop the same fragment); a mid-break plays whole spots and
 runs short instead of padding itself with a repeat, or does not happen at all when the rotation window
@@ -87,11 +87,11 @@ reel nothing could be cut out of keeps the random offset. A break is capped at 6
 
 ## 5. The other three channel shapes
 
-| Kind | What a "programme" is | Where |
+| Kind | What a "program" is | Where |
 |---|---|---|
 | music, radio | a 30-minute rotation of tracks, one block per track; the guide entry's title is the first track and its description is the whole list. No adverts: a jukebox plays back to back | `extendRotation`, `scheduler.js:437-482` |
-| clips | the same 30-minute rotation, and a break after each entry when adverts are on - the one rotation channel that breaks, because its programmes are television | `extendRotation`, `scheduler.js:437-482` |
-| talk (podcasts, audiobooks, interviews) | one item per entry, and a break between two programmes when adverts are on | `extendTalk`, `scheduler.js:501-572` |
+| clips | the same 30-minute rotation, and a break after each entry when adverts are on - the one rotation channel that breaks, because its programs are television | `extendRotation`, `scheduler.js:437-482` |
+| talk (podcasts, audiobooks, interviews) | one item per entry, and a break between two programs when adverts are on | `extendTalk`, `scheduler.js:501-572` |
 
 Which spot a channel may air is one table, `AD_KINDS` (`scheduler.js:315`): a spot made for
 television (`tv`, the kind every shipped pack carries) airs on TV, clips and film channels, a trailer
@@ -116,12 +116,12 @@ The position comes from the last 400 rows of `programmes`, so a restart resumes 
 
 `daypart.js` holds the two pure functions that decide this, and both are testable without a server:
 
-- `classify(genres, rating)` folds genres and a normalised age rating into a bucket (children,
+- `classify(genres, rating)` folds genres and a normalized age rating into a bucket (children,
   family, general, teen, adult, horror and so on).
 - `daypartWeight(bucket, ts)` scores a bucket for a local hour — cartoons after school and on Saturday
   morning, horror and mature content late.
 - `guessAdYear(text)` reads a year out of an ad's title or folder (`1994`, `1990s`, `80s`);
-  `programmeYear(item)` answers the programme's; `eraWeight` prefers the near ones.
+  `programmeYear(item)` answers the program's; `eraWeight` prefers the near ones.
 - A pool can come from a pack: `src/adpacks/` holds the curated archive.org spots grouped by decade
   ([ADPACKS.md](ADPACKS.md)), and each row's year arrives in its title for exactly this reason. One
   rule follows: no year may survive inside a manifest title, or `guessAdYear` reads that one instead.
@@ -138,7 +138,7 @@ the broadcaster plays a test card for it.
 
 ## 8. Why a rescan does not reshuffle the guide
 
-`runScan` (`server.js:108-166`) records how many upcoming programmes each channel has **before**
+`runScan` (`server.js:109-167`) records how many upcoming programs each channel has **before**
 scanning, then again after, and re-plans only the channels that lost some (their media vanished). A
 scan that found no change does not even rebuild the channel list (`server.js:121`). That is what keeps
 "what's on at 8" stable across an hourly rescan — the alternative, re-planning everything, would change

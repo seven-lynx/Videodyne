@@ -38,7 +38,7 @@
     "text": "#FFFFFF",
     "accent": "#FFD400",
     "closedown": "{channel} has closed down for the night",
-    "resume": "Programmes resume at {time}",
+    "resume": "Programs resume at {time}",
     "liveRadio": "LIVE RADIO"
   },
   "assets": {

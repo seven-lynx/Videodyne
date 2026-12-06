@@ -25,7 +25,7 @@ node --test test/one.test.js    # the file you touched
 
 Rules the suite lives by, because they are what makes it runnable anywhere:
 
-- `node:test` + `node:assert/strict`, each test named for the behaviour;
+- `node:test` + `node:assert/strict`, each test named for the behavior;
 - **no real ffmpeg, no media file, no port binding** — anything that needs those is a manual check,
   and the write-up says which machine and which file;
 - `new DatabaseSync(':memory:')` for the database; a fixture builds the tables it needs from `SCHEMA`;
@@ -61,7 +61,7 @@ becomes), the type list in `docs/API.md` (enforced by the test), and `docs/FEATU
 **Add a module.** A design note at the top saying *why* it exists (`src/stillcheck.js:1` and
 `src/plex.js:1` are the models); `node:` prefixes; named exports only; no I/O at import time (the one
 sanctioned exception is `src/config.js`); no top-level `await`; imports acyclic, with `config.js`,
-`db.js` and `media.js` as the shared floor; a test file beside the behaviour it adds.
+`db.js` and `media.js` as the shared floor; a test file beside the behavior it adds.
 
 **Replace a brand asset.** Draw the master into `Images/Assets/`, point its entry in
 [`brand/brand.json`](../brand/brand.json) at it, then run `node brand/export.mjs`: every copy a client
@@ -86,6 +86,11 @@ and a sentence that names a symbol may not point outside it. So name the symbol 
 goes stale while every test stays green, which is how eight anchors came to point at blank lines (#36).
 Adding a note to the top of a module moves every anchor below it: the documents move in that commit.
 
+Published text is American English — the docs, both READMEs, `CHANGELOG.md`, the interface copy and every
+commit message: `behavior`, `color`, `catalog`, `program`, `license`, `gray`, `analyze`, `organize`,
+`initialize`, `artifact`, `while`, `among`. A route name, a payload field or a quotation keeps its
+spelling, because renaming one is an API change and not a docs edit.
+
 ## 5. Before you commit
 
 - `npm test` green, and say how many tests.
@@ -95,7 +100,7 @@ Adding a note to the top of a module moves every anchor below it: the documents 
   one is a decision for the maintainer, not a refactor. The rename away from the `wbtv` spellings kept the
   old header and cookie accepted (`src/auth.js`) and moves a pre-rename `wbtv.db` on the first boot
   (`src/db.js`); a tuner source has to be re-added for the new `tvg-id` prefix.
-- A change that alters behaviour and is not purely cosmetic gains its line in
+- A change that alters behavior and is not purely cosmetic gains its line in
   [`CHANGELOG.md`](../CHANGELOG.md) under `[Unreleased]`, in the same commit, under `Added`,
   `Changed`, `Fixed` or `Removed`; cutting a release moves that block under a dated version
   heading. [UPSTREAM.md](UPSTREAM.md) is the other record - what diverged from upstream and what

@@ -25,14 +25,14 @@ that is not in `DEFAULTS` is not a setting: it is ignored on write and on read.
 | Setting | Default | Accepted | What it does | Read by |
 |---|---|---|---|---|
 | `autoDaypart` | `true` | bool | leans the schedule towards what suits the time of day, using genres and age ratings as soft weights | `scheduler.js` |
-| `eraAds` | `true` | bool | prefers adverts whose year matches the programme's | `scheduler.js` |
+| `eraAds` | `true` | bool | prefers adverts whose year matches the program's | `scheduler.js` |
 | `radioStyle` | `classic` | `classic` `blur` `bars` | how a radio station looks: waveform, blurred cover backdrop, or frequency bars | `broadcaster.js` |
 | `lyrics` | `true` | bool | draws synced lyrics (`.lrc`/`.srt`) or pages plain ones across the song | `broadcaster.js` |
 | `popupsEnabled` | `false` | bool | burns short trivia facts into music videos, from MusicBrainz, Wikidata, Wikipedia and the NFO beside the file, clear of the track lower third; a track with nothing to say airs unchanged | `broadcaster.js`, `popup-sources.js` |
 | `language` | `eng` | 12 ISO codes | the audio track preferred, and the subtitle language burned in when that audio is absent | `streams.js` |
 | `subtitleMode` | `foreign` | `off` `foreign` `always` | when subtitles are burned into the picture; the web UI's `C` key toggles it between `off` and the value it had | `streams.js` |
 | `channelBug` | `true` | bool | the channel logo or name in the corner | `broadcaster.js` |
-| `identsEnabled` | `false` | bool | a station ident before each programme — a generated card, or a clip from an ident library, the clip named for the channel's network first | `scheduler.js` |
+| `identsEnabled` | `false` | bool | a station ident before each program — a generated card, or a clip from an ident library, the clip named for the channel's network first | `scheduler.js` |
 | `signOffEnabled` | `false` | bool | closedown: a test card in the window below | `scheduler.js` |
 | `signOffFrom` | `03:00` | `HH:MM` | start of the closedown window | `scheduler.js` |
 | `signOffTo` | `05:00` | `HH:MM` | end of it | `scheduler.js` |
@@ -43,15 +43,15 @@ that is not in `DEFAULTS` is not a setting: it is ignored on write and on read.
 | `autoScan` | `true` | bool | rescan libraries on a timer | `server.js` |
 | `scanIntervalMinutes` | `60` | 5–1440 | how often | `server.js` |
 | `scanOnStartup` | `true` | bool | one scan 20 s after boot | `server.js` |
-| `promosEnabled` | `true` | bool | "coming up next" announcements between programmes | `scheduler.js` |
+| `promosEnabled` | `true` | bool | "coming up next" announcements between programs | `scheduler.js` |
 | `promoVoice` | `alan` | a voice id | which installed Piper voice reads them | `scheduler.js`, `broadcaster.js` |
-| `promoVolume` | `70` | 10–100 | how loud the announcer sits over the programme clip, as a percentage of the level its voice is generated at | `broadcaster.js` |
+| `promoVolume` | `70` | 10–100 | how loud the announcer sits over the program clip, as a percentage of the level its voice is generated at | `broadcaster.js` |
 
-| `promoCount` | `3` | 1–4 | how many upcoming programmes to mention | `scheduler.js` |
+| `promoCount` | `3` | 1–4 | how many upcoming programs to mention | `scheduler.js` |
 | `promoMaxSeconds` | `60` | 15–120 | the longest an announcement slot may run | `scheduler.js` |
 | `promoReadPlots` | `true` | bool | read the description, not just the title | `scheduler.js` |
-| `adsEnabled` | `false` | bool | mid-programme ad breaks | `scheduler.js` |
-| `alignMinutes` | `5` | 1–60 | the grid programmes start on when ads are on | `scheduler.js` |
+| `adsEnabled` | `false` | bool | mid-program ad breaks | `scheduler.js` |
+| `alignMinutes` | `5` | 1–60 | the grid programs start on when ads are on | `scheduler.js` |
 | `breakEveryMinutes` | `20` | 5–180 | roughly one break per this much content | `scheduler.js` |
 | `breakLengthMinutes` | `3` | 0.5–15 | how long a break is | `scheduler.js` |
 | `fillGaps` | `true` | bool | fill the gap up to the next grid line with adverts | `scheduler.js` |
@@ -84,7 +84,7 @@ schedule rebuilt, and one waits for the encoder to restart:
 | `adsEnabled`, `alignMinutes`, `break*`, `fillGaps`, `promos*`, `identsEnabled`, `signOff*`, `autoDaypart`, `eraAds` | after `rescheduleFuture` — the settings route calls it (`server.js:399-422`) |
 | `minChannelMinutes`, `minTrackSeconds`, `maxTrackSeconds`, `tvGenre*`, `movie*` | after `inferChannels` — the channel list and its counts are rebuilt |
 | `streamHeight`, `hwEncoder` | the next channel start; a running channel keeps its encoder until the last viewer leaves |
-| `language`, `subtitleMode`, `channelBug`, `radioStyle`, `lyrics` | the next *programme* on each channel, because the filtergraph is built per block |
+| `language`, `subtitleMode`, `channelBug`, `radioStyle`, `lyrics` | the next *program* on each channel, because the filtergraph is built per block |
 | `pauseBufferMinutes` | the next playlist sync — the buffer is a file window, not something the encoder knows |
 | `autoScan`, `scanIntervalMinutes`, `scanOnStartup` | the next minute — the scan ticker re-reads settings every 60 s (`server.js:569-573`) |
 | `promoVoice` | the next announcement generated; audio already cached keeps its voice |

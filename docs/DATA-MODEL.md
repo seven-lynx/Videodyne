@@ -49,7 +49,7 @@ else reading them is a consumer.
 | `ads` | an advert, ident or bumper: `status` ∈ `pending`, `resolving`, `ready`, `error`; `kind` ∈ `all`, `tv`, `movie`, `ident` | `ads.js`, `scanner.js` (an ads library) | cascades from `libraries` |
 | `ads_shown` | the advert rotation window: the break number each advert last aired in, per channel. A settings key could not hold it — `setSettings` drops a key that is not in `DEFAULTS`, and there is one of these per advert per channel | `scheduler.js:124` | cascades from `ads` and `channels` |
 | `programmes` | what the guide shows: one row per airing, `start`/`end` | `scheduler.js` | cascades from `channels` and `items` |
-| `blocks` | the playable pieces inside an airing: `kind` ∈ `content`, `ad`, `promo`, `ident`, `signoff`; `in_point` is the offset into the file | `scheduler.js` | cascades from channel, programme, item and ad |
+| `blocks` | the playable pieces inside an airing: `kind` ∈ `content`, `ad`, `promo`, `ident`, `signoff`; `in_point` is the offset into the file | `scheduler.js` | cascades from channel, program, item and ad |
 | `promos` | a generated announcement: `segments` (JSON) and `est` seconds | `scheduler.js:345` (`insPromo`) | **none** — `blocks.promo_id` is a plain integer, so a deleted promo leaves a dangling id and the block simply has no narration |
 | `popup_facts` | the pop-up facts for a music video: one row per track, keyed by artist, title and year, holding either the facts or a recorded miss with its expiry | `popups.js:61` | — |
 | `watch_state` | a viewer's place in one file: the position, the duration it was measured against, the file's mtime when the row was written, and whether it is finished | `ondemand.js:337` (`recordProgress`) | cascades from `items` |
@@ -90,7 +90,7 @@ rewriting every path.
 | `idx_items_show` | the show cascade and episode lookup by show |
 | `idx_shows_lib` | the show cascade on a library delete |
 | `idx_prog` (`channel_id, start`) | the guide window and "what is on now" |
-| `idx_prog_item` | the programme cascade when an item goes |
+| `idx_prog_item` | the program cascade when an item goes |
 | `idx_ci_item` | the `channel_items` cascade from `items` |
 | `idx_blocks` (`channel_id, start`) | `getBlockAt` — every segment decision the broadcaster makes |
 | `idx_blocks_prog`, `idx_blocks_ad`, `idx_blocks_item` | the three cascades into `blocks` |

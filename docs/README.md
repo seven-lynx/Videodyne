@@ -1,7 +1,7 @@
 # Documentation
 
 One page to find the right document. Everything here describes the code in this repository, and
-where a document makes a claim about behaviour it names the file and line so the claim can be
+where a document makes a claim about behavior it names the file and line so the claim can be
 checked rather than believed.
 
 ## Start here, by question
@@ -14,10 +14,10 @@ checked rather than believed.
 | understand how the code fits together | [ARCHITECTURE.md](ARCHITECTURE.md) — the process, the module graph, startup, the channel lifecycle |
 | know what the database holds | [DATA-MODEL.md](DATA-MODEL.md) — every table, column and invariant |
 | know what a channel is called, and why | [CHANNELS.md](CHANNELS.md) — the roster: every network, its channels, the eras and the catch-alls |
-| know what a first run airs, and on what licence | [STARTER.md](STARTER.md) — the starter packs, their bases, and the tool that proves each row |
+| know what a first run airs, and on what license | [STARTER.md](STARTER.md) — the starter packs, their bases, and the tool that proves each row |
 | know what the advert packs hold, and what each one rests on | [ADPACKS.md](ADPACKS.md) — the decade packs, their bases, how a spot streams, and the tool that keeps them real |
 | change a switch in the UI, or find out what it does | [SETTINGS.md](SETTINGS.md) — all 34 settings, their ranges and their effect |
-| know why a particular programme is on now | [SCHEDULE.md](SCHEDULE.md) — the horizon, the picking rules, ad breaks, dayparting, closedown |
+| know why a particular program is on now | [SCHEDULE.md](SCHEDULE.md) — the horizon, the picking rules, ad breaks, dayparting, closedown |
 | set a deploy-time option or size the container | [ENVIRONMENT.md](ENVIRONMENT.md) — every environment variable and the container's facts |
 | see what ffmpeg is told to do, and what a failure looks like | [BROADCAST.md](BROADCAST.md) — segments, filtergraphs, the pause window, the log lines |
 | find out how a file becomes a channel item | [SCANNING.md](SCANNING.md) — the 13 library types, NFO fields, probe retries, removals, media servers |
@@ -26,7 +26,7 @@ checked rather than believed.
 | fix something at 9pm | [OPERATIONS.md](OPERATIONS.md) — status fields, log lines, symptom → cause → action, backup |
 | change the code | [DEVELOPMENT.md](DEVELOPMENT.md) — run it, test it, and the checklists for a route, a setting, a library type or a module |
 | change the name, the palette or a brand asset | [BRAND.md](BRAND.md) — the identity in one file, the one command that regenerates a copy, and where the attribution lives |
-| be sure what a word means | [GLOSSARY.md](GLOSSARY.md) — programme, block, segment, reel, ident, promo, horizon |
+| be sure what a word means | [GLOSSARY.md](GLOSSARY.md) — program, block, segment, reel, ident, promo, horizon |
 | script it or build a client | [API.md](API.md) — every route, payload and authentication rule |
 | know how it compares with other tools | [COMPARISON.md](COMPARISON.md) |
 | know what this fork changed, and what it offered back | [UPSTREAM.md](UPSTREAM.md) |
