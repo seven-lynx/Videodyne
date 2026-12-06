@@ -14,7 +14,7 @@ Everything a user toggles lives in the `settings` table, one row per key, and ev
 | number | finite, coerced; clamped to `RANGES`, or restricted to `ENUMS` when the key has one | `null`, `''`, a boolean, `NaN` |
 | string | a member of `ENUMS` when the key has one; `HH:MM` for the two times | anything else |
 
-`setSettings` ignores a value it cannot use rather than writing a default over it (`db.js:317-326`),
+`setSettings` ignores a value it cannot use rather than writing a default over it (`db.js:311-319`),
 and `getSettings` re-fits each stored row, so a hand-edited bad value cannot reach the scheduler. A key
 that is not in `DEFAULTS` is not a setting: it is ignored on write and on read.
 
@@ -71,7 +71,6 @@ returns them and no route can echo them:
 | Key | Written by | Why it is not a setting |
 |---|---|---|
 | `auth` | `auth.js:167` | the credential record (salt, hash, API key, cookie secret). Reading it requires the password. |
-| `imvdb_key` | `imvdb.js:167` | an API key. `GET /api/settings` never includes it; `/api/imvdb/status` returns only whether it is set. |
 | `talk_per_title_<libId>` | `server.js:240` | a per-library flag ("one channel per show/book"), keyed by library id, so it cannot live in a fixed schema. |
 
 ## What a change actually does

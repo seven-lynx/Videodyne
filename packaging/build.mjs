@@ -105,7 +105,8 @@ export function control(r, o = {}) {
 
 /** Everything the headless deb installs, as `{ what, from, to }` pairs - the shape packaging/prepare.cjs
  *  already uses, and P2's layout: the bundled aarch64/x64 Node, the server's four directories, and the
- *  production `node_modules`. `tools/` is not optional (`src/imvdb.js` imports `mvlib.mjs`). */
+ *  production `node_modules`. `tools/` ships because the `mvtool` / `mvdl` utilities are documented on
+ *  their own (`tools/README.md`), not because `src/` imports from it. */
 export function payload(r, o = {}) {
   const root = path.resolve(o.root || ROOT);
   const to = (p) => path.posix.join(PREFIX, p);
@@ -114,7 +115,7 @@ export function payload(r, o = {}) {
     { what: 'node', from: node, to: to('bin/node'), hint: `unpack ${r.node} into packaging/cache/ (P2) or pass --node-bin` },
     { what: 'src', from: path.join(root, 'src'), to: to('src') },
     { what: 'public', from: path.join(root, 'public'), to: to('public') },
-    { what: 'tools', from: path.join(root, 'tools'), to: to('tools'), hint: 'Dockerfile:38 copies it because src/imvdb.js imports mvlib.mjs' },
+    { what: 'tools', from: path.join(root, 'tools'), to: to('tools'), hint: 'the mvtool / mvdl utilities the docs describe' },
     { what: 'node_modules', from: path.join(root, 'node_modules'), to: to('node_modules'), hint: 'run `npm ci` at the repository root first' },
     { what: 'package.json', from: path.join(root, 'package.json'), to: to('package.json') },
   ];

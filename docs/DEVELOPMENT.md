@@ -58,8 +58,8 @@ re-plan, or to `inferKeys` if it changes which channels exist (`server.js:413-41
 `scanLibrary` (`scanner.js:127-136`), the channel inference in `channels.js` (what kind of channel it
 becomes), the type list in `docs/API.md` (enforced by the test), and `docs/FEATURES.md`.
 
-**Add a module.** A design note at the top saying *why* it exists (`src/stillcheck.js:1` and
-`src/plex.js:1` are the models); `node:` prefixes; named exports only; no I/O at import time (the one
+**Add a module.** A design note at the top saying *why* it exists (`src/plex.js:1` and
+`src/popup-sources.js:1` are the models); `node:` prefixes; named exports only; no I/O at import time (the one
 sanctioned exception is `src/config.js`); no top-level `await`; imports acyclic, with `config.js`,
 `db.js` and `media.js` as the shared floor; a test file beside the behavior it adds.
 

@@ -1,14 +1,14 @@
 # Environment
 
 Deploy-time facts, read once at start-up (`src/config.js:101-131`) or in the one place that needs them
-(`hw.js`, `imvdb.js`, `broadcaster.js`). A change here needs a restart; everything a user toggles is in
+(`hw.js`, `broadcaster.js`). A change here needs a restart; everything a user toggles is in
 [SETTINGS.md](SETTINGS.md). `.env.example` at the root is the copy-paste template: every name below
 with the default it falls back to, and no value.
 
 ## The variables
 
-Twenty-four names are read by the server. `Where` is the line that reads it — the four outside
-`config.js` are deliberate exceptions, and a fifth read anywhere else is a defect.
+Twenty-three names are read by the server. `Where` is the line that reads it — the three outside
+`config.js` are deliberate exceptions, and a fourth read anywhere else is a defect.
 
 | Variable | Default | Where | What it does |
 |---|---|---|---|
@@ -35,13 +35,12 @@ Twenty-four names are read by the server. `Where` is the line that reads it — 
 | `VIDEODYNE_DEBUG` | off | `broadcaster.js:130,159` | logs every tune-in with its timing breakdown |
 | `VIDEODYNE_HWACCEL` | unset | `hw.js:132` | **overrides** the `hwEncoder` setting for the process |
 | `VIDEODYNE_VAAPI_DEVICE` | `/dev/dri/renderD128` | `hw.js:9` | the render node VAAPI uses |
-| `IMVDB_BASE` | `https://imvdb.com/api/v1` | `imvdb.js:15` | the metadata host; set it only to point at a mirror |
 
 Every `VIDEODYNE_*` name is also read under its pre-rename spelling — `WBTV_CONFIG`, `WBTV_TMP`,
 `WBTV_BROWSE_ROOTS`, `WBTV_WIDTH`, `WBTV_HEIGHT`, `WBTV_CRF`, `WBTV_PRESET`, `WBTV_FONT`,
 `WBTV_SCAN_CONCURRENCY`, `WBTV_DEBUG`, `WBTV_HWACCEL`, `WBTV_VAAPI_DEVICE` — behind the new one, so a
 compose file or a script that still carries the old name behaves identically. The new name wins when
-both are set. `PORT`, the three binaries and `IMVDB_BASE` never had the prefix and are unchanged.
+both are set. `PORT` and the three binaries never had the prefix and are unchanged.
 
 `TZ` is not read by the code — it is the process timezone, and the guide, dayparting and closedown all
 use local time. `NODE_ENV=production` is set in the image and changes nothing in `src/`.
@@ -104,7 +103,7 @@ Diagnostics tab shows the same note.
 
 | Missing | Consequence |
 |---|---|
-| `yt-dlp` | IMVDb downloads and non-archive ad downloads fail with a message in `ads.error` / `mv_jobs.error`; a `youtube` / `youtube_games` library's scan and playback, and a Twitch live source, need it too, and the scan says so; every other channel is unaffected. A `youtube_music` channel is nothing but resolved links, so a missing or blocked one is named twice over: the scan reports `Could not scan: <library> — <why>` on **Setup ▸ Libraries**, and **Setup ▸ Diagnostics** counts the videos that would not resolve with the reason yt-dlp gave. A build older than the one the desktop app pins is used as it is — the `--js-runtimes` flag is dropped once when the binary does not know it, rather than failing every video over an argument |
+| `yt-dlp` | non-archive ad downloads fail with a message in `ads.error`; a `youtube` / `youtube_games` library's scan and playback, and a Twitch live source, need it too, and the scan says so; every other channel is unaffected. A `youtube_music` channel is nothing but resolved links, so a missing or blocked one is named twice over: the scan reports `Could not scan: <library> — <why>` on **Setup ▸ Libraries**, and **Setup ▸ Diagnostics** counts the videos that would not resolve with the reason yt-dlp gave. A build older than the one the desktop app pins is used as it is — the `--js-runtimes` flag is dropped once when the binary does not know it, rather than failing every video over an argument. A channel page is asked for its **Videos** tab (`scanUrl`, `src/youtube.js`), because YouTube answers a bare `@handle` with three entries naming the page's own tabs, none of which is a playable video |
 | Piper, a voice, or a voice this engine cannot load | announcements are skipped and the program plays. **Setup ▸ Announcements** names a voice that cannot be used and leaves it out of the picker rather than installing it and saying nothing: the pinned Piper refuses a model whose `phoneme_id_map` names a phoneme with more than one codepoint, which is what the voice library's 2026-11-09 and 2026-12-01 retrains produced for every British voice but Cori, and what kept the announcer silent while the voice looked installed |
 | `ffmpeg` | nothing plays — the test card is also produced by ffmpeg, so this is fatal in practice |
 | a GPU | x264 |
@@ -122,7 +121,7 @@ what the app fetches lives in the profile, which is where `config.js:52-53,107-1
 
 ## Exposure
 
-The server binds `VIDEODYNE_HOST` (`server.js:864`): `127.0.0.1` on a workstation, `0.0.0.0` in the
+The server binds `VIDEODYNE_HOST` (`server.js:862`): `127.0.0.1` on a workstation, `0.0.0.0` in the
 image (`Dockerfile:42`) so a published port still reaches it. That port is plain http, which is right for
 the LAN: the TVs, the desktop window and the web UI dial it and never meet a certificate.
 

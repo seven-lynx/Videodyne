@@ -50,7 +50,7 @@ const FILTERS = [
   ['all', 'All channels', () => true],
   ['tv', 'TV', (c) => c.kind === 'tv' || c.kind === 'clips'], // clips and interviews are scheduled back to back, but they sit with TV
   ['movie', 'Movies', (c) => c.kind === 'movie'],
-  ['music', 'Music', (c) => c.kind === 'music'],
+  ['music', 'Music Videos', (c) => c.kind === 'music'],
   ['radio', 'Radio', (c) => c.kind === 'radio'],
   ['live', 'Live', (c) => c.kind === 'live'],
   // a roster channel names the network it shares with its siblings (`network`, sent with every row); a studio
@@ -1269,7 +1269,7 @@ async function openSetup() {
 function renderSetup() {
   stopAnnouncerSample(); // a tab switch or a re-render ends the sample it was auditioning
   const m = $('#modal');
-  const tabs = [['libraries', 'Libraries'], ['live', 'Live TV'], ['channels', 'Channels'], ['ads', 'Ads'], ['announce', 'Announcements'], ['mvdb', 'Music videos'], ['settings', 'Settings'], ['appearance', 'Appearance'], ['network', 'Network'], ['diagnostics', 'Diagnostics']];
+  const tabs = [['libraries', 'Libraries'], ['live', 'Live TV'], ['channels', 'Channels'], ['ads', 'Ads'], ['announce', 'Announcements'], ['music', 'Music videos'], ['settings', 'Settings'], ['appearance', 'Appearance'], ['network', 'Network'], ['diagnostics', 'Diagnostics']];
   const body = h('div', { class: 'body' });
   m.replaceChildren(h('div', { class: 'dlg' },
     h('header', {}, h('img', { src: '/img/logo.png', alt: 'Videodyne', style: 'height:30px;margin-right:10px' }), h('b', { style: 'margin-right:12px' }, 'Setup'),
@@ -1277,78 +1277,19 @@ function renderSetup() {
       h('div', { class: 'tabs' }, tabs.map(([k, l]) => h('button', { class: `tab ${k === setupTab ? 'on' : ''}`, onclick: () => { setupTab = k; renderSetup(); } }, l))),
       h('button', { class: 'x', onclick: closeModal }, 'Close ✕')), body));
   clearInterval(pollTimer);
-  ({ libraries: tabLibraries, live: tabLive, channels: tabChannels, ads: tabAds, announce: tabAnnounce, mvdb: tabMusicVideos, settings: tabSettings, appearance: tabAppearance, network: tabNetwork, diagnostics: tabDiagnostics })[setupTab](body);
+  ({ libraries: tabLibraries, live: tabLive, channels: tabChannels, ads: tabAds, announce: tabAnnounce, music: tabMusicVideos, settings: tabSettings, appearance: tabAppearance, network: tabNetwork, diagnostics: tabDiagnostics })[setupTab](body);
 }
 
-// ---- Music videos (IMVDb): browse your artists, see their videos, download the ones you pick ----------------------------------------------
+// ---- Music videos: the optional channels on offer, added on request, plus one the owner pastes -----------
+// Not a downloader and not a pack: a row is one curator's own address, read at scan time and played from
+// YouTube as it airs (`src/music.js`). The table, the paste row and "yours" are `musicChannels` below.
 async function tabMusicVideos(body) {
-  const st = await api('/api/imvdb/status');
-  const intro = h('p', { class: 'note' }, 'Optional. Uses IMVDb (the Internet Music Video Database) to list each artist\'s music videos, and downloads the ones you pick into your Music Video folder as "Artist/Artist - Title.mp4" with the correct release year and genre. You need your own free IMVDb app key (imvdb.com/developers/apps/new). Downloading from YouTube or Vimeo may go against their terms: it is your choice to use this, and it is off until you set it up.');
-  const msg = h('div', {});
-  const keyBox = h('input', { type: 'password', placeholder: st.keySet ? 'Key saved (enter a new one to replace it)' : 'IMVDb app key', style: 'width:320px', autocomplete: 'off' });
-  const saveKey = h('button', { onclick: async () => { try { await api('/api/imvdb/key', { method: 'PUT', body: { key: keyBox.value } }); renderSetup(); } catch (e) { msg.replaceChildren(h('div', { class: 'err' }, e.message)); } } }, 'Save key');
-  const clearKey = st.keySet ? h('button', { class: 'sm danger', onclick: async () => { await api('/api/imvdb/key', { method: 'PUT', body: { key: '' } }); renderSetup(); } }, 'Remove key') : null;
-  const keyRow = h('div', { class: 'row2' }, keyBox, saveKey, clearKey);
-  body.append(intro, keyRow, msg);
-  if (!st.ready) {
-    body.append(h('h3', {}, 'Not ready yet'), h('ul', {}, st.problems.map((p) => h('li', {}, p))),
-      h('p', { class: 'note' }, 'Videodyne keeps your media read-only by default. To use this you make just the music video folder writable in your Docker setup, for example: "- /path/to/Music Video:/path/to/Music Video" without ":ro". Your key is stored on the server and never shown here.'));
-    return;
-  }
-  const left = h('div', { style: 'flex:0 0 260px;max-height:420px;overflow:auto' });
-  const right = h('div', { style: 'flex:1;min-width:300px' }, h('p', { class: 'note' }, 'Pick an artist on the left.'));
-  const queue = h('div', {});
-  const search = h('input', { type: 'text', placeholder: 'Find an artist…', style: 'width:100%' });
-  let artists = [];
-  const renderArtists = () => {
-    const t = search.value.toLowerCase();
-    left.replaceChildren(...artists.filter((a) => !t || a.name.toLowerCase().includes(t)).slice(0, 200).map((a) =>
-      h('div', { class: 'chrow', style: 'cursor:pointer;padding:3px 4px', onclick: () => openArtist(a.name) }, `${a.name} `, h('span', { class: 'note' }, `${a.albums} album${a.albums === 1 ? '' : 's'}${a.have ? ` · ${a.have} video${a.have === 1 ? '' : 's'}` : ''}`))));
-  };
-  search.addEventListener('input', renderArtists);
-  async function openArtist(name) {
-    right.replaceChildren(h('p', { class: 'note' }, `Looking up ${name} on IMVDb…`));
-    try {
-      const found = await api('/api/imvdb/search?q=' + encodeURIComponent(name));
-      if (!found.length) { right.replaceChildren(h('p', { class: 'note' }, `IMVDb has no artist called "${name}".`)); return; }
-      const exact = found.find((f) => f.name.toLowerCase() === name.toLowerCase());
-      if (exact || found.length === 1) return showVideos((exact || found[0]).id, name);
-      right.replaceChildren(h('p', {}, `Which "${name}"?`), ...found.map((f) => h('div', {}, h('button', { class: 'sm', onclick: () => showVideos(f.id, name) }, 'Choose'), ` ${f.name} (${f.videos} videos)`)));
-    } catch (e) { right.replaceChildren(h('div', { class: 'err' }, e.message)); }
-  }
-  async function showVideos(id, name) {
-    right.replaceChildren(h('p', { class: 'note' }, 'Loading videos…'));
-    try {
-      const d = await api(`/api/imvdb/entity/${encodeURIComponent(id)}?artist=${encodeURIComponent(name)}`);
-      const checks = [];
-      const rows = d.videos.sort((a, b) => (a.year || 0) - (b.year || 0)).map((v) => {
-        const c = h('input', { type: 'checkbox', disabled: v.have || ['queued', 'running', 'done'].includes(v.job) });
-        checks.push([c, v]);
-        return h('tr', {}, h('td', {}, c), h('td', {}, String(v.year || '')), h('td', {}, v.title), h('td', { class: v.job === 'failed' ? 'err' : '' }, v.have ? 'in your library' : v.job || ''));
-      });
-      const missing = d.videos.filter((v) => !v.have && !['queued', 'running', 'done'].includes(v.job));
-      const queueVideos = async (list) => { if (!list.length) return; await api('/api/imvdb/jobs', { method: 'POST', body: { artist: name, videos: list.map((v) => ({ id: v.id, title: v.title, year: v.year })) } }); showVideos(id, name); loadQueue(); };
-      right.replaceChildren(h('h3', {}, `${d.entity.name || name}: ${d.total || d.videos.length} videos on IMVDb`),
-        h('div', { class: 'row2' },
-          h('button', { onclick: () => queueVideos(checks.filter(([c]) => c.checked).map(([, v]) => v)) }, 'Download selected'),
-          h('button', { onclick: () => { if (missing.length < 15 || confirm(`Download ${missing.length} videos?`)) queueVideos(missing); } }, `Download all missing (${missing.length})`)),
-        d.videos.length ? h('table', {}, h('tr', {}, ['', 'Year', 'Title', ''].map((t) => h('th', {}, t))), rows) : h('p', { class: 'note' }, 'No videos listed.'));
-    } catch (e) { right.replaceChildren(h('div', { class: 'err' }, e.message)); }
-  }
-  async function loadQueue() {
-    const jobs = await api('/api/imvdb/jobs').catch(() => []);
-    queue.replaceChildren(h('h3', {}, `Downloads (${jobs.filter((j) => j.status === 'queued' || j.status === 'running').length} waiting)`),
-      jobs.length ? h('table', {}, h('tr', {}, ['Artist', 'Title', 'Status', ''].map((t) => h('th', {}, t))), jobs.slice(0, 60).map((j) => h('tr', {}, h('td', {}, j.artist), h('td', {}, j.title),
-        h('td', { class: j.status === 'failed' ? 'err' : '', title: j.error || '' }, j.status === 'failed' ? `failed: ${j.error || ''}` : j.status),
-        h('td', {}, j.status === 'failed' ? h('span', {}, h('button', { class: 'sm', onclick: async () => { await api(`/api/imvdb/jobs/${j.id}/retry`, { method: 'POST', body: {} }); loadQueue(); } }, 'Retry'), /^Not kept/.test(j.error || '') ? h('button', { class: 'sm', title: 'Download it again and keep it even though it looked like a still image or a lyric / audio upload', onclick: async () => { await api(`/api/imvdb/jobs/${j.id}/retry`, { method: 'POST', body: { force: true } }); loadQueue(); } }, 'Keep anyway') : null) : j.status === 'queued' ? h('button', { class: 'sm', onclick: async () => { await api(`/api/imvdb/jobs/${j.id}/cancel`, { method: 'POST', body: {} }); loadQueue(); } }, 'Cancel') : '')))) : h('p', { class: 'note' }, 'Nothing queued.'),
-      jobs.some((j) => ['done', 'failed', 'cancelled'].includes(j.status)) ? h('button', { class: 'sm', onclick: async () => { await api('/api/imvdb/jobs', { method: 'DELETE' }); loadQueue(); } }, 'Clear finished') : null);
-  }
-  body.append(h('h3', {}, 'Your artists'), h('div', { style: 'display:flex;gap:14px;flex-wrap:wrap' }, h('div', { style: 'flex:0 0 260px' }, search, left), right), queue);
-  artists = await api('/api/imvdb/artists').catch(() => []);
-  renderArtists();
-  loadQueue();
-  clearInterval(pollTimer);
-  pollTimer = setInterval(loadQueue, 4000);
+  const status = h('div', {});
+  const list = h('div', {});
+  body.append(status, list);
+  const poll = () => scanStatus(status, reload);
+  async function reload() { await musicChannels(list, reload, poll); }
+  reload(); poll();
 }
 
 const LIB_TYPES = {
@@ -1512,7 +1453,7 @@ function musicChannels(box, reload, poll) {
     };
     box.replaceChildren(
       h('h3', {}, 'Music video channels'),
-      h('p', { class: 'note' }, 'One curator per genre: a label, a studio or a named curator that publishes its own music videos. Adding one reads its channel with yt-dlp and plays the videos straight from YouTube as they air, so nothing is downloaded and no disk is used - the genre channel in the guide fills up on its own, with an artist from each title. Your own music videos are the other road: add the folder as Music videos in "Add a library" below, and its videos land on the same genre channels. Off until you add one, and the rights in what it airs stay the curator\'s: a video being on YouTube is not a license to keep a copy of it. A playlist is a rotation in the shape it usually travels in: paste one below, pick its genre, and its videos air with the same lower-third and pop-up facts - the titles need to read as Artist - Title for either to show anything.'),
+      h('p', { class: 'note' }, 'One curator per genre: a label, a studio or a named curator that publishes its own music videos. Adding one reads its channel with yt-dlp and plays the videos straight from YouTube as they air, so nothing is downloaded and no disk is used - the genre channel fills up on its own and is listed under the Music Videos chip in the guide, with an artist from each title. Your own music videos are the other road: add the folder as Music videos on the Libraries tab, and its videos land on the same genre channels. Off until you add one, and the rights in what it airs stay the curator\'s: a video being on YouTube is not a license to keep a copy of it. A playlist is a rotation in the shape it usually travels in: paste one below, pick its genre, and its videos air with the same lower-third and pop-up facts - the titles need to read as Artist - Title for either to show anything.'),
       channels.length ? h('table', {}, h('tr', {}, ['Channel', 'Genre', 'Curator', ''].map((t) => h('th', {}, t))),
         channels.map((c) => h('tr', {},
           h('td', {}, c.name, h('div', { class: 'note' }, c.note)),
@@ -1543,8 +1484,7 @@ async function tabLibraries(body) {
   const status = h('div', {});
   const list = h('div', {});
   const starters = h('div', {});
-  const music = h('div', {});
-  body.append(status, h('h3', {}, 'Your libraries'), list, music, starters, h('h3', {}, 'Add a library'), addLibraryForm(() => { reload(); poll(); }, ['tv', 'movies', 'music', 'clips', 'radio', 'talk_interviews', 'talk_podcasts', 'talk_audiobooks']),
+  body.append(status, h('h3', {}, 'Your libraries'), list, starters, h('h3', {}, 'Add a library'), addLibraryForm(() => { reload(); poll(); }, ['tv', 'movies', 'music', 'clips', 'radio', 'talk_interviews', 'talk_podcasts', 'talk_audiobooks']),
     h('h3', {}, 'Or add a YouTube channel'),
     h('p', { class: 'note' }, 'A channel URL, not a folder: its uploads become one channel and play from YouTube, resolved with yt-dlp as they air, so nothing is downloaded. Tick full-length to keep only videos 40 minutes or longer, which turns a highlights feed into a replay channel stored as films. Off until you add one, and the public-domain and Creative Commons uploaders in the Signature guide are the ones its docs recommend.'),
     addYoutubeForm(() => { reload(); poll(); }),
@@ -1554,13 +1494,13 @@ async function tabLibraries(body) {
     h('p', { class: 'note' }, 'Music videos: video files with an Artist - Title name (or a <musicvideo> NFO). Radio: audio files; tags are read from the files. Both build themed channels automatically. Live TV and news streams are on the Live TV tab.'));
   const poll = () => scanStatus(status, reload);
   async function reload() {
-    // A pack and a music-video curator each have their own table below, with their own Add / on-off /
-    // Remove, so they are filtered out here: one channel, one row (`OFFER_TYPES`).
+    // A pack has its own table below and a music-video curator its own on the Music videos tab, each
+    // with its own Add / on-off / Remove, so they are filtered out here: one channel, one row
+    // (`OFFER_TYPES`).
     const libs = (await api('/api/libraries')).filter((l) => isMediaLib(l) && !OFFER_TYPES.has(l.type));
     list.replaceChildren(libTable(libs, reload, poll),
       h('div', { class: 'row2' }, h('button', { onclick: async () => { await api('/api/scan', { method: 'POST', body: {} }); poll(); } }, 'Scan all libraries')));
     starterPacks(starters, reload, poll);
-    musicChannels(music, reload, poll);
   }
   reload(); poll();
 }

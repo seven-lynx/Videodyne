@@ -24,7 +24,7 @@ const sig = (o) => parseInt(crypto.createHash('md5').update(JSON.stringify(o)).d
 // one Plex account the same device, and revoking it in Plex would revoke them both, so the identifier is minted
 // once per install and kept in the settings table. `plex_client_id` is deliberately not a `DEFAULTS` key: it is
 // internal, read here and handed to `HEADERS`, and `GET`/`PUT /api/settings` must be able to neither show it nor
-// overwrite it — the same shape as `imvdb_key` and the scanner cursors.
+// overwrite it — the same shape as the `auth` row and the scanner cursors.
 const CLIENT_KEY = 'plex_client_id';
 /** What a caller with no database signs as, so a request never goes out with an empty identifier (a test builds such a src). */
 const LEGACY_CLIENT_ID = 'videodyne';

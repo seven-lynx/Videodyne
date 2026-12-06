@@ -9,17 +9,17 @@ the image (`Dockerfile:38`) rather than shipped alongside it.
 | `mvdl.py` | your own computer | a standalone downloader: artists from Navidrome, video lists from MusicBrainz, files from `yt-dlp`, the same folder layout |
 | `jfplan.mjs` | anywhere | reads a Jellyfin server and proposes a matching set of libraries and channel groups (read-only) |
 | `starter.mjs` | anywhere, with `yt-dlp` and a network | validates the starter catalog against archive.org, and asks each live pack whether it is still airing (`--live`) |
-| `music.mjs` | anywhere, with `yt-dlp` and a network | asks each offered music channel (`src/music.js`) what it lists now: videos, minutes, and how many titles read `Artist - Title` |
-| `mvlib.mjs` | **imported by the server** | the library index and name normalisation used when a music video is placed |
-| `mvfix.mjs` | **imported by the server** | the file-name and NFO repair used by the same path |
+| `music.mjs` | anywhere, with `yt-dlp` and a network | asks each offered music channel (`src/music.js`) what it lists now: videos, minutes, and how many titles read `Artist - Title`. `YTDLP_PATH` picks the binary, as it does for the server |
+| `mvlib.mjs` | **imported by `mvtool.mjs`** | the library index and name normalisation used when a music video is placed |
+| `mvfix.mjs` | **imported by `mvtool.mjs`** | the file-name and NFO repair used by the same path |
 
 `tools/README.md` is the user-facing guide for `mvtool` and `mvdl.py`, with the Docker invocations.
 
 ## The load-bearing two
 
-`src/imvdb.js:11-12` imports `../tools/mvlib.mjs` and `../tools/mvfix.mjs`. Deleting `tools/`, or
-excluding it from an image, breaks the server **at import time** — before it can listen, so the
-container exits rather than degrading. A change to either file is a change to the server and is tested
+`mvlib.mjs` and `mvfix.mjs` are imported by `mvtool.mjs` and by `mvdl.py`'s own Python, so `tools/`
+travels with the image (`Dockerfile:38`) and with the headless deb. The server itself no longer imports
+from `tools/`: a change to either file is a change to those commands, not to the process that airs.
 by the suite (`test/mvlib.test.js`, `test/mvfix.test.js`).
 
 ## The standalone three
@@ -32,8 +32,8 @@ by the suite (`test/mvlib.test.js`, `test/mvfix.test.js`).
   read text files of YouTube links (`top 20 --lists lists` writes one empty file per artist).
 - **`jfplan.mjs`** proposes; it never writes to Jellyfin or to the server.
 
-All three are convenience: nothing in `src/` depends on them, and the server's own music-video path
-(`imvdb.js`) does not call them at runtime beyond `mvlib`/`mvfix`.
+All three are convenience: nothing in `src/` depends on them, and the server's music-video path does not
+call them at runtime.
 
 ## The catalog checkers
 

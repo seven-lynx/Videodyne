@@ -40,12 +40,12 @@ Measured from the source, not from intent:
 | `GET /api/ads`, `POST /api/ads`, `DELETE /api/ads/:id` | ✓ | ✓ | - setup | - setup | - setup |
 | `/api/auth/*` | ✓ | ✓ | ✓ | ✓ | - uses the key |
 | `POST /api/pair`, `POST /api/pair/start`, `GET /api/pair/status` | ✓ | ✓ | ✓ | ✓ | - uses the key, except the status, which answers before a device holds one |
-| `/api/imvdb/*`, `/api/promo/*`, `/api/hw`, `/api/live/*` | ✓ | ✓ | - setup | - setup | - setup |
+| `/api/promo/*`, `/api/hw`, `/api/live/*` | ✓ | ✓ | - setup | - setup | - setup |
 
 Three rectangles of `-` and one reason each. **Desktop** answers every row the web UI answers, because the
 window loads the same pages (`desktop/main.js:69`, in `go`) - a viewing difference between them is a defect, not a
 divergence, and the shell's own surfaces (tray, updates, "Install a local build...") are not client
-capabilities. **`setup`** is the web UI's job: libraries, sources, adverts and the music-video tools are
+capabilities. **`setup`** is the web UI's job: libraries, sources, adverts and the music channels are
 one settings screen on one surface, and a phone or TV copy would be a second screen to keep in step.
 **`no app yet`** is what is left of the Roku column: R1 ships a channel that lists the channels and plays
 one live (`roku/`), so the rows it reaches are ticks and every row it has not reached is a `-` naming the
@@ -71,7 +71,7 @@ removed — the difference between a comfortable and an uncomfortable response o
 Every client implements the same shape, because they render the same `/api/epg` answer:
 
 - a Freeview-style grid with a now/next column and poster, plot, cast, year, rating and genres;
-- **filter chips**: All / TV / Movies / Music / Radio / Live / Networks / Genres, plus one chip per
+- **filter chips**: All / TV / Movies / Music Videos / Radio / Live / Networks / Genres, plus one chip per
   channel group the owner set that owns a channel (a starter pack's group names its channel and adds
   none);
 - **pause and rewind** inside the server's window, with a "return to live" action;

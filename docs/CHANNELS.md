@@ -344,8 +344,8 @@ hundreds of live streams fill `600-799` and then `900` and up, never a number a 
 | the one-time pass that lays an existing guide out | `src/channels.js:585-604` |
 | the music families and the station dial positions | `MUSIC_FAMILIES` (`src/channels.js:190-208`), and the lookup that picks one (`musicFamily`, `:232-247`) |
 | the genres that reach a channel but no station | `videoOnly` rows in `src/channels.js:212-222` |
-| the music channels the Libraries tab offers, the curator behind each, and the ones the owner pasted | `src/music.js` (the rows, `musicCatalog`, `musicOwned`, `channelUrl`, `addMusicLibrary`, `GET /api/music`, `POST /api/music/channels`), `musicGenres` (`src/channels.js`) for the genres a pasted channel may be filed under, `tools/music.mjs` (the check) |
-| a YouTube channel read as music videos: the artist split and the source's genres | `artistAndTitle` + `libraryGenres` (`src/youtube.js`), `libraries.genres` (`src/db.js:23`), the `youtube_music` branch of `scanLibrary` (`src/scanner.js:134-137`) |
+| the music channels the Music videos tab offers, the curator behind each, and the ones the owner pasted | `src/music.js` (the rows, `musicCatalog`, `musicOwned`, `channelUrl`, `addMusicLibrary`, `GET /api/music`, `POST /api/music/channels`), `musicGenres` (`src/channels.js`) for the genres a pasted channel may be filed under, `tools/music.mjs` (the check) |
+| a YouTube channel read as music videos: the artist split, the source's genres, and the Videos tab | `artistAndTitle` + `libraryGenres` + `scanUrl` (`src/youtube.js`), `libraries.genres` (`src/db.js:23`), the `youtube_music` branch of `scanLibrary` (`src/scanner.js:134-137`) |
 | the era table | `src/channels.js:217-236` |
 | the catch-alls | `src/channels.js:240-245` |
 | a starter pack's one channel, and the set chip it is under instead | `channel_group` + `group_mode='single'` on its `libraries` row (`src/starter.js`); `stampChannelSets` (`src/channels.js:413-428`) |

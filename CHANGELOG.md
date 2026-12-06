@@ -11,6 +11,37 @@ here.
 
 ## [Unreleased]
 
+### Added
+
+- Setup > **Music videos** is now the offer of optional music-video channels, and it covers **every**
+  genre the guide names: 28 rows, from UKF and THE FIRST TAKE to Motown, Nuclear Blast and Blue Note.
+  Each row is one curator's own address, added only when you press Add, with nothing downloaded and no
+  disk used. Every row was read on 2026-12-06 with `node tools/music.mjs --limit 40`, and the table
+  carries what it answered: videos listed, minutes of it, and how many titles come apart as
+  Artist - Title - the count that decides whether a channel can show a lower-third or a pop-up fact at
+  all. `tools/music.mjs` reads `YTDLP_PATH` like the server does, so the check can run on the shipping
+  build.
+- The guide's **Music Videos** chip, on the web and on Android. It lists every music-video channel that
+  has been added, hides itself when none has, and keeps the `music` id so a saved filter still applies.
+
+### Changed
+
+- A channel page is now read at its **Videos** tab. YouTube answers a bare `@handle` with three entries
+  naming the page's own tabs - "- Videos", "- Live", "- Shorts" - and none of them carries a duration,
+  so a curator channel that lists hundreds of videos scanned as empty and failed with "listed no
+  playable video". Every row of the offer would have hit it on a fresh install.
+- An upload title's decoration is stripped a little further: a bare trailing `MV` or `Music Video`, and
+  quotes an uploader wrapped the song in, so `EXO-KASE - 'Waking Up The City' MV` becomes `EXO-KASE` /
+  `Waking Up The City`. Only the end of a title is touched, so a song called `MTV` keeps its name, and
+  the bracketed forms behave exactly as before.
+
+### Removed
+
+- **IMVDb**, which no longer issues app keys. Its discovery and download feature is gone: the module,
+  its screen, its routes and its tests. A database that used it keeps its rows - nothing is deleted from
+  anyone's install - and a downloaded video's `.nfo` is still read for a pop-up fact. `tools/mvdl.py`
+  and `tools/mvtool.mjs` stay, because they run on your own machine and never needed the key.
+
 ### Fixed
 
 - The **container installs a named yt-dlp release** — the same one the desktop installer pins — and

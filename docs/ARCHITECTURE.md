@@ -10,7 +10,7 @@ plain source; nothing is compiled.
 run it, and it does three unremarkable things that shape the codebase:
 
 - it **listens at import time** (`server.js:603`), so no test may import it — which is why
-  `guide.js`, `iptvout.js`, `imvdb.js` and `auth.js` export a `register…` function and are given the
+  `guide.js`, `iptvout.js`, `popups.js` and `auth.js` export a `register…` function and are given the
   Fastify instance instead of owning it (`guide.js:5-6` explains this in the source);
 - it **opens the database at import** (`server.js:52`), so every module below it receives `db` as an
   argument and none of them opens its own;
@@ -44,10 +44,8 @@ config.js  ←  db.js  ←  …every stateful module
 | `streams.js` | config, media, lyrics | broadcaster |
 | `lyrics.js` | config, media | broadcaster, streams |
 | `tts.js` | config, media, promo, speech | broadcaster, scheduler, server |
-| `stillcheck.js` | config | imvdb |
 | `archive.js` | — | ads |
 | `ads.js` | config, media, archive | server |
-| `imvdb.js` | config, stillcheck, `../tools/mvlib.mjs`, `../tools/mvfix.mjs` | server |
 | `iptv.js` | config, media | broadcaster, scanner, server |
 | `navidrome.js` | config, db | mediaserver, server |
 | `plex.js` | config, db | mediaserver, server |
@@ -89,8 +87,6 @@ and the rest of this document cites those lines.
 | `logodl.js` | downloads missing station logos from tv-logos in the background, with a cached name index and a worker pool |
 | `ads.js` | an advert is downloaded once and then local; an archive.org item is only resolved |
 | `archive.js` | picks the small h.264 copy of an Internet Archive item, and the ladder that makes it deterministic |
-| `stillcheck.js` | "is this a music video or an album cover with audio", asked before a download is kept |
-| `imvdb.js` | optional music-video discovery and download, gated on a key, a password and a writable folder |
 | `iptv.js` | playlists and live streams as channels, plus the health check that hides the dead ones and asks them again after six hours |
 | `iptvout.js` | the output side: M3U, XMLTV and the HDHomeRun handshake |
 | `guide.js` | one row mapping shared by `/api/epg` and `/api/channels/:id/now`, in a register function so it can be tested |
@@ -104,8 +100,9 @@ Three consequences worth knowing before adding a module:
 
 - **`db` is passed, never imported twice.** A module that needs storage takes it as its first
   argument; that is what keeps the suite able to run against `new DatabaseSync(':memory:')`.
-- **`tools/` is part of the server.** `imvdb.js:11-12` imports `mvlib.mjs` and `mvfix.mjs`, and
-  `Dockerfile:38` copies the directory. Deleting `tools/` breaks the image at import, not at runtime.
+- **`tools/` ships with the server.** The `mvtool` and `mvdl` utilities are documented on their own
+  (`tools/README.md`), and `Dockerfile:38` copies the directory; nothing in `src/` imports from it, so a
+  missing `tools/` costs those commands and not the server.
 - **Importing `server.js` is a cycle by definition**, and it binds a port — never do it from a test.
 
 ## 3. The six surfaces
@@ -115,15 +112,12 @@ growing another responsibility.
 
 | Surface | Modules | The outcome it produces |
 |---|---|---|
-| **Request** | `server.js`, `guide.js`, `auth.js`, `iptvout.js`, `imvdb.js` (routes) | an HTTP answer: JSON, a playlist, an image, a segment |
+| **Request** | `server.js`, `guide.js`, `auth.js`, `iptvout.js`, `popups.js` (routes) | an HTTP answer: JSON, a playlist, an image, a segment |
 | **Library** | `scanner.js`, `nfo.js`, `media.js`, `mediaserver.js`, `navidrome.js`, `plex.js`, `iptv.js` | rows in `shows`, `items`, `live_streams` |
 | **Channels** | `channels.js`, `logos.js`, `logodl.js` | rows in `channels` and `channel_items`, and logo files in `config/logos` |
 | **Schedule** | `scheduler.js`, `daypart.js`, `promo.js`, `speech.js`, `tts.js` | rows in `programmes`, `blocks`, `promos` |
 | **Broadcast** | `broadcaster.js`, `streams.js`, `lyrics.js`, `hw.js`, `ads.js`, `archive.js` | an HLS stream on disk, one per watched channel |
 | **Clients** | `public/`, `android/`, `desktop/`, `roku/` | what a viewer sees |
-
-`stillcheck.js` sits beside broadcast but is only used by `imvdb.js`: it answers "is this download a
-real video", before anything is scheduled.
 
 ## 4. Startup, in order
 
@@ -133,7 +127,7 @@ real video", before anything is scheduled.
 | 2 | `server.js:41-79` | Fastify instance, the CORS and gzip `onSend` hooks, the image-body parser |
 | 3 | `server.js:66` | `initAuth` — the gate, then the six `/api/auth/*` routes |
 | 4 | `server.js:129-565` | the library, channel, schedule, settings, ad, promo and live routes |
-| 5 | `server.js:535`, `:808`, `:809` | `registerGuide`, `registerImvdb`, `registerIptvOut` — the modules that own their routes |
+| 5 | `server.js:535`, `:543`, `:812` | `registerGuide`, `registerPopups`, `registerIptvOut` — the modules that own their routes |
 | 6 | `server.js:567-568` | static: `public/` at `/`, `hls.js` at `/vendor/` |
 | 7 | `server.js:585-586` | creates the tmp dir and **deletes `live/` inside it from the previous run** |
 | 8 | `server.js:598-602` | `ensureStarterPacks` — on a first boot only, the starter packs and their channels, before the bind |
@@ -167,7 +161,7 @@ start two probes of the same file.
 5. A viewer leaves by `POST /live/:id/stop` or by the connection closing; the broadcaster's own
    25-second reaper (`broadcaster.js:135-137`) both deletes segments older than 25 s and stops the
    encoder when no viewer has been seen for 25 s.
-6. `SIGTERM`/`SIGINT` stops every broadcaster and exits (`server.js:900-902`), so a container restart
+6. `SIGTERM`/`SIGINT` stops every broadcaster and exits (`server.js:898-900`), so a container restart
    does not leave orphan encoders.
 
 ## 6. Timers and background work
@@ -191,7 +185,7 @@ The rule is that a broken piece degrades and the channel keeps airing:
 - no ffmpeg, a bad file or a failed probe → the test card (`broadcaster.js` shows a generated card);
 - no Piper → the announcement is skipped, the program still plays;
 - no GPU → x264 (`hw.js:67`);
-- no `yt-dlp` → a download fails with its reason in `ads.error` / `mv_jobs.error`;
+- no `yt-dlp` → a download fails with its reason in `ads.error`, and a music channel says so on the run;
 - an unhandled rejection from a peer that hung up → logged, and the server keeps serving
   (`fatal.js` names the five codes that count);
 - an uncaught exception, or any other unhandled rejection → every channel is stopped, then the process

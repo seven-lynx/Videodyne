@@ -13,8 +13,8 @@ import { FACT_TTL, MISS_TTL, factKey, fold, noteFailure, readFacts, usableFact, 
 import { parseNfo } from './nfo.js';
 
 const MB = 'https://musicbrainz.org/ws/2';
-// MusicBrainz asks for an agent that says what the app is and how to reach whoever runs it, which is why
-// this is imvdb.js:16's form rather than the bare 'Videodyne/1.0' the playlist fetchers send.
+// MusicBrainz asks for an agent that says what the app is and how to reach whoever runs it, rather than the
+// bare 'Videodyne/1.0' the playlist fetchers send.
 const UA = 'Videodyne (+https://github.com/seven-lynx/Videodyne)';
 /** A recording search every second at most: their limit is per address and it is enforced. */
 const GAP = 1000;
