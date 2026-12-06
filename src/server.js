@@ -843,7 +843,7 @@ installFatalHandlers({ stop: stopAll });
 const starterSeed = ensureStarterPacks(db);
 if (starterSeed.seeded) {
   inferChannels(db);
-  console.log(`[starters] seeded ${starterSeed.seeded} packs (${starterSeed.programmes} programmes): ${starterSeed.packs.join(', ')}`);
+  console.log(`[starters] seeded ${starterSeed.seeded} packs (${starterSeed.programmes} programs): ${starterSeed.packs.join(', ')}`);
 }
 // An install that predates the number bands is laid out once, here, so the first guide the port answers is
 // already in order - and a channel whose number the owner set by hand is left where they put it. The
