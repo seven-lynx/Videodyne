@@ -11,6 +11,8 @@ here.
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-12-06
+
 ### Added
 
 - A **headless server package** for the Raspberry Pi: `videodyne-server_<version>_arm64.deb`, with an
