@@ -14,7 +14,7 @@
     "server": {
       "package": "videodyne-server",
       "script": "build-server.mjs",
-      "depends": "ffmpeg",
+      "depends": "ffmpeg, ca-certificates, fonts-dejavu-core",
       "description": "Videodyne server: the scheduler, the broadcaster and the web UI on port 8420"
     }
   }

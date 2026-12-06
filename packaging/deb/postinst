@@ -1,0 +1,31 @@
+#!/bin/sh
+# dpkg runs this after an install and after an upgrade. It creates the account the unit runs as and the
+# directory the database, the covers and the settings live in, then starts the service. Nothing here
+# writes to /media. `useradd` and `getent` are the two tools every Debian system already has (`passwd`
+# and `libc-bin`), so no package is asked for something this script needs before it can run.
+set -e
+
+if ! getent group videodyne >/dev/null 2>&1; then
+  groupadd --system videodyne
+fi
+if ! getent passwd videodyne >/dev/null 2>&1; then
+  # A login shell is the one thing a service account must not have; `nologin` is in `login`, which a
+  # minimal image can lack, and /bin/false is on every system.
+  SHELL_BIN=/usr/sbin/nologin
+  [ -x "$SHELL_BIN" ] || SHELL_BIN=/bin/false
+  useradd --system --gid videodyne --home-dir /var/lib/videodyne \
+          --no-create-home --shell "$SHELL_BIN" \
+          --comment "Videodyne server" videodyne
+fi
+install -d -o videodyne -g videodyne -m 0750 /var/lib/videodyne
+
+# A chroot, a container image or a repository build has no systemd running: enabling a unit there fails,
+# and failing the install over it would make the package unbuildable. The service starts on the next boot
+# either way, because the unit is enabled.
+if [ -d /run/systemd/system ]; then
+  systemctl --system daemon-reload >/dev/null || true
+  systemctl enable videodyne-server.service >/dev/null || true
+  systemctl restart videodyne-server.service || true
+fi
+
+exit 0

@@ -23,6 +23,12 @@ export const OUT = path.join(HERE, 'out');
 // The headless deb installs the payload at the root of this prefix. The Pi's app package installs itself
 // wherever electron-builder puts it (`/opt/<name>` plus `/usr/bin`), and never under this one.
 const PREFIX = '/usr/lib/videodyne';
+// What a deb needs beside its payload: the unit it installs and the three scripts dpkg runs around it.
+// They land outside the prefix, which is why `support()` is a second row set and `payload()` stays
+// "everything under /usr/lib/videodyne" - a test pins exactly that.
+const UNIT = 'videodyne-server.service';
+const SYSTEMD = '/lib/systemd/system';
+const DEB = path.join(HERE, 'deb');
 
 /** What the caller got wrong, as a sentence and exit code 2 - never a stack trace. */
 export class UsageError extends Error {}
@@ -114,6 +120,20 @@ export function payload(r, o = {}) {
   ];
 }
 
+/** The package's own files, as `{ what, from, to }` pairs. `payload()` cannot carry these: the unit
+ *  installs under `/lib/systemd/system` and the scripts under `DEBIAN/`, and dpkg will not run a maintainer
+ *  script without the executable bit - so each script row carries its `mode` and `stage()` applies it. */
+export function support() {
+  const at = (file) => path.join(DEB, file);
+  const row = (what, file, to, mode) => ({ what, from: at(file), to, kind: 'support', ...(mode ? { mode } : {}) });
+  return [
+    row('unit', UNIT, path.posix.join(SYSTEMD, UNIT)),
+    row('postinst', 'postinst', 'DEBIAN/postinst', 0o755),
+    row('prerm', 'prerm', 'DEBIAN/prerm', 0o755),
+    row('postrm', 'postrm', 'DEBIAN/postrm', 0o755),
+  ];
+}
+
 /** What is missing, in the words of the command that fixes it. Nothing is guessed into existence. */
 export function missing(rows, exists = fs.existsSync) {
   return rows.filter((s) => s.from && !exists(s.from))
@@ -123,12 +143,14 @@ export function missing(rows, exists = fs.existsSync) {
 /** Write the deb tree: the payload rows, then `DEBIAN/control`. A row's `to` is where the file lands on
  *  the Pi, so the tree root is prefixed here and the plan reads the way `dpkg -c` will. The output
  *  directory is cleared first, so a row withdrawn from the plan is not left behind in a package that is
- *  otherwise a copy of today. */
+ *  otherwise a copy of today. A row with a `mode` is a maintainer script, and dpkg silently refuses one it
+ *  cannot execute - hence the chmod rather than whatever the checkout happened to hand the copy. */
 export function stage(r, rows, o = {}) {
   const rm = o.rm || fs.rmSync;
   const mkdir = o.mkdir || fs.mkdirSync;
   const cp = o.cp || fs.cpSync;
   const write = o.write || fs.writeFileSync;
+  const chmod = o.chmod || fs.chmodSync;
   const say = o.say || ((line) => console.log(line));
   const inside = (p) => path.join(r.dir, p.replace(/^\/+/, ''));
   rm(r.dir, { recursive: true, force: true });
@@ -136,6 +158,7 @@ export function stage(r, rows, o = {}) {
     if (!row.from) continue;
     mkdir(path.dirname(inside(row.to)), { recursive: true });
     cp(row.from, inside(row.to), { recursive: true, dereference: true });
+    if (row.mode) chmod(inside(row.to), row.mode);
     say(`[build] ${row.what} -> ${row.to}`);
   }
   mkdir(inside('DEBIAN'), { recursive: true });
@@ -144,10 +167,12 @@ export function stage(r, rows, o = {}) {
   return r.dir;
 }
 
-/** `dpkg-deb --build`, and its exit code is the answer - never stderr. */
+/** `dpkg-deb --build`, and its exit code is the answer - never stderr. `--root-owner-group` makes every
+ *  entry root:root inside the archive, which is what a package must carry; without it a build run as a
+ *  normal user either needs fakeroot or ships that user's ids. */
 export function deb(r, o = {}) {
   const run = o.spawn || spawnSync;
-  const done = run('dpkg-deb', ['--build', r.dir, r.file], { stdio: 'inherit' });
+  const done = run('dpkg-deb', ['--root-owner-group', '--build', r.dir, r.file], { stdio: 'inherit' });
   if (done.error) return { code: 1, why: `no dpkg-deb on this machine (${done.error.code}); it ships with dpkg, so a deb is built on Debian or in the container` };
   return { code: done.status ?? 1, why: done.status ? `dpkg-deb exited ${done.status}` : null };
 }
@@ -181,12 +206,12 @@ export function main(artefact, argv = [], io = {}) {
     return 0;
   }
   const r = resolve(artefact, { arch: o.arch, out: o.out });
-  const rows = payload(r, { nodeBin: o.nodeBin });
+  const rows = [...payload(r, { nodeBin: o.nodeBin }), ...support()];
   const absent = missing(rows, io.exists || fs.existsSync);
   say(`[build] ${r.package} ${r.version} ${r.dpkgArch}${o.dryRun ? ' - dry run, nothing is written' : ''}`);
   say(`[build] artefact ${r.file}`);
   for (const line of control(r, o).trimEnd().split('\n')) say(`[build] control  ${line}`);
-  for (const row of rows) say(`[build] payload  ${row.what}: ${row.from} -> ${row.to}`);
+  for (const row of rows) say(`[build] ${row.kind || 'payload'}  ${row.what}: ${row.from} -> ${row.to}`);
   for (const line of absent) say(`[build] absent   ${line}`);
   if (o.dryRun) return 0;
   if (!o.maintainer) {

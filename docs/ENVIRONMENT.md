@@ -193,3 +193,9 @@ On a Raspberry Pi that comes from the package manager rather than from the app: 
 `desktop/ffmpeg.js` prefers a `PATH` hit to its pinned pair in the first place, and there is no arm64
 encoder pin to fall back to — which is the intended shape, not a gap. The pinned **yt-dlp**, **Piper** and
 font builds do carry a `linux-arm64` row, so Diagnostics on a Pi installs the same ones a PC does.
+
+The headless `videodyne-server` package puts the server itself in `/usr/lib/videodyne` — its own Node
+included, since the account and the unit are the only things it needs from the system — and keeps the
+database, the covers and the settings in `/var/lib/videodyne`. Both paths are the package's; the app's arm64
+`.deb` uses the user's own data directory instead, which is why the two can sit on one machine without
+sharing a database.

@@ -13,6 +13,14 @@ here.
 
 ### Added
 
+- A **headless server package** for the Raspberry Pi: `videodyne-server_<version>_arm64.deb`, with an
+  amd64 build beside it. It installs the server, the web UI and a Node runtime of its own under
+  `/usr/lib/videodyne`, creates a `videodyne` system account, and ships a systemd unit that starts it at
+  boot and restarts it if it stops — so a Pi with no screen is the box behind the televisions. `ffmpeg`
+  and the fonts the channel graphics need come from the distribution, `apt remove` keeps your database and
+  settings, and `apt purge` is the one command that deletes them. A Pi with a screen is better served by
+  the app package below, which is the same server in a window.
+
 - A **Raspberry Pi build** of the desktop app: `Videodyne-Desktop-<version>-linux-arm64.deb`, the same
   window and the same embedded server, packaged for Raspberry Pi OS Trixie 64-bit. It installs as an
   ordinary package — a launcher under **Sound & Video**, the `videodyne` command, `Depends: ffmpeg` from the

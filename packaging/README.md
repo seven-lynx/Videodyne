@@ -32,8 +32,9 @@ npm --prefix desktop run dist:pi                         # the Pi's app package 
 only form that runs on a machine that is not Debian, and it is what the P1 gate checks for both
 architectures. Dropping `--dry-run` stages the tree under `out/` and calls `dpkg-deb --build`, which needs
 `dpkg` and a Maintainer (`VIDEODYNE_MAINTAINER` or `--maintainer "Name <email>"`) plus the Node runtime P2
-unpacks into `packaging/cache/`. The deb declares `Depends: ffmpeg` and carries no encoder: a full ffmpeg
-build measures 417 MB against a 300 MB ceiling.
+unpacks into `packaging/cache/`. The deb declares `ffmpeg`, `ca-certificates` and `fonts-dejavu-core` - the
+three the container installs for the same jobs, because `drawtext` needs a font a Lite image does not carry -
+and carries no encoder: a full ffmpeg build measures 417 MB against a 300 MB ceiling.
 
 `dist:pi` is the other package and it is not built here: it is `electron-builder`'s own `deb` target for
 arm64, which installs a menu entry, the icons and `/usr/bin/videodyne` from the target's templates. Build
@@ -44,9 +45,19 @@ Exit codes are the answer: `2` is what the caller got wrong (an unknown `--arch`
 should have used), `1` is what the machine cannot do (no `dpkg-deb`, a payload row that is not there, no
 Maintainer), and `dpkg-deb`'s own code otherwise.
 
+## The package's own files
+
+`deb/` is what a deb needs that is not payload: `videodyne-server.service`, installed to
+`/lib/systemd/system/`, and the three maintainer scripts dpkg runs around it. `postinst` creates the
+`videodyne` account and `/var/lib/videodyne`, `prerm` stops the unit before its files move, and `postrm`
+deletes that directory on `purge` and never on `remove` - `/media` is the owner's library, and no script
+writes there. `build.mjs`'s `support()` returns those rows and `stage()` writes each script with mode 0755,
+because dpkg silently refuses a maintainer script it cannot execute. `dpkg-deb` is called with
+`--root-owner-group`, so a build needs no `fakeroot`.
+
 ## What is still somebody else's
 
-The systemd unit, the Node tarball and the proof that the headless package boots belong to P2; the Pi app's
-own install (menu entry, sandbox permissions, launch) to P3, and the measurement to P4. The rows in
-`docs/OPERATIONS.md`, `docs/CLIENTS.md`, `docs/COMPARISON.md` and `docs/ENVIRONMENT.md` belong to P5, and
-the Pi ones landed on 2026-12-05.
+The Node tarball `packaging/cache/` needs, and the proof that the headless package boots on a Pi: the first
+is a download and the second needs the hardware. The Pi app's own install (menu entry, sandbox permissions,
+launch) belongs to P3, the measurement to P4. `docs/OPERATIONS.md` carries both packages' install and
+upgrade steps, and the rows that called the Pi an image were corrected on 2026-12-05.

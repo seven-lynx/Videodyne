@@ -1,0 +1,14 @@
+#!/bin/sh
+# dpkg runs this before an upgrade and before a removal. The service holds the database open, so it stops
+# first; an upgrade leaves the restart to postinst, which dpkg runs straight after this, and a removal
+# takes the enable link away as well.
+set -e
+
+if [ -d /run/systemd/system ]; then
+  systemctl stop videodyne-server.service >/dev/null || true
+  if [ "$1" = "remove" ]; then
+    systemctl disable videodyne-server.service >/dev/null || true
+  fi
+fi
+
+exit 0

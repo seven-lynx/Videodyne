@@ -1,0 +1,36 @@
+# The headless package's service. `packaging/build.mjs` installs this file as
+# /lib/systemd/system/videodyne-server.service, and `postinst` creates the account and the directory
+# named below before enabling it.
+#
+# The invocation is the container's own (Dockerfile:41), on the Node this package bundles rather than the
+# distribution's: `node:sqlite` needs 22.13, and the Pi OS releases before Trixie ship 18.x. 8420 is the
+# port every client and every document names; 8080 in `src/config.js` is the container's inner port, not
+# an address a TV is given.
+[Unit]
+Description=Videodyne - the channels, the guide and the web UI
+Documentation=https://github.com/seven-lynx/Videodyne/blob/dev/docs/OPERATIONS.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=videodyne
+Group=videodyne
+WorkingDirectory=/usr/lib/videodyne
+Environment=NODE_ENV=production
+Environment=PORT=8420
+Environment=VIDEODYNE_HOST=0.0.0.0
+Environment=VIDEODYNE_CONFIG=/var/lib/videodyne
+Environment=VIDEODYNE_TMP=/tmp/videodyne
+ExecStart=/usr/lib/videodyne/bin/node --disable-warning=ExperimentalWarning src/server.js
+Restart=on-failure
+RestartSec=5
+
+# The library is read, never written - the same rule the container's /media mount states. The leading
+# dash is systemd's own "ignore this if the path is not there", so a box with no /media still boots.
+ReadOnlyPaths=-/media
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
