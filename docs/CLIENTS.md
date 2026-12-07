@@ -92,7 +92,7 @@ it; `−`/`+` volume, `,`/`.` seek, Enter, 0–9, Space, `S` to stop watching, `
 | Client | How |
 |---|---|
 | Web | nothing to build — `npm start` serves `public/` from `/` |
-| Android | `cd android; ./gradlew :app:assembleTvDebug :app:assemblePhoneDebug` — two APKs, two application ids (`com.videodyne.tv` and `com.videodyne.app`), installable side by side; needs Android 8+ |
+| Android | `cd android; ./gradlew :app:assembleTvDebug :app:assemblePhoneDebug` — two APKs, two application ids (`com.videodyne.tv` and `com.videodyne.app`), installable side by side; needs Android 7.1+ |
 | Desktop | `cd desktop; npm install; npm start` — see `desktop/README.md` |
 
 ## Where the clients diverge, and why it matters

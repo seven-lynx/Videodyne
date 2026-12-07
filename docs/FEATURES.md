@@ -153,7 +153,7 @@ The complete feature list, by area. For what's new in each version see the [rele
 
 ## Android apps
 
-Two apps from one module, and they install side by side: the **TV** one for a remote and the **phone** one for a thumb. Both are native **Kotlin / Jetpack Compose / Media3**, need Android 8+, and read the same API as the web guide.
+Two apps from one module, and they install side by side: the **TV** one for a remote and the **phone** one for a thumb. Both are native **Kotlin / Jetpack Compose / Media3**, need Android 7.1+, and read the same API as the web guide.
 
 **Android TV / Fire TV** — `com.videodyne.tv`, landscape, offered only to leanback devices
 
@@ -161,7 +161,7 @@ Two apps from one module, and they install side by side: the **TV** one for a re
 - The same guide, themes, filter chips and pause/rewind as the web UI.
 - A full **settings screen** on the TV: theme, fullscreen behavior, access key, and the server's own switches (ad breaks, announcements, logos, idents, closedown, dayparting, era-matched ads, stream size, rescans, scan now).
 - Crash-recovery relaunch, retries while a channel is starting, a "Tuning..." indicator, and surf debouncing so flipping through channels doesn't flood the server.
-- Needs Android 8+; tested on a Fire TV (Android 9). A signed APK is published on the upstream project's [releases](https://github.com/WB2024/WBTV/releases); the sources are in `android/` and build here.
+- Needs Android 7.1+; measured on a Fire TV on Android 9 and on a Fire TV Stick 4K on Android 7.1. A signed APK is published on the upstream project's [releases](https://github.com/WB2024/WBTV/releases); the sources are in `android/` and build here.
 
 **Phone** — `com.videodyne.app`, touch, portrait or landscape
 

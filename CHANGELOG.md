@@ -47,6 +47,12 @@ here.
 
 ### Changed
 
+- The **Android TV app installs on a Fire TV running Android 7.1**. The floor was `minSdk 26` (Android 8),
+  which answered the 2018 Fire TV Stick 4K with `INSTALL_FAILED_OLDER_SDK` - that model is the one Amazon
+  has kept on Fire OS 6, and its newest firmware is still Android 7.1, so no update lifts it. Nothing in the
+  app needed 26: no `java.time`, no `java.util.stream`, no desugaring, and every library in it already
+  declares `minSdk 21`. Measured on the stick itself, not inferred: installed, launched, and drew the
+  pairing screen with the remote's focus ring, with no `NewApi` finding from lint.
 - A channel page is now read at its **Videos** tab. YouTube answers a bare `@handle` with three entries
   naming the page's own tabs - "- Videos", "- Live", "- Shorts" - and none of them carries a duration,
   so a curator channel that lists hundreds of videos scanned as empty and failed with "listed no
@@ -57,7 +63,7 @@ here.
   the bracketed forms behave exactly as before.
 - The fullscreen player is one layout instead of two corners. **Back to Guide** and the picture's
   poster and words sit in an info box at the top; a transport with pause, ten seconds either way,
-  **Stop**, a seek bar and `12:34 / 29:00` runs along the bottom. A channel counts the programme it is
+  **Stop**, a seek bar and `12:34 / 29:00` runs along the bottom. A channel counts the program it is
   airing, a film counts its own file, and it is the same bar for both - so the separate **Stop
   watching** button in the corner has gone.
 - The mouse stops owning a fullscreen picture. The cursor, the info box and the transport answer it and
