@@ -1,6 +1,6 @@
 ' The picture: a live channel, a film from the library, and the transport between them.
 '
-' A Roku Video node cannot send a request header, so every URL here is apiLiveUrl()/apiVodUrl(), which
+' A Roku Video node cannot send a request header, so every URL here is apiLiveUrl()/apiVodFileUrl(), which
 ' carry ?key= (api.brs). The node is never given focus: this scene takes the keys and drives `control`
 ' and `seek` itself, which is what lets the same arrows surf channels, scrub, and open the guide.
 
@@ -15,6 +15,7 @@ sub playerInit()
     m.canSkip = false
     m.retries = 0
     m.buffering = false
+    m.bufferTicks = 0
     m.lastChannelId = 0
     m.osdUntil = 0
     m.lastReport = 0
@@ -133,6 +134,9 @@ end sub
 ' spinning a channel up is not a dead one, and "finished" means the edge went away.
 sub onVideoState()
     state = m.video.state
+    ' One line per change, because a picture that never arrives says nothing on the box: the dev console
+    ' replays this, so "buffering" and nothing else names what the spinner was doing. No URL, no key.
+    print "[videodyne] video "; state
     if state = "playing" then
         m.buffering = false
         m.retries = 0
@@ -147,11 +151,14 @@ sub onVideoState()
     end if
     if state = "error" then
         if m.playingVod <> invalid then
-            mode = m.playingVod.mode
+            ' The container is the whole answer here: a Matroska this box cannot demux and an MP4 whose
+            ' bytes are not what its name says look the same from the couch, and the sentence is what the
+            ' viewer carries back to the server's owner.
+            container = m.playingVod.container
             vodStop()
             m.mode = "library"
             m.guideVisible = true
-            m.statusText = "That file would not play. The server served it as " + mode + "."
+            m.statusText = "That file would not play on this Roku (" + container + ")."
             render()
             return
         end if
@@ -166,7 +173,17 @@ sub onVideoState()
         m.retryTimer.control = "start"
         return
     end if
-    if state = "finished" and m.playingId > 0 then
+    if state = "finished" then
+        if m.playingVod <> invalid then
+            ' The film reached its end: the place is written by vodStop, the source goes, and the library
+            ' comes back rather than a last frame nobody can leave with anything but Back.
+            vodStop()
+            m.mode = "library"
+            m.guideVisible = true
+            render()
+            return
+        end if
+        if m.playingId = 0 then return
         m.buffering = false
         m.statusText = "The channel went off air."
         playerStop()
@@ -215,13 +232,11 @@ end sub
 sub playerSeek(delta as dynamic)
     by = Int(delta)
     if m.playingVod <> invalid then
-        if m.playingVod.mode = "direct" then
-            target = m.video.position + by
-            if target < 0 then target = 0
-            m.video.seek = target
-        else
-            vodSeekPipe(Int(m.playingVod.base) + Int(m.video.position) + by)
-        end if
+        ' A file seeks by Range, so a step is the node's own seek. The pipe this channel used to play
+        ' restarted at zero for every step, which is why this was two branches with a `base` between them.
+        target = m.video.position + by
+        if target < 0 then target = 0
+        m.video.seek = target
         m.osdUntil = localSeconds() + 5
         render()
         return
@@ -322,6 +337,31 @@ end sub
 ' The one-second tick: "behind live", the toast going away, and the guide's own minute hand. The banner
 ' is redrawn on it while it is up, which is what keeps "3 min left" true.
 sub onTick()
+    ' A start that never reaches a frame is the one state the node reports forever, and nothing else here
+    ' can see it: a server spinning a channel up, or a response the node cannot open. After 25 seconds the
+    ' remote is given back with a sentence, because a spinner that answers nothing is the freeze a viewer
+    ' reports, and Back into a guide is something they can still reach.
+    if m.buffering then
+        m.bufferTicks = m.bufferTicks + 1
+        if m.bufferTicks > 25 then
+            m.bufferTicks = 0
+            m.buffering = false
+            if m.playingVod <> invalid then
+                container = m.playingVod.container
+                vodStop()
+                m.mode = "library"
+                m.guideVisible = true
+                m.statusText = "That file would not play on this Roku (" + container + ")."
+            else if m.playingId > 0 then
+                name = m.playingName
+                playerStop()
+                m.statusText = "Could not start " + name + ". Press OK to try it again."
+            end if
+            render()
+        end if
+    else
+        m.bufferTicks = 0
+    end if
     if m.playingId > 0 and m.playingVod = invalid then
         edge = playerEdge()
         if edge >= 0 and m.baseline >= 0 then

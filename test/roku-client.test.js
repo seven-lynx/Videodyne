@@ -680,5 +680,55 @@ test('a channel tunes between two programs, because it is on air through its adv
   assert.doesNotMatch(tune[0], /guideProgrammeAt\(/, 'the tune test still asks where a viewer lands');
 });
 
+test('a film is played from the file, because a Roku cannot open the pipe', () => {
+  // The report was a spinner that never became a picture. `/vod/:id/stream` answers a fragmented-MP4 pipe:
+  // chunked, with no `content-length` and no `accept-ranges`, and Roku's player opens neither - the node
+  // spins on the response and the channel looks frozen, with nothing on the screen to say why. So the file
+  // is what is asked for, for every rung, and the verdict's `container` is what the node is told it is:
+  // `streamFormat` is read before a byte is, and Roku sniffs nothing behind a name it does not know.
+  const api = read('source/api.brs');
+  assert.match(api, /^function apiVodFileUrl\(itemId as dynamic\) as string/m, 'source/api.brs has no apiVodFileUrl()');
+  assert.match(api, /return apiUrl\(apiPath\("file", itemId\)\)/, 'the film URL is not the file route');
+  assert.doesNotMatch(api, /apiPath\("stream"/, 'the channel asks for the pipe, which its player cannot open');
+  assert.doesNotMatch(api, /apiVodUrl\(/, 'apiVodUrl() still chooses between two routes');
+  const vod = read('source/vod.brs');
+  assert.match(vod, /content\.url = apiVodFileUrl\(id\)/, 'vodPlay() asks for something other than the file');
+  assert.match(vod, /content\.streamFormat = vodStreamFormat\(container\)/,
+    'the film is opened without the container the server named');
+  assert.match(vod, /content\.playStart = at/,
+    'a resume is a seek written before the node is playing, which the node drops');
+  const fmt = vod.match(/^function vodStreamFormat\(container as string\) as string[\s\S]*?\nend function/m);
+  assert.ok(fmt, 'source/vod.brs has no vodStreamFormat()');
+  assert.match(fmt[0], /if c = "mp4" or c = "m4v" or c = "mov" then return "mp4"/,
+    'the three MP4 spellings are not one name for the player');
+  assert.match(fmt[0], /^\s*return c$/m, 'a container Roku has no name for is not passed through as it stands');
+  assert.doesNotMatch(vod, /vodSeekPipe|base: /, 'the pipe path and its start offset are still in the channel');
+  // A start that never reaches a frame, and a file the box cannot decode: both have to end with the remote
+  // in the viewer's hand and a sentence naming what failed, because the spinner answered nothing at all.
+  const player = read('source/player.brs');
+  assert.match(player, /m\.video\.seek = target/, 'a film step is not the node\'s own seek');
+  assert.match(player, /if m\.buffering then\s*\r?\n\s*m\.bufferTicks = m\.bufferTicks \+ 1/,
+    'nothing counts the seconds a start spends buffering');
+  assert.match(player, /m\.bufferTicks > 25/, 'the spinner is allowed to last forever');
+  assert.match(player, /That file would not play on this Roku \(" \+ container \+ "\)/,
+    'a file that will not play does not say what it is');
+  assert.match(player, /print "\[videodyne\] video "; state/, 'the video state reaches no console');
+  // Every caller hands over the container the verdict named; a five-argument call is that contract.
+  for (const file of ['source/sheet.brs', 'source/lib_chips.brs']) {
+    const call = read(file).match(/^\s*vodPlay\(([^)]*)\)/m);
+    assert.ok(call, `${file} has no vodPlay() call`);
+    assert.equal(call[1].split(',').length, 5, `${file} calls vodPlay() with ${call[1].split(',').length} arguments`);
+    assert.match(call[1], /container$/, `${file} calls vodPlay() without the container it read from the verdict`);
+  }
+  // The number dialog is a Dialog like the keyboard one: left up it holds the focus, and every key of the
+  // remote goes to a keyboard the viewer can no longer see - the same freeze as settings_conn.brs's.
+  const kp = read('source/keys_player.brs').replace(/^\s*'.*$/gm, '');
+  const num = kp.match(/^sub onNumberDialog\(\)[\s\S]*?\nend sub/m);
+  assert.ok(num, 'source/keys_player.brs has no sub onNumberDialog()');
+  assert.match(num[0], /dlg\.close = true/, 'the number dialog is left up, so every key goes to it');
+  assert.match(num[0], /m\.top\.dialog = invalid/, 'the dialog is left on the scene, holding the focus');
+});
+
+
 
 

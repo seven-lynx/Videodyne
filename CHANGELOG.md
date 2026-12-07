@@ -23,7 +23,8 @@ here.
 - **The Roku channel has the library**, like the TV app: rails with a Home billboard, Movies and TV Shows as
   tabs, a rail's See all with its four orders and its filters, a film's page offering **Play from
   beginning** or **Resume at mm:ss** and **Go to Series**, and a series with its episodes. A file plays
-  through the rung the server's verdict names and reports its place every ten seconds, so a film started on
+  straight off the disk through `GET /vod/:id/file` - the route with a length and a Range, with the verdict's
+  container named to the node - and reports its place every ten seconds, so a film started on
   the Roku resumes in the browser.
 - **A Roku joins with a PIN and carries the server's own switches**: the settings screen holds the nine
   themes, fullscreen-on-select, the advert, announcement, rescan, pause-buffer, stream-size and subtitle
@@ -116,6 +117,18 @@ here.
   and `tools/mvtool.mjs` stay, because they run on your own machine and never needed the key.
 
 ### Fixed
+
+- **A Roku spun on a film and then sat there.** Anything the verdict did not call `direct` was played
+  through `GET /vod/:id/stream`, which answers a fragmented-MP4 pipe with no `content-length` and no
+  `accept-ranges`; Roku's player opens neither, so the node stayed in `buffering` and the viewer got a
+  spinner with no way back to anything. Every rung now fetches `GET /vod/:id/file` - the route with a length
+  and a Range, and the one the Android client already chose - and the verdict's new `container` field tells
+  the node what it is holding, because `streamFormat` is read before the first byte is. A resume is the
+  node's own `playStart` rather than a seek written before it is playing, which it silently dropped; a file
+  the box cannot decode leaves one sentence naming the container; a start that never reaches a frame gives
+  the remote back after 25 seconds; a film that reaches its end returns to the library instead of its last
+  frame; and the number-entry dialog is closed when it is answered, so the remote is not posted into a
+  keyboard nobody can see. `container` is additive - a client that ignores it parses the verdict unchanged.
 
 - **A Roku refused to change channel during an advert break.** Every channel answered "That programme is
   not on yet": a break sits between two programs, `guideProgrammeAt()` answers the one that follows it, and

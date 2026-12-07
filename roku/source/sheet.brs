@@ -89,9 +89,11 @@ sub sheetKeyAction()
     verdict = m.sheet.verdict
     itemId = Int(fieldOf(prog, "item", 0))
     mode = ""
+    container = ""
     duration = 0
     if verdict <> invalid then
         mode = textOf(fieldOf(verdict, "mode", ""))
+        container = textOf(fieldOf(verdict, "container", ""))
         duration = Int(fieldOf(verdict, "duration", 0))
     end if
     sheetClose()
@@ -112,7 +114,7 @@ sub sheetKeyAction()
         position = vodResumeAt(position, duration)
     end if
     title = textOf(fieldOf(prog, "title", ""))
-    vodPlay(itemId, position, mode, duration, title)
+    vodPlay(itemId, position, duration, title, container)
 end sub
 
 ' The sheet owns Back, OK and the arrows while it is up.

@@ -109,9 +109,11 @@ sub libRunAction()
     detail = m.libDetail
     if detail = invalid then return
     mode = ""
+    container = ""
     duration = 0
     if m.libVerdict <> invalid then
         mode = textOf(fieldOf(m.libVerdict, "mode", ""))
+        container = textOf(fieldOf(m.libVerdict, "container", ""))
         duration = Int(fieldOf(m.libVerdict, "duration", 0))
     end if
     if action = "series" then
@@ -129,7 +131,7 @@ sub libRunAction()
     else
         position = 0
     end if
-    vodPlay(detail.id, position, mode, duration, detail.title)
+    vodPlay(detail.id, position, duration, detail.title, container)
 end sub
 
 ' The label an action is drawn with, and whether it is the one under the cursor.

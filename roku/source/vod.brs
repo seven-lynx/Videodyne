@@ -1,19 +1,32 @@
 ' One file from the library while it is on screen - android/.../Vod.kt, ported.
 '
 ' A channel and a file keep two different clocks: a channel is live and stopping it asks the server to
-' shut an encoder down, while a file has a length, is served either straight off the disk (a `direct`
-' verdict, which seeks with Range) or by a pipe that restarts at zero every time it is re-spawned
-' (`remux`/`transcode`, asked to begin at `pos`). So `base` is the film's own offset, and its place is
-' base + the player's clock. The place is written every ten seconds and on leaving, which is what lets a
-' film started here resume in the browser (public/app.js:645-663).
+' shut an encoder down, while a file has a length and is served straight off the disk, so the node's own
+' position is the film's. The place is written every ten seconds and on leaving, which is what lets a film
+' started here resume in the browser (public/app.js:645-663).
+'
+' The file is the one route this channel plays: /vod/:id/file answers a content-length and a Range, and
+' the node opens it at an offset and seeks with them. The pipe the verdict's other two rungs name is not
+' played at all (api.brs), which is why a film has no `base` - its position is the player's own.
 
 sub vodInit()
     m.playingVod = invalid
     m.lastReport = 0
 end sub
 
-' Play one file. The server already picked the rung, so nothing here guesses at a container.
-sub vodPlay(itemId as dynamic, from as dynamic, mode as string, duration as dynamic, title as string)
+' What to tell the player the file is, from what the server said it is: Roku picks a demuxer from
+' `streamFormat` before it reads a byte and sniffs nothing behind a name it does not know, so the
+' container the verdict named is mapped to the one name Roku uses for it. MP4 and its two near neighbours
+' are all `mp4`; a Matroska or a transport stream is its own extension.
+function vodStreamFormat(container as string) as string
+    c = LCase(container.Trim())
+    if c = "mp4" or c = "m4v" or c = "mov" then return "mp4"
+    return c
+end function
+
+' Play one file. Every rung plays the file rather than the pipe, so what the viewer gets does not depend
+' on the rung: the container is handed to the node and the node decides whether it can decode it.
+sub vodPlay(itemId as dynamic, from as dynamic, duration as dynamic, title as string, container as string)
     id = Int(itemId)
     if id <= 0 or apiBase() = "" then return
     if m.playingId > 0 then
@@ -22,16 +35,16 @@ sub vodPlay(itemId as dynamic, from as dynamic, mode as string, duration as dyna
     end if
     at = Int(from)
     if at < 0 then at = 0
-    startAt = at
     content = CreateObject("roSGNode", "ContentNode")
-    content.streamFormat = "mp4"
-    content.url = apiVodUrl(id, mode, startAt)
+    content.url = apiVodFileUrl(id)
+    content.streamFormat = vodStreamFormat(container)
+    ' Where the film resumes is the node's own start offset: a seek written in the same breath as
+    ' control="play" lands on a node that is not playing yet and is dropped, which is how every resume
+    ' began at 0 while the place it wrote back said otherwise.
+    content.playStart = at
     m.video.content = content
     m.video.control = "play"
-    if mode = "direct" and at > 0 then m.video.seek = at
-    base = 0
-    if mode <> "direct" then base = startAt
-    m.playingVod = { item: id, title: title, mode: mode, base: base, duration: Int(duration) }
+    m.playingVod = { item: id, title: title, container: container, duration: Int(duration) }
     m.playingId = 0
     m.lastReport = at
     m.mode = "library"
@@ -47,11 +60,11 @@ sub vodPlay(itemId as dynamic, from as dynamic, mode as string, duration as dyna
     render()
 end sub
 
-' Where the viewer is in the film: the offset the pipe started at plus the player's own clock.
+' Where the viewer is in the film: the player's own clock, because the file is the whole film.
 function vodPosition() as dynamic
     v = m.playingVod
     if v = invalid then return 0
-    at = Int(v.base) + Int(m.video.position)
+    at = Int(m.video.position)
     if at < 0 then at = 0
     return at
 end function
@@ -64,24 +77,6 @@ function vodDuration() as dynamic
     if d > 0 then return Int(d)
     return 0
 end function
-
-' A seek on a pipe is a new pipe: the server's stream is forward-only by design (src/vod.js:294-300).
-sub vodSeekPipe(target as dynamic)
-    v = m.playingVod
-    if v = invalid then return
-    at = Int(target)
-    if at < 0 then at = 0
-    duration = vodDuration()
-    if duration > 0 and at > duration - 5 then at = duration - 5
-    if at < 0 then at = 0
-    content = CreateObject("roSGNode", "ContentNode")
-    content.streamFormat = "mp4"
-    content.url = apiVodUrl(v.item, v.mode, at)
-    m.video.content = content
-    m.video.control = "play"
-    m.playingVod = { item: v.item, title: v.title, mode: v.mode, base: at, duration: v.duration }
-    m.lastReport = at
-end sub
 
 ' Stop the file and drop its source; the place is written before the source goes.
 sub vodStop()

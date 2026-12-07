@@ -35,7 +35,7 @@ Measured from the source, not from intent:
 | `POST /api/ondemand/progress`, `GET /api/ondemand/progress`, `GET /api/ondemand/continue` | ✓ | ✓ | ✓ | - no app yet | - the Continue shelf is a rail of `/api/ondemand/rows`, so the one-file read is not asked for |
 | `GET /vod/:id/file` | ✓ | ✓ | ✓ | - no app yet | ✓ |
 | `GET /vod/:id/verdict` | ✓ | ✓ | ✓ | - no app yet | ✓ |
-| `GET /vod/:id/stream?pos=` | ✓ | ✓ | ✓ | - no app yet | ✓ |
+| `GET /vod/:id/stream?pos=` | ✓ | ✓ | ✓ | - no app yet | - a Roku's player opens neither a response with no length nor a Range, so the channel plays `/vod/:id/file` for every rung |
 | `GET /live/:id/index.m3u8` + segments | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `POST /live/:id/stop` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `GET /api/channels/:id/airing`, `POST /api/channels/:id/skip` | ✓ | ✓ | ✓ | - planned | ✓ |
@@ -149,6 +149,12 @@ here resumes in the browser.
 - **The TV app carries no transport bar** - rewind, fast-forward, pause and skip are keys on the remote -
   and its settings screen carries the server's own switches beside the theme, the connection and the
   subtitle mode. The phone's player draws a transport bar instead.
+- **The Roku channel plays the file, never the pipe.** Its `Video` node opens a response that carries a
+  length and a Range, and nothing else: the `remux`/`transcode` rungs describe the container a browser can
+  open, not what a set-top box decodes. So `/vod/:id/file` is fetched for every rung, the verdict's
+  `container` becomes the node's `streamFormat`, and the box's own decoder decides. A file it cannot decode
+  costs one sentence naming the container and keeps the remote alive, and so does a start that never
+  reaches a frame - 25 seconds, then the guide.
 - **The desktop app is a shell around the web UI**, not a fourth UI. It can point at another machine's
   server, or carry one itself: `src/server.js` runs as a child of the window (`desktop/embedded.js`),
   on port 8420 or the next free one, and is restarted with a backoff if it dies. Closing the window
