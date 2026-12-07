@@ -29,14 +29,15 @@ sub drawChips(g as object, t as object)
     y = 24
     w = 1728
     mkRect(g, x, y, w, 46, t.panel)
-    ' the selected chip is drawn in its own colour, so its width is known before the strip is laid out
+    ' Every stop on the strip is one cursor (m.stripIdx): the chips, then the two entries the TV app keeps
+    ' on the right of them.
     cursor = 96 + 8
     i = 0
     while i < chips.Count() and cursor < 96 + w - 60
         chip = chips[i]
         label = chip.label + "  " + guideCount(chip.id).ToStr()
         cw = Len(label) * 11 + 34
-        on = chip.id = m.filterId
+        on = i = m.stripIdx
         if on then
             mkRect(g, cursor, y + 6, cw, 34, t.sel)
             mkLine(g, cursor + 12, y + 6, cw - 16, 34, label, 20, t.selTxt)
@@ -47,9 +48,23 @@ sub drawChips(g as object, t as object)
         cursor = cursor + cw + 8
         i = i + 1
     end while
-    ' the two entries the TV app puts on the right of the strip
-    mkLine(g, 96 + w - 420, y + 6, 200, 34, "On demand", 20, t.accent)
-    mkLine(g, 96 + w - 200, y + 6, 180, 34, "Settings", 20, t.accent)
+    ' The two entries the TV app puts on the right of the strip, as the last two stops on the cursor rather
+    ' than as labels: Fast-forward past the last chip reaches them, and OK opens them (Screens.kt:231-232).
+    entryX = 96 + w - 420
+    stops = chips.Count()
+    if stops = m.stripIdx then
+        mkRect(g, entryX, y + 6, 200, 34, t.sel)
+        mkLine(g, entryX + 12, y + 6, 184, 34, "On demand", 20, t.selTxt)
+    else
+        mkLine(g, entryX + 12, y + 6, 184, 34, "On demand", 20, t.accent)
+    end if
+    entryX = entryX + 220
+    if stops + 1 = m.stripIdx then
+        mkRect(g, entryX, y + 6, 180, 34, t.sel)
+        mkLine(g, entryX + 12, y + 6, 164, 34, "Settings", 20, t.selTxt)
+    else
+        mkLine(g, entryX + 12, y + 6, 164, 34, "Settings", 20, t.accent)
+    end if
 end sub
 
 sub drawHeader(g as object, t as object)

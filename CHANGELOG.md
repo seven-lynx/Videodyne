@@ -117,6 +117,12 @@ here.
 
 ### Fixed
 
+- **The Roku guide's On demand and Settings entries are stops on its strip, not painted labels.** Fast-forward
+  past the last filter chip puts the cursor on them and OK opens the library or the settings screen; any arrow
+  brings the cursor back to the filter, so OK there still tunes. Stepping a chip also filters the guide now:
+  its highlight, its counts and its saved filter used to move over a list that never changed. On a channel
+  that has no server yet, On demand says so in one sentence instead of drawing empty shelves. The channel is
+  version 0.2.5.
 - **A Roku with no server yet shows its settings screen instead of the splash screen.** The guide drew its
   header from the channel row under the cursor, and there is no such row until an address is set, so reading
   a field of it aborted the scene's start-up and the channel sat on the splash image for good — on every

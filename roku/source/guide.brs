@@ -14,6 +14,7 @@ sub guideReset()
     m.clockOffset = 0
     m.filterId = apiSetting("filter")
     if m.filterId = "" then m.filterId = "all"
+    m.stripIdx = 0
     m.selRow = 0
     m.selProg = invalid
     m.viewStart = 0
@@ -64,6 +65,7 @@ sub guideLoad()
     end if
     m.chips = guideChips()
     guideApplyFilter()
+    guideStripSync()
     m.statusText = ""
 end sub
 
@@ -153,5 +155,8 @@ sub guideSetFilter(chipId as string)
     m.filterId = chipId
     apiSave("filter", chipId)
     m.chips = guideChips()
-    guideSelectRow(0)
+    ' the grid follows the chip, which is what a viewer pressing Fast-forward is asking for. Without this
+    ' the strip moved its highlight and its counts over a list that never changed.
+    guideApplyFilter()
+    guideStripSync()
 end sub

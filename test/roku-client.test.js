@@ -218,3 +218,43 @@ test('a row from guideRowChannel() is tested before it is read, so an empty guid
   assert.deepEqual(offenders, []);
 });
 
+
+test('every routine in the channel is called, so nothing is drawn a viewer cannot open', () => {
+  // "On demand" and "Settings" were painted on the guide's strip while libOpen() had no caller at all, so
+  // the library row of the parity table ticked a route no viewer could reach. A dead routine is invisible
+  // to every other case here - the paths it names are real, the includes resolve - which is why this one
+  // asks the question the source cannot answer for itself: is it called? SceneGraph calls its own entry
+  // points, and those three are the only routines allowed to be called by nothing in the tree.
+  const framework = new Set(['main', 'init', 'onkeyevent']);
+  const text = [...files()].map((f) => read(f));
+  const defined = new Map();
+  for (const file of files()) {
+    for (const hit of read(file).matchAll(/^\s*(?:sub|function)\s+([A-Za-z_]\w*)\s*\(/gim)) defined.set(hit[1], file);
+  }
+  assert.ok(defined.size >= 60, `the channel defines ${defined.size} routines, fewer than it did when this case was written`);
+  const unreferenced = [];
+  for (const [name, file] of defined) {
+    if (framework.has(name.toLowerCase())) continue;
+    // The definition itself is one mention; a name that appears nowhere else is called from nowhere. A
+    // comment that names a routine still counts, which can hide a death but never invent one.
+    const mentions = text.reduce((n, body) => n + (body.match(new RegExp(`\\b${name}\\b`, 'g')) ?? []).length, 0);
+    if (mentions < 2) unreferenced.push(`${name}() is defined in ${file} and named nowhere else`);
+  }
+  assert.deepEqual(unreferenced, [], 'routines nothing calls - a screen, or a pasted label, with no way in');
+});
+
+test('the guide strip ends in On demand and Settings, and a chip changes the rows', () => {
+  // The strip is a cursor over the chips and then over the two entries the TV app keeps at its right edge
+  // (android/.../Screens.kt:231-232): Fast-forward walks onto them and OK opens them. It is one cursor,
+  // so the drawing follows m.stripIdx and a chip has to change the grid as well as the highlight.
+  const nav = read('source/guide_nav.brs');
+  const guide = read('source/guide.brs');
+  const keys = read('source/keys.brs');
+  assert.match(nav, /m\.chips\.Count\(\) \+ 2/, 'the strip is the chips alone - the two entries are not stops on it');
+  assert.match(nav, /m\.stripIdx = i/, 'stepping the strip parks the cursor on an entry');
+  assert.match(guide, /guideApplyFilter\(\)\s*\r?\n\s*guideStripSync\(\)/,
+    'a chip moved the highlight and the counts over a list that never changed');
+  assert.match(keys, /libOpen\(\)/, 'the guide has no way to open the library');
+  assert.match(keys, /m\.stripIdx = m\.chips\.Count\(\)/, 'OK on On demand is the chain the strip needs');
+});
+
