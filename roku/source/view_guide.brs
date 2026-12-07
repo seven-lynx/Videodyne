@@ -2,10 +2,11 @@
 ' repositioned as cheaply as a Compose modifier: seven rows of a handful of cells is a few dozen nodes,
 ' and a viewer changes them once per keypress.
 '
-' The layout is designed at 1920x1080 and the title-safe box is 1534x866 at 192,106, so nothing a viewer
-' must read goes outside x 192..1726, y 106..970. The picture sits in a reserved hole at the top of the
-' header, on the right for the two Satellite looks and on the left otherwise, exactly as the TV app does
-' (Screens.kt:119-126).
+' The layout is designed at 1920x1080 and fills it: the strip at y 24, the grid 322..994, the two hint
+' lines under it ending at 1062, and guidePadX() - 48 - at each edge, so the guide spans x 48..1872
+' rather than sitting in the middle of the screen with 96 px of nothing on either side. The picture sits
+' in a reserved hole at the top of the header, on the right for the two Satellite looks and on the left
+' otherwise, exactly as the TV app does (Screens.kt:119-126).
 
 sub renderGuide()
     g = m.guide
@@ -25,15 +26,15 @@ end sub
 sub drawChips(g as object, t as object)
     chips = m.chips
     if chips.Count() = 0 then return
-    x = 96
+    x = guidePadX()
     y = 24
-    w = 1728
+    w = guideWidth()
     mkRect(g, x, y, w, 46, t.panel)
     ' Every stop on the strip is one cursor (m.stripIdx): the chips, then the two entries the TV app keeps
     ' on the right of them.
-    cursor = 96 + 8
+    cursor = x + 8
     i = 0
-    while i < chips.Count() and cursor < 96 + w - 60
+    while i < chips.Count() and cursor < x + w - 60
         chip = chips[i]
         label = chip.label + "  " + guideCount(chip.id).ToStr()
         cw = Len(label) * 11 + 34
@@ -50,7 +51,7 @@ sub drawChips(g as object, t as object)
     end while
     ' The two entries the TV app puts on the right of the strip, as the last two stops on the cursor rather
     ' than as labels: Fast-forward past the last chip reaches them, and OK opens them (Screens.kt:231-232).
-    entryX = 96 + w - 420
+    entryX = x + w - 420
     stops = chips.Count()
     if stops = m.stripIdx then
         mkRect(g, entryX, y + 6, 200, 34, t.sel)
@@ -75,16 +76,17 @@ sub drawHeader(g as object, t as object)
     h = 204
     previewW = 313
     previewH = 176
+    pad = guidePadX()
     if t.previewRight then
-        previewX = 1920 - 96 - previewW
-        textX = 96
-        textW = previewX - 96 - 24
+        previewX = 1920 - pad - previewW
+        textX = pad
+        textW = previewX - pad - 24
     else
-        previewX = 96
-        textX = 96 + previewW + 24
-        textW = 1920 - 96 - textX
+        previewX = pad
+        textX = pad + previewW + 24
+        textW = 1920 - pad - textX
     end if
-    mkRect(g, 96, y, 1728, h, t.top1)
+    mkRect(g, pad, y, guideWidth(), h, t.top1)
     m.previewRect = [previewX, y + 10, previewW, previewH]
     mkBorder(g, previewX, y + 10, previewW, previewH, t.frame, 2)
     ' A guide with no channels yet has no row to describe - a fresh install, before the address is set.
@@ -157,10 +159,11 @@ sub drawRuler(g as object, t as object)
     y = 292
     h = 30
     plateW = 240
-    x0 = 96 + plateW
-    w = 1728 - plateW
-    mkRect(g, 96, y, 1728, h, t.head)
-    mkLine(g, 96 + 12, y, plateW - 16, lineFor(16), "CHANNEL", 16, t.rulerTxt)
+    pad = guidePadX()
+    x0 = pad + plateW
+    w = guideWidth() - plateW
+    mkRect(g, pad, y, guideWidth(), h, t.head)
+    mkLine(g, pad + 12, y, plateW - 16, lineFor(16), "CHANNEL", 16, t.rulerTxt)
     pxPerMin = w / m.spanMin
     tick = Int(m.viewStart / 1800) * 1800
     while tick < m.viewStart + m.spanMin * 60
@@ -177,10 +180,22 @@ end sub
 ' The row's height, and how many of them the grid shows. The grid and the hint under it are both
 ' placed from these two, so the hint can no longer be drawn at a second copy of the arithmetic that
 ' moved without it: seven rows of 54 from y0 ended at 700 of 1080 and left the bottom third of a
-' television empty. 90 is the TV app's own rhythm - 46dp scaled by height/540, which is 92 at 1080 -
-' and seven of them reach 952, with the hint lines under them where a viewer can read them.
+' television empty. 96 is the TV app's rhythm - 46dp scaled by height/540 is 92 at 1080 - and seven of
+' them reach 994, with the two hint lines under them ending at 1062: 18 px of screen left, the same edge
+' the strip 24 px from the top answers to.
 function guideRowHeight() as integer
-    return 90
+    return 96
+end function
+
+' The strip's margins, and the width between them: one pair of numbers for the chips, the header, the
+' ruler, the grid and both hint lines, because those are one rectangle and each used to carry its own
+' copy of 96 and 1824 across the file.
+function guidePadX() as integer
+    return 48
+end function
+
+function guideWidth() as integer
+    return 1920 - 2 * guidePadX()
 end function
 
 function guideRowsVisible() as integer
@@ -192,16 +207,17 @@ sub drawRows(g as object, t as object)
     if rows = 0 then return
     rowH = guideRowHeight()
     plateW = 240
+    pad = guidePadX()
     y0 = 322
     visible = guideRowsVisible()
     last = rows - visible
     if last < 0 then last = 0
     first = clampInt(m.selRow - 3, 0, last)
-    mkRect(g, 96, y0, 1728, rowH * visible, t.bg)
+    mkRect(g, pad, y0, guideWidth(), rowH * visible, t.bg)
     for i = 0 to visible - 1
         row = first + i
         if row >= rows then exit for
-        drawRow(g, t, row, 96, y0 + i * rowH, plateW, rowH)
+        drawRow(g, t, row, pad, y0 + i * rowH, plateW, rowH)
     end for
     if m.nowX > 0 then mkRect(g, m.nowX, y0, 3, rowH * visible, t.now)
 end sub
@@ -232,7 +248,7 @@ sub drawRow(g as object, t as object, row as dynamic, x as dynamic, y as dynamic
     nameText = ch.name
     if t.flat then nameText = UCase(nameText)
     mkLine(g, x + 76, y + 2, plateW - 84, rowH - 4, nameText, 20, nameColor)
-    drawRowCells(g, t, ch, row, x + plateW, y, 1728 - plateW, rowH)
+    drawRowCells(g, t, ch, row, x + plateW, y, guideWidth() - plateW, rowH)
 end sub
 
 sub drawRowCells(g as object, t as object, ch as object, row as dynamic, x0 as dynamic, y as dynamic, w as dynamic, rowH as dynamic)
@@ -273,7 +289,7 @@ sub drawRowCells(g as object, t as object, ch as object, row as dynamic, x0 as d
         if cellX < x0 then pad = 10 + (x0 - cellX)
         textW = cellW - pad - 6
         if textW > 20 then
-            ' Two lines in a cell 82 tall: the title at the top of it, and the subtitle one family
+            ' Two lines in a cell 88 tall: the title at the top of it, and the subtitle one family
             ' below and clear of it. Both boxes come from lineFor(), because the request is not the
             ' size drawn - at 20 and 18 both lines landed on SmallBoldSystemFont in a 26px and a 22px
             ' box two pixels apart, so each was clipped and the two ran through each other.
@@ -294,8 +310,8 @@ end sub
 sub drawGuideFooter(g as object, t as object)
     y = 322 + guideRowHeight() * guideRowsVisible()
     hint = "Up / Down a channel  -  Left / Right a programme  -  OK watch  -  Hold OK for the sheet  -  Play a number  -  Back"
-    mkLine(g, 96, y + 4, 1728, lineFor(16), hint, 16, t.dim)
-    if m.canSkip and m.playingId > 0 then mkLine(g, 96, y + 4 + lineFor(16), 1728, lineFor(16), "An advert break is on air on the channel you are watching - hold OK over the picture to cut it.", 16, t.accent)
+    mkLine(g, guidePadX(), y + 4, guideWidth(), lineFor(16), hint, 16, t.dim)
+    if m.canSkip and m.playingId > 0 then mkLine(g, guidePadX(), y + 4 + lineFor(16), guideWidth(), lineFor(16), "An advert break is on air on the channel you are watching - hold OK over the picture to cut it.", 16, t.accent)
 end sub
 
 ' The one place the reason is drawn. It used to be drawn twice - here and on the scene's own label - and

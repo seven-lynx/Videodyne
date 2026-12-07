@@ -630,11 +630,30 @@ test('the guide places its hint from the same geometry as its rows', () => {
   const count = draw.match(/^function guideRowsVisible\(\) as integer\s*\r?\n\s*return (\d+)/m);
   assert.ok(height && count, 'source/view_guide.brs has no guideRowHeight()/guideRowsVisible()');
   const bottom = 322 + Number(height[1]) * Number(count[1]);
-  assert.ok(bottom >= 920, `seven rows of ${height[1]} end at y=${bottom}, which leaves a 1080 screen half empty`);
+  assert.ok(bottom >= 980, `the grid's last row ends at y=${bottom}, which leaves a 1080 screen half empty`);
+  assert.ok(bottom + 2 * lineFor(16) <= 1080,
+    `the grid ends at y=${bottom} and its two hint lines run off the bottom of the screen`);
   assert.match(draw, /rowH = guideRowHeight\(\)/, 'the grid draws a row height of its own');
   assert.match(draw, /visible = guideRowsVisible\(\)/, 'the grid draws a row count of its own');
   assert.match(draw, /y = 322 \+ guideRowHeight\(\) \* guideRowsVisible\(\)/,
     'the hint under the grid is placed by its own copy of the row arithmetic');
   assert.doesNotMatch(draw, /54 \* 7|322 \+ 54/, 'the row arithmetic is written twice');
+  // The sides were the other half of the same report: every piece of the guide started 96 px in from the
+  // edge and was 1728 wide, so a 1920-wide screen carried 96 px of nothing on each side. One pair of
+  // helpers answers both questions, and a piece still placed at the old inset fails here.
+  const pad = draw.match(/^function guidePadX\(\) as integer\s*\r?\n\s*return (\d+)/m);
+  assert.ok(pad, 'source/view_guide.brs has no guidePadX(), so each piece of the guide insets itself');
+  assert.ok(Number(pad[1]) <= 64,
+    `the guide is inset ${pad[1]} px from each edge, which is the empty side a viewer reported`);
+  assert.match(draw, /^function guideWidth\(\) as integer\s*\r?\n\s*return 1920 - 2 \* guidePadX\(\)/m,
+    'the guide width is a second copy of the arithmetic instead of 1920 minus its own two margins');
+  const inset = [
+    [/\bmk(?:Rect|Line)\(g, 96, /, 'a piece of the guide still starts 96 px in from an edge'],
+    [/x = 96\b/, 'the strip still starts 96 px in from an edge'],
+    [/1920 - 96\b/, 'the header still ends 96 px in from an edge'],
+    [/\b1728\b/, 'a piece of the guide is still 1728 wide instead of the width between its margins'],
+  ];
+  assert.deepEqual(inset.filter(([re]) => re.test(draw)).map(([, why]) => why), []);
 });
+
 

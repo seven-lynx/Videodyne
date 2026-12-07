@@ -117,6 +117,14 @@ here.
 
 ### Fixed
 
+- **The Roku guide still sat in the middle of the screen, with 96 pixels of nothing on each side.** The
+  layout was drawn from a literal inset of 96 and a literal width of 1728 in five places - the chip strip,
+  the header and its preview hole, the ruler, the grid and both hint lines - so a 1920-wide television
+  showed a guide spanning 96..1824 with the theme's own background at each edge. The bottom had the same
+  arithmetic in a second place: rows of 90 ended at 952 and the two lines under them at 1016 of 1080. One
+  pair of helpers now answers both - `guidePadX()` is 48, `guideWidth()` is 1920 minus it twice - and the
+  rows are 96 tall, so the grid runs 322..994 and the hint and the ad-break sentence under it end at 1062.
+
 - **The Roku guide stopped two-thirds of the way down the screen and clipped every title it drew.** Seven
   rows of 54 ended at y=700 of 1080 with the hint line immediately under them, so a 1080p television showed
   the guide and then a third of a screen of the theme's own background. The rows now run at the TV app's own
