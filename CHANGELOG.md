@@ -117,6 +117,14 @@ here.
 
 ### Fixed
 
+- **A Roku refused to change channel during an advert break.** Every channel answered "That programme is
+  not on yet": a break sits between two programs, `guideProgrammeAt()` answers the one that follows it, and
+  the tune test read that answer as "something else is on air", so no channel could be tuned from the guide
+  for the length of every break. It asks `guideProgrammeNow()` now - the strict "what airs at this instant",
+  which is GuideNav's `current`, beside `atNow`'s next-program fallback - so a gap in the schedule is a
+  channel, as it always was on the TV app. A cursor parked on a program that has not started still says so,
+  because that press was not a request for the channel.
+
 - **The Roku guide still sat in the middle of the screen, with 96 pixels of nothing on each side.** The
   layout was drawn from a literal inset of 96 and a literal width of 1728 in five places - the chip strip,
   the header and its preview hole, the ruler, the grid and both hint lines - so a 1920-wide television

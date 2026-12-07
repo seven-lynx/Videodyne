@@ -656,4 +656,29 @@ test('the guide places its hint from the same geometry as its rows', () => {
   assert.deepEqual(inset.filter(([re]) => re.test(draw)).map(([, why]) => why), []);
 });
 
+test('a channel tunes between two programs, because it is on air through its adverts', () => {
+  // A viewer pressed OK over a channel during an instream break and was told the program had not started
+  // yet, with every other channel saying the same: a break sits between two programs, the cursor lands on
+  // the one that follows it, and `guideTuneable` asked `guideProgrammeAt` - which answers that next
+  // program rather than nothing - so the last line of the test could never be true. GuideNav splits the
+  // two questions (`current` is strict, `atNow` falls back to the next program) and `tunable` asks the
+  // strict one. The port keeps that split, in the same words.
+  const nav = read('source/guide_nav.brs');
+  const now = nav.match(/^function guideProgrammeNow\(channelId as dynamic, at as dynamic\) as dynamic[\s\S]*?\nend function/m);
+  assert.ok(now, 'source/guide_nav.brs has no guideProgrammeNow(), so a gap has no strict "what airs"');
+  assert.match(now[0], /if guideAirsAt\(p, at\) then return p/, 'guideProgrammeNow() is not the strict answer');
+  assert.match(now[0], /^\s*return invalid$/m, 'a gap between programs is answered as something airing');
+  assert.doesNotMatch(now[0], /p\.start > at/, 'guideProgrammeNow() carries guideProgrammeAt()\'s fallback');
+  const at = nav.match(/^function guideProgrammeAt\(channelId as dynamic, at as dynamic\) as dynamic[\s\S]*?\nend function/m);
+  assert.ok(at, 'source/guide_nav.brs has no guideProgrammeAt()');
+  assert.match(at[0], /if p\.start > at then return p/,
+    'guideProgrammeAt() lost the fallback that lands a viewer on the next program');
+  const tune = nav.match(/^function guideTuneable\(row as dynamic\) as boolean[\s\S]*?\nend function/m);
+  assert.ok(tune, 'source/guide_nav.brs has no guideTuneable()');
+  assert.match(tune[0], /return guideProgrammeNow\(ch\.id, guideNow\(\)\) = invalid/,
+    'the tune test asks where a viewer lands rather than what airs, so a break refuses the channel');
+  assert.doesNotMatch(tune[0], /guideProgrammeAt\(/, 'the tune test still asks where a viewer lands');
+});
+
+
 

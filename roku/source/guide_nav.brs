@@ -37,6 +37,18 @@ function guideProgrammeNext(channelId as dynamic, at as dynamic) as dynamic
     return invalid
 end function
 
+' What airs on this channel at this instant, or invalid when it is between two programmes - GuideNav's
+' `current`, which is the strict one. guideProgrammeAt() answers the other question ("where does a viewer
+' land in this row"), and it answers the *next* programme when nothing airs; asking it whether a channel
+' can be tuned is what refused every channel during an advert break, when the cursor sits on the
+' programme that follows the break.
+function guideProgrammeNow(channelId as dynamic, at as dynamic) as dynamic
+    for each p in guideProgrammes(channelId)
+        if guideAirsAt(p, at) then return p
+    end for
+    return invalid
+end function
+
 function guideRowChannel(row as dynamic) as dynamic
     if row < 0 or row >= m.channels.Count() then return invalid
     return m.channels[row]
@@ -155,14 +167,16 @@ sub guideStripLeave()
     if m.stripIdx >= m.chips.Count() then guideStripSync()
 end sub
 
-' A row tunes when the programme under the cursor is the one on air, or when the row is between
-' programmes - a channel is always on air, even while it shows adverts (GuideNav.tunable).
+' A row tunes when the programme under the cursor is the one on air, or when nothing airs at all - a
+' channel is always on air, even while it shows adverts between two programmes (GuideNav.tunable asks
+' `current`, not `atNow`, for exactly this). The other half is the cursor: a viewer who stepped onto the
+' next programme and pressed OK is told what it is, because that press was not a request for the channel.
 function guideTuneable(row as dynamic) as boolean
     ch = guideRowChannel(row)
     if ch = invalid then return false
     if m.selProg = invalid then return true
     if guideAirsAt(m.selProg, guideNow()) then return true
-    return guideProgrammeAt(ch.id, guideNow()) = invalid
+    return guideProgrammeNow(ch.id, guideNow()) = invalid
 end function
 
 ' The item behind the programme under the cursor, or 0 when there is none: a live channel and a
