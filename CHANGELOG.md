@@ -118,6 +118,20 @@ here.
 
 ### Fixed
 
+- **The Roku channel opened on a channel nobody picked, and the picture still was not on the screen.** Two
+  defects on one path. The start tuned the channel last watched, full screen, over the guide - a channel a
+  viewer had to Back out of before they could look at anything - so the guide is where it lands now, on the
+  row watched last, with nothing playing until a channel is picked. And the picture was drawn on one `Video`
+  node that the guide first sized to its 313x176 header hole and the tune then grew to 1920x1080 while it
+  was already playing: a video surface is allocated when the content is set, and that resize is the path
+  that never came back with a frame. There are two `Video` nodes now - the whole screen and the guide's hole
+  - and the tuned channel is handed from one to the other, so neither is ever resized and only one holds
+  the stream. Roku mixes two playing nodes' audio and its `mute` field is honored on a Premiere+ and ignored
+  on a Streaming Stick, which is why one at a time rather than one muted. The guide cuts its hole only while
+  the preview holds the picture, the header otherwise stays solid with its poster, and the dev console gains
+  one `[videodyne] picture ...` line per tune: the node, its rectangle, and what the stream held. The
+  channel is version 0.2.12 build 19.
+
 - **The Roku channel played a channel's audio and never its picture.** Roku composites a `Video` node's
   picture on a plane behind the entire graphics plane, whatever the child order - the answer Roku's own
   documentation gives is a cut-out in the overlay - and this channel painted an opaque 1920x1080 rectangle

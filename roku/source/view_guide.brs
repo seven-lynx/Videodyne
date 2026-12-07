@@ -13,12 +13,14 @@ sub renderGuide()
     if g = invalid then return
     clearGroup(g)
     t = m.theme
-    ' The picture is on a plane behind this layer, so the guide's background leaves the hole it previews
-    ' the channel in unpainted: one rectangle over 1920x1080 is a channel nobody can see (draw.brs).
-    m.previewRect = guidePreviewRect(t)
-    mkRectAround(g, 0, 0, 1920, 1080, m.previewRect, t.bg)
+    ' The picture is on a plane behind this layer, so the guide's background is painted around the hole the
+    ' preview node shows through - and only while that node is holding a picture. A hole with nothing behind
+    ' it is a black rectangle where the header's text belongs (draw.brs: mkRectAround).
+    hole = invalid
+    if m.pictureNode = "preview" then hole = guidePreviewRect(t)
+    mkRectAround(g, 0, 0, 1920, 1080, hole, t.bg)
     drawChips(g, t)
-    drawHeader(g, t)
+    drawHeader(g, t, hole)
     m.nowX = -1
     drawRuler(g, t)
     drawRows(g, t)
@@ -71,30 +73,35 @@ sub drawChips(g as object, t as object)
     end if
 end sub
 
-sub drawHeader(g as object, t as object)
+sub drawHeader(g as object, t as object, hole as dynamic)
     t2 = t
     ch = guideRowChannel(m.selRow)
     p = m.selProg
     y = guideHeaderY()
     h = 204
     r = guidePreviewRect(t)
-    m.previewRect = r
-    previewX = r[0]
-    previewW = r[2]
-    previewH = r[3]
     pad = guidePadX()
-    textX = pad
-    textW = 1920 - pad - textX
-    if t.previewRight then
-        textW = previewX - pad - 24
-    else
-        textX = pad + previewW + 24
-        textW = 1920 - pad - textX
+    textX = pad + 16
+    textW = guideWidth() - 32
+    if hole <> invalid then
+        ' The picture has the left or the right of this panel (guidePreviewRect), and the text takes what is
+        ' left of it.
+        if t.previewRight then
+            textX = pad
+            textW = r[0] - pad - 24
+        else
+            textX = pad + r[2] + 24
+            textW = 1920 - pad - textX
+        end if
     end if
-    ' The panel is drawn around the hole the picture is placed in, not over it: the border is the only thing
-    ' that crosses its edge, and a border is a frame rather than a cover.
-    mkRectAround(g, pad, y, guideWidth(), h, r, t.top1)
-    mkBorder(g, previewX, y + 10, previewW, previewH, t.frame, 2)
+    if hole = invalid then
+        mkRect(g, pad, y, guideWidth(), h, t.top1)
+    else
+        ' The panel is drawn around the hole the picture is placed in, not over it: the border is the only
+        ' thing that crosses its edge, and a border is a frame rather than a cover.
+        mkRectAround(g, pad, y, guideWidth(), h, hole, t.top1)
+        mkBorder(g, r[0], y + 10, r[2], r[3], t.frame, 2)
+    end if
     ' A guide with no channels yet has no row to describe - a fresh install, before the address is set.
     ' Reading a field of that row aborts the scene's init on the device, and Roku then holds the splash
     ' screen up for good, so this case is drawn rather than skipped.

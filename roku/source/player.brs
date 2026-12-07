@@ -16,28 +16,39 @@ sub playerInit()
     m.retries = 0
     m.buffering = false
     m.bufferTicks = 0
+    m.playingTicks = 0
     m.lastChannelId = 0
     m.osdUntil = 0
     m.lastReport = 0
+    ' Two picture nodes and one stream. `video` is the whole screen and `preview` is the size of the guide's
+    ' hole (MainScene.xml); neither is ever resized, because a Video node's surface is allocated when its
+    ' content is set and growing one that is already playing is the fragile path - the reason a channel here
+    ' played its audio under a view that never opened. Roku also mixes two playing nodes' audio and its
+    ' `mute` field is honoured on some boxes and ignored on others, so a channel is handed from one node to
+    ' the other, never played twice. m.pictureNode names the one holding it, and "" is nothing playing.
     m.video = m.top.findNode("video")
-    m.video.observeField("state", "onVideoState")
+    m.preview = m.top.findNode("preview")
+    m.pictureNode = ""
+    if m.video <> invalid then m.video.observeField("state", "onVideoState")
+    if m.preview <> invalid then m.preview.observeField("state", "onVideoState")
 end sub
 
 ' Tune one channel. `fullscreen` false leaves the guide up with the picture in the header hole, which is
-' the TV app's fullscreen-on-select being off.
+' the TV app's fullscreen-on-select being off. Which node draws it is playerRegroup()'s decision; this says
+' only what is on.
 sub playerTune(channelId as dynamic, fullscreen as boolean)
     id = Int(channelId)
     if id <= 0 then return
-    if m.playingId = id then
-        if fullscreen then
-            m.guideVisible = false
-            playerPlace()
-            render()
-        end if
+    m.guideVisible = not fullscreen
+    m.mode = "guide"
+    if m.playingVod <> invalid then vodStop()
+    if m.playingId = id and m.pictureNode = playerTarget() then
+        ' already on the node this presentation wants: nothing to re-open, and the stream keeps running
+        m.osdUntil = localSeconds() + 5
+        render()
         return
     end if
-    if m.playingVod <> invalid then vodStop()
-    if m.playingId > 0 then
+    if m.playingId > 0 and m.playingId <> id then
         m.lastChannelId = m.playingId
         apiStop(m.playingId)
     end if
@@ -55,15 +66,79 @@ sub playerTune(channelId as dynamic, fullscreen as boolean)
     m.retries = 0
     m.buffering = true
     m.statusText = ""
-    content = CreateObject("roSGNode", "ContentNode")
-    content.streamFormat = "hls"
-    content.url = apiLiveUrl(id)
-    m.video.content = content
-    m.video.control = "play"
-    m.guideVisible = not fullscreen
     m.osdUntil = localSeconds() + 5
     apiSave("lastChannel", id.ToStr())
+    ' Both nodes let the last picture go, and render() starts this channel on the one this presentation
+    ' needs - so "one picture at a time" is the shape of the code, not a rule each caller remembers.
+    playerClear("video")
+    playerClear("preview")
     render()
+end sub
+
+' Which node should be holding the picture, from what the screen is showing. A guide over it shows the
+' channel in its hole; a screen that covers the picture whole - settings, the library - leaves whichever
+' node has it alone, so opening Settings does not re-open the stream.
+function playerTarget() as string
+    if m.mode = "guide" and m.guideVisible then return "preview"
+    if m.mode = "settings" or m.mode = "library" then
+        if m.pictureNode <> "" then return m.pictureNode
+    end if
+    return "video"
+end function
+
+' The node holding the picture now, or invalid when nothing is playing.
+function playerNode() as object
+    if m.pictureNode = "preview" then return m.preview
+    if m.pictureNode = "video" then return m.video
+    return invalid
+end function
+
+function playerNodeNamed(which as string) as object
+    if which = "preview" then return m.preview
+    return m.video
+end function
+
+' The one reconciliation between what is on and where the screen wants it, called from render() before the
+' layers are drawn - so a tune, a guide opening and a guide closing all arrive here and nothing else has to
+' remember to move the picture.
+sub playerRegroup()
+    if m.playingVod <> invalid then return
+    target = playerTarget()
+    if m.pictureNode = target then return
+    playerClear("video")
+    playerClear("preview")
+    if m.playingId <= 0 then return
+    content = CreateObject("roSGNode", "ContentNode")
+    content.url = apiLiveUrl(m.playingId)
+    content.streamFormat = "hls"
+    playerStart(target, content)
+end sub
+
+' Hand `content` to one node and start it there: the only place either Video node is given a source, so
+' the two of them can never both be playing.
+sub playerStart(which as string, content as object)
+    node = playerNodeNamed(which)
+    if node = invalid then return
+    if which = "preview" then playerPlace()
+    node.content = content
+    node.visible = true
+    node.control = "play"
+    m.pictureNode = which
+    m.playingTicks = 0
+end sub
+
+sub playerClear(which as string)
+    node = playerNodeNamed(which)
+    if node = invalid then return
+    if node.content <> invalid then
+        node.control = "stop"
+        node.content = invalid
+    end if
+    node.visible = false
+    if m.pictureNode = which then
+        m.pictureNode = ""
+        m.playingTicks = 0
+    end if
 end sub
 
 ' The previous channel. A filter that hides it is widened rather than obeyed: the viewer asked for a
@@ -100,12 +175,8 @@ sub playerStop()
         render()
         return
     end if
-    if m.playingId > 0 then
-        apiStop(m.playingId)
-        m.video.control = "stop"
-        m.video.content = invalid
-        m.playingId = 0
-    end if
+    if m.playingId > 0 then apiStop(m.playingId)
+    m.playingId = 0
     m.canSkip = false
     m.buffering = false
     m.paused = false
@@ -113,30 +184,59 @@ sub playerStop()
     m.mode = "guide"
     m.guideVisible = true
     guideSelectRow(m.selRow)
+    ' Nothing is on, so render() -> playerRegroup() lets both nodes go: the picture is not left playing
+    ' behind the guide with no way back to it.
     render()
 end sub
 
-' Where the picture is drawn: full screen, or the header's reserved hole while the guide is up.
+' Where the guide's picture goes. The preview node is the size of the hole (MainScene.xml) and is never
+' sized or grown here: one translation, written before it is handed anything and only when the theme has
+' moved the hole to the other side of the header.
 sub playerPlace()
-    if m.video = invalid then return
-    if m.guideVisible and m.mode = "guide" and m.previewRect <> invalid then
-        m.video.translation = [m.previewRect[0], m.previewRect[1]]
-        m.video.width = m.previewRect[2]
-        m.video.height = m.previewRect[3]
+    if m.preview = invalid then return
+    r = guidePreviewRect(m.theme)
+    tr = m.preview.translation
+    if tr[0] = r[0] and tr[1] = r[1] then return
+    m.preview.translation = [r[0], r[1]]
+end sub
+
+' Six seconds into a tune, one line that says what the node actually opened. A picture that never arrives
+' has two very different causes - a video track the node never got, or one it is playing where nothing can
+' see it - and only the node can tell them apart: `streamInfo` is invalid until it is playing, and
+' `streamSegment` says which kind of data the segment held (0 mux, 1 audio, 2 video). No URL, no key.
+sub playerDescribe()
+    node = playerNode()
+    if node = invalid then return
+    line = "[videodyne] picture node=" + m.pictureNode
+    line = line + " state=" + textOf(node.state)
+    line = line + " at=" + numText(node.position) + " of=" + numText(node.duration)
+    tr = node.translation
+    line = line + " rect=" + numText(tr[0]) + "," + numText(tr[1]) + " " + numText(node.width) + "x" + numText(node.height)
+    info = node.streamInfo
+    if info = invalid then
+        line = line + " stream=-"
     else
-        m.video.translation = [0, 0]
-        m.video.width = 1920
-        m.video.height = 1080
+        line = line + " stream=" + numText(fieldOf(info, "width", 0)) + "x" + numText(fieldOf(info, "height", 0))
     end if
+    seg = node.streamSegment
+    if seg <> invalid then
+        line = line + " seg=" + numText(fieldOf(seg, "segType", -1))
+        line = line + " " + numText(fieldOf(seg, "width", 0)) + "x" + numText(fieldOf(seg, "height", 0))
+    end if
+    print line
 end sub
 
 ' A live channel's state: "playing" clears the notice, "error" retries on the one timer because a server
-' spinning a channel up is not a dead one, and "finished" means the edge went away.
+' spinning a channel up is not a dead one, and "finished" means the edge went away. Both nodes are
+' observed, and the state read is the carrying node's, so the one that was just let go cannot speak for the
+' one that is on.
 sub onVideoState()
-    state = m.video.state
+    node = playerNode()
+    if node = invalid then return
+    state = node.state
     ' One line per change, because a picture that never arrives says nothing on the box: the dev console
     ' replays this, so "buffering" and nothing else names what the spinner was doing. No URL, no key.
-    print "[videodyne] video "; state
+    print "[videodyne] " + m.pictureNode + " "; state
     if state = "playing" then
         m.buffering = false
         m.retries = 0
@@ -191,38 +291,41 @@ sub onVideoState()
 end sub
 
 sub onRetry()
-    if m.playingId > 0 then
+    node = playerNode()
+    if m.playingId > 0 and node <> invalid then
         content = CreateObject("roSGNode", "ContentNode")
         content.streamFormat = "hls"
         content.url = apiLiveUrl(m.playingId)
-        m.video.content = content
-        m.video.control = "play"
+        playerStart(m.pictureNode, content)
     end if
 end sub
 
 ' Distance from the play head to the live edge, in seconds, or -1 when the node cannot say: the playlist
 ' has no wall-clock tags, so window length minus position is the measure (AppVm:494-501).
 function playerEdge() as dynamic
-    duration = m.video.duration
+    node = playerNode()
+    if node = invalid then return -1
+    duration = node.duration
     if duration <= 0 then return -1
-    return duration - m.video.position
+    return duration - node.position
 end function
 
 sub playerTogglePause()
-    if m.playingId = 0 and m.playingVod = invalid then return
+    node = playerNode()
+    if node = invalid then return
     if m.paused then
         if m.playingVod = invalid and m.pausedAt > 0 then
             behind = localSeconds() - m.pausedAt
-            if behind > 1 then playerSeekTo(m.video.position - behind)
+            if behind > 1 then playerSeekTo(node.position - behind)
         end if
-        m.video.control = "play"
+        node.control = "play"
         m.paused = false
         m.pausedAt = 0
         m.osdUntil = localSeconds() + 5
     else
         m.paused = true
         m.pausedAt = localSeconds()
-        m.video.control = "pause"
+        node.control = "pause"
         m.osdUntil = localSeconds() + 3600
     end if
     render()
@@ -231,12 +334,14 @@ end sub
 ' ±30 seconds, the TV app's step. Past the live edge is not a seek: it is "back to live".
 sub playerSeek(delta as dynamic)
     by = Int(delta)
+    node = playerNode()
+    if node = invalid then return
     if m.playingVod <> invalid then
         ' A file seeks by Range, so a step is the node's own seek. The pipe this channel used to play
         ' restarted at zero for every step, which is why this was two branches with a `base` between them.
-        target = m.video.position + by
+        target = node.position + by
         if target < 0 then target = 0
-        m.video.seek = target
+        node.seek = target
         m.osdUntil = localSeconds() + 5
         render()
         return
@@ -246,24 +351,27 @@ sub playerSeek(delta as dynamic)
         playerGoLive()
         return
     end if
-    playerSeekTo(m.video.position + by)
+    playerSeekTo(node.position + by)
     m.osdUntil = localSeconds() + 5
     render()
 end sub
 
 sub playerSeekTo(target as dynamic)
+    node = playerNode()
+    if node = invalid then return
     at = target
     if at < 0 then at = 0
-    m.video.seek = at
+    node.seek = at
 end sub
 
 ' Back to the live edge: the window's own end, so the viewer is watching the channel again rather than a
 ' replay of it.
 sub playerGoLive()
-    if m.playingVod <> invalid or m.playingId = 0 then return
-    duration = m.video.duration
-    if duration > 0 then m.video.seek = duration - 1
-    m.video.control = "play"
+    node = playerNode()
+    if m.playingVod <> invalid or m.playingId = 0 or node = invalid then return
+    duration = node.duration
+    if duration > 0 then node.seek = duration - 1
+    node.control = "play"
     m.paused = false
     m.behindSec = 0
     m.baseline = invalid
@@ -361,6 +469,12 @@ sub onTick()
         end if
     else
         m.bufferTicks = 0
+    end if
+    ' Six seconds of picture is long enough for the node to say what it opened, and it is said once per
+    ' tune rather than on every tick.
+    if m.pictureNode <> "" and m.playingVod = invalid then
+        m.playingTicks = m.playingTicks + 1
+        if m.playingTicks = 6 then playerDescribe()
     end if
     if m.playingId > 0 and m.playingVod = invalid then
         edge = playerEdge()

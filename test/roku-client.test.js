@@ -305,10 +305,16 @@ test('the scene paints before it asks for anything, and a start-up that throws s
     const marker = `m\\.bootPhase = "${phase}"[\\s\\S]*?${step.replace(/[()]/g, '\\$&')}`;
     assert.match(boot, new RegExp(marker), `boot() must set m.bootPhase = "${phase}" before ${step}`);
   }
-  // The first tune moved off boot: the channels arrive on the task thread after boot returns, so the tune
-  // waits in onNetGuide for the list it needs instead of running on the empty one at boot.
-  assert.match(read('source/guide.brs'), /m\.tunePending[\s\S]*firstTune\(\)/,
-    'the first tune must run where the loaded channels are, not on the empty list at boot');
+  // The start places the cursor, and the channels arrive on the task thread after boot returns, so it
+  // waits in onNetGuide for the list it needs. It never tunes: a channel this channel opened by itself is
+  // one a viewer had to Back out of before they could look at anything.
+  assert.match(read('source/guide.brs'), /m\.startPending[\s\S]*guideStart\(\)/,
+    'the cursor is not placed where the loaded channels are');
+  assert.doesNotMatch(boot, /playerTune\(/, 'the start tunes a channel nobody asked for');
+  assert.doesNotMatch(read('source/guide.brs'), /playerTune\(/, 'the guide answer tunes a channel by itself');
+  const start = read('source/view.brs').match(/^sub guideStart\(\)[\s\S]*?\nend sub/m);
+  assert.ok(start, 'source/view.brs has no sub guideStart()');
+  assert.doesNotMatch(start[0], /playerTune\(/, 'the first channel is played before a viewer picks one');
   assert.match(boot, /try[\s\S]*guideLoad\(\)[\s\S]*catch e[\s\S]*m\.statusText[\s\S]*end try/,
     'a guide that throws while it loads must leave the painted guide and a sentence, not a failure screen');
   assert.match(fail, /m\.bootPhase/, 'the failure screen names the step it stopped in');
@@ -715,13 +721,13 @@ test('a film is played from the file, because a Roku cannot open the pipe', () =
   // A start that never reaches a frame, and a file the box cannot decode: both have to end with the remote
   // in the viewer's hand and a sentence naming what failed, because the spinner answered nothing at all.
   const player = read('source/player.brs');
-  assert.match(player, /m\.video\.seek = target/, 'a film step is not the node\'s own seek');
+  assert.match(player, /node\.seek = target/, 'a film step is not the node\'s own seek');
   assert.match(player, /if m\.buffering then\s*\r?\n\s*m\.bufferTicks = m\.bufferTicks \+ 1/,
     'nothing counts the seconds a start spends buffering');
   assert.match(player, /m\.bufferTicks > 25/, 'the spinner is allowed to last forever');
   assert.match(player, /That file would not play on this Roku \(" \+ container \+ "\)/,
     'a file that will not play does not say what it is');
-  assert.match(player, /print "\[videodyne\] video "; state/, 'the video state reaches no console');
+  assert.match(player, /print "\[videodyne\] " \+ m\.pictureNode \+ " "; state/, 'the video state reaches no console');
   // Every caller hands over the container the verdict named; a five-argument call is that contract.
   for (const file of ['source/sheet.brs', 'source/lib_chips.brs']) {
     const call = read(file).match(/^\s*vodPlay\(([^)]*)\)/m);
@@ -760,20 +766,30 @@ test('the picture is drawn on a plane behind every screen, so a screen may only 
   assert.match(hole[0], /guideHeaderY\(\)/, 'the hole is placed by its own copy of the header arithmetic');
   const bg = guide.match(/^sub renderGuide\(\)[\s\S]*?\r?\nend sub/m);
   assert.ok(bg, 'source/view_guide.brs has no sub renderGuide()');
-  assert.match(bg[0], /m\.previewRect = guidePreviewRect\(t\)[\s\S]*mkRectAround\(g, 0, 0, 1920, 1080, m\.previewRect/,
-    'the guide paints its background over the picture it is previewing');
+  assert.match(bg[0], /if m\.pictureNode = "preview" then hole = guidePreviewRect\(t\)[\s\S]*mkRectAround\(g, 0, 0, 1920, 1080, hole/,
+    'the guide paints its background over the picture it is previewing, or cuts a hole nothing is behind');
   assert.doesNotMatch(bg[0], /\bmkRect\(g, 0, 0, 1920, 1080/, 'the guide background covers the whole picture plane');
   const header = guide.match(/^sub drawHeader\([\s\S]*?\r?\nend sub/m);
   assert.ok(header, 'source/view_guide.brs has no sub drawHeader()');
-  assert.match(header[0], /m\.previewRect = r/, 'the header no longer publishes the hole the picture is placed in');
-  assert.match(header[0], /mkRectAround\(g, pad, y, guideWidth\(\), h, r, t\.top1\)/,
+  assert.match(header[0], /if hole = invalid then\s*\r?\n\s*mkRect\(g, pad, y, guideWidth\(\), h, t\.top1\)/,
+    'the header is not painted solid when no picture is behind it');
+  assert.match(header[0], /mkRectAround\(g, pad, y, guideWidth\(\), h, hole, t\.top1\)/,
     'the header panel is painted over the hole instead of around it');
+  // One picture at a time: a channel is handed between two Video nodes, never played on both.
   const player = read('source/player.brs');
-  assert.match(player, /if m\.guideVisible and m\.mode = "guide" and m\.previewRect <> invalid then[\s\S]*?m\.video\.width = m\.previewRect\[2\]/,
-    'the picture is not placed in the hole the guide leaves for it');
+  assert.match(player, /^sub playerRegroup\(\)/m, 'source/player.brs has no playerRegroup()');
+  assert.match(player, /if m\.pictureNode = target then return/, 'the picture is re-opened on every render');
+  assert.match(player, /^sub playerStart\(which as string, content as object\)/m,
+    'source/player.brs has no playerStart(), so a Video node is given content in more than one place');
+  assert.deepEqual([...player.matchAll(/m\.(video|preview)\.content = /g)].map((m) => m[0]), [],
+    'a Video node is given content outside playerStart()');
+  assert.deepEqual([...player.matchAll(/m\.(video|preview)\.(width|height) = /g)].map((m) => m[0]),
+    [], 'a Video node is resized after its surface was allocated');
+  const view = read('source/view.brs').replace(/^\s*'.*$/gm, '');
+  assert.match(view, /playerRegroup\(\)[\s\S]*renderGuide\(\)/,
+    'the picture is regrouped after the guide decided whether to cut its hole');
   // A film is watched alone, so the library that opened it steps out of the way: a shelf drawn over the
   // file is the same frozen screen the live channel had.
-  const view = read('source/view.brs').replace(/^\s*'.*$/gm, '');
   assert.match(view, /film = m\.playingVod <> invalid and not m\.guideVisible/,
     'nothing tells the library screen it is under a playing film');
   assert.match(view, /showGroup\(m\.library, m\.mode = "library" and not film\)/,

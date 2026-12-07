@@ -42,8 +42,6 @@ sub vodPlay(itemId as dynamic, from as dynamic, duration as dynamic, title as st
     ' control="play" lands on a node that is not playing yet and is dropped, which is how every resume
     ' began at 0 while the place it wrote back said otherwise.
     content.playStart = at
-    m.video.content = content
-    m.video.control = "play"
     m.playingVod = { item: id, title: title, container: container, duration: Int(duration) }
     m.playingId = 0
     m.lastReport = at
@@ -57,6 +55,12 @@ sub vodPlay(itemId as dynamic, from as dynamic, duration as dynamic, title as st
     m.statusText = ""
     m.osdUntil = localSeconds() + 5
     m.sheet = invalid
+    ' A film is the whole screen and the guide is not in the way of it, so it takes the full-screen node
+    ' through the same two helpers a channel does - content is set in one place, and the preview node lets
+    ' go of whatever it was holding.
+    playerClear("preview")
+    playerClear("video")
+    playerStart("video", content)
     render()
 end sub
 
@@ -84,8 +88,7 @@ sub vodStop()
     if v = invalid then return
     vodReport()
     m.playingVod = invalid
-    m.video.control = "stop"
-    m.video.content = invalid
+    playerClear("video")
     m.buffering = false
     m.paused = false
     m.behindSec = 0

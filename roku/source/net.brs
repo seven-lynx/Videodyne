@@ -13,7 +13,7 @@ sub netInit()
     m.netTask = invalid
     m.netCurrent = invalid
     m.airingPending = false
-    m.tunePending = false
+    m.startPending = false
 end sub
 
 ' Queue a batch of jobs, then run done(answers, ctx) once every job has an answer. A job is

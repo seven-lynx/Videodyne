@@ -27,7 +27,6 @@ sub init()
     m.mode = "guide"
     m.guideVisible = true
     m.spanMin = 180
-    m.previewRect = invalid
     m.nowX = -1
     m.statusText = ""
     m.toastText = ""
@@ -79,10 +78,11 @@ sub boot()
     m.bootPhase = "paint"
     render()
     m.bootPhase = "guide"
-    m.tunePending = true
+    m.startPending = true
     ' The guide is read on a task thread (source/net.brs), so this returns before the channels are in; the
-    ' first tune waits for onNetGuide() rather than running on an empty list here. The catch stays for the
-    ' enqueue itself, so a scene that cannot even queue the read still leaves its reason on the paint.
+    ' cursor is placed on the last channel watched once they arrive, and nothing plays until a viewer asks
+    ' for a channel. The catch stays for the enqueue itself, so a scene that cannot even queue the read
+    ' still leaves its reason on the paint.
     try
         guideLoad()
     catch e

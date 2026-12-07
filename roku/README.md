@@ -22,7 +22,7 @@ TV app, side-loaded onto a Roku in developer mode. No build step: `manifest`, `s
    ```
 
    The `Select-String` line prints three lines: `major_version=0`, `minor_version=2` and
-   `build_version=18`, read from the `manifest` **inside** the zip, because that copy is the one the
+   `build_version=19`, read from the `manifest` **inside** the zip, because that copy is the one the
    installer compares and the file beside it on disk is not. The package's `build_version` has to be above
    the channel on the television, or the upload is declined in one line and the screen keeps the build that
    was already there (`When an install does not take`, below) - so a package built before a bump reads like
@@ -95,7 +95,11 @@ Five things cost a build, or an hour, if you meet them first at the television:
   background and its header are drawn around the hole its preview goes in rather than over it, a film plays on
   its own screen with the library it came from behind it, and the first start after a channel has been watched
   no longer stops on `The guide answer could not be shown: Type Mismatch` - the registry holds text, so the
-  saved channel is read with `Val()`.
+  saved channel is read with `Val()`. From 0.2.12 build 19 the channel opens on the guide with nothing
+  playing, and the picture is drawn on one of two `Video` nodes - the whole screen, or the guide's header
+  hole - instead of on one node resized between the two, which is what kept a channel's audio playing under
+  a view that never opened. The dev console prints one `[videodyne] picture ...` line per tune: the node
+  holding it, its rectangle, and what the stream turned out to hold.
 
 ## The remote
 
