@@ -66,6 +66,12 @@ here.
 
 ### Changed
 
+- The **Android TV app installs on a Fire TV running Android 7.1**. The floor was `minSdk 26` (Android 8),
+  which answered the 2018 Fire TV Stick 4K with `INSTALL_FAILED_OLDER_SDK` - that model is the one Amazon
+  has kept on Fire OS 6, and its newest firmware is still Android 7.1, so no update lifts it. Nothing in the
+  app needed 26: no `java.time`, no `java.util.stream`, no desugaring, and every library in it already
+  declares `minSdk 21`. Measured on the stick itself, not inferred: installed, launched, and drew the
+  pairing screen with the remote's focus ring, with no `NewApi` finding from lint.
 - A channel page is now read at its **Videos** tab. YouTube answers a bare `@handle` with three entries
   naming the page's own tabs - "- Videos", "- Live", "- Shorts" - and none of them carries a duration,
   so a curator channel that lists hundreds of videos scanned as empty and failed with "listed no

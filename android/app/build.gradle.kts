@@ -11,7 +11,7 @@ configure<com.android.build.api.dsl.ApplicationExtension> {
     compileSdk = 34
 
     defaultConfig {
-        minSdk = 26
+        minSdk = 25
         targetSdk = 34
         versionCode = 13
         versionName = "0.10.0"

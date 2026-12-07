@@ -342,7 +342,7 @@ The HDHomeRun emulation serves a normal MPEG-TS stream without re-encoding, so i
 
 A native Kotlin / Jetpack Compose / Media3 app. It opens on your last channel, like switching a TV on, and is built for the remote. Take the APK from the upstream project's
 [latest release](https://github.com/WB2024/WBTV/releases/latest) — that is where a signed build is published — and install it (`adb install -r`, or use a "Downloader"-style app on Fire TV), or build it from `android/` in this repository with the commands below. On first launch it asks for your server address,
-e.g. `192.168.1.110:8420`. Needs Android 8 or newer; tested on a Fire TV (Android 9).
+e.g. `192.168.1.110:8420`. Needs Android 7.1 or newer; measured on a Fire TV on Android 9 and on a Fire TV Stick 4K on Android 7.1.
 
 <p align="center">
   <img src="Images/Screenshots/tv-guide.gif" alt="The Android TV app: opening the guide with the remote and moving through channels and programs" width="640"><br>

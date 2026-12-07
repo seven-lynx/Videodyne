@@ -137,7 +137,7 @@ cd android
 
 That writes `android/app/build/outputs/apk/phone/debug/app-phone-debug.apk`. Copy it to the phone (a USB
 cable, or any file-transfer app), tap it, and allow "install unknown apps" for the app you opened it with
-when Android asks. It needs Android 8 or newer.
+when Android asks. It needs Android 7.1 or newer.
 
 The TV build is the same source with a remote-first guide: `:app:assembleTvDebug`. It installs on an
 Android TV or Fire TV box, not on a phone, so use the phone build for this page.

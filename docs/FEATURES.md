@@ -153,7 +153,7 @@ The complete feature list, by area. For what's new in each version see the [rele
 
 ## Android apps
 
-Two apps from one module, and they install side by side: the **TV** one for a remote and the **phone** one for a thumb. Both are native **Kotlin / Jetpack Compose / Media3**, need Android 8+, and read the same API as the web guide.
+Two apps from one module, and they install side by side: the **TV** one for a remote and the **phone** one for a thumb. Both are native **Kotlin / Jetpack Compose / Media3**, need Android 7.1+, and read the same API as the web guide.
 
 **Android TV / Fire TV** — `com.videodyne.tv`, landscape, offered only to leanback devices
 
@@ -164,7 +164,7 @@ Two apps from one module, and they install side by side: the **TV** one for a re
 - **Skip Ads**: while an advert break is on air a semi-transparent **Skip ads** pill appears in the banner, and holding **OK** cuts the break - for every television watching that channel, because a channel is one stream. The pill is drawn from the server's own verdict, so it never appears over a program or a switched-off channel.
 - A full **settings screen** on the TV: theme, fullscreen behavior, access key, subtitle mode, and the server's own switches (ad breaks, announcements, logos, idents, closedown, dayparting, era-matched ads, stream size, rescans, scan now).
 - Crash-recovery relaunch, retries while a channel is starting, a "Tuning..." indicator, and surf debouncing so flipping through channels doesn't flood the server.
-- Needs Android 8+, and a Fire TV or Google TV stick installs it by sideload (`adb install -r app-tv-debug.apk`) with ADB debugging on. A signed APK is published on the upstream project's [releases](https://github.com/WB2024/WBTV/releases); the sources are in `android/` and build here.
+- Needs Android 7.1+, and a Fire TV or Google TV stick installs it by sideload (`adb install -r app-tv-debug.apk`) with ADB debugging on; measured on a Fire TV on Android 9 and on a Fire TV Stick 4K on Android 7.1. A signed APK is published on the upstream project's [releases](https://github.com/WB2024/WBTV/releases); the sources are in `android/` and build here.
 
 **Phone** — `com.videodyne.app`, touch, portrait or landscape
 
