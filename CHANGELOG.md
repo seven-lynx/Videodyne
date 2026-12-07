@@ -117,6 +117,32 @@ here.
 
 ### Fixed
 
+- **A Roku's settings screen no longer freezes on the keyboard that set the server's address.** That keyboard
+  is a dialog, and a dialog does not close itself when its Save button is pressed: it kept the focus, so the
+  remote went dead with the keyboard still on the screen while the address it had just taken was already
+  stored - and the start that followed failed on an address nobody could correct. The dialog is now closed
+  before anything is asked, every row's work is caught so a failure writes a sentence instead of abandoning
+  the screen, and the address is proven against the server's open health route before it is kept, so an
+  address that does not answer is refused in front of the viewer who typed it. A typed address with no port
+  takes the published 8420, on the row as on the wire, and **Forget this server and its key** clears the stored
+  address, the key and the last channel, because deleting and reinstalling the channel does not clear the
+  registry they are kept in. The channel is version 0.2.8.
+- **A Roku whose server works no longer fails on its first tune.** The channel it was last left on is stored
+  after it is watched once, and the start read that absent value as a number: on a fresh install pointed at a
+  working server it threw before the guide could be drawn. Absent now reads as no channel, so the guide stays
+  up on the row it would have tuned. The channel is version 0.2.8.
+- **A Roku that starts but cannot finish loading says which step failed, and where.** The way up is caught in
+  two places now: a scene that cannot paint still writes its reason on the label the XML declares, and a guide
+  that throws while it loads or tunes leaves that guide painted with the sentence on it and Settings a keypress
+  away, instead of a failure screen. The sentence names the step and the `file(line)` of the first frame the
+  caught error's backtrace gives, and the same catch is printed on the dev console in full, so a fault is read
+  off the television rather than found by installing another build. The channel is version 0.2.7.
+- **A Roku that cannot paint says why instead of standing on its splash image.** The scene paints its first
+  frame before it asks the server for anything, so an address that no longer answers costs a request rather
+  than the picture, and a transfer that stops moving is given up in ten seconds rather than after the
+  platform's own timeout. The start-up is wrapped as well: a scene that throws writes its reason on screen,
+  where Settings can still be reached, because the splash says nothing and cannot be pressed. The channel
+  is version 0.2.6.
 - **The Roku guide's On demand and Settings entries are stops on its strip, not painted labels.** Fast-forward
   past the last filter chip puts the cursor on them and OK opens the library or the settings screen; any arrow
   brings the cursor back to the filter, so OK there still tunes. Stepping a chip also filters the guide now:

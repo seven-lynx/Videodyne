@@ -63,7 +63,8 @@ function settingsRows() as object
         { kind: "subs", key: "subtitleMode", label: "Subtitles, next programme", value: settingsText("subtitleMode") }
         { kind: "scan", label: "Scan the library now", value: "" }
         { kind: "heading", label: "Connection", value: "" }
-        { kind: "address", label: "Server address", value: apiSetting("server") }
+        { kind: "address", label: "Server address", value: apiNormalise(apiSetting("server")) }
+        { kind: "forget", label: "Forget this server and its key", value: "" }
         { kind: "key", label: "Access key", value: settingsKeyState() }
         { kind: "pair", label: "Pair this device with the PIN on the server's screen", value: "" }
         { kind: "close", label: "Close", value: "" }

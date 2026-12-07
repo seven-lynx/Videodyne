@@ -1,5 +1,13 @@
 ' The connection half of the settings screen: the three dialogs, the PIN, and the reconnect that proves
 ' an address works by asking the server for its guide.
+'
+' Two rules hold this file together. A Dialog does not dismiss itself when one of its buttons is
+' selected - the app closes it - and one left up holds the focus, so every key of the remote goes to a
+' keyboard that has already been answered and the channel looks frozen with it still on the screen. So
+' the dialog is closed before anything below it is read or asked for. And the address is proven before
+' it is kept, because that one value is what the next start boots from: an address that does not answer
+' is refused here, in front of the viewer who typed it, rather than stored and discovered at the next
+' start with no screen left to correct it on.
 
 ' A KeyboardDialog's text is read after it closes rather than from which button fired, because Back
 ' closes one without selecting anything (R1's own note).
@@ -18,33 +26,73 @@ end sub
 sub onSettingsDialog()
     dlg = m.dialog
     m.dialog = invalid
-    if dlg = invalid then return
     what = m.dialogWhat
     m.dialogWhat = ""
-    value = dlg.text.Trim()
-    if what = "address" then
-        if value = "" then
-            m.settingsNote = "No address typed, so nothing changed."
-            render()
-            return
+    if dlg = invalid then return
+    ' Read what was typed, then close: the keyboard is gone before the first request, so a slow or a
+    ' dead address costs a sentence on the screen and never the remote.
+    typed = ""
+    textFailed = false
+    try
+        typed = dlg.text.Trim()
+    catch e
+        textFailed = true
+    end try
+    dlg.close = true
+    m.top.dialog = invalid
+    if textFailed then
+        m.settingsNote = "The keyboard gave no text back. Press OK on that row again."
+        render()
+        return
+    end if
+    ' Whatever one row does, it may not leave the screen as it found it: a throw in here would abandon
+    ' the handler with the note unwritten, which is the same dead screen the dialog was.
+    try
+        if what = "address" then
+            settingsSaveAddress(typed)
+        else if what = "key" then
+            if typed = "" then apiForget("key") else apiSave("key", typed)
+            settingsReconnect()
+        else if what = "pair" then
+            settingsPair(typed)
         end if
-        apiSave("server", value)
-        settingsReconnect()
+    catch e
+        m.settingsNote = "That did not work: " + textOf(fieldOf(e, "message", "the screen stopped")).Trim()
+        settingsReport(what, e)
+        render()
+    end try
+end sub
+
+' The address, proven before it is kept. A viewer who types an address with no port gets the published
+' one (8420, api.brs), and what is stored is the resolved form, so the row and the next start agree.
+sub settingsSaveAddress(typed as string)
+    resolved = apiNormalise(typed)
+    if resolved = "" then
+        m.settingsNote = "No address typed, so nothing changed."
+        render()
         return
     end if
-    if what = "key" then
-        if value = "" then
-            apiForget("key")
-        else
-            apiSave("key", value)
-        end if
-        settingsReconnect()
+    m.settingsNote = "Checking " + resolved + "..."
+    render()
+    answer = apiProbe(resolved)
+    if not answer.ok then
+        m.settingsNote = "No answer from " + resolved + " (" + answer.error + "). Nothing saved."
+        render()
         return
     end if
-    if what = "pair" then
-        settingsPair(value)
-        return
-    end if
+    apiSave("server", resolved)
+    settingsReconnect()
+end sub
+
+' The dev console's copy of a dialog that threw, whole: the row and every entry of what BrightScript
+' threw, which is where the stack is. A request path and the access key are built in api.brs and never
+' travel through here, so this prints nothing a viewer could not read on the screen.
+sub settingsReport(what as string, e as dynamic)
+    print "VIDEODYNE settings failed in " + what + ": " + textOf(fieldOf(e, "message", ""))
+    if type(e) <> "roAssociativeArray" then return
+    for each part in e
+        print "  " + part + ": " + textOf(e[part])
+    end for
 end sub
 
 ' Eight characters off the server's own screen, spent once (src/auth.js:216-241). The key it answers with
@@ -74,16 +122,24 @@ sub settingsPair(pin as string)
     settingsReconnect()
 end sub
 
-' A new address or key: re-read the guide as the proof that it works, the way AppVm.connect() does.
+' A new address or key: re-read the guide as the proof that it works, the way AppVm.connect() does. The
+' sentence goes up before the request does, because the request is the slow half - an address that no
+' longer answers is a ten-second wait (apiTransfer) and a screen that never moved reads as broken.
 sub settingsReconnect()
     if apiBase() = "" then
         m.settingsNote = "Enter your Videodyne server address."
         render()
         return
     end if
+    m.settingsNote = "Reading the guide from " + apiBase() + "..."
+    render()
     status = apiGetJson(apiPath("status", 0))
     if not status.ok then
-        m.settingsNote = "No answer from " + apiBase() + " (" + status.error + ")."
+        if status.code = 401 then
+            m.settingsNote = "Connected to " + apiBase() + ", but it wants the access key. Type it below, or pair this device."
+        else
+            m.settingsNote = "No answer from " + apiBase() + " (" + status.error + ")."
+        end if
         render()
         return
     end if

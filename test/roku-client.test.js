@@ -258,3 +258,100 @@ test('the guide strip ends in On demand and Settings, and a chip changes the row
   assert.match(keys, /m\.stripIdx = m\.chips\.Count\(\)/, 'OK on On demand is the chain the strip needs');
 });
 
+test('the scene paints before it asks for anything, and a start-up that throws says why', () => {
+  // Roku holds the splash screen up until a scene paints its first frame, so anything slow on the way up
+  // - a stored address that no longer answers is the one that bites - is a channel that looks like it
+  // never started. The first frame is therefore painted before the guide is asked for, and a start-up
+  // that throws writes its reason to the label the XML declares, because a splash screen is the one
+  // failure a viewer can neither press nor read.
+  const scene = read('components/MainScene.brs');
+  const code = (text) => text.split(/\r?\n/).filter((line) => !/^\s*'/.test(line)).join('\n');
+  const body = (name) => {
+    const hit = scene.match(new RegExp(`^sub ${name}\\([^)]*\\)[\\s\\S]*?\\nend sub`, 'm'));
+    assert.ok(hit, `components/MainScene.brs has no sub ${name}()`);
+    return code(hit[0]);
+  };
+  const init = body('init');
+  assert.match(init, /try[\s\S]*\bboot\(\)[\s\S]*\bcatch\b[\s\S]*end try/,
+    'init() must catch its own start-up, or a scene that throws holds the splash screen for good');
+  // apiSetting/apiSave are registry reads and writes and cost nothing; everything that opens a socket or
+  // builds a URL for one is named here, so a new one cannot slip onto the way up unnoticed.
+  const requests = /\bapi(?:GetJson|PostJson|PutJson|Send|Url|LiveUrl|VodUrl|ArtUrl|Stop|Airing|Skip|PlaceUrl|SavePlace|EpgUrl)\(/g;
+  assert.deepEqual(init.match(requests) ?? [], [],
+    'init() must not make a request - a blocking call there is paid for in splash screen');
+  const boot = body('boot');
+  assert.ok(boot.indexOf('render()') >= 0 && boot.indexOf('render()') < boot.indexOf('guideLoad()'),
+    'the first frame is painted before the guide is loaded');
+  const fail = body('bootFail');
+  assert.ok(!/\brender\(|\bapi[A-Z]/.test(fail),
+    'bootFail must write the label alone: render() is the thing that may have thrown');
+  assert.match(fail, /m\.status\.text/, 'a failed start-up says its reason where a viewer can read it');
+  // A start-up that throws has to name where it stopped, or the only way back to the line is another
+  // install: m.bootPhase is set before each of the four steps, and the caught error's own backtrace gives
+  // the file(line) the sentence ends with - the guide's draw, the load and the tune have each been the
+  // failure on a device at least once.
+  for (const [phase, step] of [
+    ['paint', 'render()'],
+    ['guide', 'guideLoad()'],
+    ['tune', 'firstTune()'],
+    ['settings', 'settingsOpen()'],
+  ]) {
+    const marker = `m\\.bootPhase = "${phase}"[\\s\\S]*?${step.replace(/[()]/g, '\\$&')}`;
+    assert.match(boot, new RegExp(marker), `boot() must set m.bootPhase = "${phase}" before ${step}`);
+  }
+  assert.match(boot, /try[\s\S]*guideLoad\(\)[\s\S]*catch e[\s\S]*m\.statusText[\s\S]*end try/,
+    'a guide that throws while it loads must leave the painted guide and a sentence, not a failure screen');
+  assert.match(fail, /m\.bootPhase/, 'the failure screen names the step it stopped in');
+  const reason = scene.match(/^function bootFailText\([\s\S]*?\nend function/m);
+  assert.ok(reason, 'components/MainScene.brs has no bootFailText()');
+  assert.match(code(reason[0]), /bootFrame\(/, 'the failure sentence ends with the line the backtrace names');
+  const frame = scene.match(/^function bootFrame\([\s\S]*?\nend function/m);
+  assert.ok(frame, 'components/MainScene.brs has no bootFrame()');
+  assert.match(code(frame[0]), /backtrace/, 'bootFrame reads the backtrace the catch carries');
+});
+
+test('a dialog closes before it is answered, and an address is proven before it is kept', () => {
+  // Two defects a Roku showed and no other case here could see. The keyboard the address is typed into is
+  // a Dialog, and a Dialog does not dismiss itself when one of its buttons is selected: a dialog left up
+  // keeps the focus, so every key of the remote goes to a screen that has already been answered and the
+  // channel looks frozen with the keyboard still on it. And the address is what the next start boots
+  // from, so storing one before it answers is a start that fails on a value the screen accepted.
+  const code = (text) => text.split(/\r?\n/).filter((line) => !/^\s*'/.test(line)).join('\n');
+  const conn = read('source/settings_conn.brs');
+  const handler = conn.match(/^sub onSettingsDialog\([\s\S]*?\nend sub/m);
+  assert.ok(handler, 'source/settings_conn.brs has no sub onSettingsDialog()');
+  const body = code(handler[0]);
+  const closed = body.search(/dlg\.close = true|m\.top\.dialog = invalid/);
+  assert.ok(closed > 0, 'onSettingsDialog() must close the dialog its button leaves up, or the remote stays dead');
+  for (const asked of ['settingsSaveAddress(', 'settingsReconnect(', 'settingsPair(']) {
+    const at = body.indexOf(asked);
+    assert.ok(at < 0 || closed < at, `the dialog is closed after ${asked}, so the keyboard is up during the request`);
+  }
+  const save = conn.match(/^sub settingsSaveAddress\([\s\S]*?\nend sub/m);
+  assert.ok(save, 'source/settings_conn.brs has no sub settingsSaveAddress()');
+  const keeping = code(save[0]);
+  assert.ok(keeping.indexOf('apiProbe(') >= 0, 'the address is stored without ever being asked for');
+  assert.ok(keeping.indexOf('apiProbe(') < keeping.indexOf('apiSave("server"'),
+    'the address is kept before it is proven, so a typo becomes the start after it');
+  // An address with no port is the shape a viewer types, and the port an HTTP client assumes is not the
+  // one the container publishes.
+  assert.match(read('source/api.brs'), /":8420"/, 'the published port is not filled in for an address that omits one');
+  // `lastChannel` is absent until a channel has been watched once, and Int() of an absent registry value
+  // is a throw inside the first start that ever reaches the guide - which is a fresh install on a working
+  // server. Every registry value read as a number is therefore tested first.
+  const unguarded = [];
+  for (const file of files().filter((f) => f.endsWith('.brs'))) {
+    read(file).split(/\r?\n/).forEach((line, i) => {
+      if (/Int\(\s*apiSetting\(/.test(line.replace(/^\s*'.*$/, ''))) unguarded.push(`${file}:${i + 1}`);
+    });
+  }
+  assert.deepEqual(unguarded, [], 'a registry value read as a number, which Int() throws on when it is absent');
+  // The registry outlives the package, so a reinstall comes back holding the address that did not work:
+  // one row clears it, and that row is on the screen a start that failed still leaves reachable.
+  assert.match(read('source/settings.brs'), /kind: "forget"/, 'the settings screen has no way out of a stored address');
+  const act = read('source/settings_act.brs');
+  for (const name of ['server', 'key', 'lastChannel']) {
+    assert.match(act, new RegExp(`apiForget\\("${name}"\\)`), `forgetting the server leaves \`${name}\` behind`);
+  }
+});
+

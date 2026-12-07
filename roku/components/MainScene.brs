@@ -2,8 +2,9 @@
 ' scene: the guide, the library, the picture, the banner, the sheet and the settings screen. That is also
 ' why the picture keeps playing across the switch to the guide - it is never torn down (public/app.js:236).
 '
-' Only the two handlers a component must own live here. Everything they call is in source/, because a
-' component's own script functions are not visible from there.
+' Only what a component must own itself lives here: the two handlers, and the boot's three helpers, which
+' exist for the case where that boot throws. Everything they call is in source/, because a component's own
+' script functions are not visible from there.
 
 sub init()
     m.guide = m.top.findNode("guide")
@@ -40,6 +41,21 @@ sub init()
     libInit()
     settingsInit()
     guideReset()
+    m.bootPhase = "start"
+    ' A boot that throws must not leave the splash screen up for good - Roku holds it up while a scene has
+    ' never painted a frame - so the failure is caught and said on the nodes MainScene.xml itself declares.
+    try
+        boot()
+    catch e
+        bootFail(e)
+    end try
+end sub
+
+' The way up: the remote's timers, the first frame, then the guide. The order is the point - the scene
+' paints before it asks the server for anything, so a slow or a dead address can hold a request but never
+' the picture - and the ask is caught on its own, so a guide that cannot finish loading leaves that guide
+' painted with the reason on it, and Settings a keypress away, instead of a sentence over black.
+sub boot()
     m.top.setFocus(true)
     m.holdTimer.observeField("fire", "onHold")
     m.tick.observeField("fire", "onTick")
@@ -49,15 +65,73 @@ sub init()
     m.tick.control = "start"
     m.airing.control = "start"
     m.refresh.control = "start"
-    guideLoad()
     if apiBase() = "" then
+        m.bootPhase = "settings"
         m.statusText = "No server yet. Press OK to set the address and the access key."
         render()
         settingsOpen()
         return
     end if
-    firstTune()
+    m.bootPhase = "paint"
     render()
+    m.bootPhase = "guide"
+    try
+        guideLoad()
+        m.bootPhase = "tune"
+        firstTune()
+    catch e
+        m.statusText = "The guide could not finish loading (" + m.bootPhase + "): " + bootFailText(e)
+        bootReport(m.bootPhase, e)
+    end try
+    m.bootPhase = "paint"
+    render()
+end sub
+
+' The last line of defence: no theme, no group and no request - only the label the XML declares, so a
+' failure inside render() still reaches the viewer instead of the splash screen. The step it stopped in and
+' the file the catch names travel with the reason, so a start-up that fails names its own line instead of
+' costing a rebuild to find.
+sub bootFail(e as dynamic)
+    m.statusText = "Videodyne could not start (" + m.bootPhase + "): " + bootFailText(e)
+    bootReport(m.bootPhase, e)
+    if m.status = invalid then return
+    m.status.text = m.statusText
+    m.status.visible = true
+end sub
+
+' What the caught error says, as one sentence: BrightScript hands the catch an associative array whose
+' `message` is the reason and whose `backtrace` is where it happened.
+function bootFailText(e as dynamic) as string
+    msg = textOf(fieldOf(e, "message", ""))
+    if msg = "" then return "the scene stopped before it drew."
+    frame = bootFrame(e)
+    if frame = "" then return msg
+    return msg + " - " + frame
+end function
+
+' Where it happened, out of the first frame the backtrace names: `pkg:/source/view_guide.brs(94)` becomes
+' `source/view_guide.brs(94)`, short enough for the label and exact enough to open.
+function bootFrame(e as dynamic) as string
+    bt = textOf(fieldOf(e, "backtrace", ""))
+    at = Instr(1, bt, "pkg:/")
+    if at = 0 then return ""
+    rest = Mid(bt, at + 5)
+    cut = Instr(1, rest, ")")
+    if cut = 0 then return ""
+    frame = Left(rest, cut)
+    if Len(frame) = 0 or Len(frame) > 60 then return ""
+    return frame
+end function
+
+' The same catch on the dev console, whole: the step, the reason, and every entry of what BrightScript
+' threw, which is where the complete stack is. A request path and the access key are built in api.brs and
+' never travel through here, so this reads nothing a viewer could not see on the screen.
+sub bootReport(phase as string, e as dynamic)
+    print "VIDEODYNE start failed in " + phase + ": " + textOf(fieldOf(e, "message", ""))
+    if type(e) <> "roAssociativeArray" then return
+    for each part in e
+        print "  " + part + ": " + textOf(e[part])
+    end for
 end sub
 
 ' The remote, through the one dispatcher in keys.brs. Every key is consumed here rather than by a child

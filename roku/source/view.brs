@@ -29,7 +29,12 @@ end sub
 ' saved yet means the guide, because guessing a channel is worse than showing what is on.
 sub firstTune()
     if m.channels.Count() = 0 then return
-    want = Int(apiSetting("lastChannel"))
+    ' lastChannel is absent until a channel has been tuned once, and Int() of that absent value is a
+    ' runtime throw inside the first start that ever reaches the guide - which is the whole of a fresh
+    ' install pointed at a working server. Absent reads as 0, and 0 is no channel.
+    saved = apiSetting("lastChannel")
+    want = 0
+    if saved <> "" then want = Int(saved)
     row = -1
     for i = 0 to m.channels.Count() - 1
         if m.channels[i].id = want then row = i

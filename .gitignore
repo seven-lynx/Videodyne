@@ -22,4 +22,6 @@ __pycache__/
 
 # the side-load package: built from roku/ by the command in roku/README.md, never a source file
 roku.zip
+# and the staging copy the Roku project's validator writes while it parses the channel
+roku/out/
 

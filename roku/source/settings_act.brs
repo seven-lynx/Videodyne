@@ -36,6 +36,18 @@ sub settingsActivate(row as dynamic)
         settingsAsk("Videodyne server", apiSetting("server"), "address")
         return
     end if
+    ' The way out of an address that does not work. Deleting and reinstalling the channel does not clear
+    ' the registry it is kept in, so without this row a typo is a channel that cannot be started or
+    ' corrected - and the row is on the one screen a start that fails still leaves reachable.
+    if kind = "forget" then
+        apiForget("server")
+        apiForget("key")
+        apiForget("lastChannel")
+        guideReset()
+        m.settingsNote = "This device has no server now. Press OK on Server address to set one."
+        render()
+        return
+    end if
     if kind = "key" then
         settingsAsk("Access key", "", "key")
         return
