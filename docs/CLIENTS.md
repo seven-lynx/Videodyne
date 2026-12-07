@@ -9,7 +9,7 @@ Five ways to watch, one server. Everything a client needs comes from the HTTP AP
 | Android TV / Fire TV | `android/`, the `tv` flavor | Kotlin, Jetpack Compose, Media3 | 1118 in `src/tv` + 2317 shared | ExoPlayer |
 | Android (phone) | `android/`, the `phone` flavor | Kotlin, Jetpack Compose, Media3 | 634 in `src/phone` + 2317 shared | ExoPlayer |
 | Desktop | `desktop/`, packaged for Windows, Linux and Raspberry Pi OS | Electron shell + Node supervisor (`embedded.js`, `supervisor.js`) | 806 (`main.js`, the supervisor, `preload.js`, `connect.html`) | the web UI in a `BrowserWindow` |
-| Roku | `roku/` | BrightScript + SceneGraph, no build step and no bundler | 4332 in `source/` (26 files) + 197 in `components/`, and a 12-line manifest | the device's own `Video` node, on the broadcaster's HLS and on the library's own files |
+| Roku | `roku/` | BrightScript + SceneGraph, no build step and no bundler | 4336 in `source/` (26 files) + 197 in `components/`, and a 12-line manifest | the device's own `Video` node, on the broadcaster's HLS and on the library's own files |
 
 The Android figures are `(Get-ChildItem <dir> -Recurse -Filter *.kt | Get-Content | Measure-Object -Line).Lines`
 over `src/tv`, `src/phone` and `src/main`, read on 2026-12-06; `src/test` is 783 more and is not a client.

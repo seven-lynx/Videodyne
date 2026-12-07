@@ -101,6 +101,10 @@ sub drawHeader(g as object, t as object, hole as dynamic)
         ' thing that crosses its edge, and a border is a frame rather than a cover.
         mkRectAround(g, pad, y, guideWidth(), h, hole, t.top1)
         mkBorder(g, r[0], y + 10, r[2], r[3], t.frame, 2)
+        ' While the picture is still starting, the hole says what the node is doing. With fullscreen-on-select
+        ' off the guide stays up and the hole is the whole of the picture, so this line is the only thing on
+        ' the screen that can explain one that never arrives.
+        if m.buffering then mkLine(g, r[0] + 8, r[1] + r[3] - 34, r[2] - 16, lineFor(16), playerDebugLine(), 16, t.accent)
     end if
     ' A guide with no channels yet has no row to describe - a fresh install, before the address is set.
     ' Reading a field of that row aborts the scene's init on the device, and Roku then holds the splash
