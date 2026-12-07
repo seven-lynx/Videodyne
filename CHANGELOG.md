@@ -118,6 +118,13 @@ here.
 
 ### Fixed
 
+- **Four strings a viewer reads on the Roku spelled program the British way**: the guide's hint line, the
+  sentence a cursor parked on a program that has not started leaves, and two settings rows. They are American
+  now. The identifiers and comments around them keep the spelling they had - the guide's program lookup, the
+  field the guide answer carries and the library path are a rename with an API change in it, ruled out of
+  scope in PLAN LANG, and a sweep of prose that no viewer sees would bury this fix. The channel is version
+  0.2.12 build 17.
+
 - **A Roku spun on a film and then sat there.** Anything the verdict did not call `direct` was played
   through `GET /vod/:id/stream`, which answers a fragmented-MP4 pipe with no `content-length` and no
   `accept-ranges`; Roku's player opens neither, so the node stayed in `buffering` and the viewer got a
@@ -130,13 +137,13 @@ here.
   frame; and the number-entry dialog is closed when it is answered, so the remote is not posted into a
   keyboard nobody can see. `container` is additive - a client that ignores it parses the verdict unchanged.
 
-- **A Roku refused to change channel during an advert break.** Every channel answered "That programme is
-  not on yet": a break sits between two programs, `guideProgrammeAt()` answers the one that follows it, and
-  the tune test read that answer as "something else is on air", so no channel could be tuned from the guide
-  for the length of every break. It asks `guideProgrammeNow()` now - the strict "what airs at this instant",
-  which is GuideNav's `current`, beside `atNow`'s next-program fallback - so a gap in the schedule is a
-  channel, as it always was on the TV app. A cursor parked on a program that has not started still says so,
-  because that press was not a request for the channel.
+- **A Roku refused to change channel during an advert break.** Every channel answered that its program had
+  not started yet: a break sits between two programs, the lookup the tune test asked answers the one that
+  follows it, and any answer read as "something else is on air", so no channel could be tuned from the guide
+  for the length of every break. It asks the strict "what airs at this instant" now - which is GuideNav's
+  `current`, beside `atNow`'s next-program fallback - so a gap in the schedule is a channel, as it always was
+  on the TV app. A cursor parked on a program that has not started still says so, because that press was not
+  a request for the channel.
 
 - **The Roku guide still sat in the middle of the screen, with 96 pixels of nothing on each side.** The
   layout was drawn from a literal inset of 96 and a literal width of 1728 in five places - the chip strip,

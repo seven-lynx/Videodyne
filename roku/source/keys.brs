@@ -102,7 +102,7 @@ function handleOk() as boolean
         if guideTuneable(m.selRow) then
             playerTune(ch.id, m.autoFullscreen)
         else
-            playerToast("That programme is not on yet. Press Options for what it is.")
+            playerToast("That program is not on yet. Press Options for what it is.")
         end if
         return true
     end if

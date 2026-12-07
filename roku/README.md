@@ -22,7 +22,7 @@ TV app, side-loaded onto a Roku in developer mode. No build step: `manifest`, `s
    ```
 
    The `Select-String` line prints three lines: `major_version=0`, `minor_version=2` and
-   `build_version=16`, read from the `manifest` **inside** the zip, because that copy is the one the
+   `build_version=17`, read from the `manifest` **inside** the zip, because that copy is the one the
    installer compares and the file beside it on disk is not. The package's `build_version` has to be above
    the channel on the television, or the upload is declined in one line and the screen keeps the build that
    was already there (`When an install does not take`, below) - so a package built before a bump reads like
@@ -85,7 +85,12 @@ Five things cost a build, or an hour, if you meet them first at the television:
   the reason the guide is empty is drawn once, and it is the reason the server gave: no channels on it, a
   refusal, or an address that is not set. A guide that has just been connected no longer says the address is
   missing, a request that fails prints its surface, code and reason on the dev console, and a request that
-  never comes back says so instead of leaving the last frame up.
+  never comes back says so instead of leaving the last frame up. From 0.2.12 build 17 the guide fills the
+  screen instead of sitting 96 px in from each edge, a channel tunes during an advert break instead of saying
+  its program has not started, a film is played from `/vod/:id/file` with the verdict's container as its
+  `streamFormat` instead of the pipe whose response the player cannot open, a start that never reaches a
+  frame gives the remote back after 25 seconds with the guide behind it, and a resume begins where it says it
+  does.
 
 ## The remote
 

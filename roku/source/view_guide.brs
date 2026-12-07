@@ -309,7 +309,7 @@ end sub
 
 sub drawGuideFooter(g as object, t as object)
     y = 322 + guideRowHeight() * guideRowsVisible()
-    hint = "Up / Down a channel  -  Left / Right a programme  -  OK watch  -  Hold OK for the sheet  -  Play a number  -  Back"
+    hint = "Up / Down a channel  -  Left / Right a program  -  OK watch  -  Hold OK for the sheet  -  Play a number  -  Back"
     mkLine(g, guidePadX(), y + 4, guideWidth(), lineFor(16), hint, 16, t.dim)
     if m.canSkip and m.playingId > 0 then mkLine(g, guidePadX(), y + 4 + lineFor(16), guideWidth(), lineFor(16), "An advert break is on air on the channel you are watching - hold OK over the picture to cut it.", 16, t.accent)
 end sub
