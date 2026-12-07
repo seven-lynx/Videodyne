@@ -32,6 +32,7 @@ sub playerInit()
     m.video = m.top.findNode("video")
     m.openedUrl = ""
     m.openedRect = invalid
+    m.openedAt = 0
     m.inHole = false
     m.videoState = ""
     m.pictureTicks = 0
@@ -40,14 +41,13 @@ sub playerInit()
     m.endPending = false
 end sub
 
-' Tune one channel. `fullscreen` false leaves the guide up with the picture in the header hole, which is
-' the TV app's fullscreen-on-select being off. What is on is this function's business; where it is drawn is
-' playerRegroup()'s, which render() calls - so tuning the same channel again with the guide closing only
-' changes the rectangle, and the stream is not touched.
+' Tune one channel. A chosen program is always watched full screen: the preview in the guide's header is
+' dormant until a live picture is proven on the device, so `fullscreen` is accepted and always taken - the
+' call sites still say what they mean, and when the hole comes back this is the one branch that changes.
 sub playerTune(channelId as dynamic, fullscreen as boolean)
     id = Int(channelId)
     if id <= 0 then return
-    m.guideVisible = not fullscreen
+    m.guideVisible = false
     m.mode = "guide"
     if m.playingVod <> invalid then vodStop()
     if m.playingId > 0 and m.playingId <> id then
@@ -73,12 +73,9 @@ sub playerTune(channelId as dynamic, fullscreen as boolean)
     render()
 end sub
 
-' Where the picture belongs: the header's hole while the guide is up, the whole screen otherwise, and the
-' whole screen for anything that is not the guide on top of it. This is the one place that decides, so the
-' guide's stencil and the node's rectangle cannot disagree - and the full-screen-only variant is this
-' function and nothing else.
+' Where the picture belongs. The guide's header hole is dormant: the picture is the whole screen, and this
+' is the one function that has to change when the hole comes back.
 function playerRect() as object
-    if m.mode = "guide" and m.guideVisible then return guidePreviewRect(m.theme)
     return [0, 0, 1920, 1080]
 end function
 
@@ -93,30 +90,28 @@ sub playerRegroup()
     playerOpen(apiLiveUrl(m.playingId), "hls", 0)
 end sub
 
-' The one place the picture is started. The rectangle is written while the node holds nothing, because a
-' video surface is allocated when its content is set - so configure, then hand over, and never resize a
-' node that is already playing. A url and a rectangle already open are left alone, which makes a re-open
-' loop impossible rather than unlikely, and a picture that never arrives is preceded by two lines the dev
-' console can be read against: `open` and `opened`.
+' The one place the picture is started, and it writes two fields: content, then control. The node's
+' geometry and visibility come from MainScene.xml and are never touched - a video surface is allocated when
+' its content is set, and a node that is never resized, moved or hidden is the least fragile thing the
+' platform offers. A url and a rectangle already open are left alone, which makes a re-open loop impossible
+' rather than unlikely, and a picture that never arrives is preceded by two lines the console can be read
+' against: `open` and `opened`.
 sub playerOpen(url as string, format as string, startAt as dynamic)
     if m.video = invalid or url = "" then return
     rect = playerRect()
     if m.openedUrl = url and playerSameRect(rect) then return
     playerShut()
-    m.video.translation = [rect[0], rect[1]]
-    m.video.width = rect[2]
-    m.video.height = rect[3]
-    print "[videodyne] open "; textOf(rect[2]); "x"; textOf(rect[3]); "@"; textOf(rect[0]); ","; textOf(rect[1])
+    print "[videodyne] open "; textOf(rect[2]); "x"; textOf(rect[3])
     content = CreateObject("roSGNode", "ContentNode")
     content.url = url
     content.streamFormat = format
     if Int(startAt) > 0 then content.playStart = Int(startAt)
     m.video.content = content
-    m.video.visible = true
     m.video.control = "play"
     m.openedUrl = url
     m.openedRect = rect
-    m.inHole = rect[2] < 1920
+    m.openedAt = localSeconds()
+    m.inHole = false
     m.videoState = ""
     m.pictureTicks = 0
     m.playingTicks = 0
@@ -135,9 +130,9 @@ sub playerShut()
         m.video.control = "stop"
         m.video.content = invalid
     end if
-    m.video.visible = false
     m.openedUrl = ""
     m.openedRect = invalid
+    m.openedAt = 0
     m.inHole = false
     m.videoState = ""
 end sub
@@ -227,6 +222,7 @@ function playerDebugLine() as string
     if info <> invalid then line = line + "  " + textOf(Int(fieldOf(info, "width", 0))) + "x" + textOf(Int(fieldOf(info, "height", 0)))
     seg = m.video.streamSegment
     if seg <> invalid then line = line + "  seg=" + textOf(Int(fieldOf(seg, "segType", -1)))
+    line = line + "  t=" + textOf(m.pictureTicks)
     return line
 end function
 
@@ -490,11 +486,12 @@ sub onTick()
     else
         m.bufferTicks = 0
     end if
-    ' The first ten ticks after a picture is started are printed, because a remote that stops answering has
-    ' no other way of saying whether the render loop is still turning under it.
+    ' One line per second while a picture is open, because a remote that stops answering has no other way of
+    ' saying whether the render loop is still turning under it - and because the state, the segment type and
+    ' the stream's own size are what tell a live channel that never paints from a box that is still starting.
     if m.openedUrl <> "" then
         m.pictureTicks = m.pictureTicks + 1
-        if m.pictureTicks <= 10 then print "[videodyne] tick "; m.pictureTicks
+        print "[videodyne] live "; m.pictureTicks; " "; playerDebugLine()
     end if
     ' Six seconds of picture is long enough for the node to say what it opened, and it is said once per
     ' tune rather than on every tick.

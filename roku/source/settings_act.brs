@@ -17,12 +17,6 @@ sub settingsActivate(row as dynamic)
         render()
         return
     end if
-    if kind = "fullscreen" then
-        m.autoFullscreen = not m.autoFullscreen
-        if m.autoFullscreen then apiSave("fullscreen", "1") else apiSave("fullscreen", "0")
-        render()
-        return
-    end if
     if kind = "scan" then
         netPost("scan", apiPath("scan", 0), "{}", "scan", invalid)
         return

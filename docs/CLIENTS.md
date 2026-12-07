@@ -9,7 +9,7 @@ Five ways to watch, one server. Everything a client needs comes from the HTTP AP
 | Android TV / Fire TV | `android/`, the `tv` flavor | Kotlin, Jetpack Compose, Media3 | 1118 in `src/tv` + 2317 shared | ExoPlayer |
 | Android (phone) | `android/`, the `phone` flavor | Kotlin, Jetpack Compose, Media3 | 634 in `src/phone` + 2317 shared | ExoPlayer |
 | Desktop | `desktop/`, packaged for Windows, Linux and Raspberry Pi OS | Electron shell + Node supervisor (`embedded.js`, `supervisor.js`) | 806 (`main.js`, the supervisor, `preload.js`, `connect.html`) | the web UI in a `BrowserWindow` |
-| Roku | `roku/` | BrightScript + SceneGraph, no build step and no bundler | 4336 in `source/` (26 files) + 197 in `components/`, and a 12-line manifest | the device's own `Video` node, on the broadcaster's HLS and on the library's own files |
+| Roku | `roku/` | BrightScript + SceneGraph, no build step and no bundler | 4423 in `source/` (26 files) + 196 in `components/`, and a 12-line manifest | the device's own `Video` node, on the broadcaster's HLS and on the library's own files |
 
 The Android figures are `(Get-ChildItem <dir> -Recurse -Filter *.kt | Get-Content | Measure-Object -Line).Lines`
 over `src/tv`, `src/phone` and `src/main`, read on 2026-12-06; `src/test` is 783 more and is not a client.
@@ -187,12 +187,15 @@ here resumes in the browser.
   `desktop/preload.js`), and nothing at all in a browser tab. **Videodyne ▸ Install a local build…** does
   the same thing for a build that has not been tagged yet, which is how a change is reviewed in the
   installed app.
-- **The Roku channel is the TV app's behavior on a different remote.** It starts on the last channel, keeps
-  the guide one Back away from the picture, and a held OK opens the sheet over it. Two things the remote
-  and the platform force: a Roku remote has no digit keys, so number entry is a dialog opened with **Play**
-  (the one input divergence in this table), and `channelup`/`channeldown` exist only inside a `TimeGrid`,
-  so the guide is drawn by the channel itself. Its settings screen carries the same nine themes, the same
-  server switches and the same PIN pairing as the TV app's, because a television is a television.
+- **The Roku channel is the TV app's behavior on a different remote.** It opens on the guide, with the cursor
+  on the channel watched last and nothing playing until one is chosen, and a chosen channel fills the screen
+  with the guide one Back away. Up from the first channel puts the cursor in the filter strip -
+  Left/Right walk it and Down comes back to the grid - which is how On demand and Settings are reached;
+  a held OK opens the sheet over the guide. Two things the remote and the platform force: a Roku remote has
+  no digit keys, so number entry is a dialog opened with **Play** (the one input divergence in this table),
+  and `channelup`/`channeldown` exist only inside a `TimeGrid`, so the guide is drawn by the channel itself.
+  Its settings screen carries the same nine themes, the same server switches and the same PIN pairing as the
+  TV app's, because a television is a television.
 - **A client feature is a server feature only if the API grows.** Adding a control to one client means
   a route in `docs/API.md` and a note in this table; anything else is presentation.
 - **The desktop app installs what it is missing, at setup time or later.** The Windows installer asks

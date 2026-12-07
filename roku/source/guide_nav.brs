@@ -163,8 +163,26 @@ end sub
 ' Any arrow pressed while the cursor sits on one of the two entries is a viewer back in the grid: the
 ' cursor returns to the filter the guide is showing, so OK tunes rather than reopening a screen.
 sub guideStripLeave()
+    m.stripFocus = false
     if m.chips.Count() = 0 then return
     if m.stripIdx >= m.chips.Count() then guideStripSync()
+end sub
+
+' Up from the first channel puts the cursor in the strip, on the chip the guide is filtered by. False when
+' there is no strip to enter, so the caller can fall through to moving the row. Issue #234: without this the
+' chips - and the two stops after them, On Demand and Settings - could only be reached with Rewind and
+' Fast-forward, and the next arrow threw the cursor back out.
+function guideStripEnter() as boolean
+    if m.chips.Count() = 0 then return false
+    m.stripFocus = true
+    m.stripIdx = guideStripIndex()
+    return true
+end function
+
+' Down from the strip: the cursor goes back to the row it left, and the highlight returns to the grid.
+sub guideStripExit()
+    m.stripFocus = false
+    guideStripSync()
 end sub
 
 ' A row tunes when the programme under the cursor is the one on air, or when nothing airs at all - a

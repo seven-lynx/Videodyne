@@ -35,6 +35,9 @@ sub drawChips(g as object, t as object)
     y = 24
     w = guideWidth()
     mkRect(g, x, y, w, 46, t.panel)
+    ' The strip draws itself focused while the arrows are in it (issue #234), so a viewer can see where the
+    ' remote is pointing: the panel gets the theme's outline, and the grid drops its row highlight.
+    if m.stripFocus then mkBorder(g, x, y, w, 46, t.selLine, 2)
     ' Every stop on the strip is one cursor (m.stripIdx): the chips, then the two entries the TV app keeps
     ' on the right of them.
     cursor = x + 8
@@ -260,7 +263,9 @@ end sub
 
 sub drawRow(g as object, t as object, row as dynamic, x as dynamic, y as dynamic, plateW as dynamic, rowH as dynamic)
     ch = m.channels[row]
-    selected = row = m.selRow
+    ' While the arrows are in the strip the grid has no cursor: two highlights would say two things about
+    ' where the remote is pointing.
+    selected = row = m.selRow and not m.stripFocus
     playing = ch.id = m.playingId
     plate1 = t.chan1
     plate2 = t.chan2
@@ -346,6 +351,11 @@ end sub
 sub drawGuideFooter(g as object, t as object)
     y = 322 + guideRowHeight() * guideRowsVisible()
     hint = "Up / Down a channel  -  Left / Right a program  -  OK watch  -  Hold OK for the sheet  -  Play a number  -  Back"
+    ' Up from the first channel is the way into the strip, and the strip is the only way to On Demand and
+    ' Settings, so the hint says so where a viewer is looking for it (issue #234).
+    if m.stripFocus then
+        hint = "Left / Right a filter  -  OK opens On demand and Settings on the last two  -  Down back to the channels"
+    end if
     mkLine(g, guidePadX(), y + 4, guideWidth(), lineFor(16), hint, 16, t.dim)
     if m.canSkip and m.playingId > 0 then mkLine(g, guidePadX(), y + 4 + lineFor(16), guideWidth(), lineFor(16), "An advert break is on air on the channel you are watching - hold OK over the picture to cut it.", 16, t.accent)
 end sub

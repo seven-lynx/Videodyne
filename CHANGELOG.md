@@ -118,6 +118,27 @@ here.
 
 ### Fixed
 
+- **The Roku guide's chips could not be reached with the remote.** Up from the first channel did nothing -
+  `guideStepRow()` clamped the row and returned - so the strip's cursor could only be moved with Rewind and
+  Fast-forward, and the next arrow sent it back to the grid. On Demand and Settings, the two stops at the
+  far end of the strip, were therefore unreachable, and Settings is the only screen holding the address, the
+  access key and the pair-by-PIN route. Up from the first channel now puts the cursor in the strip on the
+  chip the guide is filtered by, Left and Right walk it (a chip applies as it passes, the last two stops
+  only park), OK opens them, and Down hands the cursor back to the grid on the row it left. The strip draws
+  itself focused and the grid drops its row highlight, so the remote's pointing is visible. Issue #234.
+
+- **The Roku channel's picture node is inert now, and its start reports itself.** A film plays with a picture
+  on the same node in the same full-screen rectangle, so the presentation was never the fault of a channel
+  that plays only its audio; what is left to tell apart is a live stream with no video track from one the
+  box cannot decode. The node is `visible`, 1920x1080 and `[0,0]` from `MainScene.xml` and the channel writes
+  nothing to it but `content` and `control` - never a rectangle, never a visibility - and a chosen program
+  always fills the screen. For the first thirty seconds of a start the banner shows the node's state, the
+  segment type and the stream's own size with a ticking counter, the dev console gets a line a second while
+  a picture is open and a line for every remote press, and the key handler and the paint are wrapped so a
+  throw names itself instead of leaving a frozen frame. The guided preview - the channel in the guide's
+  header - is dormant until a live picture is proven, and the "go fullscreen when a program is chosen"
+  setting goes with it, because a chosen program now always does. The channel is version 0.2.12 build 21.
+
 - **The Roku channel froze with its audio still playing.** Build 19 gave the scene a second `Video` node, on
   the theory that one node could not be both the whole screen and the guide's hole. A scene will not keep
   two: one has to be fully stopped and removed, and the second stream fails to get a media player - which

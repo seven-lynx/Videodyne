@@ -263,6 +263,25 @@ test('the guide strip ends in On demand and Settings, and a chip changes the row
     'a chip moved the highlight and the counts over a list that never changed');
   assert.match(keys, /libOpen\(\)/, 'the guide has no way to open the library');
   assert.match(keys, /m\.stripIdx = m\.chips\.Count\(\)/, 'OK on On demand is the chain the strip needs');
+  // The strip is a place the arrows enter and leave (#234). Without that the chips - and the two stops
+  // after them, On Demand and Settings - could only be reached with Rewind and Fast-forward, and the next
+  // arrow threw the cursor back out, so Settings was unreachable from the guide at all.
+  const draw = read('source/view_guide.brs');
+  assert.match(guide, /m\.stripFocus = false/, 'the strip starts with the cursor in it');
+  assert.match(nav, /^function guideStripEnter\(\) as boolean/m, 'nothing can put the cursor in the strip');
+  assert.match(nav, /m\.stripFocus = true[\s\S]*m\.stripIdx = guideStripIndex\(\)/,
+    'entering the strip does not park the cursor on the chip the guide is filtered by');
+  assert.match(nav, /^sub guideStripExit\(\)/m, 'nothing can bring the cursor back out of the strip');
+  assert.match(keys, /if key = "up" then[\s\S]*if m\.selRow = 0 and guideStripEnter\(\) then/,
+    'Up from the first channel does not reach the strip');
+  assert.match(keys, /if m\.stripFocus then[\s\S]*if key = "down" then\s*\r?\n\s*guideStripExit\(\)/,
+    'Down inside the strip does not hand the cursor back to the grid');
+  assert.match(keys, /if m\.stripFocus then[\s\S]*guideStepFilter\(1\)/,
+    'Left and Right do not walk the strip while the cursor is in it');
+  assert.match(draw, /if m\.stripFocus then mkBorder\(g, x, y, w, 46, t\.selLine, 2\)/,
+    'the strip does not draw itself focused');
+  assert.match(draw, /selected = row = m\.selRow and not m\.stripFocus/,
+    'the grid keeps its own highlight while the cursor is in the strip');
 });
 
 test('the scene paints before it asks for anything, and a start-up that throws says why', () => {
@@ -492,8 +511,8 @@ test('the status is drawn once, and its sentence is derived rather than left beh
   // it, the label is only for a surface with no panel, and the header stops telling a connected viewer to
   // set an address he has already set.
   const code = (text) => text.split(/\r?\n/).filter((line) => !/^\s*'/.test(line)).join('\n');
-  const render = code(read('source/view.brs')).match(/^sub render\(\)[\s\S]*?\nend sub/m);
-  assert.ok(render, 'source/view.brs has no render()');
+  const render = code(read('source/view.brs')).match(/^sub renderNow\(\)[\s\S]*?\nend sub/m);
+  assert.ok(render, 'source/view.brs has no renderNow()');
   assert.match(render[0], /guideDraws/, 'the scene label and the guide panel are never told apart');
   assert.match(render[0], /not guideDraws/, 'the label is drawn over the guide that draws the same sentence');
   const close = code(read('source/settings.brs')).match(/^sub settingsClose\(\)[\s\S]*?\nend sub/m);
@@ -785,16 +804,18 @@ test('the picture is drawn on a plane behind every screen, so a screen may only 
   const player = read('source/player.brs');
   const videos = [...scene.matchAll(/<Video\b[^>]*>/g)].map((m) => m[0]);
   assert.equal(videos.length, 1, `the scene declares ${videos.length} Video nodes, and it will not keep two`);
+  assert.match(videos[0], /visible="true"/, 'the picture node starts hidden, so its surface is allocated while it is invisible');
   assert.deepEqual([...player.matchAll(/observeField\(\s*"state"/g)].map((m) => m[0]), [],
     'the picture watches its own state, so a callback runs inside a state change');
-  // Configure the empty node, then hand it the source: a surface is allocated at content-set time.
+  // The node is inert: its geometry and visibility come from MainScene.xml, and the channel only ever hands
+  // it content. A video surface is allocated when the content is set, so a node that is never resized,
+  // moved or hidden is the least fragile thing the platform offers.
   const open = player.match(/^sub playerOpen\(url as string, format as string, startAt as dynamic\)[\s\S]*?\r?\nend sub/m);
   assert.ok(open, 'source/player.brs has no playerOpen(), so the node is given content in more than one place');
-  const rectAt = open[0].indexOf('m.video.translation =');
-  const widthAt = open[0].indexOf('m.video.width =');
-  const contentAt = open[0].indexOf('m.video.content =');
-  assert.ok(rectAt > 0 && widthAt > rectAt && contentAt > widthAt,
-    'the picture is resized after it is given content, which is the surface it never recovers');
+  const touched = [...(player + read('source/vod.brs')).matchAll(/m\.video\.(translation|width|height|visible)\s*=/g)].map((m) => m[0]);
+  assert.deepEqual(touched, [], 'the picture node is moved, resized or hidden by the channel');
+  assert.match(open[0], /m\.video\.content = content[\s\S]*m\.video\.control = "play"/,
+    'the picture is started without content, or the control is set in another order');
   assert.match(open[0], /if m\.openedUrl = url and playerSameRect\(rect\) then return/,
     'a picture already open is opened again, which is a re-open loop waiting for a reason');
   const shut = player.match(/^sub playerShut\(\)[\s\S]*?\r?\nend sub/m);
@@ -802,10 +823,8 @@ test('the picture is drawn on a plane behind every screen, so a screen may only 
   assert.match(shut[0], /m\.video\.content = invalid/, 'nothing ever lets the node go of its source');
   const cleared = [...player.matchAll(/m\.video\.content = invalid/g)].length;
   assert.equal(cleared, 1, `content is cleared in ${cleared} places; it belongs to playerShut() alone`);
-  // The rectangle is one function, so the guide's stencil and the node cannot disagree.
+  // The rectangle is one function, so the day the guide's hole comes back it is one edit.
   assert.match(player, /^function playerRect\(\) as object/m, 'source/player.brs has no playerRect()');
-  assert.match(player, /if m\.mode = "guide" and m\.guideVisible then return guidePreviewRect\(m\.theme\)/,
-    'the guide no longer puts the picture in its hole');
   const view = read('source/view.brs').replace(/^\s*'.*$/gm, '');
   assert.match(view, /playerRegroup\(\)[\s\S]*renderGuide\(\)/,
     'the picture is regrouped after the guide decided whether to cut its hole');

@@ -23,7 +23,6 @@ sub init()
     m.themeId = apiSetting("theme")
     if m.themeId = "" then m.themeId = "classic"
     m.theme = themeById(m.themeId)
-    m.autoFullscreen = apiSetting("fullscreen") = "1"
     m.mode = "guide"
     m.guideVisible = true
     m.spanMin = 180

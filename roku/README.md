@@ -6,7 +6,7 @@ TV app, side-loaded onto a Roku in developer mode. No build step: `manifest`, `s
 
 ## Install it
 
-1. On the Roku: **Settings ▸ System ▸ Advanced system settings ▸ Developer mode**, enable it, accept the
+1. On the Roku: **Settings â–¸ System â–¸ Advanced system settings â–¸ Developer mode**, enable it, accept the
    agreement, set a password, and write down the IP address it shows.
 2. On this machine, build the package, and read the version back out of it:
 
@@ -22,7 +22,7 @@ TV app, side-loaded onto a Roku in developer mode. No build step: `manifest`, `s
    ```
 
    The `Select-String` line prints three lines: `major_version=0`, `minor_version=2` and
-   `build_version=20`, read from the `manifest` **inside** the zip, because that copy is the one the
+   `build_version=21`, read from the `manifest` **inside** the zip, because that copy is the one the
    installer compares and the file beside it on disk is not. The package's `build_version` has to be above
    the channel on the television, or the upload is declined in one line and the screen keeps the build that
    was already there (`When an install does not take`, below) - so a package built before a bump reads like
@@ -36,7 +36,7 @@ TV app, side-loaded onto a Roku in developer mode. No build step: `manifest`, `s
 4. The channel appears on the Roku's home screen as **Videodyne**. Open it, type the server's address -
    `192.168.1.110` is enough, it takes the published `8420`; add `:port` only if your server answers on a
    different one, and `http://` in front is fine in any letter case - and either the access key from
-   **Setup ▸ Settings ▸ Security** or the eight characters the server shows in **Setup ▸ Network ▸ Pair a
+   **Setup â–¸ Settings â–¸ Security** or the eight characters the server shows in **Setup â–¸ Network â–¸ Pair a
    device** (the settings screen has a row for each). The address is asked for before it is kept: an address
    that does not answer says so on the screen, and nothing is stored.
 
@@ -56,10 +56,10 @@ Five things cost a build, or an hour, if you meet them first at the television:
   appears to work and the channel on the screen is the one you already had.
 - **Deleting the channel does not clear it.** The address, the key and the last channel live in the
   channel's own registry, which outlives the package: a reinstall comes back holding the address that did
-  not work, and looks identical to a reinstall that failed. Clear it with **Settings ▸ Forget this server
+  not work, and looks identical to a reinstall that failed. Clear it with **Settings â–¸ Forget this server
   and its key**, which needs the channel to start - and a channel that cannot start still opens Settings on
   OK.
-- **ECP is limited by default.** **Settings ▸ System ▸ Advanced system settings ▸ Control by mobile apps**
+- **ECP is limited by default.** **Settings â–¸ System â–¸ Advanced system settings â–¸ Control by mobile apps**
   is set to **Limited**, and that answers `403` to `/query/apps` and `/keypress/*`: a script can install and
   launch the channel but cannot press a key on it. `/launch/dev` and `/query/active-app` still work, which is
   enough to install it, start it, and read the version it reports.
@@ -68,7 +68,7 @@ Five things cost a build, or an hour, if you meet them first at the television:
   beacon line alone: that is the clean read.
 - **A channel that stays on the splash image is saying nothing on purpose.** Roku holds the splash up until
   the scene paints, so a build that never paints has thrown on the way up; from 0.2.6 it also writes the
-  reason on screen as `Videodyne could not start: …`. A sentence there means the fault is in the channel's
+  reason on screen as `Videodyne could not start: â€¦`. A sentence there means the fault is in the channel's
   start and not in the install. From 0.2.7 that sentence names the step it stopped in and the `file(line)` of
   the first frame its backtrace gives, the whole catch is printed on the dev console, and a guide that throws
   while it loads or tunes leaves a painted guide with the reason on it instead of a failure screen. From
@@ -104,16 +104,25 @@ Five things cost a build, or an hour, if you meet them first at the television:
   is what froze the screen and the remote while the audio played on - and its state is read from the
   one-second tick rather than watched, so nothing of the channel runs inside a video state callback. The
   picture is configured while the node holds nothing and given its source afterwards; `open` and `opened`
-  on the dev console, then ten tick lines, say where a picture that never arrives stopped.
+  on the dev console, then ten tick lines, say where a picture that never arrives stopped. From 0.2.12 build
+  21 the guide's chips are reachable with the remote - Up from the first channel puts the cursor in the strip,
+  Left and Right walk it, Down comes back to the grid - so On demand and Settings can be opened without
+  holding OK over a row. The picture node is inert: its rectangle and visibility come from `MainScene.xml`
+  and the channel only ever hands it a source, a chosen program always fills the screen, and for the first
+  thirty seconds of a start the banner carries the node's state, the segment type and the stream's own size,
+  which is what tells a live channel that never paints from a box that is still starting.
 
 ## The remote
 
 | Where | Key | Does |
 |---|---|---|
-| Guide | up / down | previous / next channel |
+| Guide | up / down | previous / next channel; **up from the first one** puts the cursor in the strip |
 | Guide | left / right | previous / next program in the row |
+| Strip | left / right, rewind / fast-forward | the filters, then On demand and Settings |
+| Strip | OK | open On demand or Settings on the last two stops |
+| Strip | down | back to the channels |
 | Guide | OK | watch; on the strip's last two stops, open On demand or Settings; **held** OK opens the program sheet |
-| Guide | options (✱) | the program sheet |
+| Guide | options (âœ±) | the program sheet |
 | Guide | play | asks for a channel number |
 | Guide | rewind / fast-forward | steps the strip: the filters, then On demand and Settings |
 | Guide | replay | back to All channels |
@@ -124,11 +133,11 @@ Five things cost a build, or an hour, if you meet them first at the television:
 | Watching | pause / playonly | the two keys a pause-aware channel gets instead of one toggle |
 | Watching | replay | previous channel |
 | Watching | OK | the guide; **held** OK cuts the ad break |
-| Watching | options (✱) | the banner |
+| Watching | options (âœ±) | the banner |
 | Watching | back | leaves the channel for this viewer alone |
 | Library | left / right, up / down | tiles and shelves |
 | Library | OK | open; on a film's page it runs the chosen action |
-| Library | options (✱) | See all, and the grid's chips |
+| Library | options (âœ±) | See all, and the grid's chips |
 | Library | rewind / fast-forward | Home / Movies / TV Shows |
 | Library | back | the guide |
 | Film | left / right | 30 seconds back or forward |
@@ -172,5 +181,5 @@ cd roku; bsc --create-package false --copy-to-staging false
 ## What it does not prove
 
 Neither check can prove a picture: the first HLS frame, a held OK on a real remote, and a seek inside the
-server's own buffer are the device's to answer. The plan's §10 records the install verdict, and nothing
+server's own buffer are the device's to answer. The plan's Â§10 records the install verdict, and nothing
 here claims one.

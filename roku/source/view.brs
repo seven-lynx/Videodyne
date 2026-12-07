@@ -4,6 +4,17 @@
 
 ' Which layer is up, then only that layer is rebuilt.
 sub render()
+    ' A paint that throws used to leave the last frame up for good with nothing said about it - the frozen
+    ' screen a viewer reports and cannot describe. The catch prints the reason and the line, and the channel
+    ' keeps answering keys, so the next key paints again.
+    try
+        renderNow()
+    catch e
+        print "[videodyne] paint failed: " + textOf(fieldOf(e, "message", "")) + " - " + errorFrame(e)
+    end try
+end sub
+
+sub renderNow()
     if m.theme = invalid then m.theme = themeById(m.themeId)
     ' One picture at a time is settled here, before any layer is drawn: the guide cuts its hole only while
     ' the preview node is holding the picture, so the two decisions have to be the same one.

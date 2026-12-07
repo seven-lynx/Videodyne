@@ -15,6 +15,9 @@ sub guideReset()
     m.filterId = apiSetting("filter")
     if m.filterId = "" then m.filterId = "all"
     m.stripIdx = 0
+    ' The strip is a place the cursor can be in and out of (issue #234): Up from the first row puts it
+    ' there, Down brings it back to the grid.
+    m.stripFocus = false
     m.selRow = 0
     m.selProg = invalid
     m.viewStart = 0
