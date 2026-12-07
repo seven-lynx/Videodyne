@@ -836,7 +836,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
                 heroPlot()
             }.onFailure {
                 libLoading = false
-                libError = it.message ?: "Could not read the library"
+                libError = Api.describe(it, api.base)
             }
         }
     }
@@ -861,7 +861,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
                 libLoading = false
             }.onFailure {
                 libLoading = false
-                libError = it.message ?: "Could not read the library"
+                libError = Api.describe(it, api.base)
             }
         }
     }
@@ -969,6 +969,24 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     }
 
     private fun guideKey(code: Int, repeat: Int): Boolean {
+        // Back means one thing across the whole screen, whichever zone the focus is in: hide the guide over a
+        // playing channel, step up to the chips from a row, and ask to exit from the chips.
+        if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_ESCAPE || code == KeyEvent.KEYCODE_BUTTON_B) {
+            return when (TvNav.guideBack(playingId != null, onChips = zone == Zone.TOOLBAR)) {
+                TvNav.GuideBack.PICTURE -> {
+                    guideVisible = false
+                    true
+                }
+                // the top of the guide in one press, keeping the chip the guide is filtered by
+                TvNav.GuideBack.CHIPS -> {
+                    zone = Zone.TOOLBAR
+                    toolbarIdx = visibleFilters.indexOf(filter).coerceAtLeast(0)
+                    true
+                }
+                // nothing above the chips: this is the last way out, and it asks twice like the picture does
+                TvNav.GuideBack.EXIT -> exitPrompt()
+            }
+        }
         if (zone == Zone.TOOLBAR) return toolbarKey(code, repeat)
         val now = nowSec
         when (code) {
@@ -1004,14 +1022,6 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             KeyEvent.KEYCODE_GUIDE -> if (playingId != null) guideVisible = false
             KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SETTINGS -> openSettings()
             KeyEvent.KEYCODE_MEDIA_STOP -> if (playingId != null) stopAndShowGuide() else return false
-            KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BUTTON_B -> {
-                if (playingId != null) {
-                    guideVisible = false
-                } else {
-                    // nothing playing: this is the last way out, and it asks twice like the picture does
-                    return exitPrompt()
-                }
-            }
             else -> return false
         }
         return true
@@ -1023,7 +1033,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         when (code) {
             KeyEvent.KEYCODE_DPAD_LEFT -> toolbarIdx = (toolbarIdx - 1).coerceAtLeast(0)
             KeyEvent.KEYCODE_DPAD_RIGHT -> toolbarIdx = (toolbarIdx + 1).coerceAtMost(filters.size + 1)
-            KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BUTTON_B -> zone = Zone.GRID
+            KeyEvent.KEYCODE_DPAD_DOWN -> zone = Zone.GRID
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> if (repeat == 0) when {
                 toolbarIdx < filters.size -> applyFilter(filters[toolbarIdx])
                 toolbarIdx == filters.size -> openLibrary()   // the last entry but one: the library

@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -207,14 +208,26 @@ private fun Header(vm: AppVm, t: WbtvTheme, u: Float, pvW: Float, modifier: Modi
 @Composable
 private fun Toolbar(vm: AppVm, t: WbtvTheme, u: Float) {
     val filters = vm.visibleFilters
+    // The chips take what is left and the two actions keep their own space. A guide whose server offers a
+    // channel group adds a chip per group, and past the row's width the weight spacer used to collapse and
+    // push "On demand" and "Settings" off the right edge of the screen.
+    val strip = rememberLazyListState()
+    val onChips = vm.zone == Zone.TOOLBAR && vm.toolbarIdx < filters.size
+    LaunchedEffect(onChips, vm.toolbarIdx) {
+        if (onChips) strip.animateScrollToItem(vm.toolbarIdx)   // the focused chip is always on screen
+    }
     Row(
         Modifier.fillMaxWidth().height((30f * u).dp).background(t.panel).padding(horizontal = 12.dp * u),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp * u),
     ) {
-        filters.forEachIndexed { i, f ->
-            Chip("${f.label}  ${vm.allChannels.count(f.test)}", vm.filter == f, vm.zone == Zone.TOOLBAR && vm.toolbarIdx == i, t, u)
+        LazyRow(
+            Modifier.weight(1f).fillMaxHeight(), state = strip,
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp * u),
+        ) {
+            itemsIndexed(filters) { i, f ->
+                Chip("${f.label}  ${vm.allChannels.count(f.test)}", vm.filter == f, vm.zone == Zone.TOOLBAR && vm.toolbarIdx == i, t, u)
+            }
         }
-        Spacer(Modifier.weight(1f))
         Chip("▤  On demand", false, vm.zone == Zone.TOOLBAR && vm.toolbarIdx == filters.size, t, u)
         Chip("⚙  Settings", false, vm.zone == Zone.TOOLBAR && vm.toolbarIdx == filters.size + 1, t, u)
     }
@@ -242,7 +255,7 @@ private fun Chip(text: String, active: Boolean, focused: Boolean, t: WbtvTheme, 
 
 @Composable
 private fun Guide(vm: AppVm, t: WbtvTheme, u: Float, totalW: Dp, modifier: Modifier) {
-    val chW = (196f * u).dp
+    val chW = (152f * u).dp   // the plate: a number and a name, not a fifth of the screen
     val rowH = (46f * u).dp
     val headH = (24f * u).dp
     val dpPerMin = (totalW - chW).value / AppVm.SPAN_MIN.toFloat()

@@ -127,7 +127,7 @@ class LibraryWireTest {
         val older = json.decodeFromString<ItemDetail>("""{"id":7,"title":"Heat","year":1995}""")
         assertNull(older.showId)
         assertEquals("", older.kind)
-        assertNull(older.runtime)
+        assertEquals(0, older.runtime) // absent, and not a length: 0 is what "no runtime" has always meant here
         assertEquals(emptyList<Actor>(), older.actors)
         assertEquals(emptyList<String>(), older.studios)
     }
@@ -150,5 +150,23 @@ class LibraryWireTest {
         assertFalse(older.canSkip)
         assertNull(older.kind)
         assertEquals(1764979200L, older.now)
+    }
+
+    @Test
+    fun aRuntimeThatIsNotWholeDecodesInWholeSeconds() {
+        // `items.runtime` is REAL (`src/db.js:40`): the probe stores the 6087.518 seconds ffprobe measured, and
+        // a series sums its episodes into 60870.21000000001. Reading either as an Int used to refuse the whole
+        // payload instead of one field, so the library screen drew no rails at all on a Fire TV.
+        val text = """{"screen":"home","now":1764979200,"year":2026,"rows":[
+            {"id":"added","title":"Recently added","kind":"added","scope":{},"total":2,"items":[
+              {"key":"s1","kind":"series","id":1,"title":"Drift","runtime":60870.21000000001,"episodes":9},
+              {"key":"m2","kind":"movie","id":2,"title":"Arrival","runtime":6087.518}]}],
+          "facets":{"genre":[],"year":[],"type":{"movie":1,"series":1}}}"""
+        val page = json.decodeFromString<Rows>(text)
+        assertEquals(60870, page.rows[0].items[0].runtime)
+        assertEquals(6088, page.rows[0].items[1].runtime)
+        // a series page and an item's own page carry the same column, and a sheet is a screen too
+        assertEquals(1835, json.decodeFromString<Episode>("""{"id":7,"title":"Pilot","runtime":1834.518}""").runtime)
+        assertEquals(1835, json.decodeFromString<ItemDetail>("""{"id":7,"title":"Pilot","runtime":1834.518}""").runtime)
     }
 }

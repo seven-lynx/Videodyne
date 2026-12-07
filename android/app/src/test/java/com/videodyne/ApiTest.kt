@@ -2,6 +2,7 @@ package com.videodyne
 
 import java.io.IOException
 import java.net.ConnectException
+import java.net.URL
 import javax.net.ssl.SSLHandshakeException
 import kotlinx.serialization.SerializationException
 import org.junit.Assert.assertEquals
@@ -105,22 +106,40 @@ class ApiTest {
 
     @Test fun theLibraryAsksWhatTheWebAsks() {
         // `public/ondemand.js` builds these two queries, and the app has to ask the same question with the
-        // same names in the same order - or one shelf answers two clients two ways.
+        // same names in the same order - or one shelf answers two clients two ways. The builders speak paths:
+        // `request` is the one place that puts the base in front of them.
         val api = Api("192.168.1.110:8420")
-        assertEquals("http://192.168.1.110:8420/api/ondemand?sort=title&offset=0&limit=200", api.ondemandUrl())
+        assertEquals("/api/ondemand?sort=title&offset=0&limit=200", api.ondemandUrl())
         assertEquals(
-            "http://192.168.1.110:8420/api/ondemand?sort=added&type=movie&genre=Science%20Fiction&offset=40&limit=60",
+            "/api/ondemand?sort=added&type=movie&genre=Science%20Fiction&offset=40&limit=60",
             api.ondemandUrl(RailScope(type = "movie", sort = "added", genre = "Science Fiction"), offset = 40, limit = 60),
         )
         // a decade rail narrows by tens, and a page that asks for no limit gets the default one rather than none
         assertEquals(
-            "http://192.168.1.110:8420/api/ondemand?sort=title&type=series&decade=1990&offset=0&limit=200",
+            "/api/ondemand?sort=title&type=series&decade=1990&offset=0&limit=200",
             api.ondemandUrl(RailScope(type = "series", decade = 1990), limit = 0),
         )
-        assertEquals("http://192.168.1.110:8420/api/ondemand/rows?screen=movies&viewer=abc-123", api.rowsUrl("movies", "abc-123"))
-        assertEquals("http://192.168.1.110:8420/api/ondemand/rows?screen=home", api.rowsUrl()) // no viewer, no query
-        assertEquals("http://192.168.1.110:8420/api/ondemand/progress?viewer=abc-123&item=42", api.placeUrl("abc-123", 42))
+        assertEquals("/api/ondemand/rows?screen=movies&viewer=abc-123", api.rowsUrl("movies", "abc-123"))
+        assertEquals("/api/ondemand/rows?screen=home", api.rowsUrl()) // no viewer, no query
+        assertEquals("/api/ondemand/progress?viewer=abc-123&item=42", api.placeUrl("abc-123", 42))
+        // the player and the posters are handed a whole URL, because nobody composes one for them
         assertEquals("http://192.168.1.110:8420/vod/42/file", api.vodFileUrl(42))
+    }
+
+    @Test fun everyQueryParsesOnceTheBaseIsOnIt() {
+        // What a call actually does: `request` builds `URL(base + path)`. A builder that carried the base as
+        // well put it on twice - `http://192.168.1.110:8420http://192.168.1.110:8420/api/ondemand/rows?...` -
+        // and the URL parser read the port as `8420http`, so the library answered `For input string: "8420http"`
+        // and drew nothing. Composing the URL here is what makes that regression a red test.
+        val api = Api("192.168.1.110:8420")
+        for (path in listOf(
+            api.ondemandUrl(), api.rowsUrl(), api.placeUrl("viewer1", 42), api.airingUrl(7), api.skipUrl(7),
+        )) {
+            assertTrue(path, path.startsWith("/api/"))
+            val url = URL(api.base + path)
+            assertEquals("192.168.1.110", url.host)
+            assertEquals(8420, url.port)
+        }
     }
 
     // ---- the sentence a failure shows -------------------------------------------

@@ -98,6 +98,23 @@ here.
 
 ### Fixed
 
+- **The Android TV app's On demand screen opens the library.** Every question the library asked went out
+  with the server's address on it twice — `http://192.168.8.227:8420http://192.168.8.227:8420/api/…` — so
+  the screen showed `For input string: "8420http"` and no rails. All three ask correctly now — the grid, the
+  rails and the stored place — which also restores resume points: the place a film stopped at is read back
+  instead of failing quietly, so **Resume at 14:02** and Continue watching fill in. A runtime the probe
+  measured as a fraction of a second (`6087.518`) no longer stops the screen from decoding: the app reads
+  whole seconds, and a series sums its episodes whole on the server. A library that cannot be read says why
+  in a sentence — the address it tried, and whether it answered — instead of a message from the decoder.
+- **The guide's toolbar keeps its own buttons on the screen.** A server that offers a channel group adds a
+  chip per group, and past the row's width **On demand** and **Settings** were pushed off the right edge.
+  The chips now take the width that is left and the two buttons keep theirs, with the focused chip scrolled
+  into view.
+- **The channel column is narrower**, so a short channel name no longer leaves a fifth of the screen empty
+  beside it, and the programs gain the difference.
+- **Back in the guide goes up to the filter chips** instead of hiding the guide from wherever the cursor is,
+  so a viewer forty rows down is one press from the chips; one more press from the chips leaves the guide for
+  the picture, and with nothing playing it is the twice-asking exit.
 - The **container installs a named yt-dlp release** — the same one the desktop installer pins — and
   checks the file against a recorded digest before it runs it. Until now the image took whatever the
   project's newest release was on the day it was built, so two images a week apart could resolve a music

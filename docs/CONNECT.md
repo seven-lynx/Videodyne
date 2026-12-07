@@ -174,7 +174,7 @@ The address is still typed by hand, and the four ways it goes wrong are the same
 | What the screen says | What it means |
 |---|---|
 | "...won't stream to it unencrypted..." | you typed `http://` in front of an internet address: drop the scheme and let the app choose `https` |
-| "The certificate at ... isn't one this phone trusts" | the certificate is for another name, is self-signed, or has expired: step 4 |
+| "The certificate at ... isn't one this device trusts" | the certificate is for another name, is self-signed, or has expired: step 4 |
 | "...answered, but not with Videodyne's API" | something else answered - a router page, or the wrong port |
 | "...didn't answer" | no route: the bind (step 1), the door (step 6), or a VPN that is not connected |
 

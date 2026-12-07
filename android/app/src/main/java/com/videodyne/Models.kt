@@ -54,7 +54,8 @@ data class ItemDetail(
     val actors: List<Actor> = emptyList(),
     val genres: List<String> = emptyList(),
     val studios: List<String> = emptyList(),
-    val runtime: Int? = null,
+    @Serializable(with = WholeSeconds::class)
+    val runtime: Int = 0,
     // the series this item belongs to, and what it is: a guide row carries neither, so this is what lets
     // a sheet offer Go to Series (null for a film that belongs to none)
     val showId: Int? = null,
@@ -89,6 +90,7 @@ data class CatalogueRow(
     val title: String = "",
     val year: Int? = null,
     val genres: List<String> = emptyList(),
+    @Serializable(with = WholeSeconds::class)
     val runtime: Int = 0,
     val episodes: Int = 0,
     val newest: Int = 0,
@@ -160,6 +162,7 @@ data class Episode(
     val year: Int? = null,
     val rating: Double? = null,
     val mpaa: String? = null,
+    @Serializable(with = WholeSeconds::class)
     val runtime: Int = 0,
     val season: Int? = null,
     val episode: Int? = null,

@@ -74,7 +74,9 @@ function catalogue(db) {
       byShow.set(e.show_id, s);
     }
     s.episodes++;
-    s.runtime += e.runtime || 0;
+    // whole seconds, one episode at a time: the probe stores what ffprobe measured (`6087.518`), and a sum of
+    // those drifts (`60870.21000000001`), which a client reading an integer refuses outright
+    s.runtime += Math.round(e.runtime || 0);
     // a series is what a person picks and an episode is what plays, so the row says it can play when any
     // one of its episodes can
     s.file ||= !!fileAt(e.path, e.lib_root);
