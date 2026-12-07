@@ -89,7 +89,13 @@ sub settingsDialogRun(what as string, typed as string)
             settingsPair(typed)
         end if
     catch e
-        m.settingsNote = "That did not work: " + textOf(fieldOf(e, "message", "the screen stopped")).Trim()
+        detail = textOf(fieldOf(e, "message", "the screen stopped")).Trim()
+        where = errorWhere(e)
+        if where <> "" then
+            m.settingsNote = "That did not work at " + where + ": " + detail
+        else
+            m.settingsNote = "That did not work: " + detail
+        end if
         settingsReport(what, e)
         render()
     end try
@@ -128,18 +134,48 @@ sub settingsReport(what as string, e as dynamic)
 end sub
 
 ' Eight characters off the server's own screen, spent once (src/auth.js:216-241). The key it answers with
-' is the thing that gets stored, so a viewer never copies thirty-two characters out of a browser.
+' is the thing that gets stored, so a viewer never copies thirty-two characters out of a browser. The
+' server's own sentence is carried back on a refusal, and the alphabet is checked here first so a typo is
+' named without a round trip.
 sub settingsPair(pin as string)
+    if apiBase() = "" then
+        m.settingsNote = "Enter the server address first, then come back to the PIN."
+        render()
+        return
+    end if
     typed = UCase(pin).Replace("-", "").Replace(" ", "")
     if Len(typed) <> 8 then
         m.settingsNote = "A PIN is eight characters; that is " + Len(typed).ToStr() + "."
         render()
         return
     end if
+    bad = ""
+    for i = 1 to Len(typed)
+        g = Mid(typed, i, 1)
+        if Instr(1, "23456789ABCDEFGHJKMNPQRSTVWXYZ", g) = 0 and bad = "" then bad = g
+    end for
+    if bad <> "" then
+        m.settingsNote = "A PIN cannot contain " + bad + ". It is 2-9 and the letters other than I, O, L and U."
+        render()
+        return
+    end if
+    ' Ask whether a pairing is open before redeeming, so "nothing is armed" is never reported as a spent
+    ' PIN - the two share a 401, and only this open route can tell them apart (src/auth.js:241).
+    status = apiGetJson(apiPath("pairStatus", 0))
+    if not status.ok then
+        m.settingsNote = "No answer from " + apiBase() + " (" + status.error + "). Check the address."
+        render()
+        return
+    end if
+    if fieldOf(status.data, "open", false) <> true then
+        m.settingsNote = "No pairing is open. On the server open Setup > Network > Pair a device, then type the eight characters it shows."
+        render()
+        return
+    end if
     body = "{" + Chr(34) + "pin" + Chr(34) + ":" + Chr(34) + typed + Chr(34) + "}"
     answer = apiPostJson(apiPath("pair", 0), body)
     if not answer.ok then
-        m.settingsNote = "That PIN was not accepted (" + answer.error + "). It may be spent already, or past its five minutes."
+        m.settingsNote = "That PIN was not accepted: " + answer.error
         render()
         return
     end if
@@ -168,7 +204,7 @@ sub settingsReconnect()
     status = apiGetJson(apiPath("status", 0))
     if not status.ok then
         if status.code = 401 then
-            m.settingsNote = "Connected to " + apiBase() + ", but it wants the access key. Type it below, or pair this device."
+            m.settingsNote = "Address set to " + apiBase() + ". It wants the access key - type it below, or pair this device."
         else
             m.settingsNote = "No answer from " + apiBase() + " (" + status.error + "). Check the server's IP - 8420 can be left off."
         end if

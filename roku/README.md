@@ -61,10 +61,11 @@ Five things cost a build, or an hour, if you meet them first at the television:
   the first frame its backtrace gives, the whole catch is printed on the dev console, and a guide that throws
   while it loads or tunes leaves a painted guide with the reason on it instead of a failure screen. From
   0.2.8 the address on the settings screen is asked for before it is stored, so a start is never failing on
-  an address the screen accepted and nothing answered. From 0.2.10 the published `8420` is filled in on any
+  an address the screen accepted and nothing answered. From 0.2.11 the published `8420` is filled in on any
   address that omits a port, a typed `http://` (or `HTTP://`) included, so a full URL and a bare IP reach the
-  guide alike, and the keyboard that sets it closes on Save or Cancel - the OK that closed it no longer
-  re-opens a blank one.
+  guide alike, the keyboard that sets it closes on Save or Cancel, and the save can no longer be aborted by a
+  transfer call the firmware lacks. A refused PIN now says whether no pairing is open, the PIN is wrong, or a
+  character is not in its alphabet.
 
 ## The remote
 

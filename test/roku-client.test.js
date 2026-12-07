@@ -394,3 +394,36 @@ test('the address a viewer types takes the published port, whatever the scheme a
   assert.ok(!/not typed/.test(body), 'the port still depends on whether a scheme was typed');
 });
 
+
+test('the address probe cannot throw on a firmware missing a transfer method, and a refusal says why', () => {
+  // A dot-operator/interface error on a transfer-setup line aborted the whole save before the request
+  // went out: the address was never stored, so pairing had no base and a fresh PIN read as "spent". The
+  // setup calls are guarded, a null transfer is reported, and the server's own sentence is carried back
+  // so "no pairing is open", a wrong PIN and a bad glyph stop reading the same.
+  const code = (text) => text.split(/\r?\n/).filter((line) => !/^\s*'/.test(line)).join('\n');
+  const api = read('source/api.brs');
+  const fn = (name) => {
+    const hit = api.match(new RegExp(`^function ${name}\\([\\s\\S]*?\\nend function`, 'm'));
+    assert.ok(hit, `source/api.brs has no function ${name}()`);
+    return code(hit[0]);
+  };
+  const transfer = fn('apiTransfer');
+  assert.match(transfer, /try[\s\S]*SetCertificatesFile[\s\S]*catch e[\s\S]*end try/,
+    'the certificate setup is unguarded, so a firmware without it throws before the request is sent');
+  assert.match(transfer, /SetMinimumTransferRate[\s\S]*catch e[\s\S]*end try/,
+    'the transfer-rate call is unguarded, and a firmware without it aborts the caller');
+  assert.match(transfer, /if xfer = invalid then return invalid/, 'a transfer that could not be created is not reported');
+  for (const name of ['apiSend', 'apiProbe']) {
+    assert.match(fn(name), /if xfer = invalid then return \{ ok: false/, `${name}() dots a transfer it never checked`);
+  }
+  assert.match(fn('apiSend'), /fieldOf\(ParseJson\(reply\), "error", ""\)/,
+    'a refused request throws away the server message, so every reason reads the same');
+  // A pairing is told apart from a wrong PIN by the open status route, and the alphabet is checked first.
+  assert.match(api, /pairStatus: "\/api\/pair\/status"/, 'the channel cannot ask whether a pairing is open');
+  const conn = code(read('source/settings_conn.brs'));
+  assert.match(conn, /apiPath\("pairStatus", 0\)/, 'the PIN is redeemed without first checking a pairing is open');
+  assert.match(conn, /"23456789ABCDEFGHJKMNPQRSTVWXYZ"/, 'a PIN is sent without a local alphabet check');
+  assert.match(conn, /errorWhere\(e\)/, 'a caught failure does not name the line it stopped on');
+  assert.match(code(read('source/util.brs')), /function errorWhere\(/, 'source/util.brs has no errorWhere()');
+});
+

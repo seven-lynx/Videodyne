@@ -117,18 +117,26 @@ here.
 
 ### Fixed
 
+- **A Roku could not save a server address at all: the first request threw before it was sent.** The
+  transfer was set up with a certificate and a rate call that some firmware does not expose, and the
+  dot-operator error they raised aborted the whole save - the address stayed blank, and the pairing that
+  followed had no server to ask, so a fresh PIN read as "spent already". Those calls are now guarded, a
+  transfer that cannot be created is reported instead of dotted, and a caught failure names the
+  `file(line)` it stopped on. A refused request now carries the server's own sentence back, and the PIN
+  row asks whether a pairing is open before redeeming, so "no pairing is open", a wrong PIN and a bad
+  character each say themselves. The channel is version 0.2.11.
 - **The OK that dismisses a Roku's keyboard no longer re-opens it.** Choosing Save or Cancel closed the
   dialog, and that same OK's release - delivered to the screen once the keyboard was gone - was read as a
   fresh press on the row underneath, so a blank keyboard replaced the one just filled in and an address
   could never be entered. The key handler now remembers the press, and a release it never saw a press for
   is the one that dismissed a dialog and is dropped. Cancel and Back cancel too, instead of running the
-  row's Save. The channel is version 0.2.10.
+  row's Save. The channel is version 0.2.11.
 - **A Roku typed a server address with `http://` in it and the guide never loaded.** The address is
   normalized in one place (`roku/source/api.brs`): the scheme is read in any letter case and written lower,
   and the published `8420` is filled in whenever a port is left off - a typed `http://192.168.1.110` or
   `HTTP://192.168.1.110` included, not only the bare IP that happened to work. So the server's IP alone, the
   IP with a port, and a full URL all reach the guide, and a start that cannot answer now says on the screen
-  that the port can be left off. The channel is version 0.2.10.
+  that the port can be left off. The channel is version 0.2.11.
 - **A Roku's settings screen no longer freezes on the keyboard that set the server's address.** That keyboard
   is a dialog, and a dialog does not close itself when its Save button is pressed: it kept the focus, so the
   remote went dead with the keyboard still on the screen while the address it had just taken was already

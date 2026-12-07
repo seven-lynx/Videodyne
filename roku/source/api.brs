@@ -24,6 +24,7 @@ function apiPaths() as object
         settings: "/api/settings"
         scan: "/api/scan"
         pair: "/api/pair"
+        pairStatus: "/api/pair/status"
         rows: "/api/ondemand/rows"
         catalogue: "/api/ondemand"
         show: "/api/shows/:id"
@@ -122,13 +123,23 @@ function apiUrl(path as string) as string
     return url + "?key=" + key
 end function
 
+' One transfer. The certificate and rate calls are optional: a firmware that lacks one of them must still
+' make a plain-HTTP request, so they are guarded. A dot-operator error on one of these lines aborted the
+' whole save before the request went out, which left the address unsaved and pairing unable to find a
+' server - the reason a fresh PIN read as "spent".
 function apiTransfer() as object
     xfer = CreateObject("roUrlTransfer")
-    xfer.SetCertificatesFile("common:/certs/ca-bundle.crt")
-    xfer.InitClientCertificates()
-    ' An address that no longer answers must not hold the channel while the platform decides: a transfer
-    ' that has moved less than a byte a second for ten of them is treated as dead and answers HTTP 0.
-    xfer.SetMinimumTransferRate(1, 10)
+    if xfer = invalid then return invalid
+    try
+        xfer.SetCertificatesFile("common:/certs/ca-bundle.crt")
+        xfer.InitClientCertificates()
+        ' An address that no longer answers must not hold the channel while the platform decides: a
+        ' transfer that has moved less than a byte a second for ten of them is treated as dead (HTTP 0).
+        xfer.SetMinimumTransferRate(1, 10)
+    catch e
+        ' Swallowed: plain HTTP needs none of these, and a method this firmware lacks must not abort the
+        ' caller before it has asked anything.
+    end try
     return xfer
 end function
 
@@ -137,19 +148,31 @@ end function
 function apiSend(method as string, path as string, body as string) as object
     if apiBase() = "" then return { ok: false, error: "no server set", code: 0 }
     xfer = apiTransfer()
-    xfer.SetUrl(apiUrl(path))
+    if xfer = invalid then return { ok: false, error: "no transfer on this device", code: 0 }
     reply = ""
-    if method = "POST" then
-        if body <> "" then xfer.AddHeader("Content-Type", "application/json")
-        reply = xfer.PostFromString(body)
-    else if method = "PUT" then
-        if body <> "" then xfer.AddHeader("Content-Type", "application/json")
-        reply = xfer.PutFromString(body)
-    else
-        reply = xfer.GetToString()
+    code = 0
+    try
+        xfer.SetUrl(apiUrl(path))
+        if method = "POST" then
+            if body <> "" then xfer.AddHeader("Content-Type", "application/json")
+            reply = xfer.PostFromString(body)
+        else if method = "PUT" then
+            if body <> "" then xfer.AddHeader("Content-Type", "application/json")
+            reply = xfer.PutFromString(body)
+        else
+            reply = xfer.GetToString()
+        end if
+        code = xfer.GetResponseCode()
+    catch e
+        return { ok: false, error: "could not reach the server", code: 0 }
+    end try
+    if code < 200 or code > 299 then
+        ' The server's own sentence is what tells a viewer why - "no pairing is open", a wrong PIN, a bad
+        ' glyph. "HTTP 401" alone collapses all of them into one guess.
+        said = textOf(fieldOf(ParseJson(reply), "error", ""))
+        if said = "" then said = "HTTP " + code.ToStr()
+        return { ok: false, error: said, code: code }
     end if
-    code = xfer.GetResponseCode()
-    if code < 200 or code > 299 then return { ok: false, error: "HTTP " + code.ToStr(), code: code }
     if reply = "" then return { ok: true, data: invalid }
     json = ParseJson(reply)
     if json = invalid then return { ok: true, data: reply }
@@ -177,9 +200,15 @@ function apiProbe(base as string) as object
     resolved = apiNormalise(base)
     if resolved = "" then return { ok: false, error: "no address typed", code: 0 }
     xfer = apiTransfer()
-    xfer.SetUrl(resolved + "/healthz")
-    xfer.GetToString()
-    code = xfer.GetResponseCode()
+    if xfer = invalid then return { ok: false, error: "no transfer on this device", code: 0 }
+    code = 0
+    try
+        xfer.SetUrl(resolved + "/healthz")
+        xfer.GetToString()
+        code = xfer.GetResponseCode()
+    catch e
+        return { ok: false, error: "could not ask " + resolved, code: 0 }
+    end try
     if code >= 200 and code <= 299 then return { ok: true, error: "", code: code, data: resolved }
     if code = 404 then return { ok: false, error: "something else answers there", code: code }
     return { ok: false, error: "HTTP " + code.ToStr(), code: code }

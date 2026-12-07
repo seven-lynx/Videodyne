@@ -93,3 +93,17 @@ function fieldOf(obj as dynamic, name as string, fallback as dynamic) as dynamic
     if v = invalid then return fallback
     return v
 end function
+
+' Where a caught BrightScript error was thrown, as "api.brs(131)" a label can carry: the innermost frame
+' of the backtrace is the throwing line, and the error object's own file/line is the fallback. Empty when it
+' names neither, so a note never ends in a bare "at ".
+function errorWhere(e as dynamic) as string
+    at = fieldOf(e, "backtrace", invalid)
+    if type(at) = "roArray" and at.Count() > 0 then
+        frame = textOf(at[0])
+        if frame <> "" then return frame
+    end if
+    file = textOf(fieldOf(e, "file", ""))
+    if file = "" then return ""
+    return file.Replace("pkg:/source/", "") + "(" + textOf(fieldOf(e, "line", "")) + ")"
+end function
