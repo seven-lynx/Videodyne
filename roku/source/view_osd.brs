@@ -11,11 +11,6 @@ sub renderOsd()
         o.visible = false
         return
     end if
-    if m.digits <> "" then
-        o.visible = true
-        drawDigits(o, m.theme)
-        return
-    end if
     if m.playingVod = invalid and m.playingId = 0 and m.statusText = "" then
         o.visible = false
         return
@@ -102,15 +97,3 @@ sub drawVodBanner(o as object, t as object, x as dynamic, y as dynamic, w as dyn
     mkLine(o, x, y + 150, w, 28, hint, 18, t.dim)
 end sub
 
-' Number entry (plan D7): a Roku remote has no digit keys, so the guide's play key opens a dialog and the
-' typed number is shown here while it is open.
-sub drawDigits(o as object, t as object)
-    x = 720
-    y = 420
-    w = 480
-    h = 200
-    mkRect(o, x, y, w, h, t.panel)
-    mkBorder(o, x, y, w, h, t.frame, 3)
-    mkLine(o, x, y + 24, w, 40, "Channel number", 20, t.dim)
-    mkLine(o, x, y + 70, w, 90, m.digits + "_", 60, t.sel)
-end sub

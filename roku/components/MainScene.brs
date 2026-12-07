@@ -27,7 +27,6 @@ sub init()
     m.spanMin = 180
     m.previewRect = invalid
     m.nowX = -1
-    m.digits = ""
     m.statusText = ""
     m.toastText = ""
     m.toastUntil = 0
