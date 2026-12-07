@@ -9,6 +9,7 @@ const { createEmbedded, resolveRuntime, serverEnv, lanHost, DEFAULT_PORT } = req
 const { killTree, createLog } = require('./supervisor');
 const { LEAVE_CHANNEL, closeAction, escapeAction } = require('./session');
 const { uiScale, fitOnStart, kioskOnStart, exitPress, EXIT_CONFIRM_MS } = require('./window');
+const { CEC_ARGS, parseCecLine, cecPress } = require('./cec');
 const { needsWizard, applyAnswers, wizardEnv, firewallNote } = require('./wizard/rules');
 const { plan: planEncoders, ensure: ensureEncoders } = require('./ffmpeg');
 const deps = require('./deps'); // the optional binaries a setup or Diagnostics can install (DEPI)
@@ -96,8 +97,11 @@ const windowSnapshot = () => ({
 const tellWindow = () => { if (win && !win.isDestroyed()) win.webContents.send('videodyne:window', windowSnapshot()); };
 const disarmExit = () => { quitArmedAt = 0; clearTimeout(quitTimer); quitTimer = null; };
 
-ipcMain.handle('win:state', () => windowSnapshot());
-ipcMain.handle('win:quit', () => {
+/**
+ * One press on the way out, from the page or from the television's own power button: `desktop/window.js`
+ * decides which press this was, and the second one quits.
+ */
+function requestQuit() {
   const step = exitPress({ armedAt: quitArmedAt }, Date.now());
   if (step.action === 'quit') {
     disarmExit();
@@ -110,7 +114,49 @@ ipcMain.handle('win:quit', () => {
   quitTimer = setTimeout(() => { disarmExit(); tellWindow(); }, EXIT_CONFIRM_MS);
   tellWindow();
   return step;
-});
+}
+
+ipcMain.handle('win:state', () => windowSnapshot());
+ipcMain.handle('win:quit', () => requestQuit());
+
+// ---- the television's own remote (CEC) ------------------------------------------------------------
+// The Pi's HDMI port carries CEC, the kernel exposes it and `cec-client` decodes it into lines like
+// `key pressed: up (1)`; `desktop/cec.js` holds the reading and the mapping. Doing it here rather than in
+// the page is what gives the remote a UI with no UI: each press becomes a real key event on this window,
+// so the key map that answers a keyboard answers a couch too. A machine without `cec-client` logs one line
+// and is otherwise unchanged - the same answer the shell gives for an encoder it cannot find.
+let cec = null;
+let cecBuffer = '';
+function injectKey(keyCode) {
+  if (!win || win.isDestroyed()) return;
+  win.webContents.sendInputEvent({ type: 'keyDown', keyCode });
+  win.webContents.sendInputEvent({ type: 'keyUp', keyCode }); // the page acts on keyDown; the pair stays honest
+}
+function startCec() {
+  if (cec) return;
+  try {
+    cec = spawn('cec-client', CEC_ARGS, { stdio: ['ignore', 'pipe', 'ignore'] });
+  } catch (e) {
+    if (log) log.write(`[cec] ${(e && e.message) || e}`);
+    return;
+  }
+  cec.on('error', (e) => {
+    if (log) log.write(`[cec] no remote over HDMI: ${(e && e.message) || e}`);
+    cec = null;
+  });
+  cec.on('exit', (code) => { if (log) log.write(`[cec] cec-client stopped (${code})`); cec = null; });
+  cec.stdout.on('data', (chunk) => {
+    cecBuffer += chunk;
+    const lines = cecBuffer.split('\n');
+    cecBuffer = lines.pop() || ''; // the last piece is a line still arriving
+    for (const line of lines) {
+      const press = cecPress(parseCecLine(line));
+      if (!press) continue;
+      if (press.action === 'quit') requestQuit();
+      else injectKey(press.key);
+    }
+  });
+}
 
 function create() {
   const st = load();
@@ -131,6 +177,8 @@ function create() {
   for (const ev of ['enter-full-screen', 'leave-full-screen', 'maximize', 'unmaximize']) {
     win.on(ev, () => { disarmExit(); tellWindow(); });
   }
+  // The television's own remote, once there is a window for its keys to land in (`startCec`, above).
+  startCec();
   const remember = () => { if (win.isDestroyed()) return; const b = win.getNormalBounds(); save({ ...load(), w: b.width, h: b.height, max: win.isMaximized() }); };
   win.on('close', remember);
   // a window that carries the server hides instead of closing: the guide keeps airing for the TVs,
@@ -735,6 +783,8 @@ app.whenReady().then(async () => {
   await startEmbedded();
 });
 app.on('window-all-closed', () => { if (!server) app.quit(); });
+// the remote's reader belongs to this process: quitting ends it, whatever stopped the window
+app.on('will-quit', () => { try { if (cec) cec.kill(); } catch { /* already gone */ } cec = null; });
 // hiding the window is not a request to stop: quitting ends the server and everything it started
 app.on('before-quit', (e) => {
   if (!server || quitting) return;

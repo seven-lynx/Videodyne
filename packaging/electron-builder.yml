@@ -27,9 +27,11 @@ files:
   - main.js
   - preload.js
   - session.js
-  # the window's fit and (next) its TV rules: main.js requires it, so omitting it packs a window that dies
-  # on a blank page - the same failure `wizard/`, `ffmpeg.js` and `update.js` each recorded here
+  # the window's fit, its TV-mode rules and the remote's reading: main.js requires each one, so omitting
+  # any of them packs a window that dies on a blank page - the same failure `wizard/`, `ffmpeg.js` and
+  # `update.js` each recorded here
   - window.js
+  - cec.js
   - connect.html
   - embedded.js
   - supervisor.js
@@ -48,7 +50,7 @@ files:
   - package.json
 
 # The server the window can carry. `to: payload` is the layout desktop/embedded.js:78-84 resolves against
-# `resources/`, and `fonts/` is where `startEmbedded` (`desktop/main.js:434-485`) looks for the DejaVu the drawtext filters need.
+# `resources/`, and `fonts/` is where `startEmbedded` (`desktop/main.js:482-533`) looks for the DejaVu the drawtext filters need.
 extraResources:
   - from: ../packaging/payload
     to: payload

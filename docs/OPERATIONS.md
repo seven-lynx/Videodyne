@@ -131,6 +131,31 @@ To have it come up with the Pi, add the launcher to the session - `~/.config/aut
 a `[Desktop Entry]` with `Type=Application` and `Exec=videodyne`. There is no service and no kiosk session
 to build: the package is a launcher, and a window that carries the server is all a television needs.
 
+### The television's remote (HDMI-CEC)
+
+A Pi's HDMI port carries CEC, so the television's own remote can drive the app - no USB dongle and no
+second keyboard. What the Pi needs:
+
+```bash
+sudo apt install cec-utils                    # cec-client, which the app starts on its own
+sudo usermod -aG video "$USER"                # /dev/cec0 belongs to video: log out and back in
+cec-ctl -d0 --monitor-all --ignore=all,poll   # press a key: the bus should say so
+```
+
+The app runs `cec-client -t p -d 1`, and `-t p` is the part that matters: it claims a playback device's
+logical address, so the television sends its buttons to Videodyne while Videodyne is the input on screen,
+and to whatever else is playing when it is not. Every press becomes the key it stands for - the arrows
+browse the guide and step channels, **OK** tunes, **Exit** leaves a card and then TV mode, play, pause,
+stop, the chapter keys, **Info** and **Menu** - so a couch can do everything a keyboard can do on the
+guide and in the player. The power button takes the same two-press way out as the on-screen **Quit**.
+
+Two things it cannot do. The volume keys belong to the television's own amplifier and never reach the Pi.
+And the Setup screens still want a keyboard, because the arrows are the guide's and the player's and no
+D-pad walk moves focus around a form yet.
+
+`cec-client` holds the bus while it runs, so it and Kodi cannot both own one remote on the same machine.
+Without `cec-utils` installed the app writes one line to `server.log` and changes nothing else.
+
 ### The headless server package
 
 `videodyne-server_<version>_arm64.deb` is the same server with no window, for a Pi that is only the box

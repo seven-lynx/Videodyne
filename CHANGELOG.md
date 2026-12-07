@@ -24,6 +24,12 @@ here.
   bar and no panel, and the page carries the way out that takes away - **Quit** in the guide's footer and
   in the corner of the picture, in two presses, the second of which quits and stops the channels the way
   the menu's **Quit** does. `Esc` is still an ordinary window, and a browser tab shows nothing of it.
+- **The television's own remote drives the guide** where the machine has HDMI-CEC. A Raspberry Pi's HDMI
+  port does, so the app starts `cec-client` itself and turns each press into the key the page already
+  answers: the arrows browse the guide and step channels, **OK** tunes, **Exit** goes back, and the power
+  button takes the same two-press way out as the on-screen **Quit**. The volume keys belong to the
+  television, the Setup screens still want a keyboard, and a machine without `cec-utils` behaves exactly
+  as it did before.
 - Setup > **Music videos** is now the offer of optional music-video channels, and it covers **every**
   genre the guide names: 28 rows, from UKF and THE FIRST TAKE to Motown, Nuclear Blast and Blue Note.
   Each row is one curator's own address, added only when you press Add, with nothing downloaded and no

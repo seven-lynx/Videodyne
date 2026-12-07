@@ -14,6 +14,11 @@ A window around your Videodyne server's web UI, for a PC. Enter the server addre
   no close button, so the page carries one - **Quit** in the guide's footer and in the corner of the
   picture, in two presses, the second of which quits and therefore stops any server this window carries.
   `Esc` is still an ordinary window, and nothing new appears in a browser tab.
+- **A television's remote works** where the machine has HDMI-CEC, which a Raspberry Pi does: the app starts
+  `cec-client` itself and turns each press into the key the page already answers - the arrows browse and
+  step channels, OK tunes, Exit goes back, and the power button takes the same two-press way out as the
+  on-screen **Quit**. `sudo apt install cec-utils` is the whole setup on a Pi, and `docs/OPERATIONS.md` has
+  the rest; the volume keys belong to the television, and the Setup screens still want a keyboard.
 - Links to other sites open in your normal browser.
 - Windows: `Videodyne-Desktop-<version>-win-portable.exe` (one file, run it from anywhere) or `Videodyne-Desktop-<version>-win-setup.exe` (the installer: per-user, no admin prompt). Linux: `Videodyne-Desktop-<version>-linux.AppImage` (`chmod +x` and run) or `Videodyne-Desktop-<version>-linux.deb`, which asks the distribution for `ffmpeg` instead of downloading its own. `Videodyne-Desktop-<version>-linux.rpm` is that same package for Fedora and RHEL, minus the `ffmpeg` dependency - a machine without it downloads its own on the first start.
 
