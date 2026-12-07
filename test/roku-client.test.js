@@ -27,10 +27,13 @@ const read = (p) => fs.readFileSync(path.join(roku, p), 'utf8');
 /** `<x>` and `:x` are the same placeholder, and a query string is not the path. */
 const norm = (p) => p.split('?')[0].replace(/<[^>]*>/g, ':').replace(/:[A-Za-z0-9_]+/g, ':').replace(/\/+$/, '');
 
-/** Every `.brs` and `.xml` under `roku/`, as paths relative to it. */
+/** Every `.brs` and `.xml` under `roku/`, as paths relative to it, minus the validator's build copy. */
 function files(dir = '') {
   const out = [];
   for (const entry of fs.readdirSync(path.join(roku, dir), { withFileTypes: true })) {
+    // `bsc` stages a copy of the channel in `roku/out/` (gitignored), and reading it back would count
+    // every script twice and fail the one-file rules. It is build output, not the channel's source.
+    if (entry.isDirectory() && entry.name === 'out' && dir === '') continue;
     const rel = dir ? `${dir}/${entry.name}` : entry.name;
     if (entry.isDirectory()) out.push(...files(rel));
     else if (/\.(brs|xml)$/.test(entry.name)) out.push(rel);
