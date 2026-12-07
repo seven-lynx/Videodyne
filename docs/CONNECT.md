@@ -137,7 +137,7 @@ cd android
 
 That writes `android/app/build/outputs/apk/phone/debug/app-phone-debug.apk`. Copy it to the phone (a USB
 cable, or any file-transfer app), tap it, and allow "install unknown apps" for the app you opened it with
-when Android asks. It needs Android 8 or newer.
+when Android asks. It needs Android 7.1 or newer.
 
 The TV build is the same source with a remote-first guide: `:app:assembleTvDebug`. It installs on an
 Android TV or Fire TV box, not on a phone, so use the phone build for this page.
@@ -174,7 +174,7 @@ The address is still typed by hand, and the four ways it goes wrong are the same
 | What the screen says | What it means |
 |---|---|
 | "...won't stream to it unencrypted..." | you typed `http://` in front of an internet address: drop the scheme and let the app choose `https` |
-| "The certificate at ... isn't one this phone trusts" | the certificate is for another name, is self-signed, or has expired: step 4 |
+| "The certificate at ... isn't one this device trusts" | the certificate is for another name, is self-signed, or has expired: step 4 |
 | "...answered, but not with Videodyne's API" | something else answered - a router page, or the wrong port |
 | "...didn't answer" | no route: the bind (step 1), the door (step 6), or a VPN that is not connected |
 

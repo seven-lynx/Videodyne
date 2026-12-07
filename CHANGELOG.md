@@ -13,6 +13,25 @@ here.
 
 ### Added
 
+- **The Android TV app has the library**, so a Fire TV or Google TV box is no longer a guide and nothing
+  else. The toolbar's **On demand** entry turns the guide's own screen into the catalog: a Home screen of
+  rails with the hero above them, **Movies** and **TV Shows** as tabs stepped with rewind and skip, **See
+  all** on the info key for the grid with its four orders and its filters, a film's page with **Play from
+  beginning** or **Resume at 14:02**, and a series with its seasons and episodes. A file is served straight
+  off the disk when the television can play it and remuxed or transcoded when it cannot, and the place you
+  stopped is written every ten seconds - so a film started on the sofa resumes in the browser, and one
+  started in the browser resumes on the sofa. **Back** walks one page at a time before it returns the guide.
+- **A held OK on the TV opens the program's sheet**: poster, `S/E · subtitle`, times, year, certificate,
+  genres, studios, plot and cast, with the actions the server has already agreed to - play from the
+  beginning, resume, or go to the series. A short OK still tunes, and a starter-pack title with no servable
+  file offers no button and says where it can be watched instead.
+- **Skip Ads on the TV**: while an advert break is on air a semi-transparent pill sits in the banner and
+  holding **OK** cuts the break for every television watching that channel. The pill is drawn from the
+  server's own answer, so it cannot appear over a program, over a channel whose advert switch is off, or
+  in the last two seconds of a break.
+- The TV settings screen gains the server's **subtitle mode** (off, foreign speech or always, from the next
+  program), which is the same setting the web UI's `C` key flips.
+
 - The desktop window fits the screen it is on. On a 4K television the guide was drawn at half the size
   it was designed at - rows, chips, clocks and the footer all too small to read from a sofa - so the
   page is now zoomed to the 1080p layout it is built for, and **Videodyne ▸ Fit the screen (1080p)**
@@ -47,6 +66,12 @@ here.
 
 ### Changed
 
+- The **Android TV app installs on a Fire TV running Android 7.1**. The floor was `minSdk 26` (Android 8),
+  which answered the 2018 Fire TV Stick 4K with `INSTALL_FAILED_OLDER_SDK` - that model is the one Amazon
+  has kept on Fire OS 6, and its newest firmware is still Android 7.1, so no update lifts it. Nothing in the
+  app needed 26: no `java.time`, no `java.util.stream`, no desugaring, and every library in it already
+  declares `minSdk 21`. Measured on the stick itself, not inferred: installed, launched, and drew the
+  pairing screen with the remote's focus ring, with no `NewApi` finding from lint.
 - A channel page is now read at its **Videos** tab. YouTube answers a bare `@handle` with three entries
   naming the page's own tabs - "- Videos", "- Live", "- Shorts" - and none of them carries a duration,
   so a curator channel that lists hundreds of videos scanned as empty and failed with "listed no
@@ -57,7 +82,7 @@ here.
   the bracketed forms behave exactly as before.
 - The fullscreen player is one layout instead of two corners. **Back to Guide** and the picture's
   poster and words sit in an info box at the top; a transport with pause, ten seconds either way,
-  **Stop**, a seek bar and `12:34 / 29:00` runs along the bottom. A channel counts the programme it is
+  **Stop**, a seek bar and `12:34 / 29:00` runs along the bottom. A channel counts the program it is
   airing, a film counts its own file, and it is the same bar for both - so the separate **Stop
   watching** button in the corner has gone.
 - The mouse stops owning a fullscreen picture. The cursor, the info box and the transport answer it and
@@ -73,6 +98,23 @@ here.
 
 ### Fixed
 
+- **The Android TV app's On demand screen opens the library.** Every question the library asked went out
+  with the server's address on it twice — `http://192.168.8.227:8420http://192.168.8.227:8420/api/…` — so
+  the screen showed `For input string: "8420http"` and no rails. All three ask correctly now — the grid, the
+  rails and the stored place — which also restores resume points: the place a film stopped at is read back
+  instead of failing quietly, so **Resume at 14:02** and Continue watching fill in. A runtime the probe
+  measured as a fraction of a second (`6087.518`) no longer stops the screen from decoding: the app reads
+  whole seconds, and a series sums its episodes whole on the server. A library that cannot be read says why
+  in a sentence — the address it tried, and whether it answered — instead of a message from the decoder.
+- **The guide's toolbar keeps its own buttons on the screen.** A server that offers a channel group adds a
+  chip per group, and past the row's width **On demand** and **Settings** were pushed off the right edge.
+  The chips now take the width that is left and the two buttons keep theirs, with the focused chip scrolled
+  into view.
+- **The channel column is narrower**, so a short channel name no longer leaves a fifth of the screen empty
+  beside it, and the programs gain the difference.
+- **Back in the guide goes up to the filter chips** instead of hiding the guide from wherever the cursor is,
+  so a viewer forty rows down is one press from the chips; one more press from the chips leaves the guide for
+  the picture, and with nothing playing it is the twice-asking exit.
 - The **container installs a named yt-dlp release** — the same one the desktop installer pins — and
   checks the file against a recorded digest before it runs it. Until now the image took whatever the
   project's newest release was on the day it was built, so two images a week apart could resolve a music

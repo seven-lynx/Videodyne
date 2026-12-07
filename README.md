@@ -342,7 +342,7 @@ The HDHomeRun emulation serves a normal MPEG-TS stream without re-encoding, so i
 
 A native Kotlin / Jetpack Compose / Media3 app. It opens on your last channel, like switching a TV on, and is built for the remote. Take the APK from the upstream project's
 [latest release](https://github.com/WB2024/WBTV/releases/latest) — that is where a signed build is published — and install it (`adb install -r`, or use a "Downloader"-style app on Fire TV), or build it from `android/` in this repository with the commands below. On first launch it asks for your server address,
-e.g. `192.168.1.110:8420`. Needs Android 8 or newer; tested on a Fire TV (Android 9).
+e.g. `192.168.1.110:8420`. Needs Android 7.1 or newer; measured on a Fire TV on Android 9 and on a Fire TV Stick 4K on Android 7.1.
 
 <p align="center">
   <img src="Images/Screenshots/tv-guide.gif" alt="The Android TV app: opening the guide with the remote and moving through channels and programs" width="640"><br>
@@ -368,7 +368,7 @@ e.g. `192.168.1.110:8420`. Needs Android 8 or newer; tested on a Fire TV (Androi
 | Rewind / Fast-forward | back 30 s / forward 30 s (past the live edge = back to live) | |
 | 0-9 | jump to channel number | same |
 | Menu | settings | settings |
-| Back | press twice to exit | close the guide |
+| Back | press twice to exit | one press up to the filter chips; from the chips, back to the picture, or the twice-asking exit |
 
 **Settings** (Menu, or Up from the top row of the guide then the Settings button): theme, fullscreen behavior, an access key, and the server's own switches (ad breaks, announcements, logos, idents, closedown, dayparting, era-matched ads, stream size, rescans), so you can change them without a laptop.
 

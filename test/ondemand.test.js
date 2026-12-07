@@ -53,6 +53,24 @@ test('a film is one row and its episodes fold into the series they belong to', (
   } finally { done(); }
 });
 
+test('a series sums its episodes in whole seconds, whatever the probe measured', () => {
+  // `items.runtime` is REAL, so the probe stores the `1834.518` seconds ffprobe measured, and a sum of nine
+  // of those drifts (`16510.660000000002`). A client that reads a runtime as an integer cannot decode such a
+  // payload at all - it refuses the whole screen, not the field - so the fold stays whole.
+  const { db, lib, show, done } = fresh('videodyne-ond-secs-');
+  try {
+    const tv = lib('Shows', 'tv');
+    const s = show(tv, 'Drift', { year: 2024 });
+    s.episode('One', 1, 1, { runtime: 1834.518 });
+    s.episode('Two', 1, 2, { runtime: 1834.518 });
+    s.episode('Three', 1, 3, { runtime: 1834.521 });
+
+    const row = browse(db).items.find((r) => r.kind === 'series');
+    assert.equal(row.runtime, 5505, 'each episode is whole seconds before it is added');
+    assert.ok(Number.isInteger(row.runtime), 'and the series answers an integer');
+  } finally { done(); }
+});
+
 test('the three sorts hold: A-Z, newest year first, and the untagged genre last', () => {
   const { db, lib, film, done } = fresh('videodyne-ond-');
   try {

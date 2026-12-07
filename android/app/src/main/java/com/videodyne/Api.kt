@@ -119,7 +119,9 @@ class Api(rawBase: String, val key: String = "") {
     //
     // Every call carries the key as a header and - where the answer is somebody's - the viewer as a query,
     // never both in a URL (`headers`, above; `docs/CLIENTS.md`). The builders are separate from the calls
-    // so a JVM test can read the query without a socket.
+    // so a JVM test can read the query without a socket - and each returns a *path*, never a URL, because
+    // `request` puts `base` in front of it exactly once. A builder that carried the base too composed
+    // `http://host:8420http://host:8420/api/...`, and the URL parser read the port as `8420http`.
 
     /** `GET /api/ondemand`: one page of the catalogue, narrowed by a rail's scope. */
     suspend fun ondemand(scope: RailScope = RailScope(), offset: Int = 0, limit: Int = DEFAULT_LIMIT): Catalogue =
@@ -138,7 +140,7 @@ class Api(rawBase: String, val key: String = "") {
         scope.decade?.let { parts += "decade=$it" }
         parts += "offset=${offset.coerceAtLeast(0)}"
         parts += "limit=${if (limit > 0) limit else DEFAULT_LIMIT}"
-        return "$base/api/ondemand?" + parts.joinToString("&")
+        return "/api/ondemand?" + parts.joinToString("&")
     }
 
     /** `GET /api/ondemand/rows`: one screen of the library drawn as rails, with the chip counts behind it. */
@@ -149,7 +151,7 @@ class Api(rawBase: String, val key: String = "") {
     fun rowsUrl(screen: String = "home", viewer: String = ""): String {
         val parts = mutableListOf("screen=" + enc(screen.ifEmpty { "home" }))
         viewer.takeIf { it.isNotEmpty() }?.let { parts += "viewer=" + enc(it) }
-        return "$base/api/ondemand/rows?" + parts.joinToString("&")
+        return "/api/ondemand/rows?" + parts.joinToString("&")
     }
 
     /** `GET /api/shows/:id`: one series and its seasons. A show that does not exist is `HttpStatus(404)`. */
@@ -163,12 +165,33 @@ class Api(rawBase: String, val key: String = "") {
     suspend fun verdict(item: Int): Verdict = json.decodeFromString(get("/vod/$item/verdict"))
 
     /** The file itself, for the player and for a download: no key in it, `headers` carries that. */
-    fun vodFileUrl(item: Int) = "$base/vod/$item/file"
+    fun vodFileUrl(item: Int) = "$base" + VodRules.filePath(item)
+
+    /** The pipe half of the ladder, asked to begin at `pos` seconds into the file. */
+    fun vodStreamUrl(item: Int, pos: Int = 0) = "$base" + VodRules.streamPath(item, pos)
+
+    /**
+     * `GET /api/channels/:id/airing`: is an advert break on air on this channel, and may it be cut? One
+     * answer covers both, so the pill is drawn from `canSkip` and never from a clock of our own.
+     */
+    suspend fun airing(channelId: Int): Airing = json.decodeFromString(get(airingUrl(channelId)))
+
+    /**
+     * `POST /api/channels/:id/skip`: end the break on air. A channel is one stream every viewer shares, so
+     * this cuts it for all of them; a `409` is the server saying there was nothing to cut (nobody watching,
+     * a switch off, no break, or one already ending).
+     */
+    suspend fun skip(channelId: Int): SkipAnswer =
+        json.decodeFromString(request("POST", skipUrl(channelId), "{}"))
+
+    /** The two paths above, so a test reads them without a socket. */
+    fun airingUrl(channelId: Int) = "/api/channels/$channelId/airing"
+    fun skipUrl(channelId: Int) = "/api/channels/$channelId/skip"
 
     /** `GET /api/ondemand/progress`: where this viewer stopped in this file, zeroes when nowhere. */
     suspend fun place(viewer: String, item: Int): Place = json.decodeFromString(get(placeUrl(viewer, item)))
 
-    fun placeUrl(viewer: String, item: Int) = "$base/api/ondemand/progress?viewer=${enc(viewer)}&item=$item"
+    fun placeUrl(viewer: String, item: Int) = "/api/ondemand/progress?viewer=${enc(viewer)}&item=$item"
 
     /**
      * `POST /api/ondemand/progress`: report a place in a file. `duration` is optional; with it the server
@@ -233,11 +256,11 @@ class Api(rawBase: String, val key: String = "") {
             return when {
                 status?.code == 401 -> WRONG_KEY
                 chain.any { it is SSLException } ->
-                    "The certificate at $target isn't one this phone trusts — it may be for another name, self-signed, or expired. Use the address it is issued for, or the address it has on your own network."
+                    "The certificate at $target isn't one this device trusts — it may be for another name, self-signed, or expired. Use the address it is issued for, or the address it has on your own network."
                 chain.any { it is SerializationException } ->
                     "$target answered, but not with Videodyne's API — a router's login page or another service, not a Videodyne server. Check the address and port."
                 status != null -> "$target answered with HTTP ${status.code}. Check the address and port."
-                else -> "$target didn't answer — no route to it, or nothing is listening there. Check the address and port, and that this phone is on the same network or on the VPN." +
+                else -> "$target didn't answer — no route to it, or nothing is listening there. Check the address and port, and that this device is on the same network or on the VPN." +
                     (t.message?.let { " ($it)" } ?: "")
             }
         }
