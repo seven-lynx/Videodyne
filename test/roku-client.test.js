@@ -180,3 +180,41 @@ test('the Roku column ticks only routes the channel actually asks for', () => {
   const unexplained = rows.filter((row) => /^-$/.test(row[column] ?? ''));
   assert.deepEqual(unexplained.map((row) => row[0]), [], 'a bare dash - the drift the column exists to catch');
 });
+
+test('a row from guideRowChannel() is tested before it is read, so an empty guide can draw', () => {
+  // The first run of a fresh install has no address, so the guide holds no channels and this helper
+  // answers invalid. Reading a field of that row aborts the scene's init, and Roku then holds the splash
+  // screen up for good - the one failure no test in this suite can watch. What a test can hold is the
+  // shape the channel already uses at every other call site: the row is tested, or the empty list was
+  // refused before a row was asked for (guideStepRow does the second).
+  const offenders = [];
+  for (const file of files().filter((f) => f.endsWith('.brs'))) {
+    const lines = read(file).split(/\r?\n/);
+    let block = null;
+    const judge = (end) => {
+      if (!block) return;
+      const body = lines.slice(block.start, end).join('\n');
+      for (const hit of body.matchAll(/\b(\w+) = guideRowChannel\(/g)) {
+        const name = hit[1];
+        if (body.slice(0, hit.index).search(/m\.channels\.Count\(\) = 0 then/) >= 0) continue;
+        const readAt = body.indexOf(`${name}.`, hit.index + hit[0].length);
+        if (readAt < 0) continue;
+        const guardAt = body.search(new RegExp(`\\b${name} = invalid|\\b${name} <> invalid`));
+        if (guardAt < 0 || guardAt > readAt) {
+          offenders.push(`${file}:${block.start + 1}: \`${name}\` is read before it is tested against invalid`);
+        }
+      }
+      block = null;
+    };
+    lines.forEach((line, i) => {
+      if (/^\s*end (sub|function)\b/i.test(line)) judge(i);
+      else if (/^\s*(sub|function)\s/i.test(line)) {
+        judge(i);
+        block = { start: i + 1 };
+      }
+    });
+    judge(lines.length);
+  }
+  assert.deepEqual(offenders, []);
+});
+

@@ -19,7 +19,10 @@ sub render()
     layoutToast()
     if m.status = invalid then return
     m.status.text = m.statusText
-    m.status.visible = m.statusText <> ""
+    ' The status sentence is the guide's and the picture's: it says why the guide is empty, or that a
+    ' channel is reconnecting. On the settings screen it would sit across the rows a viewer is walking,
+    ' which is exactly the screen a fresh install opens on, so it is not drawn there.
+    m.status.visible = m.statusText <> "" and m.mode <> "settings"
 end sub
 
 ' A television starts on the channel it was last left on, not on the guide (AppVm:58-63, :289). Nothing

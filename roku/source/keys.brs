@@ -73,7 +73,14 @@ function handleOk() as boolean
     end if
     if m.guideVisible then
         ch = guideRowChannel(m.selRow)
-        if ch = invalid then return true
+        ' No server, or none on it with channels: the row that would be tuned is the sentence saying to
+        ' press OK, so OK is the way into the screen where the address and the key are typed. That screen
+        ' is otherwise reachable only from init, so without this a viewer who presses Back out of it on
+        ' the first run has no way back in.
+        if ch = invalid then
+            settingsOpen()
+            return true
+        end if
         if guideTuneable(m.selRow) then
             playerTune(ch.id, m.autoFullscreen)
         else

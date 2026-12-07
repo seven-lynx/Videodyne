@@ -72,6 +72,14 @@ sub drawHeader(g as object, t as object)
     mkRect(g, 96, y, 1728, h, t.top1)
     m.previewRect = [previewX, y + 10, previewW, previewH]
     mkBorder(g, previewX, y + 10, previewW, previewH, t.frame, 2)
+    ' A guide with no channels yet has no row to describe - a fresh install, before the address is set.
+    ' Reading a field of that row aborts the scene's init on the device, and Roku then holds the splash
+    ' screen up for good, so this case is drawn rather than skipped.
+    if ch = invalid then
+        mkLine(g, textX, y + 20, textW, 44, "No channels yet", 30, t.txt)
+        mkLine(g, textX, y + 70, textW, 30, "Set the server's address to load the guide.", 22, t.dim)
+        return
+    end if
     if p = invalid then
         mkLine(g, textX, y + 20, textW, 44, ch.name, 30, t.txt)
         mkLine(g, textX, y + 70, textW, 30, "No guide for this channel yet.", 22, t.dim)
