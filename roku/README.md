@@ -8,13 +8,16 @@ TV app, side-loaded onto a Roku in developer mode. No build step: `manifest`, `s
 
 1. On the Roku: **Settings ▸ System ▸ Advanced system settings ▸ Developer mode**, enable it, accept the
    agreement, set a password, and write down the IP address it shows.
-2. On this machine, build the package (it is also checked in as `roku.zip`):
+2. On this machine, build the package:
 
    ```powershell
    cd roku
    Remove-Item -Force ..\roku.zip -ErrorAction SilentlyContinue
-   Compress-Archive -Path manifest, source, components, images -DestinationPath ..\roku.zip
+   tar -a -c -f ..\roku.zip manifest source components images
    ```
+
+   `tar` writes every entry's path with `/`, which is the form the installer reads. `Compress-Archive`
+   writes `source\api.brs` on PowerShell 5.1, so that package uploads and then cannot find its own scripts.
 
 3. Open `http://<roku-ip>` in a browser, sign in as `rokudev` with that password, choose
    **Upload**, and pick `roku.zip`.

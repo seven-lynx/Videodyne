@@ -116,7 +116,7 @@ here resumes in the browser.
 | Web | nothing to build — `npm start` serves `public/` from `/` |
 | Android | `cd android; ./gradlew :app:assembleTvDebug :app:assemblePhoneDebug` — two APKs, two application ids (`com.videodyne.tv` and `com.videodyne.app`), installable side by side; needs Android 7.1+ |
 | Desktop | `cd desktop; npm install; npm start` — see `desktop/README.md` |
-| Roku | side-load it: `cd roku; Compress-Archive -Path manifest, source, components, images -DestinationPath ..\roku.zip`, then upload that zip at `http://<roku-ip>` with developer mode on — see `roku/README.md` |
+| Roku | side-load it: `cd roku; tar -a -c -f ..\roku.zip manifest source components images` (Roku wants `/` in the entry paths, so not `Compress-Archive`), then upload that zip at `http://<roku-ip>` with developer mode on — see `roku/README.md` |
 
 ## Where the clients diverge, and why it matters
 

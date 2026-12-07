@@ -30,8 +30,8 @@ here.
   rows, a library rescan, the address, the access key, and the eight characters from **Setup ▸ Network ▸
   Pair a device**.
 - `roku.zip` is the side-load package - `manifest`, `source/`, `components/` and `images/` at its root, with
-  the launcher poster and the splash screens at Roku's own sizes - and `roku/README.md` carries the install
-  steps and the key map.
+  the launcher poster and the splash screens at Roku's own sizes - built with `tar`, whose entry names are
+  the `/` paths the installer reads, and `roku/README.md` carries the install steps and the key map.
 - **The Android TV app has the library**, so a Fire TV or Google TV box is no longer a guide and nothing
   else. The toolbar's **On demand** entry turns the guide's own screen into the catalog: a Home screen of
   rails with the hero above them, **Movies** and **TV Shows** as tabs stepped with rewind and skip, **See
