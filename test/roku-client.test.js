@@ -519,3 +519,41 @@ test('an answer that never comes back says so, and a handler that throws does no
   assert.match(scene, /m\.netWatch\.observeField\("fire", "onNetWatch"\)/, 'nothing listens to the watchdog');
 });
 
+test('no channel script calls a member its component does not have', () => {
+  // The guide painted no rows on a server that had them, and the only sentence a viewer got was "Member
+  // function not found in BrightScript Component or interface". `guideChips()` de-duplicated a channel
+  // group with `groups.IndexOf(...)`, and no roArray has an IndexOf: ifArray is Peek, Pop, Push, Shift,
+  // Unshift, Delete, Count, Clear and Append, and the join, size, sort and slice interfaces it also
+  // implements add no membership call. `bsc` validates syntax and types, never a component's members, so
+  // the throw arrives at runtime on the screen a viewer is looking at - which is why this case exists.
+  const absent = /\.(IndexOf|ToString)\s*\(/;
+  const offenders = [];
+  for (const file of files().filter((f) => f.endsWith('.brs'))) {
+    read(file).split(/\r?\n/).forEach((line, i) => {
+      const hit = absent.exec(line.replace(/^\s*'.*$/, ''));
+      if (hit) offenders.push(`${file}:${i + 1}: ${hit[0]} is not a member of the object it is called on`);
+    });
+  }
+  assert.deepEqual(offenders, [],
+    'roArray and roString have no such member, and the throw lands where nothing is drawn to say so');
+});
+
+test('a channel group is collected by lookup, and the library and the sheet ask the same question', () => {
+  // One helper behind three sites, because they asked the same absent member: the guide's group list, the
+  // library's action label and the sheet's. The order is kept as before - collected as the server lists the
+  // channels, then sorted once - and a value that is not a list answers false rather than throwing.
+  const util = read('source/util.brs');
+  assert.match(util, /^function listHas\(/m, 'source/util.brs has no listHas()');
+  assert.match(util, /if type\(list\) <> "roArray" then return false/,
+    'listHas() answers a question about something that is not a list by throwing on it');
+  const chips = read('source/guide.brs').match(/^function guideChips\(\)[\s\S]*?\nend function/m);
+  assert.ok(chips, 'source/guide.brs has no guideChips()');
+  assert.match(chips[0], /not listHas\(groups, ch\.grp\)/,
+    'a channel group is de-duplicated by a member the array does not have');
+  assert.match(chips[0], /groups\.Sort\(\)/, 'the groups lost the one sort that sets the strip order');
+  assert.match(read('source/lib_chips.brs'), /listHas\(m\.libActions, "resume"\)/,
+    'the library reads its action list by a member that cannot exist');
+  assert.match(read('source/view_sheet.brs'), /listHas\(actions, "resume"\)/,
+    'the sheet reads its action list by a member that cannot exist');
+});
+

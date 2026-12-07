@@ -117,6 +117,16 @@ here.
 
 ### Fixed
 
+- **A Roku listed no channels on a server that had them, and said only that the answer could not be
+  shown.** `guideChips()` de-duplicated a channel group by asking the array for the position of a value it
+  might already hold, and `roArray` has no such method: its `ifArray` is Peek, Pop, Push, Shift, Unshift,
+  Delete, Count, Clear and Append, and the sort, join, slice and size interfaces it also implements add no
+  membership call. So the first guide whose server groups its channels threw where nothing could catch it,
+  and the television kept the frame the channel started on - a connected server that looked empty. The
+  groups are collected by lookup now (`listHas()`), the same call is gone from the library's action label
+  and from the sheet's, where the next keypress would have hit it, and a case in the suite fails if a
+  member no component has comes back into the channel. The channel is version 0.2.12 build 15.
+
 - **A Roku that had just connected still said "No server yet", twice, and the top copy sat over the way into
   Settings.** The scene writes that sentence when it starts with no address and then opens Settings; once an
   address answered, nothing cleared the copy, so a connected guide painted it over a list that was about to

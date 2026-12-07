@@ -125,7 +125,7 @@ function guideChips() as object
     ]
     groups = []
     for each ch in m.allCh
-        if ch.grp <> "" and groups.IndexOf(ch.grp) < 0 then groups.Push(ch.grp)
+        if ch.grp <> "" and not listHas(groups, ch.grp) then groups.Push(ch.grp)
     end for
     groups.Sort()
     for each name in groups

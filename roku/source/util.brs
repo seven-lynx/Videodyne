@@ -94,6 +94,19 @@ function fieldOf(obj as dynamic, name as string, fallback as dynamic) as dynamic
     return v
 end function
 
+' Whether a list holds a value. roArray has no IndexOf - ifArray is Peek, Pop, Push, Shift, Unshift,
+' Delete, Count, Clear, Append, and the join, size, sort and slice interfaces it also implements add no
+' membership call - so a member the component does not have is a runtime throw no compiler sees, on a
+' screen that then shows nothing and says nothing about why. This is the one place that asks the
+' question, and it answers false for what is not a list at all rather than throwing on it.
+function listHas(list as dynamic, want as string) as boolean
+    if type(list) <> "roArray" then return false
+    for each item in list
+        if textOf(item) = want then return true
+    end for
+    return false
+end function
+
 ' Where a caught BrightScript error was thrown, as "api.brs(131)" a label can carry: the innermost frame
 ' of the backtrace is the throwing line, and the error object's own file/line is the fallback. Empty when it
 ' names neither, so a note never ends in a bare "at ".

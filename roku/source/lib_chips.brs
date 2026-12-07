@@ -137,7 +137,7 @@ function libActionLabel(index as dynamic) as string
     if index < 0 or index >= m.libActions.Count() then return ""
     action = m.libActions[index]
     if action = "play" then
-        if m.libPlace <> invalid and m.libActions.IndexOf("resume") >= 0 then return "Play from beginning"
+        if m.libPlace <> invalid and listHas(m.libActions, "resume") then return "Play from beginning"
         return "Play"
     end if
     if action = "resume" then
