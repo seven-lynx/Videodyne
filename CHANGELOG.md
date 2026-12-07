@@ -13,6 +13,13 @@ here.
 
 ### Added
 
+- The desktop window fits the screen it is on. On a 4K television the guide was drawn at half the size
+  it was designed at - rows, chips, clocks and the footer all too small to read from a sofa - so the
+  page is now zoomed to the 1080p layout it is built for, and **Videodyne ▸ Fit the screen (1080p)**
+  turns that off for a viewer who wants the smaller one. The type is still drawn at the panel's own
+  resolution, because this is a layout scale and not a stretched picture, and a 1080p screen is
+  untouched. The app cannot change the display mode itself: on a Raspberry Pi that is `raspi-config`,
+  which is also the cheaper picture while the decoder is software.
 - Setup > **Music videos** is now the offer of optional music-video channels, and it covers **every**
   genre the guide names: 28 rows, from UKF and THE FIRST TAKE to Motown, Nuclear Blast and Blue Note.
   Each row is one curator's own address, added only when you press Add, with nothing downloaded and no

@@ -114,6 +114,12 @@ serving every TV and phone pointed at the box; clicking the launcher again re-sh
 starting a second copy. **Quit** is the one action that stops the guide, and it stops it for everyone
 watching.
 
+The window fits whatever screen it is on: on a 4K television the guide, the toolbar and the footer are
+drawn at the 1080p layout they are designed for rather than at half that size, and **Videodyne ▸ Fit the
+screen (1080p)** turns that off. It does not change the Pi's display mode - that is **Display** in
+`raspi-config` - and leaving the Pi at 1920x1080 is worth doing anyway, because Chromium decodes in
+software here and a 4K window costs frames the board does not have.
+
 ### The headless server package
 
 `videodyne-server_<version>_arm64.deb` is the same server with no window, for a Pi that is only the box

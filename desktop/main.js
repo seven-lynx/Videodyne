@@ -1,6 +1,6 @@
 // Videodyne desktop client: a window around the server's own web UI. The server address is remembered;
 // Ctrl+Shift+S changes it, F11 toggles fullscreen.
-const { app, BrowserWindow, Menu, Tray, dialog, ipcMain, shell, session, nativeImage } = require('electron');
+const { app, BrowserWindow, Menu, Tray, dialog, ipcMain, shell, session, nativeImage, screen } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
@@ -8,6 +8,7 @@ const os = require('node:os');
 const { createEmbedded, resolveRuntime, serverEnv, lanHost, DEFAULT_PORT } = require('./embedded');
 const { killTree, createLog } = require('./supervisor');
 const { LEAVE_CHANNEL, closeAction, escapeAction } = require('./session');
+const { uiScale, fitOnStart } = require('./window');
 const { needsWizard, applyAnswers, wizardEnv, firewallNote } = require('./wizard/rules');
 const { plan: planEncoders, ensure: ensureEncoders } = require('./ffmpeg');
 const deps = require('./deps'); // the optional binaries a setup or Diagnostics can install (DEPI)
@@ -57,6 +58,15 @@ const pending = { available: null, downloaded: null };
 const asked = { checked: false, checking: false, error: '' };
 const showConnect = () => { if (win && !win.isDestroyed()) win.loadFile(path.join(__dirname, 'connect.html')); };
 
+// The display under the window, as a zoom for the page: `desktop/window.js` holds the rule and the reason,
+// this is the one place it is applied - on a load, on a display change, and on the menu row that turns it
+// off. Off writes `"fit": false`, so a viewer who wants the smaller layout keeps it on the next start.
+function applyFit(target = win) {
+  if (!target || target.isDestroyed()) return;
+  const { width, height } = screen.getDisplayMatching(target.getBounds()).size;
+  target.webContents.setZoomFactor(fitOnStart(load()) ? uiScale({ width, height }) : 1);
+}
+
 async function go(s) {
   current = s;
   // the server reads the access key from `x-videodyne-key`, with the pre-rename `x-wbtv-key` still
@@ -77,6 +87,10 @@ function create() {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
   if (st.max) win.maximize();
+  // The panel the window is on decides how much layout the page gets (desktop/window.js): a 4K television
+  // would otherwise draw the guide at half the size it was designed at. Applied on every load, because a
+  // zoom is set per document, and again whenever the display under the window changes.
+  win.webContents.on('did-finish-load', () => applyFit(win));
   const remember = () => { if (win.isDestroyed()) return; const b = win.getNormalBounds(); save({ ...load(), w: b.width, h: b.height, max: win.isMaximized() }); };
   win.on('close', remember);
   // a window that carries the server hides instead of closing: the guide keeps airing for the TVs,
@@ -629,6 +643,11 @@ function buildMenu() {
       { label: 'Change server…', accelerator: 'CmdOrCtrl+Shift+S', click: showConnect },
       { label: 'Reload', accelerator: 'CmdOrCtrl+R', click: () => win && !win.isDestroyed() && win.webContents.reload() },
       { label: 'Fullscreen', accelerator: 'F11', click: () => win && !win.isDestroyed() && win.setFullScreen(!win.isFullScreen()) },
+      // The guide, the toolbar and the footer are laid out for 1080p, so a 4K panel draws every one of them
+      // at half the size it was designed at. On by default - a television is the screen this is for - and
+      // this row is what turns it off (`desktop/window.js`).
+      { label: 'Fit the screen (1080p)', type: 'checkbox', checked: fitOnStart(load()),
+        click: (item) => { save({ ...load(), fit: item.checked }); applyFit(); buildMenu(); } },
       { type: 'separator' },
       // Only a window that carries the server has a bind to offer: pointed at another machine, this row
       // would change nothing a viewer could reach, and it would be a switch over someone else's setting.
@@ -656,6 +675,9 @@ app.whenReady().then(async () => {
   log = createLog(path.join(app.getPath('userData'), 'server.log'));
   log.trim();
   buildMenu();
+  // One listener for the life of the app, not one per window: a display plugged into a running app, or a
+  // television that changes mode under it, re-fits the page it is showing.
+  screen.on('display-metrics-changed', () => applyFit());
   setupUpdater();
   // a first run asks what to start before it starts anything: no tray, no child, no address yet (D3)
   if (needsWizard(load())) { create(); return; }

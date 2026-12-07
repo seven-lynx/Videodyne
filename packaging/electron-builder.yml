@@ -27,6 +27,9 @@ files:
   - main.js
   - preload.js
   - session.js
+  # the window's fit and (next) its TV rules: main.js requires it, so omitting it packs a window that dies
+  # on a blank page - the same failure `wizard/`, `ffmpeg.js` and `update.js` each recorded here
+  - window.js
   - connect.html
   - embedded.js
   - supervisor.js
