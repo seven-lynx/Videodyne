@@ -6,12 +6,16 @@
 sub render()
     if m.theme = invalid then m.theme = themeById(m.themeId)
     inGuide = m.mode = "guide"
+    ' A film is watched on its own. Roku draws the picture on a plane behind every node of the scene, so the
+    ' library screen that opened the film is not painted over it: a shelf over a playing file is a film that
+    ' is heard and not seen, and its own banner is all that belongs on the picture.
+    film = m.playingVod <> invalid and not m.guideVisible
     showGroup(m.guide, inGuide and m.guideVisible)
-    showGroup(m.library, m.mode = "library")
+    showGroup(m.library, m.mode = "library" and not film)
     showGroup(m.settingsLayer, m.mode = "settings")
     showGroup(m.sheetLayer, m.sheet <> invalid)
     if inGuide and m.guideVisible then renderGuide()
-    if m.mode = "library" then renderLibrary()
+    if m.mode = "library" and not film then renderLibrary()
     if m.mode = "settings" then renderSettings()
     if m.sheet <> invalid then renderSheet() else clearGroup(m.sheetLayer)
     playerPlace()
@@ -33,12 +37,14 @@ end sub
 ' saved yet means the guide, because guessing a channel is worse than showing what is on.
 sub firstTune()
     if m.channels.Count() = 0 then return
-    ' lastChannel is absent until a channel has been tuned once, and Int() of that absent value is a
-    ' runtime throw inside the first start that ever reaches the guide - which is the whole of a fresh
-    ' install pointed at a working server. Absent reads as 0, and 0 is no channel.
+    ' The registry holds text - apiSetting() returns the string a section stored - and Int() takes a number:
+    ' Int("12") is a Type Mismatch on the device, thrown inside the guide handler that calls this, which is
+    ' the sentence a viewer read over a drawn guide: "The guide answer could not be shown: Type Mismatch",
+    ' with the first tune never run. Val() reads the digits, and answers 0 for an empty or absent register,
+    ' which is no channel either way.
     saved = apiSetting("lastChannel")
     want = 0
-    if saved <> "" then want = Int(saved)
+    if saved <> "" then want = Int(Val(saved))
     row = -1
     for i = 0 to m.channels.Count() - 1
         if m.channels[i].id = want then row = i

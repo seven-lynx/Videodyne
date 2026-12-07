@@ -29,7 +29,6 @@
         <field id="closed" type="boolean" value="false" />
     </interface>
     <children>
-        <Rectangle id="bg" width="1920" height="1080" color="0x000000FF" />
         <Group id="guide" visible="false" />
         <Group id="library" visible="false" />
         <Video id="video" translation="[0,0]" width="1920" height="1080" />

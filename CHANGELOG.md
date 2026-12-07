@@ -118,6 +118,20 @@ here.
 
 ### Fixed
 
+- **The Roku channel played a channel's audio and never its picture.** Roku composites a `Video` node's
+  picture on a plane behind the entire graphics plane, whatever the child order - the answer Roku's own
+  documentation gives is a cut-out in the overlay - and this channel painted an opaque 1920x1080 rectangle
+  over the whole screen and left it there: the scene's backdrop, the guide's own background over the hole
+  its header reserves for the preview, and the library screen over a film it had just started. What plays
+  is framed rather than covered now: the guide paints its background and its header panel around the hole
+  the picture is placed in, and a film plays on its own screen with the library stepped out of the way.
+  **The first start also stops failing with `The guide answer could not be shown: Type Mismatch`**: the
+  registry answers text and `Int()` takes a number, so the channel last watched - the one thing every
+  install that has watched anything carries - threw inside the guide's own handler, which left the guide
+  drawn and the first tune never run. It is read with `Val()`, a channel number typed into the dialog is
+  checked before it is compared, and the suite follows a registry value to its conversion instead of the
+  call. The channel is version 0.2.12 build 18.
+
 - **Four strings a viewer reads on the Roku spelled program the British way**: the guide's hint line, the
   sentence a cursor parked on a program that has not started leaves, and two settings rows. They are American
   now. The identifiers and comments around them keep the spelling they had - the guide's program lookup, the

@@ -110,8 +110,11 @@ sub onNumberDialog()
     value = dlg.text.Trim()
     dlg.close = true
     m.top.dialog = invalid
+    ' StrToI() answers invalid for text that is not an integer, and `invalid <= 0` throws the same Type
+    ' Mismatch a registry string handed to Int() does - so the empty field Go can be pressed on is checked
+    ' before it is compared.
     n = StrToI(value)
-    if n <= 0 then return
+    if n = invalid or n <= 0 then return
     enterDigitText(value)
 end sub
 
@@ -119,7 +122,7 @@ end sub
 ' on the one place a number becomes a row.
 sub enterDigitText(text as string)
     n = StrToI(text)
-    if n <= 0 then return
+    if n = invalid or n <= 0 then return
     idx = guideRowForNumber(n)
     if idx >= 0 then
         m.selRow = idx

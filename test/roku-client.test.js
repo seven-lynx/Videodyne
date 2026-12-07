@@ -362,16 +362,25 @@ test('a dialog closes before it is answered, and an address is proven before it 
   // An address with no port is the shape a viewer types, and the port an HTTP client assumes is not the
   // one the container publishes.
   assert.match(read('source/api.brs'), /":8420"/, 'the published port is not filled in for an address that omits one');
-  // `lastChannel` is absent until a channel has been watched once, and Int() of an absent registry value
-  // is a throw inside the first start that ever reaches the guide - which is a fresh install on a working
-  // server. Every registry value read as a number is therefore tested first.
+  // `lastChannel` is text in the registry and Int() takes a number, so Int("12") is a Type Mismatch thrown
+  // inside the first start that ever reaches the guide - which is the sentence a viewer reads over a guide
+  // that has drawn: "The guide answer could not be shown: Type Mismatch". This case caught the inline
+  // `Int(apiSetting(...))` and a value saved to a local first went straight past it, so the value is
+  // followed rather than the call: whatever is assigned from the registry and then handed to Int() fails
+  // here, and the conversion that reads a number out of text is Val().
   const unguarded = [];
   for (const file of files().filter((f) => f.endsWith('.brs'))) {
-    read(file).split(/\r?\n/).forEach((line, i) => {
-      if (/Int\(\s*apiSetting\(/.test(line.replace(/^\s*'.*$/, ''))) unguarded.push(`${file}:${i + 1}`);
-    });
+    const src = read(file).split(/\r?\n/).filter((line) => !/^\s*'/.test(line)).join('\n');
+    if (/Int\(\s*apiSetting\(/.test(src)) unguarded.push(`${file}: Int() of a registry read, inline`);
+    for (const hit of src.matchAll(/^\s*([\w.]+)\s*=\s*apiSetting\(/gm)) {
+      const name = hit[1];
+      const asNumber = new RegExp(`Int\\(\\s*${name.replace(/\./g, '\\.')}\\s*\\)`);
+      if (asNumber.test(src)) unguarded.push(`${file}: Int(${name}), a registry value that is text`);
+    }
   }
-  assert.deepEqual(unguarded, [], 'a registry value read as a number, which Int() throws on when it is absent');
+  assert.deepEqual(unguarded, [], 'a registry value handed to Int(), which is a Type Mismatch on the device');
+  assert.match(read('source/view.brs'), /want = Int\(Val\(saved\)\)/,
+    'the saved channel is not read out of the registry with the conversion that takes text');
   // The registry outlives the package, so a reinstall comes back holding the address that did not work:
   // one row clears it, and that row is on the screen a start that failed still leaves reachable.
   assert.match(read('source/settings.brs'), /kind: "forget"/, 'the settings screen has no way out of a stored address');
@@ -727,6 +736,50 @@ test('a film is played from the file, because a Roku cannot open the pipe', () =
   assert.ok(num, 'source/keys_player.brs has no sub onNumberDialog()');
   assert.match(num[0], /dlg\.close = true/, 'the number dialog is left up, so every key goes to it');
   assert.match(num[0], /m\.top\.dialog = invalid/, 'the dialog is left on the scene, holding the focus');
+});
+
+test('the picture is drawn on a plane behind every screen, so a screen may only frame it', () => {
+  // Roku composites a Video node's picture on a plane behind the whole graphics plane, whatever the child
+  // order: developer.roku.com's own answer to "how to place a label on a video node" is that the video is
+  // always behind the graphics and the overlay needs a cut-out. Every screen in this channel painted an
+  // opaque 1920x1080 rectangle - the scene's own `bg` first, then the guide over its own preview - so a
+  // channel played its audio under a picture nothing could show, and a film played under the library
+  // screen that opened it. A screen may frame the picture and leave a hole; it may not fill that hole.
+  const scene = read('components/MainScene.xml');
+  const children = scene.slice(scene.indexOf('<children>'), scene.indexOf('</children>'));
+  const covering = [...children.matchAll(/<(Rectangle|Poster)\b[^>]*>/g)]
+    .filter((m) => /width="1920"/.test(m[0]) && /height="1080"/.test(m[0]));
+  assert.deepEqual(covering.map((m) => m[0]), [],
+    'a node that covers the whole screen is over the picture plane, whatever is drawn underneath it');
+  const draw = read('source/draw.brs').replace(/^\s*'.*$/gm, '');
+  assert.match(draw, /^sub mkRectAround\(/m,
+    'source/draw.brs has no mkRectAround(), which is the only way an overlay leaves a picture visible');
+  const guide = read('source/view_guide.brs');
+  const hole = guide.match(/^function guidePreviewRect\([^)]*\) as object[\s\S]*?\r?\nend function/m);
+  assert.ok(hole, 'source/view_guide.brs has no guidePreviewRect(), so the hole and the panel are two copies');
+  assert.match(hole[0], /guideHeaderY\(\)/, 'the hole is placed by its own copy of the header arithmetic');
+  const bg = guide.match(/^sub renderGuide\(\)[\s\S]*?\r?\nend sub/m);
+  assert.ok(bg, 'source/view_guide.brs has no sub renderGuide()');
+  assert.match(bg[0], /m\.previewRect = guidePreviewRect\(t\)[\s\S]*mkRectAround\(g, 0, 0, 1920, 1080, m\.previewRect/,
+    'the guide paints its background over the picture it is previewing');
+  assert.doesNotMatch(bg[0], /\bmkRect\(g, 0, 0, 1920, 1080/, 'the guide background covers the whole picture plane');
+  const header = guide.match(/^sub drawHeader\([\s\S]*?\r?\nend sub/m);
+  assert.ok(header, 'source/view_guide.brs has no sub drawHeader()');
+  assert.match(header[0], /m\.previewRect = r/, 'the header no longer publishes the hole the picture is placed in');
+  assert.match(header[0], /mkRectAround\(g, pad, y, guideWidth\(\), h, r, t\.top1\)/,
+    'the header panel is painted over the hole instead of around it');
+  const player = read('source/player.brs');
+  assert.match(player, /if m\.guideVisible and m\.mode = "guide" and m\.previewRect <> invalid then[\s\S]*?m\.video\.width = m\.previewRect\[2\]/,
+    'the picture is not placed in the hole the guide leaves for it');
+  // A film is watched alone, so the library that opened it steps out of the way: a shelf drawn over the
+  // file is the same frozen screen the live channel had.
+  const view = read('source/view.brs').replace(/^\s*'.*$/gm, '');
+  assert.match(view, /film = m\.playingVod <> invalid and not m\.guideVisible/,
+    'nothing tells the library screen it is under a playing film');
+  assert.match(view, /showGroup\(m\.library, m\.mode = "library" and not film\)/,
+    'the library layer stays up over a playing film, and the film is only heard');
+  assert.match(view, /if m\.mode = "library" and not film then renderLibrary\(\)/,
+    'the library screen is rebuilt over a playing film');
 });
 
 

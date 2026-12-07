@@ -22,7 +22,7 @@ TV app, side-loaded onto a Roku in developer mode. No build step: `manifest`, `s
    ```
 
    The `Select-String` line prints three lines: `major_version=0`, `minor_version=2` and
-   `build_version=17`, read from the `manifest` **inside** the zip, because that copy is the one the
+   `build_version=18`, read from the `manifest` **inside** the zip, because that copy is the one the
    installer compares and the file beside it on disk is not. The package's `build_version` has to be above
    the channel on the television, or the upload is declined in one line and the screen keeps the build that
    was already there (`When an install does not take`, below) - so a package built before a bump reads like
@@ -90,7 +90,12 @@ Five things cost a build, or an hour, if you meet them first at the television:
   its program has not started, a film is played from `/vod/:id/file` with the verdict's container as its
   `streamFormat` instead of the pipe whose response the player cannot open, a start that never reaches a
   frame gives the remote back after 25 seconds with the guide behind it, and a resume begins where it says it
-  does.
+  does. From 0.2.12 build 18 the picture is on the screen: Roku composites a `Video` node's picture on a plane
+  behind every node of the scene, so the channel no longer paints a full-screen backdrop over it, the guide's
+  background and its header are drawn around the hole its preview goes in rather than over it, a film plays on
+  its own screen with the library it came from behind it, and the first start after a channel has been watched
+  no longer stops on `The guide answer could not be shown: Type Mismatch` - the registry holds text, so the
+  saved channel is read with `Val()`.
 
 ## The remote
 

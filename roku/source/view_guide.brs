@@ -13,7 +13,10 @@ sub renderGuide()
     if g = invalid then return
     clearGroup(g)
     t = m.theme
-    mkRect(g, 0, 0, 1920, 1080, t.bg)
+    ' The picture is on a plane behind this layer, so the guide's background leaves the hole it previews
+    ' the channel in unpainted: one rectangle over 1920x1080 is a channel nobody can see (draw.brs).
+    m.previewRect = guidePreviewRect(t)
+    mkRectAround(g, 0, 0, 1920, 1080, m.previewRect, t.bg)
     drawChips(g, t)
     drawHeader(g, t)
     m.nowX = -1
@@ -72,22 +75,25 @@ sub drawHeader(g as object, t as object)
     t2 = t
     ch = guideRowChannel(m.selRow)
     p = m.selProg
-    y = 84
+    y = guideHeaderY()
     h = 204
-    previewW = 313
-    previewH = 176
+    r = guidePreviewRect(t)
+    m.previewRect = r
+    previewX = r[0]
+    previewW = r[2]
+    previewH = r[3]
     pad = guidePadX()
+    textX = pad
+    textW = 1920 - pad - textX
     if t.previewRight then
-        previewX = 1920 - pad - previewW
-        textX = pad
         textW = previewX - pad - 24
     else
-        previewX = pad
         textX = pad + previewW + 24
         textW = 1920 - pad - textX
     end if
-    mkRect(g, pad, y, guideWidth(), h, t.top1)
-    m.previewRect = [previewX, y + 10, previewW, previewH]
+    ' The panel is drawn around the hole the picture is placed in, not over it: the border is the only thing
+    ' that crosses its edge, and a border is a frame rather than a cover.
+    mkRectAround(g, pad, y, guideWidth(), h, r, t.top1)
     mkBorder(g, previewX, y + 10, previewW, previewH, t.frame, 2)
     ' A guide with no channels yet has no row to describe - a fresh install, before the address is set.
     ' Reading a field of that row aborts the scene's init on the device, and Roku then holds the splash
@@ -196,6 +202,25 @@ end function
 
 function guideWidth() as integer
     return 1920 - 2 * guidePadX()
+end function
+
+' The header panel's top edge. The hole the picture is previewed in is cut out of that panel, so the panel
+' and the hole are placed from this one number rather than from two copies of 84 and 94.
+function guideHeaderY() as integer
+    return 84
+end function
+
+' The rectangle the picture is drawn in: at the top of the header, on the left for most looks and on the
+' right for the two Satellite ones, as the TV app reserves it (Screens.kt:119-126). Nothing is drawn inside
+' it - the guide's background and the header panel are painted around it (draw.brs) - because a Roku draws
+' the picture on a plane behind every node, so a fill here is the only thing a viewer would see.
+function guidePreviewRect(t as object) as object
+    pad = guidePadX()
+    w = 313
+    h = 176
+    x = pad
+    if t.previewRight then x = 1920 - pad - w
+    return [x, guideHeaderY() + 10, w, h]
 end function
 
 function guideRowsVisible() as integer
