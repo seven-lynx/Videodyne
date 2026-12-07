@@ -1,24 +1,48 @@
 ' ---- the one request helper -------------------------------------------------
 '
 ' Every URL this channel asks for is built here and nowhere else. A Roku Video node cannot set a
-' request header, so the key travels as ?key= (src/auth.js:21), a form the server already accepts and
-' already copies onto each HLS segment line (src/server.js:772-773).
+' request header, and neither can a Poster, so the key travels as ?key= (src/auth.js:21) - a form the
+' server already accepts and already copies onto each HLS segment line (src/server.js:772-773).
 '
 ' The key is concatenated in apiUrl() and never printed, logged or shown: the same rule hideKeys
 ' enforces for src/broadcaster.js. Nothing in this file calls print().
 '
 ' Roku does not share functions with a component's scope - source/*.brs is compiled for the main
-' thread only - so each component includes this file as a second <script>. One helper, three includes.
+' thread only - so each component includes this file as a second <script>.
 
-' The server paths this channel uses, in one place so the Roku column of docs/CLIENTS.md can be held
-' to them: test/roku-client.test.js scans this file and fails on a path the server does not register.
+' Every server path the channel uses, in one place so the Roku column of docs/CLIENTS.md can be held to
+' them: test/roku-client.test.js scans this file and fails on a path the server does not register.
 function apiPaths() as object
     return {
         status: "/api/status"
         channels: "/api/channels"
+        epg: "/api/epg"
+        art: "/api/art/:id"
+        item: "/api/items/:id"
+        airing: "/api/channels/:id/airing"
+        skip: "/api/channels/:id/skip"
+        settings: "/api/settings"
+        scan: "/api/scan"
+        pair: "/api/pair"
+        rows: "/api/ondemand/rows"
+        catalogue: "/api/ondemand"
+        show: "/api/shows/:id"
+        place: "/api/ondemand/progress"
+        verdict: "/vod/:id/verdict"
+        file: "/vod/:id/file"
+        stream: "/vod/:id/stream"
         live: "/live/:id/index.m3u8"
         stop: "/live/:id/stop"
     }
+end function
+
+' A named path with its :id filled in. id 0 is a path with no id in it.
+function apiPath(name as string, id as dynamic) as string
+    paths = apiPaths()
+    p = paths[name]
+    if p = invalid then return ""
+    if id > 0 then return p.Replace(":id", Int(id).ToStr())
+    return p
 end function
 
 function apiSetting(name as string) as string
@@ -31,6 +55,14 @@ sub apiSave(name as string, value as string)
     section = CreateObject("roRegistrySection", "videodyne")
     section.Write(name, value)
     section.Flush()
+end sub
+
+sub apiForget(name as string)
+    section = CreateObject("roRegistrySection", "videodyne")
+    if section.Exists(name) then
+        section.Delete(name)
+        section.Flush()
+    end if
 end sub
 
 ' The address as the viewer typed it, normalised: a trailing slash off, and http:// on when no scheme
@@ -62,14 +94,6 @@ function apiUrl(path as string) as string
     return url + "?key=" + key
 end function
 
-function apiLiveUrl(channelId as integer) as string
-    return apiUrl(apiPaths().live.Replace(":id", channelId.ToStr()) + "?v=" + apiViewer())
-end function
-
-function apiStopUrl(channelId as integer) as string
-    return apiUrl(apiPaths().stop.Replace(":id", channelId.ToStr()) + "?v=" + apiViewer())
-end function
-
 function apiTransfer() as object
     xfer = CreateObject("roUrlTransfer")
     xfer.SetCertificatesFile("common:/certs/ca-bundle.crt")
@@ -77,27 +101,97 @@ function apiTransfer() as object
     return xfer
 end function
 
-' GET a JSON route: { ok: true, data: <array or object> } or { ok: false, error: "<why>" }.
+' One request. { ok: true, data: <parsed JSON or the raw body> } or { ok: false, error: "HTTP 404" }.
 ' The failure text is the status, never the URL - a URL here carries the key.
-function apiGetJson(path as string) as object
-    if apiBase() = "" then return { ok: false, error: "no server set" }
+function apiSend(method as string, path as string, body as string) as object
+    if apiBase() = "" then return { ok: false, error: "no server set", code: 0 }
     xfer = apiTransfer()
     xfer.SetUrl(apiUrl(path))
-    body = xfer.GetToString()
+    reply = ""
+    if method = "POST" then
+        if body <> "" then xfer.AddHeader("Content-Type", "application/json")
+        reply = xfer.PostFromString(body)
+    else if method = "PUT" then
+        if body <> "" then xfer.AddHeader("Content-Type", "application/json")
+        reply = xfer.PutFromString(body)
+    else
+        reply = xfer.GetToString()
+    end if
     code = xfer.GetResponseCode()
-    if code <> 200 then return { ok: false, error: "HTTP " + code.ToStr() }
-    json = ParseJson(body)
-    if json = invalid then return { ok: false, error: "not JSON" }
+    if code < 200 or code > 299 then return { ok: false, error: "HTTP " + code.ToStr(), code: code }
+    if reply = "" then return { ok: true, data: invalid }
+    json = ParseJson(reply)
+    if json = invalid then return { ok: true, data: reply }
     return { ok: true, data: json }
 end function
 
-' Leave one channel, for this viewer only: /live/:id/stop reads no body (src/server.js:785), so the
+function apiGetJson(path as string) as object
+    return apiSend("GET", path, "")
+end function
+
+function apiPostJson(path as string, body as string) as object
+    if body = "" then body = "{}"
+    return apiSend("POST", path, body)
+end function
+
+function apiPutJson(path as string, body as string) as object
+    return apiSend("PUT", path, body)
+end function
+
+' /api/epg for a window, in seconds, slim, which is the payload the phone and TV apps ask for
+' (android/app/src/main/java/com/videodyne/Api.kt:67).
+function apiEpgUrl(fromSec as dynamic, toSec as dynamic) as string
+    return apiPath("epg", 0) + "?from=" + Int(fromSec).ToStr() + "&to=" + Int(toSec).ToStr() + "&slim=1"
+end function
+
+function apiArtUrl(itemId as dynamic) as string
+    return apiUrl(apiPath("art", itemId))
+end function
+
+function apiLiveUrl(channelId as dynamic) as string
+    return apiUrl(apiPath("live", channelId) + "?v=" + apiViewer())
+end function
+
+' The rung the server chose: `direct` is the file itself, anything else is the pipe, asked to begin at
+' `pos` seconds into it (src/vod.js:52-57, :302-318).
+function apiVodUrl(itemId as dynamic, mode as string, startAt as dynamic) as string
+    at = Int(startAt)
+    at = at
+    if at < 0 then at = 0
+    if mode = "direct" then return apiUrl(apiPath("file", itemId))
+    return apiUrl(apiPath("stream", itemId) + "?pos=" + at.ToStr())
+end function
+
+' Leave one channel, for this viewer only: /live/:id/stop reads no body (src/server.js:806), so the
 ' POST carries an empty JSON object - a POST that declares JSON with no body is the one shape Fastify
 ' refuses. The URL is built here, not passed in, so no caller can post to a URL without the key.
-function apiStop(channelId as integer) as boolean
+function apiStop(channelId as dynamic) as boolean
     if apiBase() = "" then return false
-    xfer = apiTransfer()
-    xfer.SetUrl(apiStopUrl(channelId))
-    xfer.AddHeader("Content-Type", "application/json")
-    return xfer.PostFromString("{}")
+    return apiPostJson(apiPath("stop", channelId) + "?v=" + apiViewer(), "{}").ok
+end function
+
+' The two answers behind the Skip Ads pill (src/skip.js:19-33). `canSkip` is the server's whole
+' verdict, so a client must never draw the button from a clock of its own.
+function apiAiring(channelId as dynamic) as object
+    return apiGetJson(apiPath("airing", channelId))
+end function
+
+function apiSkip(channelId as dynamic) as object
+    return apiPostJson(apiPath("skip", channelId), "{}")
+end function
+
+' A place in one file, and the write that moves it: the same two routes the browser and the TV app
+' use, so a film started here resumes in the browser (public/app.js:645-663).
+function apiPlaceUrl(viewer as string, itemId as dynamic) as string
+    return apiPath("place", 0) + "?viewer=" + viewer + "&item=" + Int(itemId).ToStr()
+end function
+
+function apiSavePlace(viewer as string, itemId as dynamic, position as dynamic, duration as dynamic) as object
+    body = "{"
+    body = body + Chr(34) + "viewer" + Chr(34) + ":" + Chr(34) + viewer + Chr(34)
+    body = body + Chr(44) + Chr(34) + "item" + Chr(34) + ":" + Int(itemId).ToStr()
+    body = body + Chr(44) + Chr(34) + "position" + Chr(34) + ":" + Int(position).ToStr()
+    if duration > 0 then body = body + Chr(44) + Chr(34) + "duration" + Chr(34) + ":" + Int(duration).ToStr()
+    body = body + "}"
+    return apiPostJson(apiPath("place", 0), body)
 end function

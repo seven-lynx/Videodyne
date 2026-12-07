@@ -1,0 +1,122 @@
+' Settings: the nine themes, the one behaviour switch a client owns, the server's own switches, the
+' rescan, the connection and the two ways to join. Screens.kt:452-581, ported.
+'
+' The server rows are the same PUT /api/settings the web UI and the TV app make, one key at a time, so a
+' Roku can turn the adverts off without a browser. The address and the access key are asked for once and
+' kept in the registry; the PIN is the eight characters the server shows, spent once (src/auth.js:205-241).
+
+sub settingsInit()
+    m.setIdx = 0
+    m.serverSettings = invalid
+    m.settingsNote = ""
+    m.dialog = invalid
+end sub
+
+sub settingsOpen()
+    m.mode = "settings"
+    m.guideVisible = true
+    m.setIdx = 0
+    settingsLoad()
+    render()
+end sub
+
+sub settingsClose()
+    m.mode = "guide"
+    m.guideVisible = true
+    guideSelectRow(m.selRow)
+    render()
+end sub
+
+sub settingsLoad()
+    if apiBase() = "" then
+        m.serverSettings = invalid
+        m.settingsNote = "No server yet. Set the address first."
+        return
+    end if
+    answer = apiGetJson(apiPath("settings", 0))
+    if answer.ok then
+        m.serverSettings = answer.data
+        m.settingsNote = ""
+    else
+        m.serverSettings = invalid
+        m.settingsNote = "Could not load the server's settings (" + answer.error + ")."
+    end if
+end sub
+
+' The rows, in the order they are drawn and walked. A row's `kind` decides what OK does to it.
+function settingsRows() as object
+    t = m.theme
+    out = [
+        { kind: "theme", label: "Theme", value: t.label }
+        { kind: "fullscreen", label: "Go fullscreen when a programme is chosen", value: onOff(m.autoFullscreen) }
+        { kind: "heading", label: "Server  (these change Videodyne itself, for every screen)", value: "" }
+        { kind: "bool", key: "adsEnabled", label: "Ad breaks", value: onOff(settingsBool("adsEnabled")) }
+        { kind: "bool", key: "promosEnabled", label: "Coming up next announcements", value: onOff(settingsBool("promosEnabled")) }
+        { kind: "bool", key: "autoScan", label: "Automatic rescans", value: onOff(settingsBool("autoScan")) }
+        { kind: "pause", key: "pauseBufferMinutes", label: "Pause / rewind buffer", value: settingsInt("pauseBufferMinutes").ToStr() + " min" }
+        { kind: "bool", key: "channelBug", label: "Channel logo", value: onOff(settingsBool("channelBug")) }
+        { kind: "bool", key: "identsEnabled", label: "Station idents", value: onOff(settingsBool("identsEnabled")) }
+        { kind: "bool", key: "signOffEnabled", label: "Closedown overnight", value: onOff(settingsBool("signOffEnabled")) }
+        { kind: "bool", key: "autoDaypart", label: "Schedule by time of day", value: onOff(settingsBool("autoDaypart")) }
+        { kind: "bool", key: "eraAds", label: "Match ads to the era", value: onOff(settingsBool("eraAds")) }
+        { kind: "height", key: "streamHeight", label: "Stream size", value: settingsInt("streamHeight").ToStr() + "p" }
+        { kind: "subs", key: "subtitleMode", label: "Subtitles, next programme", value: settingsText("subtitleMode") }
+        { kind: "scan", label: "Scan the library now", value: "" }
+        { kind: "heading", label: "Connection", value: "" }
+        { kind: "address", label: "Server address", value: apiSetting("server") }
+        { kind: "key", label: "Access key", value: settingsKeyState() }
+        { kind: "pair", label: "Pair this device with the PIN on the server's screen", value: "" }
+        { kind: "close", label: "Close", value: "" }
+    ]
+    return out
+end function
+
+function onOff(b as dynamic) as string
+    if b = true then return "ON"
+    if b = false then return "OFF"
+    return "-"
+end function
+
+function settingsBool(key as string) as dynamic
+    if m.serverSettings = invalid then return invalid
+    v = fieldOf(m.serverSettings, key, invalid)
+    if v = invalid then return invalid
+    return v
+end function
+
+function settingsInt(key as string) as dynamic
+    if m.serverSettings = invalid then return 0
+    return Int(fieldOf(m.serverSettings, key, 0))
+end function
+
+function settingsText(key as string) as string
+    if m.serverSettings = invalid then return ""
+    return textOf(fieldOf(m.serverSettings, key, ""))
+end function
+
+function settingsKeyState() as string
+    if apiSetting("key") = "" then return "none"
+    return "set"
+end function
+
+' The row the cursor is on, and the one row that is a heading rather than a control.
+function settingsRow() as dynamic
+    rows = settingsRows()
+    if m.setIdx < 0 or m.setIdx >= rows.Count() then return invalid
+    return rows[m.setIdx]
+end function
+
+' Move the cursor, skipping the two headings: a viewer pressing Down wants the next switch.
+sub settingsMove(delta as dynamic)
+    rows = settingsRows()
+    if rows.Count() = 0 then return
+    idx = m.setIdx
+    for i = 0 to rows.Count()
+        idx = idx + Int(delta)
+        if idx < 0 then idx = 0
+        if idx > rows.Count() - 1 then idx = rows.Count() - 1
+        if rows[idx].kind <> "heading" then exit for
+    end for
+    m.setIdx = idx
+    render()
+end sub

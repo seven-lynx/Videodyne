@@ -20,3 +20,6 @@ desktop/build/dep-pins.nsh
 __pycache__/
 *.pyc
 
+# the side-load package: built from roku/ by the command in roku/README.md, never a source file
+roku.zip
+

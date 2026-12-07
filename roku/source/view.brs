@@ -1,0 +1,50 @@
+' The one redraw, and the two things a scene does on a timer. They live in source/ rather than in the
+' component because a Roku component's own script functions are not visible to the helpers in source/,
+' and every view calls render().
+
+' Which layer is up, then only that layer is rebuilt.
+sub render()
+    if m.theme = invalid then m.theme = themeById(m.themeId)
+    inGuide = m.mode = "guide"
+    showGroup(m.guide, inGuide and m.guideVisible)
+    showGroup(m.library, m.mode = "library")
+    showGroup(m.settingsLayer, m.mode = "settings")
+    showGroup(m.sheetLayer, m.sheet <> invalid)
+    if inGuide and m.guideVisible then renderGuide()
+    if m.mode = "library" then renderLibrary()
+    if m.mode = "settings" then renderSettings()
+    if m.sheet <> invalid then renderSheet() else clearGroup(m.sheetLayer)
+    playerPlace()
+    renderOsd()
+    layoutToast()
+    if m.status = invalid then return
+    m.status.text = m.statusText
+    m.status.visible = m.statusText <> ""
+end sub
+
+' A television starts on the channel it was last left on, not on the guide (AppVm:58-63, :289). Nothing
+' saved yet means the guide, because guessing a channel is worse than showing what is on.
+sub firstTune()
+    if m.channels.Count() = 0 then return
+    want = Int(apiSetting("lastChannel"))
+    row = -1
+    for i = 0 to m.channels.Count() - 1
+        if m.channels[i].id = want then row = i
+    end for
+    if row < 0 then
+        guideSelectRow(0)
+        guideLoadDetail()
+        return
+    end if
+    m.selRow = row
+    guideSelectRow(row)
+    guideLoadDetail()
+    playerTune(m.channels[row].id, true)
+end sub
+
+' The guide is re-read every five minutes, which is what keeps "now" moving without a request per key.
+sub onRefresh()
+    if apiBase() = "" then return
+    guideLoad()
+    render()
+end sub

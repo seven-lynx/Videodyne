@@ -13,6 +13,25 @@ here.
 
 ### Added
 
+- **The Roku channel is a television client, not a channel list.** It draws what the TV app draws - a guide
+  grid with the filter chips and their counts, a header with the poster, `S/E`, times, year, certificate,
+  genres and cast, a now marker, and the nine themes as a palette table - and plays a channel on the
+  device's own `Video` node. Pause, 30-second steps, a return to live, channel up and down, the previous
+  channel on Replay, a held OK that opens the program sheet, and a held OK that cuts the advert break on
+  air: all of it from the server's own answers, so the Skip Ads pill can never appear over a program. A
+  channel number is asked for in a dialog, because a Roku remote has no digit keys.
+- **The Roku channel has the library**, like the TV app: rails with a Home billboard, Movies and TV Shows as
+  tabs, a rail's See all with its four orders and its filters, a film's page offering **Play from
+  beginning** or **Resume at mm:ss** and **Go to Series**, and a series with its episodes. A file plays
+  through the rung the server's verdict names and reports its place every ten seconds, so a film started on
+  the Roku resumes in the browser.
+- **A Roku joins with a PIN and carries the server's own switches**: the settings screen holds the nine
+  themes, fullscreen-on-select, the advert, announcement, rescan, pause-buffer, stream-size and subtitle
+  rows, a library rescan, the address, the access key, and the eight characters from **Setup ▸ Network ▸
+  Pair a device**.
+- `roku.zip` is the side-load package - `manifest`, `source/`, `components/` and `images/` at its root, with
+  the launcher poster and the splash screens at Roku's own sizes - and `roku/README.md` carries the install
+  steps and the key map.
 - **The Android TV app has the library**, so a Fire TV or Google TV box is no longer a guide and nothing
   else. The toolbar's **On demand** entry turns the guide's own screen into the catalog: a Home screen of
   rails with the hero above them, **Movies** and **TV Shows** as tabs stepped with rewind and skip, **See

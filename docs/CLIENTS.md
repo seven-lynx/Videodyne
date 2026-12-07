@@ -9,15 +9,16 @@ Five ways to watch, one server. Everything a client needs comes from the HTTP AP
 | Android TV / Fire TV | `android/`, the `tv` flavor | Kotlin, Jetpack Compose, Media3 | 1118 in `src/tv` + 2317 shared | ExoPlayer |
 | Android (phone) | `android/`, the `phone` flavor | Kotlin, Jetpack Compose, Media3 | 634 in `src/phone` + 2317 shared | ExoPlayer |
 | Desktop | `desktop/`, packaged for Windows, Linux and Raspberry Pi OS | Electron shell + Node supervisor (`embedded.js`, `supervisor.js`) | 806 (`main.js`, the supervisor, `preload.js`, `connect.html`) | the web UI in a `BrowserWindow` |
-| Roku | `roku/` | BrightScript + SceneGraph, no build step and no bundler | 119 in `source/` + 194 in `components/`, and a 7-line manifest | the device's own `Video` node on the broadcaster's HLS |
+| Roku | `roku/` | BrightScript + SceneGraph, no build step and no bundler | 3369 in `source/` (24 files) + 112 in `components/`, and a 12-line manifest | the device's own `Video` node, on the broadcaster's HLS and on the library's own rungs |
 
 The Android figures are `(Get-ChildItem <dir> -Recurse -Filter *.kt | Get-Content | Measure-Object -Line).Lines`
 over `src/tv`, `src/phone` and `src/main`, read on 2026-12-06; `src/test` is 783 more and is not a client.
 
 The web UI is also the setup screen: libraries, sources, channels, ads, announcements, music videos and
-security all live in it. Both Android apps carry a settings screen for the server's switches. The Roku
-channel asks once for the server address and the access key - the two things a device cannot discover -
-and keeps them in its own registry (`roku/source/api.brs`).
+security all live in it. Every other client carries a settings screen for the server's switches - a phone,
+a Fire TV box or a Roku can turn the adverts off without a browser. The Roku channel asks once for the
+server address and then joins either with the access key or with the eight characters the server shows in
+**Setup ▸ Network ▸ Pair a device**, and keeps both in its own registry (`roku/source/api.brs`).
 
 ## What each client actually calls
 
@@ -26,23 +27,23 @@ Measured from the source, not from intent:
 | Route | Web | Desktop | Android TV | Android phone | Roku |
 |---|---|---|---|---|---|
 | `GET /api/channels` | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `GET /api/epg` | ✓ | ✓ | ✓ (`slim=1`) | ✓ (`slim=1`) | - R2 draws the guide |
-| `GET /api/items/:id` | ✓ | ✓ | ✓ | ✓ | - R1 plays live channels |
-| `GET /api/art/:id` | ✓ | ✓ | ✓ | ✓ | - R1 draws no poster |
-| `GET /api/ondemand`, `GET /api/ondemand/rows`, `GET /api/shows/:id` | ✓ | ✓ | ✓ | - no app yet | - no app yet |
-| `POST /api/ondemand/progress`, `GET /api/ondemand/progress`, `GET /api/ondemand/continue` | ✓ | ✓ | ✓ | - no app yet | - no app yet |
-| `GET /vod/:id/file` | ✓ | ✓ | ✓ | - no app yet | - no app yet |
-| `GET /vod/:id/verdict` | ✓ | ✓ | ✓ | - no app yet | - no app yet |
-| `GET /vod/:id/stream?pos=` | ✓ | ✓ | ✓ | - no app yet | - no app yet |
+| `GET /api/epg` | ✓ | ✓ | ✓ (`slim=1`) | ✓ (`slim=1`) | ✓ (`slim=1`) |
+| `GET /api/items/:id` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `GET /api/art/:id` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `GET /api/ondemand`, `GET /api/ondemand/rows`, `GET /api/shows/:id` | ✓ | ✓ | ✓ | - no app yet | ✓ |
+| `POST /api/ondemand/progress`, `GET /api/ondemand/progress`, `GET /api/ondemand/continue` | ✓ | ✓ | ✓ | - no app yet | - the Continue shelf is a rail of `/api/ondemand/rows`, so the one-file read is not asked for |
+| `GET /vod/:id/file` | ✓ | ✓ | ✓ | - no app yet | ✓ |
+| `GET /vod/:id/verdict` | ✓ | ✓ | ✓ | - no app yet | ✓ |
+| `GET /vod/:id/stream?pos=` | ✓ | ✓ | ✓ | - no app yet | ✓ |
 | `GET /live/:id/index.m3u8` + segments | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `POST /live/:id/stop` | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `GET /api/channels/:id/airing`, `POST /api/channels/:id/skip` | ✓ | ✓ | ✓ | - planned | - planned |
-| `GET /api/settings`, `PUT /api/settings` | ✓ | ✓ | ✓ | ✓ | - keeps its own |
-| `GET /api/scan`, `POST /api/scan` | ✓ | ✓ | ✓ | ✓ | - setup |
+| `GET /api/channels/:id/airing`, `POST /api/channels/:id/skip` | ✓ | ✓ | ✓ | - planned | ✓ |
+| `GET /api/settings`, `PUT /api/settings` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `GET /api/scan`, `POST /api/scan` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `GET /api/libraries`, `/api/browse`, `/api/sources` | ✓ | ✓ | - setup | - setup | - setup |
 | `GET /api/ads`, `POST /api/ads`, `DELETE /api/ads/:id` | ✓ | ✓ | - setup | - setup | - setup |
 | `/api/auth/*` | ✓ | ✓ | ✓ | ✓ | - uses the key |
-| `POST /api/pair`, `POST /api/pair/start`, `GET /api/pair/status` | ✓ | ✓ | ✓ | ✓ | - uses the key, except the status, which answers before a device holds one |
+| `POST /api/pair`, `POST /api/pair/start`, `GET /api/pair/status` | ✓ | ✓ | ✓ | ✓ | - pairs with `POST /api/pair` only; the status answers before a device holds a key |
 | `/api/promo/*`, `/api/hw`, `/api/live/*` | ✓ | ✓ | - setup | - setup | - setup |
 
 Three rectangles of `-` and one reason each. **Desktop** answers every row the web UI answers, because the
@@ -51,17 +52,21 @@ divergence, and the shell's own surfaces (tray, updates, "Install a local build.
 capabilities. **`setup`** is the web UI's job: libraries, sources, adverts and the music channels are
 one settings screen on one surface, and a phone or TV copy would be a second screen to keep in step.
 **`no app yet`** on the phone is the library it has not been given: the TV app carries it (plan `58-anod`,
-`OdNav`, `Library.kt`), and the phone's tab is the same plan's `A5`. **`planned`** on the phone and the Roku is
-the Skip Ads control those two surfaces have not drawn yet (`64-skip`). A `-` without a reason is the drift
-this table exists to catch, and `test/roku-client.test.js` fails a tick the channel's own source does not back.
+`OdNav`, `Library.kt`), the Roku channel carries it too (`roku/source/library.brs`), and the phone's tab is
+the same plan's `A5`. **`planned`** on the phone is the Skip Ads control it has not drawn yet (`64-skip`).
+The Roku's single dash is the route a shelf does not need: its Continue rail arrives inside
+`/api/ondemand/rows`, so nothing opens `/api/ondemand/continue` on a television. A `-` without a reason is
+the drift this table exists to catch, and `test/roku-client.test.js` fails a tick the channel's own source
+does not back.
 
 Both Android flavors carry the access key as a header (`Authorization: Bearer`, `Api.kt:42`) on every
 request they make - the JSON API, the HLS playlist and its segments, and each poster - so no URL either
 flavor opens contains the key. A typed cleartext `http://` address on the public internet is refused
 rather than sent, and an address with no scheme is `http://` on the viewer's own network and `https://`
 anywhere else (`Api.kt:201`). `?key=` (`src/auth.js:21`) stays supported, and is the form the Roku
-channel uses on every request it makes, because a Roku's own `Video` node cannot send a header - the
-server copies the key onto each segment line for a player that arrives that way (`src/server.js:779-780`).
+channel uses on every request it makes, because neither a Roku's `Video` node nor its `Poster` can send a
+header - the server copies the key onto each segment line for a player that arrives that way
+(`src/server.js:779-780`).
 The web UI logs in and holds a cookie, the desktop window carries the key as a header
 (`desktop/main.js:75`), and the Roku concatenates it in one helper (`roku/source/api.brs`) and never
 writes a URL to a log.
@@ -90,6 +95,20 @@ browsing while it is open. It has keyboard control that reads like a set-top box
 it; `−`/`+` volume, `,`/`.` seek, Enter, 0–9, Space, `S` to stop watching, `C` for subtitles, `L`, `F`, `G`,
 `[` `]`) and an optional fullscreen-on-select mode.
 
+The Roku channel draws the same seven things from the same `/api/epg` answer, with one difference its
+remote forces and one the platform adds. **No digit keys**: a Roku remote has `up down left right OK
+back replay play rewind fast-forward options`, so a channel number is a dialog opened with **Play**, and
+`channelup`/`channeldown` do not exist outside a `TimeGrid` node - which is why the guide is drawn by this
+channel rather than handed to one. **A hold is timed**: `onKeyEvent` reports a press and a release and no
+repeat count, so a held OK starts a 0.7 s timer, which is how the program sheet and the Skip Ads cut are
+reached. Everything else is the shape above: the chips with their counts, the header with poster, `S/E`,
+times, year, certificate, genres and cast, the banner with a progress bar and "N min left", number entry,
+channel up and down, the previous channel on Replay, and the nine themes as a palette table mirroring
+`Themes.kt`. Its library is the TV app's: Home, the two tabs, a rail's See all with its four orders and its
+filters, a film's page offering Play from beginning or Resume at mm:ss, and a series with its episodes -
+a file plays on the device's own `Video` node and reports its place every ten seconds, so a film watched
+here resumes in the browser.
+
 ## Building and running each one
 
 | Client | How |
@@ -97,6 +116,7 @@ it; `−`/`+` volume, `,`/`.` seek, Enter, 0–9, Space, `S` to stop watching, `
 | Web | nothing to build — `npm start` serves `public/` from `/` |
 | Android | `cd android; ./gradlew :app:assembleTvDebug :app:assemblePhoneDebug` — two APKs, two application ids (`com.videodyne.tv` and `com.videodyne.app`), installable side by side; needs Android 7.1+ |
 | Desktop | `cd desktop; npm install; npm start` — see `desktop/README.md` |
+| Roku | side-load it: `cd roku; Compress-Archive -Path manifest, source, components, images -DestinationPath ..\roku.zip`, then upload that zip at `http://<roku-ip>` with developer mode on — see `roku/README.md` |
 
 ## Where the clients diverge, and why it matters
 
@@ -159,6 +179,12 @@ it; `−`/`+` volume, `,`/`.` seek, Enter, 0–9, Space, `S` to stop watching, `
   `desktop/preload.js`), and nothing at all in a browser tab. **Videodyne ▸ Install a local build…** does
   the same thing for a build that has not been tagged yet, which is how a change is reviewed in the
   installed app.
+- **The Roku channel is the TV app's behavior on a different remote.** It starts on the last channel, keeps
+  the guide one Back away from the picture, and a held OK opens the sheet over it. Two things the remote
+  and the platform force: a Roku remote has no digit keys, so number entry is a dialog opened with **Play**
+  (the one input divergence in this table), and `channelup`/`channeldown` exist only inside a `TimeGrid`,
+  so the guide is drawn by the channel itself. Its settings screen carries the same nine themes, the same
+  server switches and the same PIN pairing as the TV app's, because a television is a television.
 - **A client feature is a server feature only if the API grows.** Adding a control to one client means
   a route in `docs/API.md` and a note in this table; anything else is presentation.
 - **The desktop app installs what it is missing, at setup time or later.** The Windows installer asks

@@ -1,119 +1,68 @@
-' The main screen: find the server, list its channels, hand one to the player.
+' The channel's one screen. A Roku channel has exactly one roSGScreen, so every surface is a layer of this
+' scene: the guide, the library, the picture, the banner, the sheet and the settings screen. That is also
+' why the picture keeps playing across the switch to the guide - it is never torn down (public/app.js:236).
 '
-' No URL is built in this file. Every request goes through source/api.brs, which is the one place the
-' key is concatenated - so nothing here can log one.
+' Only the two handlers a component must own live here. Everything they call is in source/, because a
+' component's own script functions are not visible from there.
 
 sub init()
+    m.guide = m.top.findNode("guide")
+    m.library = m.top.findNode("library")
+    m.settingsLayer = m.top.findNode("settings")
+    m.sheetLayer = m.top.findNode("sheetLayer")
+    m.osd = m.top.findNode("osd")
     m.status = m.top.findNode("status")
-    m.channels = m.top.findNode("channels")
-    m.server = m.top.findNode("server")
+    m.toast = m.top.findNode("toast")
+    m.holdTimer = m.top.findNode("hold")
+    m.tick = m.top.findNode("tick")
+    m.airing = m.top.findNode("airing")
+    m.retryTimer = m.top.findNode("retry")
+    m.refresh = m.top.findNode("refresh")
+    m.themeId = apiSetting("theme")
+    if m.themeId = "" then m.themeId = "classic"
+    m.theme = themeById(m.themeId)
+    m.autoFullscreen = apiSetting("fullscreen") = "1"
+    m.mode = "guide"
+    m.guideVisible = true
+    m.spanMin = 180
+    m.previewRect = invalid
+    m.nowX = -1
+    m.digits = ""
+    m.statusText = ""
+    m.toastText = ""
+    m.toastUntil = 0
+    m.clockTick = 0
+    m.okHeld = false
+    m.dialogWhat = ""
     m.dialog = invalid
-    m.channels.observeField("itemSelected", "onChannelSelected")
-    m.server.observeField("buttonSelected", "onServerButton")
-    connect()
-end sub
-
-' /api/status is the "is a server there" answer a client asks before it offers anything
-' (src/server.js:615); /api/channels is the list every client reads (src/server.js:371).
-sub connect()
-    m.channels.content = invalid
+    m.sheet = invalid
+    playerInit()
+    vodInit()
+    libInit()
+    settingsInit()
+    guideReset()
+    m.top.setFocus(true)
+    m.holdTimer.observeField("fire", "onHold")
+    m.tick.observeField("fire", "onTick")
+    m.airing.observeField("fire", "onAiring")
+    m.retryTimer.observeField("fire", "onRetry")
+    m.refresh.observeField("fire", "onRefresh")
+    m.tick.control = "start"
+    m.airing.control = "start"
+    m.refresh.control = "start"
+    guideLoad()
     if apiBase() = "" then
-        m.status.text = "No server yet. Choose Server address, then the access key."
+        m.statusText = "No server yet. Press OK to set the address and the access key."
+        render()
+        settingsOpen()
         return
     end if
-    status = apiGetJson(apiPaths().status)
-    if not status.ok then
-        m.status.text = "No answer from " + apiBase() + " (" + status.error + ")."
-        return
-    end if
-    list = apiGetJson(apiPaths().channels)
-    if not list.ok then
-        m.status.text = "The server answered, but its channels did not (" + list.error + ")."
-        return
-    end if
-    content = CreateObject("roSGNode", "ContentNode")
-    for each row in list.data
-        item = content.CreateChild("ContentNode")
-        item.addField("channelId", "integer", false)
-        item.channelId = row.id
-        item.title = row.name
-    end for
-    if content.GetChildCount() = 0 then
-        m.status.text = "The server has no channels yet."
-        return
-    end if
-    m.status.text = content.GetChildCount().ToStr() + " channels on " + apiBase()
-    m.channels.content = content
-    m.channels.setFocus(true)
+    firstTune()
+    render()
 end sub
 
-' The player is a Scene node under this one, not a second screen: a Roku channel has one roSGScreen.
-sub onChannelSelected()
-    node = m.channels.content.GetChild(m.channels.itemSelected)
-    if node = invalid then return
-    player = CreateObject("roSGNode", "PlayerScene")
-    player.id = "player"
-    player.channelId = node.channelId
-    player.channelName = node.title
-    player.observeField("closed", "onPlayerClosed")
-    m.top.appendChild(player)
-    player.setFocus(true)
-    m.status.text = "Playing " + node.title
-end sub
-
-sub onPlayerClosed()
-    player = m.top.findNode("player")
-    if player <> invalid then m.top.removeChild(player)
-    connect()
-end sub
-
-' The address and the key are the two things a Roku cannot discover, so each is asked for once and
-' kept in the registry. Both dialogs are read after they close rather than from which button fired,
-' because Back closes one without selecting anything: the text as it stands is the answer either way.
-sub onServerButton()
-    askServer()
-end sub
-
-sub askServer()
-    dlg = CreateObject("roSGNode", "KeyboardDialog")
-    dlg.title = "Videodyne server"
-    dlg.text = apiSetting("server")
-    dlg.buttons = ["Save", "Cancel"]
-    dlg.observeField("buttonSelected", "onServerEntered")
-    dlg.observeField("wasClosed", "onServerEntered")
-    m.dialog = dlg
-    m.top.dialog = dlg
-end sub
-
-sub onServerEntered()
-    dlg = m.dialog
-    m.dialog = invalid
-    if dlg = invalid then return
-    value = dlg.text.Trim()
-    if value = "" then
-        m.status.text = "No address typed, so nothing changed."
-        return
-    end if
-    apiSave("server", value)
-    askKey()
-end sub
-
-sub askKey()
-    dlg = CreateObject("roSGNode", "KeyboardDialog")
-    dlg.title = "Access key"
-    dlg.text = ""
-    dlg.buttons = ["Save", "Cancel"]
-    dlg.observeField("buttonSelected", "onKeyEntered")
-    dlg.observeField("wasClosed", "onKeyEntered")
-    m.dialog = dlg
-    m.top.dialog = dlg
-end sub
-
-sub onKeyEntered()
-    dlg = m.dialog
-    m.dialog = invalid
-    if dlg = invalid then return
-    value = dlg.text.Trim()
-    if value <> "" then apiSave("key", value)
-    connect()
-end sub
+' The remote, through the one dispatcher in keys.brs. Every key is consumed here rather than by a child
+' node, which is why nothing in this channel takes focus but the scene.
+function onKeyEvent(key as string, press as boolean) as boolean
+    return handleKey(key, press)
+end function

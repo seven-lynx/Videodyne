@@ -1,0 +1,106 @@
+' What a settings row does when it is pressed. Separate from the rows so the drawing file stays a
+' drawing file.
+
+sub settingsActivate(row as dynamic)
+    if row = invalid then return
+    kind = row.kind
+    if kind = "heading" then return
+    if kind = "close" then
+        settingsClose()
+        return
+    end if
+    if kind = "theme" then
+        following = themeAfter(m.themeId)
+        m.themeId = following.id
+        m.theme = following
+        apiSave("theme", following.id)
+        render()
+        return
+    end if
+    if kind = "fullscreen" then
+        m.autoFullscreen = not m.autoFullscreen
+        if m.autoFullscreen then apiSave("fullscreen", "1") else apiSave("fullscreen", "0")
+        render()
+        return
+    end if
+    if kind = "scan" then
+        answer = apiPostJson(apiPath("scan", 0), "{}")
+        if answer.ok then
+            playerToast("Scanning the library...")
+        else
+            playerToast("Could not start a scan (" + answer.error + ").")
+        end if
+        return
+    end if
+    if kind = "address" then
+        settingsAsk("Videodyne server", apiSetting("server"), "address")
+        return
+    end if
+    if kind = "key" then
+        settingsAsk("Access key", "", "key")
+        return
+    end if
+    if kind = "pair" then
+        settingsAsk("PIN from the server's screen", "", "pair")
+        return
+    end if
+    if kind = "bool" then
+        settingsPut(row.key, settingsBool(row.key) <> true)
+        return
+    end if
+    if kind = "pause" then
+        settingsPut(row.key, settingsCycle(row.key, [0, 5, 10, 20]))
+        return
+    end if
+    if kind = "height" then
+        settingsPut(row.key, settingsCycle(row.key, [720, 576, 480]))
+        return
+    end if
+    if kind = "subs" then
+        current = settingsText(row.key)
+        options = ["off", "foreign", "always"]
+        following = "off"
+        for i = 0 to options.Count() - 1
+            if options[i] = current then following = options[(i + 1) mod options.Count()]
+        end for
+        settingsPut(row.key, following)
+        return
+    end if
+end sub
+
+' The next value of a list, from the one the server holds now.
+function settingsCycle(key as string, options as object) as dynamic
+    current = settingsInt(key)
+    for i = 0 to options.Count() - 1
+        if options[i] = current then return options[(i + 1) mod options.Count()]
+    end for
+    return options[0]
+end function
+
+' The one PUT shape: a partial patch of a single key, which is what src/server.js:670 merges.
+sub settingsPut(key as string, value as dynamic)
+    body = "{"
+    body = body + Chr(34) + key + Chr(34) + ":"
+    if type(value) = "Boolean" then
+        if value then
+            body = body + "true"
+        else
+            body = body + "false"
+        end if
+    else if type(value) = "Integer" or type(value) = "LongInteger" then
+        body = body + Int(value).ToStr()
+    else
+        body = body + Chr(34) + textOf(value) + Chr(34)
+    end if
+    body = body + "}"
+    answer = apiPutJson(apiPath("settings", 0), body)
+    if answer.ok then
+        m.serverSettings = answer.data
+        m.settingsNote = "Saved. Changes to adverts and announcements re-plan the upcoming schedule."
+        playerToast("Saved")
+    else
+        m.settingsNote = "Could not save (" + answer.error + ")."
+        settingsLoad()
+    end if
+    render()
+end sub

@@ -1,0 +1,95 @@
+' Small helpers the whole channel shares: clock text, durations, and the one place a number becomes a
+' string. BrightScript has no string interpolation and Str() puts a leading space on a positive number,
+' so every label would otherwise carry its own copy of that bug.
+
+function pad2(n as dynamic) as string
+    v = Int(n)
+    if v < 10 then return "0" + v.ToStr()
+    return v.ToStr()
+end function
+
+' Epoch seconds -> "HH:mm" in the device's own zone.
+function clockText(sec as dynamic) as string
+    dt = CreateObject("roDateTime")
+    dt.FromSeconds(Int(sec))
+    dt.ToLocalTime()
+    return pad2(dt.GetHours()) + ":" + pad2(dt.GetMinutes())
+end function
+
+' Epoch seconds -> "HH:mm-HH:mm".
+function spanText(startSec as dynamic, endSec as dynamic) as string
+    return clockText(startSec) + "-" + clockText(endSec)
+end function
+
+' Seconds -> "2:05", or "1:02:03" past the hour.
+function durText(sec as dynamic) as string
+    t = Int(sec)
+    if t < 0 then t = 0
+    h = Int(t / 3600)
+    m = Int((t - h * 3600) / 60)
+    s = t - h * 3600 - m * 60
+    if h > 0 then return h.ToStr() + ":" + pad2(m) + ":" + pad2(s)
+    return m.ToStr() + ":" + pad2(s)
+end function
+
+' A double as text with no leading space and no trailing zeroes: 8.7 -> "8.7", 8 -> "8".
+function numText(n as dynamic) as string
+    v = n
+    if v = 0 then return "0"
+    whole = Int(v)
+    part = Int((v - whole) * 10 + 0.5)
+    if part >= 10 then return (whole + 1).ToStr()
+    if part = 0 then return whole.ToStr()
+    return whole.ToStr() + "." + part.ToStr()
+end function
+
+' Whole minutes left in a programme, never less than one while it is still on: "3 min left" beats
+' "0 min left" for the viewer, and the banner says the same thing every client says.
+function minsLeft(endSec as dynamic, atSec as dynamic) as dynamic
+    left = Int((endSec - atSec) / 60.0 + 0.9999)
+    if left < 1 then left = 1
+    return left
+end function
+
+' The device's own seconds. The guide runs on the server's clock (guide.brs syncs it); this one is only
+' for a banner deadline, where a second of drift changes nothing.
+function localSeconds() as dynamic
+    return CreateObject("roDateTime").AsSeconds()
+end function
+
+' Anything the server may send as null, absent or a number, as a string a label can take.
+function textOf(v as dynamic) as string
+    if v = invalid then return ""
+    t = type(v)
+    if t = "String" or t = "roString" then return v.Trim()
+    if t = "Integer" or t = "LongInteger" then return v.ToStr()
+    if t = "Float" or t = "Double" then return numText(v)
+    if t = "roArray" then
+        out = ""
+        for each item in v
+            s = textOf(item)
+            if s <> "" then
+                if out <> "" then out = out + ", "
+                out = out + s
+            end if
+        end for
+        return out
+    end if
+    return ""
+end function
+
+function clampInt(v as dynamic, lo as dynamic, hi as dynamic) as dynamic
+    if v < lo then return lo
+    if v > hi then return hi
+    return v
+end function
+
+' A field of an associative array, or a default when the key is absent - the shape every JSON read uses.
+function fieldOf(obj as dynamic, name as string, fallback as dynamic) as dynamic
+    if obj = invalid then return fallback
+    if type(obj) <> "roAssociativeArray" then return fallback
+    if obj.DoesExist(name) = false then return fallback
+    v = obj[name]
+    if v = invalid then return fallback
+    return v
+end function

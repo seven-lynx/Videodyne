@@ -1,0 +1,127 @@
+' The picture's keys, a film's keys, and the one dialog a Roku needs because its remote has no digits.
+
+function playerKey(key as string, press as boolean) as boolean
+    if key = "up" then
+        playerSurf(1)
+        return true
+    end if
+    if key = "down" then
+        playerSurf(-1)
+        return true
+    end if
+    if key = "left" or key = "rewind" then
+        playerSeek(-30)
+        return true
+    end if
+    if key = "right" or key = "fastforward" then
+        playerSeek(30)
+        return true
+    end if
+    if key = "play" then
+        playerTogglePause()
+        return true
+    end if
+    if key = "pause" then
+        if not m.paused then playerTogglePause()
+        return true
+    end if
+    if key = "playonly" then
+        if m.paused then playerTogglePause()
+        return true
+    end if
+    if key = "replay" then
+        playerLast()
+        return true
+    end if
+    if key = "options" then
+        m.osdUntil = localSeconds() + 6
+        render()
+        return true
+    end if
+    if key = "back" then
+        playerStop()
+        return true
+    end if
+    return false
+end function
+
+' Channel up and down while watching, wrapping the way a television does.
+sub playerSurf(delta as dynamic)
+    if m.channels.Count() = 0 then return
+    idx = 0
+    for i = 0 to m.channels.Count() - 1
+        if m.channels[i].id = m.playingId then idx = i
+    end for
+    idx = (idx + Int(delta) + m.channels.Count()) mod m.channels.Count()
+    m.selRow = idx
+    guideSelectRow(idx)
+    playerTune(m.channels[idx].id, true)
+end sub
+
+' A film's own transport: the arrows scrub, OK pauses, Back leaves the film and keeps the place.
+function filmKey(key as string, press as boolean) as boolean
+    if key = "left" or key = "rewind" then
+        playerSeek(-30)
+        return true
+    end if
+    if key = "right" or key = "fastforward" then
+        playerSeek(30)
+        return true
+    end if
+    if key = "play" or key = "playonly" or key = "pause" then
+        playerTogglePause()
+        return true
+    end if
+    if key = "options" then
+        m.osdUntil = localSeconds() + 6
+        render()
+        return true
+    end if
+    if key = "back" then
+        vodStop()
+        m.mode = "library"
+        m.guideVisible = true
+        render()
+        return true
+    end if
+    return false
+end function
+
+' A channel number asked for in a dialog, because a Roku remote has no digits (plan D7). The dialog's
+' text is read after it closes; anything that is not a number lands on nothing and says so.
+sub askNumber()
+    dlg = CreateObject("roSGNode", "KeyboardDialog")
+    dlg.title = "Channel number"
+    dlg.text = ""
+    dlg.buttons = ["Go", "Cancel"]
+    dlg.observeField("buttonSelected", "onNumberDialog")
+    dlg.observeField("wasClosed", "onNumberDialog")
+    m.dialog = dlg
+    m.top.dialog = dlg
+end sub
+
+sub onNumberDialog()
+    dlg = m.dialog
+    m.dialog = invalid
+    if dlg = invalid then return
+    value = dlg.text.Trim()
+    n = StrToI(value)
+    if n <= 0 then return
+    enterDigitText(value)
+end sub
+
+' The ECP and mobile-app keys arrive as Lit_<char>, and the dialog answers here too, so both paths land
+' on the one place a number becomes a row.
+sub enterDigitText(text as string)
+    n = StrToI(text)
+    if n <= 0 then return
+    idx = guideRowForNumber(n)
+    if idx >= 0 then
+        m.selRow = idx
+        guideSelectRow(idx)
+        guideLoadDetail()
+        playerTune(m.channels[idx].id, not m.guideVisible)
+        return
+    end if
+    playerToast("No channel " + n.ToStr())
+end sub
