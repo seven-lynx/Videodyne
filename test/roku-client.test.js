@@ -286,5 +286,27 @@ test('the scene paints before it asks for anything, and a start-up that throws s
   assert.ok(!/\brender\(|\bapi[A-Z]/.test(fail),
     'bootFail must write the label alone: render() is the thing that may have thrown');
   assert.match(fail, /m\.status\.text/, 'a failed start-up says its reason where a viewer can read it');
+  // A start-up that throws has to name where it stopped, or the only way back to the line is another
+  // install: m.bootPhase is set before each of the four steps, and the caught error's own backtrace gives
+  // the file(line) the sentence ends with - the guide's draw, the load and the tune have each been the
+  // failure on a device at least once.
+  for (const [phase, step] of [
+    ['paint', 'render()'],
+    ['guide', 'guideLoad()'],
+    ['tune', 'firstTune()'],
+    ['settings', 'settingsOpen()'],
+  ]) {
+    const marker = `m\\.bootPhase = "${phase}"[\\s\\S]*?${step.replace(/[()]/g, '\\$&')}`;
+    assert.match(boot, new RegExp(marker), `boot() must set m.bootPhase = "${phase}" before ${step}`);
+  }
+  assert.match(boot, /try[\s\S]*guideLoad\(\)[\s\S]*catch e[\s\S]*m\.statusText[\s\S]*end try/,
+    'a guide that throws while it loads must leave the painted guide and a sentence, not a failure screen');
+  assert.match(fail, /m\.bootPhase/, 'the failure screen names the step it stopped in');
+  const reason = scene.match(/^function bootFailText\([\s\S]*?\nend function/m);
+  assert.ok(reason, 'components/MainScene.brs has no bootFailText()');
+  assert.match(code(reason[0]), /bootFrame\(/, 'the failure sentence ends with the line the backtrace names');
+  const frame = scene.match(/^function bootFrame\([\s\S]*?\nend function/m);
+  assert.ok(frame, 'components/MainScene.brs has no bootFrame()');
+  assert.match(code(frame[0]), /backtrace/, 'bootFrame reads the backtrace the catch carries');
 });
 

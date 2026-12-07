@@ -117,6 +117,12 @@ here.
 
 ### Fixed
 
+- **A Roku that starts but cannot finish loading says which step failed, and where.** The way up is caught in
+  two places now: a scene that cannot paint still writes its reason on the label the XML declares, and a guide
+  that throws while it loads or tunes leaves that guide painted with the sentence on it and Settings a keypress
+  away, instead of a failure screen. The sentence names the step and the `file(line)` of the first frame the
+  caught error's backtrace gives, and the same catch is printed on the dev console in full, so a fault is read
+  off the television rather than found by installing another build. The channel is version 0.2.7.
 - **A Roku that cannot paint says why instead of standing on its splash image.** The scene paints its first
   frame before it asks the server for anything, so an address that no longer answers costs a request rather
   than the picture, and a transfer that stops moving is given up in ten seconds rather than after the

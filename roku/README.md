@@ -48,7 +48,9 @@ Four things cost a build, or an hour, if you meet them first at the television:
 - **A channel that stays on the splash image is saying nothing on purpose.** Roku holds the splash up until
   the scene paints, so a build that never paints has thrown on the way up; from 0.2.6 it also writes the
   reason on screen as `Videodyne could not start: …`. A sentence there means the fault is in the channel's
-  start and not in the install.
+  start and not in the install. From 0.2.7 that sentence names the step it stopped in and the `file(line)` of
+  the first frame its backtrace gives, the whole catch is printed on the dev console, and a guide that throws
+  while it loads or tunes leaves a painted guide with the reason on it instead of a failure screen.
 
 ## The remote
 
