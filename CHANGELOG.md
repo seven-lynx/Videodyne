@@ -128,7 +128,9 @@ here.
   Nothing of the channel runs inside the node's state observer any more - there is no observer: the state
   is read from the one-second tick and its consequences applied there, so the code that sees a failure is
   never the code that acts on it. Opening or closing the guide re-joins the stream once, which is the price
-  of the hole. The channel is version 0.2.12 build 20.
+  of the hole. While a picture is starting, the banner - or the guide's hole itself, when fullscreen-on-select
+  is off and the guide stays up - carries the node's state and what the stream turned out to hold, so a
+  picture that never arrives can be read off the screen. The channel is version 0.2.12 build 20.
 
 - **The Roku channel opened on a channel nobody picked, and the picture still was not on the screen.** Two
   defects on one path. The start tuned the channel last watched, full screen, over the guide - a channel a
