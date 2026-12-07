@@ -123,59 +123,102 @@ function apiUrl(path as string) as string
     return url + "?key=" + key
 end function
 
-' One transfer. The certificate and rate calls are optional: a firmware that lacks one of them must still
-' make a plain-HTTP request, so they are guarded. A dot-operator error on one of these lines aborted the
-' whole save before the request went out, which left the address unsaved and pairing unable to find a
-' server - the reason a fresh PIN read as "spent".
-function apiTransfer() as object
+' One transfer, and the two optional calls made on it. A plain-HTTP request has no certificate to
+' configure, so that pair runs only for an https address: calling it on a transfer with nothing to trust
+' is setup that has no business running, far less aborting a save. The rate call is guarded on every
+' address - a firmware that lacks it must still make the request - and it is what gives up an address
+' that no longer answers in ten seconds instead of after the platform's own timeout.
+function apiTransfer(url as string) as object
     xfer = CreateObject("roUrlTransfer")
     if xfer = invalid then return invalid
+    if apiIsHttps(url) then
+        try
+            xfer.SetCertificatesFile("common:/certs/ca-bundle.crt")
+            xfer.InitClientCertificates()
+        catch e
+            ' Swallowed: a certificate set this firmware cannot find is not a reason to ask nothing.
+        end try
+    end if
     try
-        xfer.SetCertificatesFile("common:/certs/ca-bundle.crt")
-        xfer.InitClientCertificates()
-        ' An address that no longer answers must not hold the channel while the platform decides: a
-        ' transfer that has moved less than a byte a second for ten of them is treated as dead (HTTP 0).
         xfer.SetMinimumTransferRate(1, 10)
     catch e
-        ' Swallowed: plain HTTP needs none of these, and a method this firmware lacks must not abort the
-        ' caller before it has asked anything.
+        ' Swallowed: a method this firmware lacks must not abort the caller before it has asked anything.
     end try
     return xfer
+end function
+
+' Whether an address speaks TLS. The published listener is plain HTTP on 8420, and the TLS one is an
+' opt-in (src/config.js), so a certificate is configured for the addresses that have one and no other.
+function apiIsHttps(url as string) as boolean
+    return Left(LCase(url), 8) = "https://"
+end function
+
+' One request, answered off the transfer's own event. This is the only form that can report a status:
+' the transfer has GetToString and PostFromString, and Roku documents GetToString as discarding the
+' response code, so the synchronous calls cannot tell a 200 from a 401. There is no GetResponseCode on
+' the transfer either - that call threw, and that throw is the "could not ask" the address screen showed
+' after a request the server had already answered. The async form delivers an roUrlEvent on a message
+' port, and the event carries the code, the body and, for a transfer that never arrived, the reason.
+' There is no Put* on the component: a PUT is a request method and a post of its body. Answers
+' { ok: true, code, text } for any status the server sent and { ok: false, error, code: 0 } when none
+' did. No message is built from the URL, which carries the key.
+function apiReply(method as string, url as string, body as string) as object
+    xfer = apiTransfer(url)
+    if xfer = invalid then return { ok: false, error: "no transfer on this device", code: 0 }
+    port = CreateObject("roMessagePort")
+    if port = invalid then return { ok: false, error: "no message port on this device", code: 0 }
+    started = false
+    try
+        xfer.SetMessagePort(port)
+        ' A refusal carries the server's own sentence in its body, and the body of a non-2xx reply is
+        ' thrown away unless it is kept: without this, "no pairing is open" arrives as an empty string.
+        xfer.RetainBodyOnError(true)
+        xfer.SetUrl(url)
+        if method = "GET" then
+            started = xfer.AsyncGetToString()
+        else
+            xfer.SetRequest(method)
+            if body <> "" then xfer.AddHeader("Content-Type", "application/json")
+            started = xfer.AsyncPostFromString(body)
+        end if
+    catch e
+        return { ok: false, error: "could not ask: " + errorText(e), code: 0 }
+    end try
+    if started <> true then return { ok: false, error: "could not ask", code: 0 }
+    ' A minute, and it is a backstop rather than the deadline: the rate floor set on the transfer is what
+    ' gives up a stopped one in ten seconds, by ending the transfer and delivering its event. Waiting less
+    ' than this would cut a transfer that is still moving on a slow link, and a large answer arriving
+    ' slowly is not the same fault as an address that never answers.
+    event = wait(60000, port)
+    if type(event) <> "roUrlEvent" then return { ok: false, error: "nothing answered in a minute", code: 0 }
+    code = event.GetResponseCode()
+    if code = 0 then
+        said = textOf(event.GetFailureReason())
+        if said = "" then said = "no route to the server"
+        return { ok: false, error: said, code: 0 }
+    end if
+    reply = ""
+    got = event.GetString()
+    if type(got) = "String" or type(got) = "roString" then reply = got
+    return { ok: true, code: code, text: reply }
 end function
 
 ' One request. { ok: true, data: <parsed JSON or the raw body> } or { ok: false, error: "HTTP 404" }.
 ' The failure text is the status, never the URL - a URL here carries the key.
 function apiSend(method as string, path as string, body as string) as object
     if apiBase() = "" then return { ok: false, error: "no server set", code: 0 }
-    xfer = apiTransfer()
-    if xfer = invalid then return { ok: false, error: "no transfer on this device", code: 0 }
-    reply = ""
-    code = 0
-    try
-        xfer.SetUrl(apiUrl(path))
-        if method = "POST" then
-            if body <> "" then xfer.AddHeader("Content-Type", "application/json")
-            reply = xfer.PostFromString(body)
-        else if method = "PUT" then
-            if body <> "" then xfer.AddHeader("Content-Type", "application/json")
-            reply = xfer.PutFromString(body)
-        else
-            reply = xfer.GetToString()
-        end if
-        code = xfer.GetResponseCode()
-    catch e
-        return { ok: false, error: "could not reach the server", code: 0 }
-    end try
-    if code < 200 or code > 299 then
+    got = apiReply(method, apiUrl(path), body)
+    if not got.ok then return got
+    if got.code < 200 or got.code > 299 then
         ' The server's own sentence is what tells a viewer why - "no pairing is open", a wrong PIN, a bad
         ' glyph. "HTTP 401" alone collapses all of them into one guess.
-        said = textOf(fieldOf(ParseJson(reply), "error", ""))
-        if said = "" then said = "HTTP " + code.ToStr()
-        return { ok: false, error: said, code: code }
+        said = textOf(fieldOf(ParseJson(got.text), "error", ""))
+        if said = "" then said = "HTTP " + got.code.ToStr()
+        return { ok: false, error: said, code: got.code }
     end if
-    if reply = "" then return { ok: true, data: invalid }
-    json = ParseJson(reply)
-    if json = invalid then return { ok: true, data: reply }
+    if got.text = "" then return { ok: true, data: invalid }
+    json = ParseJson(got.text)
+    if json = invalid then return { ok: true, data: got.text }
     return { ok: true, data: json }
 end function
 
@@ -199,19 +242,11 @@ end function
 function apiProbe(base as string) as object
     resolved = apiNormalise(base)
     if resolved = "" then return { ok: false, error: "no address typed", code: 0 }
-    xfer = apiTransfer()
-    if xfer = invalid then return { ok: false, error: "no transfer on this device", code: 0 }
-    code = 0
-    try
-        xfer.SetUrl(resolved + "/healthz")
-        xfer.GetToString()
-        code = xfer.GetResponseCode()
-    catch e
-        return { ok: false, error: "could not ask " + resolved, code: 0 }
-    end try
-    if code >= 200 and code <= 299 then return { ok: true, error: "", code: code, data: resolved }
-    if code = 404 then return { ok: false, error: "something else answers there", code: code }
-    return { ok: false, error: "HTTP " + code.ToStr(), code: code }
+    got = apiReply("GET", resolved + "/healthz", "")
+    if not got.ok then return { ok: false, error: got.error, code: 0 }
+    if got.code >= 200 and got.code <= 299 then return { ok: true, error: "", code: got.code, data: resolved }
+    if got.code = 404 then return { ok: false, error: "something else answers there", code: got.code }
+    return { ok: false, error: "HTTP " + got.code.ToStr(), code: got.code }
 end function
 
 ' /api/epg for a window, in seconds, slim, which is the payload the phone and TV apps ask for

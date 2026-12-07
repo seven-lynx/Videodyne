@@ -425,10 +425,14 @@ test('the address probe cannot throw on a firmware missing a transfer method, an
   assert.match(transfer, /SetMinimumTransferRate[\s\S]*catch e[\s\S]*end try/,
     'the transfer-rate call is unguarded, and a firmware without it aborts the caller');
   assert.match(transfer, /if xfer = invalid then return invalid/, 'a transfer that could not be created is not reported');
-  for (const name of ['apiSend', 'apiProbe']) {
-    assert.match(fn(name), /if xfer = invalid then return \{ ok: false/, `${name}() dots a transfer it never checked`);
-  }
-  assert.match(fn('apiSend'), /fieldOf\(ParseJson\(reply\), "error", ""\)/,
+  // A plain-HTTP transfer has no certificate to configure, so the pair sits behind the scheme test
+  // instead of running on every address and being hoped over.
+  assert.match(api, /function apiIsHttps\(/, 'source/api.brs has no apiIsHttps()');
+  assert.ok(transfer.indexOf('apiIsHttps(url)') >= 0
+    && transfer.indexOf('apiIsHttps(url)') < transfer.indexOf('SetCertificatesFile'),
+  'the certificate setup runs on a plain-HTTP address, where there is no certificate to configure');
+  assert.match(fn('apiReply'), /if xfer = invalid then return \{ ok: false/, 'apiReply() dots a transfer it never checked');
+  assert.match(fn('apiSend'), /fieldOf\(ParseJson\(got\.text\), "error", ""\)/,
     'a refused request throws away the server message, so every reason reads the same');
   // A pairing is told apart from a wrong PIN by the open status route, and the alphabet is checked first.
   assert.match(api, /pairStatus: "\/api\/pair\/status"/, 'the channel cannot ask whether a pairing is open');
@@ -437,5 +441,31 @@ test('the address probe cannot throw on a firmware missing a transfer method, an
   assert.match(conn, /"23456789ABCDEFGHJKMNPQRSTVWXYZ"/, 'a PIN is sent without a local alphabet check');
   assert.match(conn, /errorWhere\(e\)/, 'a caught failure does not name the line it stopped on');
   assert.match(code(read('source/util.brs')), /function errorWhere\(/, 'source/util.brs has no errorWhere()');
+});
+
+test('the reply is read off the transfer event, because the transfer has no status code and no PUT', () => {
+  // roUrlTransfer implements ifUrlTransfer and ifHttpAgent: GetToString, PostFromString, SetMessagePort,
+  // the Async forms, RetainBodyOnError and GetFailureReason, and no GetResponseCode - that belongs to
+  // roUrlEvent - and no PutFromString at all. The probe made the request and then dotted a method the
+  // component does not have, so a server that had answered 200 still read as "could not ask <address>"
+  // and the address was never saved. The reply is read off the roUrlEvent the async form delivers, which
+  // carries the code and the body, and a PUT is a request method and a post of its body.
+  const code = (text) => text.split(/\r?\n/).filter((line) => !/^\s*'/.test(line)).join('\n');
+  const api = code(read('source/api.brs'));
+  assert.doesNotMatch(api, /xfer\.GetResponseCode/, 'the transfer is asked for a status code it does not have');
+  assert.doesNotMatch(api, /PutFromString/, 'a PUT is sent through a method the transfer does not have');
+  assert.match(api, /SetMessagePort\(/, 'no message port is set, so the event is never delivered to the caller');
+  assert.match(api, /AsyncGetToString\(/, 'a GET is not made in its async form, so there is no event to read');
+  assert.match(api, /AsyncPostFromString\(/, 'a POST or PUT is not made in its async form');
+  assert.match(api, /SetRequest\(method\)/, 'the request method is never set, so a PUT is sent as a POST');
+  assert.match(api, /event = wait\(/, 'nothing waits on the port, so an answer that arrives is never read');
+  assert.match(api, /event\.GetResponseCode\(\)/, 'the status is read from something other than the event');
+  assert.match(api, /RetainBodyOnError\(true\)/,
+    "a refusal's body is discarded, so the server's own sentence never arrives");
+  assert.match(api, /event\.GetFailureReason\(\)/, 'a transfer that never arrived reports nothing, so the note is silent');
+  // A caught setup error is reported with the message and the file(line) it came from, never a bare
+  // "could not ask": the reason is what tells the next reader which method the firmware lacks.
+  assert.match(api, /errorText\(e\)/, 'a caught failure is reported without the message it carried');
+  assert.match(code(read('source/util.brs')), /function errorText\(/, 'source/util.brs has no errorText()');
 });
 

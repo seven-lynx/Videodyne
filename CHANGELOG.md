@@ -117,6 +117,18 @@ here.
 
 ### Fixed
 
+- **A Roku still could not save a server address: the probe asked the transfer for a status code it does not
+  have.** `roUrlTransfer` carries the request, and on the synchronous calls it throws the answer away -
+  `GetToString()` is documented as discarding the response code, and `GetResponseCode()` is a method of
+  `roUrlEvent`, not of the transfer - so the request left the television, the server answered it, and the line
+  that read the code threw: every save ended on `"could not ask <address>"` with the address unsaved. A PUT
+  had the same shape through a `PutFromString()` the component does not have. Every reply is now read off the
+  `roUrlEvent` the async form delivers on a message port: the code, the body - kept on a refusal through
+  `RetainBodyOnError`, so "no pairing is open" arrives in words instead of as an empty string - and the reason
+  a transfer never landed, which is what a mistyped address now says. A PUT is its request method and a post
+  of its body, a certificate is configured only for an `https://` address because a plain-HTTP one has none to
+  trust, and a caught failure names the message and the `file(line)` it came from instead of a bare sentence.
+  The channel is version 0.2.12 build 13.
 - **A Roku could not reach the server at all: every request was made on the render thread.** `roUrlTransfer`
   is a main/task-only component, and a SceneGraph component's scripts run on the render thread, where
   `CreateObject("roUrlTransfer")` returns `invalid` - the dot-operator error, and then the "no transfer on

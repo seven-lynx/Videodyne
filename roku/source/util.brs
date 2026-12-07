@@ -107,3 +107,15 @@ function errorWhere(e as dynamic) as string
     if file = "" then return ""
     return file.Replace("pkg:/source/", "") + "(" + textOf(fieldOf(e, "line", "")) + ")"
 end function
+
+' What a caught error says, and where it was thrown, on one line a note can carry: "Member function not
+' found in BrightScript Component or interface. (RuntimeError) at api.brs(207)". Empty when the error
+' names neither, so a caller never ends its sentence on a bare " at ".
+function errorText(e as dynamic) as string
+    said = textOf(fieldOf(e, "message", "")).Trim()
+    where = errorWhere(e)
+    if said = "" then return where
+    if where = "" then return said
+    return said + " at " + where
+end function
+

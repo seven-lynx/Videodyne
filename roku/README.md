@@ -67,7 +67,9 @@ Five things cost a build, or an hour, if you meet them first at the television:
   transfer call the firmware lacks. A refused PIN now says whether no pairing is open, the PIN is wrong, or a
   character is not in its alphabet. From 0.2.12 every request runs on a Task thread, because Roku forbids
   `roUrlTransfer` on the render thread where a component's own scripts run - the reason nothing could reach
-  the server before.
+  the server before. From 0.2.12 build 13 a request reads its answer off the transfer's own event, because
+  the component has no status code and no PUT to read: the address probe made its request, then asked for a
+  code the transfer does not have, so a server that had answered still read as unanswered.
 
 ## The remote
 
