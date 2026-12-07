@@ -112,7 +112,14 @@ sub settingsSaveAddress(typed as string)
     end if
     m.settingsNote = "Checking " + resolved + "..."
     render()
-    answer = apiProbe(resolved)
+    netFetch([{ name: "address", probe: resolved }], "address", { resolved: resolved })
+end sub
+
+' The open health route answered where the task could reach it; only now is the address kept, and the guide
+' is re-read from it as the proof that it works.
+sub onNetAddress(answers as object, ctx as object)
+    answer = netAnswer(answers, "address")
+    resolved = textOf(fieldOf(ctx, "resolved", ""))
     if not answer.ok then
         m.settingsNote = "No answer from " + resolved + " (" + answer.error + "). Nothing saved. Check the server's IP - 8420 can be left off."
         render()
@@ -161,7 +168,11 @@ sub settingsPair(pin as string)
     end if
     ' Ask whether a pairing is open before redeeming, so "nothing is armed" is never reported as a spent
     ' PIN - the two share a 401, and only this open route can tell them apart (src/auth.js:241).
-    status = apiGetJson(apiPath("pairStatus", 0))
+    netGet("pairStatus", apiPath("pairStatus", 0), "pairStatus", { pin: typed })
+end sub
+
+sub onNetPairStatus(answers as object, ctx as object)
+    status = netAnswer(answers, "pairStatus")
     if not status.ok then
         m.settingsNote = "No answer from " + apiBase() + " (" + status.error + "). Check the address."
         render()
@@ -172,8 +183,13 @@ sub settingsPair(pin as string)
         render()
         return
     end if
+    typed = textOf(fieldOf(ctx, "pin", ""))
     body = "{" + Chr(34) + "pin" + Chr(34) + ":" + Chr(34) + typed + Chr(34) + "}"
-    answer = apiPostJson(apiPath("pair", 0), body)
+    netPost("pair", apiPath("pair", 0), body, "pair", { pin: typed })
+end sub
+
+sub onNetPair(answers as object, ctx as object)
+    answer = netAnswer(answers, "pair")
     if not answer.ok then
         m.settingsNote = "That PIN was not accepted: " + answer.error
         render()
@@ -201,7 +217,11 @@ sub settingsReconnect()
     end if
     m.settingsNote = "Reading the guide from " + apiBase() + "..."
     render()
-    status = apiGetJson(apiPath("status", 0))
+    netGet("status", apiPath("status", 0), "reconnect", invalid)
+end sub
+
+sub onNetReconnect(answers as object, ctx as object)
+    status = netAnswer(answers, "status")
     if not status.ok then
         if status.code = 401 then
             m.settingsNote = "Address set to " + apiBase() + ". It wants the access key - type it below, or pair this device."

@@ -238,36 +238,11 @@ function apiVodUrl(itemId as dynamic, mode as string, startAt as dynamic) as str
     return apiUrl(apiPath("stream", itemId) + "?pos=" + at.ToStr())
 end function
 
-' Leave one channel, for this viewer only: /live/:id/stop reads no body (src/server.js:806), so the
-' POST carries an empty JSON object - a POST that declares JSON with no body is the one shape Fastify
-' refuses. The URL is built here, not passed in, so no caller can post to a URL without the key.
-function apiStop(channelId as dynamic) as boolean
-    if apiBase() = "" then return false
-    return apiPostJson(apiPath("stop", channelId) + "?v=" + apiViewer(), "{}").ok
-end function
-
-' The two answers behind the Skip Ads pill (src/skip.js:19-33). `canSkip` is the server's whole
-' verdict, so a client must never draw the button from a clock of its own.
-function apiAiring(channelId as dynamic) as object
-    return apiGetJson(apiPath("airing", channelId))
-end function
-
-function apiSkip(channelId as dynamic) as object
-    return apiPostJson(apiPath("skip", channelId), "{}")
-end function
+' Leave one channel, for this viewer only: /live/:id/stop reads no body (src/server.js:806), so the POST
+' carries an empty JSON object. The URL is built by api.brs, so no caller can post to a URL without the key.
 
 ' A place in one file, and the write that moves it: the same two routes the browser and the TV app
 ' use, so a film started here resumes in the browser (public/app.js:645-663).
 function apiPlaceUrl(viewer as string, itemId as dynamic) as string
     return apiPath("place", 0) + "?viewer=" + viewer + "&item=" + Int(itemId).ToStr()
-end function
-
-function apiSavePlace(viewer as string, itemId as dynamic, position as dynamic, duration as dynamic) as object
-    body = "{"
-    body = body + Chr(34) + "viewer" + Chr(34) + ":" + Chr(34) + viewer + Chr(34)
-    body = body + Chr(44) + Chr(34) + "item" + Chr(34) + ":" + Int(itemId).ToStr()
-    body = body + Chr(44) + Chr(34) + "position" + Chr(34) + ":" + Int(position).ToStr()
-    if duration > 0 then body = body + Chr(44) + Chr(34) + "duration" + Chr(34) + ":" + Int(duration).ToStr()
-    body = body + "}"
-    return apiPostJson(apiPath("place", 0), body)
 end function

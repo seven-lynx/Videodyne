@@ -33,7 +33,11 @@ sub settingsLoad()
         m.settingsNote = "No server yet. Set the address first."
         return
     end if
-    answer = apiGetJson(apiPath("settings", 0))
+    netGet("settings", apiPath("settings", 0), "settings", invalid)
+end sub
+
+sub onNetSettings(answers as object, ctx as object)
+    answer = netAnswer(answers, "settings")
     if answer.ok then
         m.serverSettings = answer.data
         m.settingsNote = ""
@@ -41,6 +45,7 @@ sub settingsLoad()
         m.serverSettings = invalid
         m.settingsNote = "Could not load the server's settings (" + answer.error + ")."
     end if
+    render()
 end sub
 
 ' The rows, in the order they are drawn and walked. A row's `kind` decides what OK does to it.

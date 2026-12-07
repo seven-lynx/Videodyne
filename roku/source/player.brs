@@ -266,7 +266,14 @@ sub onAiring()
         end if
         return
     end if
-    answer = apiAiring(m.playingId)
+    if m.airingPending then return
+    m.airingPending = true
+    netGet("airing", apiPath("airing", m.playingId), "airing", { id: m.playingId })
+end sub
+
+sub onNetAiring(answers as object, ctx as object)
+    m.airingPending = false
+    answer = netAnswer(answers, "airing")
     skip = false
     if answer.ok and answer.data <> invalid then skip = fieldOf(answer.data, "canSkip", false)
     if skip <> m.canSkip then
@@ -280,7 +287,12 @@ end sub
 sub playerSkipAds()
     if m.playingId = 0 or not m.canSkip then return
     m.canSkip = false
-    answer = apiSkip(m.playingId)
+    render()
+    netPost("skip", apiPath("skip", m.playingId), "{}", "skip", invalid)
+end sub
+
+sub onNetSkip(answers as object, ctx as object)
+    answer = netAnswer(answers, "skip")
     if answer.ok and answer.data <> invalid then
         seconds = Int(fieldOf(answer.data, "seconds", 0))
         if seconds >= 1 then

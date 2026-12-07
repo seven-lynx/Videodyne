@@ -24,12 +24,7 @@ sub settingsActivate(row as dynamic)
         return
     end if
     if kind = "scan" then
-        answer = apiPostJson(apiPath("scan", 0), "{}")
-        if answer.ok then
-            playerToast("Scanning the library...")
-        else
-            playerToast("Could not start a scan (" + answer.error + ").")
-        end if
+        netPost("scan", apiPath("scan", 0), "{}", "scan", invalid)
         return
     end if
     if kind = "address" then
@@ -105,7 +100,20 @@ sub settingsPut(key as string, value as dynamic)
         body = body + Chr(34) + textOf(value) + Chr(34)
     end if
     body = body + "}"
-    answer = apiPutJson(apiPath("settings", 0), body)
+    netPut("settings", apiPath("settings", 0), body, "settingsSave", invalid)
+end sub
+
+sub onNetScan(answers as object, ctx as object)
+    answer = netAnswer(answers, "scan")
+    if answer.ok then
+        playerToast("Scanning the library...")
+    else
+        playerToast("Could not start a scan (" + answer.error + ").")
+    end if
+end sub
+
+sub onNetSettingsSave(answers as object, ctx as object)
+    answer = netAnswer(answers, "settings")
     if answer.ok then
         m.serverSettings = answer.data
         m.settingsNote = "Saved. Changes to adverts and announcements re-plan the upcoming schedule."

@@ -65,7 +65,9 @@ Five things cost a build, or an hour, if you meet them first at the television:
   address that omits a port, a typed `http://` (or `HTTP://`) included, so a full URL and a bare IP reach the
   guide alike, the keyboard that sets it closes on Save or Cancel, and the save can no longer be aborted by a
   transfer call the firmware lacks. A refused PIN now says whether no pairing is open, the PIN is wrong, or a
-  character is not in its alphabet.
+  character is not in its alphabet. From 0.2.12 every request runs on a Task thread, because Roku forbids
+  `roUrlTransfer` on the render thread where a component's own scripts run - the reason nothing could reach
+  the server before.
 
 ## The remote
 

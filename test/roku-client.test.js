@@ -68,27 +68,31 @@ test('roku/ is a channel Roku would load, and its manifest is the current one', 
   assert.match(manifest.splash_screen_fhd ?? '', /^pkg:\/images\//, 'a splash screen is drawn while the channel loads');
   assert.equal(manifest.pause_aware, '1', 'a pause-aware channel gets distinct pause and play keys');
   assert.match(read('source/main.brs'), /CreateScene\("MainScene"\)/, 'source/main.brs creates the main scene');
-  assert.deepEqual(components.sort(), ['MainScene.xml'],
-    'the channel is one scene with layers - a second screen would be a second roSGScreen, which Roku does not allow');
+  const extendsOf = (name) => (read(`components/${name}`).match(/extends="([^"]+)"/) || [])[1];
+  assert.deepEqual(components.filter((c) => extendsOf(c) === 'Scene'), ['MainScene.xml'],
+    'the channel is one Scene with layers - a second Scene would be a second roSGScreen, which Roku does not allow');
+  assert.ok(components.some((c) => extendsOf(c) === 'Task'),
+    'no Task component: every request would be made on the render thread, where Roku returns an invalid transfer');
 });
 
 test('every helper a component calls is a script it includes, and every include exists', () => {
-  // Roku compiles source/*.brs for the main thread and gives a component its own scope, so a helper is
-  // callable from a component only when that component's XML names it. A helper left off that list
-  // compiles in the main thread and nowhere the scene can reach - which is how render() went missing.
-  // main.brs is the channel's entry point and runs on the main thread only, so it is the one helper a
-  // component must not include.
+  // Roku gives a component its own script scope, so a helper is callable from a component only when that
+  // component's XML names it. The scene includes every shared helper; the NetTask includes just the two it
+  // runs on the task thread (util.brs and api.brs). Every source file must be reachable from one of them, or
+  // it compiles in a scope nothing can reach - which is how render() once went missing.
   const sources = fs.readdirSync(path.join(roku, 'source')).filter((f) => f.endsWith('.brs') && f !== 'main.brs');
+  const reached = new Set();
   for (const component of components) {
     const xml = read(`components/${component}`);
     const included = [...xml.matchAll(/uri="pkg:\/source\/([^"]+)"/g)].map((m) => m[1]);
-    assert.ok(included.includes('api.brs'), `${component} does not include api.brs, so it cannot build a keyed URL`);
     for (const script of included) {
       assert.ok(sources.includes(script), `${component} includes pkg:/source/${script}, which does not exist`);
+      reached.add(script);
     }
-    assert.deepEqual(sources.filter((s) => !included.includes(s)), [],
-      `${component} cannot call a helper it does not include`);
   }
+  assert.ok(read('components/MainScene.xml').includes('api.brs'), 'the scene cannot build a keyed URL without api.brs');
+  assert.deepEqual(sources.filter((s) => !reached.has(s)), [],
+    'a source file no component includes compiles nowhere the channel can reach');
 });
 
 test('every server path the channel names is a path the server registers', () => {
@@ -296,12 +300,15 @@ test('the scene paints before it asks for anything, and a start-up that throws s
   for (const [phase, step] of [
     ['paint', 'render()'],
     ['guide', 'guideLoad()'],
-    ['tune', 'firstTune()'],
     ['settings', 'settingsOpen()'],
   ]) {
     const marker = `m\\.bootPhase = "${phase}"[\\s\\S]*?${step.replace(/[()]/g, '\\$&')}`;
     assert.match(boot, new RegExp(marker), `boot() must set m.bootPhase = "${phase}" before ${step}`);
   }
+  // The first tune moved off boot: the channels arrive on the task thread after boot returns, so the tune
+  // waits in onNetGuide for the list it needs instead of running on the empty one at boot.
+  assert.match(read('source/guide.brs'), /m\.tunePending[\s\S]*firstTune\(\)/,
+    'the first tune must run where the loaded channels are, not on the empty list at boot');
   assert.match(boot, /try[\s\S]*guideLoad\(\)[\s\S]*catch e[\s\S]*m\.statusText[\s\S]*end try/,
     'a guide that throws while it loads must leave the painted guide and a sentence, not a failure screen');
   assert.match(fail, /m\.bootPhase/, 'the failure screen names the step it stopped in');
@@ -344,8 +351,13 @@ test('a dialog closes before it is answered, and an address is proven before it 
   const save = conn.match(/^sub settingsSaveAddress\([\s\S]*?\nend sub/m);
   assert.ok(save, 'source/settings_conn.brs has no sub settingsSaveAddress()');
   const keeping = code(save[0]);
-  assert.ok(keeping.indexOf('apiProbe(') >= 0, 'the address is stored without ever being asked for');
-  assert.ok(keeping.indexOf('apiProbe(') < keeping.indexOf('apiSave("server"'),
+  assert.ok(keeping.indexOf('probe:') >= 0, 'the address is stored without ever being asked for');
+  // The proof arrives on the scene later; the save must be behind its ok, or a typo becomes the start after it.
+  const proven = conn.match(/^sub onNetAddress\([\s\S]*?\nend sub/m);
+  assert.ok(proven, 'source/settings_conn.brs has no sub onNetAddress()');
+  const provenBody = code(proven[0]);
+  assert.ok(provenBody.indexOf('if not answer.ok') >= 0, 'the proven address is not checked before it is kept');
+  assert.ok(provenBody.indexOf('apiSave("server"') > provenBody.indexOf('if not answer.ok'),
     'the address is kept before it is proven, so a typo becomes the start after it');
   // An address with no port is the shape a viewer types, and the port an HTTP client assumes is not the
   // one the container publishes.

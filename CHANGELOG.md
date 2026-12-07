@@ -117,6 +117,13 @@ here.
 
 ### Fixed
 
+- **A Roku could not reach the server at all: every request was made on the render thread.** `roUrlTransfer`
+  is a main/task-only component, and a SceneGraph component's scripts run on the render thread, where
+  `CreateObject("roUrlTransfer")` returns `invalid` - the dot-operator error, and then the "no transfer on
+  this device" the guard reported, were that. Every request now runs on a `NetTask` (a `Task` component, so a
+  task thread) through one serialized queue in `source/net.brs`, and each surface parses its answers in an
+  `onNet*` handler. The guide, the library, the poster art, live and VOD start, pairing and the settings save
+  can reach the server on a television now. The channel is version 0.2.12.
 - **A Roku could not save a server address at all: the first request threw before it was sent.** The
   transfer was set up with a certificate and a rate call that some firmware does not expose, and the
   dot-operator error they raised aborted the whole save - the address stayed blank, and the pairing that

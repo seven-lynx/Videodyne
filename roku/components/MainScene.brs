@@ -41,6 +41,7 @@ sub init()
     vodInit()
     libInit()
     settingsInit()
+    netInit()
     guideReset()
     m.bootPhase = "start"
     ' A boot that throws must not leave the splash screen up for good - Roku holds it up while a scene has
@@ -76,10 +77,12 @@ sub boot()
     m.bootPhase = "paint"
     render()
     m.bootPhase = "guide"
+    m.tunePending = true
+    ' The guide is read on a task thread (source/net.brs), so this returns before the channels are in; the
+    ' first tune waits for onNetGuide() rather than running on an empty list here. The catch stays for the
+    ' enqueue itself, so a scene that cannot even queue the read still leaves its reason on the paint.
     try
         guideLoad()
-        m.bootPhase = "tune"
-        firstTune()
     catch e
         m.statusText = "The guide could not finish loading (" + m.bootPhase + "): " + bootFailText(e)
         bootReport(m.bootPhase, e)
