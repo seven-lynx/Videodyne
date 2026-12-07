@@ -26,8 +26,10 @@ TV app, side-loaded onto a Roku in developer mode. No build step: `manifest`, `s
    characters the server shows in **Setup ▸ Network ▸ Pair a device** (the settings screen has a row for
    each).
 
-The address and the key are kept in the channel's own registry. **Settings** is reachable from the guide
-(its last chip) and with the options key.
+The address and the key are kept in the channel's own registry. The guide's strip ends in **On demand** and
+**Settings**: Fast-forward past the last chip lands the cursor on them, OK opens the screen, and any arrow
+brings the cursor back to the filter so OK still tunes. On a channel with no server yet the guide says so,
+and OK opens Settings from that sentence.
 
 ## When an install does not take
 
@@ -50,10 +52,10 @@ Three things cost a build, or an hour, if you meet them first at the television:
 |---|---|---|
 | Guide | up / down | previous / next channel |
 | Guide | left / right | previous / next program in the row |
-| Guide | OK | watch; **held** OK opens the program sheet |
+| Guide | OK | watch; on the strip's last two stops, open On demand or Settings; **held** OK opens the program sheet |
 | Guide | options (✱) | the program sheet |
 | Guide | play | asks for a channel number |
-| Guide | rewind / fast-forward | steps the filter chips |
+| Guide | rewind / fast-forward | steps the strip: the filters, then On demand and Settings |
 | Guide | replay | back to All channels |
 | Guide | back | the picture, when a channel is playing |
 | Watching | up / down | channel up / down |
@@ -68,11 +70,13 @@ Three things cost a build, or an hour, if you meet them first at the television:
 | Library | OK | open; on a film's page it runs the chosen action |
 | Library | options (✱) | See all, and the grid's chips |
 | Library | rewind / fast-forward | Home / Movies / TV Shows |
+| Library | back | the guide |
 | Film | left / right | 30 seconds back or forward |
 | Film | OK | pause and resume |
 | Film | back | leaves the film and keeps its place |
 | Settings | up / down | a row |
 | Settings | OK | change the row |
+| Settings | back | the guide |
 
 A Roku remote has no digit keys, so a channel number is asked for in a dialog rather than typed: that is
 the one place this remote differs from a Fire TV one, and the guide page says so.

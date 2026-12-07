@@ -108,14 +108,51 @@ sub guideKeepVisible()
     end if
 end sub
 
+' The strip is one cursor over two kinds of stop: the filter chips, then the two entries the TV app puts
+' on the right of them - On demand at filters.size and Settings at filters.size+1
+' (android/.../Screens.kt:231-232). The cursor is m.stripIdx; m.filterId stays the filter the guide is
+' showing, because a viewer parked on Settings has changed nothing.
+function guideStripSize() as integer
+    return m.chips.Count() + 2
+end function
+
+' Where the applied filter sits on the strip, read rather than remembered: a chip the channel list no
+' longer justifies is gone, and the cursor belongs on the neighbour that took its place.
+function guideStripIndex() as integer
+    for i = 0 to m.chips.Count() - 1
+        if m.chips[i].id = m.filterId then return i
+    end for
+    return 0
+end function
+
+' The filter moved without the strip - a load, the replay key, a number that needed All - so the cursor
+' follows it.
+sub guideStripSync()
+    if m.chips.Count() = 0 then
+        m.stripIdx = 0
+        return
+    end if
+    m.stripIdx = guideStripIndex()
+end sub
+
+' Rewind and Fast-forward walk the strip and wrap: past the last chip is On demand, then Settings, then
+' All again. A chip applies; an entry only moves the cursor, because OK is what opens it.
 sub guideStepFilter(delta as dynamic)
     if m.chips.Count() = 0 then return
-    idx = 0
-    for i = 0 to m.chips.Count() - 1
-        if m.chips[i].id = m.filterId then idx = i
-    end for
-    idx = (idx + delta + m.chips.Count()) mod m.chips.Count()
-    guideSetFilter(m.chips[idx].id)
+    n = guideStripSize()
+    i = ((m.stripIdx + delta) mod n + n) mod n
+    if i < m.chips.Count() then
+        guideSetFilter(m.chips[i].id)
+    else
+        m.stripIdx = i
+    end if
+end sub
+
+' Any arrow pressed while the cursor sits on one of the two entries is a viewer back in the grid: the
+' cursor returns to the filter the guide is showing, so OK tunes rather than reopening a screen.
+sub guideStripLeave()
+    if m.chips.Count() = 0 then return
+    if m.stripIdx >= m.chips.Count() then guideStripSync()
 end sub
 
 ' A row tunes when the programme under the cursor is the one on air, or when the row is between

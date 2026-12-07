@@ -35,6 +35,15 @@ sub libOpen()
     m.guideVisible = true
     m.sheet = invalid
     m.libError = ""
+    if apiBase() = "" then
+        ' On demand from a guide that has never been pointed at a server: the sentence sits where the
+        ' rails would be (view_library.brs:22), and Back returns to the guide.
+        m.libView = "rails"
+        m.libRows = []
+        m.libError = "No server yet. Set the address and the access key in Settings."
+        render()
+        return
+    end if
     if m.libView = "rails" then
         libLoadRails()
     else if m.libView = "grid" and m.libItems.Count() = 0 then
@@ -132,15 +141,6 @@ function libTile() as dynamic
     if rail = invalid then return invalid
     if m.libCursor.tile < 0 or m.libCursor.tile >= rail.items.Count() then return invalid
     return rail.items[m.libCursor.tile]
-end function
-
-' The hero: the first rail is Home's billboard, drawn above the rails rather than in them.
-function libHero() as dynamic
-    if m.libRows.Count() = 0 then return invalid
-    rail = m.libRows[0]
-    if rail.kind <> "hero" and rail.id <> "hero" then return invalid
-    if rail.items.Count() = 0 then return invalid
-    return rail.items[0]
 end function
 
 ' A film's page: what the item is, where the viewer stopped, and which rung the server will serve.

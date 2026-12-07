@@ -72,6 +72,17 @@ function handleOk() as boolean
         return true
     end if
     if m.guideVisible then
+        ' The strip's two right-hand stops, On demand and Settings (Screens.kt:231-232). Only while the
+        ' guide holds chips: a channel that has never been pointed at a server has an empty strip, and OK
+        ' there is the row's own sentence - the way into Settings (see below).
+        if m.chips.Count() > 0 and m.stripIdx >= m.chips.Count() then
+            if m.stripIdx = m.chips.Count() then
+                libOpen()
+            else
+                settingsOpen()
+            end if
+            return true
+        end if
         ch = guideRowChannel(m.selRow)
         ' No server, or none on it with channels: the row that would be tuned is the sentence saying to
         ' press OK, so OK is the way into the screen where the address and the key are typed. That screen
@@ -110,6 +121,8 @@ end sub
 ' The guide's own keys: the arrows move, Rewind and Fast-forward step the chips, Options is the sheet,
 ' Play asks for a number, and Back goes back to the picture.
 function guideKey(key as string, press as boolean) as boolean
+    ' an arrow is the viewer back in the grid: the cursor leaves the strip's two entries for the filter
+    if key = "left" or key = "right" or key = "up" or key = "down" then guideStripLeave()
     if key = "left" then
         guideStepProgramme(-1)
         guideLoadDetail()
