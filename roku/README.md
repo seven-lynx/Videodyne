@@ -8,13 +8,25 @@ TV app, side-loaded onto a Roku in developer mode. No build step: `manifest`, `s
 
 1. On the Roku: **Settings ▸ System ▸ Advanced system settings ▸ Developer mode**, enable it, accept the
    agreement, set a password, and write down the IP address it shows.
-2. On this machine, build the package:
+2. On this machine, build the package, and read the version back out of it:
 
    ```powershell
    cd roku
    Remove-Item -Force ..\roku.zip -ErrorAction SilentlyContinue
    tar -a -c -f ..\roku.zip manifest source components images
+   Add-Type -AssemblyName System.IO.Compression.FileSystem
+   $z = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path ..\roku.zip))
+   $m = New-Object System.IO.StreamReader(($z.Entries | Where-Object FullName -eq 'manifest').Open())
+   $m.ReadToEnd() -split "`n" | Select-String 'version' | ForEach-Object { $_.Line.Trim() }
+   $z.Dispose()
    ```
+
+   The `Select-String` line prints three lines: `major_version=0`, `minor_version=2` and
+   `build_version=16`, read from the `manifest` **inside** the zip, because that copy is the one the
+   installer compares and the file beside it on disk is not. The package's `build_version` has to be above
+   the channel on the television, or the upload is declined in one line and the screen keeps the build that
+   was already there (`When an install does not take`, below) - so a package built before a bump reads like
+   a fix that did nothing.
 
    `tar` writes every entry's path with `/`, which is the form the installer reads. `Compress-Archive`
    writes `source\api.brs` on PowerShell 5.1, so that package uploads and then cannot find its own scripts.
