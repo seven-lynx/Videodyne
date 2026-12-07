@@ -23,6 +23,10 @@ here.
   build.
 - The guide's **Music Videos** chip, on the web and on Android. It lists every music-video channel that
   has been added, hides itself when none has, and keeps the `music` id so a saved filter still applies.
+- **On Demand** from what you are already looking at. The fullscreen info box and the guide's header
+  carry a button that opens the library's own page for the program or film they describe - play it,
+  resume it, or read its page and reach its series - and it is drawn only when that program has
+  something in the library. A channel that is only a stream offers no button.
 
 ### Changed
 
@@ -34,6 +38,14 @@ here.
   quotes an uploader wrapped the song in, so `EXO-KASE - 'Waking Up The City' MV` becomes `EXO-KASE` /
   `Waking Up The City`. Only the end of a title is touched, so a song called `MTV` keeps its name, and
   the bracketed forms behave exactly as before.
+- The fullscreen player is one layout instead of two corners. **Back to Guide** and the picture's
+  poster and words sit in an info box at the top; a transport with pause, ten seconds either way,
+  **Stop**, a seek bar and `12:34 / 29:00` runs along the bottom. A channel counts the programme it is
+  airing, a film counts its own file, and it is the same bar for both - so the separate **Stop
+  watching** button in the corner has gone.
+- The mouse stops owning a fullscreen picture. The cursor, the info box and the transport answer it and
+  then step out of the way three seconds after it stops moving; a move brings all three back, and a
+  paused picture keeps them, because a paused screen with no controls on it reads as a broken screen.
 
 ### Removed
 
