@@ -368,7 +368,7 @@ e.g. `192.168.1.110:8420`. Needs Android 7.1 or newer; measured on a Fire TV on 
 | Rewind / Fast-forward | back 30 s / forward 30 s (past the live edge = back to live) | |
 | 0-9 | jump to channel number | same |
 | Menu | settings | settings |
-| Back | press twice to exit | close the guide |
+| Back | press twice to exit | one press up to the filter chips; from the chips, back to the picture, or the twice-asking exit |
 
 **Settings** (Menu, or Up from the top row of the guide then the Settings button): theme, fullscreen behavior, an access key, and the server's own switches (ad breaks, announcements, logos, idents, closedown, dayparting, era-matched ads, stream size, rescans), so you can change them without a laptop.
 
