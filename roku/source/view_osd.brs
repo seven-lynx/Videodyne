@@ -45,55 +45,55 @@ sub drawLiveBanner(o as object, t as object, x as dynamic, y as dynamic, w as dy
         number = ch.number.ToStr()
         name = ch.name
     end if
-    mkLine(o, x, y, 140, 46, number, 34, t.sel)
-    mkLine(o, x + 150, y, w - 420, 46, name, 30, t.txt)
+    mkLine(o, x, y, 140, lineFor(34), number, 34, t.sel)
+    mkLine(o, x + 150, y, w - 420, lineFor(30), name, 30, t.txt)
     state = ""
     if m.paused then
         state = "PAUSED"
     else if m.behindSec > 20 then
         state = durText(m.behindSec) + " behind live"
     end if
-    if state <> "" then mkLine(o, x + w - 300, y, 300, 46, state, 24, t.sel)
+    if state <> "" then mkLine(o, x + w - 300, y, 300, lineFor(24), state, 24, t.sel)
     now = guideNow()
     at = now - m.behindSec
     cur = guideProgrammeAt(m.playingId, at)
     nxt = guideProgrammeNext(m.playingId, at)
     if cur = invalid then
-        mkLine(o, x, y + 52, w, 32, "Adverts and announcements", 22, t.txt)
+        mkLine(o, x, y + 54, w, lineFor(18), "Adverts and announcements", 18, t.txt)
     else
         line = textOf(fieldOf(cur, "title", ""))
         subline = textOf(fieldOf(cur, "subtitle", ""))
         if subline <> "" then line = line + " - " + subline
-        mkLine(o, x, y + 52, w, 32, line, 22, t.txt)
+        mkLine(o, x, y + 54, w, lineFor(18), line, 18, t.txt)
         left = minsLeft(cur.end, at)
         span = cur.end - cur.start
         if span < 1 then span = 1
         fraction = (at - cur.start) / span
-        mkBar(o, x, y + 94, w - 260, 10, fraction, t.dim, t.accent)
-        mkLine(o, x + w - 250, y + 84, 250, 30, left.ToStr() + " min left   until " + clockText(cur.end), 20, t.txt)
+        mkBar(o, x, y + 96, w - 260, 10, fraction, t.dim, t.accent)
+        mkLine(o, x + w - 250, y + 86, 250, lineFor(16), left.ToStr() + " min left   until " + clockText(cur.end), 16, t.txt)
     end if
-    if nxt <> invalid then mkLine(o, x, y + 116, w, 30, "Next: " + textOf(fieldOf(nxt, "title", "")) + "   (" + clockText(nxt.start) + ")", 20, t.dim)
+    if nxt <> invalid then mkLine(o, x, y + 110, w, lineFor(16), "Next: " + textOf(fieldOf(nxt, "title", "")) + "   (" + clockText(nxt.start) + ")", 16, t.dim)
     hint = "Up / Down a channel  -  Left / Right 30 seconds  -  Play pauses  -  Replay the last channel  -  OK the guide  -  Back leaves"
     if m.paused then hint = "Play resumes  -  Fast-forward returns to live  -  Back leaves the channel"
-    mkLine(o, x, y + 152, w, 28, hint, 18, t.dim)
+    mkLine(o, x, y + 144, w, lineFor(16), hint, 16, t.dim)
     if m.canSkip then
         pillW = 300
-        mkRect(o, x, y + 186, pillW, 44, t.sel)
-        mkLine(o, x + 18, y + 186, pillW - 30, 44, "Skip ads   hold OK", 22, t.selTxt)
-        mkLine(o, x + pillW + 20, y + 186, w - pillW - 20, 44, "An advert break is on air on this channel.", 18, t.accent)
+        mkRect(o, x, y + 182, pillW, 44, t.sel)
+        mkLine(o, x + 18, y + 182, pillW - 30, 44, "Skip ads   hold OK", 22, t.selTxt)
+        mkLine(o, x + pillW + 20, y + 182, w - pillW - 20, 44, "An advert break is on air on this channel.", 18, t.accent)
     end if
 end sub
 
 sub drawVodBanner(o as object, t as object, x as dynamic, y as dynamic, w as dynamic)
     v = m.playingVod
-    mkLine(o, x, y, w, 46, v.title, 30, t.txt)
+    mkLine(o, x, y, w, lineFor(30), v.title, 30, t.txt)
     at = vodPosition()
     dur = vodDuration()
-    mkBar(o, x, y + 60, w, 12, vodFraction(at, dur), t.dim, t.accent)
-    mkLine(o, x, y + 78, w, 30, durText(at) + " / " + durText(dur), 20, t.txt)
-    if m.paused then mkLine(o, x, y + 112, w, 30, "PAUSED", 22, t.sel)
+    mkBar(o, x, y + 52, w, 12, vodFraction(at, dur), t.dim, t.accent)
+    mkLine(o, x, y + 70, w, lineFor(16), durText(at) + " / " + durText(dur), 16, t.txt)
+    if m.paused then mkLine(o, x, y + 106, w, lineFor(24), "PAUSED", 24, t.sel)
     hint = "Left / Right 30 seconds  -  OK pauses  -  Back leaves the film and keeps the place"
     if m.paused then hint = "OK resumes  -  Left / Right 30 seconds  -  Back leaves the film"
-    mkLine(o, x, y + 150, w, 28, hint, 18, t.dim)
+    mkLine(o, x, y + 154, w, lineFor(16), hint, 16, t.dim)
 end sub
 

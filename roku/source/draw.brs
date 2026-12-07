@@ -13,6 +13,22 @@ function fontFor(px as dynamic) as string
     return "font:SmallSystemFont"
 end function
 
+' The height one line of this text needs. fontFor() snaps a request onto one of Roku's fixed families,
+' so the px a caller passes is not the size that is drawn: a 20px request is rendered at
+' SmallBoldSystemFont's own size, which is taller. A box sized from the request then clips the top and
+' bottom of every glyph - and two of them stacked collide, which is what the guide's cells did. Each
+' band is the family the request lands on plus Roku's leading for one line, so a box at least this tall
+' cannot clip. The 34 a 20px request gets is the height the strip's chips already give it on the
+' device; the rest follow that one.
+function lineFor(px as dynamic) as integer
+    size = Int(px)
+    if size >= 34 then return 52
+    if size >= 27 then return 44
+    if size >= 21 then return 42
+    if size >= 18 then return 34
+    return 30
+end function
+
 function mkRect(parent as object, x as dynamic, y as dynamic, w as dynamic, h as dynamic, color as dynamic) as object
     node = parent.CreateChild("Rectangle")
     node.translation = [Int(x), Int(y)]

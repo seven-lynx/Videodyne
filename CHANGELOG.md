@@ -117,6 +117,20 @@ here.
 
 ### Fixed
 
+- **The Roku guide stopped two-thirds of the way down the screen and clipped every title it drew.** Seven
+  rows of 54 ended at y=700 of 1080 with the hint line immediately under them, so a 1080p television showed
+  the guide and then a third of a screen of the theme's own background. The rows now run at the TV app's own
+  rhythm - 46dp scaled by the screen's height, which is 90 at 1080 - and seven of them reach 952, with the
+  hint and the ad-break sentence under them where they can be read. The clipping had a second cause: the
+  channel picks one of Roku's fixed system fonts for a size it asks for, and that font is taller than the
+  number asked for, so a box sized from the number cut the top and bottom off every line. A cell's title and
+  its subtitle asked for 20 and 18, which is the same font both times, in a 26 and a 22 pixel box two pixels
+  apart - which is why the titles looked squashed and ran through each other. Every line in the guide, its
+  header and the banner over the picture now takes its height from `lineFor()`, the family's own height plus
+  Roku's leading, and the row height and the visible count are read from one pair of helpers so the hint
+  under the grid can never again be placed by a second copy of the arithmetic. The channel is version
+  0.2.12 build 16.
+
 - **A Roku listed no channels on a server that had them, and said only that the answer could not be
   shown.** `guideChips()` de-duplicated a channel group by asking the array for the position of a value it
   might already hold, and `roArray` has no such method: its `ifArray` is Peek, Pop, Push, Shift, Unshift,

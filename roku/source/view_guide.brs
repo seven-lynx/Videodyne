@@ -72,7 +72,7 @@ sub drawHeader(g as object, t as object)
     ch = guideRowChannel(m.selRow)
     p = m.selProg
     y = 84
-    h = 196
+    h = 204
     previewW = 313
     previewH = 176
     if t.previewRight then
@@ -91,27 +91,27 @@ sub drawHeader(g as object, t as object)
     ' Reading a field of that row aborts the scene's init on the device, and Roku then holds the splash
     ' screen up for good, so this case is drawn rather than skipped.
     if ch = invalid then
-        mkLine(g, textX, y + 20, textW, 44, "No channels yet", 30, t.txt)
+        mkLine(g, textX, y + 14, textW, lineFor(30), "No channels yet", 30, t.txt)
         ' Only a channel with no address is told to set one. With an address, the panel over this header says
         ' what the server actually answered, and telling a connected viewer to set the address puts the
         ' instruction in front of the answer.
-        if apiBase() = "" then mkLine(g, textX, y + 70, textW, 30, "Set the server's address to load the guide.", 22, t.dim)
+        if apiBase() = "" then mkLine(g, textX, y + 66, textW, lineFor(16), "Set the server's address to load the guide.", 16, t.dim)
         return
     end if
     if p = invalid then
-        mkLine(g, textX, y + 20, textW, 44, ch.name, 30, t.txt)
-        mkLine(g, textX, y + 70, textW, 30, "No guide for this channel yet.", 22, t.dim)
+        mkLine(g, textX, y + 14, textW, lineFor(30), ch.name, 30, t.txt)
+        mkLine(g, textX, y + 66, textW, lineFor(16), "No guide for this channel yet.", 16, t.dim)
         return
     end if
     d = m.detail
     title = textOf(fieldOf(p, "title", ""))
-    mkLine(g, textX, y + 14, textW, 44, title, 30, t.txt)
+    mkLine(g, textX, y + 4, textW, lineFor(30), title, 30, t.txt)
     subline = textOf(fieldOf(p, "subtitle", ""))
     season = Int(fieldOf(p, "season", 0))
     episode = Int(fieldOf(p, "episode", 0))
     if subline <> "" then
         if season > 0 and episode > 0 then subline = "S" + season.ToStr() + " E" + episode.ToStr() + " - " + subline
-        mkLine(g, textX, y + 58, textW, 28, subline, 22, t.accent)
+        mkLine(g, textX, y + 48, textW, lineFor(18), subline, 18, t.accent)
     end if
     now = guideNow()
     tag = "NEXT"
@@ -130,12 +130,12 @@ sub drawHeader(g as object, t as object)
     if year > 0 then meta = meta + "   " + year.ToStr()
     if mpaa <> "" then meta = meta + "   " + mpaa
     if genres <> "" then meta = meta + "   " + genres
-    mkLine(g, textX, y + 92, textW, 26, meta, 20, t.dim)
+    mkLine(g, textX, y + 82, textW, lineFor(16), meta, 16, t.dim)
     plot = textOf(fieldOf(p, "plot", ""))
     if d <> invalid then
         if textOf(fieldOf(d, "plot", "")) <> "" then plot = textOf(fieldOf(d, "plot", ""))
     end if
-    mkLabel(g, textX, y + 120, textW, 56, plot, 20, t.txt)
+    mkLabel(g, textX, y + 112, textW, 60, plot, 18, t.txt)
     cast = ""
     if d <> invalid then
         actors = fieldOf(d, "actors", invalid)
@@ -150,7 +150,7 @@ sub drawHeader(g as object, t as object)
             end for
         end if
     end if
-    if cast <> "" then mkLine(g, textX, y + 172, textW, 22, "Starring: " + cast, 18, t.dim)
+    if cast <> "" then mkLine(g, textX, y + 172, textW, lineFor(16), "Starring: " + cast, 16, t.dim)
 end sub
 
 sub drawRuler(g as object, t as object)
@@ -160,13 +160,13 @@ sub drawRuler(g as object, t as object)
     x0 = 96 + plateW
     w = 1728 - plateW
     mkRect(g, 96, y, 1728, h, t.head)
-    mkLine(g, 96 + 12, y + 2, plateW - 16, h - 4, "CHANNEL", 18, t.rulerTxt)
+    mkLine(g, 96 + 12, y, plateW - 16, lineFor(16), "CHANNEL", 16, t.rulerTxt)
     pxPerMin = w / m.spanMin
     tick = Int(m.viewStart / 1800) * 1800
     while tick < m.viewStart + m.spanMin * 60
         if tick >= m.viewStart then
             at = x0 + (tick - m.viewStart) / 60 * pxPerMin
-            if at < x0 + w - 60 then mkLine(g, at + 4, y + 2, 96, h - 4, "| " + clockText(tick), 18, t.rulerTxt)
+            if at < x0 + w - 60 then mkLine(g, at + 4, y, 96, lineFor(16), "| " + clockText(tick), 16, t.rulerTxt)
         end if
         tick = tick + 1800
     end while
@@ -174,13 +174,26 @@ sub drawRuler(g as object, t as object)
     if nowX >= x0 and nowX <= x0 + w then m.nowX = nowX
 end sub
 
+' The row's height, and how many of them the grid shows. The grid and the hint under it are both
+' placed from these two, so the hint can no longer be drawn at a second copy of the arithmetic that
+' moved without it: seven rows of 54 from y0 ended at 700 of 1080 and left the bottom third of a
+' television empty. 90 is the TV app's own rhythm - 46dp scaled by height/540, which is 92 at 1080 -
+' and seven of them reach 952, with the hint lines under them where a viewer can read them.
+function guideRowHeight() as integer
+    return 90
+end function
+
+function guideRowsVisible() as integer
+    return 7
+end function
+
 sub drawRows(g as object, t as object)
     rows = m.channels.Count()
     if rows = 0 then return
-    rowH = 54
+    rowH = guideRowHeight()
     plateW = 240
     y0 = 322
-    visible = 7
+    visible = guideRowsVisible()
     last = rows - visible
     if last < 0 then last = 0
     first = clampInt(m.selRow - 3, 0, last)
@@ -260,7 +273,11 @@ sub drawRowCells(g as object, t as object, ch as object, row as dynamic, x0 as d
         if cellX < x0 then pad = 10 + (x0 - cellX)
         textW = cellW - pad - 6
         if textW > 20 then
-            mkLine(g, left + pad, y + 5, textW, 26, textOf(fieldOf(p, "title", "")), 20, textColor)
+            ' Two lines in a cell 82 tall: the title at the top of it, and the subtitle one family
+            ' below and clear of it. Both boxes come from lineFor(), because the request is not the
+            ' size drawn - at 20 and 18 both lines landed on SmallBoldSystemFont in a 26px and a 22px
+            ' box two pixels apart, so each was clipped and the two ran through each other.
+            mkLine(g, left + pad, y + 8, textW, lineFor(20), textOf(fieldOf(p, "title", "")), 20, textColor)
             line = textOf(fieldOf(p, "subtitle", ""))
             season = Int(fieldOf(p, "season", 0))
             episode = Int(fieldOf(p, "episode", 0))
@@ -269,16 +286,16 @@ sub drawRowCells(g as object, t as object, ch as object, row as dynamic, x0 as d
                 year = Int(fieldOf(p, "year", 0))
                 if year > 0 then line = year.ToStr()
             end if
-            if line <> "" then mkLine(g, left + pad, y + 28, textW, 22, line, 18, subColor)
+            if line <> "" then mkLine(g, left + pad, y + 46, textW, lineFor(16), line, 16, subColor)
         end if
     end for
 end sub
 
 sub drawGuideFooter(g as object, t as object)
-    y = 322 + 54 * 7
+    y = 322 + guideRowHeight() * guideRowsVisible()
     hint = "Up / Down a channel  -  Left / Right a programme  -  OK watch  -  Hold OK for the sheet  -  Play a number  -  Back"
-    mkLine(g, 96, y + 8, 1728, 30, hint, 18, t.dim)
-    if m.canSkip and m.playingId > 0 then mkLine(g, 96, y + 38, 1728, 28, "An advert break is on air on the channel you are watching - hold OK over the picture to cut it.", 18, t.accent)
+    mkLine(g, 96, y + 4, 1728, lineFor(16), hint, 16, t.dim)
+    if m.canSkip and m.playingId > 0 then mkLine(g, 96, y + 4 + lineFor(16), 1728, lineFor(16), "An advert break is on air on the channel you are watching - hold OK over the picture to cut it.", 16, t.accent)
 end sub
 
 ' The one place the reason is drawn. It used to be drawn twice - here and on the scene's own label - and
@@ -292,6 +309,6 @@ sub drawStatus(g as object, t as object)
     ' "OK opens Settings" is only true when there is no channel row under the cursor: with one, OK tunes it
     ' (keys.brs), and a panel promising the settings screen there would be a second wrong sentence.
     if guideRowChannel(m.selRow) = invalid then
-        mkLine(g, 400, 600, 1120, 30, "OK opens Settings, where the address and the access key live.", 20, t.dim)
+        mkLine(g, 400, 600, 1120, lineFor(18), "OK opens Settings, where the address and the access key live.", 18, t.dim)
     end if
 end sub

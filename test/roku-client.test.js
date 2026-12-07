@@ -557,3 +557,84 @@ test('a channel group is collected by lookup, and the library and the sheet ask 
     'the sheet reads its action list by a member that cannot exist');
 });
 
+/** The arguments of one call, split at that call's own commas and not at one inside a string or a call. */
+function callArgs(src, open) {
+  const out = [];
+  let depth = 0;
+  let cur = '';
+  let quote = false;
+  for (let i = open; i < src.length; i += 1) {
+    const c = src[i];
+    if (quote) {
+      cur += c;
+      if (c === '"') quote = false;
+      continue;
+    }
+    if (c === '"') { quote = true; cur += c; continue; }
+    if ('([{'.includes(c)) { depth += 1; if (depth === 1) continue; }
+    if (')]}'.includes(c)) {
+      depth -= 1;
+      if (depth === 0) { out.push(cur.trim()); return out; }
+    }
+    if (c === ',' && depth === 1) { out.push(cur.trim()); cur = ''; continue; }
+    cur += c;
+  }
+  return out;
+}
+
+/** What `lineFor()` answers, mirrored for a case that cannot run BrightScript; a 34 request gets 52. */
+const LINE_FOR = [52, 44, 42, 34, 30];
+function lineFor(px) {
+  if (px >= 34) return LINE_FOR[0];
+  if (px >= 27) return LINE_FOR[1];
+  if (px >= 21) return LINE_FOR[2];
+  if (px >= 18) return LINE_FOR[3];
+  return LINE_FOR[4];
+}
+
+test('every label in the guide and the banner sits in a box that holds its font', () => {
+  // The guide's cells put a 20 and an 18 request in a 26 and a 22 box two pixels apart. `fontFor()` renders
+  // both at SmallBoldSystemFont, whose own line is taller than either box, so every title was clipped top
+  // and bottom and its subtitle ran through it. A caller never sees that: the request it passed is not the
+  // size drawn. `lineFor()` is the channel's one answer to "how tall is this line", and this case reads the
+  // calls instead of trusting the numbers - a literal box shorter than the family's line fails here.
+  const own = read('source/draw.brs').match(/^function lineFor\([\s\S]*?\r?\nend function/m);
+  assert.ok(own, 'source/draw.brs has no lineFor()');
+  const answers = [...own[0].matchAll(/return (\d+)/g)].map((m) => Number(m[1]));
+  assert.deepEqual(answers, LINE_FOR, 'lineFor() answers heights this suite does not know, so its mirror is stale');
+
+  const offenders = [];
+  for (const file of ['source/view_guide.brs', 'source/view_osd.brs']) {
+    const src = read(file);
+    for (const hit of src.matchAll(/\b(mkLine|mkLabel)\s*\(/g)) {
+      const [, , , , height, , px] = callArgs(src, hit.index + hit[0].length - 1); // parent, x, y, w, h, text, px, colour
+      if (!/^\d+$/.test(height ?? '') || !/^\d+$/.test(px ?? '')) continue;
+      const need = lineFor(Number(px));
+      if (Number(height) < need) {
+        const line = src.slice(0, hit.index).split(/\r?\n/).length;
+        offenders.push(`${file}:${line}: a ${px} request in a ${height} box, which needs ${need}`);
+      }
+    }
+  }
+  assert.deepEqual(offenders, [], 'a label is shorter than the line of the font it asks for');
+});
+
+test('the guide places its hint from the same geometry as its rows', () => {
+  // The rows were seven of 54 from y0=322 and the hint under them was drawn at `322 + 54 * 7` - a second
+  // copy of the arithmetic. The copy is what went wrong: the rows were less than two-thirds the height the
+  // TV app gives them, so seven of them ended at y=700 of 1080 and the rest of the screen was the theme's
+  // own background. Both read one pair of helpers now, and a height that leaves the screen half empty fails
+  // here rather than at the television.
+  const draw = read('source/view_guide.brs');
+  const height = draw.match(/^function guideRowHeight\(\) as integer\s*\r?\n\s*return (\d+)/m);
+  const count = draw.match(/^function guideRowsVisible\(\) as integer\s*\r?\n\s*return (\d+)/m);
+  assert.ok(height && count, 'source/view_guide.brs has no guideRowHeight()/guideRowsVisible()');
+  const bottom = 322 + Number(height[1]) * Number(count[1]);
+  assert.ok(bottom >= 920, `seven rows of ${height[1]} end at y=${bottom}, which leaves a 1080 screen half empty`);
+  assert.match(draw, /rowH = guideRowHeight\(\)/, 'the grid draws a row height of its own');
+  assert.match(draw, /visible = guideRowsVisible\(\)/, 'the grid draws a row count of its own');
+  assert.match(draw, /y = 322 \+ guideRowHeight\(\) \* guideRowsVisible\(\)/,
+    'the hint under the grid is placed by its own copy of the row arithmetic');
+  assert.doesNotMatch(draw, /54 \* 7|322 \+ 54/, 'the row arithmetic is written twice');
+});
+
