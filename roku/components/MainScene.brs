@@ -33,6 +33,7 @@ sub init()
     m.toastUntil = 0
     m.clockTick = 0
     m.okHeld = false
+    m.okDown = false
     m.dialogWhat = ""
     m.dialog = invalid
     m.sheet = invalid

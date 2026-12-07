@@ -318,15 +318,26 @@ test('a dialog closes before it is answered, and an address is proven before it 
   // from, so storing one before it answers is a start that fails on a value the screen accepted.
   const code = (text) => text.split(/\r?\n/).filter((line) => !/^\s*'/.test(line)).join('\n');
   const conn = read('source/settings_conn.brs');
-  const handler = conn.match(/^sub onSettingsDialog\([\s\S]*?\nend sub/m);
-  assert.ok(handler, 'source/settings_conn.brs has no sub onSettingsDialog()');
-  const body = code(handler[0]);
-  const closed = body.search(/dlg\.close = true|m\.top\.dialog = invalid/);
-  assert.ok(closed > 0, 'onSettingsDialog() must close the dialog its button leaves up, or the remote stays dead');
-  for (const asked of ['settingsSaveAddress(', 'settingsReconnect(', 'settingsPair(']) {
-    const at = body.indexOf(asked);
-    assert.ok(at < 0 || closed < at, `the dialog is closed after ${asked}, so the keyboard is up during the request`);
-  }
+  const button = conn.match(/^sub onSettingsButton\([\s\S]*?\nend sub/m);
+  assert.ok(button, 'source/settings_conn.brs has no sub onSettingsButton()');
+  const buttonBody = code(button[0]);
+  const closedAt = buttonBody.indexOf('settingsDialogClose()');
+  assert.ok(closedAt > 0, 'the keyboard its button leaves up is never closed, so the remote stays dead');
+  const runAt = buttonBody.indexOf('settingsDialogRun(');
+  assert.ok(runAt < 0 || closedAt < runAt,
+    'the dialog is closed after the row runs, so the keyboard is up during the request');
+  const close = conn.match(/^sub settingsDialogClose\([\s\S]*?\nend sub/m);
+  assert.ok(close, 'source/settings_conn.brs has no sub settingsDialogClose()');
+  assert.match(code(close[0]), /dlg\.close = true|m\.top\.dialog = invalid/,
+    'settingsDialogClose() must close the dialog, or the focus and the remote go with it');
+  // The OK that dismisses the keyboard moves focus back to the scene for its own release, and read as a
+  // fresh tap it re-opens the row just answered - a blank keyboard replacing the one the viewer filled
+  // in. A release with no press the scene saw is swallowed, and a real tap always sends both.
+  const keys = code(read('source/keys.brs'));
+  assert.match(keys, /m\.okDown = true/, 'the OK press is not remembered, so its release cannot be told from a dialog dismiss');
+  assert.match(keys, /if not m\.okDown then return true/,
+    'the OK that dismissed a dialog is read as a tap and reopens the row');
+  assert.match(code(read('components/MainScene.brs')), /m\.okDown = false/, 'm.okDown is read before init() sets it');
   const save = conn.match(/^sub settingsSaveAddress\([\s\S]*?\nend sub/m);
   assert.ok(save, 'source/settings_conn.brs has no sub settingsSaveAddress()');
   const keeping = code(save[0]);
