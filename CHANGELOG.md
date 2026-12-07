@@ -117,6 +117,12 @@ here.
 
 ### Fixed
 
+- **A Roku with no server yet shows its settings screen instead of the splash screen.** The guide drew its
+  header from the channel row under the cursor, and there is no such row until an address is set, so reading
+  a field of it aborted the scene's start-up and the channel sat on the splash image for good — on every
+  first install. The empty guide now draws **No channels yet**, the status sentence is no longer painted
+  across the settings rows it was telling the viewer to walk, and **OK** opens that screen, which is what
+  the sentence promised and the only way back into it after Back. The channel is version 0.2.4.
 - **The Android TV app's On demand screen opens the library.** Every question the library asked went out
   with the server's address on it twice — `http://192.168.8.227:8420http://192.168.8.227:8420/api/…` — so
   the screen showed `For input string: "8420http"` and no rails. All three ask correctly now — the grid, the
