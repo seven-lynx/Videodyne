@@ -117,6 +117,24 @@ here.
 
 ### Fixed
 
+- **A Roku that had just connected still said "No server yet", twice, and the top copy sat over the way into
+  Settings.** The scene writes that sentence when it starts with no address and then opens Settings; once an
+  address answered, nothing cleared the copy, so a connected guide painted it over a list that was about to
+  fill in. It was also drawn twice - the scene's centered label across the guide's own panel and across the
+  hint under it - so a viewer read the same words through each other and lost the instruction beneath them.
+  The sentence now has one writer (`guideNoServerText()`), the settings screen re-derives it from the address
+  it leaves behind instead of inheriting it, the label is drawn only on a surface with no panel of its own,
+  the panel is sized for its longest sentence with its hint inside it, and the header no longer tells a
+  viewer who has already connected to set the address: with one set, the panel says what the server actually
+  answered. The channel is version 0.2.12 build 14.
+- **A Roku request that never answered left the screen silent for the rest of the session.** Each batch is
+  queued onto a task thread and read back from the task's `result`, so a thread that died without setting it
+  wedged the queue and kept the last painted frame, and a throw inside a handler was caught by nothing at
+  all - which is how a screen can hold a sentence about a server that is connected and answering. A handler
+  that throws now says which surface stopped and the `file(line)` it stopped on, a failed answer prints its
+  surface, code and reason on the dev console (never a URL, never the key), and a watchdog longer than the
+  largest batch's own worst case moves the queue on and says the request never came back, instead of waiting
+  for good. The channel is version 0.2.12 build 14.
 - **A Roku still could not save a server address: the probe asked the transfer for a status code it does not
   have.** `roUrlTransfer` carries the request, and on the synchronous calls it throws the answer away -
   `GetToString()` is documented as discarding the response code, and `GetResponseCode()` is a method of

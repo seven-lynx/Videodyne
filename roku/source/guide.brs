@@ -27,9 +27,16 @@ function guideNow() as dynamic
     return localSeconds() + m.clockOffset
 end function
 
+' The one sentence for a channel with no address, so the boot's copy and the one the settings screen would
+' otherwise leave behind cannot drift apart. It is true the moment it is written and stale the moment an
+' address answers, which is why nothing else keeps a copy of it.
+function guideNoServerText() as string
+    return "No server yet. Press OK to set the address and the access key."
+end function
+
 sub guideLoad()
     if apiBase() = "" then
-        m.statusText = "No server yet. Press OK to set the address and the access key."
+        m.statusText = guideNoServerText()
         return
     end if
     now = guideNow()

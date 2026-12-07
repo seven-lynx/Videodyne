@@ -19,6 +19,7 @@ sub init()
     m.airing = m.top.findNode("airing")
     m.retryTimer = m.top.findNode("retry")
     m.refresh = m.top.findNode("refresh")
+    m.netWatch = m.top.findNode("netWatch")
     m.themeId = apiSetting("theme")
     if m.themeId = "" then m.themeId = "classic"
     m.theme = themeById(m.themeId)
@@ -64,12 +65,13 @@ sub boot()
     m.airing.observeField("fire", "onAiring")
     m.retryTimer.observeField("fire", "onRetry")
     m.refresh.observeField("fire", "onRefresh")
+    m.netWatch.observeField("fire", "onNetWatch")
     m.tick.control = "start"
     m.airing.control = "start"
     m.refresh.control = "start"
     if apiBase() = "" then
         m.bootPhase = "settings"
-        m.statusText = "No server yet. Press OK to set the address and the access key."
+        m.statusText = guideNoServerText()
         render()
         settingsOpen()
         return

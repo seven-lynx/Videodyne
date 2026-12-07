@@ -21,8 +21,12 @@ sub render()
     m.status.text = m.statusText
     ' The status sentence is the guide's and the picture's: it says why the guide is empty, or that a
     ' channel is reconnecting. On the settings screen it would sit across the rows a viewer is walking,
-    ' which is exactly the screen a fresh install opens on, so it is not drawn there.
-    m.status.visible = m.statusText <> "" and m.mode <> "settings"
+    ' which is exactly the screen a fresh install opens on, so it is not drawn there. And the guide draws
+    ' it in its own panel: this label is centered over that panel and over the way into Settings under it,
+    ' so showing both put the same words through each other. The label is for the surfaces with no panel
+    ' of their own - the library, the picture - and for bootFail(), which writes it directly.
+    guideDraws = inGuide and m.guideVisible
+    m.status.visible = m.statusText <> "" and m.mode <> "settings" and not guideDraws
 end sub
 
 ' A television starts on the channel it was last left on, not on the guide (AppVm:58-63, :289). Nothing

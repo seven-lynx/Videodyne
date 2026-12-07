@@ -23,6 +23,14 @@ end sub
 sub settingsClose()
     m.mode = "guide"
     m.guideVisible = true
+    ' This screen is where a missing address is fixed, so the sentence it was opened with is stale the moment
+    ' it closes. With an address the guide's own read says what the server answered; without one, the row the
+    ' viewer is left on still has to say how to get one.
+    if apiBase() = "" then
+        m.statusText = guideNoServerText()
+    else
+        m.statusText = ""
+    end if
     guideSelectRow(m.selRow)
     render()
 end sub

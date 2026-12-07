@@ -469,3 +469,53 @@ test('the reply is read off the transfer event, because the transfer has no stat
   assert.match(code(read('source/util.brs')), /function errorText\(/, 'source/util.brs has no errorText()');
 });
 
+test('the status is drawn once, and its sentence is derived rather than left behind', () => {
+  // The boot writes "No server yet" and opens Settings; the settings screen then proved an address and
+  // closed, and nothing cleared that copy - so a connected channel painted it over a guide that was about to
+  // fill in, and the same words were drawn twice: the scene's centered label sat across the guide's panel and
+  // across the way into Settings under it. The sentence now has one writer, the settings screen re-derives
+  // it, the label is only for a surface with no panel, and the header stops telling a connected viewer to
+  // set an address he has already set.
+  const code = (text) => text.split(/\r?\n/).filter((line) => !/^\s*'/.test(line)).join('\n');
+  const render = code(read('source/view.brs')).match(/^sub render\(\)[\s\S]*?\nend sub/m);
+  assert.ok(render, 'source/view.brs has no render()');
+  assert.match(render[0], /guideDraws/, 'the scene label and the guide panel are never told apart');
+  assert.match(render[0], /not guideDraws/, 'the label is drawn over the guide that draws the same sentence');
+  const close = code(read('source/settings.brs')).match(/^sub settingsClose\(\)[\s\S]*?\nend sub/m);
+  assert.ok(close, 'source/settings.brs has no settingsClose()');
+  assert.match(close[0], /if apiBase\(\) = "" then[\s\S]*guideNoServerText\(\)[\s\S]*else[\s\S]*statusText = ""/,
+    'the sentence the settings screen was opened with is kept after an address answers');
+  assert.match(code(read('source/guide.brs')), /function guideNoServerText\(/, 'source/guide.brs has no guideNoServerText()');
+  const sentence = /No server yet\. Press OK to set the address and the access key\./;
+  const copies = files().filter((f) => f.endsWith('.brs') && sentence.test(code(read(f))));
+  assert.deepEqual(copies, ['source/guide.brs'], 'the no-server sentence is written in more than one place');
+  const draw = code(read('source/view_guide.brs'));
+  assert.equal((draw.match(/drawStatus\(g, t\)/g) || []).length, 1, 'the status panel is drawn more than once');
+  assert.match(draw, /if guideRowChannel\(m\.selRow\) = invalid then[\s\S]*OK opens Settings/,
+    'the panel promises Settings where OK tunes a channel');
+  assert.match(draw, /if apiBase\(\) = "" then mkLine[\s\S]*Set the server's address/,
+    'a connected viewer is told to set the address instead of being told why the guide is empty');
+});
+
+test('an answer that never comes back says so, and a handler that throws does not abandon the paint', () => {
+  // netPump() starts a task and waits for its result field. A task thread that dies without setting it left
+  // the queue wedged and the last frame up for the rest of the session - indistinguishable from a channel
+  // with nothing to show - and a throw in a handler was caught by nothing at all.
+  const code = (text) => text.split(/\r?\n/).filter((line) => !/^\s*'/.test(line)).join('\n');
+  const net = code(read('source/net.brs'));
+  const dispatch = net.match(/^sub netDispatch\([\s\S]*?\nend sub/m);
+  assert.ok(dispatch, 'source/net.brs has no netDispatch()');
+  assert.match(dispatch[0], /try[\s\S]*catch e[\s\S]*statusText[\s\S]*end try/,
+    'a handler that throws abandons the paint with no sentence on it');
+  assert.match(net, /m\.netWatch\.control = "start"/, 'nothing notices a task that never answers');
+  assert.match(net, /m\.netWatch\.control = "stop"/, 'the watchdog is never stood down, so a slow answer is reported as a dead one');
+  assert.match(net, /^sub onNetWatch\(\)/m, 'source/net.brs has no onNetWatch()');
+  assert.match(net, /for each part in answers[\s\S]*print "VIDEODYNE net: /,
+    'a failed answer is silent on the dev console, so the console names no reason');
+  const xml = read('components/MainScene.xml');
+  assert.match(xml, /<Timer id="netWatch" repeat="false"/, 'the scene declares no watchdog timer');
+  const scene = code(read('components/MainScene.brs'));
+  assert.match(scene, /m\.netWatch = m\.top\.findNode\("netWatch"\)/, 'the watchdog timer is never found');
+  assert.match(scene, /m\.netWatch\.observeField\("fire", "onNetWatch"\)/, 'nothing listens to the watchdog');
+});
+

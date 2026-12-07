@@ -43,5 +43,6 @@
         <Timer id="airing" repeat="true" duration="3" />
         <Timer id="retry" repeat="false" duration="1.5" />
         <Timer id="refresh" repeat="true" duration="300" />
+        <Timer id="netWatch" repeat="false" duration="240" />
     </children>
 </component>

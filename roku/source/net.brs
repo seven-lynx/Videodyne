@@ -57,6 +57,14 @@ sub netPump()
     m.netCurrent = job
     m.netBusy = true
     task.observeField("result", "onNetResult")
+    ' The one guard against a task that dies without setting its result: the queue would otherwise wait on
+    ' that surface for the rest of the session, which is a screen that never changes again. The timer is
+    ' longer than the largest batch's own worst case - three transfers at a minute each in api.brs - so it
+    ' only ever fires for a thread that is gone.
+    if m.netWatch <> invalid then
+        m.netWatch.control = "stop"
+        m.netWatch.control = "start"
+    end if
     task.control = "RUN"
 end sub
 
@@ -66,13 +74,62 @@ sub onNetResult()
     m.netTask = invalid
     m.netCurrent = invalid
     m.netBusy = false
+    if m.netWatch <> invalid then m.netWatch.control = "stop"
     answers = {}
     if task <> invalid then
         res = task.result
         if res <> invalid then answers = fieldOf(res, "answers", {})
     end if
-    if job <> invalid then netDispatch(job.done, answers, job.ctx)
+    if job = invalid then
+        netPump()
+        return
+    end if
+    netSayAnswers(textOf(fieldOf(job, "done", "")), answers)
+    netDispatch(job.done, answers, job.ctx)
     netPump()
+end sub
+
+' A task that never came back. Nothing else can see it - there is no result to observe - so the queue is
+' moved on and the screen says so, instead of keeping the last frame it painted for good.
+sub onNetWatch()
+    if m.netBusy = false then return
+    job = m.netCurrent
+    m.netBusy = false
+    m.netTask = invalid
+    m.netCurrent = invalid
+    surface = "guide"
+    if job <> invalid then surface = textOf(fieldOf(job, "done", "guide"))
+    m.statusText = "The " + surface + " request never came back. Check the server, then press OK for Settings."
+    print "VIDEODYNE net: the " + surface + " request never came back"
+    render()
+    netPump()
+end sub
+
+' What a batch answered, on the dev console, and only where an answer is not ok: a reason is what the next
+' reader needs and the screen can only show one of them. Never a URL - a URL here carries the key - so this
+' prints the surface, the job's own name, its code and the reason the server or the transfer gave.
+sub netSayAnswers(name as string, answers as object)
+    if type(answers) <> "roAssociativeArray" then
+        print "VIDEODYNE net: " + name + " answered nothing"
+        return
+    end if
+    for each part in answers
+        a = answers[part]
+        if type(a) = "roAssociativeArray" and a.ok <> true then
+            print "VIDEODYNE net: " + name + "/" + part + " (" + textOf(fieldOf(a, "code", 0)) + "): " + textOf(fieldOf(a, "error", ""))
+        end if
+    end for
+end sub
+
+' The dev console's copy of a handler that threw, whole: the surface and every entry of what BrightScript
+' threw, which is where the stack is. A request path and the access key are built in api.brs and never
+' travel through here, so this prints nothing a viewer could not read on the screen.
+sub netReport(name as string, e as dynamic)
+    print "VIDEODYNE net failed in " + name + ": " + textOf(fieldOf(e, "message", ""))
+    if type(e) <> "roAssociativeArray" then return
+    for each part in e
+        print "  " + part + ": " + textOf(e[part])
+    end for
 end sub
 
 ' The answer for one job, or an empty { ok:false } so a handler can always read one.
@@ -83,8 +140,22 @@ function netAnswer(answers as object, name as string) as object
     return a
 end function
 
-' One switch over the done names; each handler lives on the surface that asked for the data.
+' A handler's own throw is caught here, and only here: a guide that threw while it painted used to abandon
+' the paint silently, leaving whatever was on screen - which is how a sentence about a server that was
+' connected stayed on it. The reason reaches the status line through the same errorText() the boot uses,
+' and the whole stack reaches the dev console.
 sub netDispatch(name as string, answers as object, ctx as object)
+    try
+        netHandoff(name, answers, ctx)
+    catch e
+        m.statusText = "The " + name + " answer could not be shown: " + errorText(e)
+        netReport(name, e)
+        render()
+    end try
+end sub
+
+' One switch over the done names; each handler lives on the surface that asked for the data.
+sub netHandoff(name as string, answers as object, ctx as object)
     if name = "guide" then onNetGuide(answers, ctx) : return
     if name = "guideDetail" then onNetGuideDetail(answers, ctx) : return
     if name = "settings" then onNetSettings(answers, ctx) : return

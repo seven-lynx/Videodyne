@@ -69,7 +69,11 @@ Five things cost a build, or an hour, if you meet them first at the television:
   `roUrlTransfer` on the render thread where a component's own scripts run - the reason nothing could reach
   the server before. From 0.2.12 build 13 a request reads its answer off the transfer's own event, because
   the component has no status code and no PUT to read: the address probe made its request, then asked for a
-  code the transfer does not have, so a server that had answered still read as unanswered.
+  code the transfer does not have, so a server that had answered still read as unanswered. From 0.2.12 build 14
+  the reason the guide is empty is drawn once, and it is the reason the server gave: no channels on it, a
+  refusal, or an address that is not set. A guide that has just been connected no longer says the address is
+  missing, a request that fails prints its surface, code and reason on the dev console, and a request that
+  never comes back says so instead of leaving the last frame up.
 
 ## The remote
 
