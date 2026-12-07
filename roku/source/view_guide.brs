@@ -14,10 +14,10 @@ sub renderGuide()
     clearGroup(g)
     t = m.theme
     ' The picture is on a plane behind this layer, so the guide's background is painted around the hole the
-    ' preview node shows through - and only while that node is holding a picture. A hole with nothing behind
-    ' it is a black rectangle where the header's text belongs (draw.brs: mkRectAround).
+    ' picture shows through - and only while it is actually in that hole. A hole with nothing behind it is a
+    ' black rectangle where the header's text belongs (draw.brs: mkRectAround).
     hole = invalid
-    if m.pictureNode = "preview" then hole = guidePreviewRect(t)
+    if m.inHole then hole = guidePreviewRect(t)
     mkRectAround(g, 0, 0, 1920, 1080, hole, t.bg)
     drawChips(g, t)
     drawHeader(g, t, hole)

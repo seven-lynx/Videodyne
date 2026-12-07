@@ -35,13 +35,6 @@ sub vodPlay(itemId as dynamic, from as dynamic, duration as dynamic, title as st
     end if
     at = Int(from)
     if at < 0 then at = 0
-    content = CreateObject("roSGNode", "ContentNode")
-    content.url = apiVodFileUrl(id)
-    content.streamFormat = vodStreamFormat(container)
-    ' Where the film resumes is the node's own start offset: a seek written in the same breath as
-    ' control="play" lands on a node that is not playing yet and is dropped, which is how every resume
-    ' began at 0 while the place it wrote back said otherwise.
-    content.playStart = at
     m.playingVod = { item: id, title: title, container: container, duration: Int(duration) }
     m.playingId = 0
     m.lastReport = at
@@ -55,12 +48,10 @@ sub vodPlay(itemId as dynamic, from as dynamic, duration as dynamic, title as st
     m.statusText = ""
     m.osdUntil = localSeconds() + 5
     m.sheet = invalid
-    ' A film is the whole screen and the guide is not in the way of it, so it takes the full-screen node
-    ' through the same two helpers a channel does - content is set in one place, and the preview node lets
-    ' go of whatever it was holding.
-    playerClear("preview")
-    playerClear("video")
-    playerStart("video", content)
+    ' A film is the whole screen and the guide is not in the way of it, so it opens through the same pair a
+    ' channel does: the node is configured while it holds nothing, then given its source.
+    playerShut()
+    playerOpen(apiVodFileUrl(id), vodStreamFormat(container), at)
     render()
 end sub
 
@@ -88,7 +79,7 @@ sub vodStop()
     if v = invalid then return
     vodReport()
     m.playingVod = invalid
-    playerClear("video")
+    playerShut()
     m.buffering = false
     m.paused = false
     m.behindSec = 0

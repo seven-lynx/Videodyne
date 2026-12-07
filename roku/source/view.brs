@@ -21,7 +21,6 @@ sub render()
     if m.mode = "library" and not film then renderLibrary()
     if m.mode = "settings" then renderSettings()
     if m.sheet <> invalid then renderSheet() else clearGroup(m.sheetLayer)
-    playerPlace()
     renderOsd()
     layoutToast()
     if m.status = invalid then return

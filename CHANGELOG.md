@@ -118,6 +118,18 @@ here.
 
 ### Fixed
 
+- **The Roku channel froze with its audio still playing.** Build 19 gave the scene a second `Video` node, on
+  the theory that one node could not be both the whole screen and the guide's hole. A scene will not keep
+  two: one has to be fully stopped and removed, and the second stream fails to get a media player - which
+  is the wedged screen and the dead remote, with the audio path still feeding. There is one `Video` node
+  again, and where it is drawn comes from one function: the whole screen, or the guide's header hole while
+  the guide is up. It is configured while it holds nothing and handed its source afterwards, because the
+  surface is allocated when the content is set, and the same url and rectangle are never opened twice.
+  Nothing of the channel runs inside the node's state observer any more - there is no observer: the state
+  is read from the one-second tick and its consequences applied there, so the code that sees a failure is
+  never the code that acts on it. Opening or closing the guide re-joins the stream once, which is the price
+  of the hole. The channel is version 0.2.12 build 20.
+
 - **The Roku channel opened on a channel nobody picked, and the picture still was not on the screen.** Two
   defects on one path. The start tuned the channel last watched, full screen, over the guide - a channel a
   viewer had to Back out of before they could look at anything - so the guide is where it lands now, on the

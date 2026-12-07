@@ -22,7 +22,7 @@ TV app, side-loaded onto a Roku in developer mode. No build step: `manifest`, `s
    ```
 
    The `Select-String` line prints three lines: `major_version=0`, `minor_version=2` and
-   `build_version=19`, read from the `manifest` **inside** the zip, because that copy is the one the
+   `build_version=20`, read from the `manifest` **inside** the zip, because that copy is the one the
    installer compares and the file beside it on disk is not. The package's `build_version` has to be above
    the channel on the television, or the upload is declined in one line and the screen keeps the build that
    was already there (`When an install does not take`, below) - so a package built before a bump reads like
@@ -99,7 +99,12 @@ Five things cost a build, or an hour, if you meet them first at the television:
   playing, and the picture is drawn on one of two `Video` nodes - the whole screen, or the guide's header
   hole - instead of on one node resized between the two, which is what kept a channel's audio playing under
   a view that never opened. The dev console prints one `[videodyne] picture ...` line per tune: the node
-  holding it, its rectangle, and what the stream turned out to hold.
+  holding it, its rectangle, and what the stream turned out to hold. From 0.2.12 build 20 the channel has
+  one `Video` node again - a scene will not keep two, and a second stream fails to get a media player, which
+  is what froze the screen and the remote while the audio played on - and its state is read from the
+  one-second tick rather than watched, so nothing of the channel runs inside a video state callback. The
+  picture is configured while the node holds nothing and given its source afterwards; `open` and `opened`
+  on the dev console, then ten tick lines, say where a picture that never arrives stopped.
 
 ## The remote
 

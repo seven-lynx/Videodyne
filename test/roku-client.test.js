@@ -707,11 +707,14 @@ test('a film is played from the file, because a Roku cannot open the pipe', () =
   assert.doesNotMatch(api, /apiPath\("stream"/, 'the channel asks for the pipe, which its player cannot open');
   assert.doesNotMatch(api, /apiVodUrl\(/, 'apiVodUrl() still chooses between two routes');
   const vod = read('source/vod.brs');
-  assert.match(vod, /content\.url = apiVodFileUrl\(id\)/, 'vodPlay() asks for something other than the file');
-  assert.match(vod, /content\.streamFormat = vodStreamFormat\(container\)/,
-    'the film is opened without the container the server named');
-  assert.match(vod, /content\.playStart = at/,
-    'a resume is a seek written before the node is playing, which the node drops');
+  assert.match(vod, /playerOpen\(apiVodFileUrl\(id\), vodStreamFormat\(container\), at\)/,
+    'vodPlay() asks for something other than the file, or does not name its container and its start offset');
+  assert.match(vod, /^sub vodPlay\([\s\S]*?playerShut\(\)[\s\S]*?playerOpen\(/m,
+    'a film is opened on a node that still holds a channel, so the surface is the channel\'s rectangle');
+  assert.doesNotMatch(vod, /m\.video\.content =/, 'vodPlay() gives the video node its source behind playerOpen()\'s back');
+  const playerSrc = read('source/player.brs');
+  assert.match(playerSrc, /if Int\(startAt\) > 0 then content\.playStart = Int\(startAt\)/,
+    'a resume is a seek written before the node is playing: it belongs on content.playStart');
   const fmt = vod.match(/^function vodStreamFormat\(container as string\) as string[\s\S]*?\nend function/m);
   assert.ok(fmt, 'source/vod.brs has no vodStreamFormat()');
   assert.match(fmt[0], /if c = "mp4" or c = "m4v" or c = "mov" then return "mp4"/,
@@ -721,13 +724,13 @@ test('a film is played from the file, because a Roku cannot open the pipe', () =
   // A start that never reaches a frame, and a file the box cannot decode: both have to end with the remote
   // in the viewer's hand and a sentence naming what failed, because the spinner answered nothing at all.
   const player = read('source/player.brs');
-  assert.match(player, /node\.seek = target/, 'a film step is not the node\'s own seek');
+  assert.match(player, /m\.video\.seek = target/, 'a film step is not the node\'s own seek');
   assert.match(player, /if m\.buffering then\s*\r?\n\s*m\.bufferTicks = m\.bufferTicks \+ 1/,
     'nothing counts the seconds a start spends buffering');
   assert.match(player, /m\.bufferTicks > 25/, 'the spinner is allowed to last forever');
   assert.match(player, /That file would not play on this Roku \(" \+ container \+ "\)/,
     'a file that will not play does not say what it is');
-  assert.match(player, /print "\[videodyne\] " \+ m\.pictureNode \+ " "; state/, 'the video state reaches no console');
+  assert.match(player, /print "\[videodyne\] video "; state/, 'the video state reaches no console');
   // Every caller hands over the container the verdict named; a five-argument call is that contract.
   for (const file of ['source/sheet.brs', 'source/lib_chips.brs']) {
     const call = read(file).match(/^\s*vodPlay\(([^)]*)\)/m);
@@ -766,7 +769,7 @@ test('the picture is drawn on a plane behind every screen, so a screen may only 
   assert.match(hole[0], /guideHeaderY\(\)/, 'the hole is placed by its own copy of the header arithmetic');
   const bg = guide.match(/^sub renderGuide\(\)[\s\S]*?\r?\nend sub/m);
   assert.ok(bg, 'source/view_guide.brs has no sub renderGuide()');
-  assert.match(bg[0], /if m\.pictureNode = "preview" then hole = guidePreviewRect\(t\)[\s\S]*mkRectAround\(g, 0, 0, 1920, 1080, hole/,
+  assert.match(bg[0], /if m\.inHole then hole = guidePreviewRect\(t\)[\s\S]*mkRectAround\(g, 0, 0, 1920, 1080, hole/,
     'the guide paints its background over the picture it is previewing, or cuts a hole nothing is behind');
   assert.doesNotMatch(bg[0], /\bmkRect\(g, 0, 0, 1920, 1080/, 'the guide background covers the whole picture plane');
   const header = guide.match(/^sub drawHeader\([\s\S]*?\r?\nend sub/m);
@@ -775,16 +778,34 @@ test('the picture is drawn on a plane behind every screen, so a screen may only 
     'the header is not painted solid when no picture is behind it');
   assert.match(header[0], /mkRectAround\(g, pad, y, guideWidth\(\), h, hole, t\.top1\)/,
     'the header panel is painted over the hole instead of around it');
-  // One picture at a time: a channel is handed between two Video nodes, never played on both.
+  // One Video node, and nothing of ours runs inside its state observer - because there is none. A scene
+  // does not keep two Video nodes (one has to be fully stopped and removed, and a second stream fails to
+  // get a media player), and a media node torn down from its own state callback, with the screen repainted
+  // from it, is how this channel left its remote with nothing to say while the audio played on.
   const player = read('source/player.brs');
-  assert.match(player, /^sub playerRegroup\(\)/m, 'source/player.brs has no playerRegroup()');
-  assert.match(player, /if m\.pictureNode = target then return/, 'the picture is re-opened on every render');
-  assert.match(player, /^sub playerStart\(which as string, content as object\)/m,
-    'source/player.brs has no playerStart(), so a Video node is given content in more than one place');
-  assert.deepEqual([...player.matchAll(/m\.(video|preview)\.content = /g)].map((m) => m[0]), [],
-    'a Video node is given content outside playerStart()');
-  assert.deepEqual([...player.matchAll(/m\.(video|preview)\.(width|height) = /g)].map((m) => m[0]),
-    [], 'a Video node is resized after its surface was allocated');
+  const videos = [...scene.matchAll(/<Video\b[^>]*>/g)].map((m) => m[0]);
+  assert.equal(videos.length, 1, `the scene declares ${videos.length} Video nodes, and it will not keep two`);
+  assert.deepEqual([...player.matchAll(/observeField\(\s*"state"/g)].map((m) => m[0]), [],
+    'the picture watches its own state, so a callback runs inside a state change');
+  // Configure the empty node, then hand it the source: a surface is allocated at content-set time.
+  const open = player.match(/^sub playerOpen\(url as string, format as string, startAt as dynamic\)[\s\S]*?\r?\nend sub/m);
+  assert.ok(open, 'source/player.brs has no playerOpen(), so the node is given content in more than one place');
+  const rectAt = open[0].indexOf('m.video.translation =');
+  const widthAt = open[0].indexOf('m.video.width =');
+  const contentAt = open[0].indexOf('m.video.content =');
+  assert.ok(rectAt > 0 && widthAt > rectAt && contentAt > widthAt,
+    'the picture is resized after it is given content, which is the surface it never recovers');
+  assert.match(open[0], /if m\.openedUrl = url and playerSameRect\(rect\) then return/,
+    'a picture already open is opened again, which is a re-open loop waiting for a reason');
+  const shut = player.match(/^sub playerShut\(\)[\s\S]*?\r?\nend sub/m);
+  assert.ok(shut, 'source/player.brs has no sub playerShut()');
+  assert.match(shut[0], /m\.video\.content = invalid/, 'nothing ever lets the node go of its source');
+  const cleared = [...player.matchAll(/m\.video\.content = invalid/g)].length;
+  assert.equal(cleared, 1, `content is cleared in ${cleared} places; it belongs to playerShut() alone`);
+  // The rectangle is one function, so the guide's stencil and the node cannot disagree.
+  assert.match(player, /^function playerRect\(\) as object/m, 'source/player.brs has no playerRect()');
+  assert.match(player, /if m\.mode = "guide" and m\.guideVisible then return guidePreviewRect\(m\.theme\)/,
+    'the guide no longer puts the picture in its hole');
   const view = read('source/view.brs').replace(/^\s*'.*$/gm, '');
   assert.match(view, /playerRegroup\(\)[\s\S]*renderGuide\(\)/,
     'the picture is regrouped after the guide decided whether to cut its hole');

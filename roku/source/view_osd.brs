@@ -15,7 +15,10 @@ sub renderOsd()
         o.visible = false
         return
     end if
-    if m.osdUntil <= localSeconds() and not m.paused then
+    ' While the picture is still starting the banner stays up and says what the node is doing: a screen that
+    ' never shows a frame is the one fault a viewer has no way to describe, and the channel's own state on
+    ' it - plus what the stream turned out to hold - is what an owner can read off the television.
+    if m.osdUntil <= localSeconds() and not m.paused and not m.buffering then
         o.visible = false
         return
     end if
@@ -75,7 +78,11 @@ sub drawLiveBanner(o as object, t as object, x as dynamic, y as dynamic, w as dy
     if nxt <> invalid then mkLine(o, x, y + 110, w, lineFor(16), "Next: " + textOf(fieldOf(nxt, "title", "")) + "   (" + clockText(nxt.start) + ")", 16, t.dim)
     hint = "Up / Down a channel  -  Left / Right 30 seconds  -  Play pauses  -  Replay the last channel  -  OK the guide  -  Back leaves"
     if m.paused then hint = "Play resumes  -  Fast-forward returns to live  -  Back leaves the channel"
-    mkLine(o, x, y + 144, w, lineFor(16), hint, 16, t.dim)
+    if m.buffering then
+        mkLine(o, x, y + 144, w, lineFor(16), "Starting  -  " + playerDebugLine(), 16, t.accent)
+    else
+        mkLine(o, x, y + 144, w, lineFor(16), hint, 16, t.dim)
+    end if
     if m.canSkip then
         pillW = 300
         mkRect(o, x, y + 182, pillW, 44, t.sel)

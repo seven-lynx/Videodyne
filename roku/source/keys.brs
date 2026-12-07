@@ -183,7 +183,6 @@ function guideKey(key as string, press as boolean) as boolean
     if key = "back" then
         if m.playingId > 0 or m.playingVod <> invalid then
             m.guideVisible = false
-            playerPlace()
             render()
             return true
         end if
