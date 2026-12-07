@@ -69,10 +69,12 @@ import coil.compose.AsyncImage
 import com.videodyne.AppVm
 import com.videodyne.Channel
 import com.videodyne.ChannelFilter
+import com.videodyne.Mode
 import com.videodyne.Pairing
 import com.videodyne.Programme
 import com.videodyne.R
 import com.videodyne.Themes
+import com.videodyne.VodRules
 import com.videodyne.WbtvTheme
 import com.videodyne.Zone
 import com.videodyne.themeById
@@ -100,9 +102,15 @@ fun WbtvRoot(vm: AppVm) {
             if (vm.guideVisible) {
                 Column(Modifier.fillMaxSize().background(t.bg)) {
                     if (t.previewRight) TitleBar(vm, t, u, Modifier.height(titleH.dp))
-                    Header(vm, t, u, pvW, Modifier.height(headerH.dp))
-                    Toolbar(vm, t, u)
-                    Guide(vm, t, u, screenW, Modifier.weight(1f))
+                    if (vm.mode == Mode.ONDEMAND) {
+                        // the library is a mode of the guide: same header, same toolbar strip, other shelves
+                        LibraryHeader(vm, t, u, pvW, Modifier.height(headerH.dp))
+                        Library(vm, t, u, Modifier.weight(1f))
+                    } else {
+                        Header(vm, t, u, pvW, Modifier.height(headerH.dp))
+                        Toolbar(vm, t, u)
+                        Guide(vm, t, u, screenW, Modifier.weight(1f))
+                    }
                 }
             }
 
@@ -133,6 +141,7 @@ fun WbtvRoot(vm: AppVm) {
                 Text(it, color = Color.White, fontSize = (16 * u).sp, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 48.dp * u).background(Color(0xCC000000), RoundedCornerShape(8.dp)).padding(12.dp))
             }
             if (vm.showSettings) SettingsScreen(vm, t, u)
+            vm.sheet?.let { SheetOverlay(vm, t, u) }
         }
     }
 }
@@ -206,7 +215,8 @@ private fun Toolbar(vm: AppVm, t: WbtvTheme, u: Float) {
             Chip("${f.label}  ${vm.allChannels.count(f.test)}", vm.filter == f, vm.zone == Zone.TOOLBAR && vm.toolbarIdx == i, t, u)
         }
         Spacer(Modifier.weight(1f))
-        Chip("⚙  Settings", false, vm.zone == Zone.TOOLBAR && vm.toolbarIdx == filters.size, t, u)
+        Chip("▤  On demand", false, vm.zone == Zone.TOOLBAR && vm.toolbarIdx == filters.size, t, u)
+        Chip("⚙  Settings", false, vm.zone == Zone.TOOLBAR && vm.toolbarIdx == filters.size + 1, t, u)
     }
 }
 
@@ -361,6 +371,22 @@ private fun Osd(vm: AppVm, t: WbtvTheme, u: Float) {
         ) {
             if (vm.osdDigits.isNotEmpty()) {
                 Text(vm.osdDigits + "_", color = t.sel, fontSize = (34 * u).sp, fontWeight = FontWeight.Bold)
+            } else if (vm.playingVod != null) {
+                // a file is not a channel: its own title, its own length, and no live edge to be behind
+                val (at, dur) = vm.vodNow()
+                Text(vm.playingVod?.title.orEmpty(), color = t.txt, fontSize = (22 * u).sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val frac = VodRules.fraction(at, dur).toFloat()
+                Row(Modifier.padding(vertical = 6.dp * u), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp * u)) {
+                    Box(Modifier.weight(1f).height((8f * u).dp).clip(RoundedCornerShape(50)).background(t.dim.copy(alpha = .35f))) {
+                        Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(t.accent))
+                    }
+                    Text(VodRules.clock(at) + " / " + VodRules.clock(dur), color = t.txt, fontSize = (14 * u).sp)
+                }
+                if (vm.paused) Text("⏸  PAUSED", color = t.sel, fontSize = (16 * u).sp, fontWeight = FontWeight.Bold)
+                Text(
+                    if (vm.paused) "OK resumes  ·  ← →  seek  ·  Back leaves the film" else "OK pauses  ·  ← →  seek  ·  Back leaves the film",
+                    color = t.dim, fontSize = (12 * u).sp,
+                )
             } else {
                 val ch = vm.allChannels.firstOrNull { it.id == vm.playingId }
                 val behind = if (vm.behindSec > 20) vm.behindSec else 0.0           // a few seconds of live latency is normal
@@ -386,8 +412,22 @@ private fun Osd(vm: AppVm, t: WbtvTheme, u: Float) {
                     }
                 } else Text("Adverts and announcements", color = t.txt, fontSize = (16 * u).sp, fontWeight = FontWeight.Bold)
                 if (next != null) Text("Next: ${next.title}   (${hm(next.start)})", color = t.dim, fontSize = (14 * u).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (vm.canSkip) {
+                    // the pill is drawn only from the server's own `canSkip`: a break airing, both advert
+                    // switches on, and at least two seconds left - so it is never drawn over a programme
+                    Row(
+                        Modifier.padding(top = 6.dp * u).clip(RoundedCornerShape(50)).background(t.sel.copy(alpha = .78f))
+                            .padding(horizontal = 14.dp * u, vertical = 4.dp * u),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp * u),
+                    ) {
+                        Text("⏭  Skip ads", color = t.selTxt, fontSize = (15 * u).sp, fontWeight = FontWeight.Bold)
+                        Text("hold OK", color = t.selTxt.copy(alpha = .85f), fontSize = (11 * u).sp)
+                    }
+                }
                 if (vm.paused) Text("Press play to resume  ·  fast-forward to return to live", color = t.dim, fontSize = (12 * u).sp)
                 else if (behind > 0) Text("Press fast-forward to return to live", color = t.dim, fontSize = (12 * u).sp)
+                else if (vm.canSkip) Text("Ads are on air  ·  hold OK to skip them", color = t.dim, fontSize = (12 * u).sp)
                 else Text("Back leaves the channel  ·  OK opens the guide", color = t.dim, fontSize = (12 * u).sp)
             }
         }
@@ -486,6 +526,15 @@ private fun SettingsScreen(vm: AppVm, t: WbtvTheme, u: Float) {
                         val size = vm.serverInt("streamHeight")
                         for ((label, h) in listOf("720p" to 720, "576p (lighter)" to 576, "480p (lightest)" to 480)) {
                             TvButton(label, size == h, t, u) { vm.setServerSetting("streamHeight", h) }
+                        }
+                    }
+                    // burned into the picture at encode time, so this is the whole server and it applies from
+                    // the next programme - the same setting the web UI's C key flips (docs/SETTINGS.md)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp * u), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Subtitles, next programme:", color = t.dim, fontSize = (13 * u).sp)
+                        val mode = vm.serverText("subtitleMode").orEmpty()
+                        for ((label, m) in listOf("Off" to "off", "Foreign speech" to "foreign", "Always" to "always")) {
+                            TvButton(label, mode == m, t, u) { vm.setServerSetting("subtitleMode", m) }
                         }
                     }
                     vm.settingsNote?.let { Text(it, color = t.accent, fontSize = (12 * u).sp) }

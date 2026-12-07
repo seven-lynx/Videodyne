@@ -78,9 +78,20 @@ class ApiTest {
         val api = Api("192.168.1.110:8420", "s3cr3t")
         assertEquals("Bearer s3cr3t", api.headers["Authorization"])
         for (url in listOf(
-            api.liveUrl(7, "viewer1"), api.artUrl(42), api.vodFileUrl(42),
+            api.liveUrl(7, "viewer1"), api.artUrl(42), api.vodFileUrl(42), api.vodStreamUrl(42, 600),
             api.ondemandUrl(), api.rowsUrl("movies", "viewer1"), api.placeUrl("viewer1", 42),
         )) {
+            assertTrue(url, !url.contains("s3cr3t"))
+            assertTrue(url, !url.contains("key="))
+        }
+    }
+
+    @Test fun aBreakIsAskedForAndCutAtTheChannelsOwnAddress() {
+        // the Skip Ads pill is the server's answer, but the two paths it asks are the client's own
+        val api = Api("192.168.1.110:8420", "s3cr3t")
+        assertEquals("/api/channels/7/airing", api.airingUrl(7))
+        assertEquals("/api/channels/7/skip", api.skipUrl(7))
+        for (url in listOf(api.airingUrl(7), api.skipUrl(7))) {
             assertTrue(url, !url.contains("s3cr3t"))
             assertTrue(url, !url.contains("key="))
         }

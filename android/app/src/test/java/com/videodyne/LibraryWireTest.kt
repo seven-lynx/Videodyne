@@ -131,4 +131,24 @@ class LibraryWireTest {
         assertEquals(emptyList<Actor>(), older.actors)
         assertEquals(emptyList<String>(), older.studios)
     }
+
+    @Test
+    fun anAiringAnswersWhetherABreakMayBeCut() {
+        // `src/skip.js`: `canSkip` is the whole verdict, and `break` is a Kotlin keyword, hence the serial name
+        val text = """{"now":1764979200,"kind":"ad","adsOn":true,
+          "break":{"start":1764979100.0,"end":1764979220.0,"endsIn":18.0},"canSkip":true}"""
+        val airing = json.decodeFromString<Airing>(text)
+        assertEquals("ad", airing.kind)
+        assertTrue(airing.adsOn)
+        assertTrue(airing.canSkip)
+        assertEquals(18.0, airing.adBreak!!.endsIn, 0.0)
+        // a programme, or a server that sends no break at all, has nothing to cut
+        val quiet = json.decodeFromString<Airing>("""{"now":1764979200,"kind":"content","adsOn":true,"break":null,"canSkip":false}""")
+        assertFalse(quiet.canSkip)
+        assertNull(quiet.adBreak)
+        val older = json.decodeFromString<Airing>("""{"now":1764979200}""") // a server from before the route
+        assertFalse(older.canSkip)
+        assertNull(older.kind)
+        assertEquals(1764979200L, older.now)
+    }
 }

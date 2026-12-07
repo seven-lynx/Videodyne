@@ -13,6 +13,25 @@ here.
 
 ### Added
 
+- **The Android TV app has the library**, so a Fire TV or Google TV box is no longer a guide and nothing
+  else. The toolbar's **On demand** entry turns the guide's own screen into the catalog: a Home screen of
+  rails with the hero above them, **Movies** and **TV Shows** as tabs stepped with rewind and skip, **See
+  all** on the info key for the grid with its four orders and its filters, a film's page with **Play from
+  beginning** or **Resume at 14:02**, and a series with its seasons and episodes. A file is served straight
+  off the disk when the television can play it and remuxed or transcoded when it cannot, and the place you
+  stopped is written every ten seconds - so a film started on the sofa resumes in the browser, and one
+  started in the browser resumes on the sofa. **Back** walks one page at a time before it returns the guide.
+- **A held OK on the TV opens the program's sheet**: poster, `S/E · subtitle`, times, year, certificate,
+  genres, studios, plot and cast, with the actions the server has already agreed to - play from the
+  beginning, resume, or go to the series. A short OK still tunes, and a starter-pack title with no servable
+  file offers no button and says where it can be watched instead.
+- **Skip Ads on the TV**: while an advert break is on air a semi-transparent pill sits in the banner and
+  holding **OK** cuts the break for every television watching that channel. The pill is drawn from the
+  server's own answer, so it cannot appear over a program, over a channel whose advert switch is off, or
+  in the last two seconds of a break.
+- The TV settings screen gains the server's **subtitle mode** (off, foreign speech or always, from the next
+  program), which is the same setting the web UI's `C` key flips.
+
 - The desktop window fits the screen it is on. On a 4K television the guide was drawn at half the size
   it was designed at - rows, chips, clocks and the footer all too small to read from a sofa - so the
   page is now zoomed to the 1080p layout it is built for, and **Videodyne ▸ Fit the screen (1080p)**
@@ -57,7 +76,7 @@ here.
   the bracketed forms behave exactly as before.
 - The fullscreen player is one layout instead of two corners. **Back to Guide** and the picture's
   poster and words sit in an info box at the top; a transport with pause, ten seconds either way,
-  **Stop**, a seek bar and `12:34 / 29:00` runs along the bottom. A channel counts the programme it is
+  **Stop**, a seek bar and `12:34 / 29:00` runs along the bottom. A channel counts the program it is
   airing, a film counts its own file, and it is the same bar for both - so the separate **Stop
   watching** button in the corner has gone.
 - The mouse stops owning a fullscreen picture. The cursor, the info box and the transport answer it and

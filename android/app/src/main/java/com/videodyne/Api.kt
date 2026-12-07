@@ -163,7 +163,28 @@ class Api(rawBase: String, val key: String = "") {
     suspend fun verdict(item: Int): Verdict = json.decodeFromString(get("/vod/$item/verdict"))
 
     /** The file itself, for the player and for a download: no key in it, `headers` carries that. */
-    fun vodFileUrl(item: Int) = "$base/vod/$item/file"
+    fun vodFileUrl(item: Int) = "$base" + VodRules.filePath(item)
+
+    /** The pipe half of the ladder, asked to begin at `pos` seconds into the file. */
+    fun vodStreamUrl(item: Int, pos: Int = 0) = "$base" + VodRules.streamPath(item, pos)
+
+    /**
+     * `GET /api/channels/:id/airing`: is an advert break on air on this channel, and may it be cut? One
+     * answer covers both, so the pill is drawn from `canSkip` and never from a clock of our own.
+     */
+    suspend fun airing(channelId: Int): Airing = json.decodeFromString(get(airingUrl(channelId)))
+
+    /**
+     * `POST /api/channels/:id/skip`: end the break on air. A channel is one stream every viewer shares, so
+     * this cuts it for all of them; a `409` is the server saying there was nothing to cut (nobody watching,
+     * a switch off, no break, or one already ending).
+     */
+    suspend fun skip(channelId: Int): SkipAnswer =
+        json.decodeFromString(request("POST", skipUrl(channelId), "{}"))
+
+    /** The two paths above, so a test reads them without a socket. */
+    fun airingUrl(channelId: Int) = "/api/channels/$channelId/airing"
+    fun skipUrl(channelId: Int) = "/api/channels/$channelId/skip"
 
     /** `GET /api/ondemand/progress`: where this viewer stopped in this file, zeroes when nowhere. */
     suspend fun place(viewer: String, item: Int): Place = json.decodeFromString(get(placeUrl(viewer, item)))

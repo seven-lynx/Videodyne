@@ -1,5 +1,6 @@
 package com.videodyne
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -58,6 +59,9 @@ data class ItemDetail(
     // a sheet offer Go to Series (null for a film that belongs to none)
     val showId: Int? = null,
     val kind: String = "",
+    // the certificate and the star rating the answer carries beside the rest of the row
+    val mpaa: String? = null,
+    val rating: Double? = null,
 )
 
 /** A rail's narrowing: what its See all opens, and the query it asks. All null on a screen's whole shelf. */
@@ -197,3 +201,32 @@ data class Place(
     val done: Boolean = false,
     val ok: Boolean = false,
 )
+
+/** The run of adverts on air on one channel: when it started, when it ends, and how long that leaves. */
+@Serializable
+data class AdBreak(
+    val start: Double = 0.0,
+    val end: Double = 0.0,
+    val endsIn: Double = 0.0,
+)
+
+/**
+ * `GET /api/channels/:id/airing`: what the Skip Ads pill asks (`src/skip.js`).
+ *
+ * `canSkip` is the server's whole verdict - a break airing, the master advert switch on, that channel's own
+ * switch on, and at least two seconds left - so a client draws the button from this field and never from a
+ * clock, a schedule or a guess of its own. `break` is a Kotlin keyword, hence the serial name.
+ */
+@Serializable
+data class Airing(
+    val now: Long = 0,
+    val kind: String? = null,
+    val adsOn: Boolean = false,
+    @SerialName("break") val adBreak: AdBreak? = null,
+    val canSkip: Boolean = false,
+)
+
+/** `POST /api/channels/:id/skip`: `seconds` is how much of the break never aired. */
+@Serializable
+data class SkipAnswer(val ok: Boolean = false, val seconds: Double = 0.0)
+

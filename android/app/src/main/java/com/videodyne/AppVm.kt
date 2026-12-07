@@ -38,6 +38,13 @@ import java.util.UUID
 /** Where the D-pad focus is while the guide is open. */
 enum class Zone { GRID, TOOLBAR }
 
+/**
+ * What the screen is showing: the guide, or the library. A mode rather than a page, because the guide is
+ * what Back always returns to and the picture keeps playing across the switch (`public/app.js:236-242`).
+ */
+enum class Mode { GUIDE, ONDEMAND }
+
+
 @OptIn(UnstableApi::class)
 open class AppVm(app: Application) : AndroidViewModel(app) {
     val prefs = Prefs(app)
@@ -87,6 +94,37 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     var serverSettings by mutableStateOf<JsonObject?>(null)
     var settingsNote by mutableStateOf<String?>(null)
 
+    // ---- the library: the catalogue as a mode of the guide ----------------------
+    var mode by mutableStateOf(Mode.GUIDE)
+    var libView by mutableStateOf(LibView.RAILS)
+    var libScreen by mutableStateOf("home")                  // home | movies | tv
+    var libRows by mutableStateOf<List<Rail>>(emptyList())
+    var libCursor by mutableStateOf(LibCursor())
+    var libChipZone by mutableStateOf(false)                 // the grid's chips, above its tiles
+    var libChip by mutableIntStateOf(0)
+    var libItems by mutableStateOf<List<CatalogueRow>>(emptyList())
+    var libScope by mutableStateOf(RailScope())
+    var libSort by mutableStateOf("title")
+    var libFacets by mutableStateOf(Facets())
+    var libFilters by mutableStateOf(false)
+    var libFrom by mutableStateOf(LibView.RAILS)             // the page Back returns to from a detail
+    var libDetail by mutableStateOf<LibItem?>(null)
+    var libPlace by mutableStateOf<Place?>(null)
+    var libVerdict by mutableStateOf<Verdict?>(null)
+    var libActions by mutableStateOf<List<InfoAction>>(emptyList())
+    var libAction by mutableIntStateOf(0)
+    var libSeries by mutableStateOf<ShowPage?>(null)
+    var libEp by mutableIntStateOf(0)
+    var libHeroPlot by mutableStateOf("")
+    var libLoading by mutableStateOf(false)
+    var libError by mutableStateOf<String?>(null)
+
+    // ---- a file on screen, and the advert break that may be skippable ------------
+    var playingVod by mutableStateOf<Vod?>(null)
+    var canSkip by mutableStateOf(false)
+    var sheet by mutableStateOf<Sheet?>(null)
+
+
     /** Chips that have at least one channel (All is always there), so the row never overflows the screen. */
     val visibleFilters: List<ChannelFilter> get() = ChannelFilter.entries.filter { (it == ChannelFilter.ALL || it == filter || allChannels.any(it.test)) } +
         allChannels.mapNotNull { it.grp }.distinct().sorted().map { ChannelFilter.group(it) }
@@ -101,6 +139,11 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     private var lastTuneAt = 0L
     private var retries = 0
     private var baselineOffsetMs: Long? = null     // the normal live latency, so "behind live" only counts time we've given up
+    private var libTicket = 0                      // the answer that decides whose page lands: a slow page must not overwrite a later click's
+    private val heroPlots = mutableMapOf<Int, String>()  // one line of plot per hero, asked once per item
+    private var lastVodReport = 0.0                // seconds, in the film's own clock
+    private var vodResume: Pair<Int, Double>? = null     // where to come back to after the activity was in the background
+
 
     // ---- player ----------------------------------------------------------------
     // The server holds a channel's first playlist request until the stream has started (up to ~25 s when it is busy); ExoPlayer's default
@@ -132,6 +175,14 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         playWhenReady = true
         addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
+                // A file that will not play is one answer a retry cannot change: the server's verdict was
+                // already read, so say which it was rather than re-opening a channel that was never on.
+                if (playingVod != null) {
+                    stopVod()
+                    guideVisible = true
+                    status = "Couldn't play that file: ${error.errorCodeName}"
+                    return
+                }
                 val id = playingId ?: return
                 if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
                     // paused / rewound for longer than the server buffer: jump back to live
@@ -153,10 +204,11 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             }
 
             override fun onPlaybackStateChanged(state: Int) {
-                buffering = playingId != null && (state == Player.STATE_BUFFERING || state == Player.STATE_IDLE)
+                buffering = (playingId != null || playingVod != null) && (state == Player.STATE_BUFFERING || state == Player.STATE_IDLE)
                 if (state == Player.STATE_READY) {
                     retries = 0; status = null
-                    if (baselineOffsetMs == null && playWhenReady) baselineOffsetMs = edgeDistanceMs()
+                    // "behind live" is a live measure: a file's own clock has no edge to be behind
+                    if (playingVod == null && baselineOffsetMs == null && playWhenReady) baselineOffsetMs = edgeDistanceMs()
                 }
             }
 
@@ -179,6 +231,31 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         }
         viewModelScope.launch { while (true) { delay(5000); nowSec = serverClock.now() } }
         viewModelScope.launch { while (true) { delay(5 * 60_000L); if (api.base.isNotEmpty()) refresh(false) } }
+        // a file reports its place every ten seconds, so a title watched here resumes in the browser too -
+        // the cadence the web client keeps (`public/app.js:655-663`)
+        viewModelScope.launch {
+            while (true) {
+                delay(1000)
+                val v = playingVod ?: continue
+                val at = VodRules.position(v.base, player.currentPosition)
+                if (VodRules.periodAt(at, lastVodReport)) reportVod(v, at)
+            }
+        }
+        // is an advert break on air on the channel we are watching, and may it be cut? The server answers
+        // both, every three seconds while a channel plays, and nothing while a file does (`src/skip.js`)
+        viewModelScope.launch {
+            while (true) {
+                delay(3000)
+                val id = playingId
+                if (id == null || playingVod != null || api.base.isEmpty()) {
+                    if (canSkip) canSkip = false
+                    continue
+                }
+                val answer = runCatching { api.airing(id) }.getOrNull()
+                if (playingId == id) canSkip = answer?.canSkip == true
+            }
+        }
+
         if (api.base.isEmpty()) showSettings = true else viewModelScope.launch { refresh(true) }
     }
 
@@ -326,6 +403,8 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
 
     fun serverBool(key: String) = serverSettings?.get(key)?.jsonPrimitive?.booleanOrNull
     fun serverInt(key: String) = serverSettings?.get(key)?.jsonPrimitive?.intOrNull
+    /** A setting the server keeps as a word rather than a number: `subtitleMode`, for one. */
+    fun serverText(key: String) = serverSettings?.get(key)?.jsonPrimitive?.contentOrNull
 
     /** Change a setting on the server itself (ads, announcements, rescans, pause buffer...). */
     fun setServerSetting(key: String, value: Any) {
@@ -361,6 +440,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     // ---- tuning ----------------------------------------------------------------
     fun tune(index: Int, fullscreen: Boolean = true) {
         val ch = channels.getOrNull(index) ?: return
+        if (playingVod != null) stopVod()   // a channel replaces the file: the place is written before the source is dropped
         if (playingId != ch.id) {
             lastChannelId = playingId
             stopStream()
@@ -405,8 +485,10 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     fun stopWatching() {
         startJob?.cancel()
         buffering = false
+        if (playingVod != null) stopVod()
         stopStream()
         playingId = null
+        canSkip = false
     }
 
     /**
@@ -419,9 +501,10 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     }
 
     // ---- pause / rewind live TV (the server keeps a rolling buffer) ------------------------
-    fun togglePause() { if (playingId != null) player.playWhenReady = !player.playWhenReady }
+    fun togglePause() { if (playingId != null || playingVod != null) player.playWhenReady = !player.playWhenReady }
 
     fun goLive() {
+        if (playingVod != null) return // a file has no live edge to return to
         if (playingId == null) return
         player.seekToDefaultPosition(); player.playWhenReady = true
         behindSec = 0.0
@@ -429,20 +512,38 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     }
 
     fun seekBy(seconds: Int) {
+        // a file seeks by the same keys inside its own length, and has no edge to skip past
+        if (playingVod != null) {
+            player.seekTo((player.currentPosition + seconds * 1000L).coerceAtLeast(0))
+            osdUntil = if (paused) Long.MAX_VALUE else System.currentTimeMillis() + 4500
+            return
+        }
         if (playingId == null) return
         if (seconds > 0 && behindSec <= seconds + 3) { goLive(); return } // skipping past the live edge = back to live
         player.seekTo((player.currentPosition + seconds * 1000L).coerceAtLeast(0))
         osdUntil = if (paused) Long.MAX_VALUE else System.currentTimeMillis() + 4500
     }
 
-    /** Activity left the foreground: stop pulling video and free the server-side encoder. */
-    fun onBackground() { startJob?.cancel(); buffering = false; if (playingId != null) { player.stop(); player.clearMediaItems(); playingId?.let { id -> viewModelScope.launch { api.leave(id, viewer) } } } }
+    /**
+     * Activity left the foreground: stop pulling video and free the server-side encoder. A file reports its
+     * place first - that is what lets the same title come back where it was, here or in a browser.
+     */
+    fun onBackground() {
+        startJob?.cancel(); buffering = false; canSkip = false
+        playingVod?.let { v ->
+            val at = VodRules.position(v.base, player.currentPosition)
+            stopVod()
+            vodResume = v.item to at
+        }
+        if (playingId != null) { player.stop(); player.clearMediaItems(); playingId?.let { id -> viewModelScope.launch { api.leave(id, viewer) } } }
+    }
 
     /** Back in the foreground: rejoin the live stream (we're deliberately *not* paused-in-time, it's TV). */
     private var firstStart = true
     fun onForeground() {
         if (firstStart) { firstStart = false; return } // initial launch is handled by init{}
         playingId?.let { startStream(it) }
+        vodResume?.let { (item, at) -> vodResume = null; playVod(item, at) }
         viewModelScope.launch { nowSec = serverClock.now(); if (api.base.isNotEmpty()) refresh(false) }
     }
 
@@ -454,13 +555,19 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     /** @return true if the key was consumed. Called from Activity.dispatchKeyEvent (ACTION_DOWN only). */
     fun onKey(code: Int, repeat: Int): Boolean {
         if (showSettings) return false // the settings screen uses normal focus navigation
-        if (allChannels.isEmpty()) {
+        if (sheet != null) return sheetKey(code, repeat) // the sheet over the guide owns Back, OK and the arrows
+        if (allChannels.isEmpty() && mode == Mode.GUIDE) {
             return when (code) {
                 KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> { openSettings(); true }
                 else -> false
             }
         }
-        digit(code)?.let { enterDigit(it); return true }
+        // A file is its own transport: OK is not a channel key, the arrows scrub the picture, and a stop
+        // leaves it the way Back does (public/keymap.js FILM).
+        if (playingVod != null && !guideVisible) return filmKey(code, repeat)
+        // A digit is a channel number, and the library has no channel to number (public/keymap.js ONDEMAND)
+        if (mode == Mode.GUIDE) digit(code)?.let { enterDigit(it); return true }
+        if (mode == Mode.ONDEMAND) return if (guideVisible) libraryKey(code, repeat) else playerKey(code, repeat)
         return if (guideVisible) guideKey(code, repeat) else playerKey(code, repeat)
     }
 
@@ -473,7 +580,12 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             // Right and OK both take you back to the guide (Right used to, until v0.6 turned it into an info key). Info has its own key.
             KeyEvent.KEYCODE_INFO, KeyEvent.KEYCODE_BUTTON_Y -> osdUntil = if (paused) Long.MAX_VALUE else System.currentTimeMillis() + 6000
             KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_BUTTON_A,
-            KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_GUIDE, KeyEvent.KEYCODE_TV_DATA_SERVICE -> if (repeat == 0) openGuide() // not again while the key is held
+            KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_GUIDE, KeyEvent.KEYCODE_TV_DATA_SERVICE ->
+                // a held OK cuts the advert break that is on air: a pill cannot be pressed by a pointer that
+                // does not exist, and the short press has to stay "open the guide" (64-skip S2)
+                if (repeat == 0) openGuide() else if (canSkip) skipAds() else return false
+            // remotes that carry a next key (a Fire TV one does not) skip the break without holding anything
+            KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_PROG_BLUE -> if (canSkip) skipAds() else return false
             KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SETTINGS -> openSettings()
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> togglePause()
             KeyEvent.KEYCODE_MEDIA_PLAY -> if (paused) togglePause()
@@ -483,10 +595,220 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             // a remote that has a stop key leaves the channel the way Back does; a Fire TV remote has none
             KeyEvent.KEYCODE_MEDIA_STOP -> stopAndShowGuide()
             KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BUTTON_B ->
-                if (TvNav.back(playingId != null) == TvNav.Back.STOP) stopAndShowGuide() else return exitPrompt()
+                if (TvNav.back(playingId != null || playingVod != null) == TvNav.Back.STOP) stopAndShowGuide() else return exitPrompt()
             else -> return false
         }
         return true
+    }
+    // ---- the library's keys ------------------------------------------------------
+    private fun libraryKey(code: Int, repeat: Int): Boolean = when (libView) {
+        LibView.GRID -> gridKey(code, repeat)
+        LibView.DETAIL -> detailKey(code, repeat)
+        LibView.SERIES -> seriesKey(code, repeat)
+        LibView.RAILS -> railKey(code, repeat)
+    }
+
+    /** A screen of rails: Left/Right inside one shelf, Up/Down between them, Up from the first one to the hero. */
+    private fun railKey(code: Int, repeat: Int): Boolean {
+        val n = libRows.getOrNull(libCursor.row)?.items?.size ?: 0
+        val hero = libHero() != null
+        when (code) {
+            KeyEvent.KEYCODE_DPAD_LEFT -> libCursor = OdNav.step(libCursor, n, -1)
+            KeyEvent.KEYCODE_DPAD_RIGHT -> libCursor = OdNav.step(libCursor, n, 1)
+            KeyEvent.KEYCODE_DPAD_UP -> libCursor = OdNav.rail(libCursor, -1, libRows, hero)
+            KeyEvent.KEYCODE_DPAD_DOWN -> libCursor = OdNav.rail(libCursor, 1, libRows, hero)
+            KeyEvent.KEYCODE_MEDIA_REWIND -> openScreen(OdNav.screenStep(libScreen, -1))
+            KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> openScreen(OdNav.screenStep(libScreen, 1))
+            KeyEvent.KEYCODE_INFO -> seeAll()
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
+            KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_MEDIA_PLAY -> if (repeat == 0) enter()
+            KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BUTTON_B -> libBack()
+            KeyEvent.KEYCODE_GUIDE -> leaveLibrary()
+            KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SETTINGS -> openSettings()
+            KeyEvent.KEYCODE_MEDIA_STOP -> if (playingVod != null) stopFilm() else return false
+            else -> return false
+        }
+        return true
+    }
+
+    /** The grid: its chips sit above its tiles, and Up from the top line reaches them. */
+    private fun gridKey(code: Int, repeat: Int): Boolean {
+        val n = libItems.size
+        if (libChipZone) {
+            val chips = libChips()
+            when (code) {
+                KeyEvent.KEYCODE_DPAD_LEFT -> libChip = (libChip - 1).coerceIn(0, (chips.size - 1).coerceAtLeast(0))
+                KeyEvent.KEYCODE_DPAD_RIGHT -> libChip = (libChip + 1).coerceIn(0, (chips.size - 1).coerceAtLeast(0))
+                KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_UP -> libChipZone = false
+                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> if (repeat == 0) chips.getOrNull(libChip)?.let { applyLibChip(it) }
+                KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BUTTON_B -> libChipZone = false
+                KeyEvent.KEYCODE_GUIDE -> leaveLibrary()
+                else -> return false
+            }
+            return true
+        }
+        when (code) {
+            KeyEvent.KEYCODE_DPAD_LEFT -> libCursor = OdNav.gridStep(libCursor, n, -1, 0)
+            KeyEvent.KEYCODE_DPAD_RIGHT -> libCursor = OdNav.gridStep(libCursor, n, 1, 0)
+            KeyEvent.KEYCODE_DPAD_DOWN -> libCursor = OdNav.gridStep(libCursor, n, 0, 1)
+            KeyEvent.KEYCODE_DPAD_UP ->
+                if (libCursor.tile < OdNav.COLS) { libChipZone = true; libChip = 0 } else libCursor = OdNav.gridStep(libCursor, n, 0, -1)
+            KeyEvent.KEYCODE_MEDIA_REWIND -> openScreen(OdNav.screenStep(libScreen, -1))
+            KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> openScreen(OdNav.screenStep(libScreen, 1))
+            KeyEvent.KEYCODE_INFO -> seeAll()
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
+            KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_MEDIA_PLAY ->
+                if (repeat == 0) libItems.getOrNull(libCursor.tile)?.let { openTile(it) }
+            KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BUTTON_B -> libBack()
+            KeyEvent.KEYCODE_GUIDE -> leaveLibrary()
+            KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SETTINGS -> openSettings()
+            else -> return false
+        }
+        return true
+    }
+
+
+    /** One film or one episode: the actions the server agreed to, in a row. */
+    private fun detailKey(code: Int, repeat: Int): Boolean {
+        val n = libActions.size
+        when (code) {
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_UP -> if (n > 0) libAction = (libAction - 1).coerceIn(0, n - 1)
+            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_DOWN -> if (n > 0) libAction = (libAction + 1).coerceIn(0, n - 1)
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
+            KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_MEDIA_PLAY -> if (repeat == 0) runDetailAction()
+            KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BUTTON_B -> libBack()
+            KeyEvent.KEYCODE_GUIDE -> leaveLibrary()
+            KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SETTINGS -> openSettings()
+            else -> return false
+        }
+        return true
+    }
+
+    /** One series: one flat list of episodes, in the order the page draws them. */
+    private fun seriesKey(code: Int, repeat: Int): Boolean {
+        val eps = libSeries?.let { OdNav.flatEpisodes(it) }.orEmpty()
+        val last = (eps.size - 1).coerceAtLeast(0)
+        when (code) {
+            KeyEvent.KEYCODE_DPAD_UP -> if (eps.isNotEmpty()) libEp = (libEp - 1).coerceIn(0, last)
+            KeyEvent.KEYCODE_DPAD_DOWN -> if (eps.isNotEmpty()) libEp = (libEp + 1).coerceIn(0, last)
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_REWIND -> libEp = (libEp - 5).coerceAtLeast(0)
+            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> libEp = (libEp + 5).coerceAtMost(last)
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
+            KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_MEDIA_PLAY -> if (repeat == 0) eps.getOrNull(libEp)?.let { openEpisode(it) }
+            KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BUTTON_B -> libBack()
+            KeyEvent.KEYCODE_GUIDE -> leaveLibrary()
+            KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SETTINGS -> openSettings()
+            else -> return false
+        }
+        return true
+    }
+
+    /** The sheet over the guide: Back puts it away, the arrows choose an action, OK takes it. */
+    private fun sheetKey(code: Int, repeat: Int): Boolean {
+        val s = sheet ?: return false
+        val n = s.actions.size
+        when (code) {
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_UP -> if (n > 0) sheet = s.copy(sel = (s.sel - 1).coerceIn(0, n - 1))
+            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_DOWN -> if (n > 0) sheet = s.copy(sel = (s.sel + 1).coerceIn(0, n - 1))
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
+            KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_MEDIA_PLAY -> if (repeat == 0) runSheetAction()
+            KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BUTTON_B -> sheet = null
+            else -> return false
+        }
+        return true
+    }
+
+    /**
+     * A file filling the screen: the arrows scrub it, OK pauses it, Back and a stop key leave it. There is no
+     * channel to surf and no live edge to return to - a file is its own source (`public/keymap.js` FILM).
+     */
+    private fun filmKey(code: Int, repeat: Int): Boolean {
+        when (code) {
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_REWIND, KeyEvent.KEYCODE_MEDIA_SKIP_BACKWARD -> seekBy(-30)
+            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD, KeyEvent.KEYCODE_MEDIA_SKIP_FORWARD -> seekBy(30)
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
+            KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE ->
+                if (repeat == 0) { togglePause(); osdUntil = if (paused) Long.MAX_VALUE else System.currentTimeMillis() + 4500 }
+            KeyEvent.KEYCODE_MEDIA_PLAY -> if (paused) togglePause()
+            KeyEvent.KEYCODE_MEDIA_PAUSE -> if (!paused) togglePause()
+            KeyEvent.KEYCODE_INFO, KeyEvent.KEYCODE_BUTTON_Y -> osdUntil = if (paused) Long.MAX_VALUE else System.currentTimeMillis() + 6000
+            KeyEvent.KEYCODE_GUIDE, KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BUTTON_B ->
+                if (repeat == 0) { guideVisible = true; libRefreshAfterPlay() } // back to the page it was started from
+            KeyEvent.KEYCODE_MEDIA_STOP -> stopFilm()
+            KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SETTINGS -> openSettings()
+            else -> return false
+        }
+        return true
+    }
+
+    /** OK on a rail, or on the hero's first button (which plays it rather than reading about it). */
+    private fun enter() {
+        if (libCursor.row == OdNav.HERO) {
+            val hero = libHero()?.second ?: return
+            if (libCursor.tile == 0) playVod(hero.id, hero.position ?: 0.0, hero.title) else openTile(hero)
+            return
+        }
+        libRows.getOrNull(libCursor.row)?.items?.getOrNull(libCursor.tile)?.let { openTile(it) }
+    }
+
+    private fun runDetailAction() {
+        val item = libDetail ?: return
+        when (libActions.getOrNull(libAction) ?: return) {
+            InfoAction.PLAY -> playVod(item.id, 0.0, item.title)
+            InfoAction.RESUME -> playVod(item.id, InfoActions.resumeAt(libPlace, libVerdict), item.title)
+            InfoAction.SERIES -> item.showId?.let { goToSeries(it) }
+        }
+    }
+
+    private fun runSheetAction() {
+        val s = sheet ?: return
+        when (s.actions.getOrNull(s.sel) ?: return) {
+            InfoAction.PLAY -> playVod(s.programme.item, 0.0, s.programme.title)
+            InfoAction.RESUME -> playVod(s.programme.item, InfoActions.resumeAt(s.place, s.verdict), s.programme.title)
+            InfoAction.SERIES -> s.detail?.showId?.let { goToSeries(it) }
+        }
+    }
+
+    // ---- the library's data ------------------------------------------------------
+    /** The screen's hero, when it has one: the rail it came from and the title the billboard is built from. */
+    fun libHero(): Pair<Rail, CatalogueRow>? = OdNav.heroOf(libRows)
+
+    /** The tile under the cursor. The hero counts as one, because the cursor can stand on it. */
+    fun libTile(): CatalogueRow? = if (libCursor.row == OdNav.HERO) libHero()?.second
+        else libRows.getOrNull(libCursor.row)?.items?.getOrNull(libCursor.tile)
+
+    /** The chips above the grid, in the order they are drawn and the order the cursor walks them. */
+    fun libChips(): List<LibChip> = OdNav.chips(libScope, libSort, libFacets, libFilters)
+
+    /**
+     * Enter the library, or come back to the page it was left on: leaving keeps the screen and its cursor,
+     * so coming back is not starting over (`public/app.js:236-242`).
+     */
+    fun openLibrary() {
+        mode = Mode.ONDEMAND
+        guideVisible = true
+        sheet = null
+        libError = null
+        if (libView == LibView.RAILS) loadRails() else if (libView == LibView.GRID && libItems.isEmpty()) loadGrid()
+    }
+
+    /** Leave for the guide. Every page has already been walked by [libBack], so this is the last step out. */
+    fun leaveLibrary() {
+        mode = Mode.GUIDE
+        guideVisible = true
+        zone = Zone.GRID
+        nowSec = serverClock.now()
+        setSel(nav.atNow(sel.ch, nowSec), snapView = false)
+    }
+
+    /** One screen of the library: Home, the films or the series. */
+    fun openScreen(id: String) {
+        libScreen = if (id in OdNav.screens) id else "home"
+        libView = LibView.RAILS
+        libCursor = LibCursor(0, 0)
+        libChipZone = false
+        libChip = 0
+        loadRails()
     }
 
     private fun goLastChannel() {
@@ -494,6 +816,156 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         var i = channels.indexOfFirst { it.id == id }
         if (i < 0 && allChannels.any { it.id == id }) { applyFilter(ChannelFilter.ALL); i = channels.indexOfFirst { it.id == id } }
         if (i >= 0) tune(i)
+    }
+
+    // ---- the library's pages -----------------------------------------------------
+    /** One screen of rails, plus the chips a grid behind it will draw (`GET /api/ondemand/rows`). */
+    private fun loadRails() {
+        if (api.base.isEmpty()) return
+        val ticket = ++libTicket
+        libLoading = true
+        libError = null
+        viewModelScope.launch {
+            val answer = runCatching { api.rows(libScreen, prefs.viewer) }
+            if (ticket != libTicket) return@launch // a slower page must not land over a later one
+            answer.onSuccess { page ->
+                libRows = page.rows
+                libFacets = page.facets
+                libCursor = OdNav.clamp(libCursor, page.rows, OdNav.heroOf(page.rows) != null)
+                libLoading = false
+                heroPlot()
+            }.onFailure {
+                libLoading = false
+                libError = it.message ?: "Could not read the library"
+            }
+        }
+    }
+
+    /** The grid behind a rail's See all, or the whole shelf when a chip changes the narrowing. */
+    fun loadGrid(scope: RailScope = libScope) {
+        if (api.base.isEmpty()) return
+        val ticket = ++libTicket
+        libScope = scope
+        libView = LibView.GRID
+        libCursor = LibCursor(0, 0)
+        libChipZone = false
+        libLoading = true
+        libError = null
+        viewModelScope.launch {
+            val answer = runCatching { api.ondemand(scope, 0, LIB_PAGE) }
+            if (ticket != libTicket) return@launch
+            answer.onSuccess { page ->
+                libItems = page.items
+                libFacets = page.facets
+                libSort = scope.sort ?: page.sort.ifEmpty { "title" }
+                libLoading = false
+            }.onFailure {
+                libLoading = false
+                libError = it.message ?: "Could not read the library"
+            }
+        }
+    }
+
+    /** The hero's one line of plot: no rail carries a plot, so it comes from the item and is kept for the session. */
+    private fun heroPlot() {
+        val item = libHero()?.second
+        if (item == null) { libHeroPlot = ""; return }
+        val id = item.id
+        heroPlots[id]?.let { libHeroPlot = it; return }
+        libHeroPlot = ""
+        if (api.base.isEmpty()) return
+        viewModelScope.launch {
+            val meta = runCatching { api.item(id) }.getOrNull() ?: return@launch
+            heroPlots[id] = meta.plot
+            if (libHero()?.second?.id == id) libHeroPlot = meta.plot // only while it still describes that title
+        }
+    }
+
+    /** INFO on a rail: the whole shelf at its own scope, which is what the web calls See all. */
+    fun seeAll() {
+        if (libView == LibView.RAILS) {
+            val rail = libRows.getOrNull(libCursor.row) ?: return
+            when (rail.kind) {
+                "movie" -> { openScreen("movies"); return }
+                "series" -> { openScreen("tv"); return }
+                "continue" -> return // a continue rail is all of itself, so there is nothing beyond it
+                else -> Unit
+            }
+            libFrom = LibView.RAILS
+            loadGrid(rail.scope)
+            return
+        }
+        libChipZone = true // in the grid, INFO opens the chips row
+        libChip = 0
+    }
+
+    /** A tile: a series opens its own page, a film (or an episode row) its detail page. */
+    fun openTile(row: CatalogueRow) {
+        libFrom = when (libView) {
+            LibView.SERIES -> LibView.SERIES
+            LibView.RAILS -> LibView.RAILS
+            else -> LibView.GRID
+        }
+        if (row.kind == "series") { openSeries(row.id); return }
+        val id = row.id
+        libLoading = true
+        viewModelScope.launch {
+            val detail = runCatching { api.item(id) }.getOrNull()
+            val place = runCatching { api.place(prefs.viewer, id) }.getOrNull()
+            val verdict = runCatching { api.verdict(id) }.getOrNull()
+            libDetail = LibItem.of(row, detail)
+            libPlace = place
+            libVerdict = verdict
+            libActions = InfoActions.actions(detail, verdict, place)
+            libAction = 0
+            libView = LibView.DETAIL
+            libLoading = false
+            libError = null
+        }
+    }
+
+    /** One series: its poster, its plot and its seasons, from `GET /api/shows/:id`. */
+    fun openSeries(showId: Int) {
+        if (showId <= 0 || api.base.isEmpty()) return
+        libLoading = true
+        viewModelScope.launch {
+            val page = runCatching { api.series(showId) }.getOrNull()
+            libLoading = false
+            if (page == null) { libError = "Cannot open that series"; return@launch }
+            libSeries = page
+            libDetail = LibItem.of(page)
+            libEp = 0
+            libView = LibView.SERIES
+            libError = null
+        }
+    }
+
+    /** One episode of the series on screen: its own page, with the way back to its series. */
+    fun openEpisode(ep: Episode) {
+        val show = libSeries ?: return
+        libFrom = LibView.SERIES
+        libLoading = true
+        viewModelScope.launch {
+            val detail = runCatching { api.item(ep.id) }.getOrNull()
+            val place = runCatching { api.place(prefs.viewer, ep.id) }.getOrNull()
+            val verdict = runCatching { api.verdict(ep.id) }.getOrNull()
+            libDetail = LibItem.of(ep, show, detail)
+            libPlace = place
+            libVerdict = verdict
+            libActions = InfoActions.actions(detail, verdict, place)
+            libAction = 0
+            libView = LibView.DETAIL
+            libLoading = false
+            libError = null
+        }
+    }
+
+    /** Go to Series, and the On Demand door from the guide: the show's own page, over the library. */
+    fun goToSeries(showId: Int) {
+        mode = Mode.ONDEMAND
+        guideVisible = true
+        sheet = null
+        openSeries(showId)
     }
 
     private fun guideKey(code: Int, repeat: Int): Boolean {
@@ -523,8 +995,12 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
                     // channel is between programmes (adverts / announcement) since it is still on air. Fullscreen follows the setting.
                     if (ch?.id == playingId) guideVisible = false
                     else if (nav.tunable(sel.ch, sel.prog, now)) tune(sel.ch, fullscreen = autoFullscreen)
+                } else {
+                    // a held OK asks about the row under the cursor instead of tuning it (58-anod B1)
+                    openSheet(sel.prog)
                 }
             }
+            KeyEvent.KEYCODE_INFO, KeyEvent.KEYCODE_BUTTON_Y -> openSheet(sel.prog)
             KeyEvent.KEYCODE_GUIDE -> if (playingId != null) guideVisible = false
             KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SETTINGS -> openSettings()
             KeyEvent.KEYCODE_MEDIA_STOP -> if (playingId != null) stopAndShowGuide() else return false
@@ -541,21 +1017,170 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         return true
     }
 
-    /** Keys while the focus is on the filter chips (and the Settings button) above the grid. */
+    /** Keys while the focus is on the filter chips, the library entry and the Settings button above the guide. */
     private fun toolbarKey(code: Int, repeat: Int): Boolean {
         val filters = visibleFilters
         when (code) {
             KeyEvent.KEYCODE_DPAD_LEFT -> toolbarIdx = (toolbarIdx - 1).coerceAtLeast(0)
-            KeyEvent.KEYCODE_DPAD_RIGHT -> toolbarIdx = (toolbarIdx + 1).coerceAtMost(filters.size)
+            KeyEvent.KEYCODE_DPAD_RIGHT -> toolbarIdx = (toolbarIdx + 1).coerceAtMost(filters.size + 1)
             KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BUTTON_B -> zone = Zone.GRID
-            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> if (repeat == 0) {
-                if (toolbarIdx < filters.size) applyFilter(filters[toolbarIdx]) else openSettings()
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> if (repeat == 0) when {
+                toolbarIdx < filters.size -> applyFilter(filters[toolbarIdx])
+                toolbarIdx == filters.size -> openLibrary()   // the last entry but one: the library
+                else -> openSettings()
             }
             KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SETTINGS -> openSettings()
             KeyEvent.KEYCODE_DPAD_UP -> {}
             else -> return false
         }
         return true
+    }
+
+    // ---- walking back, and playing what a page offers ---------------------------------
+    /** Back, one page at a time: an episode to its series, a page to whatever opened it, the grid to the rails. */
+    fun libBack() {
+        val next = OdNav.back(libView, libFrom)
+        if (next == null) { leaveLibrary(); return }
+        if (next == LibView.SERIES && libSeries == null) { libView = LibView.RAILS; return }
+        libView = next
+        if (next == LibView.RAILS) libCursor = OdNav.clamp(libCursor, libRows, libHero() != null)
+    }
+
+    /** A chip: one order, the filters disclosure, or a facet inside it. A facet already on is turned off. */
+    fun applyLibChip(chip: LibChip) {
+        when (chip.kind) {
+            "sort" -> loadGrid(libScope.copy(sort = chip.value.ifEmpty { "title" }))
+            "filters" -> libFilters = !libFilters
+            "type" -> loadGrid(RailScope(type = chip.value.ifEmpty { null }, sort = libSort))
+            "genre" -> loadGrid(RailScope(type = libScope.type, sort = libSort, genre = chip.value.takeIf { it != libScope.genre }))
+            "year" -> loadGrid(RailScope(type = libScope.type, sort = libSort, year = chip.value.takeIf { it != libScope.year }))
+            else -> Unit
+        }
+    }
+
+    /** A place was just written, so the shelf carrying it is read again: its resume bar moved. */
+    private fun libRefreshAfterPlay() {
+        if (mode != Mode.ONDEMAND) return
+        when (libView) {
+            LibView.RAILS -> loadRails()
+            LibView.GRID -> loadGrid()
+            else -> Unit
+        }
+    }
+
+    /**
+     * Play one file from the library.
+     *
+     * The server picks the rung (`GET /vod/:id/verdict`): `direct` is the file itself, so the player seeks
+     * inside it and no encoder starts, while `remux`/`transcode` is a pipe that begins where it is asked and
+     * counts from zero - which is why the offset is kept in [Vod.base]. A channel that was playing is left
+     * with `/live/:id/stop` first, because that encoder belongs to it and nothing here needs it.
+     */
+    fun playVod(item: Int, from: Double, title: String = "") {
+        if (item <= 0 || api.base.isEmpty()) return
+        viewModelScope.launch {
+            val verdict = libVerdict?.takeIf { it.id == item } ?: runCatching { api.verdict(item) }.getOrNull()
+            if (verdict == null) {
+                toast = "Cannot play that: there is no file for it."
+                return@launch
+            }
+            if (playingId != null) stopWatching()
+            startJob?.cancel()
+            sheet = null
+            val at = from.coerceAtLeast(0.0)
+            val pos = at.toInt()
+            val name = title.ifEmpty { libDetail?.takeIf { it.id == item }?.title ?: "On demand" }
+            playingVod = Vod(item, name, verdict.mode, VodRules.base(verdict.mode, pos), verdict.duration ?: 0.0)
+            lastVodReport = at
+            status = null
+            paused = false
+            behindSec = 0.0
+            buffering = true
+            retries = 0
+            canSkip = false
+            guideVisible = false
+            osdUntil = System.currentTimeMillis() + 4500
+            val url = if (VodRules.direct(verdict.mode)) api.vodFileUrl(item) else api.vodStreamUrl(item, pos)
+            player.setMediaItem(MediaItem.Builder().setUri(url).build())
+            if (at > 0 && VodRules.direct(verdict.mode)) player.seekTo((at * 1000).toLong())
+            player.prepare()
+            player.playWhenReady = true
+        }
+    }
+
+    /** Where the file is, and how long it is, for the banner: the player's own clock plus the offset it started at. */
+    fun vodNow(): Pair<Double, Double> {
+        val v = playingVod ?: return 0.0 to 0.0
+        val at = VodRules.position(v.base, player.currentPosition)
+        val dur = if (v.duration > 0) v.duration else player.duration.takeIf { it != C.TIME_UNSET }?.div(1000.0) ?: 0.0
+        return at to dur
+    }
+
+    /** Stop the file and drop its source; its place is written before the source goes. */
+    fun stopVod() {
+        val v = playingVod ?: return
+        reportVod(v, VodRules.position(v.base, player.currentPosition))
+        playingVod = null
+        vodResume = null
+        player.stop()
+        player.clearMediaItems()
+        buffering = false
+        paused = false
+        behindSec = 0.0
+        osdUntil = 0
+    }
+
+    /** The stop key on a film: the file goes, and the page that started it comes back. */
+    private fun stopFilm() {
+        stopVod()
+        guideVisible = true
+        libRefreshAfterPlay()
+    }
+
+    /** Write the place. A place belongs to a viewer and to a file, and the viewer is this install's own id. */
+    private fun reportVod(v: Vod, position: Double) {
+        lastVodReport = position
+        if (api.base.isEmpty()) return
+        val duration = if (v.duration > 0) v.duration else player.duration.takeIf { it != C.TIME_UNSET }?.div(1000.0) ?: 0.0
+        val viewer = prefs.viewer
+        viewModelScope.launch { runCatching { api.savePlace(viewer, v.item, position, duration.takeIf { it > 0 }) } }
+    }
+
+    /** Cut the advert break that is on air. The server decides what may be cut, and cuts it for every viewer. */
+    fun skipAds() {
+        val id = playingId ?: return
+        if (!canSkip) return
+        canSkip = false
+        viewModelScope.launch {
+            val answer = runCatching { api.skip(id) }.getOrNull()
+            val said = when {
+                answer == null -> "Couldn't skip the ads"
+                answer.seconds >= 1 -> "Skipped ${answer.seconds.toInt()}s of ads"
+                else -> "The break is over"
+            }
+            toast = said
+            delay(2500)
+            if (toast == said) toast = null
+            if (answer != null) refresh(false) // the rest of the channel's evening moved back with the cut
+        }
+    }
+
+    /**
+     * The sheet over the guide: what a held OK, or the info key, asks about `p`. A live or closedown row has no
+     * item behind it - the sentinel `item: 0` - and `GET /api/items/0` answers 404, so nothing opens for one.
+     */
+    fun openSheet(p: Programme?) {
+        val prog = p ?: return
+        val id = GuideNav.detailId(prog) ?: return
+        val known = detail?.takeIf { it.id == id }
+        sheet = Sheet(prog)
+        viewModelScope.launch {
+            val meta = known ?: runCatching { api.item(id) }.getOrNull()
+            val place = runCatching { api.place(prefs.viewer, id) }.getOrNull()
+            val verdict = runCatching { api.verdict(id) }.getOrNull()
+            if (sheet?.programme?.id != prog.id) return@launch // the viewer moved on before the answer landed
+            sheet = Sheet(prog, meta, InfoActions.actions(meta, verdict, place), InfoActions.refusal(meta, verdict), 0, place, verdict)
+        }
     }
 
     private fun openGuide() {
@@ -572,6 +1197,13 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
      * the slot they left is where they stopped rather than the top of the grid.
      */
     private fun stopAndShowGuide() {
+        if (playingVod != null) {
+            // a file's stop: its place is reported, the source dropped, and the guide is handed back
+            stopVod()
+            mode = Mode.GUIDE
+            openGuide()
+            return
+        }
         val row = playingIndex()
         stopWatching()
         openGuide()
@@ -619,5 +1251,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     companion object {
         const val SPAN_MIN = 200.0 // minutes of guide visible at once
         const val PAGE = 8
+        /** The page `/api/ondemand` answers unless a caller asks for another (`src/ondemand.js`). */
+        const val LIB_PAGE = 200
     }
 }

@@ -6,10 +6,13 @@ Five ways to watch, one server. Everything a client needs comes from the HTTP AP
 | Client | Where | Language | Lines | Playback |
 |---|---|---|---|---|
 | Web UI | `public/` | vanilla JS, no framework and no bundler | 2197 (`app.js`) + 35.5 KB CSS | `hls.js` from `/vendor/`, or native HLS on Safari |
-| Android TV / Fire TV | `android/`, the `tv` flavor | Kotlin, Jetpack Compose, Media3 | 552 in `src/tv` + 1151 shared | ExoPlayer |
-| Android (phone) | `android/`, the `phone` flavor | Kotlin, Jetpack Compose, Media3 | 639 in `src/phone` + 1151 shared | ExoPlayer |
+| Android TV / Fire TV | `android/`, the `tv` flavor | Kotlin, Jetpack Compose, Media3 | 1118 in `src/tv` + 2317 shared | ExoPlayer |
+| Android (phone) | `android/`, the `phone` flavor | Kotlin, Jetpack Compose, Media3 | 634 in `src/phone` + 2317 shared | ExoPlayer |
 | Desktop | `desktop/`, packaged for Windows, Linux and Raspberry Pi OS | Electron shell + Node supervisor (`embedded.js`, `supervisor.js`) | 806 (`main.js`, the supervisor, `preload.js`, `connect.html`) | the web UI in a `BrowserWindow` |
 | Roku | `roku/` | BrightScript + SceneGraph, no build step and no bundler | 119 in `source/` + 194 in `components/`, and a 7-line manifest | the device's own `Video` node on the broadcaster's HLS |
+
+The Android figures are `(Get-ChildItem <dir> -Recurse -Filter *.kt | Get-Content | Measure-Object -Line).Lines`
+over `src/tv`, `src/phone` and `src/main`, read on 2026-12-06; `src/test` is 783 more and is not a client.
 
 The web UI is also the setup screen: libraries, sources, channels, ads, announcements, music videos and
 security all live in it. Both Android apps carry a settings screen for the server's switches. The Roku
@@ -26,14 +29,14 @@ Measured from the source, not from intent:
 | `GET /api/epg` | ✓ | ✓ | ✓ (`slim=1`) | ✓ (`slim=1`) | - R2 draws the guide |
 | `GET /api/items/:id` | ✓ | ✓ | ✓ | ✓ | - R1 plays live channels |
 | `GET /api/art/:id` | ✓ | ✓ | ✓ | ✓ | - R1 draws no poster |
-| `GET /api/ondemand`, `GET /api/ondemand/rows`, `GET /api/shows/:id` | ✓ | ✓ | - no app yet | - no app yet | - no app yet |
-| `POST /api/ondemand/progress`, `GET /api/ondemand/progress`, `GET /api/ondemand/continue` | ✓ | ✓ | - no app yet | - no app yet | - no app yet |
-| `GET /vod/:id/file` | ✓ | ✓ | - no app yet | - no app yet | - no app yet |
-| `GET /vod/:id/verdict` | ✓ | ✓ | - no app yet | - no app yet | - no app yet |
-| `GET /vod/:id/stream?pos=` | ✓ | ✓ | - no app yet | - no app yet | - no app yet |
+| `GET /api/ondemand`, `GET /api/ondemand/rows`, `GET /api/shows/:id` | ✓ | ✓ | ✓ | - no app yet | - no app yet |
+| `POST /api/ondemand/progress`, `GET /api/ondemand/progress`, `GET /api/ondemand/continue` | ✓ | ✓ | ✓ | - no app yet | - no app yet |
+| `GET /vod/:id/file` | ✓ | ✓ | ✓ | - no app yet | - no app yet |
+| `GET /vod/:id/verdict` | ✓ | ✓ | ✓ | - no app yet | - no app yet |
+| `GET /vod/:id/stream?pos=` | ✓ | ✓ | ✓ | - no app yet | - no app yet |
 | `GET /live/:id/index.m3u8` + segments | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `POST /live/:id/stop` | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `GET /api/channels/:id/airing`, `POST /api/channels/:id/skip` | ✓ | ✓ | - planned | - planned | - planned |
+| `GET /api/channels/:id/airing`, `POST /api/channels/:id/skip` | ✓ | ✓ | ✓ | - planned | - planned |
 | `GET /api/settings`, `PUT /api/settings` | ✓ | ✓ | ✓ | ✓ | - keeps its own |
 | `GET /api/scan`, `POST /api/scan` | ✓ | ✓ | ✓ | ✓ | - setup |
 | `GET /api/libraries`, `/api/browse`, `/api/sources` | ✓ | ✓ | - setup | - setup | - setup |
@@ -47,10 +50,10 @@ window loads the same pages (`desktop/main.js:79`, in `go`) - a viewing differen
 divergence, and the shell's own surfaces (tray, updates, "Install a local build...") are not client
 capabilities. **`setup`** is the web UI's job: libraries, sources, adverts and the music channels are
 one settings screen on one surface, and a phone or TV copy would be a second screen to keep in step.
-**`no app yet`** is what is left of the Roku column: R1 ships a channel that lists the channels and plays
-one live (`roku/`), so the rows it reaches are ticks and every row it has not reached is a `-` naming the
-segment that will - a `-` without a reason is the drift this table exists to catch, and
-`test/roku-client.test.js` fails a tick the channel's own source does not back.
+**`no app yet`** on the phone is the library it has not been given: the TV app carries it (plan `58-anod`,
+`OdNav`, `Library.kt`), and the phone's tab is the same plan's `A5`. **`planned`** on the phone and the Roku is
+the Skip Ads control those two surfaces have not drawn yet (`64-skip`). A `-` without a reason is the drift
+this table exists to catch, and `test/roku-client.test.js` fails a tick the channel's own source does not back.
 
 Both Android flavors carry the access key as a header (`Authorization: Bearer`, `Api.kt:42`) on every
 request they make - the JSON API, the HLS playlist and its segments, and each poster - so no URL either
@@ -101,7 +104,29 @@ it; `−`/`+` volume, `,`/`.` seek, Enter, 0–9, Space, `S` to stop watching, `
   `Access-Control-Allow-Origin: *` (`server.js:45-49`), so an IPTV or web player served from another
   host can read the guide and the streams. Nothing that changes data is opened up.
 - **The TV app starts on the last channel**, like a television, rather than on the guide. **The phone app starts on the list** and tunes only when a channel is tapped, because opening an app is not watching.
-- **The phone's player carries a transport bar** under the picture - 30 seconds either way, pause, stop, and fullscreen - and **Back** collapses it, then leaves the channel, and only then closes the app. The TV app draws no bar at all: rewind, fast-forward and pause are keys on the remote, the stop is **Back**, which leaves the channel and returns to the guide (a stop key does the same, where the remote has one), and with nothing playing Back asks twice before the app closes.
+- **The TV app has the library, and the guide is what Back returns to.** The toolbar's **▤ On demand** entry
+  switches the guide's own screen to the catalog as `/api/ondemand/rows` composes it: a Home screen of
+  rails with the hero above them, **Movies** and **TV Shows** as tabs stepped with rewind and skip, a
+  **See all** on the info key that opens the grid with its four orders and its filters, a film's own page
+  with **Play from beginning** / **Resume at mm:ss** and **Go to Series**, and a series page of seasons and
+  episodes. A file plays through `GET /vod/:id/file` or the pipe the verdict names, reports its place to
+  `POST /api/ondemand/progress` every ten seconds and on leaving, and a channel that was playing is left
+  with `/live/:id/stop` first - so a film watched on the television resumes in the browser. The cursor is a
+  rail and a tile in it (`OdNav`), no digit is a channel number while the library is up, and **Back** goes
+  back one page at a time before it goes back to the guide.
+- **A held OK opens the sheet over the guide**, and so does the info key: what the program is (poster,
+  `S/E · subtitle`, times, year, certificate, genres, studios, plot, cast) and the actions the server has
+  already agreed to, from an `InfoAction` list built out of `/api/items/:id`, `/vod/:id/verdict` and the
+  viewer's stored place. A short OK still tunes, a live or closedown row still opens nothing (its `item` is
+  the sentinel `0`), and a title with no servable file offers no play button and says so.
+- **Skip Ads is a held OK while a break is on air.** The pill in the banner is drawn from `canSkip` and
+  nothing else (`GET /api/channels/:id/airing`, polled every three seconds while a channel plays), so it can
+  never appear over a program, over a channel whose advert switch is off, or in the last two seconds of a
+  break; the press posts `/api/channels/:id/skip` and cuts the break for every viewer of that channel. A
+  remote with a next key skips without holding anything.
+- **The TV app carries no transport bar** - rewind, fast-forward, pause and skip are keys on the remote -
+  and its settings screen carries the server's own switches beside the theme, the connection and the
+  subtitle mode. The phone's player draws a transport bar instead.
 - **The desktop app is a shell around the web UI**, not a fourth UI. It can point at another machine's
   server, or carry one itself: `src/server.js` runs as a child of the window (`desktop/embedded.js`),
   on port 8420 or the next free one, and is restarted with a backoff if it dies. Closing the window
