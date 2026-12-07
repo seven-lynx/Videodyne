@@ -117,6 +117,12 @@ here.
 
 ### Fixed
 
+- **A Roku that cannot paint says why instead of standing on its splash image.** The scene paints its first
+  frame before it asks the server for anything, so an address that no longer answers costs a request rather
+  than the picture, and a transfer that stops moving is given up in ten seconds rather than after the
+  platform's own timeout. The start-up is wrapped as well: a scene that throws writes its reason on screen,
+  where Settings can still be reached, because the splash says nothing and cannot be pressed. The channel
+  is version 0.2.6.
 - **The Roku guide's On demand and Settings entries are stops on its strip, not painted labels.** Fast-forward
   past the last filter chip puts the cursor on them and OK opens the library or the settings screen; any arrow
   brings the cursor back to the filter, so OK there still tunes. Stepping a chip also filters the guide now:

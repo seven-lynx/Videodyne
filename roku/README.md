@@ -33,7 +33,7 @@ and OK opens Settings from that sentence.
 
 ## When an install does not take
 
-Three things cost a build, or an hour, if you meet them first at the television:
+Four things cost a build, or an hour, if you meet them first at the television:
 
 - **The installer declines a package whose version has not changed**, in one line: `Identical to previous
   version -- not replacing.` Bump `build_version` in `roku/manifest` before every reinstall, or the upload
@@ -45,6 +45,10 @@ Three things cost a build, or an hour, if you meet them first at the television:
 - **The dev console replays the last session's log when it connects**, so an error from a build you have
   already replaced arrives looking live. Connect while no channel is launching and the console prints its
   beacon line alone: that is the clean read.
+- **A channel that stays on the splash image is saying nothing on purpose.** Roku holds the splash up until
+  the scene paints, so a build that never paints has thrown on the way up; from 0.2.6 it also writes the
+  reason on screen as `Videodyne could not start: …`. A sentence there means the fault is in the channel's
+  start and not in the install.
 
 ## The remote
 

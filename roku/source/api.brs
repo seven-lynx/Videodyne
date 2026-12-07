@@ -98,6 +98,9 @@ function apiTransfer() as object
     xfer = CreateObject("roUrlTransfer")
     xfer.SetCertificatesFile("common:/certs/ca-bundle.crt")
     xfer.InitClientCertificates()
+    ' An address that no longer answers must not hold the channel while the platform decides: a transfer
+    ' that has moved less than a byte a second for ten of them is treated as dead and answers HTTP 0.
+    xfer.SetMinimumTransferRate(1, 10)
     return xfer
 end function
 

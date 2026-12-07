@@ -258,3 +258,33 @@ test('the guide strip ends in On demand and Settings, and a chip changes the row
   assert.match(keys, /m\.stripIdx = m\.chips\.Count\(\)/, 'OK on On demand is the chain the strip needs');
 });
 
+test('the scene paints before it asks for anything, and a start-up that throws says why', () => {
+  // Roku holds the splash screen up until a scene paints its first frame, so anything slow on the way up
+  // - a stored address that no longer answers is the one that bites - is a channel that looks like it
+  // never started. The first frame is therefore painted before the guide is asked for, and a start-up
+  // that throws writes its reason to the label the XML declares, because a splash screen is the one
+  // failure a viewer can neither press nor read.
+  const scene = read('components/MainScene.brs');
+  const code = (text) => text.split(/\r?\n/).filter((line) => !/^\s*'/.test(line)).join('\n');
+  const body = (name) => {
+    const hit = scene.match(new RegExp(`^sub ${name}\\([^)]*\\)[\\s\\S]*?\\nend sub`, 'm'));
+    assert.ok(hit, `components/MainScene.brs has no sub ${name}()`);
+    return code(hit[0]);
+  };
+  const init = body('init');
+  assert.match(init, /try[\s\S]*\bboot\(\)[\s\S]*\bcatch\b[\s\S]*end try/,
+    'init() must catch its own start-up, or a scene that throws holds the splash screen for good');
+  // apiSetting/apiSave are registry reads and writes and cost nothing; everything that opens a socket or
+  // builds a URL for one is named here, so a new one cannot slip onto the way up unnoticed.
+  const requests = /\bapi(?:GetJson|PostJson|PutJson|Send|Url|LiveUrl|VodUrl|ArtUrl|Stop|Airing|Skip|PlaceUrl|SavePlace|EpgUrl)\(/g;
+  assert.deepEqual(init.match(requests) ?? [], [],
+    'init() must not make a request - a blocking call there is paid for in splash screen');
+  const boot = body('boot');
+  assert.ok(boot.indexOf('render()') >= 0 && boot.indexOf('render()') < boot.indexOf('guideLoad()'),
+    'the first frame is painted before the guide is loaded');
+  const fail = body('bootFail');
+  assert.ok(!/\brender\(|\bapi[A-Z]/.test(fail),
+    'bootFail must write the label alone: render() is the thing that may have thrown');
+  assert.match(fail, /m\.status\.text/, 'a failed start-up says its reason where a viewer can read it');
+});
+
