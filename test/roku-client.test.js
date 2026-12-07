@@ -310,3 +310,48 @@ test('the scene paints before it asks for anything, and a start-up that throws s
   assert.match(code(frame[0]), /backtrace/, 'bootFrame reads the backtrace the catch carries');
 });
 
+test('a dialog closes before it is answered, and an address is proven before it is kept', () => {
+  // Two defects a Roku showed and no other case here could see. The keyboard the address is typed into is
+  // a Dialog, and a Dialog does not dismiss itself when one of its buttons is selected: a dialog left up
+  // keeps the focus, so every key of the remote goes to a screen that has already been answered and the
+  // channel looks frozen with the keyboard still on it. And the address is what the next start boots
+  // from, so storing one before it answers is a start that fails on a value the screen accepted.
+  const code = (text) => text.split(/\r?\n/).filter((line) => !/^\s*'/.test(line)).join('\n');
+  const conn = read('source/settings_conn.brs');
+  const handler = conn.match(/^sub onSettingsDialog\([\s\S]*?\nend sub/m);
+  assert.ok(handler, 'source/settings_conn.brs has no sub onSettingsDialog()');
+  const body = code(handler[0]);
+  const closed = body.search(/dlg\.close = true|m\.top\.dialog = invalid/);
+  assert.ok(closed > 0, 'onSettingsDialog() must close the dialog its button leaves up, or the remote stays dead');
+  for (const asked of ['settingsSaveAddress(', 'settingsReconnect(', 'settingsPair(']) {
+    const at = body.indexOf(asked);
+    assert.ok(at < 0 || closed < at, `the dialog is closed after ${asked}, so the keyboard is up during the request`);
+  }
+  const save = conn.match(/^sub settingsSaveAddress\([\s\S]*?\nend sub/m);
+  assert.ok(save, 'source/settings_conn.brs has no sub settingsSaveAddress()');
+  const keeping = code(save[0]);
+  assert.ok(keeping.indexOf('apiProbe(') >= 0, 'the address is stored without ever being asked for');
+  assert.ok(keeping.indexOf('apiProbe(') < keeping.indexOf('apiSave("server"'),
+    'the address is kept before it is proven, so a typo becomes the start after it');
+  // An address with no port is the shape a viewer types, and the port an HTTP client assumes is not the
+  // one the container publishes.
+  assert.match(read('source/api.brs'), /":8420"/, 'the published port is not filled in for an address that omits one');
+  // `lastChannel` is absent until a channel has been watched once, and Int() of an absent registry value
+  // is a throw inside the first start that ever reaches the guide - which is a fresh install on a working
+  // server. Every registry value read as a number is therefore tested first.
+  const unguarded = [];
+  for (const file of files().filter((f) => f.endsWith('.brs'))) {
+    read(file).split(/\r?\n/).forEach((line, i) => {
+      if (/Int\(\s*apiSetting\(/.test(line.replace(/^\s*'.*$/, ''))) unguarded.push(`${file}:${i + 1}`);
+    });
+  }
+  assert.deepEqual(unguarded, [], 'a registry value read as a number, which Int() throws on when it is absent');
+  // The registry outlives the package, so a reinstall comes back holding the address that did not work:
+  // one row clears it, and that row is on the screen a start that failed still leaves reachable.
+  assert.match(read('source/settings.brs'), /kind: "forget"/, 'the settings screen has no way out of a stored address');
+  const act = read('source/settings_act.brs');
+  for (const name of ['server', 'key', 'lastChannel']) {
+    assert.match(act, new RegExp(`apiForget\\("${name}"\\)`), `forgetting the server leaves \`${name}\` behind`);
+  }
+});
+

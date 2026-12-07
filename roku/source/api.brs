@@ -65,16 +65,37 @@ sub apiForget(name as string)
     end if
 end sub
 
-' The address as the viewer typed it, normalised: a trailing slash off, and http:// on when no scheme
-' was typed - that is the viewer's own network, which is where the server is.
-function apiBase() as string
-    base = apiSetting("server").Trim()
+' The address as the viewer typed it, normalised: a trailing slash off, http:// on when no scheme was
+' typed, and the published port on when no port was typed either - `192.168.1.110` is what a viewer
+' types, and the container publishes 8420 (docker.yml), so asking port 80 for it answers nothing. A
+' scheme the viewer typed is left alone, port and all: that viewer is naming their own proxy.
+function apiNormalise(raw as string) as string
+    base = raw.Trim()
     if base = "" then return ""
     while Right(base, 1) = "/"
         base = Left(base, Len(base) - 1)
     end while
-    if Left(base, 7) <> "http://" and Left(base, 8) <> "https://" then base = "http://" + base
+    typed = Left(base, 7) = "http://" or Left(base, 8) = "https://"
+    if not typed then base = "http://" + base
+    if not typed and not apiHasPort(base) then base = base + ":8420"
     return base
+end function
+
+' Whether an address already names a port. The scheme is stepped over first, because the colon in
+' `http://` is not one.
+function apiHasPort(base as string) as boolean
+    rest = base
+    at = Instr(1, rest, "://")
+    if at > 0 then rest = Mid(rest, at + 3)
+    colon = Instr(1, rest, ":")
+    if colon = 0 then return false
+    slash = Instr(1, rest, "/")
+    if slash > 0 and slash < colon then return false
+    return true
+end function
+
+function apiBase() as string
+    return apiNormalise(apiSetting("server"))
 end function
 
 ' One id per Roku, so leaving a channel on this device is a viewer leaving and not a channel stopping:
@@ -139,6 +160,22 @@ end function
 
 function apiPutJson(path as string, body as string) as object
     return apiSend("PUT", path, body)
+end function
+
+' One request at an address that is not stored yet, so a typed address can be proven before it is
+' kept: /healthz is the one route the server leaves open (src/auth.js:158), so this answers for a
+' server whose password is on and whose key this device has not been given yet - the state every
+' viewer is in on the screen this is asked from. `data` is the address that answered.
+function apiProbe(base as string) as object
+    resolved = apiNormalise(base)
+    if resolved = "" then return { ok: false, error: "no address typed", code: 0 }
+    xfer = apiTransfer()
+    xfer.SetUrl(resolved + "/healthz")
+    xfer.GetToString()
+    code = xfer.GetResponseCode()
+    if code >= 200 and code <= 299 then return { ok: true, error: "", code: code, data: resolved }
+    if code = 404 then return { ok: false, error: "something else answers there", code: code }
+    return { ok: false, error: "HTTP " + code.ToStr(), code: code }
 end function
 
 ' /api/epg for a window, in seconds, slim, which is the payload the phone and TV apps ask for

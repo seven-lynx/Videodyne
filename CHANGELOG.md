@@ -117,6 +117,20 @@ here.
 
 ### Fixed
 
+- **A Roku's settings screen no longer freezes on the keyboard that set the server's address.** That keyboard
+  is a dialog, and a dialog does not close itself when its Save button is pressed: it kept the focus, so the
+  remote went dead with the keyboard still on the screen while the address it had just taken was already
+  stored - and the start that followed failed on an address nobody could correct. The dialog is now closed
+  before anything is asked, every row's work is caught so a failure writes a sentence instead of abandoning
+  the screen, and the address is proven against the server's open health route before it is kept, so an
+  address that does not answer is refused in front of the viewer who typed it. A typed address with no port
+  takes the published 8420, and **Forget this server and its key** clears the stored address, the key and the
+  last channel, because deleting and reinstalling the channel does not clear the registry they are kept in.
+  The channel is version 0.2.8.
+- **A Roku whose server works no longer fails on its first tune.** The channel it was last left on is stored
+  after it is watched once, and the start read that absent value as a number: on a fresh install pointed at a
+  working server it threw before the guide could be drawn. Absent now reads as no channel, so the guide stays
+  up on the row it would have tuned. The channel is version 0.2.8.
 - **A Roku that starts but cannot finish loading says which step failed, and where.** The way up is caught in
   two places now: a scene that cannot paint still writes its reason on the label the XML declares, and a guide
   that throws while it loads or tunes leaves that guide painted with the sentence on it and Settings a keypress

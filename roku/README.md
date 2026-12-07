@@ -21,23 +21,31 @@ TV app, side-loaded onto a Roku in developer mode. No build step: `manifest`, `s
 
 3. Open `http://<roku-ip>` in a browser, sign in as `rokudev` with that password, choose
    **Upload**, and pick `roku.zip`.
-4. The channel appears on the Roku's home screen as **Videodyne**. Open it, type the server's address
-   (`192.168.1.110:8420`), then either the access key from **Setup ▸ Settings ▸ Security** or the eight
-   characters the server shows in **Setup ▸ Network ▸ Pair a device** (the settings screen has a row for
-   each).
+4. The channel appears on the Roku's home screen as **Videodyne**. Open it, type the server's address -
+   `192.168.1.110` is enough, it takes the published `8420` - and either the access key from **Setup ▸
+   Settings ▸ Security** or the eight characters the server shows in **Setup ▸ Network ▸ Pair a device**
+   (the settings screen has a row for each). The address is asked for before it is kept: an address that
+   does not answer says so on the screen, and nothing is stored.
 
-The address and the key are kept in the channel's own registry. The guide's strip ends in **On demand** and
-**Settings**: Fast-forward past the last chip lands the cursor on them, OK opens the screen, and any arrow
-brings the cursor back to the filter so OK still tunes. On a channel with no server yet the guide says so,
-and OK opens Settings from that sentence.
+The address and the key are kept in the channel's own registry. **Forget this server and its key** in
+Settings clears them, which is the way out of an address that does not work - deleting and reinstalling the
+channel does not clear them, because the registry outlives the package. The guide's strip ends in **On
+demand** and **Settings**: Fast-forward past the last chip lands the cursor on them, OK opens the screen,
+and any arrow brings the cursor back to the filter so OK still tunes. On a channel with no server yet the
+guide says so, and OK opens Settings from that sentence.
 
 ## When an install does not take
 
-Four things cost a build, or an hour, if you meet them first at the television:
+Five things cost a build, or an hour, if you meet them first at the television:
 
 - **The installer declines a package whose version has not changed**, in one line: `Identical to previous
   version -- not replacing.` Bump `build_version` in `roku/manifest` before every reinstall, or the upload
   appears to work and the channel on the screen is the one you already had.
+- **Deleting the channel does not clear it.** The address, the key and the last channel live in the
+  channel's own registry, which outlives the package: a reinstall comes back holding the address that did
+  not work, and looks identical to a reinstall that failed. Clear it with **Settings ▸ Forget this server
+  and its key**, which needs the channel to start - and a channel that cannot start still opens Settings on
+  OK.
 - **ECP is limited by default.** **Settings ▸ System ▸ Advanced system settings ▸ Control by mobile apps**
   is set to **Limited**, and that answers `403` to `/query/apps` and `/keypress/*`: a script can install and
   launch the channel but cannot press a key on it. `/launch/dev` and `/query/active-app` still work, which is
@@ -50,7 +58,9 @@ Four things cost a build, or an hour, if you meet them first at the television:
   reason on screen as `Videodyne could not start: …`. A sentence there means the fault is in the channel's
   start and not in the install. From 0.2.7 that sentence names the step it stopped in and the `file(line)` of
   the first frame its backtrace gives, the whole catch is printed on the dev console, and a guide that throws
-  while it loads or tunes leaves a painted guide with the reason on it instead of a failure screen.
+  while it loads or tunes leaves a painted guide with the reason on it instead of a failure screen. From
+  0.2.8 the address on the settings screen is asked for before it is stored, so a start is never failing on
+  an address the screen accepted and nothing answered.
 
 ## The remote
 
