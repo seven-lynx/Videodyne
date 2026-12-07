@@ -34,7 +34,7 @@ sub guideLoad()
     end if
     status = apiGetJson(apiPath("status", 0))
     if not status.ok then
-        m.statusText = "No answer from " + apiBase() + " (" + status.error + ")."
+        m.statusText = "No answer from " + apiBase() + " (" + status.error + "). Check the server's IP - 8420 can be left off."
         return
     end if
     list = apiGetJson(apiPath("channels", 0))

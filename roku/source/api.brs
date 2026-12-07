@@ -65,19 +65,26 @@ sub apiForget(name as string)
     end if
 end sub
 
-' The address as the viewer typed it, normalised: a trailing slash off, http:// on when no scheme was
-' typed, and the published port on when no port was typed either - `192.168.1.110` is what a viewer
-' types, and the container publishes 8420 (docker.yml), so asking port 80 for it answers nothing. A
-' scheme the viewer typed is left alone, port and all: that viewer is naming their own proxy.
+' The address as the viewer typed it, normalized: a trailing slash off, and the published port on when no
+' port was typed - `192.168.1.110` is what a viewer types, and the container publishes 8420 (docker.yml),
+' so asking port 80 for it answers nothing. The scheme is read whatever its case and written lower, and a
+' scheme is optional: a viewer who types `http://192.168.1.110` still takes 8420, because the port they
+' left off is the one this server is on. A port the viewer typed is always kept, proxy or not.
 function apiNormalise(raw as string) as string
     base = raw.Trim()
     if base = "" then return ""
     while Right(base, 1) = "/"
         base = Left(base, Len(base) - 1)
     end while
-    typed = Left(base, 7) = "http://" or Left(base, 8) = "https://"
-    if not typed then base = "http://" + base
-    if not typed and not apiHasPort(base) then base = base + ":8420"
+    low = LCase(base)
+    if Left(low, 8) = "https://" then
+        base = "https://" + Mid(base, 9)
+    else if Left(low, 7) = "http://" then
+        base = "http://" + Mid(base, 8)
+    else
+        base = "http://" + base
+    end if
+    if not apiHasPort(base) then base = base + ":8420"
     return base
 end function
 

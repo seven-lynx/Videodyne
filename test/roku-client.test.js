@@ -355,3 +355,28 @@ test('a dialog closes before it is answered, and an address is proven before it 
   }
 });
 
+test('the address a viewer types takes the published port, whatever the scheme and its case', () => {
+  // The shapes a person types into the keyboard, and what each must reach:
+  //   192.168.8.227        -> http://192.168.8.227:8420
+  //   192.168.8.227:8420   -> http://192.168.8.227:8420   (a typed port is kept)
+  //   http://192.168.8.227 -> http://192.168.8.227:8420
+  //   HTTP://192.168.8.227 -> http://192.168.8.227:8420
+  // A scheme used to have to be lower-case and used to switch the default port off, so `http://192.168.8.227`
+  // asked port 80 and the guide came up as "No answer ... (HTTP 0)" on a server that was running all along.
+  const brs = read('source/api.brs').split(/\r?\n/).filter((line) => !/^\s*'/.test(line)).join('\n');
+  const fn = brs.match(/^function apiNormalise\([\s\S]*?\nend function/m);
+  assert.ok(fn, 'source/api.brs has no function apiNormalise()');
+  const body = fn[0];
+  // The scheme is compared lower-cased, so `HTTP://` and `HtTpS://` are the scheme they spell.
+  assert.match(body, /LCase\(\s*base\s*\)/,
+    'the scheme is matched case-sensitively, so an upper-case scheme gets a second http:// in front of it');
+  // A typed scheme is kept (and written lower), not prefixed again.
+  assert.match(body, /"https:\/\/"\s*\+\s*Mid\(base,\s*9\)/, 'a typed https scheme is not carried through');
+  assert.match(body, /"http:\/\/"\s*\+\s*Mid\(base,\s*8\)/, 'a typed http scheme is not carried through');
+  // The published port is filled in whenever there is none, scheme or no scheme: gating it on whether a
+  // scheme was typed is the defect that sent a full URL to port 80.
+  assert.match(body, /if not apiHasPort\(base\) then base = base \+ ":8420"/,
+    'the port is only filled in for an address with no scheme, so a typed http:// address asks port 80');
+  assert.ok(!/not typed/.test(body), 'the port still depends on whether a scheme was typed');
+});
+

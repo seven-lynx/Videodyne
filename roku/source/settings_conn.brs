@@ -76,7 +76,7 @@ sub settingsSaveAddress(typed as string)
     render()
     answer = apiProbe(resolved)
     if not answer.ok then
-        m.settingsNote = "No answer from " + resolved + " (" + answer.error + "). Nothing saved."
+        m.settingsNote = "No answer from " + resolved + " (" + answer.error + "). Nothing saved. Check the server's IP - 8420 can be left off."
         render()
         return
     end if
@@ -138,7 +138,7 @@ sub settingsReconnect()
         if status.code = 401 then
             m.settingsNote = "Connected to " + apiBase() + ", but it wants the access key. Type it below, or pair this device."
         else
-            m.settingsNote = "No answer from " + apiBase() + " (" + status.error + ")."
+            m.settingsNote = "No answer from " + apiBase() + " (" + status.error + "). Check the server's IP - 8420 can be left off."
         end if
         render()
         return

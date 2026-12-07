@@ -22,10 +22,11 @@ TV app, side-loaded onto a Roku in developer mode. No build step: `manifest`, `s
 3. Open `http://<roku-ip>` in a browser, sign in as `rokudev` with that password, choose
    **Upload**, and pick `roku.zip`.
 4. The channel appears on the Roku's home screen as **Videodyne**. Open it, type the server's address -
-   `192.168.1.110` is enough, it takes the published `8420` - and either the access key from **Setup ▸
-   Settings ▸ Security** or the eight characters the server shows in **Setup ▸ Network ▸ Pair a device**
-   (the settings screen has a row for each). The address is asked for before it is kept: an address that
-   does not answer says so on the screen, and nothing is stored.
+   `192.168.1.110` is enough, it takes the published `8420`; add `:port` only if your server answers on a
+   different one, and `http://` in front is fine in any letter case - and either the access key from
+   **Setup ▸ Settings ▸ Security** or the eight characters the server shows in **Setup ▸ Network ▸ Pair a
+   device** (the settings screen has a row for each). The address is asked for before it is kept: an address
+   that does not answer says so on the screen, and nothing is stored.
 
 The address and the key are kept in the channel's own registry. **Forget this server and its key** in
 Settings clears them, which is the way out of an address that does not work - deleting and reinstalling the
@@ -60,7 +61,9 @@ Five things cost a build, or an hour, if you meet them first at the television:
   the first frame its backtrace gives, the whole catch is printed on the dev console, and a guide that throws
   while it loads or tunes leaves a painted guide with the reason on it instead of a failure screen. From
   0.2.8 the address on the settings screen is asked for before it is stored, so a start is never failing on
-  an address the screen accepted and nothing answered.
+  an address the screen accepted and nothing answered. From 0.2.9 the published `8420` is filled in on any
+  address that omits a port, a typed `http://` (or `HTTP://`) included, so a full URL and a bare IP reach the
+  guide alike.
 
 ## The remote
 

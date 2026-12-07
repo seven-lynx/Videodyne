@@ -117,6 +117,12 @@ here.
 
 ### Fixed
 
+- **A Roku typed a server address with `http://` in it and the guide never loaded.** The address is
+  normalized in one place (`roku/source/api.brs`): the scheme is read in any letter case and written lower,
+  and the published `8420` is filled in whenever a port is left off - a typed `http://192.168.1.110` or
+  `HTTP://192.168.1.110` included, not only the bare IP that happened to work. So the server's IP alone, the
+  IP with a port, and a full URL all reach the guide, and a start that cannot answer now says on the screen
+  that the port can be left off. The channel is version 0.2.9.
 - **A Roku's settings screen no longer freezes on the keyboard that set the server's address.** That keyboard
   is a dialog, and a dialog does not close itself when its Save button is pressed: it kept the focus, so the
   remote went dead with the keyboard still on the screen while the address it had just taken was already
