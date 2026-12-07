@@ -141,7 +141,7 @@ private fun Tabs(vm: AppVm, t: WbtvTheme, u: Float) {
             }
         }
         Spacer(Modifier.weight(1f))
-        Text("◀ ▶  rewind / skip change screen  ·  INFO  see all", color = t.dim, fontSize = (11 * u).sp)
+        Text("◀ ▶  rewind / skip change screen  ·  INFO  see all  ·  Back  guide", color = t.dim, fontSize = (11 * u).sp)
     }
 }
 
