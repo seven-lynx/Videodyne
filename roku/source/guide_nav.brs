@@ -1,0 +1,167 @@
+' The guide's selection: the programmes of a row, what is on now, and the four arrows. The rules are
+' GuideNav.kt's - left and right step through a row, up and down change row landing on whatever airs at
+' the same time, and a row between programmes lands on the next one rather than the oldest.
+
+function guideProgrammes(channelId as dynamic) as object
+    if m.epg = invalid then return []
+    map = fieldOf(m.epg, "programmes", invalid)
+    if map = invalid then return []
+    key = Int(channelId).ToStr()
+    if map.DoesExist(key) = false then return []
+    rows = map[key]
+    if type(rows) <> "roArray" then return []
+    return rows
+end function
+
+function guideAirsAt(p as dynamic, at as dynamic) as boolean
+    if p = invalid then return false
+    return p.start <= at and p.end > at
+end function
+
+function guideProgrammeAt(channelId as dynamic, at as dynamic) as dynamic
+    list = guideProgrammes(channelId)
+    for each p in list
+        if guideAirsAt(p, at) then return p
+    end for
+    for each p in list
+        if p.start > at then return p
+    end for
+    if list.Count() > 0 then return list[list.Count() - 1]
+    return invalid
+end function
+
+function guideProgrammeNext(channelId as dynamic, at as dynamic) as dynamic
+    for each p in guideProgrammes(channelId)
+        if p.start > at then return p
+    end for
+    return invalid
+end function
+
+function guideRowChannel(row as dynamic) as dynamic
+    if row < 0 or row >= m.channels.Count() then return invalid
+    return m.channels[row]
+end function
+
+sub guideSelectRow(row as dynamic)
+    m.selRow = clampInt(row, 0, m.channels.Count() - 1)
+    ch = guideRowChannel(m.selRow)
+    if ch = invalid then
+        m.selProg = invalid
+        return
+    end if
+    m.selProg = guideProgrammeAt(ch.id, guideNow())
+    m.detail = invalid
+    guideKeepVisible()
+end sub
+
+' Left and right step through the row and stop at either end: a viewer stepping off tonight's schedule
+' is not asking for tomorrow's first programme.
+sub guideStepProgramme(delta as dynamic)
+    ch = guideRowChannel(m.selRow)
+    if ch = invalid then return
+    list = guideProgrammes(ch.id)
+    if list.Count() = 0 then return
+    idx = -1
+    if m.selProg <> invalid then
+        for i = 0 to list.Count() - 1
+            if list[i].id = m.selProg.id then idx = i
+        end for
+    end if
+    target = clampInt(idx + delta, 0, list.Count() - 1)
+    m.selProg = list[target]
+    m.detail = invalid
+    guideKeepVisible()
+end sub
+
+' Up and down keep the time column: now on a live programme, otherwise the start of the programme the
+' cursor was on (GuideNav.vertical).
+sub guideStepRow(delta as dynamic)
+    if m.channels.Count() = 0 then return
+    row = clampInt(m.selRow + delta, 0, m.channels.Count() - 1)
+    if row = m.selRow then return
+    now = guideNow()
+    anchor = now
+    if m.selProg <> invalid then
+        if not guideAirsAt(m.selProg, now) then anchor = m.selProg.start + 1
+    end if
+    m.selRow = row
+    ch = guideRowChannel(row)
+    m.selProg = guideProgrammeAt(ch.id, anchor)
+    m.detail = invalid
+    guideKeepVisible()
+end sub
+
+' The window keeps the selected programme on screen (GuideNav.scrollTo).
+sub guideKeepVisible()
+    p = m.selProg
+    spanSec = m.spanMin * 60
+    if m.viewStart = 0 then m.viewStart = guideNow() - 600
+    if p = invalid then return
+    if p.start < m.viewStart then
+        m.viewStart = p.start
+    else if p.end > m.viewStart + spanSec - 120 then
+        if p.end - p.start >= spanSec - 120 then
+            m.viewStart = p.start
+        else
+            m.viewStart = p.end - spanSec + 120
+        end if
+    end if
+end sub
+
+sub guideStepFilter(delta as dynamic)
+    if m.chips.Count() = 0 then return
+    idx = 0
+    for i = 0 to m.chips.Count() - 1
+        if m.chips[i].id = m.filterId then idx = i
+    end for
+    idx = (idx + delta + m.chips.Count()) mod m.chips.Count()
+    guideSetFilter(m.chips[idx].id)
+end sub
+
+' A row tunes when the programme under the cursor is the one on air, or when the row is between
+' programmes - a channel is always on air, even while it shows adverts (GuideNav.tunable).
+function guideTuneable(row as dynamic) as boolean
+    ch = guideRowChannel(row)
+    if ch = invalid then return false
+    if m.selProg = invalid then return true
+    if guideAirsAt(m.selProg, guideNow()) then return true
+    return guideProgrammeAt(ch.id, guideNow()) = invalid
+end function
+
+' The item behind the programme under the cursor, or 0 when there is none: a live channel and a
+' closedown slot are rows with no item (src/guide.js:83, :92) and GET /api/items/0 answers 404.
+function guideDetailId(p as dynamic) as dynamic
+    if p = invalid then return 0
+    id = Int(fieldOf(p, "item", 0))
+    if id > 0 then return id
+    return 0
+end function
+
+' One /api/items/:id for the header and the sheet, kept until the cursor moves.
+sub guideLoadDetail()
+    id = guideDetailId(m.selProg)
+    if id = 0 then
+        m.detail = invalid
+        return
+    end if
+    if m.detail <> invalid and Int(fieldOf(m.detail, "id", 0)) = id then return
+    answer = apiGetJson(apiPath("item", id))
+    if answer.ok then m.detail = answer.data
+end sub
+
+' The channel with this number, or -1. Number entry is a dialog on a Roku (plan D7), so this is the one
+' place a typed number becomes a row.
+function guideRowForNumber(n as dynamic) as dynamic
+    for i = 0 to m.channels.Count() - 1
+        if m.channels[i].number = Int(n) then return i
+    end for
+    for i = 0 to m.allCh.Count() - 1
+        if m.allCh[i].number = Int(n) then
+            guideSetFilter("all")
+            for j = 0 to m.channels.Count() - 1
+                if m.channels[j].number = Int(n) then return j
+            end for
+        end if
+    end for
+    return -1
+end function

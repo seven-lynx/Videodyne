@@ -1,11 +1,46 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <component name="MainScene" extends="Scene">
     <script type="text/brightscript" uri="pkg:/source/api.brs" />
+    <script type="text/brightscript" uri="pkg:/source/util.brs" />
+    <script type="text/brightscript" uri="pkg:/source/themes.brs" />
+    <script type="text/brightscript" uri="pkg:/source/draw.brs" />
+    <script type="text/brightscript" uri="pkg:/source/view.brs" />
+    <script type="text/brightscript" uri="pkg:/source/guide.brs" />
+    <script type="text/brightscript" uri="pkg:/source/guide_nav.brs" />
+    <script type="text/brightscript" uri="pkg:/source/player.brs" />
+    <script type="text/brightscript" uri="pkg:/source/vod.brs" />
+    <script type="text/brightscript" uri="pkg:/source/library.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib_chips.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib_keys.brs" />
+    <script type="text/brightscript" uri="pkg:/source/sheet.brs" />
+    <script type="text/brightscript" uri="pkg:/source/settings.brs" />
+    <script type="text/brightscript" uri="pkg:/source/settings_act.brs" />
+    <script type="text/brightscript" uri="pkg:/source/settings_conn.brs" />
+    <script type="text/brightscript" uri="pkg:/source/view_guide.brs" />
+    <script type="text/brightscript" uri="pkg:/source/view_osd.brs" />
+    <script type="text/brightscript" uri="pkg:/source/view_library.brs" />
+    <script type="text/brightscript" uri="pkg:/source/view_sheet.brs" />
+    <script type="text/brightscript" uri="pkg:/source/view_settings.brs" />
+    <script type="text/brightscript" uri="pkg:/source/keys.brs" />
+    <script type="text/brightscript" uri="pkg:/source/keys_player.brs" />
     <script type="text/brightscript" uri="MainScene.brs" />
+    <interface>
+        <field id="closed" type="boolean" value="false" />
+    </interface>
     <children>
-        <Label id="banner" translation="[96,40]" font="font:LargeBoldSystemFont" color="0xFFFFFFFF" text="Videodyne" />
-        <Label id="status" translation="[96,108]" font="font:MediumSystemFont" color="0xB0B0B0FF" width="1088" wrap="true" text="Starting..." />
-        <LabelList id="channels" translation="[96,184]" itemSize="[1088,72]" numRows="5" />
-        <Button id="server" translation="[96,600]" minWidth="360" text="Server address" />
+        <Rectangle id="bg" width="1920" height="1080" color="0x000000FF" />
+        <Group id="guide" visible="false" />
+        <Group id="library" visible="false" />
+        <Video id="video" translation="[0,0]" width="1920" height="1080" />
+        <Group id="osd" visible="false" />
+        <Group id="sheetLayer" visible="false" />
+        <Group id="settings" visible="false" />
+        <Label id="status" translation="[360,470]" width="1200" height="140" wrap="true" horizAlign="center" vertAlign="center" font="font:MediumSystemFont" color="0xFFFFFFFF" text="" visible="false" />
+        <Label id="toast" translation="[360,980]" width="1200" height="60" wrap="false" horizAlign="center" vertAlign="center" font="font:MediumSystemFont" color="0xFFFFFFFF" text="" visible="false" />
+        <Timer id="hold" repeat="false" duration="0.7" />
+        <Timer id="tick" repeat="true" duration="1" />
+        <Timer id="airing" repeat="true" duration="3" />
+        <Timer id="retry" repeat="false" duration="1.5" />
+        <Timer id="refresh" repeat="true" duration="300" />
     </children>
 </component>

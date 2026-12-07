@@ -1,0 +1,94 @@
+# Videodyne for Roku
+
+A channel that draws the same guide, plays the same channels and holds the same library as the Android
+TV app, side-loaded onto a Roku in developer mode. No build step: `manifest`, `source/` (BrightScript) and
+`components/` (SceneGraph) are what Roku runs.
+
+## Install it
+
+1. On the Roku: **Settings ▸ System ▸ Advanced system settings ▸ Developer mode**, enable it, accept the
+   agreement, set a password, and write down the IP address it shows.
+2. On this machine, build the package (it is also checked in as `roku.zip`):
+
+   ```powershell
+   cd roku
+   Remove-Item -Force ..\roku.zip -ErrorAction SilentlyContinue
+   Compress-Archive -Path manifest, source, components, images -DestinationPath ..\roku.zip
+   ```
+
+3. Open `http://<roku-ip>` in a browser, sign in as `rokudev` with that password, choose
+   **Upload**, and pick `roku.zip`.
+4. The channel appears on the Roku's home screen as **Videodyne**. Open it, type the server's address
+   (`192.168.1.110:8420`), then either the access key from **Setup ▸ Settings ▸ Security** or the eight
+   characters the server shows in **Setup ▸ Network ▸ Pair a device** (the settings screen has a row for
+   each).
+
+The address and the key are kept in the channel's own registry. **Settings** is reachable from the guide
+(its last chip) and with the options key.
+
+## The remote
+
+| Where | Key | Does |
+|---|---|---|
+| Guide | up / down | previous / next channel |
+| Guide | left / right | previous / next program in the row |
+| Guide | OK | watch; **held** OK opens the program sheet |
+| Guide | options (✱) | the program sheet |
+| Guide | play | asks for a channel number |
+| Guide | rewind / fast-forward | steps the filter chips |
+| Guide | replay | back to All channels |
+| Guide | back | the picture, when a channel is playing |
+| Watching | up / down | channel up / down |
+| Watching | left / right, rewind / fast-forward | 30 seconds back or forward; past the live edge returns to live |
+| Watching | play | pause and resume |
+| Watching | pause / playonly | the two keys a pause-aware channel gets instead of one toggle |
+| Watching | replay | previous channel |
+| Watching | OK | the guide; **held** OK cuts the ad break |
+| Watching | options (✱) | the banner |
+| Watching | back | leaves the channel for this viewer alone |
+| Library | left / right, up / down | tiles and shelves |
+| Library | OK | open; on a film's page it runs the chosen action |
+| Library | options (✱) | See all, and the grid's chips |
+| Library | rewind / fast-forward | Home / Movies / TV Shows |
+| Film | left / right | 30 seconds back or forward |
+| Film | OK | pause and resume |
+| Film | back | leaves the film and keeps its place |
+| Settings | up / down | a row |
+| Settings | OK | change the row |
+
+A Roku remote has no digit keys, so a channel number is asked for in a dialog rather than typed: that is
+the one place this remote differs from a Fire TV one, and the guide page says so.
+
+## The art
+
+`images/` holds the two launcher posters and the two splash screens Roku asks for, padded from the brand
+masters with the chrome ground (`#0A1030`):
+
+```powershell
+$icon='..\Images\Assets\2.png'; $splash='..\Images\Assets\5.png'; $o='images'
+ffmpeg -v error -y -i $icon -vf "scale=540:405:force_original_aspect_ratio=decrease,pad=540:405:(ow-iw)/2:(oh-ih)/2:color=0x0A1030" "$o\icon_fhd.png"
+ffmpeg -v error -y -i $icon -vf "scale=290:218:force_original_aspect_ratio=decrease,pad=290:218:(ow-iw)/2:(oh-ih)/2:color=0x0A1030" "$o\icon_hd.png"
+ffmpeg -v error -y -i $splash -vf "scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=0x0A1030" "$o\splash_fhd.png"
+ffmpeg -v error -y -i $splash -vf "scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2:color=0x0A1030" "$o\splash_hd.png"
+```
+
+## Checking it without a Roku
+
+Roku has no compiler on a workstation, so the channel is checked two ways: the suite holds its shape
+(`test/roku-client.test.js` - the manifest keys, every component and its includes, every server path as a
+route the server registers, one `?key=`, the art's pixel sizes, and this file's key map against the keys
+the code handles), and an optional global BrighterScript check parses and type-checks every `.brs` and
+component:
+
+```powershell
+npm i -g brighterscript
+cd roku; bsc --create-package false --copy-to-staging false
+```
+
+`bsconfig.json` is that check's config and never ships inside the zip.
+
+## What it does not prove
+
+Neither check can prove a picture: the first HLS frame, a held OK on a real remote, and a seek inside the
+server's own buffer are the device's to answer. The plan's §10 records the install verdict, and nothing
+here claims one.

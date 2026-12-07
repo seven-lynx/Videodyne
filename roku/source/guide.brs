@@ -1,0 +1,157 @@
+' The guide's data: the channels, the window of programmes the server just answered, the filter chips,
+' and the selection. Ported from android/app/src/main/java/com/videodyne/GuideNav.kt and Filters.kt so
+' a Roku browses the way the Fire TV does, and from AppVm.refresh() for the payload: the same
+' /api/epg?slim=1 window (two hours back, fourteen forward), asked in the server's own time so a box
+' with no RTC cannot pull the grid off what is actually airing.
+'
+' Nothing here draws. view_guide.brs reads it.
+
+sub guideReset()
+    m.allCh = []
+    m.channels = []
+    m.epg = invalid
+    m.epgFrom = 0
+    m.clockOffset = 0
+    m.filterId = apiSetting("filter")
+    if m.filterId = "" then m.filterId = "all"
+    m.selRow = 0
+    m.selProg = invalid
+    m.viewStart = 0
+    m.detail = invalid
+    m.chips = []
+end sub
+
+' The server's clock, from the one field the guide answer carries for exactly this purpose.
+function guideNow() as dynamic
+    return localSeconds() + m.clockOffset
+end function
+
+sub guideLoad()
+    if apiBase() = "" then
+        m.statusText = "No server yet. Press OK to set the address and the access key."
+        return
+    end if
+    status = apiGetJson(apiPath("status", 0))
+    if not status.ok then
+        m.statusText = "No answer from " + apiBase() + " (" + status.error + ")."
+        return
+    end if
+    list = apiGetJson(apiPath("channels", 0))
+    if not list.ok then
+        m.statusText = "The server answered, but its channels did not (" + list.error + ")."
+        return
+    end if
+    all = []
+    if type(list.data) = "roArray" then
+        for each row in list.data
+            all.Push(guideChannel(row))
+        end for
+    end if
+    m.allCh = all
+    if all.Count() = 0 then
+        m.statusText = "The server has no channels yet. Add a library in the Videodyne web UI."
+        return
+    end if
+
+    now = guideNow()
+    from = Int(now / 1800) * 1800 - 2 * 3600
+    epg = apiGetJson(apiEpgUrl(from, from + 14 * 3600))
+    if epg.ok and epg.data <> invalid then
+        m.epg = epg.data
+        m.epgFrom = from
+        serverNow = fieldOf(epg.data, "now", 0)
+        if serverNow > 0 then m.clockOffset = Int(serverNow) - localSeconds()
+    end if
+    m.chips = guideChips()
+    guideApplyFilter()
+    m.statusText = ""
+end sub
+
+function guideChannel(row as dynamic) as object
+    return {
+        id: Int(fieldOf(row, "id", 0))
+        name: textOf(fieldOf(row, "name", ""))
+        number: Int(fieldOf(row, "number", 0))
+        kind: textOf(fieldOf(row, "kind", "tv"))
+        key: textOf(fieldOf(row, "key", ""))
+        grp: textOf(fieldOf(row, "grp", ""))
+    }
+end function
+
+' The fixed chips of Filters.kt plus one per channel group the owner set, in the order the toolbar
+' draws them. A chip the server has no channel for is dropped, except the one the guide is filtered by.
+function guideChips() as object
+    out = [
+        { id: "all", label: "All" }
+        { id: "tv", label: "TV" }
+        { id: "movie", label: "Movies" }
+        { id: "music", label: "Music Videos" }
+        { id: "radio", label: "Radio" }
+        { id: "live", label: "Live" }
+        { id: "network", label: "Networks" }
+        { id: "genre", label: "Genres" }
+    ]
+    groups = []
+    for each ch in m.allCh
+        if ch.grp <> "" and groups.IndexOf(ch.grp) < 0 then groups.Push(ch.grp)
+    end for
+    groups.Sort()
+    for each name in groups
+        out.Push({ id: "g:" + name, label: name })
+    end for
+    keep = []
+    for each chip in out
+        if chip.id = m.filterId or guideCount(chip.id) > 0 then keep.Push(chip)
+    end for
+    return keep
+end function
+
+function guideCount(chipId as string) as dynamic
+    n = 0
+    for each ch in m.allCh
+        if guideMatches(chipId, ch) then n = n + 1
+    end for
+    return n
+end function
+
+' Filters.kt, predicate for predicate. `clips` and interviews sit with TV; a station's genre key is
+' radio:genre:*, so Genres filters the kind as the web guide does and Radio keeps its own chip.
+function guideMatches(chipId as string, ch as object) as boolean
+    if chipId = "all" then return true
+    if chipId = "tv" then return ch.kind = "tv" or ch.kind = "clips"
+    if chipId = "movie" then return ch.kind = "movie"
+    if chipId = "music" then return ch.kind = "music"
+    if chipId = "radio" then return ch.kind = "radio"
+    if chipId = "live" then return ch.kind = "live"
+    if chipId = "network" then return Left(ch.key, 10) = "tv:studio:"
+    if chipId = "genre" then
+        if ch.kind = "radio" then return false
+        return Instr(1, ch.key, ":genre:") > 0
+    end if
+    if Left(chipId, 2) = "g:" then return ch.grp = Mid(chipId, 3)
+    return true
+end function
+
+' Apply the chip to the full list, and fall back to All when it would empty the guide - the TV app does
+' the same, so a chip can never leave a viewer looking at nothing.
+sub guideApplyFilter()
+    list = []
+    for each ch in m.allCh
+        if guideMatches(m.filterId, ch) then list.Push(ch)
+    end for
+    if list.Count() = 0 and m.filterId <> "all" then
+        m.filterId = "all"
+        apiSave("filter", "all")
+        list = m.allCh
+    end if
+    m.channels = list
+    m.selRow = clampInt(m.selRow, 0, list.Count() - 1)
+    guideSelectRow(m.selRow)
+end sub
+
+sub guideSetFilter(chipId as string)
+    m.filterId = chipId
+    apiSave("filter", chipId)
+    m.chips = guideChips()
+    guideSelectRow(0)
+end sub

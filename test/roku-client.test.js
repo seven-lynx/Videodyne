@@ -3,19 +3,22 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { pngSize } from '../brand/export.mjs';
 
-// The Roku channel is BrightScript and SceneGraph, which no tool in this repo compiles and no test can
-// run: `npm test` has no Roku in it, and the only device that could prove it belongs to the owner
-// (R3). What a test can still hold is the three things a reader would otherwise take on trust - that
-// `roku/` is a channel Roku would load at all, that every server path it asks for is a path the
-// server registers, and that the one place the access key is concatenated is the one place.
+// The Roku channel is BrightScript and SceneGraph, which no tool in `npm test` runs: the suite has no
+// Roku in it, and the only device that could prove a picture belongs to the owner. What a test can
+// still hold is what a reader would otherwise take on trust - that `roku/` is a channel Roku would load,
+// that every helper a component calls is a script it includes, that every server path it asks for is a
+// route the server registers, that the access key stays in one place, that the launcher art is the size
+// Roku asks for, and that the key map in `roku/README.md` is the map the code implements.
 //
-// The fourth case is the parity rule in `docs/CLIENTS.md` made mechanical: the Roku column may tick a
-// route only if the channel's source names that route. A tick nobody's code backs is the drift the
-// table exists to catch, and it fails here instead of drifting quietly in a document.
+// Three of these are regressions of defects this channel had and fixed, which is why they are asserted
+// rather than assumed: `#` is conditional compilation in BrightScript (not a comment), `pos`, `step`,
+// `next` and `sub` are reserved words, and a helper in `source/` that a component forgets to include
+// compiles nowhere the scene can reach.
 //
-// The route scan is the one `client-parity.test.js` and `api-docs.test.js` already use - the same
-// `app.get('/x')` regex over `src/*.js` - so the two cannot disagree about what the server serves.
+// The parity rule in `docs/CLIENTS.md` is the last case, and it uses the same `app.get('/x')` scan
+// `client-parity.test.js` and `api-docs.test.js` use, so the three cannot disagree about the wire.
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const roku = path.join(root, 'roku');
@@ -37,7 +40,7 @@ function files(dir = '') {
 
 /** The server paths the channel names, as literals - which is why they live in one function. */
 const named = new Set(files()
-  .flatMap((f) => [...read(f).matchAll(/"(\/(?:api|live)\/[A-Za-z0-9_:.\/-]*)"/g)].map((m) => norm(m[1]))));
+  .flatMap((f) => [...read(f).matchAll(/"(\/(?:api|live|vod)\/[A-Za-z0-9_:.\/-]*)"/g)].map((m) => norm(m[1]))));
 
 const registered = new Set(fs.readdirSync(path.join(root, 'src'))
   .filter((f) => f.endsWith('.js'))
@@ -48,31 +51,64 @@ const manifest = Object.fromEntries(read('manifest').split(/\r?\n/)
   .filter((line) => line.includes('='))
   .map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]));
 
-test('roku/ is a channel Roku would load: a manifest, one screen, two components', () => {
+const components = fs.readdirSync(path.join(roku, 'components')).filter((f) => f.endsWith('.xml'));
+
+test('roku/ is a channel Roku would load, and its manifest is the current one', () => {
   for (const key of ['title', 'id', 'major_version', 'minor_version', 'build_version', 'ui_resolutions']) {
     assert.ok(manifest[key], `the manifest has no \`${key}\`, which is one of the keys Roku requires`);
   }
   assert.equal(manifest.title, 'Videodyne', 'the channel is titled after the server it watches');
+  // A channel with no focused poster does not appear on the home screen at all, and `pause_aware` is
+  // what makes a Roku send `pause` and `playonly` instead of one toggle key.
+  assert.equal(manifest.mm_icon_focus_fhd, 'pkg:/images/icon_fhd.png', 'the FHD poster is the one Roku requires');
+  assert.equal(manifest.mm_icon_focus_hd, 'pkg:/images/icon_hd.png', 'the HD poster rides beside it');
+  assert.match(manifest.splash_screen_fhd ?? '', /^pkg:\/images\//, 'a splash screen is drawn while the channel loads');
+  assert.equal(manifest.pause_aware, '1', 'a pause-aware channel gets distinct pause and play keys');
   assert.match(read('source/main.brs'), /CreateScene\("MainScene"\)/, 'source/main.brs creates the main scene');
-  assert.deepEqual(fs.readdirSync(path.join(roku, 'components')).filter((f) => f.endsWith('.xml')).sort(),
-    ['MainScene.xml', 'PlayerScene.xml'], 'the channel is a main scene and a player, and nothing else yet');
+  assert.deepEqual(components.sort(), ['MainScene.xml'],
+    'the channel is one scene with layers - a second screen would be a second roSGScreen, which Roku does not allow');
 });
 
-test('each component includes the one request helper, because Roku does not share source/', () => {
-  // Roku compiles source/*.brs into the main thread and gives each component its own scope, so a
-  // component cannot call apiUrl() unless that file is a second <script> in its own XML. One helper,
-  // three includes - that is the documented workaround, and the reason this is asserted at all.
-  for (const component of ['MainScene.xml', 'PlayerScene.xml']) {
-    assert.match(read(`components/${component}`), /<script[^>]+uri="pkg:\/source\/api\.brs"/,
-      `${component} does not include pkg:/source/api.brs, so it cannot build a URL with the key on it`);
+test('every helper a component calls is a script it includes, and every include exists', () => {
+  // Roku compiles source/*.brs for the main thread and gives a component its own scope, so a helper is
+  // callable from a component only when that component's XML names it. A helper left off that list
+  // compiles in the main thread and nowhere the scene can reach - which is how render() went missing.
+  // main.brs is the channel's entry point and runs on the main thread only, so it is the one helper a
+  // component must not include.
+  const sources = fs.readdirSync(path.join(roku, 'source')).filter((f) => f.endsWith('.brs') && f !== 'main.brs');
+  for (const component of components) {
+    const xml = read(`components/${component}`);
+    const included = [...xml.matchAll(/uri="pkg:\/source\/([^"]+)"/g)].map((m) => m[1]);
+    assert.ok(included.includes('api.brs'), `${component} does not include api.brs, so it cannot build a keyed URL`);
+    for (const script of included) {
+      assert.ok(sources.includes(script), `${component} includes pkg:/source/${script}, which does not exist`);
+    }
+    assert.deepEqual(sources.filter((s) => !included.includes(s)), [],
+      `${component} cannot call a helper it does not include`);
   }
-  assert.match(read('source/api.brs'), /function apiUrl\(/, 'the helper is apiUrl in source/api.brs');
 });
 
 test('every server path the channel names is a path the server registers', () => {
-  assert.ok(named.size >= 4, `the channel names ${named.size} server paths, fewer than a live client needs`);
+  assert.ok(named.size >= 18, `the channel names ${named.size} server paths, fewer than the parity surfaces need`);
   assert.deepEqual([...named].filter((p) => !registered.has(p)).sort(), [],
     'paths the channel asks for and the server does not register');
+});
+
+test('no BrightScript file uses a reserved word as an identifier, or # as a comment', () => {
+  // `#` starts conditional compilation, so a comment written with it is a compile error; `pos`, `step`,
+  // `next` and `sub` are builtins and keywords, and each was in this channel at least once.
+  const reserved = /\b(pos|step|next)\s*=(?!=)|\bsub\s*=/;
+  const offenders = [];
+  for (const file of files()) {
+    if (!file.endsWith('.brs')) continue;
+    read(file).split(/\r?\n/).forEach((line, i) => {
+      if (/^\s*#/.test(line)) offenders.push(`${file}:${i + 1}: '#' is conditional compilation, not a comment`);
+      // literals are blanked first: `"?pos="` is a query parameter, not an identifier called pos
+      const hit = reserved.exec(line.replace(/"[^"]*"/g, '""'));
+      if (hit) offenders.push(`${file}:${i + 1}: \`${hit[0].trim()}\` - a reserved word as an identifier`);
+    });
+  }
+  assert.deepEqual(offenders, []);
 });
 
 test('the key is concatenated in one place, and no log line carries a URL', () => {
@@ -85,6 +121,43 @@ test('the key is concatenated in one place, and no log line carries a URL', () =
   assert.deepEqual(builders, [], 'a second file builds a keyed URL instead of calling apiUrl');
   const loud = files().filter((f) => /^\s*print\b[^\n]*(key|url|apiBase)/im.test(code(f)));
   assert.deepEqual(loud, [], 'a URL here carries the key, so no log line may carry either');
+  assert.match(read('source/api.brs'), /function apiUrl\(/, 'the helper is apiUrl in source/api.brs');
+});
+
+test('the launcher art is the size Roku asks for', () => {
+  // A poster at the wrong size is a stretched launcher tile nobody notices until the channel is on the
+  // home screen, so the four files are measured rather than trusted.
+  const want = {
+    'images/icon_fhd.png': { width: 540, height: 405 },
+    'images/icon_hd.png': { width: 290, height: 218 },
+    'images/splash_fhd.png': { width: 1920, height: 1080 },
+    'images/splash_hd.png': { width: 1280, height: 720 },
+  };
+  for (const [file, size] of Object.entries(want)) {
+    assert.deepEqual(pngSize(fs.readFileSync(path.join(roku, file))), size, `${file} is not its Roku size`);
+  }
+  for (const key of ['mm_icon_focus_fhd', 'mm_icon_focus_hd', 'splash_screen_fhd', 'splash_screen_hd']) {
+    const uri = manifest[key];
+    assert.ok(fs.existsSync(path.join(roku, uri.replace(/^pkg:\//, ''))), `${key} names ${uri}, which is not in the package`);
+  }
+});
+
+test('the key map in roku/README.md is the map the code implements', () => {
+  // A remote map that drifts from the code is worse than none: it is the page a viewer reads with the
+  // remote in hand. Both directions are checked, minus the keys the platform owns (Home) and the ECP
+  // literal form, which is a typed character rather than a key.
+  const handled = new Set(files()
+    .flatMap((f) => [...read(f).matchAll(/\bkey\s*(?:=|<>)\s*"([A-Za-z_][A-Za-z0-9_]*)"/g)].map((m) => m[1]))
+    .filter((k) => k !== ''));
+  assert.ok(handled.size >= 10, `the channel handles ${handled.size} keys, fewer than a remote carries`);
+  const readme = read('README.md');
+  const flat = (s) => s.replace(/-/g, '').toLowerCase();
+  const said = new Set([...readme.matchAll(/\b(back|up|down|left|right|OK|replay|playonly|play|rewind|fast-forward|options|pause)\b/g)]
+    .map((m) => flat(m[1])));
+  const undocumented = [...handled].filter((k) => !said.has(flat(k)));
+  assert.deepEqual(undocumented, [], 'keys the channel handles and roku/README.md does not name');
+  const invented = [...said].filter((k) => ![...handled].some((h) => flat(h) === k));
+  assert.deepEqual(invented, [], 'keys roku/README.md names and the channel does not handle');
 });
 
 test('the Roku column ticks only routes the channel actually asks for', () => {
@@ -95,14 +168,15 @@ test('the Roku column ticks only routes the channel actually asks for', () => {
   assert.ok(column > 0, 'docs/CLIENTS.md lost its Roku column');
   const rows = [];
   for (let i = start + 1; i < lines.length && lines[i].startsWith('|'); i += 1) {
-    if (/^\|[\s|:-]+\|$/.test(lines[i])) continue;
+    if (/^[\s|:-]+$/.test(lines[i].replace(/\|/g, ''))) continue;
     rows.push(lines[i].split('|').slice(1, -1).map((cell) => cell.trim()));
   }
   const ticks = rows.filter((row) => row[column]?.startsWith('✓'));
-  assert.ok(ticks.length > 0, 'the Roku column ticks nothing, so it claims nothing');
+  assert.ok(ticks.length >= 10, 'the Roku column ticks too little for a client at parity');
   const overclaimed = ticks.flatMap((row) => [...row[0].matchAll(/\b(GET|POST|PUT|PATCH|DELETE)\s+(\/[A-Za-z0-9_:./*-]*)/g)]
     .filter((m) => !named.has(norm(m[2].replace(/\*$/, ''))))
     .map((m) => `${m[1]} ${m[2]}`));
   assert.deepEqual(overclaimed, [], 'the Roku column ticks routes the channel never asks for');
+  const unexplained = rows.filter((row) => /^-$/.test(row[column] ?? ''));
+  assert.deepEqual(unexplained.map((row) => row[0]), [], 'a bare dash - the drift the column exists to catch');
 });
-

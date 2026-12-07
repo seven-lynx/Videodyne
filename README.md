@@ -462,7 +462,8 @@ Videodyne is young, maintained by one person, and developed on real hardware (a 
 |---|---|
 | Web UI, scheduling, ads, announcements, music/radio/lyrics, live IPTV/YouTube, M3U/XMLTV/HDHomeRun | ✅ In daily use |
 | Android TV / Fire TV app | ✅ Tested on a Fire TV (Android 9); ran for a full night without a crash |
-| On Demand (poster Home screen, film/series pages, resume) | ✅ Web UI and the desktop app. Not on the Android apps or Roku yet |
+| Roku channel | 🟡 The guide, live channels, the library, Skip Ads and a settings screen are built and side-loaded with a zip; never yet run on a Roku |
+| On Demand (poster Home screen, film/series pages, resume) | ✅ Web UI, the desktop app, the Android TV app and the Roku channel. Not the phone app yet |
 | Desktop app (Windows, Linux) | ✅ The installer, its updater and the embedded server; published as `desktop-v*` pre-releases while the app settles |
 | CPU (x264) encoding, amd64 | ✅ The tested path |
 | Hardware encoding (VAAPI / NVENC) | 🟡 New. Self-test and fallback verified; not yet seen on a real GPU |

@@ -1,0 +1,300 @@
+' The library: films and series browsed beside the schedule, in the guide's own screen rather than in
+' it. Ported from android/.../Library.kt and OdNav.kt - a screen of rails with a hero above them, a
+' grid behind a rail's See all with its orders and filters, a film's page, and a series with its seasons.
+'
+' Nothing here tunes a channel and no channel appears in any list. A file plays through the verdict's
+' own rung (src/vod.js:52-57), reports its place every ten seconds, and leaves with /live/:id/stop first
+' when a channel was playing - so a film watched on the Roku resumes in the browser.
+
+sub libInit()
+    m.libView = "rails"
+    m.libScreen = "home"
+    m.libRows = []
+    m.libCursor = { row: 0, tile: 0 }
+    m.libItems = []
+    m.libScope = { sort: "title", type: "", genre: "", year: "" }
+    m.libFacets = invalid
+    m.libDetail = invalid
+    m.libPlace = invalid
+    m.libVerdict = invalid
+    m.libActions = []
+    m.libAction = 0
+    m.libSeries = invalid
+    m.libEp = 0
+    m.libChips = []
+    m.libChip = 0
+    m.libChipZone = false
+    m.libError = ""
+    m.libLoading = false
+    m.libFrom = "rails"
+end sub
+
+' Enter the library, or come back to the page it was left on: leaving keeps the screen and its cursor.
+sub libOpen()
+    m.mode = "library"
+    m.guideVisible = true
+    m.sheet = invalid
+    m.libError = ""
+    if m.libView = "rails" then
+        libLoadRails()
+    else if m.libView = "grid" and m.libItems.Count() = 0 then
+        libLoadGrid()
+    end if
+    render()
+end sub
+
+sub libLeave()
+    m.mode = "guide"
+    m.guideVisible = true
+    guideSelectRow(m.selRow)
+    render()
+end sub
+
+' One screen of rails, plus the facet counts a grid behind it will draw (GET /api/ondemand/rows).
+sub libLoadRails()
+    if apiBase() = "" then return
+    answer = apiGetJson(apiPath("rows", 0) + "?screen=" + m.libScreen + "&viewer=" + apiViewer())
+    if not answer.ok then
+        m.libError = "The library did not answer (" + answer.error + ")."
+        m.libLoading = false
+        render()
+        return
+    end if
+    m.libRows = []
+    rows = fieldOf(answer.data, "rows", [])
+    if type(rows) = "roArray" then
+        for each rail in rows
+            m.libRows.Push({
+                id: textOf(fieldOf(rail, "id", ""))
+                title: textOf(fieldOf(rail, "title", ""))
+                kind: textOf(fieldOf(rail, "kind", ""))
+                scope: fieldOf(rail, "scope", invalid)
+                items: fieldOf(rail, "items", [])
+            })
+        end for
+    end if
+    m.libFacets = fieldOf(answer.data, "facets", invalid)
+    m.libCursor = { row: 0, tile: 0 }
+    m.libLoading = false
+    m.libError = ""
+    render()
+end sub
+
+' One page of the catalogue at a scope: a rail's See all, or the whole shelf with a chip applied.
+sub libLoadGrid()
+    if apiBase() = "" then return
+    scope = m.libScope
+    url = apiPath("catalogue", 0) + "?sort=" + scope.sort + "&offset=0&limit=200"
+    if scope.type <> "" then url = url + "&type=" + scope.type
+    if scope.genre <> "" then url = url + "&genre=" + libEncode(scope.genre)
+    if scope.year <> "" then url = url + "&year=" + scope.year
+    answer = apiGetJson(url)
+    m.libView = "grid"
+    m.libCursor = { row: 0, tile: 0 }
+    m.libChipZone = false
+    if not answer.ok then
+        m.libError = "The library did not answer (" + answer.error + ")."
+        render()
+        return
+    end if
+    m.libItems = fieldOf(answer.data, "items", [])
+    m.libFacets = fieldOf(answer.data, "facets", m.libFacets)
+    m.libError = ""
+    render()
+end sub
+
+' A space in a genre is the one character that has to be escaped for the catalogue's own query.
+function libEncode(s as string) as string
+    out = s.Replace(" ", "%20")
+    return out.Replace("&", "%26")
+end function
+
+' One tile: a series opens its own page, a film (or an episode row) its detail page.
+sub libOpenTile(row as dynamic)
+    if row = invalid then return
+    m.libFrom = m.libView
+    if textOf(fieldOf(row, "kind", "")) = "series" then
+        libOpenSeries(Int(fieldOf(row, "id", 0)))
+        return
+    end if
+    libOpenDetail(Int(fieldOf(row, "id", 0)), row)
+end sub
+
+' The rail the cursor is in, or invalid on the hero line.
+function libRail() as dynamic
+    if m.libCursor.row < 0 or m.libCursor.row >= m.libRows.Count() then return invalid
+    return m.libRows[m.libCursor.row]
+end function
+
+' The tile under the cursor.
+function libTile() as dynamic
+    rail = libRail()
+    if rail = invalid then return invalid
+    if m.libCursor.tile < 0 or m.libCursor.tile >= rail.items.Count() then return invalid
+    return rail.items[m.libCursor.tile]
+end function
+
+' The hero: the first rail is Home's billboard, drawn above the rails rather than in them.
+function libHero() as dynamic
+    if m.libRows.Count() = 0 then return invalid
+    rail = m.libRows[0]
+    if rail.kind <> "hero" and rail.id <> "hero" then return invalid
+    if rail.items.Count() = 0 then return invalid
+    return rail.items[0]
+end function
+
+' A film's page: what the item is, where the viewer stopped, and which rung the server will serve.
+sub libOpenDetail(itemId as dynamic, row as dynamic)
+    id = Int(itemId)
+    if id <= 0 then return
+    detailAnswer = apiGetJson(apiPath("item", id))
+    placeAnswer = apiGetJson(apiPlaceUrl(apiViewer(), id))
+    verdictAnswer = apiGetJson(apiPath("verdict", id))
+    m.libDetail = {
+        id: id
+        kind: textOf(fieldOf(row, "kind", "movie"))
+        title: textOf(fieldOf(row, "title", ""))
+        year: Int(fieldOf(row, "year", 0))
+        posterId: Int(fieldOf(row, "posterId", 0))
+        season: Int(fieldOf(row, "season", 0))
+        episode: Int(fieldOf(row, "episode", 0))
+        runtime: Int(fieldOf(row, "runtime", 0))
+        plot: ""
+        mpaa: ""
+        genres: ""
+        cast: ""
+        studios: ""
+        showId: 0
+        showTitle: textOf(fieldOf(row, "showTitle", ""))
+    }
+    if detailAnswer.ok and detailAnswer.data <> invalid then
+        d = detailAnswer.data
+        m.libDetail.plot = textOf(fieldOf(d, "plot", ""))
+        m.libDetail.mpaa = textOf(fieldOf(d, "mpaa", ""))
+        m.libDetail.year = Int(fieldOf(d, "year", m.libDetail.year))
+        m.libDetail.runtime = Int(fieldOf(d, "runtime", m.libDetail.runtime))
+        m.libDetail.showId = Int(fieldOf(d, "showId", 0))
+        m.libDetail.genres = textOf(fieldOf(d, "genres", ""))
+        m.libDetail.studios = textOf(fieldOf(d, "studios", ""))
+        actors = fieldOf(d, "actors", invalid)
+        bar = ""
+        if type(actors) = "roArray" then
+            for each a in actors
+                if bar <> "" then bar = bar + ", "
+                bar = bar + textOf(fieldOf(a, "name", ""))
+            end for
+        end if
+        m.libDetail.cast = bar
+    end if
+    m.libPlace = invalid
+    if placeAnswer.ok then m.libPlace = placeAnswer.data
+    m.libVerdict = invalid
+    if verdictAnswer.ok then m.libVerdict = verdictAnswer.data
+    m.libActions = libActionsFor(m.libVerdict, m.libPlace)
+    m.libAction = 0
+    m.libView = "detail"
+    m.libError = ""
+    render()
+end sub
+
+' One series: its poster, its plot and its seasons, from GET /api/shows/:id.
+sub libOpenSeries(showId as dynamic)
+    id = Int(showId)
+    if id <= 0 then return
+    answer = apiGetJson(apiPath("show", id))
+    if not answer.ok then
+        m.libError = "Cannot open that series."
+        render()
+        return
+    end if
+    m.libSeries = answer.data
+    m.libEp = 0
+    m.libView = "series"
+    m.libError = ""
+    render()
+end sub
+
+' One episode of the series on screen: its own page, with the way back to its series.
+sub libOpenEpisode(ep as dynamic)
+    show = m.libSeries
+    if show = invalid then return
+    id = Int(fieldOf(ep, "id", 0))
+    if id <= 0 then return
+    row = {
+        kind: "episode"
+        id: id
+        title: textOf(fieldOf(ep, "title", ""))
+        year: Int(fieldOf(ep, "year", 0))
+        posterId: Int(fieldOf(show, "posterId", 0))
+        season: Int(fieldOf(ep, "season", 0))
+        episode: Int(fieldOf(ep, "episode", 0))
+        runtime: Int(fieldOf(ep, "runtime", 0))
+        showTitle: textOf(fieldOf(show, "title", ""))
+    }
+    m.libFrom = "series"
+    libOpenDetail(id, row)
+end sub
+
+' The series' episodes as one flat list, in the order the page draws them.
+function libEpisodes() as object
+    out = []
+    show = m.libSeries
+    if show = invalid then return out
+    seasons = fieldOf(show, "seasons", [])
+    if type(seasons) <> "roArray" then return out
+    for each season in seasons
+        eps = fieldOf(season, "episodes", [])
+        if type(eps) = "roArray" then
+            for each ep in eps
+                out.Push(ep)
+            end for
+        end if
+    end for
+    return out
+end function
+
+' Back, one page at a time: an episode to its series, a page to whatever opened it, the grid to the rails.
+sub libBack()
+    if m.libView = "detail" then
+        if m.libFrom = "series" and m.libSeries <> invalid then
+            m.libView = "series"
+        else
+            m.libView = m.libFrom
+        end if
+        render()
+        return
+    end if
+    if m.libView = "series" then
+        m.libView = "rails"
+        m.libCursor = { row: 0, tile: 0 }
+        render()
+        return
+    end if
+    if m.libView = "grid" then
+        m.libView = "rails"
+        m.libCursor = { row: 0, tile: 0 }
+        render()
+        return
+    end if
+    libLeave()
+end sub
+
+' What a page may offer, and only what the server has already agreed to: Play needs a servable rung,
+' Resume needs a place worth resuming, and Go to Series needs an item that belongs to one.
+function libActionsFor(verdict as dynamic, place as dynamic) as object
+    out = []
+    playable = false
+    if verdict <> invalid then
+        if textOf(fieldOf(verdict, "mode", "")) <> "" then playable = true
+    end if
+    if not playable then return out
+    out.Push("play")
+    duration = 0
+    if place <> invalid then duration = Int(fieldOf(place, "duration", 0))
+    if verdict <> invalid and duration <= 0 then duration = Int(fieldOf(verdict, "duration", 0))
+    position = 0
+    if place <> invalid then position = Int(fieldOf(place, "position", 0))
+    if vodResumable(position, duration) then out.Push("resume")
+    if m.libDetail <> invalid and Int(fieldOf(m.libDetail, "showId", 0)) > 0 then out.Push("series")
+    return out
+end function
