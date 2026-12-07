@@ -21,6 +21,14 @@ contextBridge.exposeInMainWorld('videodyneDesktop', {
     open: () => ipcRenderer.invoke('update:open'),
     onChange: (cb) => { if (typeof cb === 'function') ipcRenderer.on('videodyne:update', (_e, snap) => cb(snap)); },
   },
+  // Whether this window fills the screen with nothing around it (TV mode), and the one control that leaves
+  // it: the page draws its own way out only where this bridge exists, which is the same rule the Settings
+  // block and the Diagnostics tab follow - a browser tab has no window of its own to close.
+  window: {
+    state: () => ipcRenderer.invoke('win:state'),
+    quit: () => ipcRenderer.invoke('win:quit'),
+    onChange: (cb) => { if (typeof cb === 'function') ipcRenderer.on('videodyne:window', (_e, snap) => cb(snap)); },
+  },
   // The optional binaries (desktop/deps.js): what this machine is missing, and the one action that adds
   // it. Absent in a browser tab, where nothing on this list could be installed at all.
   deps: {

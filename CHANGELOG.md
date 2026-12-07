@@ -20,6 +20,10 @@ here.
   resolution, because this is a layout scale and not a stretched picture, and a 1080p screen is
   untouched. The app cannot change the display mode itself: on a Raspberry Pi that is `raspi-config`,
   which is also the cheaper picture while the decoder is software.
+- **TV mode** for a machine that drives one television: the desktop window fills the screen with no title
+  bar and no panel, and the page carries the way out that takes away - **Quit** in the guide's footer and
+  in the corner of the picture, in two presses, the second of which quits and stops the channels the way
+  the menu's **Quit** does. `Esc` is still an ordinary window, and a browser tab shows nothing of it.
 - Setup > **Music videos** is now the offer of optional music-video channels, and it covers **every**
   genre the guide names: 28 rows, from UKF and THE FIRST TAKE to Motown, Nuclear Blast and Blue Note.
   Each row is one curator's own address, added only when you press Add, with nothing downloaded and no

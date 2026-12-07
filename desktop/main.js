@@ -8,7 +8,7 @@ const os = require('node:os');
 const { createEmbedded, resolveRuntime, serverEnv, lanHost, DEFAULT_PORT } = require('./embedded');
 const { killTree, createLog } = require('./supervisor');
 const { LEAVE_CHANNEL, closeAction, escapeAction } = require('./session');
-const { uiScale, fitOnStart } = require('./window');
+const { uiScale, fitOnStart, kioskOnStart, exitPress, EXIT_CONFIRM_MS } = require('./window');
 const { needsWizard, applyAnswers, wizardEnv, firewallNote } = require('./wizard/rules');
 const { plan: planEncoders, ensure: ensureEncoders } = require('./ffmpeg');
 const deps = require('./deps'); // the optional binaries a setup or Diagnostics can install (DEPI)
@@ -79,6 +79,39 @@ async function go(s) {
   await win.loadURL(s.origin + '/');
 }
 
+// ---- TV mode: a window with nothing around it, and the way out of one -----------------------------
+// A television is the screen this is for and a remote is the only input, so the window can be the whole
+// screen: no title bar, no panel, nothing but the guide (`desktop/window.js`, `kioskOnStart`). What that
+// takes away is the one control everyone relies on, and on a Pi the tray icon is not guaranteed either -
+// so the page carries its own way out (`public/app.js`, the on-screen exit) and this is what answers it.
+// The first press arms it and says so; the second quits, which is `app.quit()` and therefore the same
+// stop every channel gets from the menu's Quit. `exitPress` holds the rule, this holds the clock.
+let quitArmedAt = 0;
+let quitTimer = null;
+const windowSnapshot = () => ({
+  kiosk: kioskOnStart(load()),
+  fullscreen: !!win && !win.isDestroyed() && win.isFullScreen(),
+  confirm: quitArmedAt > 0,
+});
+const tellWindow = () => { if (win && !win.isDestroyed()) win.webContents.send('videodyne:window', windowSnapshot()); };
+const disarmExit = () => { quitArmedAt = 0; clearTimeout(quitTimer); quitTimer = null; };
+
+ipcMain.handle('win:state', () => windowSnapshot());
+ipcMain.handle('win:quit', () => {
+  const step = exitPress({ armedAt: quitArmedAt }, Date.now());
+  if (step.action === 'quit') {
+    disarmExit();
+    if (log) log.write('[window] quit from the on-screen control');
+    app.quit(); // before-quit stops the embedded server, exactly as the menu's Quit does
+    return step;
+  }
+  quitArmedAt = step.armedAt;
+  clearTimeout(quitTimer);
+  quitTimer = setTimeout(() => { disarmExit(); tellWindow(); }, EXIT_CONFIRM_MS);
+  tellWindow();
+  return step;
+});
+
 function create() {
   const st = load();
   win = new BrowserWindow({
@@ -90,7 +123,14 @@ function create() {
   // The panel the window is on decides how much layout the page gets (desktop/window.js): a 4K television
   // would otherwise draw the guide at half the size it was designed at. Applied on every load, because a
   // zoom is set per document, and again whenever the display under the window changes.
-  win.webContents.on('did-finish-load', () => applyFit(win));
+  win.webContents.on('did-finish-load', () => { applyFit(win); tellWindow(); }); // a reload asks again
+  // TV mode: the window is the screen. Escape still leaves it - `escapeAction` answers a window fullscreen
+  // at the top of this function, and that is all this is.
+  if (kioskOnStart(st)) win.setFullScreen(true);
+  // What the page draws - its own way out - follows the window, and an armed exit does not survive leaving.
+  for (const ev of ['enter-full-screen', 'leave-full-screen', 'maximize', 'unmaximize']) {
+    win.on(ev, () => { disarmExit(); tellWindow(); });
+  }
   const remember = () => { if (win.isDestroyed()) return; const b = win.getNormalBounds(); save({ ...load(), w: b.width, h: b.height, max: win.isMaximized() }); };
   win.on('close', remember);
   // a window that carries the server hides instead of closing: the guide keeps airing for the TVs,
@@ -648,6 +688,15 @@ function buildMenu() {
       // this row is what turns it off (`desktop/window.js`).
       { label: 'Fit the screen (1080p)', type: 'checkbox', checked: fitOnStart(load()),
         click: (item) => { save({ ...load(), fit: item.checked }); applyFit(); buildMenu(); } },
+      // TV mode: the window is the whole screen, which is the shape a television wants - and the reason
+      // the page carries its own way out, because a screen with nothing around it has no close button.
+      // Off by default; the answer is remembered in the profile (`desktop/window.js`, `kioskOnStart`).
+      { label: 'TV mode (full screen)', type: 'checkbox', checked: kioskOnStart(load()),
+        click: (item) => {
+          save({ ...load(), kiosk: item.checked });
+          if (win && !win.isDestroyed()) win.setFullScreen(item.checked);
+          buildMenu();
+        } },
       { type: 'separator' },
       // Only a window that carries the server has a bind to offer: pointed at another machine, this row
       // would change nothing a viewer could reach, and it would be a switch over someone else's setting.
