@@ -8,13 +8,16 @@ TV app, side-loaded onto a Roku in developer mode. No build step: `manifest`, `s
 
 1. On the Roku: **Settings ▸ System ▸ Advanced system settings ▸ Developer mode**, enable it, accept the
    agreement, set a password, and write down the IP address it shows.
-2. On this machine, build the package (it is also checked in as `roku.zip`):
+2. On this machine, build the package:
 
    ```powershell
    cd roku
    Remove-Item -Force ..\roku.zip -ErrorAction SilentlyContinue
-   Compress-Archive -Path manifest, source, components, images -DestinationPath ..\roku.zip
+   tar -a -c -f ..\roku.zip manifest source components images
    ```
+
+   `tar` writes every entry's path with `/`, which is the form the installer reads. `Compress-Archive`
+   writes `source\api.brs` on PowerShell 5.1, so that package uploads and then cannot find its own scripts.
 
 3. Open `http://<roku-ip>` in a browser, sign in as `rokudev` with that password, choose
    **Upload**, and pick `roku.zip`.
@@ -25,6 +28,21 @@ TV app, side-loaded onto a Roku in developer mode. No build step: `manifest`, `s
 
 The address and the key are kept in the channel's own registry. **Settings** is reachable from the guide
 (its last chip) and with the options key.
+
+## When an install does not take
+
+Three things cost a build, or an hour, if you meet them first at the television:
+
+- **The installer declines a package whose version has not changed**, in one line: `Identical to previous
+  version -- not replacing.` Bump `build_version` in `roku/manifest` before every reinstall, or the upload
+  appears to work and the channel on the screen is the one you already had.
+- **ECP is limited by default.** **Settings ▸ System ▸ Advanced system settings ▸ Control by mobile apps**
+  is set to **Limited**, and that answers `403` to `/query/apps` and `/keypress/*`: a script can install and
+  launch the channel but cannot press a key on it. `/launch/dev` and `/query/active-app` still work, which is
+  enough to install it, start it, and read the version it reports.
+- **The dev console replays the last session's log when it connects**, so an error from a build you have
+  already replaced arrives looking live. Connect while no channel is launching and the console prints its
+  beacon line alone: that is the clean read.
 
 ## The remote
 
