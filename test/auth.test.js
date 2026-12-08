@@ -37,6 +37,12 @@ const setup = async ({ password = PASSWORD } = {}) => {
   initAuth(app, db);
   // nowhere in src/ sits under a protected prefix, so the test registers the route it is guarding
   app.get('/api/probe', async () => ({ ok: true }));
+  // the tuner's own paths, because the gate's answer to each is the point (#33)
+  app.get('/discover.json', async () => ({ ok: true }));
+  app.get('/device.xml', async () => 'xml');
+  app.get('/lineup_status.json', async () => ({ ok: true }));
+  app.get('/lineup.json', async () => ({ ok: true }));
+  app.get('/lineup.xml', async () => 'xml');
   await app.ready();
   const get = (url, headers) => app.inject({ method: 'GET', url, headers });
   const post = (url, payload) => app.inject({ method: 'POST', url, payload });
@@ -66,6 +72,19 @@ test('the api key is accepted as x-videodyne-key, still as x-wbtv-key, as a bear
   assert.equal((await get('/api/probe', { authorization: `Bearer ${KEY}` })).statusCode, 200);
   assert.equal((await get('/api/probe', { authorization: `bearer ${KEY}` })).statusCode, 200);
   assert.equal((await get(`/api/probe?key=${KEY}`)).statusCode, 200);
+});
+
+test('the tuner handshake answers with no key, and the lineup behind it still does not (#33)', async () => {
+  const { get } = await setup();
+  // a tuner is added by address and asks before it can present anything: these three carry a device id, a
+  // model name and the lineup URL, so a 401 here is the client reporting "no devices found"
+  assert.equal((await get('/discover.json')).statusCode, 200);
+  assert.equal((await get('/device.xml')).statusCode, 200);
+  assert.equal((await get('/lineup_status.json')).statusCode, 200);
+  // the lineup itself is still behind the lock, and the URL the handshake advertises is what opens it
+  assert.equal((await get('/lineup.json')).statusCode, 401);
+  assert.equal((await get('/lineup.xml')).statusCode, 401);
+  assert.equal((await get(`/lineup.json?key=${KEY}`)).statusCode, 200);
 });
 
 test('a wrong key is rejected whether or not it has the same length as the real one', async () => {

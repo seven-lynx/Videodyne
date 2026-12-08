@@ -147,7 +147,7 @@ The complete feature list, by area. For what's new in each version see the [rele
 
 ## Works with your other apps
 
-- **HDHomeRun emulation**: add Videodyne as a Live TV tuner in **Plex, Jellyfin and Emby**. The MPEG-TS stream is remuxed, not re-encoded.
+- **HDHomeRun emulation**: add Videodyne as a Live TV tuner in **Plex, Jellyfin and Emby**. The MPEG-TS stream is remuxed, not re-encoded. The handshake answers without a key so a tuner can be added by address even with a password set, and the lineup URL it advertises carries the key that the lineup itself wants.
 - **M3U playlist** (`/iptv/playlist.m3u`) and **XMLTV guide** (`/iptv/epg.xml`) for TiviMate, VLC, Kodi, Channels and any IPTV app.
 - **Documented HTTP API** ([docs/API.md](API.md)): everything the web UI and the Android app do is available to scripts and your own clients.
 - `GET /api/status` for monitoring (channels running, viewers, load, memory, voice queue); `GET /healthz` for container health checks.

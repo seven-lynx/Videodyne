@@ -63,10 +63,13 @@ export function registerIptvOut(app, db, getBroadcaster, getToken = () => '') {
 
   // ---- HDHomeRun emulation
   const deviceId = () => crypto.createHash('md5').update(cfg.configDir).digest('hex').slice(0, 8).toUpperCase();
+  // The handshake answers with no credential (#33): a client adds a tuner by address and cannot present a key
+  // before it has asked. The lineup URL it advertises carries one, so the gated `/lineup.json` opens for the
+  // client that was just told where it is - and a viewer with no password gets the same string with no query.
   const discover = (req) => {
     const base = baseUrl(req);
     return { FriendlyName: 'Videodyne', Manufacturer: 'Videodyne', ModelNumber: 'HDTC-2US', FirmwareName: 'hdhomeruntc_atsc', FirmwareVersion: '20240101',
-      DeviceID: deviceId(), DeviceAuth: 'videodyne', TunerCount: 6, BaseURL: base, LineupURL: `${base}/lineup.json` };
+      DeviceID: deviceId(), DeviceAuth: 'videodyne', TunerCount: 6, BaseURL: base, LineupURL: `${base}/lineup.json${tq()}` };
   };
   app.get('/discover.json', async (req) => discover(req));
   app.get('/device.xml', async (req, reply) => {

@@ -165,8 +165,10 @@ spellings it may ask for.
 
 When a password is set, URLs shown in Setup > Settings > Security already include `?key=`.
 
-**A tuner and a password do not mix yet.** The four HDHomeRun paths above sit behind the access gate,
-and a client has no way to present a key during discovery, so Plex, Jellyfin, Emby and Channels report
-the device as offline while a password is set. Either turn the password off, or point the client at a
-reachable URL and wait for the pairing fix (issue #33). The M3U and XMLTV paths do work with a password,
-because their URLs can carry `?key=`.
+**The tuner is added by address, so its handshake is open.** `/discover.json`, `/device.xml` and
+`/lineup_status.json` are what a client asks before it can present anything, and a 401 there is reported
+as *no devices found* rather than as an authorization problem. Those three answer without a key: they
+carry a device id, a model name and the lineup URL, which is channel numbers and names. The `LineupURL`
+they advertise carries `?key=` when a password is set, and `/lineup.json` itself stays behind the gate -
+so the client that was just told where the lineup is can open it, and a stranger who asks for the lineup
+directly cannot. The M3U and XMLTV paths work the same way: their URLs carry `?key=`.

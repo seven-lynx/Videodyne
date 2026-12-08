@@ -10,8 +10,8 @@ const LEGACY_COOKIE = 'wbtv_session';
 const DAYS = 30;
 // `/vod/` is a media file served straight off the owner's disk (src/vod.js), so it is behind the lock with
 // everything else that hands out bytes rather than metadata.
-const PROTECTED = ['/api/', '/live/', '/iptv/', '/auto/', '/vod/', '/lineup', '/discover.json', '/device.xml'];
-const OPEN = new Set(['/api/auth/status', '/api/auth/login', '/api/auth/logout', '/api/pair', '/api/pair/status']); // the pre-pair probe: see the route below (#192)
+const PROTECTED = ['/api/', '/live/', '/iptv/', '/auto/', '/vod/', '/lineup.json', '/lineup.xml', '/lineup.post'];
+const OPEN = new Set(['/api/auth/status', '/api/auth/login', '/api/auth/logout', '/api/pair', '/api/pair/status', '/discover.json', '/device.xml', '/lineup_status.json']); // the pre-pair probe (#192), then the tuner handshake - a client asks it before it can present a key, and the lineup URL it is answered with carries one (#33, src/iptvout.js)
 
 const rand = (n) => crypto.randomBytes(n).toString('base64url');
 const same = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
