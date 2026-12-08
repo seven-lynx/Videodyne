@@ -49,9 +49,7 @@ private val sheetTime = SimpleDateFormat("HH:mm", Locale.getDefault())
 @Composable
 fun SheetOverlay(vm: AppVm, t: WbtvTheme, u: Float) {
     val s = vm.sheet ?: return
-    val d = s.detail
-    val p = s.programme
-    val poster = d?.id ?: p.item
+    val poster = s.posterId
     Box(Modifier.fillMaxSize().background(Color(0xB3000000)), Alignment.Center) {
         Column(
             Modifier.fillMaxWidth(0.84f).heightIn(max = (430f * u).dp)
@@ -69,27 +67,29 @@ fun SheetOverlay(vm: AppVm, t: WbtvTheme, u: Float) {
                 }
 
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                    Text(p.title, color = t.txt, fontSize = (20 * u).sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    val sub = if (p.subtitle.isNotBlank()) {
-                        (if (p.season != null && p.episode != null) "S${p.season}E${p.episode} · " else "") + p.subtitle
-                    } else ""
-                    if (sub.isNotBlank()) Text(sub, color = t.accent, fontSize = (13 * u).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    val genres = if (!d?.genres.isNullOrEmpty()) d?.genres.orEmpty() else p.genres
+                    Text(s.title, color = t.txt, fontSize = (20 * u).sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (s.sub.isNotBlank()) Text(s.sub, color = t.accent, fontSize = (13 * u).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    // a guide row airs between two times; a sheet asked about a library tile draws no airing at all
+                    val start = s.start
+                    val end = s.end
+                    val airs = if (start != null && end != null)
+                        sheetTime.format(Date((start * 1000).toLong())) + "–" + sheetTime.format(Date((end * 1000).toLong()))
+                    else null
                     val meta = listOfNotNull(
-                        sheetTime.format(Date((p.start * 1000).toLong())) + "–" + sheetTime.format(Date((p.end * 1000).toLong())),
-                        d?.year?.toString() ?: p.year?.toString(),
-                        d?.mpaa ?: p.mpaa,
-                        genres.take(3).joinToString(", ").ifBlank { null },
-                        d?.runtime?.takeIf { it > 0 }?.let { Math.round(it / 60.0).toString() + " min" },
+                        airs,
+                        s.year?.toString(),
+                        s.mpaa?.ifBlank { null },
+                        s.genres.take(3).joinToString(", ").ifBlank { null },
+                        s.runtime.takeIf { it > 0 }?.let { Math.round(it / 60.0).toString() + " min" },
                     ).joinToString("  ·  ")
                     Text(meta, color = t.dim, fontSize = (12 * u).sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.height(4.dp * u))
-                    Text(d?.plot?.ifBlank { null } ?: p.plot.orEmpty(), color = t.txt, fontSize = (12.5f * u).sp, maxLines = 5, overflow = TextOverflow.Ellipsis)
-                    d?.actors?.takeIf { it.isNotEmpty() }?.let {
-                        Text("Starring: " + it.take(5).joinToString { a -> a.name }, color = t.dim, fontSize = (11 * u).sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(s.plot, color = t.txt, fontSize = (12.5f * u).sp, maxLines = 5, overflow = TextOverflow.Ellipsis)
+                    if (s.cast.isNotEmpty()) {
+                        Text("Starring: " + s.cast.take(5).joinToString(), color = t.dim, fontSize = (11 * u).sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
-                    d?.studios?.takeIf { it.isNotEmpty() }?.let {
-                        Text("Studio: " + it.joinToString(), color = t.dim, fontSize = (11 * u).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (s.studios.isNotEmpty()) {
+                        Text("Studio: " + s.studios.joinToString(), color = t.dim, fontSize = (11 * u).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

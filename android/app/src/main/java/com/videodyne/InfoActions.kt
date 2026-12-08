@@ -8,19 +8,59 @@ enum class InfoAction(val label: String) {
 }
 
 /**
- * The sheet drawn over the guide: the programme a viewer held OK on, what the item is, and the actions the
- * server has already agreed to. `place` and `verdict` are kept because the resume arithmetic is read from
- * the same answers the buttons were built from, not asked a second time when one is pressed.
+ * The sheet: the thing a viewer asked about, what it is, and the actions the server has already agreed to.
+ * `place` and `verdict` are kept because the resume arithmetic is read from the same answers the buttons
+ * were built from, not asked a second time when one is pressed.
+ *
+ * Two sources, one sheet. A held OK in the guide asks about a [Programme] and carries the airing times only
+ * a guide row knows; a tile or an episode in the library asks about a [LibItem] and carries no airing at
+ * all. The readers below are what both surfaces draw, so a title, a poster and a plot are never read from
+ * two different field sets - the drift [InfoActions.label] already closed for the controls (`58-anod/a5`).
  */
 data class Sheet(
-    val programme: Programme,
+    val programme: Programme? = null,
     val detail: ItemDetail? = null,
     val actions: List<InfoAction> = emptyList(),
     val refusal: String? = null,
     val sel: Int = 0,
     val place: Place? = null,
     val verdict: Verdict? = null,
-)
+    // last, and after `verdict`: `AppVm.openSheet` built this positionally before the library had a sheet,
+    // and a parameter inserted ahead of `detail` would have handed a `LibItem` to the wrong field
+    val row: LibItem? = null,
+) {
+    /** The item behind the sheet; 0 when there is nothing to ask for. */
+    val item: Int get() = programme?.item ?: row?.id ?: 0
+
+    /** What draws the poster: `/api/art/:id` answers one per item, and a series page draws its own. */
+    val posterId: Int get() = detail?.id?.takeIf { it > 0 } ?: row?.posterId ?: item
+
+    val title: String get() = programme?.title?.ifBlank { null } ?: row?.title ?: "Untitled"
+
+    /** The line under the title: `S1E4 · subtitle` from a guide row, `S1E4 · Series` from a library one. */
+    val sub: String get() {
+        val season = programme?.season ?: row?.season
+        val episode = programme?.episode ?: row?.episode
+        val head = if (season != null && episode != null) "S${season}E$episode" else ""
+        val tail = programme?.subtitle?.ifBlank { null } ?: row?.sub.orEmpty()
+        return listOf(head, tail).filter { it.isNotBlank() }.joinToString(" · ")
+    }
+
+    val year: Int? get() = row?.year ?: programme?.year ?: detail?.year
+    val mpaa: String? get() =
+        detail?.mpaa?.ifBlank { null } ?: row?.mpaa?.ifBlank { null } ?: programme?.mpaa?.ifBlank { null }
+    val genres: List<String> get() = detail?.genres?.takeIf { it.isNotEmpty() } ?: programme?.genres.orEmpty()
+    val plot: String get() =
+        detail?.plot?.ifBlank { null } ?: row?.plot?.ifBlank { null } ?: programme?.plot.orEmpty()
+    val cast: List<String> get() =
+        detail?.actors?.map { it.name }?.filter { it.isNotBlank() }?.takeIf { it.isNotEmpty() } ?: row?.cast.orEmpty()
+    val studios: List<String> get() = detail?.studios?.takeIf { it.isNotEmpty() } ?: row?.studios.orEmpty()
+    val runtime: Int get() = detail?.runtime?.takeIf { it > 0 } ?: row?.runtime ?: 0
+
+    /** The airing, in the channel's own clock: a guide row has one and a library tile must draw none. */
+    val start: Double? get() = programme?.start
+    val end: Double? get() = programme?.end
+}
 
 /**
  * What a sheet over the guide may offer, and what it says when it may offer nothing.
