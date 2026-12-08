@@ -6,7 +6,7 @@ TV app, side-loaded onto a Roku in developer mode. No build step: `manifest`, `s
 
 ## Install it
 
-1. On the Roku: **Settings â–¸ System â–¸ Advanced system settings â–¸ Developer mode**, enable it, accept the
+1. On the Roku: **Settings ▸ System ▸ Advanced system settings ▸ Developer mode**, enable it, accept the
    agreement, set a password, and write down the IP address it shows.
 2. On this machine, build the package, and read the version back out of it:
 
@@ -36,7 +36,7 @@ TV app, side-loaded onto a Roku in developer mode. No build step: `manifest`, `s
 4. The channel appears on the Roku's home screen as **Videodyne**. Open it, type the server's address -
    `192.168.1.110` is enough, it takes the published `8420`; add `:port` only if your server answers on a
    different one, and `http://` in front is fine in any letter case - and either the access key from
-   **Setup â–¸ Settings â–¸ Security** or the eight characters the server shows in **Setup â–¸ Network â–¸ Pair a
+   **Setup ▸ Settings ▸ Security** or the eight characters the server shows in **Setup ▸ Network ▸ Pair a
    device** (the settings screen has a row for each). The address is asked for before it is kept: an address
    that does not answer says so on the screen, and nothing is stored.
 
@@ -56,10 +56,10 @@ Five things cost a build, or an hour, if you meet them first at the television:
   appears to work and the channel on the screen is the one you already had.
 - **Deleting the channel does not clear it.** The address, the key and the last channel live in the
   channel's own registry, which outlives the package: a reinstall comes back holding the address that did
-  not work, and looks identical to a reinstall that failed. Clear it with **Settings â–¸ Forget this server
+  not work, and looks identical to a reinstall that failed. Clear it with **Settings ▸ Forget this server
   and its key**, which needs the channel to start - and a channel that cannot start still opens Settings on
   OK.
-- **ECP is limited by default.** **Settings â–¸ System â–¸ Advanced system settings â–¸ Control by mobile apps**
+- **ECP is limited by default.** **Settings ▸ System ▸ Advanced system settings ▸ Control by mobile apps**
   is set to **Limited**, and that answers `403` to `/query/apps` and `/keypress/*`: a script can install and
   launch the channel but cannot press a key on it. `/launch/dev` and `/query/active-app` still work, which is
   enough to install it, start it, and read the version it reports.
@@ -68,7 +68,7 @@ Five things cost a build, or an hour, if you meet them first at the television:
   beacon line alone: that is the clean read.
 - **A channel that stays on the splash image is saying nothing on purpose.** Roku holds the splash up until
   the scene paints, so a build that never paints has thrown on the way up; from 0.2.6 it also writes the
-  reason on screen as `Videodyne could not start: â€¦`. A sentence there means the fault is in the channel's
+  reason on screen as `Videodyne could not start: …`. A sentence there means the fault is in the channel's
   start and not in the install. From 0.2.7 that sentence names the step it stopped in and the `file(line)` of
   the first frame its backtrace gives, the whole catch is printed on the dev console, and a guide that throws
   while it loads or tunes leaves a painted guide with the reason on it instead of a failure screen. From
@@ -135,7 +135,7 @@ Five things cost a build, or an hour, if you meet them first at the television:
 | Strip | OK | open On demand or Settings on the last two stops |
 | Strip | down | back to the channels |
 | Guide | OK | watch; on the strip's last two stops, open On demand or Settings; **held** OK opens the program sheet |
-| Guide | options (âœ±) | the program sheet |
+| Guide | options (✱) | the program sheet |
 | Guide | play | asks for a channel number |
 | Guide | rewind / fast-forward | steps the strip: the filters, then On demand and Settings |
 | Guide | replay | back to All channels |
@@ -146,11 +146,11 @@ Five things cost a build, or an hour, if you meet them first at the television:
 | Watching | pause / playonly | the two keys a pause-aware channel gets instead of one toggle |
 | Watching | replay | previous channel |
 | Watching | OK | the guide; **held** OK cuts the ad break |
-| Watching | options (âœ±) | the banner |
+| Watching | options (✱) | the banner |
 | Watching | back | leaves the channel for this viewer alone |
 | Library | left / right, up / down | tiles and shelves |
 | Library | OK | open; on a film's page it runs the chosen action |
-| Library | options (âœ±) | See all, and the grid's chips |
+| Library | options (✱) | See all, and the grid's chips |
 | Library | rewind / fast-forward | Home / Movies / TV Shows |
 | Library | back | the guide |
 | Film | left / right | 30 seconds back or forward |
