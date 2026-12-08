@@ -51,6 +51,14 @@ here.
   and over a relay link every attempt could fail. A network error and a 5xx are now asked twice more with a
   short backoff, while a rejected token still fails on the first answer, because that is a token to fix
   rather than a request to repeat. `src/plex.js`. Proved by `test/plex.test.js`.
+- **One Plex server is one source, whatever address it is added at.** A box answers on a LAN IP, a
+  `*.plex.direct` name and a relay URI, and a source was unique on its URL - so adding the same server
+  twice stored two sources, listed the same libraries twice, scanned the same files twice and duplicated
+  every item and every channel. The identity discovery already reported (Plex's `machineIdentifier`,
+  Jellyfin's server id) now decides: adding a server at a second address answers `409` naming the source
+  it would have duplicated, while re-posting the same address still updates it, which is how a changed
+  token is stored. `src/mediaserver.js`, `src/server.js`, `docs/API.md`. Proved by
+  `test/mediaserver.test.js`.
 
 ## [0.2.0] - 2026-12-08
 

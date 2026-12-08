@@ -80,7 +80,7 @@ schedule rebuilt, and one waits for the encoder to restart:
 
 | Change | Takes effect |
 |---|---|
-| `adsEnabled`, `alignMinutes`, `break*`, `fillGaps`, `promos*`, `identsEnabled`, `signOff*`, `autoDaypart`, `eraAds` | after `rescheduleFuture` — the settings route calls it (`server.js:399-422`) |
+| `adsEnabled`, `alignMinutes`, `break*`, `fillGaps`, `promos*`, `identsEnabled`, `signOff*`, `autoDaypart`, `eraAds` | after `rescheduleFuture` — the settings route calls it (`server.js:407-430`) |
 | `minChannelMinutes`, `minTrackSeconds`, `maxTrackSeconds`, `tvGenre*`, `movie*` | after `inferChannels` — the channel list and its counts are rebuilt |
 | `streamHeight`, `hwEncoder` | the next channel start; a running channel keeps its encoder until the last viewer leaves |
 | `language`, `subtitleMode`, `channelBug`, `radioStyle`, `lyrics` | the next *program* on each channel, because the filtergraph is built per block |

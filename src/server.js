@@ -29,7 +29,7 @@ import { libraryGenres, ytResolveStatus } from './youtube.js';
 import { inferChannels, musicGenres, syncLiveChannels, talkPerTitle, setChannelNumber, renumberBands, setLibraryEnabled, stampChannelSets, channelSources, createCustomChannel, setCustomChannelSources, finishCustomChannel, CHANNEL_COLUMNS } from './channels.js';
 import { checkStreams, isUrl, isTwitch, previewSource, ensurePickLibrary, parsePick, syncIptvLibrary, installAntenna } from './iptv.js';
 import { loadPlaces, placeByCode } from './places.js';
-import { discover, forgetSource, normalizeUrl } from './mediaserver.js';
+import { discover, forgetSource, normalizeUrl, sameServer } from './mediaserver.js';
 import { discoverPlex, plexClientId } from './plex.js';
 import { subsonicDiscover } from './navidrome.js';
 import { ensureSchedule, ensureChannelSchedule, rescheduleFuture, coverageOf } from './scheduler.js';
@@ -178,6 +178,14 @@ app.post('/api/sources', async (req, reply) => {
     const d = await findSource(req.body);
     const nav = isNavidrome(req.body);
     const kind = nav ? 'navidrome' : isPlex(req.body) ? 'plex' : /emby/i.test(d.product) ? 'emby' : 'jellyfin';
+    // One server is one source, whatever address it was typed at (#28): a Plex box answers on a LAN IP, a
+    // `*.plex.direct` name and a relay URI, and the UNIQUE constraint only sees the URL. Re-adding the same
+    // address still updates the row - that is how a changed token is stored - so only a different address
+    // for a server already known is refused, and the answer names the row it would have duplicated.
+    const twin = sameServer(db, kind, d.userId);
+    if (twin && twin.url !== d.url) {
+      return reply.code(409).send({ error: `${d.name} is already added as ${twin.name} at ${twin.url}; remove that source first if the address changed`, id: twin.id, name: twin.name, url: twin.url });
+    }
     db.prepare(`INSERT INTO sources(kind,name,url,token,user_id,salt) VALUES(?,?,?,?,?,?)
       ON CONFLICT(url) DO UPDATE SET kind=excluded.kind,name=excluded.name,token=excluded.token,user_id=excluded.user_id,salt=excluded.salt`)
       .run(kind, d.name, d.url, nav ? d.token : String(req.body.token).trim(), d.userId, nav ? d.salt : null);

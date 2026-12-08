@@ -129,7 +129,7 @@ growing another responsibility.
 | 4 | `server.js:129-565` | the library, channel, schedule, settings, ad, promo and live routes |
 | 5 | `server.js:535`, `:543`, `:812` | `registerGuide`, `registerPopups`, `registerIptvOut` — the modules that own their routes |
 | 6 | `server.js:567-568` | static: `public/` at `/`, `hls.js` at `/vendor/` |
-| 7 | `server.js:585-586` | creates the tmp dir and **deletes `live/` inside it from the previous run** |
+| 7 | `server.js:841-842` | creates the tmp dir and **deletes `live/` inside it from the previous run** |
 | 8 | `server.js:598-602` | `ensureStarterPacks` — on a first boot only, the starter packs and their channels, before the bind |
 | 9 | `server.js:603` | listens on `cfg.host:PORT` — `127.0.0.1` unless `VIDEODYNE_HOST` says otherwise; a bind failure is the one fatal error |
 | 10 | `server.js:606-613` | `detectHw`, first `ensureSchedule`, resume `processAds`, prune the TTS cache |

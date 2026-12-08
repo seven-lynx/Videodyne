@@ -214,3 +214,18 @@ async function fetchArt(db, src, lib, keys, doubled, max = 300) {
     }
   }));
 }
+
+/**
+ * The source a discovery answer is already stored as, or null.
+ *
+ * A media server answers at several addresses: Plex has a LAN IP, a `*.plex.direct` name and a relay URI,
+ * and `sources` is UNIQUE on the URL - so adding one server twice, once by address and once by name, inserts
+ * two rows, lists the same libraries twice and duplicates every item and channel (#28). The identity that
+ * survives an address change is the one discovery already reports: Plex's `machineIdentifier`, Jellyfin's
+ * server id, stored as `user_id`. Null when discovery reported none - Navidrome does not - and then the URL
+ * is still the only identity there is, which is what the UNIQUE constraint already enforces.
+ */
+export function sameServer(db, kind, userId) {
+  if (!userId) return null;
+  return db.prepare('SELECT id, name, url FROM sources WHERE kind=? AND user_id=?').get(kind, String(userId)) || null;
+}
