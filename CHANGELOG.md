@@ -118,6 +118,21 @@ here.
 
 ### Fixed
 
+- **The Roku channel played a channel's audio over a black screen and then stopped answering the remote.**
+  Two faults on one screen. The picture node sat third in the scene, so an empty `Video` - which paints an
+  opaque black at its own place in the list - carried over the guide. Build 22 hid the node whenever it held
+  nothing, and a `Video` node shown only *after* it is handed its content never gets a video surface: the
+  channel played its sound on a black screen. The node is now the scene's **first child** and always
+  visible: its empty black sits under every screen that covers it, and it is never toggled, so the surface
+  is there the moment `content` is set. Its geometry stays in `MainScene.xml` and the channel writes it
+  nothing but `content` and `control`. The second fault is the freeze: the one-second tick, the airing and
+  retry timers and the network observer were the only framework callbacks with no `try/catch` - the key
+  handler, the paint and the answer handler each already had one - so a stray throw there stopped the
+  render thread that reads the remote while the media thread kept the audio going, which is the "close the
+  app" freeze. Those callbacks are wrapped now, and one that throws prints `[videodyne] <name> failed: ...`
+  and carries on. The banner also reads the segment's type from `streamingSegment`, the field the platform
+  actually has, so `seg=` says whether the stream holds video. The channel is version 0.2.12 build 23.
+
 - **The Roku guide's chips could not be reached with the remote.** Up from the first channel did nothing -
   `guideStepRow()` clamped the row and returned - so the strip's cursor could only be moved with Rewind and
   Fast-forward, and the next arrow sent it back to the grid. On Demand and Settings, the two stops at the

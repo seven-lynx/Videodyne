@@ -308,6 +308,17 @@ test('the scene paints before it asks for anything, and a start-up that throws s
   const boot = body('boot');
   assert.ok(boot.indexOf('render()') >= 0 && boot.indexOf('render()') < boot.indexOf('guideLoad()'),
     'the first frame is painted before the guide is loaded');
+  // The console's own trail up the scene, so a television showing nothing can say where it stopped.
+  assert.match(code(init), /print "\[videodyne\] boot start"/, 'init() says nothing on the console');
+  assert.match(boot, /print "\[videodyne\] first frame"[\s\S]*render\(\)/,
+    'boot() paints without saying so on the console');
+  // A paint that throws must not be silent: the last build that swallowed it came up black and said
+  // nothing, and a black screen with no sentence on it is indistinguishable from a dead channel.
+  const paint = code(read('source/view.brs'));
+  assert.match(paint, /catch e[\s\S]*print "\[videodyne\] paint failed: " \+/, 'a paint that throws says nothing');
+  assert.match(paint, /m\.paintFail = msg[\s\S]*m\.status\.text = "Videodyne could not draw a frame: "/,
+    'a paint that throws leaves a black screen instead of a sentence');
+  assert.match(code(read('components/MainScene.brs')), /m\.paintFail = ""/, 'm.paintFail is read before init() sets it');
   const fail = body('bootFail');
   assert.ok(!/\brender\(|\bapi[A-Z]/.test(fail),
     'bootFail must write the label alone: render() is the thing that may have thrown');
@@ -804,25 +815,51 @@ test('the picture is drawn on a plane behind every screen, so a screen may only 
   const player = read('source/player.brs');
   const videos = [...scene.matchAll(/<Video\b[^>]*>/g)].map((m) => m[0]);
   assert.equal(videos.length, 1, `the scene declares ${videos.length} Video nodes, and it will not keep two`);
-  assert.match(videos[0], /visible="true"/, 'the picture node starts hidden, so its surface is allocated while it is invisible');
+  // The picture node is the scene's first child and always visible, and no screen ever shows or hides it: an
+  // empty one then paints black behind everything that covers it, and a picture is never started on a node
+  // that was hidden while its content was set - build 22's audio over a black screen. The first place in the
+  // list is what puts the empty surface behind the guide.
+  const firstChild = children.replace(/^<children>/, '').replace(/<!--[\s\S]*?-->/g, '').trim();
+  assert.ok(/^<Video\b/.test(firstChild),
+    'the picture node is not the scene\'s first child, so its empty black is painted over a screen above it');
+  assert.match(videos[0], /visible="true"/,
+    'the picture node is hidden, and a node shown only after its content is set never gets a video surface');
   assert.deepEqual([...player.matchAll(/observeField\(\s*"state"/g)].map((m) => m[0]), [],
     'the picture watches its own state, so a callback runs inside a state change');
-  // The node is inert: its geometry and visibility come from MainScene.xml, and the channel only ever hands
-  // it content. A video surface is allocated when the content is set, so a node that is never resized,
-  // moved or hidden is the least fragile thing the platform offers.
   const open = player.match(/^sub playerOpen\(url as string, format as string, startAt as dynamic\)[\s\S]*?\r?\nend sub/m);
   assert.ok(open, 'source/player.brs has no playerOpen(), so the node is given content in more than one place');
   const touched = [...(player + read('source/vod.brs')).matchAll(/m\.video\.(translation|width|height|visible)\s*=/g)].map((m) => m[0]);
-  assert.deepEqual(touched, [], 'the picture node is moved, resized or hidden by the channel');
+  assert.deepEqual(touched, [], 'the picture node is moved, resized or shown by the channel');
   assert.match(open[0], /m\.video\.content = content[\s\S]*m\.video\.control = "play"/,
-    'the picture is started without content, or the control is set in another order');
-  assert.match(open[0], /if m\.openedUrl = url and playerSameRect\(rect\) then return/,
-    'a picture already open is opened again, which is a re-open loop waiting for a reason');
+    'the picture is not given its content and then played, in that order');
   const shut = player.match(/^sub playerShut\(\)[\s\S]*?\r?\nend sub/m);
   assert.ok(shut, 'source/player.brs has no sub playerShut()');
-  assert.match(shut[0], /m\.video\.content = invalid/, 'nothing ever lets the node go of its source');
+  assert.match(shut[0], /m\.video\.control = "stop"[\s\S]*m\.video\.content = invalid/,
+    'the picture is not stopped and then emptied, which is the only way it is let go');
+  assert.match(open[0], /if m\.openedUrl = url and playerSameRect\(rect\) then return/,
+    'a picture already open is opened again, which is a re-open loop waiting for a reason');
   const cleared = [...player.matchAll(/m\.video\.content = invalid/g)].length;
   assert.equal(cleared, 1, `content is cleared in ${cleared} places; it belongs to playerShut() alone`);
+  // The framework calls these on a timer or an observer, not on a key, and none is caught anywhere else. A
+  // throw inside one stops the render thread that reads the remote while the media thread keeps the audio
+  // going - the "close the app" freeze. render(), handleKey() and netDispatch() already carry this catch.
+  for (const [file, name] of [
+    ['source/player.brs', 'onTick'],
+    ['source/player.brs', 'onAiring'],
+    ['source/player.brs', 'onRetry'],
+    ['source/view.brs', 'onRefresh'],
+    ['source/net.brs', 'onNetResult'],
+    ['source/net.brs', 'onNetWatch'],
+  ]) {
+    const body = read(file).match(new RegExp(`^sub ${name}\\(\\)[\\s\\S]*?\\r?\\nend sub`, 'm'));
+    assert.ok(body, `${file} has no sub ${name}()`);
+    assert.match(body[0], /catch e[\s\S]*timerFailed\(/,
+      `${name}() in ${file} throws to the framework, so a throw there freezes the remote with the audio on`);
+  }
+  // The segment's type is the field that says whether a live stream even holds video, and the platform calls
+  // it streamingSegment: reading a name it does not have answers invalid, so the banner printed no seg=.
+  assert.doesNotMatch(player, /m\.video\.streamSegment\b/, 'the channel reads a Video field the platform does not have');
+  assert.match(player, /m\.video\.streamingSegment/, 'the banner cannot say whether the stream holds video');
   // The rectangle is one function, so the day the guide's hole comes back it is one edit.
   assert.match(player, /^function playerRect\(\) as object/m, 'source/player.brs has no playerRect()');
   const view = read('source/view.brs').replace(/^\s*'.*$/gm, '');

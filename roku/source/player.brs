@@ -90,10 +90,10 @@ sub playerRegroup()
     playerOpen(apiLiveUrl(m.playingId), "hls", 0)
 end sub
 
-' The one place the picture is started, and it writes two fields: content, then control. The node's
-' geometry and visibility come from MainScene.xml and are never touched - a video surface is allocated when
-' its content is set, and a node that is never resized, moved or hidden is the least fragile thing the
-' platform offers. A url and a rectangle already open are left alone, which makes a re-open loop impossible
+' The one place the picture is started. Its geometry and its visibility come from MainScene.xml and are never
+' written: the node is the scene's first child and always visible, so an empty one only shows black behind the
+' screens that cover it, and a picture is never started on a surface the compositor was not asked to make
+' (build 22's fault). A url and a rectangle already open are left alone, which makes a re-open loop impossible
 ' rather than unlikely, and a picture that never arrives is preceded by two lines the console can be read
 ' against: `open` and `opened`.
 sub playerOpen(url as string, format as string, startAt as dynamic)
@@ -123,7 +123,10 @@ function playerSameRect(rect as object) as boolean
     return m.openedRect[0] = rect[0] and m.openedRect[1] = rect[1] and m.openedRect[2] = rect[2] and m.openedRect[3] = rect[3]
 end function
 
-' The one place the picture is let go: nothing else in the channel clears a Video node's content.
+' The one place the picture is let go: nothing else in the channel clears a Video node's content, and the node
+' is never hidden - it is the bottom of the scene and always visible, so an empty one only shows black behind
+' the screens that cover it. Each write is guarded, because render() calls this once a second while nothing
+' is playing.
 sub playerShut()
     if m.video = invalid then return
     if m.video.content <> invalid then
@@ -188,7 +191,7 @@ end sub
 ' Six seconds into a tune, one line that says what the node actually opened. A picture that never arrives
 ' has two very different causes - a video track the node never got, or one it is playing where nothing can
 ' see it - and only the node can tell them apart: `streamInfo` is invalid until it is playing, and
-' `streamSegment` says which kind of data the segment held (0 mux, 1 audio, 2 video). No URL, no key.
+' `streamingSegment` says which kind of data the segment held (0 mux, 1 audio, 2 video). No URL, no key.
 sub playerDescribe()
     if m.video = invalid or m.openedUrl = "" then return
     where = "screen"
@@ -204,7 +207,7 @@ sub playerDescribe()
     else
         line = line + " stream=" + numText(fieldOf(info, "width", 0)) + "x" + numText(fieldOf(info, "height", 0))
     end if
-    seg = m.video.streamSegment
+    seg = m.video.streamingSegment
     if seg <> invalid then
         line = line + " seg=" + numText(fieldOf(seg, "segType", -1))
         line = line + " " + numText(fieldOf(seg, "width", 0)) + "x" + numText(fieldOf(seg, "height", 0))
@@ -220,7 +223,7 @@ function playerDebugLine() as string
     line = "state=" + textOf(m.video.state)
     info = m.video.streamInfo
     if info <> invalid then line = line + "  " + textOf(Int(fieldOf(info, "width", 0))) + "x" + textOf(Int(fieldOf(info, "height", 0)))
-    seg = m.video.streamSegment
+    seg = m.video.streamingSegment
     if seg <> invalid then line = line + "  seg=" + textOf(Int(fieldOf(seg, "segType", -1)))
     line = line + "  t=" + textOf(m.pictureTicks)
     return line
@@ -307,9 +310,13 @@ end sub
 ' rectangle are cleared first, or playerOpen() would refuse the re-open it is being asked for.
 sub onRetry()
     if m.openedUrl = "" then return
-    m.openedUrl = ""
-    m.openedRect = invalid
-    playerRegroup()
+    try
+        m.openedUrl = ""
+        m.openedRect = invalid
+        playerRegroup()
+    catch e
+        timerFailed("retry", e)
+    end try
 end sub
 
 ' Distance from the play head to the live edge, in seconds, or -1 when the node cannot say: the playlist
@@ -397,8 +404,13 @@ sub onAiring()
         return
     end if
     if m.airingPending then return
-    m.airingPending = true
-    netGet("airing", apiPath("airing", m.playingId), "airing", { id: m.playingId })
+    try
+        m.airingPending = true
+        netGet("airing", apiPath("airing", m.playingId), "airing", { id: m.playingId })
+    catch e
+        m.airingPending = false
+        timerFailed("airing", e)
+    end try
 end sub
 
 sub onNetAiring(answers as object, ctx as object)
@@ -453,6 +465,7 @@ end sub
 ' toast going away, and the guide's own minute hand. The banner is redrawn on it while it is up, which is
 ' what keeps "3 min left" true.
 sub onTick()
+    try
     ' The picture is polled and its consequences applied here, so nothing of ours runs inside a video state
     ' callback. A state the poll saw is a flag; these three lines are the only ones that act on it.
     playerPoll()
@@ -519,4 +532,7 @@ sub onTick()
         end if
     end if
     if not m.guideVisible and (m.osdUntil > localSeconds() or m.paused) then renderOsd()
+    catch e
+        timerFailed("tick", e)
+    end try
 end sub

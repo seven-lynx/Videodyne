@@ -29,9 +29,17 @@
         <field id="closed" type="boolean" value="false" />
     </interface>
     <children>
+        <!-- The picture node is the scene's first child, so its empty black sits under every screen that
+             covers it - the guide, the library, the settings rows - and no screen is hidden to keep it off
+             them. Roku paints a Video node's picture on a plane behind the whole graphics plane, so a playing
+             node shows through whatever is above it; an empty one only paints black at its place in this list,
+             which is how build 21's third-of-four empty node became a black sheet over the guide. It is
+             always visible and never toggled (source/player.brs): a node shown only after it is handed its
+             content is how build 22 played a channel's audio over a black screen - the video surface is made
+             when the content is set. Its geometry is fixed here and never written. -->
+        <Video id="video" translation="[0,0]" width="1920" height="1080" visible="true" />
         <Group id="guide" visible="false" />
         <Group id="library" visible="false" />
-        <Video id="video" translation="[0,0]" width="1920" height="1080" visible="true" />
         <Group id="osd" visible="false" />
         <Group id="sheetLayer" visible="false" />
         <Group id="settings" visible="false" />

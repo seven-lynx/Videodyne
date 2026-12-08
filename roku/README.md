@@ -22,7 +22,7 @@ TV app, side-loaded onto a Roku in developer mode. No build step: `manifest`, `s
    ```
 
    The `Select-String` line prints three lines: `major_version=0`, `minor_version=2` and
-   `build_version=21`, read from the `manifest` **inside** the zip, because that copy is the one the
+   `build_version=23`, read from the `manifest` **inside** the zip, because that copy is the one the
    installer compares and the file beside it on disk is not. The package's `build_version` has to be above
    the channel on the television, or the upload is declined in one line and the screen keeps the build that
    was already there (`When an install does not take`, below) - so a package built before a bump reads like
@@ -110,7 +110,17 @@ Five things cost a build, or an hour, if you meet them first at the television:
   holding OK over a row. The picture node is inert: its rectangle and visibility come from `MainScene.xml`
   and the channel only ever hands it a source, a chosen program always fills the screen, and for the first
   thirty seconds of a start the banner carries the node's state, the segment type and the stream's own size,
-  which is what tells a live channel that never paints from a box that is still starting.
+  which is what tells a live channel that never paints from a box that is still starting. From 0.2.12 build
+  23 the picture node is the scene's first child and always visible: its empty black sits under the guide,
+  the library and the settings rows, so no screen is hidden to keep it off them, and it is never toggled -
+  which is what keeps a `Video` node from being shown only after it is handed content, the way build 22
+  played a channel's audio over a black screen. Its geometry comes from `MainScene.xml` and the channel
+  writes it nothing but `content` and `control`. The one-second tick, the airing and retry timers and the
+  network observer are wrapped like the key handler already was, so a throw there prints
+  `[videodyne] <name> failed: ...` and the remote keeps answering instead of the channel freezing with its
+  audio still playing. A paint that throws still prints its message and its line and picks up the scene's
+  own label, so a screen with nothing on it always has a sentence on it. The console also marks the way up:
+  `[videodyne] boot start`, then `[videodyne] first frame`.
 
 ## The remote
 

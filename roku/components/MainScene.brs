@@ -36,6 +36,12 @@ sub init()
     m.dialogWhat = ""
     m.dialog = invalid
     m.sheet = invalid
+    m.paintFail = ""
+    m.timerFail = ""
+    ' The console's own trail up the scene, so a television that shows nothing says where it stopped: the
+    ' beacon alone ("Pended without Render") cannot tell a scene that never started from one that painted
+    ' into a surface nobody can see.
+    print "[videodyne] boot start"
     playerInit()
     vodInit()
     libInit()
@@ -70,11 +76,13 @@ sub boot()
     if apiBase() = "" then
         m.bootPhase = "settings"
         m.statusText = guideNoServerText()
+        print "[videodyne] first frame"
         render()
         settingsOpen()
         return
     end if
     m.bootPhase = "paint"
+    print "[videodyne] first frame"
     render()
     m.bootPhase = "guide"
     m.startPending = true

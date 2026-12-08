@@ -84,8 +84,12 @@ sub onNetResult()
         netPump()
         return
     end if
-    netSayAnswers(textOf(fieldOf(job, "done", "")), answers)
-    netDispatch(job.done, answers, job.ctx)
+    try
+        netSayAnswers(textOf(fieldOf(job, "done", "")), answers)
+        netDispatch(job.done, answers, job.ctx)
+    catch e
+        timerFailed("net", e)
+    end try
     netPump()
 end sub
 
@@ -93,15 +97,19 @@ end sub
 ' moved on and the screen says so, instead of keeping the last frame it painted for good.
 sub onNetWatch()
     if m.netBusy = false then return
-    job = m.netCurrent
-    m.netBusy = false
-    m.netTask = invalid
-    m.netCurrent = invalid
-    surface = "guide"
-    if job <> invalid then surface = textOf(fieldOf(job, "done", "guide"))
-    m.statusText = "The " + surface + " request never came back. Check the server, then press OK for Settings."
-    print "VIDEODYNE net: the " + surface + " request never came back"
-    render()
+    try
+        job = m.netCurrent
+        m.netBusy = false
+        m.netTask = invalid
+        m.netCurrent = invalid
+        surface = "guide"
+        if job <> invalid then surface = textOf(fieldOf(job, "done", "guide"))
+        m.statusText = "The " + surface + " request never came back. Check the server, then press OK for Settings."
+        print "VIDEODYNE net: the " + surface + " request never came back"
+        render()
+    catch e
+        timerFailed("watch", e)
+    end try
     netPump()
 end sub
 

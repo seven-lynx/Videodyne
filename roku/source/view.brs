@@ -4,13 +4,22 @@
 
 ' Which layer is up, then only that layer is rebuilt.
 sub render()
-    ' A paint that throws used to leave the last frame up for good with nothing said about it - the frozen
-    ' screen a viewer reports and cannot describe. The catch prints the reason and the line, and the channel
-    ' keeps answering keys, so the next key paints again.
+    ' A paint that throws used to leave the last frame up for good with nothing said about it. It is caught
+    ' here, printed with the line it came from, and put on the scene's own plain label once per distinct
+    ' message - a black screen with no sentence on it is the failure this build exists to make impossible.
     try
         renderNow()
+        m.paintFail = ""
     catch e
-        print "[videodyne] paint failed: " + textOf(fieldOf(e, "message", "")) + " - " + errorFrame(e)
+        msg = errorText(e)
+        print "[videodyne] paint failed: " + msg
+        if msg <> m.paintFail then
+            m.paintFail = msg
+            if m.status <> invalid then
+                m.status.text = "Videodyne could not draw a frame: " + msg
+                m.status.visible = true
+            end if
+        end if
     end try
 end sub
 
@@ -70,6 +79,23 @@ end sub
 ' The guide is re-read every five minutes, which is what keeps "now" moving without a request per key.
 sub onRefresh()
     if apiBase() = "" then return
-    guideLoad()
+    try
+        guideLoad()
+        render()
+    catch e
+        timerFailed("refresh", e)
+    end try
+end sub
+
+' A timer or an observer is the framework calling in, and an uncaught throw there stops the render thread that
+' reads the remote: the picture keeps playing its audio and nothing answers a key again - the freeze a viewer
+' reports as "the app has to be closed". It is the same catch render() and netDispatch() already carry, on the
+' entry points that had none, so one stray throw costs a sentence and a second rather than the remote.
+sub timerFailed(name as string, e as dynamic)
+    msg = errorText(e)
+    print "[videodyne] " + name + " failed: " + msg
+    if msg = m.timerFail then return
+    m.timerFail = msg
+    m.statusText = "Videodyne could not keep up: " + msg
     render()
 end sub
