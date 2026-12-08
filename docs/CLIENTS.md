@@ -6,13 +6,13 @@ Five ways to watch, one server. Everything a client needs comes from the HTTP AP
 | Client | Where | Language | Lines | Playback |
 |---|---|---|---|---|
 | Web UI | `public/` | vanilla JS, no framework and no bundler | 2197 (`app.js`) + 35.5 KB CSS | `hls.js` from `/vendor/`, or native HLS on Safari |
-| Android TV / Fire TV | `android/`, the `tv` flavor | Kotlin, Jetpack Compose, Media3 | 1118 in `src/tv` + 2317 shared | ExoPlayer |
-| Android (phone) | `android/`, the `phone` flavor | Kotlin, Jetpack Compose, Media3 | 634 in `src/phone` + 2317 shared | ExoPlayer |
+| Android TV / Fire TV | `android/`, the `tv` flavor | Kotlin, Jetpack Compose, Media3 | 1130 in `src/tv` + 2461 shared | ExoPlayer |
+| Android (phone) | `android/`, the `phone` flavor | Kotlin, Jetpack Compose, Media3 | 978 in `src/phone` + 2461 shared | ExoPlayer |
 | Desktop | `desktop/`, packaged for Windows, Linux and Raspberry Pi OS | Electron shell + Node supervisor (`embedded.js`, `supervisor.js`) | 806 (`main.js`, the supervisor, `preload.js`, `connect.html`) | the web UI in a `BrowserWindow` |
 | Roku | `roku/` | BrightScript + SceneGraph, no build step and no bundler | 4523 in `source/` (26 files) + 215 in `components/`, and a 12-line manifest | the device's own `Video` node, on the broadcaster's HLS and on the library's own files |
 
 The Android figures are `(Get-ChildItem <dir> -Recurse -Filter *.kt | Get-Content | Measure-Object -Line).Lines`
-over `src/tv`, `src/phone` and `src/main`, read on 2026-12-06; `src/test` is 783 more and is not a client.
+over `src/tv`, `src/phone` and `src/main`, read on 2026-12-08; `src/test` is 890 more and is not a client.
 The Roku figures are the same expression over `roku/source` and `roku/components`, read on 2026-12-07.
 
 The web UI is also the setup screen: libraries, sources, channels, ads, announcements, music videos and
@@ -31,11 +31,14 @@ Measured from the source, not from intent:
 | `GET /api/epg` | ✓ | ✓ | ✓ (`slim=1`) | ✓ (`slim=1`) | ✓ (`slim=1`) |
 | `GET /api/items/:id` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `GET /api/art/:id` | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `GET /api/ondemand`, `GET /api/ondemand/rows`, `GET /api/shows/:id` | ✓ | ✓ | ✓ | - no app yet | ✓ |
-| `POST /api/ondemand/progress`, `GET /api/ondemand/progress`, `GET /api/ondemand/continue` | ✓ | ✓ | ✓ | - no app yet | - the Continue shelf is a rail of `/api/ondemand/rows`, so the one-file read is not asked for |
-| `GET /vod/:id/file` | ✓ | ✓ | ✓ | - no app yet | ✓ |
-| `GET /vod/:id/verdict` | ✓ | ✓ | ✓ | - no app yet | ✓ |
-| `GET /vod/:id/stream?pos=` | ✓ | ✓ | ✓ | - no app yet | - a Roku's player opens neither a response with no length nor a Range, so the channel plays `/vod/:id/file` for every rung |
+| `GET /api/ondemand` | ✓ | ✓ | ✓ | - the tab draws rails, and the grid behind a rail's See all is the TV's | ✓ |
+| `GET /api/ondemand/rows` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `GET /api/shows/:id` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `POST /api/ondemand/progress`, `GET /api/ondemand/progress` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `GET /api/ondemand/continue` | ✓ | ✓ | - the Continue shelf is a rail of `/api/ondemand/rows` | - the Continue shelf is a rail of `/api/ondemand/rows` | - the Continue shelf is a rail of `/api/ondemand/rows`, so the one-file read is not asked for |
+| `GET /vod/:id/file` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `GET /vod/:id/verdict` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `GET /vod/:id/stream?pos=` | ✓ | ✓ | ✓ | ✓ | - a Roku's player opens neither a response with no length nor a Range, so the channel plays `/vod/:id/file` for every rung |
 | `GET /live/:id/index.m3u8` + segments | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `POST /live/:id/stop` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `GET /api/channels/:id/airing`, `POST /api/channels/:id/skip` | ✓ | ✓ | ✓ | - planned | ✓ |
@@ -47,17 +50,19 @@ Measured from the source, not from intent:
 | `POST /api/pair`, `POST /api/pair/start`, `GET /api/pair/status` | ✓ | ✓ | ✓ | ✓ | - pairs with `POST /api/pair` only; the status answers before a device holds a key |
 | `/api/promo/*`, `/api/hw`, `/api/live/*` | ✓ | ✓ | - setup | - setup | - setup |
 
-Three rectangles of `-` and one reason each. **Desktop** answers every row the web UI answers, because the
-window loads the same pages (`desktop/main.js:79`, in `go`) - a viewing difference between them is a defect, not a
-divergence, and the shell's own surfaces (tray, updates, "Install a local build...") are not client
-capabilities. **`setup`** is the web UI's job: libraries, sources, adverts and the music channels are
-one settings screen on one surface, and a phone or TV copy would be a second screen to keep in step.
-**`no app yet`** on the phone is the library it has not been given: the TV app carries it (plan `58-anod`,
-`OdNav`, `Library.kt`), the Roku channel carries it too (`roku/source/library.brs`), and the phone's tab is
-the same plan's `A5`. **`planned`** on the phone is the Skip Ads control it has not drawn yet (`64-skip`).
-The Roku's single dash is the route a shelf does not need: its Continue rail arrives inside
-`/api/ondemand/rows`, so nothing opens `/api/ondemand/continue` on a television. A `-` without a reason is
-the drift this table exists to catch, and `test/roku-client.test.js` fails a tick the channel's own source
+One rectangle of `-` per client, and one reason each. **Desktop** answers every row the web UI answers,
+because the window loads the same pages (`desktop/main.js:79`, in `go`) - a viewing difference between them
+is a defect, not a divergence, and the shell's own surfaces (tray, updates, "Install a local build...") are
+not client capabilities. **`setup`** is the web UI's job: libraries, sources, adverts and the music channels
+are one settings screen on one surface, and a phone or TV copy would be a second screen to keep in step.
+The phone's library dashes are the two reads a screen of rails does not need: `/api/ondemand`'s grid is the
+TV's, because a phone holds a column of rows and not the grid behind a rail's **See all**, and **a shelf does
+not open `/api/ondemand/continue`** - its Continue rail arrives inside `/api/ondemand/rows`, which is why
+every client that draws a shelf leaves that read to the browser (`public/app.js:285`). The library itself is
+on three clients - the phone's **Library** tab (`phone/ui/PhoneLibrary.kt`, plan `58-anod/a5`), the TV app in
+the guide (`tv/ui/Library.kt`, `OdNav`) and the Roku channel (`roku/source/library.brs`).
+**`planned`** on the phone is the Skip Ads control it has not drawn yet (`64-skip`). A `-` without a reason
+is the drift this table exists to catch, and `test/roku-client.test.js` fails a tick the channel's own source
 does not back.
 
 Both Android flavors carry the access key as a header (`Authorization: Bearer`, `Api.kt:42`) on every
@@ -139,11 +144,21 @@ picture, the library and Skip Ads all drew at channel 0.2.12 build 24, with the 
   with `/live/:id/stop` first - so a film watched on the television resumes in the browser. The cursor is a
   rail and a tile in it (`OdNav`), no digit is a channel number while the library is up, and **Back** goes
   back one page at a time before it goes back to the guide.
+- **The phone carries the same library, as a fourth tab.** **Library** stacks a screen's rails - Continue
+  watching, Recently added, Recently released, the film and series doorways, the genres - one row of posters
+  each, from `GET /api/ondemand/rows`; a tile opens the sheet (`GET /api/items/:id`, `/vod/:id/verdict` and the
+  viewer's stored place), a series opens its page of seasons and episodes (`GET /api/shows/:id`), and an
+  episode opens the same sheet. **Back** walks the tab a page at a time and then leaves it (`PhoneNav`), a film
+  started from a tile plays in the pane above with its place written every ten seconds, and leaving the tab
+  hands the guide back - so no part of the library stays armed while a channel is on. The grid behind a rail's
+  **See all** is the one library page a phone does not draw.
 - **A held OK opens the sheet over the guide**, and so does the info key: what the program is (poster,
   `S/E · subtitle`, times, year, certificate, genres, studios, plot, cast) and the actions the server has
   already agreed to, from an `InfoAction` list built out of `/api/items/:id`, `/vod/:id/verdict` and the
   viewer's stored place. A short OK still tunes, a live or closedown row still opens nothing (its `item` is
-  the sentinel `0`), and a title with no servable file offers no play button and says so.
+  the sentinel `0`), and a title with no servable file offers no play button and says so. **On the phone the
+  same sheet is a long press** on a guide row or on an On now card, with the actions drawn as chips under the
+  metadata; a tap there still tunes, so both apps ask the same question of the same state.
 - **Skip Ads is a held OK while a break is on air.** The pill in the banner is drawn from `canSkip` and
   nothing else (`GET /api/channels/:id/airing`, polled every three seconds while a channel plays), so it can
   never appear over a program, over a channel whose advert switch is off, or in the last two seconds of a

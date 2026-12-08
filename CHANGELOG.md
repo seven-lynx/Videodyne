@@ -13,6 +13,24 @@ here.
 
 ### Added
 
+- **The phone gets a Library tab.** A fourth tab stacks one screen of the catalog's rails - Continue watching,
+  Recently added, Recently released, the film and series doorways, the genres - as rows of posters you flick
+  sideways, from `GET /api/ondemand/rows`, with your place in a film drawn along the bottom of its tile. A tap
+  on a film opens the sheet and its chips play it in the pane above; a tap on a series opens its page of
+  seasons and episodes, and a tap on an episode opens the same sheet, so **Play from beginning**, **Resume at
+  14:02** and **Go to Series** reach the phone's library as they reach the television's. **Back** now walks
+  out of the library a page at a time before it leaves the tab or closes the app, and leaving the tab hands the
+  guide back. A screen with nothing on it says so, and a read that failed offers to try again.
+  `android/app/src/phone`, `android/app/src/main`. Proved by the Kotlin suite (`InfoActionsTest`,
+  `PhoneNavTest`), 90 tests in 13 classes per debug flavor.
+- **A long press on the phone opens the program's sheet.** The sheet the television draws on a held OK is one
+  gesture away on a guide row or on an On now card: poster, `S/E · subtitle`, times, year, certificate,
+  genres, studios, plot and cast, with the actions the server has already agreed to as chips - **Play from
+  beginning**, **Resume at 14:02** when a place is stored, and **Go to Series** for an episode. A title no
+  channel can serve offers no chip and says where it can be watched instead, and a tap still tunes. A film
+  started from the sheet plays in the phone's own pane with its title, its clock and a progress bar, and Back
+  leaves it with its place written. `android/app/src/phone`, `android/app/src/main`. Proved by the Kotlin
+  suite (`InfoActionsTest`, `PhoneNavTest`), 85 tests in 13 classes per debug flavor.
 - **Setup > Channels says how far behind each channel is.** The Items cell carries the shows that have
   no airing in the planned window as a second number - `120 · 3 waiting` - with the sentence behind it
   in the cell's own tooltip, so a channel working through a library larger than its window shows what it
@@ -44,6 +62,14 @@ here.
   title bar, a menu and `Esc`. It now follows the shell's TV-mode answer and nothing else, and both clients'
   documents say which shapes draw it. `public/app.js`, `docs/CLIENTS.md`, `docs/OPERATIONS.md`,
   `desktop/README.md`. Proved by `test/desktop-window.test.js`.
+- **A channel starts playing again, however long its first frame takes.** The player asked the browser to
+  play once, at the moment the playlist was parsed, and threw the answer away: a refusal was dropped on the
+  floor. A channel that has never been watched waits for its encoder to fill the first segments - up to 25
+  seconds - and a live music channel resolves its source through yt-dlp before ffmpeg starts, so that one
+  request always came back `NotAllowedError`, long after the keypress that asked for it: the picture sat on
+  its first frame. One rule now holds the request open, retries while the source is still arriving, and
+  answers a refusal by playing the picture muted and saying so, because a muted element may always play.
+  `public/app.js`. Proved by `test/player-autoplay.test.js`.
 - **A password no longer hides the tuner.** Plex, Jellyfin, Emby and Channels add a Live TV source by
   address, and the first thing they ask - `/discover.json` - came back `401 login required`, which every
   one of them reports as *no devices found*: turning the password on silently removed the tuner, and

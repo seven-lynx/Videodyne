@@ -27,4 +27,23 @@ class PhoneNavTest {
     @Test fun aLandscapeWindowWithNothingPlayingClosesTheApp() {
         assertEquals(PhoneNav.Back.NONE, PhoneNav.back(playing = false, expanded = false, landscape = true))
     }
+
+    // The Library tab is a page the view model holds, so Back walks it a page at a time before it leaves the
+    // tab: a series or a film steps back inside the library, the screen of rails steps out of it, and a picture
+    // that is playing is still the louder thing (`58-anod/a5`).
+    @Test fun aLibraryPageStepsBackBeforeTheTab() {
+        assertEquals(PhoneNav.Back.PAGE, PhoneNav.back(playing = false, expanded = false, landscape = false, page = LibView.SERIES))
+        assertEquals(PhoneNav.Back.PAGE, PhoneNav.back(playing = false, expanded = false, landscape = false, page = LibView.DETAIL))
+        assertEquals(PhoneNav.Back.PAGE, PhoneNav.back(playing = false, expanded = false, landscape = false, page = LibView.GRID))
+    }
+
+    @Test fun theScreensRailsLeaveTheTab() {
+        assertEquals(PhoneNav.Back.TAB, PhoneNav.back(playing = false, expanded = false, landscape = false, page = LibView.RAILS))
+    }
+
+    @Test fun aPlayingPictureIsHeardBeforeTheLibrary() {
+        assertEquals(PhoneNav.Back.STOP, PhoneNav.back(playing = true, expanded = false, landscape = false, page = LibView.SERIES))
+        assertEquals(PhoneNav.Back.STOP, PhoneNav.back(playing = true, expanded = false, landscape = true, page = LibView.RAILS))
+        assertEquals(PhoneNav.Back.COLLAPSE, PhoneNav.back(playing = true, expanded = true, landscape = false, page = LibView.SERIES))
+    }
 }

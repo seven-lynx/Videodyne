@@ -762,11 +762,25 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
 
     private fun runSheetAction() {
         val s = sheet ?: return
-        when (s.actions.getOrNull(s.sel) ?: return) {
-            InfoAction.PLAY -> playVod(s.programme.item, 0.0, s.programme.title)
-            InfoAction.RESUME -> playVod(s.programme.item, InfoActions.resumeAt(s.place, s.verdict), s.programme.title)
+        takeSheetAction(s.sel)
+    }
+
+    /**
+     * Take the sheet's action at [index]: the one a remote moved onto and pressed OK, or the chip a thumb
+     * tapped. One path for both, so a control on a phone can never do what a key on the television would not.
+     */
+    fun takeSheetAction(index: Int) {
+        val s = sheet ?: return
+        when (s.actions.getOrNull(index) ?: return) {
+            InfoAction.PLAY -> playVod(s.item, 0.0, s.title)
+            InfoAction.RESUME -> playVod(s.item, InfoActions.resumeAt(s.place, s.verdict), s.title)
             InfoAction.SERIES -> s.detail?.showId?.let { goToSeries(it) }
         }
+    }
+
+    /** Put the sheet away with nothing taken from it. */
+    fun closeSheet() {
+        sheet = null
     }
 
     // ---- the library's data ------------------------------------------------------
@@ -1182,14 +1196,43 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     fun openSheet(p: Programme?) {
         val prog = p ?: return
         val id = GuideNav.detailId(prog) ?: return
+        showSheet(prog, id) { null }
+    }
+
+    /**
+     * The sheet over a library tile: the same sheet, asked about the thing a rail carries. A series opens its
+     * own page instead - it has no file behind it for the sheet to offer - which is [openTile]'s rule too.
+     */
+    fun openSheet(row: CatalogueRow) {
+        if (row.id <= 0) return
+        if (row.kind == "series") { libFrom = libView; openSeries(row.id); return }
+        showSheet(null, row.id) { detail -> LibItem.of(row, detail) }
+    }
+
+    /** The sheet over one episode of the series on screen: its place and its verdict, as a film's are. */
+    fun openSheet(ep: Episode) {
+        val show = libSeries ?: return
+        if (ep.id <= 0) return
+        showSheet(null, ep.id) { detail -> LibItem.of(ep, show, detail) }
+    }
+
+    /**
+     * Ask about one item and draw the sheet: `GET /api/items/:id` for what it is, the viewer's stored place, and
+     * `GET /vod/:id/verdict` for what may be done with it, folded into the action list by [InfoActions]. One path
+     * for a guide row, a rail tile and an episode, so a control offered for one is offered for all three.
+     */
+    private fun showSheet(prog: Programme?, id: Int, page: (ItemDetail?) -> LibItem?) {
         val known = detail?.takeIf { it.id == id }
-        sheet = Sheet(prog)
+        sheet = Sheet(programme = prog, row = page(known))
         viewModelScope.launch {
             val meta = known ?: runCatching { api.item(id) }.getOrNull()
             val place = runCatching { api.place(prefs.viewer, id) }.getOrNull()
             val verdict = runCatching { api.verdict(id) }.getOrNull()
-            if (sheet?.programme?.id != prog.id) return@launch // the viewer moved on before the answer landed
-            sheet = Sheet(prog, meta, InfoActions.actions(meta, verdict, place), InfoActions.refusal(meta, verdict), 0, place, verdict)
+            if (sheet?.item != id) return@launch // the viewer moved on before the answer landed
+            sheet = Sheet(
+                programme = prog, detail = meta, actions = InfoActions.actions(meta, verdict, place),
+                refusal = InfoActions.refusal(meta, verdict), place = place, verdict = verdict, row = page(meta),
+            )
         }
     }
 

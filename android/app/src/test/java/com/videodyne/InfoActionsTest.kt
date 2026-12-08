@@ -52,4 +52,51 @@ class InfoActionsTest {
         assertEquals("Play from beginning", InfoActions.resumeLabel(null, direct))
         assertEquals(0.0, InfoActions.resumeAt(null, direct), 0.0)
     }
+
+    // The chip a thumb taps and the button a remote lands on are the same words: one rule, read twice.
+    @Test
+    fun everyChipSaysWhatTheButtonWould() {
+        val place = Place(item = 7, position = 842.0, duration = 7260.0)
+        assertEquals("Play from beginning", InfoActions.label(InfoAction.PLAY, place, direct))
+        assertEquals("Resume at 14:02", InfoActions.label(InfoAction.RESUME, place, direct))
+        assertEquals("Go to Series", InfoActions.label(InfoAction.SERIES, null, null))
+        // a place not worth resuming makes the resume chip say where a play would start
+        assertEquals("Play from beginning", InfoActions.label(InfoAction.RESUME, null, direct))
+    }
+
+    // Two sources, one sheet (`58-anod/a5`): a guide row brings its airing, a rail tile brings none, and both
+    // answer the same readers, so a surface draws a title the same way whichever it was handed.
+    @Test
+    fun aSheetBuiltFromARailNamesTheRowAndDrawsNoAiring() {
+        val detail = ItemDetail(
+            id = 7, title = "Heat", plot = "A crew, a city.", year = 1995,
+            actors = listOf(Actor("Al Pacino")), genres = listOf("Crime"), studios = listOf("Warner"),
+        )
+        val row = LibItem.of(CatalogueRow(id = 7, kind = "movie", title = "Heat", year = 1995), detail)
+        val s = Sheet(row = row, detail = detail)
+        assertEquals(7, s.item)
+        assertEquals("Heat", s.title)
+        assertEquals(1995, s.year ?: 0)
+        assertEquals("A crew, a city.", s.plot)
+        assertEquals(listOf("Al Pacino"), s.cast)
+        assertEquals(listOf("Crime"), s.genres)
+        assertNull(s.start)
+        assertNull(s.end)
+    }
+
+    @Test
+    fun aSheetOverAGuideRowKeepsItsAiringAndItsSubtitle() {
+        val s = Sheet(
+            programme = Programme(
+                id = 3, item = 7, start = 7200.0, end = 9000.0,
+                title = "Heat", subtitle = "The crew", season = 1, episode = 4,
+            ),
+        )
+        assertEquals(7, s.item)
+        assertEquals("Heat", s.title)
+        assertEquals("S1E4 · The crew", s.sub)
+        assertEquals(7200.0, s.start ?: 0.0, 0.0)
+        assertEquals(9000.0, s.end ?: 0.0, 0.0)
+        assertNull(s.row)
+    }
 }
