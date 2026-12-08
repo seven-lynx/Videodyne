@@ -20,14 +20,13 @@ sub init()
     m.retryTimer = m.top.findNode("retry")
     m.refresh = m.top.findNode("refresh")
     m.netWatch = m.top.findNode("netWatch")
+    m.libRetryTimer = m.top.findNode("libRetry")
     m.themeId = apiSetting("theme")
     if m.themeId = "" then m.themeId = "classic"
     m.theme = themeById(m.themeId)
-    m.autoFullscreen = apiSetting("fullscreen") = "1"
     m.mode = "guide"
     m.guideVisible = true
     m.spanMin = 180
-    m.previewRect = invalid
     m.nowX = -1
     m.statusText = ""
     m.toastText = ""
@@ -38,6 +37,12 @@ sub init()
     m.dialogWhat = ""
     m.dialog = invalid
     m.sheet = invalid
+    m.paintFail = ""
+    m.timerFail = ""
+    ' The console's own trail up the scene, so a television that shows nothing says where it stopped: the
+    ' beacon alone ("Pended without Render") cannot tell a scene that never started from one that painted
+    ' into a surface nobody can see.
+    print "[videodyne] boot start"
     playerInit()
     vodInit()
     libInit()
@@ -66,23 +71,27 @@ sub boot()
     m.retryTimer.observeField("fire", "onRetry")
     m.refresh.observeField("fire", "onRefresh")
     m.netWatch.observeField("fire", "onNetWatch")
+    m.libRetryTimer.observeField("fire", "onLibRetry")
     m.tick.control = "start"
     m.airing.control = "start"
     m.refresh.control = "start"
     if apiBase() = "" then
         m.bootPhase = "settings"
         m.statusText = guideNoServerText()
+        print "[videodyne] first frame"
         render()
         settingsOpen()
         return
     end if
     m.bootPhase = "paint"
+    print "[videodyne] first frame"
     render()
     m.bootPhase = "guide"
-    m.tunePending = true
+    m.startPending = true
     ' The guide is read on a task thread (source/net.brs), so this returns before the channels are in; the
-    ' first tune waits for onNetGuide() rather than running on an empty list here. The catch stays for the
-    ' enqueue itself, so a scene that cannot even queue the read still leaves its reason on the paint.
+    ' cursor is placed on the last channel watched once they arrive, and nothing plays until a viewer asks
+    ' for a channel. The catch stays for the enqueue itself, so a scene that cannot even queue the read
+    ' still leaves its reason on the paint.
     try
         guideLoad()
     catch e

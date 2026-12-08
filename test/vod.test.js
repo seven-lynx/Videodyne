@@ -94,7 +94,9 @@ test('the verdict route answers the rung a client must choose, and starts nothin
     const mkv = put(lib('Films'), path.join(root, 'film.mkv'));
     const r = await app.inject({ method: 'GET', url: `/vod/${mkv}/verdict` });
     assert.equal(r.statusCode, 200);
-    assert.deepEqual(r.json(), { id: mkv, mode: 'transcode', duration: 90 });
+    // `container` rides along because a client that opens the file itself has to name what it is to its
+    // own player before anything plays - a Roku sets `streamFormat` from it and sniffs nothing.
+    assert.deepEqual(r.json(), { id: mkv, mode: 'transcode', container: 'mkv', duration: 90 });
     assert.equal(probes, 1, 'one probe answered it');
     const again = await app.inject({ method: 'GET', url: `/vod/${mkv}/verdict` });
     assert.equal(again.json().mode, 'transcode');

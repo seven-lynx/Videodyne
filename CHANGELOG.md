@@ -23,7 +23,8 @@ here.
 - **The Roku channel has the library**, like the TV app: rails with a Home billboard, Movies and TV Shows as
   tabs, a rail's See all with its four orders and its filters, a film's page offering **Play from
   beginning** or **Resume at mm:ss** and **Go to Series**, and a series with its episodes. A file plays
-  through the rung the server's verdict names and reports its place every ten seconds, so a film started on
+  straight off the disk through `GET /vod/:id/file` - the route with a length and a Range, with the verdict's
+  container named to the node - and reports its place every ten seconds, so a film started on
   the Roku resumes in the browser.
 - **A Roku joins with a PIN and carries the server's own switches**: the settings screen holds the nine
   themes, fullscreen-on-select, the advert, announcement, rescan, pause-buffer, stream-size and subtitle
@@ -116,6 +117,146 @@ here.
   and `tools/mvtool.mjs` stay, because they run on your own machine and never needed the key.
 
 ### Fixed
+
+- **The Roku info bar carried the box's own state and never went away, and On Demand read "empty" then an
+  error on a first install.** The banner printed `Starting - state=playing 0x0 seg=0 t=...` for the first
+  half minute - the node's diagnostic, which belongs on the dev console, not a television - and nothing hid
+  it when its five seconds were up, because the one-second tick only ever drew it while it was wanted and
+  never drew it away. The banner says a plain "Starting..." now, and the tick draws it once more when the
+  window closes, so it hides. On a fresh install On Demand showed "The library is empty" while the request
+  was still in flight and turned a slow first answer into an error: the startup scan is still publishing the
+  library, so the Roku gave up at its ten-second transfer floor and the screen said the library was empty.
+  It shows "Loading the library..." now and retries the rows request twice, three seconds apart, before it
+  says empty or names a failure - the "back out and open it again" a viewer had to do by hand. The channel
+  is version 0.2.12 build 24.
+
+- **The Roku channel played a channel's audio over a black screen and then stopped answering the remote.**
+  Two faults on one screen. The picture node sat third in the scene, so an empty `Video` - which paints an
+  opaque black at its own place in the list - carried over the guide. Build 22 hid the node whenever it held
+  nothing, and a `Video` node shown only *after* it is handed its content never gets a video surface: the
+  channel played its sound on a black screen. The node is now the scene's **first child** and always
+  visible: its empty black sits under every screen that covers it, and it is never toggled, so the surface
+  is there the moment `content` is set. Its geometry stays in `MainScene.xml` and the channel writes it
+  nothing but `content` and `control`. The second fault is the freeze: the one-second tick, the airing and
+  retry timers and the network observer were the only framework callbacks with no `try/catch` - the key
+  handler, the paint and the answer handler each already had one - so a stray throw there stopped the
+  render thread that reads the remote while the media thread kept the audio going, which is the "close the
+  app" freeze. Those callbacks are wrapped now, and one that throws prints `[videodyne] <name> failed: ...`
+  and carries on. The console's per-second line also reads the segment's type from `streamingSegment`, the
+  field the platform actually has, so its `seg=` says whether the stream holds video. The channel is version
+  0.2.12 build 23.
+
+- **The Roku guide's chips could not be reached with the remote.** Up from the first channel did nothing -
+  `guideStepRow()` clamped the row and returned - so the strip's cursor could only be moved with Rewind and
+  Fast-forward, and the next arrow sent it back to the grid. On Demand and Settings, the two stops at the
+  far end of the strip, were therefore unreachable, and Settings is the only screen holding the address, the
+  access key and the pair-by-PIN route. Up from the first channel now puts the cursor in the strip on the
+  chip the guide is filtered by, Left and Right walk it (a chip applies as it passes, the last two stops
+  only park), OK opens them, and Down hands the cursor back to the grid on the row it left. The strip draws
+  itself focused and the grid drops its row highlight, so the remote's pointing is visible. Issue #234.
+
+- **The Roku channel's picture node is inert now, and its start reports itself.** A film plays with a picture
+  on the same node in the same full-screen rectangle, so the presentation was never the fault of a channel
+  that plays only its audio; what is left to tell apart is a live stream with no video track from one the
+  box cannot decode. The node is `visible`, 1920x1080 and `[0,0]` from `MainScene.xml` and the channel writes
+  nothing to it but `content` and `control` - never a rectangle, never a visibility - and a chosen program
+  always fills the screen. For the first thirty seconds of a start the banner shows the node's state, the
+  segment type and the stream's own size with a ticking counter, the dev console gets a line a second while
+  a picture is open and a line for every remote press, and the key handler and the paint are wrapped so a
+  throw names itself instead of leaving a frozen frame. The guided preview - the channel in the guide's
+  header - is dormant until a live picture is proven, and the "go fullscreen when a program is chosen"
+  setting goes with it, because a chosen program now always does. The channel is version 0.2.12 build 21.
+
+- **The Roku channel froze with its audio still playing.** Build 19 gave the scene a second `Video` node, on
+  the theory that one node could not be both the whole screen and the guide's hole. A scene will not keep
+  two: one has to be fully stopped and removed, and the second stream fails to get a media player - which
+  is the wedged screen and the dead remote, with the audio path still feeding. There is one `Video` node
+  again, and where it is drawn comes from one function: the whole screen, or the guide's header hole while
+  the guide is up. It is configured while it holds nothing and handed its source afterwards, because the
+  surface is allocated when the content is set, and the same url and rectangle are never opened twice.
+  Nothing of the channel runs inside the node's state observer any more - there is no observer: the state
+  is read from the one-second tick and its consequences applied there, so the code that sees a failure is
+  never the code that acts on it. Opening or closing the guide re-joins the stream once, which is the price
+  of the hole. While a picture is starting, the banner - or the guide's hole itself, when fullscreen-on-select
+  is off and the guide stays up - carries the node's state and what the stream turned out to hold, so a
+  picture that never arrives can be read off the screen. The channel is version 0.2.12 build 20.
+
+- **The Roku channel opened on a channel nobody picked, and the picture still was not on the screen.** Two
+  defects on one path. The start tuned the channel last watched, full screen, over the guide - a channel a
+  viewer had to Back out of before they could look at anything - so the guide is where it lands now, on the
+  row watched last, with nothing playing until a channel is picked. And the picture was drawn on one `Video`
+  node that the guide first sized to its 313x176 header hole and the tune then grew to 1920x1080 while it
+  was already playing: a video surface is allocated when the content is set, and that resize is the path
+  that never came back with a frame. There are two `Video` nodes now - the whole screen and the guide's hole
+  - and the tuned channel is handed from one to the other, so neither is ever resized and only one holds
+  the stream. Roku mixes two playing nodes' audio and its `mute` field is honored on a Premiere+ and ignored
+  on a Streaming Stick, which is why one at a time rather than one muted. The guide cuts its hole only while
+  the preview holds the picture, the header otherwise stays solid with its poster, and the dev console gains
+  one `[videodyne] picture ...` line per tune: the node, its rectangle, and what the stream held. The
+  channel is version 0.2.12 build 19.
+
+- **The Roku channel played a channel's audio and never its picture.** Roku composites a `Video` node's
+  picture on a plane behind the entire graphics plane, whatever the child order - the answer Roku's own
+  documentation gives is a cut-out in the overlay - and this channel painted an opaque 1920x1080 rectangle
+  over the whole screen and left it there: the scene's backdrop, the guide's own background over the hole
+  its header reserves for the preview, and the library screen over a film it had just started. What plays
+  is framed rather than covered now: the guide paints its background and its header panel around the hole
+  the picture is placed in, and a film plays on its own screen with the library stepped out of the way.
+  **The first start also stops failing with `The guide answer could not be shown: Type Mismatch`**: the
+  registry answers text and `Int()` takes a number, so the channel last watched - the one thing every
+  install that has watched anything carries - threw inside the guide's own handler, which left the guide
+  drawn and the first tune never run. It is read with `Val()`, a channel number typed into the dialog is
+  checked before it is compared, and the suite follows a registry value to its conversion instead of the
+  call. The channel is version 0.2.12 build 18.
+
+- **Four strings a viewer reads on the Roku spelled program the British way**: the guide's hint line, the
+  sentence a cursor parked on a program that has not started leaves, and two settings rows. They are American
+  now. The identifiers and comments around them keep the spelling they had - the guide's program lookup, the
+  field the guide answer carries and the library path are a rename with an API change in it, ruled out of
+  scope in PLAN LANG, and a sweep of prose that no viewer sees would bury this fix. The channel is version
+  0.2.12 build 17.
+
+- **A Roku spun on a film and then sat there.** Anything the verdict did not call `direct` was played
+  through `GET /vod/:id/stream`, which answers a fragmented-MP4 pipe with no `content-length` and no
+  `accept-ranges`; Roku's player opens neither, so the node stayed in `buffering` and the viewer got a
+  spinner with no way back to anything. Every rung now fetches `GET /vod/:id/file` - the route with a length
+  and a Range, and the one the Android client already chose - and the verdict's new `container` field tells
+  the node what it is holding, because `streamFormat` is read before the first byte is. A resume is the
+  node's own `playStart` rather than a seek written before it is playing, which it silently dropped; a file
+  the box cannot decode leaves one sentence naming the container; a start that never reaches a frame gives
+  the remote back after 25 seconds; a film that reaches its end returns to the library instead of its last
+  frame; and the number-entry dialog is closed when it is answered, so the remote is not posted into a
+  keyboard nobody can see. `container` is additive - a client that ignores it parses the verdict unchanged.
+
+- **A Roku refused to change channel during an advert break.** Every channel answered that its program had
+  not started yet: a break sits between two programs, the lookup the tune test asked answers the one that
+  follows it, and any answer read as "something else is on air", so no channel could be tuned from the guide
+  for the length of every break. It asks the strict "what airs at this instant" now - which is GuideNav's
+  `current`, beside `atNow`'s next-program fallback - so a gap in the schedule is a channel, as it always was
+  on the TV app. A cursor parked on a program that has not started still says so, because that press was not
+  a request for the channel.
+
+- **The Roku guide still sat in the middle of the screen, with 96 pixels of nothing on each side.** The
+  layout was drawn from a literal inset of 96 and a literal width of 1728 in five places - the chip strip,
+  the header and its preview hole, the ruler, the grid and both hint lines - so a 1920-wide television
+  showed a guide spanning 96..1824 with the theme's own background at each edge. The bottom had the same
+  arithmetic in a second place: rows of 90 ended at 952 and the two lines under them at 1016 of 1080. One
+  pair of helpers now answers both - `guidePadX()` is 48, `guideWidth()` is 1920 minus it twice - and the
+  rows are 96 tall, so the grid runs 322..994 and the hint and the ad-break sentence under it end at 1062.
+
+- **The Roku guide stopped two-thirds of the way down the screen and clipped every title it drew.** Seven
+  rows of 54 ended at y=700 of 1080 with the hint line immediately under them, so a 1080p television showed
+  the guide and then a third of a screen of the theme's own background. The rows now run at the TV app's own
+  rhythm - 46dp scaled by the screen's height, which is 90 at 1080 - and seven of them reach 952, with the
+  hint and the ad-break sentence under them where they can be read. The clipping had a second cause: the
+  channel picks one of Roku's fixed system fonts for a size it asks for, and that font is taller than the
+  number asked for, so a box sized from the number cut the top and bottom off every line. A cell's title and
+  its subtitle asked for 20 and 18, which is the same font both times, in a 26 and a 22 pixel box two pixels
+  apart - which is why the titles looked squashed and ran through each other. Every line in the guide, its
+  header and the banner over the picture now takes its height from `lineFor()`, the family's own height plus
+  Roku's leading, and the row height and the visible count are read from one pair of helpers so the hint
+  under the grid can never again be placed by a second copy of the arithmetic. The channel is version
+  0.2.12 build 16.
 
 - **A Roku listed no channels on a server that had them, and said only that the answer could not be
   shown.** `guideChips()` de-duplicated a channel group by asking the array for the position of a value it

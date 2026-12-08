@@ -87,8 +87,11 @@ function filmKey(key as string, press as boolean) as boolean
     return false
 end function
 
-' A channel number asked for in a dialog, because a Roku remote has no digits (plan D7). The dialog's
-' text is read after it closes; anything that is not a number lands on nothing and says so.
+' A channel number asked for in a dialog, because a Roku remote has no digits (plan D7). The dialog is
+' closed before the number is used, and its text is read while it is still open - the close is what clears
+' the field. A Dialog does not dismiss itself when one of its buttons is selected, and one left up holds
+' the focus, so every key of the remote would go to a keyboard nobody can see any more: that is a channel
+' that looks frozen, and the same rule settings_conn.brs keeps for the same reason.
 sub askNumber()
     dlg = CreateObject("roSGNode", "KeyboardDialog")
     dlg.title = "Channel number"
@@ -105,8 +108,13 @@ sub onNumberDialog()
     m.dialog = invalid
     if dlg = invalid then return
     value = dlg.text.Trim()
+    dlg.close = true
+    m.top.dialog = invalid
+    ' StrToI() answers invalid for text that is not an integer, and `invalid <= 0` throws the same Type
+    ' Mismatch a registry string handed to Int() does - so the empty field Go can be pressed on is checked
+    ' before it is compared.
     n = StrToI(value)
-    if n <= 0 then return
+    if n = invalid or n <= 0 then return
     enterDigitText(value)
 end sub
 
@@ -114,7 +122,7 @@ end sub
 ' on the one place a number becomes a row.
 sub enterDigitText(text as string)
     n = StrToI(text)
-    if n <= 0 then return
+    if n = invalid or n <= 0 then return
     idx = guideRowForNumber(n)
     if idx >= 0 then
         m.selRow = idx

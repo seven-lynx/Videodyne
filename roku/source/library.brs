@@ -26,6 +26,7 @@ sub libInit()
     m.libChipZone = false
     m.libError = ""
     m.libLoading = false
+    m.libRetry = 0
     m.libFrom = "rails"
 end sub
 
@@ -62,15 +63,14 @@ end sub
 ' One screen of rails, plus the facet counts a grid behind it will draw (GET /api/ondemand/rows).
 sub libLoadRails()
     if apiBase() = "" then return
+    m.libLoading = true
     netGet("rows", apiPath("rows", 0) + "?screen=" + m.libScreen + "&viewer=" + apiViewer(), "rails", invalid)
 end sub
 
 sub onNetRails(answers as object, ctx as object)
     answer = netAnswer(answers, "rows")
     if not answer.ok then
-        m.libError = "The library did not answer (" + answer.error + ")."
-        m.libLoading = false
-        render()
+        libRetryOr("The library did not answer (" + answer.error + ").")
         return
     end if
     m.libRows = []
@@ -86,9 +86,16 @@ sub onNetRails(answers as object, ctx as object)
             })
         end for
     end if
+    ' A page with no rails on a fresh install is a startup scan still publishing the library, not an empty
+    ' one: the second open a viewer had to do by hand is this retry.
+    if m.libRows.Count() = 0 and m.libRetry < 2 then
+        libRetryOr("")
+        return
+    end if
     m.libFacets = fieldOf(answer.data, "facets", invalid)
     m.libCursor = { row: 0, tile: 0 }
     m.libLoading = false
+    m.libRetry = 0
     m.libError = ""
     render()
 end sub
@@ -104,20 +111,54 @@ sub libLoadGrid()
     m.libView = "grid"
     m.libCursor = { row: 0, tile: 0 }
     m.libChipZone = false
+    m.libLoading = true
     netGet("catalogue", url, "grid", invalid)
 end sub
 
 sub onNetGrid(answers as object, ctx as object)
     answer = netAnswer(answers, "catalogue")
     if not answer.ok then
-        m.libError = "The library did not answer (" + answer.error + ")."
-        render()
+        libRetryOr("The library did not answer (" + answer.error + ").")
         return
     end if
     m.libItems = fieldOf(answer.data, "items", [])
     m.libFacets = fieldOf(answer.data, "facets", m.libFacets)
+    m.libLoading = false
+    m.libRetry = 0
     m.libError = ""
     render()
+end sub
+
+' A request that failed - or a screen of rails with nothing on it, which on a fresh install is a startup
+' scan still publishing the library - is asked again twice, three seconds apart, before the screen says
+' anything. Backing out of On Demand and opening it again was the manual version of this retry: by the second
+' open the scan had finished and the rails filled. The last attempt is what the sentence describes, so a
+' server that is really down still ends on its own reason instead of a spinner.
+sub libRetryOr(message as string)
+    if m.libRetry < 2 then
+        m.libRetry = m.libRetry + 1
+        m.libLoading = true
+        m.libError = ""
+        render()
+        if m.libRetryTimer <> invalid then
+            m.libRetryTimer.control = "stop"
+            m.libRetryTimer.control = "start"
+        end if
+        return
+    end if
+    m.libLoading = false
+    m.libError = message
+    render()
+end sub
+
+' The retry timer's one job: ask again for the page still on screen, and only that page.
+sub onLibRetry()
+    if m.mode <> "library" then return
+    if m.libView = "grid" then
+        libLoadGrid()
+    else if m.libView = "rails" then
+        libLoadRails()
+    end if
 end sub
 
 ' A space in a genre is the one character that has to be escaped for the catalogue's own query.

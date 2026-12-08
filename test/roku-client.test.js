@@ -263,6 +263,25 @@ test('the guide strip ends in On demand and Settings, and a chip changes the row
     'a chip moved the highlight and the counts over a list that never changed');
   assert.match(keys, /libOpen\(\)/, 'the guide has no way to open the library');
   assert.match(keys, /m\.stripIdx = m\.chips\.Count\(\)/, 'OK on On demand is the chain the strip needs');
+  // The strip is a place the arrows enter and leave (#234). Without that the chips - and the two stops
+  // after them, On Demand and Settings - could only be reached with Rewind and Fast-forward, and the next
+  // arrow threw the cursor back out, so Settings was unreachable from the guide at all.
+  const draw = read('source/view_guide.brs');
+  assert.match(guide, /m\.stripFocus = false/, 'the strip starts with the cursor in it');
+  assert.match(nav, /^function guideStripEnter\(\) as boolean/m, 'nothing can put the cursor in the strip');
+  assert.match(nav, /m\.stripFocus = true[\s\S]*m\.stripIdx = guideStripIndex\(\)/,
+    'entering the strip does not park the cursor on the chip the guide is filtered by');
+  assert.match(nav, /^sub guideStripExit\(\)/m, 'nothing can bring the cursor back out of the strip');
+  assert.match(keys, /if key = "up" then[\s\S]*if m\.selRow = 0 and guideStripEnter\(\) then/,
+    'Up from the first channel does not reach the strip');
+  assert.match(keys, /if m\.stripFocus then[\s\S]*if key = "down" then\s*\r?\n\s*guideStripExit\(\)/,
+    'Down inside the strip does not hand the cursor back to the grid');
+  assert.match(keys, /if m\.stripFocus then[\s\S]*guideStepFilter\(1\)/,
+    'Left and Right do not walk the strip while the cursor is in it');
+  assert.match(draw, /if m\.stripFocus then mkBorder\(g, x, y, w, 46, t\.selLine, 2\)/,
+    'the strip does not draw itself focused');
+  assert.match(draw, /selected = row = m\.selRow and not m\.stripFocus/,
+    'the grid keeps its own highlight while the cursor is in the strip');
 });
 
 test('the scene paints before it asks for anything, and a start-up that throws says why', () => {
@@ -289,6 +308,17 @@ test('the scene paints before it asks for anything, and a start-up that throws s
   const boot = body('boot');
   assert.ok(boot.indexOf('render()') >= 0 && boot.indexOf('render()') < boot.indexOf('guideLoad()'),
     'the first frame is painted before the guide is loaded');
+  // The console's own trail up the scene, so a television showing nothing can say where it stopped.
+  assert.match(code(init), /print "\[videodyne\] boot start"/, 'init() says nothing on the console');
+  assert.match(boot, /print "\[videodyne\] first frame"[\s\S]*render\(\)/,
+    'boot() paints without saying so on the console');
+  // A paint that throws must not be silent: the last build that swallowed it came up black and said
+  // nothing, and a black screen with no sentence on it is indistinguishable from a dead channel.
+  const paint = code(read('source/view.brs'));
+  assert.match(paint, /catch e[\s\S]*print "\[videodyne\] paint failed: " \+/, 'a paint that throws says nothing');
+  assert.match(paint, /m\.paintFail = msg[\s\S]*m\.status\.text = "Videodyne could not draw a frame: "/,
+    'a paint that throws leaves a black screen instead of a sentence');
+  assert.match(code(read('components/MainScene.brs')), /m\.paintFail = ""/, 'm.paintFail is read before init() sets it');
   const fail = body('bootFail');
   assert.ok(!/\brender\(|\bapi[A-Z]/.test(fail),
     'bootFail must write the label alone: render() is the thing that may have thrown');
@@ -305,10 +335,16 @@ test('the scene paints before it asks for anything, and a start-up that throws s
     const marker = `m\\.bootPhase = "${phase}"[\\s\\S]*?${step.replace(/[()]/g, '\\$&')}`;
     assert.match(boot, new RegExp(marker), `boot() must set m.bootPhase = "${phase}" before ${step}`);
   }
-  // The first tune moved off boot: the channels arrive on the task thread after boot returns, so the tune
-  // waits in onNetGuide for the list it needs instead of running on the empty one at boot.
-  assert.match(read('source/guide.brs'), /m\.tunePending[\s\S]*firstTune\(\)/,
-    'the first tune must run where the loaded channels are, not on the empty list at boot');
+  // The start places the cursor, and the channels arrive on the task thread after boot returns, so it
+  // waits in onNetGuide for the list it needs. It never tunes: a channel this channel opened by itself is
+  // one a viewer had to Back out of before they could look at anything.
+  assert.match(read('source/guide.brs'), /m\.startPending[\s\S]*guideStart\(\)/,
+    'the cursor is not placed where the loaded channels are');
+  assert.doesNotMatch(boot, /playerTune\(/, 'the start tunes a channel nobody asked for');
+  assert.doesNotMatch(read('source/guide.brs'), /playerTune\(/, 'the guide answer tunes a channel by itself');
+  const start = read('source/view.brs').match(/^sub guideStart\(\)[\s\S]*?\nend sub/m);
+  assert.ok(start, 'source/view.brs has no sub guideStart()');
+  assert.doesNotMatch(start[0], /playerTune\(/, 'the first channel is played before a viewer picks one');
   assert.match(boot, /try[\s\S]*guideLoad\(\)[\s\S]*catch e[\s\S]*m\.statusText[\s\S]*end try/,
     'a guide that throws while it loads must leave the painted guide and a sentence, not a failure screen');
   assert.match(fail, /m\.bootPhase/, 'the failure screen names the step it stopped in');
@@ -362,16 +398,25 @@ test('a dialog closes before it is answered, and an address is proven before it 
   // An address with no port is the shape a viewer types, and the port an HTTP client assumes is not the
   // one the container publishes.
   assert.match(read('source/api.brs'), /":8420"/, 'the published port is not filled in for an address that omits one');
-  // `lastChannel` is absent until a channel has been watched once, and Int() of an absent registry value
-  // is a throw inside the first start that ever reaches the guide - which is a fresh install on a working
-  // server. Every registry value read as a number is therefore tested first.
+  // `lastChannel` is text in the registry and Int() takes a number, so Int("12") is a Type Mismatch thrown
+  // inside the first start that ever reaches the guide - which is the sentence a viewer reads over a guide
+  // that has drawn: "The guide answer could not be shown: Type Mismatch". This case caught the inline
+  // `Int(apiSetting(...))` and a value saved to a local first went straight past it, so the value is
+  // followed rather than the call: whatever is assigned from the registry and then handed to Int() fails
+  // here, and the conversion that reads a number out of text is Val().
   const unguarded = [];
   for (const file of files().filter((f) => f.endsWith('.brs'))) {
-    read(file).split(/\r?\n/).forEach((line, i) => {
-      if (/Int\(\s*apiSetting\(/.test(line.replace(/^\s*'.*$/, ''))) unguarded.push(`${file}:${i + 1}`);
-    });
+    const src = read(file).split(/\r?\n/).filter((line) => !/^\s*'/.test(line)).join('\n');
+    if (/Int\(\s*apiSetting\(/.test(src)) unguarded.push(`${file}: Int() of a registry read, inline`);
+    for (const hit of src.matchAll(/^\s*([\w.]+)\s*=\s*apiSetting\(/gm)) {
+      const name = hit[1];
+      const asNumber = new RegExp(`Int\\(\\s*${name.replace(/\./g, '\\.')}\\s*\\)`);
+      if (asNumber.test(src)) unguarded.push(`${file}: Int(${name}), a registry value that is text`);
+    }
   }
-  assert.deepEqual(unguarded, [], 'a registry value read as a number, which Int() throws on when it is absent');
+  assert.deepEqual(unguarded, [], 'a registry value handed to Int(), which is a Type Mismatch on the device');
+  assert.match(read('source/view.brs'), /want = Int\(Val\(saved\)\)/,
+    'the saved channel is not read out of the registry with the conversion that takes text');
   // The registry outlives the package, so a reinstall comes back holding the address that did not work:
   // one row clears it, and that row is on the screen a start that failed still leaves reachable.
   assert.match(read('source/settings.brs'), /kind: "forget"/, 'the settings screen has no way out of a stored address');
@@ -477,8 +522,8 @@ test('the status is drawn once, and its sentence is derived rather than left beh
   // it, the label is only for a surface with no panel, and the header stops telling a connected viewer to
   // set an address he has already set.
   const code = (text) => text.split(/\r?\n/).filter((line) => !/^\s*'/.test(line)).join('\n');
-  const render = code(read('source/view.brs')).match(/^sub render\(\)[\s\S]*?\nend sub/m);
-  assert.ok(render, 'source/view.brs has no render()');
+  const render = code(read('source/view.brs')).match(/^sub renderNow\(\)[\s\S]*?\nend sub/m);
+  assert.ok(render, 'source/view.brs has no renderNow()');
   assert.match(render[0], /guideDraws/, 'the scene label and the guide panel are never told apart');
   assert.match(render[0], /not guideDraws/, 'the label is drawn over the guide that draws the same sentence');
   const close = code(read('source/settings.brs')).match(/^sub settingsClose\(\)[\s\S]*?\nend sub/m);
@@ -556,4 +601,318 @@ test('a channel group is collected by lookup, and the library and the sheet ask 
   assert.match(read('source/view_sheet.brs'), /listHas\(actions, "resume"\)/,
     'the sheet reads its action list by a member that cannot exist');
 });
+
+/** The arguments of one call, split at that call's own commas and not at one inside a string or a call. */
+function callArgs(src, open) {
+  const out = [];
+  let depth = 0;
+  let cur = '';
+  let quote = false;
+  for (let i = open; i < src.length; i += 1) {
+    const c = src[i];
+    if (quote) {
+      cur += c;
+      if (c === '"') quote = false;
+      continue;
+    }
+    if (c === '"') { quote = true; cur += c; continue; }
+    if ('([{'.includes(c)) { depth += 1; if (depth === 1) continue; }
+    if (')]}'.includes(c)) {
+      depth -= 1;
+      if (depth === 0) { out.push(cur.trim()); return out; }
+    }
+    if (c === ',' && depth === 1) { out.push(cur.trim()); cur = ''; continue; }
+    cur += c;
+  }
+  return out;
+}
+
+/** What `lineFor()` answers, mirrored for a case that cannot run BrightScript; a 34 request gets 52. */
+const LINE_FOR = [52, 44, 42, 34, 30];
+function lineFor(px) {
+  if (px >= 34) return LINE_FOR[0];
+  if (px >= 27) return LINE_FOR[1];
+  if (px >= 21) return LINE_FOR[2];
+  if (px >= 18) return LINE_FOR[3];
+  return LINE_FOR[4];
+}
+
+test('every label in the guide and the banner sits in a box that holds its font', () => {
+  // The guide's cells put a 20 and an 18 request in a 26 and a 22 box two pixels apart. `fontFor()` renders
+  // both at SmallBoldSystemFont, whose own line is taller than either box, so every title was clipped top
+  // and bottom and its subtitle ran through it. A caller never sees that: the request it passed is not the
+  // size drawn. `lineFor()` is the channel's one answer to "how tall is this line", and this case reads the
+  // calls instead of trusting the numbers - a literal box shorter than the family's line fails here.
+  const own = read('source/draw.brs').match(/^function lineFor\([\s\S]*?\r?\nend function/m);
+  assert.ok(own, 'source/draw.brs has no lineFor()');
+  const answers = [...own[0].matchAll(/return (\d+)/g)].map((m) => Number(m[1]));
+  assert.deepEqual(answers, LINE_FOR, 'lineFor() answers heights this suite does not know, so its mirror is stale');
+
+  const offenders = [];
+  for (const file of ['source/view_guide.brs', 'source/view_osd.brs']) {
+    const src = read(file);
+    for (const hit of src.matchAll(/\b(mkLine|mkLabel)\s*\(/g)) {
+      const [, , , , height, , px] = callArgs(src, hit.index + hit[0].length - 1); // parent, x, y, w, h, text, px, colour
+      if (!/^\d+$/.test(height ?? '') || !/^\d+$/.test(px ?? '')) continue;
+      const need = lineFor(Number(px));
+      if (Number(height) < need) {
+        const line = src.slice(0, hit.index).split(/\r?\n/).length;
+        offenders.push(`${file}:${line}: a ${px} request in a ${height} box, which needs ${need}`);
+      }
+    }
+  }
+  assert.deepEqual(offenders, [], 'a label is shorter than the line of the font it asks for');
+});
+
+test('the guide places its hint from the same geometry as its rows', () => {
+  // The rows were seven of 54 from y0=322 and the hint under them was drawn at `322 + 54 * 7` - a second
+  // copy of the arithmetic. The copy is what went wrong: the rows were less than two-thirds the height the
+  // TV app gives them, so seven of them ended at y=700 of 1080 and the rest of the screen was the theme's
+  // own background. Both read one pair of helpers now, and a height that leaves the screen half empty fails
+  // here rather than at the television.
+  const draw = read('source/view_guide.brs');
+  const height = draw.match(/^function guideRowHeight\(\) as integer\s*\r?\n\s*return (\d+)/m);
+  const count = draw.match(/^function guideRowsVisible\(\) as integer\s*\r?\n\s*return (\d+)/m);
+  assert.ok(height && count, 'source/view_guide.brs has no guideRowHeight()/guideRowsVisible()');
+  const bottom = 322 + Number(height[1]) * Number(count[1]);
+  assert.ok(bottom >= 980, `the grid's last row ends at y=${bottom}, which leaves a 1080 screen half empty`);
+  assert.ok(bottom + 2 * lineFor(16) <= 1080,
+    `the grid ends at y=${bottom} and its two hint lines run off the bottom of the screen`);
+  assert.match(draw, /rowH = guideRowHeight\(\)/, 'the grid draws a row height of its own');
+  assert.match(draw, /visible = guideRowsVisible\(\)/, 'the grid draws a row count of its own');
+  assert.match(draw, /y = 322 \+ guideRowHeight\(\) \* guideRowsVisible\(\)/,
+    'the hint under the grid is placed by its own copy of the row arithmetic');
+  assert.doesNotMatch(draw, /54 \* 7|322 \+ 54/, 'the row arithmetic is written twice');
+  // The sides were the other half of the same report: every piece of the guide started 96 px in from the
+  // edge and was 1728 wide, so a 1920-wide screen carried 96 px of nothing on each side. One pair of
+  // helpers answers both questions, and a piece still placed at the old inset fails here.
+  const pad = draw.match(/^function guidePadX\(\) as integer\s*\r?\n\s*return (\d+)/m);
+  assert.ok(pad, 'source/view_guide.brs has no guidePadX(), so each piece of the guide insets itself');
+  assert.ok(Number(pad[1]) <= 64,
+    `the guide is inset ${pad[1]} px from each edge, which is the empty side a viewer reported`);
+  assert.match(draw, /^function guideWidth\(\) as integer\s*\r?\n\s*return 1920 - 2 \* guidePadX\(\)/m,
+    'the guide width is a second copy of the arithmetic instead of 1920 minus its own two margins');
+  const inset = [
+    [/\bmk(?:Rect|Line)\(g, 96, /, 'a piece of the guide still starts 96 px in from an edge'],
+    [/x = 96\b/, 'the strip still starts 96 px in from an edge'],
+    [/1920 - 96\b/, 'the header still ends 96 px in from an edge'],
+    [/\b1728\b/, 'a piece of the guide is still 1728 wide instead of the width between its margins'],
+  ];
+  assert.deepEqual(inset.filter(([re]) => re.test(draw)).map(([, why]) => why), []);
+});
+
+test('a channel tunes between two programs, because it is on air through its adverts', () => {
+  // A viewer pressed OK over a channel during an instream break and was told the program had not started
+  // yet, with every other channel saying the same: a break sits between two programs, the cursor lands on
+  // the one that follows it, and `guideTuneable` asked `guideProgrammeAt` - which answers that next
+  // program rather than nothing - so the last line of the test could never be true. GuideNav splits the
+  // two questions (`current` is strict, `atNow` falls back to the next program) and `tunable` asks the
+  // strict one. The port keeps that split, in the same words.
+  const nav = read('source/guide_nav.brs');
+  const now = nav.match(/^function guideProgrammeNow\(channelId as dynamic, at as dynamic\) as dynamic[\s\S]*?\nend function/m);
+  assert.ok(now, 'source/guide_nav.brs has no guideProgrammeNow(), so a gap has no strict "what airs"');
+  assert.match(now[0], /if guideAirsAt\(p, at\) then return p/, 'guideProgrammeNow() is not the strict answer');
+  assert.match(now[0], /^\s*return invalid$/m, 'a gap between programs is answered as something airing');
+  assert.doesNotMatch(now[0], /p\.start > at/, 'guideProgrammeNow() carries guideProgrammeAt()\'s fallback');
+  const at = nav.match(/^function guideProgrammeAt\(channelId as dynamic, at as dynamic\) as dynamic[\s\S]*?\nend function/m);
+  assert.ok(at, 'source/guide_nav.brs has no guideProgrammeAt()');
+  assert.match(at[0], /if p\.start > at then return p/,
+    'guideProgrammeAt() lost the fallback that lands a viewer on the next program');
+  const tune = nav.match(/^function guideTuneable\(row as dynamic\) as boolean[\s\S]*?\nend function/m);
+  assert.ok(tune, 'source/guide_nav.brs has no guideTuneable()');
+  assert.match(tune[0], /return guideProgrammeNow\(ch\.id, guideNow\(\)\) = invalid/,
+    'the tune test asks where a viewer lands rather than what airs, so a break refuses the channel');
+  assert.doesNotMatch(tune[0], /guideProgrammeAt\(/, 'the tune test still asks where a viewer lands');
+});
+
+test('a film is played from the file, because a Roku cannot open the pipe', () => {
+  // The report was a spinner that never became a picture. `/vod/:id/stream` answers a fragmented-MP4 pipe:
+  // chunked, with no `content-length` and no `accept-ranges`, and Roku's player opens neither - the node
+  // spins on the response and the channel looks frozen, with nothing on the screen to say why. So the file
+  // is what is asked for, for every rung, and the verdict's `container` is what the node is told it is:
+  // `streamFormat` is read before a byte is, and Roku sniffs nothing behind a name it does not know.
+  const api = read('source/api.brs');
+  assert.match(api, /^function apiVodFileUrl\(itemId as dynamic\) as string/m, 'source/api.brs has no apiVodFileUrl()');
+  assert.match(api, /return apiUrl\(apiPath\("file", itemId\)\)/, 'the film URL is not the file route');
+  assert.doesNotMatch(api, /apiPath\("stream"/, 'the channel asks for the pipe, which its player cannot open');
+  assert.doesNotMatch(api, /apiVodUrl\(/, 'apiVodUrl() still chooses between two routes');
+  const vod = read('source/vod.brs');
+  assert.match(vod, /playerOpen\(apiVodFileUrl\(id\), vodStreamFormat\(container\), at\)/,
+    'vodPlay() asks for something other than the file, or does not name its container and its start offset');
+  assert.match(vod, /^sub vodPlay\([\s\S]*?playerShut\(\)[\s\S]*?playerOpen\(/m,
+    'a film is opened on a node that still holds a channel, so the surface is the channel\'s rectangle');
+  assert.doesNotMatch(vod, /m\.video\.content =/, 'vodPlay() gives the video node its source behind playerOpen()\'s back');
+  const playerSrc = read('source/player.brs');
+  assert.match(playerSrc, /if Int\(startAt\) > 0 then content\.playStart = Int\(startAt\)/,
+    'a resume is a seek written before the node is playing: it belongs on content.playStart');
+  const fmt = vod.match(/^function vodStreamFormat\(container as string\) as string[\s\S]*?\nend function/m);
+  assert.ok(fmt, 'source/vod.brs has no vodStreamFormat()');
+  assert.match(fmt[0], /if c = "mp4" or c = "m4v" or c = "mov" then return "mp4"/,
+    'the three MP4 spellings are not one name for the player');
+  assert.match(fmt[0], /^\s*return c$/m, 'a container Roku has no name for is not passed through as it stands');
+  assert.doesNotMatch(vod, /vodSeekPipe|base: /, 'the pipe path and its start offset are still in the channel');
+  // A start that never reaches a frame, and a file the box cannot decode: both have to end with the remote
+  // in the viewer's hand and a sentence naming what failed, because the spinner answered nothing at all.
+  const player = read('source/player.brs');
+  assert.match(player, /m\.video\.seek = target/, 'a film step is not the node\'s own seek');
+  assert.match(player, /if m\.buffering then\s*\r?\n\s*m\.bufferTicks = m\.bufferTicks \+ 1/,
+    'nothing counts the seconds a start spends buffering');
+  assert.match(player, /m\.bufferTicks > 25/, 'the spinner is allowed to last forever');
+  assert.match(player, /That file would not play on this Roku \(" \+ container \+ "\)/,
+    'a file that will not play does not say what it is');
+  assert.match(player, /print "\[videodyne\] video "; state/, 'the video state reaches no console');
+  // Every caller hands over the container the verdict named; a five-argument call is that contract.
+  for (const file of ['source/sheet.brs', 'source/lib_chips.brs']) {
+    const call = read(file).match(/^\s*vodPlay\(([^)]*)\)/m);
+    assert.ok(call, `${file} has no vodPlay() call`);
+    assert.equal(call[1].split(',').length, 5, `${file} calls vodPlay() with ${call[1].split(',').length} arguments`);
+    assert.match(call[1], /container$/, `${file} calls vodPlay() without the container it read from the verdict`);
+  }
+  // The number dialog is a Dialog like the keyboard one: left up it holds the focus, and every key of the
+  // remote goes to a keyboard the viewer can no longer see - the same freeze as settings_conn.brs's.
+  const kp = read('source/keys_player.brs').replace(/^\s*'.*$/gm, '');
+  const num = kp.match(/^sub onNumberDialog\(\)[\s\S]*?\nend sub/m);
+  assert.ok(num, 'source/keys_player.brs has no sub onNumberDialog()');
+  assert.match(num[0], /dlg\.close = true/, 'the number dialog is left up, so every key goes to it');
+  assert.match(num[0], /m\.top\.dialog = invalid/, 'the dialog is left on the scene, holding the focus');
+});
+
+test('the picture is drawn on a plane behind every screen, so a screen may only frame it', () => {
+  // Roku composites a Video node's picture on a plane behind the whole graphics plane, whatever the child
+  // order: developer.roku.com's own answer to "how to place a label on a video node" is that the video is
+  // always behind the graphics and the overlay needs a cut-out. Every screen in this channel painted an
+  // opaque 1920x1080 rectangle - the scene's own `bg` first, then the guide over its own preview - so a
+  // channel played its audio under a picture nothing could show, and a film played under the library
+  // screen that opened it. A screen may frame the picture and leave a hole; it may not fill that hole.
+  const scene = read('components/MainScene.xml');
+  const children = scene.slice(scene.indexOf('<children>'), scene.indexOf('</children>'));
+  const covering = [...children.matchAll(/<(Rectangle|Poster)\b[^>]*>/g)]
+    .filter((m) => /width="1920"/.test(m[0]) && /height="1080"/.test(m[0]));
+  assert.deepEqual(covering.map((m) => m[0]), [],
+    'a node that covers the whole screen is over the picture plane, whatever is drawn underneath it');
+  const draw = read('source/draw.brs').replace(/^\s*'.*$/gm, '');
+  assert.match(draw, /^sub mkRectAround\(/m,
+    'source/draw.brs has no mkRectAround(), which is the only way an overlay leaves a picture visible');
+  const guide = read('source/view_guide.brs');
+  const hole = guide.match(/^function guidePreviewRect\([^)]*\) as object[\s\S]*?\r?\nend function/m);
+  assert.ok(hole, 'source/view_guide.brs has no guidePreviewRect(), so the hole and the panel are two copies');
+  assert.match(hole[0], /guideHeaderY\(\)/, 'the hole is placed by its own copy of the header arithmetic');
+  const bg = guide.match(/^sub renderGuide\(\)[\s\S]*?\r?\nend sub/m);
+  assert.ok(bg, 'source/view_guide.brs has no sub renderGuide()');
+  assert.match(bg[0], /if m\.inHole then hole = guidePreviewRect\(t\)[\s\S]*mkRectAround\(g, 0, 0, 1920, 1080, hole/,
+    'the guide paints its background over the picture it is previewing, or cuts a hole nothing is behind');
+  assert.doesNotMatch(bg[0], /\bmkRect\(g, 0, 0, 1920, 1080/, 'the guide background covers the whole picture plane');
+  const header = guide.match(/^sub drawHeader\([\s\S]*?\r?\nend sub/m);
+  assert.ok(header, 'source/view_guide.brs has no sub drawHeader()');
+  assert.match(header[0], /if hole = invalid then\s*\r?\n\s*mkRect\(g, pad, y, guideWidth\(\), h, t\.top1\)/,
+    'the header is not painted solid when no picture is behind it');
+  assert.match(header[0], /mkRectAround\(g, pad, y, guideWidth\(\), h, hole, t\.top1\)/,
+    'the header panel is painted over the hole instead of around it');
+  // One Video node, and nothing of ours runs inside its state observer - because there is none. A scene
+  // does not keep two Video nodes (one has to be fully stopped and removed, and a second stream fails to
+  // get a media player), and a media node torn down from its own state callback, with the screen repainted
+  // from it, is how this channel left its remote with nothing to say while the audio played on.
+  const player = read('source/player.brs');
+  const videos = [...scene.matchAll(/<Video\b[^>]*>/g)].map((m) => m[0]);
+  assert.equal(videos.length, 1, `the scene declares ${videos.length} Video nodes, and it will not keep two`);
+  // The picture node is the scene's first child and always visible, and no screen ever shows or hides it: an
+  // empty one then paints black behind everything that covers it, and a picture is never started on a node
+  // that was hidden while its content was set - build 22's audio over a black screen. The first place in the
+  // list is what puts the empty surface behind the guide.
+  const firstChild = children.replace(/^<children>/, '').replace(/<!--[\s\S]*?-->/g, '').trim();
+  assert.ok(/^<Video\b/.test(firstChild),
+    'the picture node is not the scene\'s first child, so its empty black is painted over a screen above it');
+  assert.match(videos[0], /visible="true"/,
+    'the picture node is hidden, and a node shown only after its content is set never gets a video surface');
+  assert.deepEqual([...player.matchAll(/observeField\(\s*"state"/g)].map((m) => m[0]), [],
+    'the picture watches its own state, so a callback runs inside a state change');
+  const open = player.match(/^sub playerOpen\(url as string, format as string, startAt as dynamic\)[\s\S]*?\r?\nend sub/m);
+  assert.ok(open, 'source/player.brs has no playerOpen(), so the node is given content in more than one place');
+  const touched = [...(player + read('source/vod.brs')).matchAll(/m\.video\.(translation|width|height|visible)\s*=/g)].map((m) => m[0]);
+  assert.deepEqual(touched, [], 'the picture node is moved, resized or shown by the channel');
+  assert.match(open[0], /m\.video\.content = content[\s\S]*m\.video\.control = "play"/,
+    'the picture is not given its content and then played, in that order');
+  const shut = player.match(/^sub playerShut\(\)[\s\S]*?\r?\nend sub/m);
+  assert.ok(shut, 'source/player.brs has no sub playerShut()');
+  assert.match(shut[0], /m\.video\.control = "stop"[\s\S]*m\.video\.content = invalid/,
+    'the picture is not stopped and then emptied, which is the only way it is let go');
+  assert.match(open[0], /if m\.openedUrl = url and playerSameRect\(rect\) then return/,
+    'a picture already open is opened again, which is a re-open loop waiting for a reason');
+  const cleared = [...player.matchAll(/m\.video\.content = invalid/g)].length;
+  assert.equal(cleared, 1, `content is cleared in ${cleared} places; it belongs to playerShut() alone`);
+  // The framework calls these on a timer or an observer, not on a key, and none is caught anywhere else. A
+  // throw inside one stops the render thread that reads the remote while the media thread keeps the audio
+  // going - the "close the app" freeze. render(), handleKey() and netDispatch() already carry this catch.
+  for (const [file, name] of [
+    ['source/player.brs', 'onTick'],
+    ['source/player.brs', 'onAiring'],
+    ['source/player.brs', 'onRetry'],
+    ['source/view.brs', 'onRefresh'],
+    ['source/net.brs', 'onNetResult'],
+    ['source/net.brs', 'onNetWatch'],
+  ]) {
+    const body = read(file).match(new RegExp(`^sub ${name}\\(\\)[\\s\\S]*?\\r?\\nend sub`, 'm'));
+    assert.ok(body, `${file} has no sub ${name}()`);
+    assert.match(body[0], /catch e[\s\S]*timerFailed\(/,
+      `${name}() in ${file} throws to the framework, so a throw there freezes the remote with the audio on`);
+  }
+  // The segment's type is the field that says whether a live stream even holds video, and the platform calls
+  // it streamingSegment: reading a name it does not have answers invalid, so the banner printed no seg=.
+  assert.doesNotMatch(player, /m\.video\.streamSegment\b/, 'the channel reads a Video field the platform does not have');
+  assert.match(player, /m\.video\.streamingSegment/, 'the banner cannot say whether the stream holds video');
+  // The rectangle is one function, so the day the guide's hole comes back it is one edit.
+  assert.match(player, /^function playerRect\(\) as object/m, 'source/player.brs has no playerRect()');
+  const view = read('source/view.brs').replace(/^\s*'.*$/gm, '');
+  assert.match(view, /playerRegroup\(\)[\s\S]*renderGuide\(\)/,
+    'the picture is regrouped after the guide decided whether to cut its hole');
+  // A film is watched alone, so the library that opened it steps out of the way: a shelf drawn over the
+  // file is the same frozen screen the live channel had.
+  assert.match(view, /film = m\.playingVod <> invalid and not m\.guideVisible/,
+    'nothing tells the library screen it is under a playing film');
+  assert.match(view, /showGroup\(m\.library, m\.mode = "library" and not film\)/,
+    'the library layer stays up over a playing film, and the film is only heard');
+  assert.match(view, /if m\.mode = "library" and not film then renderLibrary\(\)/,
+    'the library screen is rebuilt over a playing film');
+});
+
+test('the banner is a banner, and On Demand waits for its scan before saying it is empty', () => {
+  // Two things a viewer reported from the couch. The info bar carried the node's own state
+  // ("state=playing 0x0 seg=0 t=") and then never went away; on a fresh install On Demand read "empty"
+  // and then raised an error before it worked on a second open. The banner now says a plain "Starting..."
+  // and the tick draws it away when its window closes, and the library shows a loading sentence and retries
+  // the request twice before it says empty or names a failure.
+  const body = (file, name) => {
+    const hit = read(file).match(new RegExp(`^sub ${name}\\([^)]*\\)[\\s\\S]*?\\r?\\nend sub`, 'm'));
+    assert.ok(hit, `${file} has no sub ${name}()`);
+    return hit[0].replace(/^\s*'.*$/gm, '');
+  };
+  const banner = body('source/view_osd.brs', 'drawLiveBanner');
+  assert.doesNotMatch(banner, /playerDebugLine\(/, 'the banner still prints node state a viewer cannot act on');
+  assert.match(banner, /if m\.buffering then[\s\S]*"Starting\.\.\."/, 'nothing is said while the picture starts');
+  const osd = body('source/view_osd.brs', 'renderOsd');
+  assert.doesNotMatch(osd, /diag\b/, 'the banner is still pinned up for the first half minute');
+  assert.match(osd, /if m\.osdUntil <= localSeconds\(\) and not m\.paused and not m\.buffering then[\s\S]*o\.visible = false/,
+    'the banner is never hidden once its window closes');
+  const tick = body('source/player.brs', 'onTick');
+  assert.match(tick, /osdUp = not m\.guideVisible[\s\S]*if osdUp or m\.osdShown then renderOsd\(\)[\s\S]*m\.osdShown = osdUp/,
+    'nothing draws the banner away when its window closes, so the last draw stays up for the tune');
+  assert.match(body('source/player.brs', 'playerInit'), /m\.osdShown = false/, 'm.osdShown is read before init() sets it');
+  // The library: a loading sentence while the request is in flight, and two retries before "empty" or a failure.
+  for (const fn of ['libLoadRails', 'libLoadGrid']) {
+    assert.match(body('source/library.brs', fn), /m\.libLoading = true/, `${fn}() never says it is loading`);
+  }
+  assert.match(body('source/library.brs', 'onNetRails'), /libRetryOr\(/, 'a failed rows answer is shown at once, with no retry');
+  assert.match(body('source/library.brs', 'onNetGrid'), /libRetryOr\(/, 'a failed grid answer is shown at once, with no retry');
+  const retry = body('source/library.brs', 'libRetryOr');
+  assert.match(retry, /if m\.libRetry < 2 then/, 'the retry is unbounded, so a dead server is asked forever');
+  assert.match(retry, /m\.libRetryTimer\.control = "start"/, 'the retry is never scheduled');
+  const rails = body('source/view_library.brs', 'drawLibRails');
+  assert.match(rails, /if m\.libLoading then[\s\S]*Loading the library/, 'the empty sentence is drawn while the first request is in flight');
+  assert.match(read('components/MainScene.xml'), /<Timer id="libRetry"[^>]*duration="3"/, 'there is no timer to retry the library with');
+  assert.match(read('components/MainScene.brs'), /m\.libRetryTimer\.observeField\("fire", "onLibRetry"\)/,
+    'nothing listens to the library retry timer');
+});
+
+
+
 

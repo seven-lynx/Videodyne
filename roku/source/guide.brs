@@ -15,6 +15,9 @@ sub guideReset()
     m.filterId = apiSetting("filter")
     if m.filterId = "" then m.filterId = "all"
     m.stripIdx = 0
+    ' The strip is a place the cursor can be in and out of (issue #234): Up from the first row puts it
+    ' there, Down brings it back to the grid.
+    m.stripFocus = false
     m.selRow = 0
     m.selProg = invalid
     m.viewStart = 0
@@ -50,8 +53,9 @@ sub guideLoad()
     ], "guide", { from: from })
 end sub
 
-' The guide's answers, parsed on the render thread - the task only carried the bytes. The first tune waits
-' here (m.tunePending) so the television starts on its last channel with a list to look in.
+' The guide's answers, parsed on the render thread - the task only carried the bytes. The cursor is placed
+' on the channel watched last (m.startPending) once there is a list to look in, and that is all the start
+' does: a channel is played when a viewer picks one.
 sub onNetGuide(answers as object, ctx as object)
     status = netAnswer(answers, "status")
     if not status.ok then
@@ -90,10 +94,10 @@ sub onNetGuide(answers as object, ctx as object)
     guideApplyFilter()
     guideStripSync()
     m.statusText = ""
-    if m.tunePending = true then
-        m.tunePending = false
-        m.bootPhase = "tune"
-        firstTune()
+    if m.startPending = true then
+        m.startPending = false
+        m.bootPhase = "start"
+        guideStart()
         m.bootPhase = "paint"
     end if
     render()

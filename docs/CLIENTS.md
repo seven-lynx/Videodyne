@@ -9,10 +9,11 @@ Five ways to watch, one server. Everything a client needs comes from the HTTP AP
 | Android TV / Fire TV | `android/`, the `tv` flavor | Kotlin, Jetpack Compose, Media3 | 1118 in `src/tv` + 2317 shared | ExoPlayer |
 | Android (phone) | `android/`, the `phone` flavor | Kotlin, Jetpack Compose, Media3 | 634 in `src/phone` + 2317 shared | ExoPlayer |
 | Desktop | `desktop/`, packaged for Windows, Linux and Raspberry Pi OS | Electron shell + Node supervisor (`embedded.js`, `supervisor.js`) | 806 (`main.js`, the supervisor, `preload.js`, `connect.html`) | the web UI in a `BrowserWindow` |
-| Roku | `roku/` | BrightScript + SceneGraph, no build step and no bundler | 3369 in `source/` (24 files) + 112 in `components/`, and a 12-line manifest | the device's own `Video` node, on the broadcaster's HLS and on the library's own rungs |
+| Roku | `roku/` | BrightScript + SceneGraph, no build step and no bundler | 4523 in `source/` (26 files) + 215 in `components/`, and a 12-line manifest | the device's own `Video` node, on the broadcaster's HLS and on the library's own files |
 
 The Android figures are `(Get-ChildItem <dir> -Recurse -Filter *.kt | Get-Content | Measure-Object -Line).Lines`
 over `src/tv`, `src/phone` and `src/main`, read on 2026-12-06; `src/test` is 783 more and is not a client.
+The Roku figures are the same expression over `roku/source` and `roku/components`, read on 2026-12-07.
 
 The web UI is also the setup screen: libraries, sources, channels, ads, announcements, music videos and
 security all live in it. Every other client carries a settings screen for the server's switches - a phone,
@@ -34,7 +35,7 @@ Measured from the source, not from intent:
 | `POST /api/ondemand/progress`, `GET /api/ondemand/progress`, `GET /api/ondemand/continue` | ✓ | ✓ | ✓ | - no app yet | - the Continue shelf is a rail of `/api/ondemand/rows`, so the one-file read is not asked for |
 | `GET /vod/:id/file` | ✓ | ✓ | ✓ | - no app yet | ✓ |
 | `GET /vod/:id/verdict` | ✓ | ✓ | ✓ | - no app yet | ✓ |
-| `GET /vod/:id/stream?pos=` | ✓ | ✓ | ✓ | - no app yet | ✓ |
+| `GET /vod/:id/stream?pos=` | ✓ | ✓ | ✓ | - no app yet | - a Roku's player opens neither a response with no length nor a Range, so the channel plays `/vod/:id/file` for every rung |
 | `GET /live/:id/index.m3u8` + segments | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `POST /live/:id/stop` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `GET /api/channels/:id/airing`, `POST /api/channels/:id/skip` | ✓ | ✓ | ✓ | - planned | ✓ |
@@ -148,6 +149,12 @@ here resumes in the browser.
 - **The TV app carries no transport bar** - rewind, fast-forward, pause and skip are keys on the remote -
   and its settings screen carries the server's own switches beside the theme, the connection and the
   subtitle mode. The phone's player draws a transport bar instead.
+- **The Roku channel plays the file, never the pipe.** Its `Video` node opens a response that carries a
+  length and a Range, and nothing else: the `remux`/`transcode` rungs describe the container a browser can
+  open, not what a set-top box decodes. So `/vod/:id/file` is fetched for every rung, the verdict's
+  `container` becomes the node's `streamFormat`, and the box's own decoder decides. A file it cannot decode
+  costs one sentence naming the container and keeps the remote alive, and so does a start that never
+  reaches a frame - 25 seconds, then the guide.
 - **The desktop app is a shell around the web UI**, not a fourth UI. It can point at another machine's
   server, or carry one itself: `src/server.js` runs as a child of the window (`desktop/embedded.js`),
   on port 8420 or the next free one, and is restarted with a backoff if it dies. Closing the window
@@ -180,12 +187,15 @@ here resumes in the browser.
   `desktop/preload.js`), and nothing at all in a browser tab. **Videodyne ▸ Install a local build…** does
   the same thing for a build that has not been tagged yet, which is how a change is reviewed in the
   installed app.
-- **The Roku channel is the TV app's behavior on a different remote.** It starts on the last channel, keeps
-  the guide one Back away from the picture, and a held OK opens the sheet over it. Two things the remote
-  and the platform force: a Roku remote has no digit keys, so number entry is a dialog opened with **Play**
-  (the one input divergence in this table), and `channelup`/`channeldown` exist only inside a `TimeGrid`,
-  so the guide is drawn by the channel itself. Its settings screen carries the same nine themes, the same
-  server switches and the same PIN pairing as the TV app's, because a television is a television.
+- **The Roku channel is the TV app's behavior on a different remote.** It opens on the guide, with the cursor
+  on the channel watched last and nothing playing until one is chosen, and a chosen channel fills the screen
+  with the guide one Back away. Up from the first channel puts the cursor in the filter strip -
+  Left/Right walk it and Down comes back to the grid - which is how On demand and Settings are reached;
+  a held OK opens the sheet over the guide. Two things the remote and the platform force: a Roku remote has
+  no digit keys, so number entry is a dialog opened with **Play** (the one input divergence in this table),
+  and `channelup`/`channeldown` exist only inside a `TimeGrid`, so the guide is drawn by the channel itself.
+  Its settings screen carries the same nine themes, the same server switches and the same PIN pairing as the
+  TV app's, because a television is a television.
 - **A client feature is a server feature only if the API grows.** Adding a control to one client means
   a route in `docs/API.md` and a note in this table; anything else is presentation.
 - **The desktop app installs what it is missing, at setup time or later.** The Windows installer asks

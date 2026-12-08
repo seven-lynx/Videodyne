@@ -37,6 +37,18 @@ function guideProgrammeNext(channelId as dynamic, at as dynamic) as dynamic
     return invalid
 end function
 
+' What airs on this channel at this instant, or invalid when it is between two programmes - GuideNav's
+' `current`, which is the strict one. guideProgrammeAt() answers the other question ("where does a viewer
+' land in this row"), and it answers the *next* programme when nothing airs; asking it whether a channel
+' can be tuned is what refused every channel during an advert break, when the cursor sits on the
+' programme that follows the break.
+function guideProgrammeNow(channelId as dynamic, at as dynamic) as dynamic
+    for each p in guideProgrammes(channelId)
+        if guideAirsAt(p, at) then return p
+    end for
+    return invalid
+end function
+
 function guideRowChannel(row as dynamic) as dynamic
     if row < 0 or row >= m.channels.Count() then return invalid
     return m.channels[row]
@@ -151,18 +163,38 @@ end sub
 ' Any arrow pressed while the cursor sits on one of the two entries is a viewer back in the grid: the
 ' cursor returns to the filter the guide is showing, so OK tunes rather than reopening a screen.
 sub guideStripLeave()
+    m.stripFocus = false
     if m.chips.Count() = 0 then return
     if m.stripIdx >= m.chips.Count() then guideStripSync()
 end sub
 
-' A row tunes when the programme under the cursor is the one on air, or when the row is between
-' programmes - a channel is always on air, even while it shows adverts (GuideNav.tunable).
+' Up from the first channel puts the cursor in the strip, on the chip the guide is filtered by. False when
+' there is no strip to enter, so the caller can fall through to moving the row. Issue #234: without this the
+' chips - and the two stops after them, On Demand and Settings - could only be reached with Rewind and
+' Fast-forward, and the next arrow threw the cursor back out.
+function guideStripEnter() as boolean
+    if m.chips.Count() = 0 then return false
+    m.stripFocus = true
+    m.stripIdx = guideStripIndex()
+    return true
+end function
+
+' Down from the strip: the cursor goes back to the row it left, and the highlight returns to the grid.
+sub guideStripExit()
+    m.stripFocus = false
+    guideStripSync()
+end sub
+
+' A row tunes when the programme under the cursor is the one on air, or when nothing airs at all - a
+' channel is always on air, even while it shows adverts between two programmes (GuideNav.tunable asks
+' `current`, not `atNow`, for exactly this). The other half is the cursor: a viewer who stepped onto the
+' next programme and pressed OK is told what it is, because that press was not a request for the channel.
 function guideTuneable(row as dynamic) as boolean
     ch = guideRowChannel(row)
     if ch = invalid then return false
     if m.selProg = invalid then return true
     if guideAirsAt(m.selProg, guideNow()) then return true
-    return guideProgrammeAt(ch.id, guideNow()) = invalid
+    return guideProgrammeNow(ch.id, guideNow()) = invalid
 end function
 
 ' The item behind the programme under the cursor, or 0 when there is none: a live channel and a
