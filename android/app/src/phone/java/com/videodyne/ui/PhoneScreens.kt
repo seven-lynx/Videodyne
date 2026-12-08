@@ -2,8 +2,10 @@ package com.videodyne.ui
 
 import android.view.LayoutInflater
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -56,12 +59,15 @@ import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import com.videodyne.AppVm
 import com.videodyne.Channel
+import com.videodyne.InfoActions
 import com.videodyne.Pairing
 import com.videodyne.PhoneAppVm
 import com.videodyne.PhoneNav
 import com.videodyne.Programme
 import com.videodyne.R
+import com.videodyne.Sheet
 import com.videodyne.Themes
+import com.videodyne.VodRules
 import com.videodyne.WbtvTheme
 import com.videodyne.themeById
 import kotlinx.coroutines.delay
@@ -105,10 +111,12 @@ fun PhoneRoot(vm: PhoneAppVm) {
     MaterialTheme(colorScheme = darkColorScheme()) {
         var tab by remember { mutableStateOf(Tab.NOW) }
         var expanded by remember { mutableStateOf(false) }
-        var info by remember { mutableStateOf<Programme?>(null) }
-        // full screen: a pane the viewer expanded, or any landscape window with a channel on it. It asks
+        // a channel or a file, because they are not the same thing: a file carries no `playingId`, so the
+        // pane, the full-screen rule and Back all have to know both or a film plays with nothing drawing it
+        val playing = vm.playingId != null || vm.playingVod != null
+        // full screen: a pane the viewer expanded, or any landscape window with something on it. It asks
         // for a playing channel as well, or a landscape window with nothing on would draw neither pane
-        val full = vm.playingId != null && (expanded || landscape)
+        val full = playing && (expanded || landscape)
         // the view model opens settings by itself when no server has been configured yet
         LaunchedEffect(vm.showSettings) { if (vm.showSettings) tab = Tab.SETTINGS }
         // and closes it the other way round: a pairing that worked moves the user to what it was for,
@@ -118,17 +126,19 @@ fun PhoneRoot(vm: PhoneAppVm) {
         }
 
         // Back collapses a fullscreen player, then leaves the channel, then lets Android close the app
-        val back = PhoneNav.back(playing = vm.playingId != null, expanded = expanded, landscape = landscape)
+        val back = PhoneNav.back(playing = playing, expanded = expanded, landscape = landscape)
         BackHandler(enabled = back != PhoneNav.Back.NONE) {
             // either way the list is where the viewer lands: a landscape window shows it again once the
-            // channel is gone, and a portrait pane comes back at its own size
+            // channel or the file is gone, and a portrait pane comes back at its own size
             expanded = false
+            // one call for both: `stopWatching` leaves a channel with `/live/:id/stop` and a file with its
+            // place written, which is the difference `Vod.kt` exists for
             if (back == PhoneNav.Back.STOP) vm.stopWatching()
         }
 
         Box(Modifier.fillMaxSize().background(t.bg)) {
             Column(Modifier.fillMaxSize()) {
-                if (vm.playingId != null) {
+                if (playing) {
                     PlayerPane(
                         vm, t, full = full, landscape = landscape,
                         onExpand = { expanded = !expanded },
@@ -139,14 +149,16 @@ fun PhoneRoot(vm: PhoneAppVm) {
                 }
                 if (!full) {
                     when (tab) {
-                        Tab.NOW -> NowList(vm, t, Modifier.weight(1f)) { i -> tune(vm, i) }
-                        Tab.GUIDE -> GuideList(vm, t, Modifier.weight(1f), onTune = { i -> tune(vm, i) }, onInfo = { info = it })
+                        Tab.NOW -> NowList(vm, t, Modifier.weight(1f), onTune = { i -> tune(vm, i) }, onInfo = { vm.openSheet(it) })
+                        Tab.GUIDE -> GuideList(vm, t, Modifier.weight(1f), onTune = { i -> tune(vm, i) }, onInfo = { vm.openSheet(it) })
                         Tab.SETTINGS -> PhoneSettings(vm, t, Modifier.weight(1f))
                     }
                     BottomBar(tab, t) { tab = it }
                 }
             }
-            info?.let { p -> ProgrammeDialog(vm, t, p) { info = null } }
+            // the sheet is the view model's, so a held row on the phone and a held OK on the television ask
+            // the same question of the same state (`58-anod/a4`)
+            vm.sheet?.let { s -> ProgrammeSheet(vm, t, s) }
         }
     }
 }
@@ -216,6 +228,7 @@ private fun PlayerPane(vm: AppVm, t: WbtvTheme, full: Boolean, landscape: Boolea
             )
         }
         if (controls) {
+            val film = vm.playingVod
             val ch = vm.allChannels.firstOrNull { it.id == vm.playingId }
             val behind = vm.behindSec > 20
             Column(
@@ -227,25 +240,44 @@ private fun PlayerPane(vm: AppVm, t: WbtvTheme, full: Boolean, landscape: Boolea
                     .padding(start = 12.dp, end = 12.dp, top = 24.dp, bottom = 8.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(ch?.number?.toString() ?: "", color = t.sel, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.width(8.dp))
-                    Text(ch?.name ?: "", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (film != null) {
+                        // a file is not a channel: its own title, and no number above it
+                        Text(
+                            film.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                    } else {
+                        Text(ch?.number?.toString() ?: "", color = t.sel, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.width(8.dp))
+                        Text(ch?.name ?: "", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                     Spacer(Modifier.weight(1f))
                     if (vm.paused || behind) {
                         Glyph(if (vm.paused) "⏸ PAUSED" else "⏪ ${behindBy(vm)}", t, on = true) { vm.goLive() }
                     }
                 }
-                val cur = vm.currentProgramme(ch)
-                if (cur != null) {
-                    Text(
-                        cur.title, color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                    val frac = ((vm.nowSec - cur.start) / (cur.end - cur.start).coerceAtLeast(1.0)).coerceIn(0.0, 1.0).toFloat()
+                if (film != null) {
+                    // the player's own clock is not Compose state, so the bar is read once a second
+                    val tick by produceState(0L) { while (true) { delay(1000); value += 1 } }
+                    val (at, dur) = remember(tick) { vm.vodNow() }
+                    val frac = VodRules.fraction(at, dur).toFloat()
                     Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(3.dp).clip(RoundedCornerShape(50)).background(t.dim.copy(alpha = .4f))) {
                         Box(Modifier.fillMaxWidth(frac).fillMaxSize().background(t.accent))
                     }
-                    Text("${hm(cur.start)}–${hm(cur.end)}", color = t.dim, fontSize = 10.sp)
+                    Text(VodRules.clock(at) + " / " + VodRules.clock(dur), color = t.dim, fontSize = 10.sp)
+                } else {
+                    val cur = vm.currentProgramme(ch)
+                    if (cur != null) {
+                        Text(
+                            cur.title, color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                        val frac = ((vm.nowSec - cur.start) / (cur.end - cur.start).coerceAtLeast(1.0)).coerceIn(0.0, 1.0).toFloat()
+                        Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(3.dp).clip(RoundedCornerShape(50)).background(t.dim.copy(alpha = .4f))) {
+                            Box(Modifier.fillMaxWidth(frac).fillMaxSize().background(t.accent))
+                        }
+                        Text("${hm(cur.start)}–${hm(cur.end)}", color = t.dim, fontSize = 10.sp)
+                    }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Glyph("⏪ 30", t) { vm.seekBy(-30) }
@@ -286,6 +318,16 @@ private fun Glyph(text: String, t: WbtvTheme, on: Boolean = false, onClick: () -
 
 @Composable
 private fun OsdStrip(vm: AppVm, t: WbtvTheme, modifier: Modifier) {
+    // a file keeps its own name on the strip; a channel keeps its number (`58-anod/a4`)
+    vm.playingVod?.let { v ->
+        Row(
+            modifier.fillMaxWidth().background(Color(0x99000000)).navigationBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(v.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        return
+    }
     val ch = vm.allChannels.firstOrNull { it.id == vm.playingId } ?: return
     val cur = vm.currentProgramme(ch)
     Row(
@@ -325,22 +367,28 @@ private fun ChipRow(vm: AppVm, t: WbtvTheme) {
 }
 
 @Composable
-private fun NowList(vm: AppVm, t: WbtvTheme, modifier: Modifier, onTune: (Int) -> Unit) {
+private fun NowList(vm: AppVm, t: WbtvTheme, modifier: Modifier, onTune: (Int) -> Unit, onInfo: (Programme) -> Unit) {
     if (vm.allChannels.isEmpty()) { EmptyState(vm, t, modifier); return }
     LazyColumn(modifier.fillMaxWidth()) {
         item { ChipRow(vm, t) }
-        itemsIndexed(vm.channels, key = { _, c -> c.id }) { i, ch -> ChannelCard(vm, t, ch, i, onTune) }
+        itemsIndexed(vm.channels, key = { _, c -> c.id }) { i, ch -> ChannelCard(vm, t, ch, i, onTune, onInfo) }
         item { Spacer(Modifier.height(20.dp)) }
     }
 }
 
 @Composable
-private fun ChannelCard(vm: AppVm, t: WbtvTheme, ch: Channel, index: Int, onTune: (Int) -> Unit) {
+// `combinedClickable` is still an experimental foundation API on this Compose BOM, so the opt-in is named
+// here rather than in a file header: two composables use it, and both are gestures on a row.
+@OptIn(ExperimentalFoundationApi::class)
+private fun ChannelCard(vm: AppVm, t: WbtvTheme, ch: Channel, index: Int, onTune: (Int) -> Unit, onInfo: (Programme) -> Unit) {
     val playing = vm.playingId == ch.id
     val cur = vm.currentProgramme(ch)
     val next = vm.nextProgramme(ch)
     Row(
-        Modifier.fillMaxWidth().clickable { onTune(index) }
+        // a tap watches the channel, a held card asks what is on it - the same split the TV makes between a
+        // short OK and a held one (`58-anod/a4`). Between programmes there is nothing to ask about.
+        Modifier.fillMaxWidth()
+            .combinedClickable(onClick = { onTune(index) }, onLongClick = { cur?.let(onInfo) })
             .background(if (playing) t.cell2 else t.cell).padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -417,6 +465,7 @@ private fun GuideList(vm: AppVm, t: WbtvTheme, modifier: Modifier, onTune: (Int)
  * two-hour timeline does not fit — the list is the guide.
  */
 @Composable
+@OptIn(ExperimentalFoundationApi::class)
 private fun GuideRow(vm: AppVm, t: WbtvTheme, ch: Channel, index: Int, onTune: (Int) -> Unit, onInfo: (Programme) -> Unit) {
     var open by remember(ch.id) { mutableStateOf(false) }
     val programmes = vm.programmes[ch.id].orEmpty()
@@ -440,7 +489,12 @@ private fun GuideRow(vm: AppVm, t: WbtvTheme, ch: Channel, index: Int, onTune: (
                 val past = p.end <= vm.nowSec
                 Row(
                     Modifier.fillMaxWidth()
-                        .clickable { if (live) onTune(index) else { vm.selectForDetail(index, p); onInfo(p) } }
+                        // a tap on an airing programme tunes it, a tap on any other explains it, and a held
+                        // row asks about either - which is what the sheet is for
+                        .combinedClickable(
+                            onClick = { if (live) onTune(index) else { vm.selectForDetail(index, p); onInfo(p) } },
+                            onLongClick = { vm.selectForDetail(index, p); onInfo(p) },
+                        )
                         .background(if (live) t.cell2 else t.cell).padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -460,28 +514,76 @@ private fun GuideRow(vm: AppVm, t: WbtvTheme, ch: Channel, index: Int, onTune: (
     }
 }
 
-/** What a programme is: time, year, rating, genres, the plot, who is in it. */
+/**
+ * What a programme is, and what may be done with it.
+ *
+ * The sheet the television draws on a held OK, on a phone (`58-anod/a4`): the item's own metadata, and the
+ * `InfoAction` list `AppVm.openSheet` built out of `/api/items/:id`, `/vod/:id/verdict` and the viewer's
+ * stored place, drawn as chips a thumb can hit. A title the server cannot serve gets one sentence instead of
+ * a chip, so nothing here is a control that would 404.
+ */
 @Composable
-private fun ProgrammeDialog(vm: AppVm, t: WbtvTheme, p: Programme, onDismiss: () -> Unit) {
-    val d = vm.detail?.takeIf { it.id == p.item }
+private fun ProgrammeSheet(vm: AppVm, t: WbtvTheme, s: Sheet) {
+    val p = s.programme
+    val d = s.detail ?: vm.detail?.takeIf { it.id == p.item }
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { vm.closeSheet() },
         containerColor = t.panel,
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close", color = t.accent) } },
+        confirmButton = { TextButton(onClick = { vm.closeSheet() }) { Text("Close", color = t.accent) } },
         title = { Text(p.title, color = t.txt) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                val meta = listOfNotNull(
-                    "${hm(p.start)}–${hm(p.end)}",
-                    p.year?.toString(),
-                    p.mpaa?.ifBlank { null },
-                    (d?.genres ?: p.genres).take(3).joinToString(", ").ifBlank { null },
-                ).joinToString("  ·  ")
-                Text(meta, color = t.accent, fontSize = 12.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (p.item > 0) {
+                        AsyncImage(
+                            model = remember(vm.api, p.item) { vm.artRequest(p.item) }, contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.width(84.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(4.dp)),
+                        )
+                    }
+                    Column(Modifier.weight(1f)) {
+                        val sub = if (p.subtitle.isNotBlank()) {
+                            (if (p.season != null && p.episode != null) "S${p.season}E${p.episode} · " else "") + p.subtitle
+                        } else ""
+                        if (sub.isNotBlank()) Text(sub, color = t.accent, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        val meta = listOfNotNull(
+                            "${hm(p.start)}–${hm(p.end)}",
+                            (d?.year ?: p.year)?.toString(),
+                            d?.mpaa?.ifBlank { null } ?: p.mpaa?.ifBlank { null },
+                            (d?.genres ?: p.genres).take(3).joinToString(", ").ifBlank { null },
+                        ).joinToString("  ·  ")
+                        Text(meta, color = t.dim, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                        d?.studios?.takeIf { it.isNotEmpty() }?.let {
+                            Text(it.joinToString(), color = t.dim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
                 val plot = d?.plot?.ifBlank { null } ?: p.plot.orEmpty()
-                if (plot.isNotBlank()) Text(plot, color = t.txt, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+                if (plot.isNotBlank()) Text(plot, color = t.txt, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp))
                 val cast = (d?.actors ?: emptyList()).take(6).joinToString { it.name }
                 if (cast.isNotBlank()) Text("Starring: $cast", color = t.dim, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+                // the actions the server has already agreed to, or the sentence that says why there are none
+                if (s.actions.isEmpty()) {
+                    Text(
+                        s.refusal ?: "Nothing to play for this one.",
+                        color = t.dim, fontSize = 12.sp, modifier = Modifier.padding(top = 12.dp),
+                    )
+                } else {
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        s.actions.forEachIndexed { i, action ->
+                            Text(
+                                InfoActions.label(action, s.place, s.verdict),
+                                color = t.selTxt, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                                modifier = Modifier.clip(RoundedCornerShape(50)).background(t.sel)
+                                    .clickable { vm.takeSheetAction(i) }
+                                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                            )
+                        }
+                    }
+                }
             }
         },
     )

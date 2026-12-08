@@ -29,7 +29,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.videodyne.AppVm
-import com.videodyne.InfoAction
 import com.videodyne.InfoActions
 import com.videodyne.WbtvTheme
 import java.text.SimpleDateFormat
@@ -101,7 +100,7 @@ fun SheetOverlay(vm: AppVm, t: WbtvTheme, u: Float) {
                 }
                 s.actions.forEachIndexed { i, action ->
                     val on = s.sel == i
-                    val label = if (action == InfoAction.RESUME) InfoActions.resumeLabel(s.place, s.verdict) else action.label
+                    val label = InfoActions.label(action, s.place, s.verdict)
                     Box(
                         Modifier.clip(RoundedCornerShape(50)).background(if (on) t.sel else t.cell)
                             .border(if (on) 2.dp else 1.dp, if (on) t.selLine else t.dim.copy(alpha = .6f), RoundedCornerShape(50))

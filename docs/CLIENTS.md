@@ -6,13 +6,13 @@ Five ways to watch, one server. Everything a client needs comes from the HTTP AP
 | Client | Where | Language | Lines | Playback |
 |---|---|---|---|---|
 | Web UI | `public/` | vanilla JS, no framework and no bundler | 2197 (`app.js`) + 35.5 KB CSS | `hls.js` from `/vendor/`, or native HLS on Safari |
-| Android TV / Fire TV | `android/`, the `tv` flavor | Kotlin, Jetpack Compose, Media3 | 1118 in `src/tv` + 2317 shared | ExoPlayer |
-| Android (phone) | `android/`, the `phone` flavor | Kotlin, Jetpack Compose, Media3 | 634 in `src/phone` + 2317 shared | ExoPlayer |
+| Android TV / Fire TV | `android/`, the `tv` flavor | Kotlin, Jetpack Compose, Media3 | 1130 in `src/tv` + 2394 shared | ExoPlayer |
+| Android (phone) | `android/`, the `phone` flavor | Kotlin, Jetpack Compose, Media3 | 736 in `src/phone` + 2394 shared | ExoPlayer |
 | Desktop | `desktop/`, packaged for Windows, Linux and Raspberry Pi OS | Electron shell + Node supervisor (`embedded.js`, `supervisor.js`) | 806 (`main.js`, the supervisor, `preload.js`, `connect.html`) | the web UI in a `BrowserWindow` |
 | Roku | `roku/` | BrightScript + SceneGraph, no build step and no bundler | 4523 in `source/` (26 files) + 215 in `components/`, and a 12-line manifest | the device's own `Video` node, on the broadcaster's HLS and on the library's own files |
 
 The Android figures are `(Get-ChildItem <dir> -Recurse -Filter *.kt | Get-Content | Measure-Object -Line).Lines`
-over `src/tv`, `src/phone` and `src/main`, read on 2026-12-06; `src/test` is 783 more and is not a client.
+over `src/tv`, `src/phone` and `src/main`, read on 2026-12-08; `src/test` is 840 more and is not a client.
 The Roku figures are the same expression over `roku/source` and `roku/components`, read on 2026-12-07.
 
 The web UI is also the setup screen: libraries, sources, channels, ads, announcements, music videos and
@@ -143,7 +143,9 @@ picture, the library and Skip Ads all drew at channel 0.2.12 build 24, with the 
   `S/E · subtitle`, times, year, certificate, genres, studios, plot, cast) and the actions the server has
   already agreed to, from an `InfoAction` list built out of `/api/items/:id`, `/vod/:id/verdict` and the
   viewer's stored place. A short OK still tunes, a live or closedown row still opens nothing (its `item` is
-  the sentinel `0`), and a title with no servable file offers no play button and says so.
+  the sentinel `0`), and a title with no servable file offers no play button and says so. **On the phone the
+  same sheet is a long press** on a guide row or on an On now card, with the actions drawn as chips under the
+  metadata; a tap there still tunes, so both apps ask the same question of the same state.
 - **Skip Ads is a held OK while a break is on air.** The pill in the banner is drawn from `canSkip` and
   nothing else (`GET /api/channels/:id/airing`, polled every three seconds while a channel plays), so it can
   never appear over a program, over a channel whose advert switch is off, or in the last two seconds of a

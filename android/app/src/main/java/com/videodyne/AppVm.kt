@@ -762,11 +762,25 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
 
     private fun runSheetAction() {
         val s = sheet ?: return
-        when (s.actions.getOrNull(s.sel) ?: return) {
+        takeSheetAction(s.sel)
+    }
+
+    /**
+     * Take the sheet's action at [index]: the one a remote moved onto and pressed OK, or the chip a thumb
+     * tapped. One path for both, so a control on a phone can never do what a key on the television would not.
+     */
+    fun takeSheetAction(index: Int) {
+        val s = sheet ?: return
+        when (s.actions.getOrNull(index) ?: return) {
             InfoAction.PLAY -> playVod(s.programme.item, 0.0, s.programme.title)
             InfoAction.RESUME -> playVod(s.programme.item, InfoActions.resumeAt(s.place, s.verdict), s.programme.title)
             InfoAction.SERIES -> s.detail?.showId?.let { goToSeries(it) }
         }
+    }
+
+    /** Put the sheet away with nothing taken from it. */
+    fun closeSheet() {
+        sheet = null
     }
 
     // ---- the library's data ------------------------------------------------------

@@ -52,4 +52,15 @@ class InfoActionsTest {
         assertEquals("Play from beginning", InfoActions.resumeLabel(null, direct))
         assertEquals(0.0, InfoActions.resumeAt(null, direct), 0.0)
     }
+
+    // The chip a thumb taps and the button a remote lands on are the same words: one rule, read twice.
+    @Test
+    fun everyChipSaysWhatTheButtonWould() {
+        val place = Place(item = 7, position = 842.0, duration = 7260.0)
+        assertEquals("Play from beginning", InfoActions.label(InfoAction.PLAY, place, direct))
+        assertEquals("Resume at 14:02", InfoActions.label(InfoAction.RESUME, place, direct))
+        assertEquals("Go to Series", InfoActions.label(InfoAction.SERIES, null, null))
+        // a place not worth resuming makes the resume chip say where a play would start
+        assertEquals("Play from beginning", InfoActions.label(InfoAction.RESUME, null, direct))
+    }
 }
