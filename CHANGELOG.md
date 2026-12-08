@@ -13,6 +13,16 @@ here.
 
 ### Added
 
+- **The phone gets a Library tab.** A fourth tab stacks one screen of the catalog's rails - Continue watching,
+  Recently added, Recently released, the film and series doorways, the genres - as rows of posters you flick
+  sideways, from `GET /api/ondemand/rows`, with your place in a film drawn along the bottom of its tile. A tap
+  on a film opens the sheet and its chips play it in the pane above; a tap on a series opens its page of
+  seasons and episodes, and a tap on an episode opens the same sheet, so **Play from beginning**, **Resume at
+  14:02** and **Go to Series** reach the phone's library as they reach the television's. **Back** now walks
+  out of the library a page at a time before it leaves the tab or closes the app, and leaving the tab hands the
+  guide back. A screen with nothing on it says so, and a read that failed offers to try again.
+  `android/app/src/phone`, `android/app/src/main`. Proved by the Kotlin suite (`InfoActionsTest`,
+  `PhoneNavTest`), 90 tests in 13 classes per debug flavor.
 - **A long press on the phone opens the program's sheet.** The sheet the television draws on a held OK is one
   gesture away on a guide row or on an On now card: poster, `S/E · subtitle`, times, year, certificate,
   genres, studios, plot and cast, with the actions the server has already agreed to as chips - **Play from
