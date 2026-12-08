@@ -55,6 +55,13 @@ here.
 
 ### Fixed
 
+- **The quit button belongs to a screen with nothing around it.** TV mode locks the window to the whole
+  screen, so the page carries **Quit** in the guide's footer and in the corner of the picture - two presses,
+  the second of which stops the guide for the house. It was drawn for any window the desktop shell had put
+  on the whole screen, so a plain F11 on a desktop showed a power button over a window that already had a
+  title bar, a menu and `Esc`. It now follows the shell's TV-mode answer and nothing else, and both clients'
+  documents say which shapes draw it. `public/app.js`, `docs/CLIENTS.md`, `docs/OPERATIONS.md`,
+  `desktop/README.md`. Proved by `test/desktop-window.test.js`.
 - **A channel starts playing again, however long its first frame takes.** The player asked the browser to
   play once, at the moment the playlist was parsed, and threw the answer away: a refusal was dropped on the
   floor. A channel that has never been watched waits for its encoder to fill the first segments - up to 25
