@@ -18,7 +18,7 @@ Videodyne is one of several projects that turn your media into live TV, and it i
 
 | | **Videodyne** | [WBTV](https://github.com/WB2024/WBTV) | ErsatzTV | Tunarr | FieldStation42 | MediaWave2000 |
 |---|---|---|---|---|---|---|
-| Free and open source | ✅ | ✅ MIT | ✅ | ✅ | ✅ | 🟡 free, license not stated |
+| Free and open source | ✅ MIT | ✅ MIT | ✅ | ✅ | ✅ | 🟡 free, license not stated |
 | Reads local folders directly | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Uses Kodi/Jellyfin `.nfo` metadata | ✅ | ✅ | 🟡 | ✅ | 🟡 | ❌ |
 | **Builds channels automatically from studio/genre tags** | ✅ | ✅ | ❌ | ❌ | ❌ | 🟡 folder = channel |
@@ -34,12 +34,12 @@ Videodyne is one of several projects that turn your media into live TV, and it i
 | **Spoken "coming up next" announcements** | ✅ | ✅ | ❌ | ❌ | 🟡 clips | ❌ |
 | Ad breaks from YouTube/archive.org URLs | ✅ | ✅ | ❌ | ❌ | ❌ | 🟡 beta |
 | Separate ad pools for TV and movie channels | ✅ | ✅ | ❌ | ❌ | 🟡 | 🟡 |
-| **Ad packs already checked**, from archive.org | ✅ decade packs, 962 rows | ❌ your own URLs | ❌ | ❌ | ❌ | ❌ |
+| **Ad packs already checked**, from archive.org | ✅ decade packs, 962 rows | ❌ you supply the URLs | ❌ | ❌ | ❌ | ❌ |
 | **Signature channels on a first boot** (public-domain packs) | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **Skip Ads** during a break | ✅ web UI, desktop, Android TV and Roku | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Music-video channels | ✅ | ✅ | 🟡 | 🟡 | ✅ | ✅ |
 | **A curator for every genre, and pop-up facts** on a music video | ✅ 28 channels, trivia burned into the picture | ❌ | ❌ | ❌ | ❌ | ❌ |
-| **Fetches music videos for you** (IMVDb) | 🟡 `tools/mvdl.py` on the command line | ✅ inside Setup | ❌ | ❌ | ❌ | ❌ |
+| **Fetches music videos for you** | 🟡 `tools/mvdl.py` on the command line | ✅ inside Setup, through IMVDb | ❌ | ❌ | ❌ | ❌ |
 | Radio channels from audio files | ✅ | ✅ | ❓ | ❓ | ✅ | ✅ |
 | Live IPTV / M3U / YouTube live as channels | ✅ | ✅ | ❓ | ❓ | ✅ | 🟡 |
 | **Local channels by broadcast area, and Twitch** | ✅ | ❌ | ❓ | ❓ | ✅ | 🟡 |
