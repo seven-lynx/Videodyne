@@ -45,6 +45,12 @@ here.
   advertises carries `?key=`, so the lineup behind the gate opens for the client that was just told where
   it is. `/lineup.json`, `/lineup.xml` and `/lineup.post` stay behind it. `src/auth.js`, `src/iptvout.js`,
   `docs/API.md`, `docs/FEATURES.md`. Proved by `test/auth.test.js` and `test/xmltv.test.js`.
+- **A scan survives one bad answer from Plex.** A library is read 500 items at a time with a 90-second
+  timeout per page, so a single 503 or timeout on page 4 of a large library aborted the whole scan: nothing
+  was deleted - a short answer is never read as a removal - but the scan reported failure, nothing updated,
+  and over a relay link every attempt could fail. A network error and a 5xx are now asked twice more with a
+  short backoff, while a rejected token still fails on the first answer, because that is a token to fix
+  rather than a request to repeat. `src/plex.js`. Proved by `test/plex.test.js`.
 
 ## [0.2.0] - 2026-12-08
 
