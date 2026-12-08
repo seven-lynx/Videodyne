@@ -13,6 +13,14 @@ here.
 
 ### Added
 
+- **A long press on the phone opens the program's sheet.** The sheet the television draws on a held OK is one
+  gesture away on a guide row or on an On now card: poster, `S/E · subtitle`, times, year, certificate,
+  genres, studios, plot and cast, with the actions the server has already agreed to as chips - **Play from
+  beginning**, **Resume at 14:02** when a place is stored, and **Go to Series** for an episode. A title no
+  channel can serve offers no chip and says where it can be watched instead, and a tap still tunes. A film
+  started from the sheet plays in the phone's own pane with its title, its clock and a progress bar, and Back
+  leaves it with its place written. `android/app/src/phone`, `android/app/src/main`. Proved by the Kotlin
+  suite (`InfoActionsTest`, `PhoneNavTest`), 85 tests in 13 classes per debug flavor.
 - **Setup > Channels says how far behind each channel is.** The Items cell carries the shows that have
   no airing in the planned window as a second number - `120 · 3 waiting` - with the sentence behind it
   in the cell's own tooltip, so a channel working through a library larger than its window shows what it

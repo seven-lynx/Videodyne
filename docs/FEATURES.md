@@ -169,7 +169,7 @@ Two apps from one module, and they install side by side: the **TV** one for a re
 
 **Phone** — `com.videodyne.app`, touch, portrait or landscape
 
-- A player pane above a list: **On now** (number, what is on, minutes left, tap to watch) and a **Guide** you open channel by channel, where tapping an airing program tunes it and any other program explains itself.
+- A player pane above a list: **On now** (number, what is on, minutes left, tap to watch) and a **Guide** you open channel by channel, where tapping an airing program tunes it and any other program explains itself. A **long press** - on a guide row or on an On now card - opens the sheet: poster, `S/E · subtitle`, times, year, certificate, genres, studios, plot and cast, with the actions the server can actually honour as chips (**Play from beginning**, **Resume at 14:02** when a place is stored, **Go to Series** for an episode), or one sentence instead of a chip when a channel airs it and there is no file to fetch. A film the sheet starts plays in the same pane, with its own title, clock and progress bar, and **Back** leaves it with its place written.
 - Transport by tap: pause, −30 s, back to live, stop, expand to full screen. **Back** collapses a fullscreen player, then leaves the channel, then closes the app. No D-pad, no focus ring anywhere.
 - Turned sideways the player is the whole window: a channel started in landscape fills it, the expand control is not offered there because there is no other size to give it, and **Back** returns to the list, the guide and the settings, which are the portrait layout.
 - **Settings** for the connection, the themes and the server's own switches — the same ones the TV app has.

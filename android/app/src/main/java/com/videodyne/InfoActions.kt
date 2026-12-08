@@ -65,4 +65,8 @@ object InfoActions {
     /** What the second action says, with the place it would resume from. */
     fun resumeLabel(place: Place?, verdict: Verdict?): String =
         VodRules.resumeLabel(place?.position ?: 0.0, place?.duration ?: verdict?.duration ?: 0.0)
+
+    /** What an action says: the chip under a thumb and the button a remote lands on, in one place. */
+    fun label(action: InfoAction, place: Place?, verdict: Verdict?): String =
+        if (action == InfoAction.RESUME) resumeLabel(place, verdict) else action.label
 }
