@@ -92,7 +92,10 @@ sub drawHeader(g as object, t as object)
     ' screen up for good, so this case is drawn rather than skipped.
     if ch = invalid then
         mkLine(g, textX, y + 20, textW, 44, "No channels yet", 30, t.txt)
-        mkLine(g, textX, y + 70, textW, 30, "Set the server's address to load the guide.", 22, t.dim)
+        ' Only a channel with no address is told to set one. With an address, the panel over this header says
+        ' what the server actually answered, and telling a connected viewer to set the address puts the
+        ' instruction in front of the answer.
+        if apiBase() = "" then mkLine(g, textX, y + 70, textW, 30, "Set the server's address to load the guide.", 22, t.dim)
         return
     end if
     if p = invalid then
@@ -278,9 +281,17 @@ sub drawGuideFooter(g as object, t as object)
     if m.canSkip and m.playingId > 0 then mkLine(g, 96, y + 38, 1728, 28, "An advert break is on air on the channel you are watching - hold OK over the picture to cut it.", 18, t.accent)
 end sub
 
+' The one place the reason is drawn. It used to be drawn twice - here and on the scene's own label - and
+' the label sat across this panel and across the hint under the sentence, so a viewer read the same words
+' over each other and lost the way into Settings underneath them. The box fits the longest sentence this
+' channel writes (a refusal naming a file and a line), and the hint lives inside it, under the text.
 sub drawStatus(g as object, t as object)
-    mkRect(g, 360, 420, 1200, 200, t.panel)
-    mkBorder(g, 360, 420, 1200, 200, t.frame, 2)
-    mkLabel(g, 400, 452, 1120, 80, m.statusText, 26, t.txt)
-    mkLine(g, 400, 548, 1120, 30, "OK opens Settings, where the address and the access key live.", 20, t.dim)
+    mkRect(g, 360, 400, 1200, 260, t.panel)
+    mkBorder(g, 360, 400, 1200, 260, t.frame, 2)
+    mkLabel(g, 400, 430, 1120, 150, m.statusText, 26, t.txt)
+    ' "OK opens Settings" is only true when there is no channel row under the cursor: with one, OK tunes it
+    ' (keys.brs), and a panel promising the settings screen there would be a second wrong sentence.
+    if guideRowChannel(m.selRow) = invalid then
+        mkLine(g, 400, 600, 1120, 30, "OK opens Settings, where the address and the access key live.", 20, t.dim)
+    end if
 end sub

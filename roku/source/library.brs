@@ -62,7 +62,11 @@ end sub
 ' One screen of rails, plus the facet counts a grid behind it will draw (GET /api/ondemand/rows).
 sub libLoadRails()
     if apiBase() = "" then return
-    answer = apiGetJson(apiPath("rows", 0) + "?screen=" + m.libScreen + "&viewer=" + apiViewer())
+    netGet("rows", apiPath("rows", 0) + "?screen=" + m.libScreen + "&viewer=" + apiViewer(), "rails", invalid)
+end sub
+
+sub onNetRails(answers as object, ctx as object)
+    answer = netAnswer(answers, "rows")
     if not answer.ok then
         m.libError = "The library did not answer (" + answer.error + ")."
         m.libLoading = false
@@ -97,10 +101,14 @@ sub libLoadGrid()
     if scope.type <> "" then url = url + "&type=" + scope.type
     if scope.genre <> "" then url = url + "&genre=" + libEncode(scope.genre)
     if scope.year <> "" then url = url + "&year=" + scope.year
-    answer = apiGetJson(url)
     m.libView = "grid"
     m.libCursor = { row: 0, tile: 0 }
     m.libChipZone = false
+    netGet("catalogue", url, "grid", invalid)
+end sub
+
+sub onNetGrid(answers as object, ctx as object)
+    answer = netAnswer(answers, "catalogue")
     if not answer.ok then
         m.libError = "The library did not answer (" + answer.error + ")."
         render()
@@ -147,9 +155,6 @@ end function
 sub libOpenDetail(itemId as dynamic, row as dynamic)
     id = Int(itemId)
     if id <= 0 then return
-    detailAnswer = apiGetJson(apiPath("item", id))
-    placeAnswer = apiGetJson(apiPlaceUrl(apiViewer(), id))
-    verdictAnswer = apiGetJson(apiPath("verdict", id))
     m.libDetail = {
         id: id
         kind: textOf(fieldOf(row, "kind", "movie"))
@@ -167,6 +172,21 @@ sub libOpenDetail(itemId as dynamic, row as dynamic)
         showId: 0
         showTitle: textOf(fieldOf(row, "showTitle", ""))
     }
+    m.libView = "detail"
+    m.libError = ""
+    render()
+    netFetch([
+        { name: "item", method: "GET", path: apiPath("item", id), body: "" }
+        { name: "place", method: "GET", path: apiPlaceUrl(apiViewer(), id), body: "" }
+        { name: "verdict", method: "GET", path: apiPath("verdict", id), body: "" }
+    ], "detail", { id: id })
+end sub
+
+sub onNetDetail(answers as object, ctx as object)
+    id = Int(fieldOf(ctx, "id", 0))
+    ' Another page may have opened while these were in flight; only fill the one on screen.
+    if m.libDetail = invalid or Int(fieldOf(m.libDetail, "id", 0)) <> id then return
+    detailAnswer = netAnswer(answers, "item")
     if detailAnswer.ok and detailAnswer.data <> invalid then
         d = detailAnswer.data
         m.libDetail.plot = textOf(fieldOf(d, "plot", ""))
@@ -186,14 +206,14 @@ sub libOpenDetail(itemId as dynamic, row as dynamic)
         end if
         m.libDetail.cast = bar
     end if
+    placeAnswer = netAnswer(answers, "place")
     m.libPlace = invalid
     if placeAnswer.ok then m.libPlace = placeAnswer.data
+    verdictAnswer = netAnswer(answers, "verdict")
     m.libVerdict = invalid
     if verdictAnswer.ok then m.libVerdict = verdictAnswer.data
     m.libActions = libActionsFor(m.libVerdict, m.libPlace)
     m.libAction = 0
-    m.libView = "detail"
-    m.libError = ""
     render()
 end sub
 
@@ -201,7 +221,11 @@ end sub
 sub libOpenSeries(showId as dynamic)
     id = Int(showId)
     if id <= 0 then return
-    answer = apiGetJson(apiPath("show", id))
+    netGet("show", apiPath("show", id), "series", { id: id })
+end sub
+
+sub onNetSeries(answers as object, ctx as object)
+    answer = netAnswer(answers, "show")
     if not answer.ok then
         m.libError = "Cannot open that series."
         render()

@@ -174,7 +174,8 @@ function guideDetailId(p as dynamic) as dynamic
     return 0
 end function
 
-' One /api/items/:id for the header and the sheet, kept until the cursor moves.
+' One /api/items/:id for the header and the sheet, kept until the cursor moves. The answer arrives on the
+' scene a moment later, so it is only applied while the cursor is still on the item that asked for it.
 sub guideLoadDetail()
     id = guideDetailId(m.selProg)
     if id = 0 then
@@ -182,8 +183,16 @@ sub guideLoadDetail()
         return
     end if
     if m.detail <> invalid and Int(fieldOf(m.detail, "id", 0)) = id then return
-    answer = apiGetJson(apiPath("item", id))
-    if answer.ok then m.detail = answer.data
+    netGet("item", apiPath("item", id), "guideDetail", { id: id })
+end sub
+
+sub onNetGuideDetail(answers as object, ctx as object)
+    answer = netAnswer(answers, "item")
+    if not answer.ok then return
+    id = Int(fieldOf(ctx, "id", 0))
+    if guideDetailId(m.selProg) <> id then return
+    m.detail = answer.data
+    render()
 end sub
 
 ' The channel with this number, or -1. Number entry is a dialog on a Roku (plan D7), so this is the one

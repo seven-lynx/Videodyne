@@ -100,7 +100,7 @@ function sheetActionLabel(index as dynamic) as string
     if index < 0 or index >= actions.Count() then return ""
     action = actions[index]
     if action = "play" then
-        if actions.IndexOf("resume") >= 0 then return "Play from beginning"
+        if listHas(actions, "resume") then return "Play from beginning"
         return "Play"
     end if
     if action = "resume" then

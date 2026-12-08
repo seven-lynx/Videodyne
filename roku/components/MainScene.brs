@@ -19,6 +19,7 @@ sub init()
     m.airing = m.top.findNode("airing")
     m.retryTimer = m.top.findNode("retry")
     m.refresh = m.top.findNode("refresh")
+    m.netWatch = m.top.findNode("netWatch")
     m.themeId = apiSetting("theme")
     if m.themeId = "" then m.themeId = "classic"
     m.theme = themeById(m.themeId)
@@ -33,6 +34,7 @@ sub init()
     m.toastUntil = 0
     m.clockTick = 0
     m.okHeld = false
+    m.okDown = false
     m.dialogWhat = ""
     m.dialog = invalid
     m.sheet = invalid
@@ -40,6 +42,7 @@ sub init()
     vodInit()
     libInit()
     settingsInit()
+    netInit()
     guideReset()
     m.bootPhase = "start"
     ' A boot that throws must not leave the splash screen up for good - Roku holds it up while a scene has
@@ -62,12 +65,13 @@ sub boot()
     m.airing.observeField("fire", "onAiring")
     m.retryTimer.observeField("fire", "onRetry")
     m.refresh.observeField("fire", "onRefresh")
+    m.netWatch.observeField("fire", "onNetWatch")
     m.tick.control = "start"
     m.airing.control = "start"
     m.refresh.control = "start"
     if apiBase() = "" then
         m.bootPhase = "settings"
-        m.statusText = "No server yet. Press OK to set the address and the access key."
+        m.statusText = guideNoServerText()
         render()
         settingsOpen()
         return
@@ -75,10 +79,12 @@ sub boot()
     m.bootPhase = "paint"
     render()
     m.bootPhase = "guide"
+    m.tunePending = true
+    ' The guide is read on a task thread (source/net.brs), so this returns before the channels are in; the
+    ' first tune waits for onNetGuide() rather than running on an empty list here. The catch stays for the
+    ' enqueue itself, so a scene that cannot even queue the read still leaves its reason on the paint.
     try
         guideLoad()
-        m.bootPhase = "tune"
-        firstTune()
     catch e
         m.statusText = "The guide could not finish loading (" + m.bootPhase + "): " + bootFailText(e)
         bootReport(m.bootPhase, e)

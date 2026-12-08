@@ -9,6 +9,7 @@ function handleKey(key as string, press as boolean) as boolean
     if m.dialog <> invalid then return false
     if key = "OK" then
         if press then
+            m.okDown = true
             m.okHeld = false
             m.holdTimer.control = "stop"
             m.holdTimer.duration = 0.7
@@ -16,6 +17,12 @@ function handleKey(key as string, press as boolean) as boolean
             return true
         end if
         m.holdTimer.control = "stop"
+        ' A release with no press before it is the OK that dismissed a dialog: the press went to the
+        ' keyboard, the focus came back to the scene for the release, and read as a tap it only re-opens
+        ' the row that was just answered - a blank keyboard replacing the one that was already filled in.
+        ' A real tap always sends both, so this never swallows one.
+        if not m.okDown then return true
+        m.okDown = false
         if m.okHeld then
             m.okHeld = false
             return true

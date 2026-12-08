@@ -93,3 +93,42 @@ function fieldOf(obj as dynamic, name as string, fallback as dynamic) as dynamic
     if v = invalid then return fallback
     return v
 end function
+
+' Whether a list holds a value. roArray has no IndexOf - ifArray is Peek, Pop, Push, Shift, Unshift,
+' Delete, Count, Clear, Append, and the join, size, sort and slice interfaces it also implements add no
+' membership call - so a member the component does not have is a runtime throw no compiler sees, on a
+' screen that then shows nothing and says nothing about why. This is the one place that asks the
+' question, and it answers false for what is not a list at all rather than throwing on it.
+function listHas(list as dynamic, want as string) as boolean
+    if type(list) <> "roArray" then return false
+    for each item in list
+        if textOf(item) = want then return true
+    end for
+    return false
+end function
+
+' Where a caught BrightScript error was thrown, as "api.brs(131)" a label can carry: the innermost frame
+' of the backtrace is the throwing line, and the error object's own file/line is the fallback. Empty when it
+' names neither, so a note never ends in a bare "at ".
+function errorWhere(e as dynamic) as string
+    at = fieldOf(e, "backtrace", invalid)
+    if type(at) = "roArray" and at.Count() > 0 then
+        frame = textOf(at[0])
+        if frame <> "" then return frame
+    end if
+    file = textOf(fieldOf(e, "file", ""))
+    if file = "" then return ""
+    return file.Replace("pkg:/source/", "") + "(" + textOf(fieldOf(e, "line", "")) + ")"
+end function
+
+' What a caught error says, and where it was thrown, on one line a note can carry: "Member function not
+' found in BrightScript Component or interface. (RuntimeError) at api.brs(207)". Empty when the error
+' names neither, so a caller never ends its sentence on a bare " at ".
+function errorText(e as dynamic) as string
+    said = textOf(fieldOf(e, "message", "")).Trim()
+    where = errorWhere(e)
+    if said = "" then return where
+    if where = "" then return said
+    return said + " at " + where
+end function
+

@@ -23,6 +23,14 @@ end sub
 sub settingsClose()
     m.mode = "guide"
     m.guideVisible = true
+    ' This screen is where a missing address is fixed, so the sentence it was opened with is stale the moment
+    ' it closes. With an address the guide's own read says what the server answered; without one, the row the
+    ' viewer is left on still has to say how to get one.
+    if apiBase() = "" then
+        m.statusText = guideNoServerText()
+    else
+        m.statusText = ""
+    end if
     guideSelectRow(m.selRow)
     render()
 end sub
@@ -33,7 +41,11 @@ sub settingsLoad()
         m.settingsNote = "No server yet. Set the address first."
         return
     end if
-    answer = apiGetJson(apiPath("settings", 0))
+    netGet("settings", apiPath("settings", 0), "settings", invalid)
+end sub
+
+sub onNetSettings(answers as object, ctx as object)
+    answer = netAnswer(answers, "settings")
     if answer.ok then
         m.serverSettings = answer.data
         m.settingsNote = ""
@@ -41,6 +53,7 @@ sub settingsLoad()
         m.serverSettings = invalid
         m.settingsNote = "Could not load the server's settings (" + answer.error + ")."
     end if
+    render()
 end sub
 
 ' The rows, in the order they are drawn and walked. A row's `kind` decides what OK does to it.

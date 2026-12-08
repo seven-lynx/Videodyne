@@ -17,14 +17,30 @@ sub sheetOpen(prog as dynamic)
     id = guideDetailId(prog)
     if id = 0 then return
     known = m.detail
-    if known = invalid or Int(fieldOf(known, "id", 0)) <> id then
-        answer = apiGetJson(apiPath("item", id))
-        if answer.ok then known = answer.data
+    ' The item's own page is only fetched when the header has not already loaded it for this id.
+    if known <> invalid and Int(fieldOf(known, "id", 0)) = id then
+        netFetch([
+            { name: "place", method: "GET", path: apiPlaceUrl(apiViewer(), id), body: "" }
+            { name: "verdict", method: "GET", path: apiPath("verdict", id), body: "" }
+        ], "sheet", { prog: prog, detail: known })
+    else
+        netFetch([
+            { name: "item", method: "GET", path: apiPath("item", id), body: "" }
+            { name: "place", method: "GET", path: apiPlaceUrl(apiViewer(), id), body: "" }
+            { name: "verdict", method: "GET", path: apiPath("verdict", id), body: "" }
+        ], "sheet", { prog: prog, detail: invalid })
     end if
-    placeAnswer = apiGetJson(apiPlaceUrl(apiViewer(), id))
-    verdictAnswer = apiGetJson(apiPath("verdict", id))
+end sub
+
+sub onNetSheet(answers as object, ctx as object)
+    prog = fieldOf(ctx, "prog", invalid)
+    known = fieldOf(ctx, "detail", invalid)
+    itemAnswer = netAnswer(answers, "item")
+    if known = invalid and itemAnswer.ok then known = itemAnswer.data
+    placeAnswer = netAnswer(answers, "place")
     place = invalid
     if placeAnswer.ok then place = placeAnswer.data
+    verdictAnswer = netAnswer(answers, "verdict")
     verdict = invalid
     if verdictAnswer.ok then verdict = verdictAnswer.data
     m.sheet = {

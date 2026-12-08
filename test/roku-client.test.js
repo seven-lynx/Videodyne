@@ -27,10 +27,13 @@ const read = (p) => fs.readFileSync(path.join(roku, p), 'utf8');
 /** `<x>` and `:x` are the same placeholder, and a query string is not the path. */
 const norm = (p) => p.split('?')[0].replace(/<[^>]*>/g, ':').replace(/:[A-Za-z0-9_]+/g, ':').replace(/\/+$/, '');
 
-/** Every `.brs` and `.xml` under `roku/`, as paths relative to it. */
+/** Every `.brs` and `.xml` under `roku/`, as paths relative to it, minus the validator's build copy. */
 function files(dir = '') {
   const out = [];
   for (const entry of fs.readdirSync(path.join(roku, dir), { withFileTypes: true })) {
+    // `bsc` stages a copy of the channel in `roku/out/` (gitignored), and reading it back would count
+    // every script twice and fail the one-file rules. It is build output, not the channel's source.
+    if (entry.isDirectory() && entry.name === 'out' && dir === '') continue;
     const rel = dir ? `${dir}/${entry.name}` : entry.name;
     if (entry.isDirectory()) out.push(...files(rel));
     else if (/\.(brs|xml)$/.test(entry.name)) out.push(rel);
@@ -65,27 +68,31 @@ test('roku/ is a channel Roku would load, and its manifest is the current one', 
   assert.match(manifest.splash_screen_fhd ?? '', /^pkg:\/images\//, 'a splash screen is drawn while the channel loads');
   assert.equal(manifest.pause_aware, '1', 'a pause-aware channel gets distinct pause and play keys');
   assert.match(read('source/main.brs'), /CreateScene\("MainScene"\)/, 'source/main.brs creates the main scene');
-  assert.deepEqual(components.sort(), ['MainScene.xml'],
-    'the channel is one scene with layers - a second screen would be a second roSGScreen, which Roku does not allow');
+  const extendsOf = (name) => (read(`components/${name}`).match(/extends="([^"]+)"/) || [])[1];
+  assert.deepEqual(components.filter((c) => extendsOf(c) === 'Scene'), ['MainScene.xml'],
+    'the channel is one Scene with layers - a second Scene would be a second roSGScreen, which Roku does not allow');
+  assert.ok(components.some((c) => extendsOf(c) === 'Task'),
+    'no Task component: every request would be made on the render thread, where Roku returns an invalid transfer');
 });
 
 test('every helper a component calls is a script it includes, and every include exists', () => {
-  // Roku compiles source/*.brs for the main thread and gives a component its own scope, so a helper is
-  // callable from a component only when that component's XML names it. A helper left off that list
-  // compiles in the main thread and nowhere the scene can reach - which is how render() went missing.
-  // main.brs is the channel's entry point and runs on the main thread only, so it is the one helper a
-  // component must not include.
+  // Roku gives a component its own script scope, so a helper is callable from a component only when that
+  // component's XML names it. The scene includes every shared helper; the NetTask includes just the two it
+  // runs on the task thread (util.brs and api.brs). Every source file must be reachable from one of them, or
+  // it compiles in a scope nothing can reach - which is how render() once went missing.
   const sources = fs.readdirSync(path.join(roku, 'source')).filter((f) => f.endsWith('.brs') && f !== 'main.brs');
+  const reached = new Set();
   for (const component of components) {
     const xml = read(`components/${component}`);
     const included = [...xml.matchAll(/uri="pkg:\/source\/([^"]+)"/g)].map((m) => m[1]);
-    assert.ok(included.includes('api.brs'), `${component} does not include api.brs, so it cannot build a keyed URL`);
     for (const script of included) {
       assert.ok(sources.includes(script), `${component} includes pkg:/source/${script}, which does not exist`);
+      reached.add(script);
     }
-    assert.deepEqual(sources.filter((s) => !included.includes(s)), [],
-      `${component} cannot call a helper it does not include`);
   }
+  assert.ok(read('components/MainScene.xml').includes('api.brs'), 'the scene cannot build a keyed URL without api.brs');
+  assert.deepEqual(sources.filter((s) => !reached.has(s)), [],
+    'a source file no component includes compiles nowhere the channel can reach');
 });
 
 test('every server path the channel names is a path the server registers', () => {
@@ -293,12 +300,15 @@ test('the scene paints before it asks for anything, and a start-up that throws s
   for (const [phase, step] of [
     ['paint', 'render()'],
     ['guide', 'guideLoad()'],
-    ['tune', 'firstTune()'],
     ['settings', 'settingsOpen()'],
   ]) {
     const marker = `m\\.bootPhase = "${phase}"[\\s\\S]*?${step.replace(/[()]/g, '\\$&')}`;
     assert.match(boot, new RegExp(marker), `boot() must set m.bootPhase = "${phase}" before ${step}`);
   }
+  // The first tune moved off boot: the channels arrive on the task thread after boot returns, so the tune
+  // waits in onNetGuide for the list it needs instead of running on the empty one at boot.
+  assert.match(read('source/guide.brs'), /m\.tunePending[\s\S]*firstTune\(\)/,
+    'the first tune must run where the loaded channels are, not on the empty list at boot');
   assert.match(boot, /try[\s\S]*guideLoad\(\)[\s\S]*catch e[\s\S]*m\.statusText[\s\S]*end try/,
     'a guide that throws while it loads must leave the painted guide and a sentence, not a failure screen');
   assert.match(fail, /m\.bootPhase/, 'the failure screen names the step it stopped in');
@@ -318,20 +328,36 @@ test('a dialog closes before it is answered, and an address is proven before it 
   // from, so storing one before it answers is a start that fails on a value the screen accepted.
   const code = (text) => text.split(/\r?\n/).filter((line) => !/^\s*'/.test(line)).join('\n');
   const conn = read('source/settings_conn.brs');
-  const handler = conn.match(/^sub onSettingsDialog\([\s\S]*?\nend sub/m);
-  assert.ok(handler, 'source/settings_conn.brs has no sub onSettingsDialog()');
-  const body = code(handler[0]);
-  const closed = body.search(/dlg\.close = true|m\.top\.dialog = invalid/);
-  assert.ok(closed > 0, 'onSettingsDialog() must close the dialog its button leaves up, or the remote stays dead');
-  for (const asked of ['settingsSaveAddress(', 'settingsReconnect(', 'settingsPair(']) {
-    const at = body.indexOf(asked);
-    assert.ok(at < 0 || closed < at, `the dialog is closed after ${asked}, so the keyboard is up during the request`);
-  }
+  const button = conn.match(/^sub onSettingsButton\([\s\S]*?\nend sub/m);
+  assert.ok(button, 'source/settings_conn.brs has no sub onSettingsButton()');
+  const buttonBody = code(button[0]);
+  const closedAt = buttonBody.indexOf('settingsDialogClose()');
+  assert.ok(closedAt > 0, 'the keyboard its button leaves up is never closed, so the remote stays dead');
+  const runAt = buttonBody.indexOf('settingsDialogRun(');
+  assert.ok(runAt < 0 || closedAt < runAt,
+    'the dialog is closed after the row runs, so the keyboard is up during the request');
+  const close = conn.match(/^sub settingsDialogClose\([\s\S]*?\nend sub/m);
+  assert.ok(close, 'source/settings_conn.brs has no sub settingsDialogClose()');
+  assert.match(code(close[0]), /dlg\.close = true|m\.top\.dialog = invalid/,
+    'settingsDialogClose() must close the dialog, or the focus and the remote go with it');
+  // The OK that dismisses the keyboard moves focus back to the scene for its own release, and read as a
+  // fresh tap it re-opens the row just answered - a blank keyboard replacing the one the viewer filled
+  // in. A release with no press the scene saw is swallowed, and a real tap always sends both.
+  const keys = code(read('source/keys.brs'));
+  assert.match(keys, /m\.okDown = true/, 'the OK press is not remembered, so its release cannot be told from a dialog dismiss');
+  assert.match(keys, /if not m\.okDown then return true/,
+    'the OK that dismissed a dialog is read as a tap and reopens the row');
+  assert.match(code(read('components/MainScene.brs')), /m\.okDown = false/, 'm.okDown is read before init() sets it');
   const save = conn.match(/^sub settingsSaveAddress\([\s\S]*?\nend sub/m);
   assert.ok(save, 'source/settings_conn.brs has no sub settingsSaveAddress()');
   const keeping = code(save[0]);
-  assert.ok(keeping.indexOf('apiProbe(') >= 0, 'the address is stored without ever being asked for');
-  assert.ok(keeping.indexOf('apiProbe(') < keeping.indexOf('apiSave("server"'),
+  assert.ok(keeping.indexOf('probe:') >= 0, 'the address is stored without ever being asked for');
+  // The proof arrives on the scene later; the save must be behind its ok, or a typo becomes the start after it.
+  const proven = conn.match(/^sub onNetAddress\([\s\S]*?\nend sub/m);
+  assert.ok(proven, 'source/settings_conn.brs has no sub onNetAddress()');
+  const provenBody = code(proven[0]);
+  assert.ok(provenBody.indexOf('if not answer.ok') >= 0, 'the proven address is not checked before it is kept');
+  assert.ok(provenBody.indexOf('apiSave("server"') > provenBody.indexOf('if not answer.ok'),
     'the address is kept before it is proven, so a typo becomes the start after it');
   // An address with no port is the shape a viewer types, and the port an HTTP client assumes is not the
   // one the container publishes.
@@ -353,5 +379,181 @@ test('a dialog closes before it is answered, and an address is proven before it 
   for (const name of ['server', 'key', 'lastChannel']) {
     assert.match(act, new RegExp(`apiForget\\("${name}"\\)`), `forgetting the server leaves \`${name}\` behind`);
   }
+});
+
+test('the address a viewer types takes the published port, whatever the scheme and its case', () => {
+  // The shapes a person types into the keyboard, and what each must reach:
+  //   192.168.8.227        -> http://192.168.8.227:8420
+  //   192.168.8.227:8420   -> http://192.168.8.227:8420   (a typed port is kept)
+  //   http://192.168.8.227 -> http://192.168.8.227:8420
+  //   HTTP://192.168.8.227 -> http://192.168.8.227:8420
+  // A scheme used to have to be lower-case and used to switch the default port off, so `http://192.168.8.227`
+  // asked port 80 and the guide came up as "No answer ... (HTTP 0)" on a server that was running all along.
+  const brs = read('source/api.brs').split(/\r?\n/).filter((line) => !/^\s*'/.test(line)).join('\n');
+  const fn = brs.match(/^function apiNormalise\([\s\S]*?\nend function/m);
+  assert.ok(fn, 'source/api.brs has no function apiNormalise()');
+  const body = fn[0];
+  // The scheme is compared lower-cased, so `HTTP://` and `HtTpS://` are the scheme they spell.
+  assert.match(body, /LCase\(\s*base\s*\)/,
+    'the scheme is matched case-sensitively, so an upper-case scheme gets a second http:// in front of it');
+  // A typed scheme is kept (and written lower), not prefixed again.
+  assert.match(body, /"https:\/\/"\s*\+\s*Mid\(base,\s*9\)/, 'a typed https scheme is not carried through');
+  assert.match(body, /"http:\/\/"\s*\+\s*Mid\(base,\s*8\)/, 'a typed http scheme is not carried through');
+  // The published port is filled in whenever there is none, scheme or no scheme: gating it on whether a
+  // scheme was typed is the defect that sent a full URL to port 80.
+  assert.match(body, /if not apiHasPort\(base\) then base = base \+ ":8420"/,
+    'the port is only filled in for an address with no scheme, so a typed http:// address asks port 80');
+  assert.ok(!/not typed/.test(body), 'the port still depends on whether a scheme was typed');
+});
+
+
+test('the address probe cannot throw on a firmware missing a transfer method, and a refusal says why', () => {
+  // A dot-operator/interface error on a transfer-setup line aborted the whole save before the request
+  // went out: the address was never stored, so pairing had no base and a fresh PIN read as "spent". The
+  // setup calls are guarded, a null transfer is reported, and the server's own sentence is carried back
+  // so "no pairing is open", a wrong PIN and a bad glyph stop reading the same.
+  const code = (text) => text.split(/\r?\n/).filter((line) => !/^\s*'/.test(line)).join('\n');
+  const api = read('source/api.brs');
+  const fn = (name) => {
+    const hit = api.match(new RegExp(`^function ${name}\\([\\s\\S]*?\\nend function`, 'm'));
+    assert.ok(hit, `source/api.brs has no function ${name}()`);
+    return code(hit[0]);
+  };
+  const transfer = fn('apiTransfer');
+  assert.match(transfer, /try[\s\S]*SetCertificatesFile[\s\S]*catch e[\s\S]*end try/,
+    'the certificate setup is unguarded, so a firmware without it throws before the request is sent');
+  assert.match(transfer, /SetMinimumTransferRate[\s\S]*catch e[\s\S]*end try/,
+    'the transfer-rate call is unguarded, and a firmware without it aborts the caller');
+  assert.match(transfer, /if xfer = invalid then return invalid/, 'a transfer that could not be created is not reported');
+  // A plain-HTTP transfer has no certificate to configure, so the pair sits behind the scheme test
+  // instead of running on every address and being hoped over.
+  assert.match(api, /function apiIsHttps\(/, 'source/api.brs has no apiIsHttps()');
+  assert.ok(transfer.indexOf('apiIsHttps(url)') >= 0
+    && transfer.indexOf('apiIsHttps(url)') < transfer.indexOf('SetCertificatesFile'),
+  'the certificate setup runs on a plain-HTTP address, where there is no certificate to configure');
+  assert.match(fn('apiReply'), /if xfer = invalid then return \{ ok: false/, 'apiReply() dots a transfer it never checked');
+  assert.match(fn('apiSend'), /fieldOf\(ParseJson\(got\.text\), "error", ""\)/,
+    'a refused request throws away the server message, so every reason reads the same');
+  // A pairing is told apart from a wrong PIN by the open status route, and the alphabet is checked first.
+  assert.match(api, /pairStatus: "\/api\/pair\/status"/, 'the channel cannot ask whether a pairing is open');
+  const conn = code(read('source/settings_conn.brs'));
+  assert.match(conn, /apiPath\("pairStatus", 0\)/, 'the PIN is redeemed without first checking a pairing is open');
+  assert.match(conn, /"23456789ABCDEFGHJKMNPQRSTVWXYZ"/, 'a PIN is sent without a local alphabet check');
+  assert.match(conn, /errorWhere\(e\)/, 'a caught failure does not name the line it stopped on');
+  assert.match(code(read('source/util.brs')), /function errorWhere\(/, 'source/util.brs has no errorWhere()');
+});
+
+test('the reply is read off the transfer event, because the transfer has no status code and no PUT', () => {
+  // roUrlTransfer implements ifUrlTransfer and ifHttpAgent: GetToString, PostFromString, SetMessagePort,
+  // the Async forms, RetainBodyOnError and GetFailureReason, and no GetResponseCode - that belongs to
+  // roUrlEvent - and no PutFromString at all. The probe made the request and then dotted a method the
+  // component does not have, so a server that had answered 200 still read as "could not ask <address>"
+  // and the address was never saved. The reply is read off the roUrlEvent the async form delivers, which
+  // carries the code and the body, and a PUT is a request method and a post of its body.
+  const code = (text) => text.split(/\r?\n/).filter((line) => !/^\s*'/.test(line)).join('\n');
+  const api = code(read('source/api.brs'));
+  assert.doesNotMatch(api, /xfer\.GetResponseCode/, 'the transfer is asked for a status code it does not have');
+  assert.doesNotMatch(api, /PutFromString/, 'a PUT is sent through a method the transfer does not have');
+  assert.match(api, /SetMessagePort\(/, 'no message port is set, so the event is never delivered to the caller');
+  assert.match(api, /AsyncGetToString\(/, 'a GET is not made in its async form, so there is no event to read');
+  assert.match(api, /AsyncPostFromString\(/, 'a POST or PUT is not made in its async form');
+  assert.match(api, /SetRequest\(method\)/, 'the request method is never set, so a PUT is sent as a POST');
+  assert.match(api, /event = wait\(/, 'nothing waits on the port, so an answer that arrives is never read');
+  assert.match(api, /event\.GetResponseCode\(\)/, 'the status is read from something other than the event');
+  assert.match(api, /RetainBodyOnError\(true\)/,
+    "a refusal's body is discarded, so the server's own sentence never arrives");
+  assert.match(api, /event\.GetFailureReason\(\)/, 'a transfer that never arrived reports nothing, so the note is silent');
+  // A caught setup error is reported with the message and the file(line) it came from, never a bare
+  // "could not ask": the reason is what tells the next reader which method the firmware lacks.
+  assert.match(api, /errorText\(e\)/, 'a caught failure is reported without the message it carried');
+  assert.match(code(read('source/util.brs')), /function errorText\(/, 'source/util.brs has no errorText()');
+});
+
+test('the status is drawn once, and its sentence is derived rather than left behind', () => {
+  // The boot writes "No server yet" and opens Settings; the settings screen then proved an address and
+  // closed, and nothing cleared that copy - so a connected channel painted it over a guide that was about to
+  // fill in, and the same words were drawn twice: the scene's centered label sat across the guide's panel and
+  // across the way into Settings under it. The sentence now has one writer, the settings screen re-derives
+  // it, the label is only for a surface with no panel, and the header stops telling a connected viewer to
+  // set an address he has already set.
+  const code = (text) => text.split(/\r?\n/).filter((line) => !/^\s*'/.test(line)).join('\n');
+  const render = code(read('source/view.brs')).match(/^sub render\(\)[\s\S]*?\nend sub/m);
+  assert.ok(render, 'source/view.brs has no render()');
+  assert.match(render[0], /guideDraws/, 'the scene label and the guide panel are never told apart');
+  assert.match(render[0], /not guideDraws/, 'the label is drawn over the guide that draws the same sentence');
+  const close = code(read('source/settings.brs')).match(/^sub settingsClose\(\)[\s\S]*?\nend sub/m);
+  assert.ok(close, 'source/settings.brs has no settingsClose()');
+  assert.match(close[0], /if apiBase\(\) = "" then[\s\S]*guideNoServerText\(\)[\s\S]*else[\s\S]*statusText = ""/,
+    'the sentence the settings screen was opened with is kept after an address answers');
+  assert.match(code(read('source/guide.brs')), /function guideNoServerText\(/, 'source/guide.brs has no guideNoServerText()');
+  const sentence = /No server yet\. Press OK to set the address and the access key\./;
+  const copies = files().filter((f) => f.endsWith('.brs') && sentence.test(code(read(f))));
+  assert.deepEqual(copies, ['source/guide.brs'], 'the no-server sentence is written in more than one place');
+  const draw = code(read('source/view_guide.brs'));
+  assert.equal((draw.match(/drawStatus\(g, t\)/g) || []).length, 1, 'the status panel is drawn more than once');
+  assert.match(draw, /if guideRowChannel\(m\.selRow\) = invalid then[\s\S]*OK opens Settings/,
+    'the panel promises Settings where OK tunes a channel');
+  assert.match(draw, /if apiBase\(\) = "" then mkLine[\s\S]*Set the server's address/,
+    'a connected viewer is told to set the address instead of being told why the guide is empty');
+});
+
+test('an answer that never comes back says so, and a handler that throws does not abandon the paint', () => {
+  // netPump() starts a task and waits for its result field. A task thread that dies without setting it left
+  // the queue wedged and the last frame up for the rest of the session - indistinguishable from a channel
+  // with nothing to show - and a throw in a handler was caught by nothing at all.
+  const code = (text) => text.split(/\r?\n/).filter((line) => !/^\s*'/.test(line)).join('\n');
+  const net = code(read('source/net.brs'));
+  const dispatch = net.match(/^sub netDispatch\([\s\S]*?\nend sub/m);
+  assert.ok(dispatch, 'source/net.brs has no netDispatch()');
+  assert.match(dispatch[0], /try[\s\S]*catch e[\s\S]*statusText[\s\S]*end try/,
+    'a handler that throws abandons the paint with no sentence on it');
+  assert.match(net, /m\.netWatch\.control = "start"/, 'nothing notices a task that never answers');
+  assert.match(net, /m\.netWatch\.control = "stop"/, 'the watchdog is never stood down, so a slow answer is reported as a dead one');
+  assert.match(net, /^sub onNetWatch\(\)/m, 'source/net.brs has no onNetWatch()');
+  assert.match(net, /for each part in answers[\s\S]*print "VIDEODYNE net: /,
+    'a failed answer is silent on the dev console, so the console names no reason');
+  const xml = read('components/MainScene.xml');
+  assert.match(xml, /<Timer id="netWatch" repeat="false"/, 'the scene declares no watchdog timer');
+  const scene = code(read('components/MainScene.brs'));
+  assert.match(scene, /m\.netWatch = m\.top\.findNode\("netWatch"\)/, 'the watchdog timer is never found');
+  assert.match(scene, /m\.netWatch\.observeField\("fire", "onNetWatch"\)/, 'nothing listens to the watchdog');
+});
+
+test('no channel script calls a member its component does not have', () => {
+  // The guide painted no rows on a server that had them, and the only sentence a viewer got was "Member
+  // function not found in BrightScript Component or interface". `guideChips()` de-duplicated a channel
+  // group with `groups.IndexOf(...)`, and no roArray has an IndexOf: ifArray is Peek, Pop, Push, Shift,
+  // Unshift, Delete, Count, Clear and Append, and the join, size, sort and slice interfaces it also
+  // implements add no membership call. `bsc` validates syntax and types, never a component's members, so
+  // the throw arrives at runtime on the screen a viewer is looking at - which is why this case exists.
+  const absent = /\.(IndexOf|ToString)\s*\(/;
+  const offenders = [];
+  for (const file of files().filter((f) => f.endsWith('.brs'))) {
+    read(file).split(/\r?\n/).forEach((line, i) => {
+      const hit = absent.exec(line.replace(/^\s*'.*$/, ''));
+      if (hit) offenders.push(`${file}:${i + 1}: ${hit[0]} is not a member of the object it is called on`);
+    });
+  }
+  assert.deepEqual(offenders, [],
+    'roArray and roString have no such member, and the throw lands where nothing is drawn to say so');
+});
+
+test('a channel group is collected by lookup, and the library and the sheet ask the same question', () => {
+  // One helper behind three sites, because they asked the same absent member: the guide's group list, the
+  // library's action label and the sheet's. The order is kept as before - collected as the server lists the
+  // channels, then sorted once - and a value that is not a list answers false rather than throwing.
+  const util = read('source/util.brs');
+  assert.match(util, /^function listHas\(/m, 'source/util.brs has no listHas()');
+  assert.match(util, /if type\(list\) <> "roArray" then return false/,
+    'listHas() answers a question about something that is not a list by throwing on it');
+  const chips = read('source/guide.brs').match(/^function guideChips\(\)[\s\S]*?\nend function/m);
+  assert.ok(chips, 'source/guide.brs has no guideChips()');
+  assert.match(chips[0], /not listHas\(groups, ch\.grp\)/,
+    'a channel group is de-duplicated by a member the array does not have');
+  assert.match(chips[0], /groups\.Sort\(\)/, 'the groups lost the one sort that sets the strip order');
+  assert.match(read('source/lib_chips.brs'), /listHas\(m\.libActions, "resume"\)/,
+    'the library reads its action list by a member that cannot exist');
+  assert.match(read('source/view_sheet.brs'), /listHas\(actions, "resume"\)/,
+    'the sheet reads its action list by a member that cannot exist');
 });
 

@@ -117,6 +117,73 @@ here.
 
 ### Fixed
 
+- **A Roku listed no channels on a server that had them, and said only that the answer could not be
+  shown.** `guideChips()` de-duplicated a channel group by asking the array for the position of a value it
+  might already hold, and `roArray` has no such method: its `ifArray` is Peek, Pop, Push, Shift, Unshift,
+  Delete, Count, Clear and Append, and the sort, join, slice and size interfaces it also implements add no
+  membership call. So the first guide whose server groups its channels threw where nothing could catch it,
+  and the television kept the frame the channel started on - a connected server that looked empty. The
+  groups are collected by lookup now (`listHas()`), the same call is gone from the library's action label
+  and from the sheet's, where the next keypress would have hit it, and a case in the suite fails if a
+  member no component has comes back into the channel. The channel is version 0.2.12 build 15.
+
+- **A Roku that had just connected still said "No server yet", twice, and the top copy sat over the way into
+  Settings.** The scene writes that sentence when it starts with no address and then opens Settings; once an
+  address answered, nothing cleared the copy, so a connected guide painted it over a list that was about to
+  fill in. It was also drawn twice - the scene's centered label across the guide's own panel and across the
+  hint under it - so a viewer read the same words through each other and lost the instruction beneath them.
+  The sentence now has one writer (`guideNoServerText()`), the settings screen re-derives it from the address
+  it leaves behind instead of inheriting it, the label is drawn only on a surface with no panel of its own,
+  the panel is sized for its longest sentence with its hint inside it, and the header no longer tells a
+  viewer who has already connected to set the address: with one set, the panel says what the server actually
+  answered. The channel is version 0.2.12 build 14.
+- **A Roku request that never answered left the screen silent for the rest of the session.** Each batch is
+  queued onto a task thread and read back from the task's `result`, so a thread that died without setting it
+  wedged the queue and kept the last painted frame, and a throw inside a handler was caught by nothing at
+  all - which is how a screen can hold a sentence about a server that is connected and answering. A handler
+  that throws now says which surface stopped and the `file(line)` it stopped on, a failed answer prints its
+  surface, code and reason on the dev console (never a URL, never the key), and a watchdog longer than the
+  largest batch's own worst case moves the queue on and says the request never came back, instead of waiting
+  for good. The channel is version 0.2.12 build 14.
+- **A Roku still could not save a server address: the probe asked the transfer for a status code it does not
+  have.** `roUrlTransfer` carries the request, and on the synchronous calls it throws the answer away -
+  `GetToString()` is documented as discarding the response code, and `GetResponseCode()` is a method of
+  `roUrlEvent`, not of the transfer - so the request left the television, the server answered it, and the line
+  that read the code threw: every save ended on `"could not ask <address>"` with the address unsaved. A PUT
+  had the same shape through a `PutFromString()` the component does not have. Every reply is now read off the
+  `roUrlEvent` the async form delivers on a message port: the code, the body - kept on a refusal through
+  `RetainBodyOnError`, so "no pairing is open" arrives in words instead of as an empty string - and the reason
+  a transfer never landed, which is what a mistyped address now says. A PUT is its request method and a post
+  of its body, a certificate is configured only for an `https://` address because a plain-HTTP one has none to
+  trust, and a caught failure names the message and the `file(line)` it came from instead of a bare sentence.
+  The channel is version 0.2.12 build 13.
+- **A Roku could not reach the server at all: every request was made on the render thread.** `roUrlTransfer`
+  is a main/task-only component, and a SceneGraph component's scripts run on the render thread, where
+  `CreateObject("roUrlTransfer")` returns `invalid` - the dot-operator error, and then the "no transfer on
+  this device" the guard reported, were that. Every request now runs on a `NetTask` (a `Task` component, so a
+  task thread) through one serialized queue in `source/net.brs`, and each surface parses its answers in an
+  `onNet*` handler. The guide, the library, the poster art, live and VOD start, pairing and the settings save
+  can reach the server on a television now. The channel is version 0.2.12.
+- **A Roku could not save a server address at all: the first request threw before it was sent.** The
+  transfer was set up with a certificate and a rate call that some firmware does not expose, and the
+  dot-operator error they raised aborted the whole save - the address stayed blank, and the pairing that
+  followed had no server to ask, so a fresh PIN read as "spent already". Those calls are now guarded, a
+  transfer that cannot be created is reported instead of dotted, and a caught failure names the
+  `file(line)` it stopped on. A refused request now carries the server's own sentence back, and the PIN
+  row asks whether a pairing is open before redeeming, so "no pairing is open", a wrong PIN and a bad
+  character each say themselves. The channel is version 0.2.11.
+- **The OK that dismisses a Roku's keyboard no longer re-opens it.** Choosing Save or Cancel closed the
+  dialog, and that same OK's release - delivered to the screen once the keyboard was gone - was read as a
+  fresh press on the row underneath, so a blank keyboard replaced the one just filled in and an address
+  could never be entered. The key handler now remembers the press, and a release it never saw a press for
+  is the one that dismissed a dialog and is dropped. Cancel and Back cancel too, instead of running the
+  row's Save. The channel is version 0.2.11.
+- **A Roku typed a server address with `http://` in it and the guide never loaded.** The address is
+  normalized in one place (`roku/source/api.brs`): the scheme is read in any letter case and written lower,
+  and the published `8420` is filled in whenever a port is left off - a typed `http://192.168.1.110` or
+  `HTTP://192.168.1.110` included, not only the bare IP that happened to work. So the server's IP alone, the
+  IP with a port, and a full URL all reach the guide, and a start that cannot answer now says on the screen
+  that the port can be left off. The channel is version 0.2.11.
 - **A Roku's settings screen no longer freezes on the keyboard that set the server's address.** That keyboard
   is a dialog, and a dialog does not close itself when its Save button is pressed: it kept the focus, so the
   remote went dead with the keyboard still on the screen while the address it had just taken was already

@@ -27,19 +27,42 @@ function guideNow() as dynamic
     return localSeconds() + m.clockOffset
 end function
 
+' The one sentence for a channel with no address, so the boot's copy and the one the settings screen would
+' otherwise leave behind cannot drift apart. It is true the moment it is written and stale the moment an
+' address answers, which is why nothing else keeps a copy of it.
+function guideNoServerText() as string
+    return "No server yet. Press OK to set the address and the access key."
+end function
+
 sub guideLoad()
     if apiBase() = "" then
-        m.statusText = "No server yet. Press OK to set the address and the access key."
+        m.statusText = guideNoServerText()
         return
     end if
-    status = apiGetJson(apiPath("status", 0))
+    now = guideNow()
+    from = Int(now / 1800) * 1800 - 2 * 3600
+    ' One batch on the task thread: the guide needs all three answers, and the epg window is fixed before
+    ' the round trip so a request per key never happens.
+    netFetch([
+        { name: "status", method: "GET", path: apiPath("status", 0), body: "" }
+        { name: "channels", method: "GET", path: apiPath("channels", 0), body: "" }
+        { name: "epg", method: "GET", path: apiEpgUrl(from, from + 14 * 3600), body: "" }
+    ], "guide", { from: from })
+end sub
+
+' The guide's answers, parsed on the render thread - the task only carried the bytes. The first tune waits
+' here (m.tunePending) so the television starts on its last channel with a list to look in.
+sub onNetGuide(answers as object, ctx as object)
+    status = netAnswer(answers, "status")
     if not status.ok then
-        m.statusText = "No answer from " + apiBase() + " (" + status.error + ")."
+        m.statusText = "No answer from " + apiBase() + " (" + status.error + "). Check the server's IP - 8420 can be left off."
+        render()
         return
     end if
-    list = apiGetJson(apiPath("channels", 0))
+    list = netAnswer(answers, "channels")
     if not list.ok then
         m.statusText = "The server answered, but its channels did not (" + list.error + ")."
+        render()
         return
     end if
     all = []
@@ -51,12 +74,12 @@ sub guideLoad()
     m.allCh = all
     if all.Count() = 0 then
         m.statusText = "The server has no channels yet. Add a library in the Videodyne web UI."
+        render()
         return
     end if
-
-    now = guideNow()
-    from = Int(now / 1800) * 1800 - 2 * 3600
-    epg = apiGetJson(apiEpgUrl(from, from + 14 * 3600))
+    from = 0
+    if ctx <> invalid then from = Int(fieldOf(ctx, "from", 0))
+    epg = netAnswer(answers, "epg")
     if epg.ok and epg.data <> invalid then
         m.epg = epg.data
         m.epgFrom = from
@@ -67,6 +90,13 @@ sub guideLoad()
     guideApplyFilter()
     guideStripSync()
     m.statusText = ""
+    if m.tunePending = true then
+        m.tunePending = false
+        m.bootPhase = "tune"
+        firstTune()
+        m.bootPhase = "paint"
+    end if
+    render()
 end sub
 
 function guideChannel(row as dynamic) as object
@@ -95,7 +125,7 @@ function guideChips() as object
     ]
     groups = []
     for each ch in m.allCh
-        if ch.grp <> "" and groups.IndexOf(ch.grp) < 0 then groups.Push(ch.grp)
+        if ch.grp <> "" and not listHas(groups, ch.grp) then groups.Push(ch.grp)
     end for
     groups.Sort()
     for each name in groups

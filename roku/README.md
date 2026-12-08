@@ -22,10 +22,11 @@ TV app, side-loaded onto a Roku in developer mode. No build step: `manifest`, `s
 3. Open `http://<roku-ip>` in a browser, sign in as `rokudev` with that password, choose
    **Upload**, and pick `roku.zip`.
 4. The channel appears on the Roku's home screen as **Videodyne**. Open it, type the server's address -
-   `192.168.1.110` is enough, it takes the published `8420` - and either the access key from **Setup ▸
-   Settings ▸ Security** or the eight characters the server shows in **Setup ▸ Network ▸ Pair a device**
-   (the settings screen has a row for each). The address is asked for before it is kept: an address that
-   does not answer says so on the screen, and nothing is stored.
+   `192.168.1.110` is enough, it takes the published `8420`; add `:port` only if your server answers on a
+   different one, and `http://` in front is fine in any letter case - and either the access key from
+   **Setup ▸ Settings ▸ Security** or the eight characters the server shows in **Setup ▸ Network ▸ Pair a
+   device** (the settings screen has a row for each). The address is asked for before it is kept: an address
+   that does not answer says so on the screen, and nothing is stored.
 
 The address and the key are kept in the channel's own registry. **Forget this server and its key** in
 Settings clears them, which is the way out of an address that does not work - deleting and reinstalling the
@@ -60,7 +61,19 @@ Five things cost a build, or an hour, if you meet them first at the television:
   the first frame its backtrace gives, the whole catch is printed on the dev console, and a guide that throws
   while it loads or tunes leaves a painted guide with the reason on it instead of a failure screen. From
   0.2.8 the address on the settings screen is asked for before it is stored, so a start is never failing on
-  an address the screen accepted and nothing answered.
+  an address the screen accepted and nothing answered. From 0.2.11 the published `8420` is filled in on any
+  address that omits a port, a typed `http://` (or `HTTP://`) included, so a full URL and a bare IP reach the
+  guide alike, the keyboard that sets it closes on Save or Cancel, and the save can no longer be aborted by a
+  transfer call the firmware lacks. A refused PIN now says whether no pairing is open, the PIN is wrong, or a
+  character is not in its alphabet. From 0.2.12 every request runs on a Task thread, because Roku forbids
+  `roUrlTransfer` on the render thread where a component's own scripts run - the reason nothing could reach
+  the server before. From 0.2.12 build 13 a request reads its answer off the transfer's own event, because
+  the component has no status code and no PUT to read: the address probe made its request, then asked for a
+  code the transfer does not have, so a server that had answered still read as unanswered. From 0.2.12 build 14
+  the reason the guide is empty is drawn once, and it is the reason the server gave: no channels on it, a
+  refusal, or an address that is not set. A guide that has just been connected no longer says the address is
+  missing, a request that fails prints its surface, code and reason on the dev console, and a request that
+  never comes back says so instead of leaving the last frame up.
 
 ## The remote
 
