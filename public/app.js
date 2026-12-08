@@ -632,7 +632,7 @@ async function odPlay(it, from) {
   S.hls?.destroy(); S.hls = null; // hls.js is the live guide's, never a file's
   video.src = url;
   if (at > 0 && v.mode === 'direct') video.addEventListener('loadedmetadata', () => { video.currentTime = at; }, { once: true });
-  video.play().catch(() => {});
+  wantPlay();
   showOsd();
 }
 
@@ -745,10 +745,68 @@ async function showInfo(p, ch) {
 }
 
 // ------------------------------------------------------------------ playback
+// ---------------------------------------------------------------- autoplay
+/**
+ * One keypress is enough to start a channel, however long its first frame takes.
+ *
+ * `video.play()` resolves only while the page still holds Chromium's transient activation - about five
+ * seconds from the keypress that tuned the channel. A cold channel is slower than that: `GET
+ * /live/:id/index.m3u8` holds the first playlist for up to 25 s while the encoder fills its first segments
+ * (`src/server.js`), and a YouTube live channel resolves two source URLs through yt-dlp before ffmpeg starts
+ * at all (`src/iptv.js`). So the single `play()` on `MANIFEST_PARSED` used to come back `NotAllowedError` a
+ * minute after the key that asked for it, and the promise was discarded: the first frame sat where it was.
+ *
+ * The rule is one flag. While a frame is wanted, every event that says data has arrived tries again, with a
+ * backoff; a refusal is answered by muting and asking once more, because a muted element may always play;
+ * and only the viewer's own pause takes the want away.
+ */
+const PLAY_BACKOFF = [1000, 2000, 4000, 8000]; // four tries after the first refusal; the media events keep asking
+let wantFrame = false, wantTries = 0, wantTimer = 0;
+let soundBlocked = false; // the browser refused sound, so the picture plays muted (A2 gives it back)
+
+/** Ask for a frame now, and again while the source is still arriving. */
+function wantPlay() {
+  clearTimeout(wantTimer); wantTimer = 0;
+  wantFrame = true; wantTries = 0;
+  tryPlay();
+}
+
+/** Put the want away: the viewer paused, or the channel is gone. */
+function stopWanting() {
+  wantFrame = false; wantTries = 0;
+  clearTimeout(wantTimer); wantTimer = 0;
+}
+
+async function tryPlay() {
+  if (!wantFrame || !video.paused) return;
+  try {
+    await video.play();
+  } catch (e) {
+    if (!wantFrame) return;
+    if (e?.name === 'NotAllowedError' && !video.muted) {
+      // the key is older than the picture. A muted element is always allowed to play, so the frame moves and
+      // the words below say why it is quiet; the next key turns the sound back on.
+      video.muted = true; soundBlocked = true;
+      say('Sound is off: this browser blocked it. Press any key to turn it on.');
+      if (wantFrame) setTimeout(tryPlay, 250);
+      return;
+    }
+    if (wantTries < PLAY_BACKOFF.length) wantTimer = setTimeout(tryPlay, PLAY_BACKOFF[wantTries++]);
+    else wantTries = PLAY_BACKOFF.length; // the timers stop here; a late `canplay` still asks
+  }
+}
+
+video.addEventListener('canplay', () => { if (wantFrame) tryPlay(); });
+video.addEventListener('loadeddata', () => { if (wantFrame) tryPlay(); });
+video.addEventListener('playing', () => {
+  clearTimeout(wantTimer); wantTimer = 0;
+  wantFrame = false; // a frame is moving, so the want is answered
+});
+
 async function tune(ci) {
   const ch = S.channels[ci];
   if (!ch) return;
-  if (S.playing === ch.id) { goFullscreen(); if (video.paused) video.play().catch(() => {}); return; } // already on this channel: OK means "watch it big" (and un-pause)
+  if (S.playing === ch.id) { goFullscreen(); if (video.paused) wantPlay(); return; } // already on this channel: OK means "watch it big" (and un-pause)
   if (autoFullscreen()) goFullscreen(); // keep this before any await: needs the user's key press / click
   if (S.playingVod) { odReport(); S.playingVod = null; } // a file playing here is replaced by the channel
   leave();
@@ -760,13 +818,13 @@ async function tune(ci) {
     const hls = new Hls({ liveSyncDurationCount: 3, manifestLoadingMaxRetry: 4, lowLatencyMode: false });
     S.hls = hls;
     hls.loadSource(url); hls.attachMedia(video);
-    hls.on(Hls.Events.MANIFEST_PARSED, () => video.play().catch(() => {}));
+    hls.on(Hls.Events.MANIFEST_PARSED, () => wantPlay());
     hls.on(Hls.Events.ERROR, (_, d) => {
       if (!d.fatal || S.hls !== hls) return; // not this channel any more
       if (d.type === Hls.ErrorTypes.NETWORK_ERROR) setTimeout(() => { if (S.hls === hls) hls.startLoad(); }, 2000);
       else if (d.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError();
     });
-  } else { video.src = url; video.play().catch(() => {}); }
+  } else { video.src = url; wantPlay(); }
   closeInfoCard(); // it described the channel we just left
   watchAiring(); // is a break on air on the channel we just tuned?
   showOsd();
@@ -774,6 +832,7 @@ async function tune(ci) {
 function leave() {
   if (S.playing != null) fetch(`/live/${S.playing}/stop?v=${viewer}`, { method: 'POST', keepalive: true }).catch(() => {});
   stopAiring();
+  stopWanting(); // the frame this channel was waiting for is not wanted any more
   S.hls?.destroy(); S.hls = null;
 }
 /**
@@ -789,6 +848,7 @@ function stopPlaying() {
   leave(); // still knows the channel id, so it asks the server to drop this viewer
   S.playing = null;
   // a detached <video> keeps painting its last frame, and keeps the audio going: drop the source too
+  stopWanting();
   video.pause();
   video.removeAttribute('src');
   video.load();
@@ -1113,7 +1173,7 @@ video.addEventListener('play', () => { if (S.playing != null) showOsd(3000); });
 // transport a film gets: the two are one pair of keys over two very different sources (ODPL A4)
 function togglePause() {
   if (S.playing == null && !S.playingVod) return;
-  if (video.paused) video.play().catch(() => {}); else video.pause();
+  if (video.paused) wantPlay(); else { stopWanting(); video.pause(); } // a viewer's own pause is never undone by the rule
   paintTransport();
 }
 
@@ -1168,7 +1228,7 @@ function odSeek(sec) {
     p.base = at;
     p.url = `/vod/${p.id}/stream?pos=${Math.round(at)}`;
     video.src = p.url;
-    video.play().catch(() => {});
+    wantPlay();
     say(`Starting at ${od.clock(at)}…`, 2500);
   }
   paintTransport();
@@ -1247,7 +1307,7 @@ video.addEventListener('pause', () => { paintTransport(); wake(); }); // a pause
 function goLive() {
   if (!S.hls) return;
   video.currentTime = S.hls.liveSyncPosition || video.currentTime;
-  video.play().catch(() => {});
+  wantPlay();
   showOsd();
 }
 const autoFullscreen = () => stored('autofs', '1') !== '0';
