@@ -9,7 +9,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-ms-'));
 process.env.WBTV_CONFIG = dir;
 const { openDb } = await import('../src/db.js');
 const { scanLibrary } = await import('../src/scanner.js');
-const { discover, normalizeUrl, resolveMedia, parseRemote, isRemote, forgetSource } = await import('../src/mediaserver.js');
+const { discover, normalizeUrl, resolveMedia, parseRemote, isRemote, forgetSource, sameServer } = await import('../src/mediaserver.js');
 
 // a tiny Jellyfin: one user, a TV view with one series and three episodes, a movie view with one film
 let down = false;
@@ -213,4 +213,23 @@ test('every call to Jellyfin is signed as Videodyne', async () => {
   assert.match(externalAuth, /Client="Videodyne"/);
   assert.match(externalAuth, /DeviceId="videodyne"/);
   assert.doesNotMatch(externalAuth, /WBTV/i);
+});
+
+// One server answers at several addresses - a LAN IP, a `*.plex.direct` name, a relay URI - and `sources` is
+// UNIQUE on the URL, so adding it twice by two of them stored two rows, listed the same libraries twice and
+// duplicated every item and channel (#28). What survives an address change is the identity discovery already
+// reports, and `POST /api/sources` refuses the second address with a 409 naming the first.
+test('a server added at one address is recognised at another, by the identity discovery reports', () => {
+  const db = openDb(fs.mkdtempSync(path.join(dir, 'db-same-')));
+  db.prepare('INSERT INTO sources(kind,name,url,token,user_id) VALUES(?,?,?,?,?)')
+    .run('plex', 'Attic', 'http://192.168.1.9:32400', 'tok', 'machine-abc');
+  // the box's other address: same machineIdentifier, so the same source
+  const twin = sameServer(db, 'plex', 'machine-abc');
+  assert.equal(twin.id, 1);
+  assert.equal(twin.name, 'Attic');
+  assert.equal(twin.url, 'http://192.168.1.9:32400');
+  // a second box, and a kind whose discovery reports no identity, are not duplicates of it
+  assert.equal(sameServer(db, 'plex', 'machine-xyz'), null);
+  assert.equal(sameServer(db, 'navidrome', null), null);
+  assert.equal(sameServer(db, 'jellyfin', 'machine-abc'), null, 'the kind is part of the identity');
 });

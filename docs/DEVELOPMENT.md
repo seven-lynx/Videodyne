@@ -50,7 +50,7 @@ then enforces it in both directions. Inside a protected prefix (`/api/`, `/live/
 `docs/API.md` why it is deliberately open.
 
 **Add a setting.** `DEFAULTS` in `src/db.js` (and `RANGES`/`ENUMS` if it is bounded or enumerated);
-validation in `PUT /api/settings` (`server.js:399-422`) only when `fitSetting` cannot express the rule;
+validation in `PUT /api/settings` (`server.js:407-430`) only when `fitSetting` cannot express the rule;
 `docs/SETTINGS.md` (enforced by the test); and decide its effect — add it to `scanKeys` if it needs no
 re-plan, or to `inferKeys` if it changes which channels exist (`server.js:413-417`).
 
