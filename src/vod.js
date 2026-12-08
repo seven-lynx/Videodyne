@@ -298,7 +298,7 @@ export function registerVod(app, db, { probe: pr = probe, spawn: sp = spawn } = 
    * `GET /vod/:id/stream?pos=` - one forward-only fragmented-MP4 pipe for one viewer (D4: a seek tears it
    * down and asks again at the new position). `pos` is seconds, clamped into the file.
    *
-   * The `close` hook goes on before the probe, the way `/auto/v:num` (`src/iptvout.js:94-96`) does it: a
+   * The `close` hook goes on before the probe, the way `/auto/v:num` (`src/iptvout.js:97-99`) does it: a
    * viewer who gives up while ffprobe is still reading must not leave a session behind. A `direct` verdict is
    * answered rather than encoded, and a full cap is a `503` that says how many are running.
    */

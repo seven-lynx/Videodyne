@@ -35,6 +35,17 @@ here.
   lottery. `src/scheduler.js`, `docs/SCHEDULE.md`, `docs/FEATURES.md`. Proved by
   `test/scheduler.test.js`.
 
+### Fixed
+
+- **A password no longer hides the tuner.** Plex, Jellyfin, Emby and Channels add a Live TV source by
+  address, and the first thing they ask - `/discover.json` - came back `401 login required`, which every
+  one of them reports as *no devices found*: turning the password on silently removed the tuner, and
+  nothing in the docs said so. The handshake is open now (`/discover.json`, `/device.xml` and
+  `/lineup_status.json`, which carry a device id, a model name and the lineup URL), and the `LineupURL` it
+  advertises carries `?key=`, so the lineup behind the gate opens for the client that was just told where
+  it is. `/lineup.json`, `/lineup.xml` and `/lineup.post` stay behind it. `src/auth.js`, `src/iptvout.js`,
+  `docs/API.md`, `docs/FEATURES.md`. Proved by `test/auth.test.js` and `test/xmltv.test.js`.
+
 ## [0.2.0] - 2026-12-08
 
 ### Added

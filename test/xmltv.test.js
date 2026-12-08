@@ -54,6 +54,24 @@ test('the tuner introduces itself as Videodyne to the guide and to HDHomeRun dis
   assert.match(device.body, /<modelName>HDHR-Videodyne<\/modelName>/);
 });
 
+// A client that was just told where the lineup is has to be able to open it: with a password set, the URL
+// `/discover.json` advertises carries the key the gated `/lineup.json` wants, and with none it carries no
+// query at all (#33). The address is generated from the request, so the assertions are on the path and query.
+test('discovery advertises a lineup URL the gate will accept', async () => {
+  const app = Fastify();
+  const key = 'k'.repeat(24);
+  let token = key;
+  registerIptvOut(app, { prepare: () => ({ all: () => [{ id: 1, kind: 'tv', name: 'One', number: 1 }] }) }, () => null, () => token);
+  const withKey = (await app.inject({ url: '/discover.json' })).json();
+  token = '';
+  const without = (await app.inject({ url: '/discover.json' })).json();
+  await app.close();
+  assert.match(withKey.LineupURL, /\/lineup\.json\?key=k{24}$/);
+  assert.match(without.LineupURL, /\/lineup\.json$/);
+  // the base a client joins every other path to is the plain address, never one carrying a query
+  assert.equal(/[?]/.test(withKey.BaseURL), false);
+});
+
 // A player matches a playlist entry to its programmes by the channel id, so the prefix has to be the
 // same on both sides of the pair: renamed in one and not the other leaves every programme unattached,
 // which reads as a guide that simply has nothing on (BRAND/B5).
