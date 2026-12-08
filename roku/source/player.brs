@@ -19,6 +19,7 @@ sub playerInit()
     m.playingTicks = 0
     m.lastChannelId = 0
     m.osdUntil = 0
+    m.osdShown = false
     m.lastReport = 0
     ' One Video node, and nothing of ours runs inside its state observer because there is no observer -
     ' playerPoll() reads the state from the one-second tick instead. Two faults put this here: a scene will
@@ -531,7 +532,13 @@ sub onTick()
             render()
         end if
     end if
-    if not m.guideVisible and (m.osdUntil > localSeconds() or m.paused) then renderOsd()
+    ' The banner is up for a few seconds after a key or a tune, redrawn while it is up so "N min left" stays
+    ' true, and drawn once more the moment that window closes. Nothing else calls renderOsd while a picture
+    ' plays, so the second half of this is the only thing that hides it - without it the draw at second five
+    ' is left on screen for the rest of the tune.
+    osdUp = not m.guideVisible and (m.osdUntil > localSeconds() or m.paused or m.buffering)
+    if osdUp or m.osdShown then renderOsd()
+    m.osdShown = osdUp
     catch e
         timerFailed("tick", e)
     end try

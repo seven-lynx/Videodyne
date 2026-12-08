@@ -51,5 +51,6 @@
         <Timer id="retry" repeat="false" duration="1.5" />
         <Timer id="refresh" repeat="true" duration="300" />
         <Timer id="netWatch" repeat="false" duration="240" />
+        <Timer id="libRetry" repeat="false" duration="3" />
     </children>
 </component>

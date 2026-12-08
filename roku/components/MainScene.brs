@@ -20,6 +20,7 @@ sub init()
     m.retryTimer = m.top.findNode("retry")
     m.refresh = m.top.findNode("refresh")
     m.netWatch = m.top.findNode("netWatch")
+    m.libRetryTimer = m.top.findNode("libRetry")
     m.themeId = apiSetting("theme")
     if m.themeId = "" then m.themeId = "classic"
     m.theme = themeById(m.themeId)
@@ -70,6 +71,7 @@ sub boot()
     m.retryTimer.observeField("fire", "onRetry")
     m.refresh.observeField("fire", "onRefresh")
     m.netWatch.observeField("fire", "onNetWatch")
+    m.libRetryTimer.observeField("fire", "onLibRetry")
     m.tick.control = "start"
     m.airing.control = "start"
     m.refresh.control = "start"

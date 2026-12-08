@@ -118,6 +118,18 @@ here.
 
 ### Fixed
 
+- **The Roku info bar carried the box's own state and never went away, and On Demand read "empty" then an
+  error on a first install.** The banner printed `Starting - state=playing 0x0 seg=0 t=...` for the first
+  half minute - the node's diagnostic, which belongs on the dev console, not a television - and nothing hid
+  it when its five seconds were up, because the one-second tick only ever drew it while it was wanted and
+  never drew it away. The banner says a plain "Starting..." now, and the tick draws it once more when the
+  window closes, so it hides. On a fresh install On Demand showed "The library is empty" while the request
+  was still in flight and turned a slow first answer into an error: the startup scan is still publishing the
+  library, so the Roku gave up at its ten-second transfer floor and the screen said the library was empty.
+  It shows "Loading the library..." now and retries the rows request twice, three seconds apart, before it
+  says empty or names a failure - the "back out and open it again" a viewer had to do by hand. The channel
+  is version 0.2.12 build 24.
+
 - **The Roku channel played a channel's audio over a black screen and then stopped answering the remote.**
   Two faults on one screen. The picture node sat third in the scene, so an empty `Video` - which paints an
   opaque black at its own place in the list - carried over the guide. Build 22 hid the node whenever it held
@@ -130,8 +142,9 @@ here.
   handler, the paint and the answer handler each already had one - so a stray throw there stopped the
   render thread that reads the remote while the media thread kept the audio going, which is the "close the
   app" freeze. Those callbacks are wrapped now, and one that throws prints `[videodyne] <name> failed: ...`
-  and carries on. The banner also reads the segment's type from `streamingSegment`, the field the platform
-  actually has, so `seg=` says whether the stream holds video. The channel is version 0.2.12 build 23.
+  and carries on. The console's per-second line also reads the segment's type from `streamingSegment`, the
+  field the platform actually has, so its `seg=` says whether the stream holds video. The channel is version
+  0.2.12 build 23.
 
 - **The Roku guide's chips could not be reached with the remote.** Up from the first channel did nothing -
   `guideStepRow()` clamped the row and returned - so the strip's cursor could only be moved with Rewind and

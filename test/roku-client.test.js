@@ -875,6 +875,44 @@ test('the picture is drawn on a plane behind every screen, so a screen may only 
     'the library screen is rebuilt over a playing film');
 });
 
+test('the banner is a banner, and On Demand waits for its scan before saying it is empty', () => {
+  // Two things a viewer reported from the couch. The info bar carried the node's own state
+  // ("state=playing 0x0 seg=0 t=") and then never went away; on a fresh install On Demand read "empty"
+  // and then raised an error before it worked on a second open. The banner now says a plain "Starting..."
+  // and the tick draws it away when its window closes, and the library shows a loading sentence and retries
+  // the request twice before it says empty or names a failure.
+  const body = (file, name) => {
+    const hit = read(file).match(new RegExp(`^sub ${name}\\([^)]*\\)[\\s\\S]*?\\r?\\nend sub`, 'm'));
+    assert.ok(hit, `${file} has no sub ${name}()`);
+    return hit[0].replace(/^\s*'.*$/gm, '');
+  };
+  const banner = body('source/view_osd.brs', 'drawLiveBanner');
+  assert.doesNotMatch(banner, /playerDebugLine\(/, 'the banner still prints node state a viewer cannot act on');
+  assert.match(banner, /if m\.buffering then[\s\S]*"Starting\.\.\."/, 'nothing is said while the picture starts');
+  const osd = body('source/view_osd.brs', 'renderOsd');
+  assert.doesNotMatch(osd, /diag\b/, 'the banner is still pinned up for the first half minute');
+  assert.match(osd, /if m\.osdUntil <= localSeconds\(\) and not m\.paused and not m\.buffering then[\s\S]*o\.visible = false/,
+    'the banner is never hidden once its window closes');
+  const tick = body('source/player.brs', 'onTick');
+  assert.match(tick, /osdUp = not m\.guideVisible[\s\S]*if osdUp or m\.osdShown then renderOsd\(\)[\s\S]*m\.osdShown = osdUp/,
+    'nothing draws the banner away when its window closes, so the last draw stays up for the tune');
+  assert.match(body('source/player.brs', 'playerInit'), /m\.osdShown = false/, 'm.osdShown is read before init() sets it');
+  // The library: a loading sentence while the request is in flight, and two retries before "empty" or a failure.
+  for (const fn of ['libLoadRails', 'libLoadGrid']) {
+    assert.match(body('source/library.brs', fn), /m\.libLoading = true/, `${fn}() never says it is loading`);
+  }
+  assert.match(body('source/library.brs', 'onNetRails'), /libRetryOr\(/, 'a failed rows answer is shown at once, with no retry');
+  assert.match(body('source/library.brs', 'onNetGrid'), /libRetryOr\(/, 'a failed grid answer is shown at once, with no retry');
+  const retry = body('source/library.brs', 'libRetryOr');
+  assert.match(retry, /if m\.libRetry < 2 then/, 'the retry is unbounded, so a dead server is asked forever');
+  assert.match(retry, /m\.libRetryTimer\.control = "start"/, 'the retry is never scheduled');
+  const rails = body('source/view_library.brs', 'drawLibRails');
+  assert.match(rails, /if m\.libLoading then[\s\S]*Loading the library/, 'the empty sentence is drawn while the first request is in flight');
+  assert.match(read('components/MainScene.xml'), /<Timer id="libRetry"[^>]*duration="3"/, 'there is no timer to retry the library with');
+  assert.match(read('components/MainScene.brs'), /m\.libRetryTimer\.observeField\("fire", "onLibRetry"\)/,
+    'nothing listens to the library retry timer');
+});
+
 
 
 
