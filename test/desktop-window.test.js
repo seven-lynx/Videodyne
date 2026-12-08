@@ -91,6 +91,7 @@ test('the shell fills the screen, and the page carries the way out of it', () =>
   assert.match(app, /const shellWindow = window\.videodyneDesktop\?\.window;/, 'a browser tab has no shellWindow');
   assert.match(app, /if \(shellWindow\) \{/, 'so the whole block never runs there');
   assert.match(app, /tvExitChip\.classList\.toggle\('hidden', !tv \|\| !picture\)/, 'the chip is the picture\'s, the footer button the guide\'s');
+  assert.match(app, /const tv = winState\.kiosk, picture = !!document\.fullscreenElement;/, 'a fullscreen desktop is drawn a power button it does not need');
   assert.match(read('public/index.html'), /<button id="tvExit" class="hidden">/, 'and it is hidden before any script runs');
 });
 

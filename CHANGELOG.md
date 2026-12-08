@@ -37,6 +37,13 @@ here.
 
 ### Fixed
 
+- **The quit button belongs to a screen with nothing around it.** TV mode locks the window to the whole
+  screen, so the page carries **Quit** in the guide's footer and in the corner of the picture - two presses,
+  the second of which stops the guide for the house. It was drawn for any window the desktop shell had put
+  on the whole screen, so a plain F11 on a desktop showed a power button over a window that already had a
+  title bar, a menu and `Esc`. It now follows the shell's TV-mode answer and nothing else, and both clients'
+  documents say which shapes draw it. `public/app.js`, `docs/CLIENTS.md`, `docs/OPERATIONS.md`,
+  `desktop/README.md`. Proved by `test/desktop-window.test.js`.
 - **A password no longer hides the tuner.** Plex, Jellyfin, Emby and Channels add a Live TV source by
   address, and the first thing they ask - `/discover.json` - came back `401 login required`, which every
   one of them reports as *no devices found*: turning the password on silently removed the tuner, and
