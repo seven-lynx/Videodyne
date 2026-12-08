@@ -55,6 +55,13 @@ here.
 
 ### Fixed
 
+- **A browser that blocks sound says so, and the next key gives it back.** A channel whose first frame
+  arrives a minute after the keypress that asked for it can only be started muted, and the picture was
+  left quiet with the reason on screen and no way out of it short of a reload. The next key now turns
+  the sound on and says that it did, the mute key clears the notice instead of being pre-empted by it,
+  and a refusal that is not about sound - anything but a source changed under the request, which is
+  what every tune does - puts its reason in the banner once rather than retrying in silence.
+  `public/app.js`. Proved by `test/player-autoplay.test.js`.
 - **A channel starts playing again, however long its first frame takes.** The player asked the browser to
   play once, at the moment the playlist was parsed, and threw the answer away: a refusal was dropped on the
   floor. A channel that has never been watched waits for its encoder to fill the first segments - up to 25
