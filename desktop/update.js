@@ -51,9 +51,10 @@ function ability({ packaged = true, platform = process.platform, env = {}, windo
 
 /**
  * The feed's own two settings, kept here rather than in main.js so the reason travels with them.
- * Every `desktop-v*` release is published as a prerelease and never as GitHub's "latest"
- * (.github/workflows/desktop.yml:61-62), so a check that does not allow prereleases finds nothing at
- * all and reports "up to date" forever - the one failure of this feature that looks like success.
+ * Every `desktop-v*` release up to `v0.1.8` was published as a prerelease and never as GitHub's
+ * "latest" (.github/workflows/desktop.yml:82,122), so a check that does not allow prereleases finds
+ * nothing at all on a copy from that stretch and reports "up to date" forever - the one failure of
+ * this feature that looks like success.
  */
 const feed = () => ({ allowPrerelease: true });
 
