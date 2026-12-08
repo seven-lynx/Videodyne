@@ -36,13 +36,44 @@ when a setting, a library or a channel changes.
 
 | Channel kind | Rule |
 |---|---|
-| movies | never one of the last `min(films/2, 100)` films it aired, then a daypart-weighted random pick |
-| tv | pick a **show**, never the same one twice in a row, then air that show's **next episode** in season/episode order, wrapping to the first |
-| tv, with films mixed in (a channel group) | `show_id` is null for films, so they are picked at random and never the one just played |
+| movies | never one of the last `min(films/2, 100)` films it aired, then the oldest band of what is due, drawn by daypart |
+| tv | the **show that is due** - one that has not aired in the window before one that has, then the one that aired longest ago - never the same one twice in a row, then that show's **next episode** in season/episode order, wrapping to the first |
+| tv, with films mixed in (a channel group) | `show_id` is null for films, so the group is one turn in the order, and the film inside it is picked at random and never the one just played |
 
 Two details that look like bugs and are not: a show's episodes are ordered by `season`, `episode`,
 then path (`scheduler.js:56`), and the "where the show got to" position is recovered from what already
 aired — which is why a restart continues the series rather than starting it again.
+
+### Which show goes next
+
+Every pick starts from what the channel has **not aired in the window**. `dueOrder`
+(`scheduler.js:722`) reads the last airing of each show out of `programmes`, and a show with no row is
+due before any show that has one. Nothing is stored to remember a position — a pick writes the row the
+next pick reads — so a cold window works through the channel's shows once each before repeating any,
+and a restart carries on with the cycle rather than starting it again.
+
+Once every show has had its turn the draw is daypart-weighted **inside the oldest band**: `byKey`
+(`scheduler.js:741`) narrows the pool to `max(3, ceil(shows/8))` of the shows that aired longest ago.
+That is what a channel bigger than its window needs — the shows that have waited are the ones on offer,
+and each pick moves one of them to the back.
+
+So a window promises this, and only this:
+
+| Shows `S` against entries `N` | What the window does |
+|---|---|
+| `S ≤ N` | every show airs once before any show airs twice |
+| `S > N` | the window is one slice of a cycle `ceil(S/N)` windows long, and the next one opens with what this one never reached |
+
+`N` is the horizon divided by what a program costs: roughly 27 to 37 entries of 22-minute episodes, 16
+to 18 of 44-minute ones, single figures for films. A library bigger than that is a library bigger than
+the channel, and the answer is another channel rather than a longer window — the guide and the XMLTV
+feed are both fourteen hours (`iptvout.js:43`), so planning further ahead fills a player's grid with
+what it will not read.
+
+Two more things that look like bugs and are not. An episodic show spends **one turn per episode**, so
+"every show once" and "every episode once" are different promises, and the second is far longer. And
+`autoDaypart` decides the hour among the shows that are due rather than whether they air, so a horror
+show that comes up at noon still airs — once.
 
 Dayparting is a **weight**, never a filter (`weigher`, `scheduler.js:22-28`): with `autoDaypart` off
 every item weighs 1; with it on, `classify` puts the item in a bucket from its genres and age rating

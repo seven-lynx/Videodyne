@@ -33,19 +33,19 @@ function makePicker(db, ch, items, settings) {
     .all(ch.id).map((r) => r.item_id).reverse();
 
   if (ch.kind === 'movie') {
-    const recent = hist.slice();
+    const recent = hist.slice(), aired = dueOrder(db, ch, true);
     return (ts) => {
       const n = Math.min(Math.floor(items.length / 2), 100);
       const recentSet = new Set(n > 0 ? recent.slice(-n) : []);
       let pool = items.filter((i) => !recentSet.has(i.id));
       if (!pool.length) pool = items;
-      const it = pickWeighted(pool, (x) => wOf(x, ts));
-      recent.push(it.id);
+      const it = pickWeighted(byKey(pool, aired, items.length), (x) => wOf(x, ts));
+      recent.push(it.id); aired.set(it.id, ts);
       return it;
     };
   }
 
-  // TV: pick a show at random (never the same twice in a row), then air its next episode in order.
+  // TV: air the show that is due (never the same twice in a row), then its next episode in order.
   const shows = new Map();
   for (const it of items) {
     const k = it.show_id ?? 0;
@@ -57,7 +57,7 @@ function makePicker(db, ch, items, settings) {
   }
   const lastIdx = new Map();
   let lastShow = null;
-  const byId = new Map(items.map((i) => [i.id, i]));
+  const byId = new Map(items.map((i) => [i.id, i])), aired = dueOrder(db, ch);
   for (const id of hist) {
     const it = byId.get(id);
     if (!it) continue;
@@ -68,14 +68,14 @@ function makePicker(db, ch, items, settings) {
   return (ts) => {
     const ids = [...shows.keys()];
     const pool = ids.length > 1 ? ids.filter((k) => k !== lastShow) : ids;
-    const k = pickWeighted(pool, (id) => wOf(shows.get(id)[0], ts));
+    const k = pickWeighted(byKey(pool, aired, pool.length, (x) => x), (id) => wOf(shows.get(id)[0], ts));
     const eps = shows.get(k);
     let idx;
     if (k === 0 && eps.length > 1) { // films mixed into a show channel (a channel group): no episode order, so pick one at random and never the one just played
       do idx = Math.floor(Math.random() * eps.length); while (idx === lastIdx.get(0));
     } else idx = lastIdx.has(k) ? (lastIdx.get(k) + 1) % eps.length : Math.floor(Math.random() * eps.length);
     lastIdx.set(k, idx);
-    lastShow = k;
+    lastShow = k; aired.set(k, ts);
     return eps[idx];
   };
 }
@@ -699,4 +699,49 @@ export function skipBreak(db, channelId, t = Date.now() / 1000) {
     db.prepare('UPDATE programmes SET start=start-?, end=end-? WHERE channel_id=? AND start>=?').run(seconds, seconds, channelId, br.end);
   });
   return { skipped: true, seconds };
+}
+
+/**
+ * When each show on a channel last aired - the whole of the fairness rule, read out of the schedule
+ * rather than kept beside it.
+ *
+ * `programmes` is the retained window and nothing more: `prune` drops what ended over three hours
+ * ago, so a show with no row is one that has not aired in this window or the one before it, and
+ * `byKey` puts those first. A pick writes the row the next pick reads, which is why a cold pass works
+ * through the channel's shows once each before repeating any, and why the window after it opens with
+ * whatever the last one never reached. Nothing is stored to remember a position, so a restart carries
+ * on with the cycle instead of starting it again.
+ *
+ * No `LIMIT`: `makePicker` caps its own history at 400 rows for episode order, which is right for a
+ * position and wrong for this - a film channel's window is made of old films, and the four-hundredth
+ * oldest is still a film that aired.
+ *
+ * `byItem` keys by item instead of by show, for a film channel, where every film has the same (no)
+ * show and the bag has to be over the films themselves.
+ */
+export function dueOrder(db, ch, byItem = false) {
+  const key = byItem ? 'i.id' : 'COALESCE(i.show_id, 0)'; // one of two, never a value
+  const aired = new Map();
+  const rows = db.prepare(`SELECT ${key} AS k, MAX(p.start) AS at FROM programmes p
+      JOIN items i ON i.id=p.item_id WHERE p.channel_id=? GROUP BY k`).all(ch.id);
+  for (const r of rows) aired.set(Number(r.k), Number(r.at));
+  return aired;
+}
+
+/**
+ * What a channel may air next out of `pool`: everything with no airing in the window first, then the
+ * ones that aired longest ago, `band` of them wide.
+ *
+ * The first half is the promise - a show that has not aired goes before one that has, so a channel
+ * whose shows fit its window airs all of them before it repeats any. The second half is what keeps a
+ * channel bigger than its window from starving: the oldest band still leaves `pickWeighted` a choice,
+ * so the daypart weights decide the hour, and it is never the same answer for long because every pick
+ * moves one of the band to the back.
+ */
+function byKey(pool, aired, total, keyOf = (x) => x.id) {
+  const open = pool.filter((x) => !aired.has(keyOf(x)));
+  if (open.length) return open;
+  const band = Math.max(3, Math.ceil(total / 8));
+  const oldest = pool.slice().sort((a, b) => aired.get(keyOf(a)) - aired.get(keyOf(b)));
+  return oldest.slice(0, Math.min(band, oldest.length));
 }

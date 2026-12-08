@@ -11,6 +11,20 @@ here.
 
 ## [Unreleased]
 
+### Changed
+
+- **A channel airs the shows it has not had on before it repeats one.** Coverage was a lottery: the
+  picker drew a show at random with "not the same one twice in a row" and nothing else behind it, so a
+  channel of forty shows aired about half of them in the fourteen-hour window and the other half sat
+  out - and a rescan keeps the window it built, so a miss lasted the whole fourteen hours. The order
+  now starts from what the channel has not aired: `dueOrder` reads the last airing of each show out of
+  the schedule itself, so nothing new has to be stored, a cold window works through the shows once
+  each, and the next window opens with whatever the last one never reached. Dayparting still decides
+  the hour among the shows that are due, and once every show has had its turn the draw narrows to the
+  ones that have waited longest, so a library bigger than fourteen hours is a cycle rather than a
+  lottery. `src/scheduler.js`, `docs/SCHEDULE.md`, `docs/FEATURES.md`. Proved by
+  `test/scheduler.test.js`.
+
 ## [0.2.0] - 2026-12-08
 
 ### Added

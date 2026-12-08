@@ -228,3 +228,84 @@ test('a library too thin for the slot leaves the break short, and says so once a
   assert.match(said[0], /a break runs short/);
 });
 
+// ---- which show goes next ----------------------------------------------------------------------
+//
+// The picker used to draw a show at random with "not the same one twice in a row" and nothing else
+// behind it, so a channel of forty shows aired about half of them in one window and the other half
+// stayed missing for the fourteen hours `runScan` deliberately does not re-plan. The order these cases
+// hold is the whole fix: what has not aired in the window goes first, so a channel whose shows fit
+// airs every one of them before repeating any, and a channel too big for its window carries the rest
+// into the next one instead of starving them.
+//
+// The fixture is the arithmetic - one-hour programmes against a window that reaches fourteen hours
+// past a two-hour floor - with adverts, announcements, idents and closedown off, so an entry is
+// exactly its runtime and nothing has to be counted twice.
+
+function channelOf(o = {}) {
+  const db = openDb(fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-due-')));
+  setSettings(db, {
+    adsEnabled: false, promosEnabled: false, identsEnabled: false, signOffEnabled: false,
+    autoDaypart: !!o.daypart,
+  });
+  db.prepare("INSERT INTO libraries(id,name,path,type) VALUES(1,'TV','/media/tv','tv')").run();
+  const shows = o.shows ?? 5;
+  const genres = o.genres || '[]';
+  let id = 0;
+  for (let s = 1; s <= shows; s += 1) {
+    if (!o.films) db.prepare('INSERT INTO shows(id,library_id,path,title,genres) VALUES(?,1,?,?,?)').run(s, `/media/tv/${s}`, `Show ${s}`, genres);
+    id += 1;
+    db.prepare(`INSERT INTO items(id,library_id,show_id,kind,path,title,season,episode,genres,runtime,probed)
+      VALUES(?,?,?,?,?,?,1,1,?,?,1)`).run(
+      id, 1, o.films ? null : s, o.films ? 'movie' : 'episode', `/media/tv/${s}.mkv`,
+      o.films ? `Film ${s}` : `Show ${s} E1`, genres, o.runtime ?? 3600,
+    );
+  }
+  const ins = db.prepare("INSERT INTO channels(key,kind,auto_name,enabled,item_count) VALUES('one',?,?,1,?)");
+  const ch = Number(ins.run(o.films ? 'movie' : 'tv', 'One', id).lastInsertRowid);
+  db.prepare('INSERT INTO channel_items(channel_id,item_id) SELECT ?, id FROM items').run(ch);
+  return { db, ch };
+}
+
+/** The window a channel holds, in the order it airs it: which show, which item, when. */
+const windowOf = (db, ch) => db.prepare(`SELECT i.show_id AS show, i.id AS item, p.start AS at
+  FROM programmes p JOIN items i ON i.id=p.item_id WHERE p.channel_id=? ORDER BY p.start`).all(ch);
+
+test('a channel of five shows airs every one of them before it repeats any', () => {
+  const { db, ch } = channelOf({ shows: 5 });
+  ensureChannelSchedule(db, ch, NOW);
+  const rows = windowOf(db, ch);
+  assert.ok(rows.length >= 5, `a fourteen-hour window of one-hour shows held ${rows.length} entries`);
+  assert.equal(new Set(rows.slice(0, 5).map((r) => r.show)).size, 5,
+    `the first five entries were shows ${rows.slice(0, 5).map((r) => r.show).join(',')}`);
+});
+
+test('a channel too big for its window carries the rest into the next one', () => {
+  const { db, ch } = channelOf({ shows: 40 });
+  ensureChannelSchedule(db, ch, NOW);
+  const first = windowOf(db, ch);
+  assert.ok(first.length < 40, `the shows have to outnumber the entries for this to be the rule: ${first.length}`);
+  assert.equal(new Set(first.map((r) => r.show)).size, first.length, 'a show aired twice while another never aired');
+  // the ten-minute tick, an hour on: one more entry at the far end, and it goes to a show the window missed
+  ensureChannelSchedule(db, ch, NOW + 3600);
+  const added = windowOf(db, ch).filter((r) => !first.some((f) => f.at === r.at));
+  assert.equal(added.length, 1, `an hour of window added ${added.length} entries`);
+  assert.ok(!first.some((f) => f.show === added[0].show), 'the new entry went to a show that had already aired');
+});
+
+test('dayparting reorders the shows that are due, and excludes none of them', () => {
+  // `children` is the bucket `daypartWeight` drops to 0.02 overnight - a weight, not a filter, so all
+  // five shows still get their turn whatever hour the test runs at
+  const { db, ch } = channelOf({ shows: 5, daypart: true, genres: '["children"]' });
+  ensureChannelSchedule(db, ch, NOW);
+  const aired = [...new Set(windowOf(db, ch).map((r) => r.show))].sort();
+  assert.deepEqual(aired, [1, 2, 3, 4, 5], `a bucket weighed at 0.02 for the hour was dropped: ${aired.join(',')}`);
+});
+
+test('a film channel airs each film once before it repeats one', () => {
+  const { db, ch } = channelOf({ films: true, shows: 12 });
+  ensureChannelSchedule(db, ch, NOW);
+  const rows = windowOf(db, ch);
+  assert.ok(rows.length >= 12, `the window held ${rows.length} entries, which is not enough to test the rule`);
+  assert.equal(new Set(rows.slice(0, 12).map((r) => r.item)).size, 12, 'a film repeated while another had not aired');
+});
+
