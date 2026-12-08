@@ -35,7 +35,6 @@ const SURFACES = [
   'SECURITY.md',
   'docs/API.md',
   'docs/FEATURES.md',
-  'docs/COMPARISON.md',
   'tools/README.md',
   '.github/ISSUE_TEMPLATE/bug_report.yml',
   '.github/ISSUE_TEMPLATE/config.yml',
@@ -55,6 +54,25 @@ test('the web UI introduces the product by its own name', () => {
 test('the documents name the product the same way', () => {
   const stale = SURFACES.filter((f) => /wbtv/i.test(read(f).replace(OWNED, '')));
   assert.deepEqual(stale, [], 'documents still naming the old product');
+});
+
+// `docs/COMPARISON.md` is the one published page whose subject is the field this product plays in, and
+// the project it came from is one of the six in it: named in a column header, in the bullet that sends a
+// reader there, and in the note that records where this came from. The `OWNED` strip above would either
+// blind the scan for that page or fail on the column, so the page left `SURFACES` and is pinned here
+// instead, the way `NOTICE` is below: this product still introduces itself in the page's own heading, and
+// the other name appears only in the three shapes a comparison needs - a table row, a "Pick ..." bullet,
+// and the notes line that says what the fork is. A sentence that uses it as this product's name fails.
+test('the comparison names the other project only where a comparison needs it', () => {
+  const text = read('docs/COMPARISON.md');
+  const prose = text.split('\n').filter((line) => /wbtv/i.test(line)
+    && !line.startsWith('|')
+    && !line.startsWith('- **Pick')
+    && !line.startsWith('- Videodyne is a fork of '));
+  assert.deepEqual(prose, [], 'the other project named in a sentence that speaks for this one');
+  // This product is the first column and the other one is named beside it, so the page cannot quietly
+  // become a comparison of five other programs.
+  assert.match(text, /^\| \| \*\*Videodyne\*\* \| \[WBTV\]/m, 'the first column is this product');
 });
 
 test('a stored theme, filter and fullscreen choice survives the renamed keys', () => {

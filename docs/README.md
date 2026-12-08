@@ -28,7 +28,7 @@ checked rather than believed.
 | change the name, the palette or a brand asset | [BRAND.md](BRAND.md) — the identity in one file, the one command that regenerates a copy, and where the attribution lives |
 | be sure what a word means | [GLOSSARY.md](GLOSSARY.md) — program, block, segment, reel, ident, promo, horizon |
 | script it or build a client | [API.md](API.md) — every route, payload and authentication rule |
-| know how it compares with other tools | [COMPARISON.md](COMPARISON.md) |
+| know how it compares with other tools, upstream included | [COMPARISON.md](COMPARISON.md) — six programs, what each is for, and where it is ahead |
 | know what this fork changed, and what it offered back | [UPSTREAM.md](UPSTREAM.md) |
 | see what changed for me, release by release | [CHANGELOG.md](../CHANGELOG.md) — every notable change, newest first |
 
