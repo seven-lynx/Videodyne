@@ -32,7 +32,7 @@ import { loadPlaces, placeByCode } from './places.js';
 import { discover, forgetSource, normalizeUrl } from './mediaserver.js';
 import { discoverPlex, plexClientId } from './plex.js';
 import { subsonicDiscover } from './navidrome.js';
-import { ensureSchedule, ensureChannelSchedule, rescheduleFuture } from './scheduler.js';
+import { ensureSchedule, ensureChannelSchedule, rescheduleFuture, coverageOf } from './scheduler.js';
 import { probePending } from './media.js';
 import { Broadcaster, hideKeys, tuneIn } from './broadcaster.js';
 import { installFatalHandlers } from './fatal.js';
@@ -384,9 +384,9 @@ app.get('/api/browse', async (req, reply) => {
 // ---------------------------------------------------------------- channels / EPG
 
 app.get('/api/channels', (req) => {
-  const all = req.query.all === '1';
+  const all = req.query.all === '1', due = coverageOf(db);
   return db.prepare(`SELECT ${CHANNEL_COLUMNS} FROM channels ${all ? '' : 'WHERE enabled=1 AND item_count>0'} ORDER BY number, id`).all()
-    .map((c) => ({ ...c, logo: !!logoFile(c.id) }));
+    .map((c) => ({ ...c, logo: !!logoFile(c.id), ...(due.get(c.id) || {}) }));
 });
 
 app.get('/api/channels/:id/logo', async (req, reply) => {

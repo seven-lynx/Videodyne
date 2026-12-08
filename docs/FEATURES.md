@@ -51,6 +51,7 @@ The complete feature list, by area. For what's new in each version see the [rele
 ## The schedule
 
 - **A real, persistent schedule**, planned ahead (about 14 hours) and saved. The guide, the stream and the XMLTV feed always agree.
+- **Every show gets its turn**: a channel airs the shows it has not had on in the window before it repeats any, and dayparting decides the hour among the ones that are due. When a library is bigger than fourteen hours it becomes a cycle instead of a lottery, and each window opens with what the last one missed.
 - **Join mid-program**, like real TV. Every viewer of a channel shares one live stream.
 - **History**: scroll back through what already aired.
 - **Programs start on the dot**, with a lead-in of ads and announcements where enabled.

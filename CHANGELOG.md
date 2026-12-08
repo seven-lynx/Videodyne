@@ -11,6 +11,30 @@ here.
 
 ## [Unreleased]
 
+### Added
+
+- **Setup > Channels says how far behind each channel is.** The Items cell carries the shows that have
+  no airing in the planned window as a second number - `120 · 3 waiting` - with the sentence behind it
+  in the cell's own tooltip, so a channel working through a library larger than its window shows what it
+  still owes instead of looking like it has nothing left. `GET /api/channels` answers `shows` and
+  `waiting` per row out of one grouped query, and a channel with nothing to air answers neither rather
+  than `0 of 0`. `src/scheduler.js`, `src/server.js`, `public/app.js`, `docs/API.md`. Proved by
+  `test/scheduler.test.js`.
+
+### Changed
+
+- **A channel airs the shows it has not had on before it repeats one.** Coverage was a lottery: the
+  picker drew a show at random with "not the same one twice in a row" and nothing else behind it, so a
+  channel of forty shows aired about half of them in the fourteen-hour window and the other half sat
+  out - and a rescan keeps the window it built, so a miss lasted the whole fourteen hours. The order
+  now starts from what the channel has not aired: `dueOrder` reads the last airing of each show out of
+  the schedule itself, so nothing new has to be stored, a cold window works through the shows once
+  each, and the next window opens with whatever the last one never reached. Dayparting still decides
+  the hour among the shows that are due, and once every show has had its turn the draw narrows to the
+  ones that have waited longest, so a library bigger than fourteen hours is a cycle rather than a
+  lottery. `src/scheduler.js`, `docs/SCHEDULE.md`, `docs/FEATURES.md`. Proved by
+  `test/scheduler.test.js`.
+
 ## [0.2.0] - 2026-12-08
 
 ### Added
