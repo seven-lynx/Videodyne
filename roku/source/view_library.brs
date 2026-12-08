@@ -114,7 +114,11 @@ end function
 ' A screen of rails: three at a time, each with its own title and a row of posters.
 sub drawLibRails(g as object, t as object)
     if m.libRows.Count() = 0 then
-        mkLine(g, 96, 330, 1728, 40, "The library is empty. Add a library in the Videodyne web UI, or pick another tab.", 22, t.dim)
+        if m.libLoading then
+            mkLine(g, 96, 330, 1728, 40, "Loading the library...", 22, t.dim)
+        else
+            mkLine(g, 96, 330, 1728, 40, "The library is empty. Add a library in the Videodyne web UI, or pick another tab.", 22, t.dim)
+        end if
         return
     end if
     lastRow = m.libRows.Count() - 3
@@ -183,7 +187,9 @@ sub drawLibGrid(g as object, t as object)
     if chips.Count() > 0 and m.libChip > cap then m.libChip = cap
     y = 360
     if m.libItems.Count() = 0 then
-        mkLine(g, 96, y + 40, 1728, 40, "Nothing matches that chip.", 22, t.dim)
+        message = "Nothing matches that chip."
+        if m.libLoading then message = "Loading the library..."
+        mkLine(g, 96, y + 40, 1728, 40, message, 22, t.dim)
         return
     end if
     cols = 5

@@ -6,6 +6,33 @@
 ' OK is timed on the timer rather than counted (plan D8).
 
 function handleKey(key as string, press as boolean) as boolean
+    ' One line per press, because a screen that stops updating has to be told from a remote that stopped
+    ' arriving: the console is the only instrument that can tell them apart. Nothing here is secret - a
+    ' button's name, never a URL or the access key.
+    btn = key
+    if press then print "[videodyne] pressed "; btn
+    ' A handler that throws used to take the whole thread with it and leave the last frame up for good, which
+    ' reads exactly like a frozen app. The catch says where it happened, on the console, and consumes the
+    ' press so the rest of the channel keeps answering.
+    try
+        return handleKeyInner(btn, press)
+    catch e
+        print "[videodyne] remote failed: " + textOf(fieldOf(e, "message", "")) + " - " + errorFrame(e)
+        return true
+    end try
+end function
+
+' Where a caught error was thrown, as "keys.brs(140)": the first frame of the backtrace, or the error's own
+' file and line, or nothing at all so a note never ends in a bare \" at \".
+function errorFrame(e as dynamic) as string
+    at = fieldOf(e, "backtrace", invalid)
+    if type(at) = "roArray" and at.Count() > 0 then return textOf(at[0])
+    file = textOf(fieldOf(e, "file", ""))
+    if file = "" then return ""
+    return file.Replace("pkg:/source/", "") + "(" + textOf(fieldOf(e, "line", "")) + ")"
+end function
+
+function handleKeyInner(key as string, press as boolean) as boolean
     if m.dialog <> invalid then return false
     if key = "OK" then
         if press then
@@ -100,9 +127,11 @@ function handleOk() as boolean
             return true
         end if
         if guideTuneable(m.selRow) then
-            playerTune(ch.id, m.autoFullscreen)
+            ' A chosen program is watched full screen: the guide's preview hole stays dormant until a live
+            ' picture is proven on the device (player.brs: playerTune).
+            playerTune(ch.id, true)
         else
-            playerToast("That programme is not on yet. Press Options for what it is.")
+            playerToast("That program is not on yet. Press Options for what it is.")
         end if
         return true
     end if
@@ -128,8 +157,49 @@ end sub
 ' The guide's own keys: the arrows move, Rewind and Fast-forward step the chips, Options is the sheet,
 ' Play asks for a number, and Back goes back to the picture.
 function guideKey(key as string, press as boolean) as boolean
+    ' The strip owns the arrows while it has the cursor (issue #234). Left and Right walk it - a chip
+    ' applies itself as it passes, and the last two stops only park - and Down hands the cursor back to the
+    ' grid on the row it left.
+    if m.stripFocus then
+        if key = "up" then return true
+        if key = "down" then
+            guideStripExit()
+            render()
+            return true
+        end if
+        if key = "left" or key = "rewind" then
+            guideStepFilter(-1)
+            guideLoadDetail()
+            render()
+            return true
+        end if
+        if key = "right" or key = "fastforward" then
+            guideStepFilter(1)
+            guideLoadDetail()
+            render()
+            return true
+        end if
+    end if
     ' an arrow is the viewer back in the grid: the cursor leaves the strip's two entries for the filter
     if key = "left" or key = "right" or key = "up" or key = "down" then guideStripLeave()
+    if key = "up" then
+        ' Up from the first channel is the way into the strip, which is the only way to On Demand and
+        ' Settings: a viewer had no key that reached them.
+        if m.selRow = 0 and guideStripEnter() then
+            render()
+            return true
+        end if
+        guideStepRow(-1)
+        guideLoadDetail()
+        render()
+        return true
+    end if
+    if key = "down" then
+        guideStepRow(1)
+        guideLoadDetail()
+        render()
+        return true
+    end if
     if key = "left" then
         guideStepProgramme(-1)
         guideLoadDetail()
@@ -138,18 +208,6 @@ function guideKey(key as string, press as boolean) as boolean
     end if
     if key = "right" then
         guideStepProgramme(1)
-        guideLoadDetail()
-        render()
-        return true
-    end if
-    if key = "up" then
-        guideStepRow(-1)
-        guideLoadDetail()
-        render()
-        return true
-    end if
-    if key = "down" then
-        guideStepRow(1)
         guideLoadDetail()
         render()
         return true
@@ -183,7 +241,6 @@ function guideKey(key as string, press as boolean) as boolean
     if key = "back" then
         if m.playingId > 0 or m.playingVod <> invalid then
             m.guideVisible = false
-            playerPlace()
             render()
             return true
         end if

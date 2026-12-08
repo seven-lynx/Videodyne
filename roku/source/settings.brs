@@ -61,7 +61,6 @@ function settingsRows() as object
     t = m.theme
     out = [
         { kind: "theme", label: "Theme", value: t.label }
-        { kind: "fullscreen", label: "Go fullscreen when a programme is chosen", value: onOff(m.autoFullscreen) }
         { kind: "heading", label: "Server  (these change Videodyne itself, for every screen)", value: "" }
         { kind: "bool", key: "adsEnabled", label: "Ad breaks", value: onOff(settingsBool("adsEnabled")) }
         { kind: "bool", key: "promosEnabled", label: "Coming up next announcements", value: onOff(settingsBool("promosEnabled")) }
@@ -73,7 +72,7 @@ function settingsRows() as object
         { kind: "bool", key: "autoDaypart", label: "Schedule by time of day", value: onOff(settingsBool("autoDaypart")) }
         { kind: "bool", key: "eraAds", label: "Match ads to the era", value: onOff(settingsBool("eraAds")) }
         { kind: "height", key: "streamHeight", label: "Stream size", value: settingsInt("streamHeight").ToStr() + "p" }
-        { kind: "subs", key: "subtitleMode", label: "Subtitles, next programme", value: settingsText("subtitleMode") }
+        { kind: "subs", key: "subtitleMode", label: "Subtitles, next program", value: settingsText("subtitleMode") }
         { kind: "scan", label: "Scan the library now", value: "" }
         { kind: "heading", label: "Connection", value: "" }
         { kind: "address", label: "Server address", value: apiNormalise(apiSetting("server")) }

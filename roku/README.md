@@ -6,15 +6,27 @@ TV app, side-loaded onto a Roku in developer mode. No build step: `manifest`, `s
 
 ## Install it
 
-1. On the Roku: **Settings ▸ System ▸ Advanced system settings ▸ Developer mode**, enable it, accept the
+1. On the Roku: **Settings â–¸ System â–¸ Advanced system settings â–¸ Developer mode**, enable it, accept the
    agreement, set a password, and write down the IP address it shows.
-2. On this machine, build the package:
+2. On this machine, build the package, and read the version back out of it:
 
    ```powershell
    cd roku
    Remove-Item -Force ..\roku.zip -ErrorAction SilentlyContinue
    tar -a -c -f ..\roku.zip manifest source components images
+   Add-Type -AssemblyName System.IO.Compression.FileSystem
+   $z = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path ..\roku.zip))
+   $m = New-Object System.IO.StreamReader(($z.Entries | Where-Object FullName -eq 'manifest').Open())
+   $m.ReadToEnd() -split "`n" | Select-String 'version' | ForEach-Object { $_.Line.Trim() }
+   $z.Dispose()
    ```
+
+   The `Select-String` line prints three lines: `major_version=0`, `minor_version=2` and
+   `build_version=24`, read from the `manifest` **inside** the zip, because that copy is the one the
+   installer compares and the file beside it on disk is not. The package's `build_version` has to be above
+   the channel on the television, or the upload is declined in one line and the screen keeps the build that
+   was already there (`When an install does not take`, below) - so a package built before a bump reads like
+   a fix that did nothing.
 
    `tar` writes every entry's path with `/`, which is the form the installer reads. `Compress-Archive`
    writes `source\api.brs` on PowerShell 5.1, so that package uploads and then cannot find its own scripts.
@@ -24,7 +36,7 @@ TV app, side-loaded onto a Roku in developer mode. No build step: `manifest`, `s
 4. The channel appears on the Roku's home screen as **Videodyne**. Open it, type the server's address -
    `192.168.1.110` is enough, it takes the published `8420`; add `:port` only if your server answers on a
    different one, and `http://` in front is fine in any letter case - and either the access key from
-   **Setup ▸ Settings ▸ Security** or the eight characters the server shows in **Setup ▸ Network ▸ Pair a
+   **Setup â–¸ Settings â–¸ Security** or the eight characters the server shows in **Setup â–¸ Network â–¸ Pair a
    device** (the settings screen has a row for each). The address is asked for before it is kept: an address
    that does not answer says so on the screen, and nothing is stored.
 
@@ -44,10 +56,10 @@ Five things cost a build, or an hour, if you meet them first at the television:
   appears to work and the channel on the screen is the one you already had.
 - **Deleting the channel does not clear it.** The address, the key and the last channel live in the
   channel's own registry, which outlives the package: a reinstall comes back holding the address that did
-  not work, and looks identical to a reinstall that failed. Clear it with **Settings ▸ Forget this server
+  not work, and looks identical to a reinstall that failed. Clear it with **Settings â–¸ Forget this server
   and its key**, which needs the channel to start - and a channel that cannot start still opens Settings on
   OK.
-- **ECP is limited by default.** **Settings ▸ System ▸ Advanced system settings ▸ Control by mobile apps**
+- **ECP is limited by default.** **Settings â–¸ System â–¸ Advanced system settings â–¸ Control by mobile apps**
   is set to **Limited**, and that answers `403` to `/query/apps` and `/keypress/*`: a script can install and
   launch the channel but cannot press a key on it. `/launch/dev` and `/query/active-app` still work, which is
   enough to install it, start it, and read the version it reports.
@@ -56,7 +68,7 @@ Five things cost a build, or an hour, if you meet them first at the television:
   beacon line alone: that is the clean read.
 - **A channel that stays on the splash image is saying nothing on purpose.** Roku holds the splash up until
   the scene paints, so a build that never paints has thrown on the way up; from 0.2.6 it also writes the
-  reason on screen as `Videodyne could not start: …`. A sentence there means the fault is in the channel's
+  reason on screen as `Videodyne could not start: â€¦`. A sentence there means the fault is in the channel's
   start and not in the install. From 0.2.7 that sentence names the step it stopped in and the `file(line)` of
   the first frame its backtrace gives, the whole catch is printed on the dev console, and a guide that throws
   while it loads or tunes leaves a painted guide with the reason on it instead of a failure screen. From
@@ -73,16 +85,57 @@ Five things cost a build, or an hour, if you meet them first at the television:
   the reason the guide is empty is drawn once, and it is the reason the server gave: no channels on it, a
   refusal, or an address that is not set. A guide that has just been connected no longer says the address is
   missing, a request that fails prints its surface, code and reason on the dev console, and a request that
-  never comes back says so instead of leaving the last frame up.
+  never comes back says so instead of leaving the last frame up. From 0.2.12 build 17 the guide fills the
+  screen instead of sitting 96 px in from each edge, a channel tunes during an advert break instead of saying
+  its program has not started, a film is played from `/vod/:id/file` with the verdict's container as its
+  `streamFormat` instead of the pipe whose response the player cannot open, a start that never reaches a
+  frame gives the remote back after 25 seconds with the guide behind it, and a resume begins where it says it
+  does. From 0.2.12 build 18 the picture is on the screen: Roku composites a `Video` node's picture on a plane
+  behind every node of the scene, so the channel no longer paints a full-screen backdrop over it, the guide's
+  background and its header are drawn around the hole its preview goes in rather than over it, a film plays on
+  its own screen with the library it came from behind it, and the first start after a channel has been watched
+  no longer stops on `The guide answer could not be shown: Type Mismatch` - the registry holds text, so the
+  saved channel is read with `Val()`. From 0.2.12 build 19 the channel opens on the guide with nothing
+  playing, and the picture is drawn on one of two `Video` nodes - the whole screen, or the guide's header
+  hole - instead of on one node resized between the two, which is what kept a channel's audio playing under
+  a view that never opened. The dev console prints one `[videodyne] picture ...` line per tune: the node
+  holding it, its rectangle, and what the stream turned out to hold. From 0.2.12 build 20 the channel has
+  one `Video` node again - a scene will not keep two, and a second stream fails to get a media player, which
+  is what froze the screen and the remote while the audio played on - and its state is read from the
+  one-second tick rather than watched, so nothing of the channel runs inside a video state callback. The
+  picture is configured while the node holds nothing and given its source afterwards; `open` and `opened`
+  on the dev console, then ten tick lines, say where a picture that never arrives stopped. From 0.2.12 build
+  21 the guide's chips are reachable with the remote - Up from the first channel puts the cursor in the strip,
+  Left and Right walk it, Down comes back to the grid - so On demand and Settings can be opened without
+  holding OK over a row. The picture node is inert: its rectangle and visibility come from `MainScene.xml`
+  and the channel only ever hands it a source, a chosen program always fills the screen, and the dev console
+  carries the node's state, the segment type and the stream's own size once a second and on every remote
+  press, which is what tells a live channel that never paints from a box that is still starting. From 0.2.12 build
+  23 the picture node is the scene's first child and always visible: its empty black sits under the guide,
+  the library and the settings rows, so no screen is hidden to keep it off them, and it is never toggled -
+  which is what keeps a `Video` node from being shown only after it is handed content, the way build 22
+  played a channel's audio over a black screen. Its geometry comes from `MainScene.xml` and the channel
+  writes it nothing but `content` and `control`. The one-second tick, the airing and retry timers and the
+  network observer are wrapped like the key handler already was, so a throw there prints
+  `[videodyne] <name> failed: ...` and the remote keeps answering instead of the channel freezing with its
+  audio still playing. A paint that throws still prints its message and its line and picks up the scene's
+  own label, so a screen with nothing on it always has a sentence on it. The console also marks the way up:
+  `[videodyne] boot start`, then `[videodyne] first frame`. From 0.2.12 build 24 the info banner says a
+  plain "Starting..." rather than the node's own state and hides again a few seconds after the picture
+  starts (the one-second tick draws it away), and On demand shows "Loading the library..." and retries a
+  slow first answer twice before it calls the library empty.
 
 ## The remote
 
 | Where | Key | Does |
 |---|---|---|
-| Guide | up / down | previous / next channel |
+| Guide | up / down | previous / next channel; **up from the first one** puts the cursor in the strip |
 | Guide | left / right | previous / next program in the row |
+| Strip | left / right, rewind / fast-forward | the filters, then On demand and Settings |
+| Strip | OK | open On demand or Settings on the last two stops |
+| Strip | down | back to the channels |
 | Guide | OK | watch; on the strip's last two stops, open On demand or Settings; **held** OK opens the program sheet |
-| Guide | options (✱) | the program sheet |
+| Guide | options (âœ±) | the program sheet |
 | Guide | play | asks for a channel number |
 | Guide | rewind / fast-forward | steps the strip: the filters, then On demand and Settings |
 | Guide | replay | back to All channels |
@@ -93,11 +146,11 @@ Five things cost a build, or an hour, if you meet them first at the television:
 | Watching | pause / playonly | the two keys a pause-aware channel gets instead of one toggle |
 | Watching | replay | previous channel |
 | Watching | OK | the guide; **held** OK cuts the ad break |
-| Watching | options (✱) | the banner |
+| Watching | options (âœ±) | the banner |
 | Watching | back | leaves the channel for this viewer alone |
 | Library | left / right, up / down | tiles and shelves |
 | Library | OK | open; on a film's page it runs the chosen action |
-| Library | options (✱) | See all, and the grid's chips |
+| Library | options (âœ±) | See all, and the grid's chips |
 | Library | rewind / fast-forward | Home / Movies / TV Shows |
 | Library | back | the guide |
 | Film | left / right | 30 seconds back or forward |
@@ -141,5 +194,5 @@ cd roku; bsc --create-package false --copy-to-staging false
 ## What it does not prove
 
 Neither check can prove a picture: the first HLS frame, a held OK on a real remote, and a seek inside the
-server's own buffer are the device's to answer. The plan's §10 records the install verdict, and nothing
+server's own buffer are the device's to answer. The plan's Â§10 records the install verdict, and nothing
 here claims one.

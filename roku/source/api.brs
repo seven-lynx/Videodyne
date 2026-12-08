@@ -31,7 +31,6 @@ function apiPaths() as object
         place: "/api/ondemand/progress"
         verdict: "/vod/:id/verdict"
         file: "/vod/:id/file"
-        stream: "/vod/:id/stream"
         live: "/live/:id/index.m3u8"
         stop: "/live/:id/stop"
     }
@@ -263,14 +262,14 @@ function apiLiveUrl(channelId as dynamic) as string
     return apiUrl(apiPath("live", channelId) + "?v=" + apiViewer())
 end function
 
-' The rung the server chose: `direct` is the file itself, anything else is the pipe, asked to begin at
-' `pos` seconds into it (src/vod.js:52-57, :302-318).
-function apiVodUrl(itemId as dynamic, mode as string, startAt as dynamic) as string
-    at = Int(startAt)
-    at = at
-    if at < 0 then at = 0
-    if mode = "direct" then return apiUrl(apiPath("file", itemId))
-    return apiUrl(apiPath("stream", itemId) + "?pos=" + at.ToStr())
+' The file itself. Every rung of the ladder plays through here, because the other route cannot be played by
+' a Roku: /vod/:id/file answers content-length and accept-ranges, and the player opens it at an offset and
+' seeks with a Range request, while /vod/:id/stream is a forward-only fragmented-MP4 pipe with neither a
+' length nor a Range - the node spins on that response and never reaches a frame. `remux` and `transcode`
+' are the server's answer about the container a *browser* can open, not about what a Roku can decode: the
+' box has more decoders than the browser, so the file is handed over and the node decides (src/vod.js:52-57).
+function apiVodFileUrl(itemId as dynamic) as string
+    return apiUrl(apiPath("file", itemId))
 end function
 
 ' Leave one channel, for this viewer only: /live/:id/stop reads no body (src/server.js:806), so the POST

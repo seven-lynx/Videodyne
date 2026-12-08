@@ -2,19 +2,25 @@
 ' repositioned as cheaply as a Compose modifier: seven rows of a handful of cells is a few dozen nodes,
 ' and a viewer changes them once per keypress.
 '
-' The layout is designed at 1920x1080 and the title-safe box is 1534x866 at 192,106, so nothing a viewer
-' must read goes outside x 192..1726, y 106..970. The picture sits in a reserved hole at the top of the
-' header, on the right for the two Satellite looks and on the left otherwise, exactly as the TV app does
-' (Screens.kt:119-126).
+' The layout is designed at 1920x1080 and fills it: the strip at y 24, the grid 322..994, the two hint
+' lines under it ending at 1062, and guidePadX() - 48 - at each edge, so the guide spans x 48..1872
+' rather than sitting in the middle of the screen with 96 px of nothing on either side. The picture sits
+' in a reserved hole at the top of the header, on the right for the two Satellite looks and on the left
+' otherwise, exactly as the TV app does (Screens.kt:119-126).
 
 sub renderGuide()
     g = m.guide
     if g = invalid then return
     clearGroup(g)
     t = m.theme
-    mkRect(g, 0, 0, 1920, 1080, t.bg)
+    ' The picture is on a plane behind this layer, so the guide's background is painted around the hole the
+    ' picture shows through - and only while it is actually in that hole. A hole with nothing behind it is a
+    ' black rectangle where the header's text belongs (draw.brs: mkRectAround).
+    hole = invalid
+    if m.inHole then hole = guidePreviewRect(t)
+    mkRectAround(g, 0, 0, 1920, 1080, hole, t.bg)
     drawChips(g, t)
-    drawHeader(g, t)
+    drawHeader(g, t, hole)
     m.nowX = -1
     drawRuler(g, t)
     drawRows(g, t)
@@ -25,15 +31,18 @@ end sub
 sub drawChips(g as object, t as object)
     chips = m.chips
     if chips.Count() = 0 then return
-    x = 96
+    x = guidePadX()
     y = 24
-    w = 1728
+    w = guideWidth()
     mkRect(g, x, y, w, 46, t.panel)
+    ' The strip draws itself focused while the arrows are in it (issue #234), so a viewer can see where the
+    ' remote is pointing: the panel gets the theme's outline, and the grid drops its row highlight.
+    if m.stripFocus then mkBorder(g, x, y, w, 46, t.selLine, 2)
     ' Every stop on the strip is one cursor (m.stripIdx): the chips, then the two entries the TV app keeps
     ' on the right of them.
-    cursor = 96 + 8
+    cursor = x + 8
     i = 0
-    while i < chips.Count() and cursor < 96 + w - 60
+    while i < chips.Count() and cursor < x + w - 60
         chip = chips[i]
         label = chip.label + "  " + guideCount(chip.id).ToStr()
         cw = Len(label) * 11 + 34
@@ -50,7 +59,7 @@ sub drawChips(g as object, t as object)
     end while
     ' The two entries the TV app puts on the right of the strip, as the last two stops on the cursor rather
     ' than as labels: Fast-forward past the last chip reaches them, and OK opens them (Screens.kt:231-232).
-    entryX = 96 + w - 420
+    entryX = x + w - 420
     stops = chips.Count()
     if stops = m.stripIdx then
         mkRect(g, entryX, y + 6, 200, 34, t.sel)
@@ -67,51 +76,64 @@ sub drawChips(g as object, t as object)
     end if
 end sub
 
-sub drawHeader(g as object, t as object)
+sub drawHeader(g as object, t as object, hole as dynamic)
     t2 = t
     ch = guideRowChannel(m.selRow)
     p = m.selProg
-    y = 84
-    h = 196
-    previewW = 313
-    previewH = 176
-    if t.previewRight then
-        previewX = 1920 - 96 - previewW
-        textX = 96
-        textW = previewX - 96 - 24
-    else
-        previewX = 96
-        textX = 96 + previewW + 24
-        textW = 1920 - 96 - textX
+    y = guideHeaderY()
+    h = 204
+    r = guidePreviewRect(t)
+    pad = guidePadX()
+    textX = pad + 16
+    textW = guideWidth() - 32
+    if hole <> invalid then
+        ' The picture has the left or the right of this panel (guidePreviewRect), and the text takes what is
+        ' left of it.
+        if t.previewRight then
+            textX = pad
+            textW = r[0] - pad - 24
+        else
+            textX = pad + r[2] + 24
+            textW = 1920 - pad - textX
+        end if
     end if
-    mkRect(g, 96, y, 1728, h, t.top1)
-    m.previewRect = [previewX, y + 10, previewW, previewH]
-    mkBorder(g, previewX, y + 10, previewW, previewH, t.frame, 2)
+    if hole = invalid then
+        mkRect(g, pad, y, guideWidth(), h, t.top1)
+    else
+        ' The panel is drawn around the hole the picture is placed in, not over it: the border is the only
+        ' thing that crosses its edge, and a border is a frame rather than a cover.
+        mkRectAround(g, pad, y, guideWidth(), h, hole, t.top1)
+        mkBorder(g, r[0], y + 10, r[2], r[3], t.frame, 2)
+        ' While the picture is still starting, the hole says what the node is doing. With fullscreen-on-select
+        ' off the guide stays up and the hole is the whole of the picture, so this line is the only thing on
+        ' the screen that can explain one that never arrives.
+        if m.buffering then mkLine(g, r[0] + 8, r[1] + r[3] - 34, r[2] - 16, lineFor(16), playerDebugLine(), 16, t.accent)
+    end if
     ' A guide with no channels yet has no row to describe - a fresh install, before the address is set.
     ' Reading a field of that row aborts the scene's init on the device, and Roku then holds the splash
     ' screen up for good, so this case is drawn rather than skipped.
     if ch = invalid then
-        mkLine(g, textX, y + 20, textW, 44, "No channels yet", 30, t.txt)
+        mkLine(g, textX, y + 14, textW, lineFor(30), "No channels yet", 30, t.txt)
         ' Only a channel with no address is told to set one. With an address, the panel over this header says
         ' what the server actually answered, and telling a connected viewer to set the address puts the
         ' instruction in front of the answer.
-        if apiBase() = "" then mkLine(g, textX, y + 70, textW, 30, "Set the server's address to load the guide.", 22, t.dim)
+        if apiBase() = "" then mkLine(g, textX, y + 66, textW, lineFor(16), "Set the server's address to load the guide.", 16, t.dim)
         return
     end if
     if p = invalid then
-        mkLine(g, textX, y + 20, textW, 44, ch.name, 30, t.txt)
-        mkLine(g, textX, y + 70, textW, 30, "No guide for this channel yet.", 22, t.dim)
+        mkLine(g, textX, y + 14, textW, lineFor(30), ch.name, 30, t.txt)
+        mkLine(g, textX, y + 66, textW, lineFor(16), "No guide for this channel yet.", 16, t.dim)
         return
     end if
     d = m.detail
     title = textOf(fieldOf(p, "title", ""))
-    mkLine(g, textX, y + 14, textW, 44, title, 30, t.txt)
+    mkLine(g, textX, y + 4, textW, lineFor(30), title, 30, t.txt)
     subline = textOf(fieldOf(p, "subtitle", ""))
     season = Int(fieldOf(p, "season", 0))
     episode = Int(fieldOf(p, "episode", 0))
     if subline <> "" then
         if season > 0 and episode > 0 then subline = "S" + season.ToStr() + " E" + episode.ToStr() + " - " + subline
-        mkLine(g, textX, y + 58, textW, 28, subline, 22, t.accent)
+        mkLine(g, textX, y + 48, textW, lineFor(18), subline, 18, t.accent)
     end if
     now = guideNow()
     tag = "NEXT"
@@ -130,12 +152,12 @@ sub drawHeader(g as object, t as object)
     if year > 0 then meta = meta + "   " + year.ToStr()
     if mpaa <> "" then meta = meta + "   " + mpaa
     if genres <> "" then meta = meta + "   " + genres
-    mkLine(g, textX, y + 92, textW, 26, meta, 20, t.dim)
+    mkLine(g, textX, y + 82, textW, lineFor(16), meta, 16, t.dim)
     plot = textOf(fieldOf(p, "plot", ""))
     if d <> invalid then
         if textOf(fieldOf(d, "plot", "")) <> "" then plot = textOf(fieldOf(d, "plot", ""))
     end if
-    mkLabel(g, textX, y + 120, textW, 56, plot, 20, t.txt)
+    mkLabel(g, textX, y + 112, textW, 60, plot, 18, t.txt)
     cast = ""
     if d <> invalid then
         actors = fieldOf(d, "actors", invalid)
@@ -150,23 +172,24 @@ sub drawHeader(g as object, t as object)
             end for
         end if
     end if
-    if cast <> "" then mkLine(g, textX, y + 172, textW, 22, "Starring: " + cast, 18, t.dim)
+    if cast <> "" then mkLine(g, textX, y + 172, textW, lineFor(16), "Starring: " + cast, 16, t.dim)
 end sub
 
 sub drawRuler(g as object, t as object)
     y = 292
     h = 30
     plateW = 240
-    x0 = 96 + plateW
-    w = 1728 - plateW
-    mkRect(g, 96, y, 1728, h, t.head)
-    mkLine(g, 96 + 12, y + 2, plateW - 16, h - 4, "CHANNEL", 18, t.rulerTxt)
+    pad = guidePadX()
+    x0 = pad + plateW
+    w = guideWidth() - plateW
+    mkRect(g, pad, y, guideWidth(), h, t.head)
+    mkLine(g, pad + 12, y, plateW - 16, lineFor(16), "CHANNEL", 16, t.rulerTxt)
     pxPerMin = w / m.spanMin
     tick = Int(m.viewStart / 1800) * 1800
     while tick < m.viewStart + m.spanMin * 60
         if tick >= m.viewStart then
             at = x0 + (tick - m.viewStart) / 60 * pxPerMin
-            if at < x0 + w - 60 then mkLine(g, at + 4, y + 2, 96, h - 4, "| " + clockText(tick), 18, t.rulerTxt)
+            if at < x0 + w - 60 then mkLine(g, at + 4, y, 96, lineFor(16), "| " + clockText(tick), 16, t.rulerTxt)
         end if
         tick = tick + 1800
     end while
@@ -174,28 +197,75 @@ sub drawRuler(g as object, t as object)
     if nowX >= x0 and nowX <= x0 + w then m.nowX = nowX
 end sub
 
+' The row's height, and how many of them the grid shows. The grid and the hint under it are both
+' placed from these two, so the hint can no longer be drawn at a second copy of the arithmetic that
+' moved without it: seven rows of 54 from y0 ended at 700 of 1080 and left the bottom third of a
+' television empty. 96 is the TV app's rhythm - 46dp scaled by height/540 is 92 at 1080 - and seven of
+' them reach 994, with the two hint lines under them ending at 1062: 18 px of screen left, the same edge
+' the strip 24 px from the top answers to.
+function guideRowHeight() as integer
+    return 96
+end function
+
+' The strip's margins, and the width between them: one pair of numbers for the chips, the header, the
+' ruler, the grid and both hint lines, because those are one rectangle and each used to carry its own
+' copy of 96 and 1824 across the file.
+function guidePadX() as integer
+    return 48
+end function
+
+function guideWidth() as integer
+    return 1920 - 2 * guidePadX()
+end function
+
+' The header panel's top edge. The hole the picture is previewed in is cut out of that panel, so the panel
+' and the hole are placed from this one number rather than from two copies of 84 and 94.
+function guideHeaderY() as integer
+    return 84
+end function
+
+' The rectangle the picture is drawn in: at the top of the header, on the left for most looks and on the
+' right for the two Satellite ones, as the TV app reserves it (Screens.kt:119-126). Nothing is drawn inside
+' it - the guide's background and the header panel are painted around it (draw.brs) - because a Roku draws
+' the picture on a plane behind every node, so a fill here is the only thing a viewer would see.
+function guidePreviewRect(t as object) as object
+    pad = guidePadX()
+    w = 313
+    h = 176
+    x = pad
+    if t.previewRight then x = 1920 - pad - w
+    return [x, guideHeaderY() + 10, w, h]
+end function
+
+function guideRowsVisible() as integer
+    return 7
+end function
+
 sub drawRows(g as object, t as object)
     rows = m.channels.Count()
     if rows = 0 then return
-    rowH = 54
+    rowH = guideRowHeight()
     plateW = 240
+    pad = guidePadX()
     y0 = 322
-    visible = 7
+    visible = guideRowsVisible()
     last = rows - visible
     if last < 0 then last = 0
     first = clampInt(m.selRow - 3, 0, last)
-    mkRect(g, 96, y0, 1728, rowH * visible, t.bg)
+    mkRect(g, pad, y0, guideWidth(), rowH * visible, t.bg)
     for i = 0 to visible - 1
         row = first + i
         if row >= rows then exit for
-        drawRow(g, t, row, 96, y0 + i * rowH, plateW, rowH)
+        drawRow(g, t, row, pad, y0 + i * rowH, plateW, rowH)
     end for
     if m.nowX > 0 then mkRect(g, m.nowX, y0, 3, rowH * visible, t.now)
 end sub
 
 sub drawRow(g as object, t as object, row as dynamic, x as dynamic, y as dynamic, plateW as dynamic, rowH as dynamic)
     ch = m.channels[row]
-    selected = row = m.selRow
+    ' While the arrows are in the strip the grid has no cursor: two highlights would say two things about
+    ' where the remote is pointing.
+    selected = row = m.selRow and not m.stripFocus
     playing = ch.id = m.playingId
     plate1 = t.chan1
     plate2 = t.chan2
@@ -219,7 +289,7 @@ sub drawRow(g as object, t as object, row as dynamic, x as dynamic, y as dynamic
     nameText = ch.name
     if t.flat then nameText = UCase(nameText)
     mkLine(g, x + 76, y + 2, plateW - 84, rowH - 4, nameText, 20, nameColor)
-    drawRowCells(g, t, ch, row, x + plateW, y, 1728 - plateW, rowH)
+    drawRowCells(g, t, ch, row, x + plateW, y, guideWidth() - plateW, rowH)
 end sub
 
 sub drawRowCells(g as object, t as object, ch as object, row as dynamic, x0 as dynamic, y as dynamic, w as dynamic, rowH as dynamic)
@@ -260,7 +330,11 @@ sub drawRowCells(g as object, t as object, ch as object, row as dynamic, x0 as d
         if cellX < x0 then pad = 10 + (x0 - cellX)
         textW = cellW - pad - 6
         if textW > 20 then
-            mkLine(g, left + pad, y + 5, textW, 26, textOf(fieldOf(p, "title", "")), 20, textColor)
+            ' Two lines in a cell 88 tall: the title at the top of it, and the subtitle one family
+            ' below and clear of it. Both boxes come from lineFor(), because the request is not the
+            ' size drawn - at 20 and 18 both lines landed on SmallBoldSystemFont in a 26px and a 22px
+            ' box two pixels apart, so each was clipped and the two ran through each other.
+            mkLine(g, left + pad, y + 8, textW, lineFor(20), textOf(fieldOf(p, "title", "")), 20, textColor)
             line = textOf(fieldOf(p, "subtitle", ""))
             season = Int(fieldOf(p, "season", 0))
             episode = Int(fieldOf(p, "episode", 0))
@@ -269,16 +343,21 @@ sub drawRowCells(g as object, t as object, ch as object, row as dynamic, x0 as d
                 year = Int(fieldOf(p, "year", 0))
                 if year > 0 then line = year.ToStr()
             end if
-            if line <> "" then mkLine(g, left + pad, y + 28, textW, 22, line, 18, subColor)
+            if line <> "" then mkLine(g, left + pad, y + 46, textW, lineFor(16), line, 16, subColor)
         end if
     end for
 end sub
 
 sub drawGuideFooter(g as object, t as object)
-    y = 322 + 54 * 7
-    hint = "Up / Down a channel  -  Left / Right a programme  -  OK watch  -  Hold OK for the sheet  -  Play a number  -  Back"
-    mkLine(g, 96, y + 8, 1728, 30, hint, 18, t.dim)
-    if m.canSkip and m.playingId > 0 then mkLine(g, 96, y + 38, 1728, 28, "An advert break is on air on the channel you are watching - hold OK over the picture to cut it.", 18, t.accent)
+    y = 322 + guideRowHeight() * guideRowsVisible()
+    hint = "Up / Down a channel  -  Left / Right a program  -  OK watch  -  Hold OK for the sheet  -  Play a number  -  Back"
+    ' Up from the first channel is the way into the strip, and the strip is the only way to On Demand and
+    ' Settings, so the hint says so where a viewer is looking for it (issue #234).
+    if m.stripFocus then
+        hint = "Left / Right a filter  -  OK opens On demand and Settings on the last two  -  Down back to the channels"
+    end if
+    mkLine(g, guidePadX(), y + 4, guideWidth(), lineFor(16), hint, 16, t.dim)
+    if m.canSkip and m.playingId > 0 then mkLine(g, guidePadX(), y + 4 + lineFor(16), guideWidth(), lineFor(16), "An advert break is on air on the channel you are watching - hold OK over the picture to cut it.", 16, t.accent)
 end sub
 
 ' The one place the reason is drawn. It used to be drawn twice - here and on the scene's own label - and
@@ -292,6 +371,6 @@ sub drawStatus(g as object, t as object)
     ' "OK opens Settings" is only true when there is no channel row under the cursor: with one, OK tunes it
     ' (keys.brs), and a panel promising the settings screen there would be a second wrong sentence.
     if guideRowChannel(m.selRow) = invalid then
-        mkLine(g, 400, 600, 1120, 30, "OK opens Settings, where the address and the access key live.", 20, t.dim)
+        mkLine(g, 400, 600, 1120, lineFor(18), "OK opens Settings, where the address and the access key live.", 18, t.dim)
     end if
 end sub

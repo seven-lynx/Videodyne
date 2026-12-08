@@ -278,7 +278,9 @@ export function registerVod(app, db, { probe: pr = probe, spawn: sp = spawn } = 
    * tell it: `/file` serves an MKV happily (the browser then shows a black frame), and `/stream` answers
    * `409` only after an encoder was asked for. This is the read that decides, on the same cached probe
    * the pipe uses, so asking twice costs one ffprobe and no session and nothing is counted against the
-   * cap. `container` is the extension, as in `fileFor`, so an MP4 is `direct` rather than a `remux`.
+   * cap. `container` is the extension, as in `fileFor`, so an MP4 is `direct` rather than a `remux`; it is
+   * named in the answer as well because a client that plays the file itself has to tell its own player
+   * what the file is before it opens it - a Roku sets `streamFormat` from that name and reads nothing else.
    */
   app.get('/vod/:id/verdict', async (req, reply) => {
     const f = fileFor(db, req.params.id);
@@ -287,6 +289,7 @@ export function registerVod(app, db, { probe: pr = probe, spawn: sp = spawn } = 
     return {
       id: Number(req.params.id),
       mode: verdict({ container: f.container, vcodec: info?.vcodec, acodec: info?.acodec }),
+      container: f.container,
       duration: info?.duration ?? null,
     };
   });
