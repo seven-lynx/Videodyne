@@ -191,8 +191,10 @@ cd roku; bsc --create-package false --copy-to-staging false
 
 `bsconfig.json` is that check's config and never ships inside the zip.
 
-## What it does not prove
+## What the checks cannot prove
 
-Neither check can prove a picture: the first HLS frame, a held OK on a real remote, and a seek inside the
-server's own buffer are the device's to answer. The plan's Â§10 records the install verdict, and nothing
-here claims one.
+Neither check can prove a picture: the first HLS frame, a held OK on a real remote and a seek inside the
+server's own buffer are the device's to answer. The device has answered them - the channel was side-loaded
+as build 24 and run with the remote in hand, and the guide, a channel's picture, the library and Skip Ads
+all drew - so what is left here is what these two checks catch before an upload, not whether the channel
+works.
