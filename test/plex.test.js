@@ -10,7 +10,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-plex-'));
 process.env.WBTV_CONFIG = dir;
 const { openDb } = await import('../src/db.js');
 const { safeRemovals } = await import('../src/scanner.js');
-const { plexPartUrl, partRef, discoverPlex, scanPlex, plexClientId } = await import('../src/plex.js');
+const { plexPartUrl, partRef, discoverPlex, scanPlex, plexClientId, plexGet } = await import('../src/plex.js');
 const { resolveMedia, getSource, forgetSource } = await import('../src/mediaserver.js');
 
 // A Plex that answers JSON, so no XML, no port, no server and no media file. The `fetch` is injected the same way
@@ -200,5 +200,44 @@ test('a hand-edited identifier keeps only the characters Plex documents', () => 
   return discoverPlex(PLEX, 'tok1', { doFetch: f, clientId: plexClientId(db) }).then(() => {
     assert.equal(f.seen[0].headers['X-Plex-Client-Identifier'], 'abc');
   });
+});
+
+// #31: `pages` walks a library 500 items at a time with a 90 s timeout, so one 503 or one timeout on page 4
+// aborted the whole scan - which reports failure and changes nothing. Two of those are worth asking again; a
+// wrong token and a missing section are not, because waiting cannot turn either into an answer.
+const sleepFree = (waits) => (ms) => { waits.push(ms); return Promise.resolve(); };
+
+test('a 5xx is asked again with a backoff, and the later answer is the one returned', async () => {
+  let calls = 0;
+  const waits = [];
+  const doFetch = async () => (++calls === 1 ? jsonRes({}, 503) : jsonRes({ MediaContainer: { ok: true } }));
+  const got = await plexGet({ url: PLEX, token: 'tok1' }, '/', { doFetch, wait: sleepFree(waits) });
+  assert.equal(calls, 2, 'the second attempt answered, so there was no third');
+  assert.deepEqual(waits, [250]);
+  assert.deepEqual(got, { MediaContainer: { ok: true } });
+});
+
+test('a network error is attempted three times, then reported with the address', async () => {
+  let calls = 0;
+  const waits = [];
+  const doFetch = async () => { calls += 1; throw new TypeError('fetch failed'); };
+  await assert.rejects(plexGet({ url: PLEX, token: 'tok1' }, '/', { doFetch, wait: sleepFree(waits) }),
+    /could not reach http:\/\/plex\.test:32400 \(fetch failed\)/);
+  assert.equal(calls, 3);
+  assert.deepEqual(waits, [250, 750]);
+});
+
+test('a wrong token is asked once: a 401 does not become a 200 by waiting', async () => {
+  let calls = 0;
+  const doFetch = async () => { calls += 1; return jsonRes({}, 401); };
+  await assert.rejects(plexGet({ url: PLEX, token: 'nope' }, '/', { doFetch, wait: async () => {} }), /rejected the token/);
+  assert.equal(calls, 1);
+});
+
+test('a 4xx that is not the token is one answer, not three', async () => {
+  let calls = 0;
+  const doFetch = async () => { calls += 1; return jsonRes({}, 404); };
+  await assert.rejects(plexGet({ url: PLEX, token: 'tok1' }, '/library/sections/9/all', { doFetch, wait: async () => {} }), /answered 404/);
+  assert.equal(calls, 1);
 });
 

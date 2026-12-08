@@ -49,26 +49,47 @@ const HEADERS = (src) => ({
   'X-Plex-Version': '1',
 });
 
+const RETRY_DELAYS = [250, 750]; // ms between attempts: a relay hiccup or one 502 must not cost a whole scan (#31)
+
 /**
  * One request to a Plex server. `doFetch` is injected so the tests can answer without a server.
  * 401/403 is the token; everything else is the address or the network, and the messages say which.
+ *
+ * A network error and a 5xx are asked again twice, backing off between attempts (#31): `pages` walks a
+ * library 500 items at a time with a 90 s timeout, so one timeout on page 4 used to abort the whole scan -
+ * which reports failure, changes nothing, and on a relay link could fail every attempt. A 401 is never
+ * retried: a wrong token stays wrong, and the sentence is what the caller shows the owner. `wait` is
+ * injected so a case can assert the backoff without sleeping through it.
  */
-export async function plexGet(src, pathAndQuery, { doFetch = fetch, headers = {}, timeout = 30000, binary = false } = {}) {
-  const ctl = new AbortController();
-  const t = setTimeout(() => ctl.abort(), timeout);
-  try {
-    const r = await doFetch(`${src.url}${pathAndQuery}`, {
-      headers: { ...HEADERS(src), Accept: binary ? '*/*' : 'application/json', ...headers },
-      signal: ctl.signal,
-    });
-    if (r.status === 401 || r.status === 403) throw new Error('the server rejected the token');
-    if (!r.ok) throw new Error(`the server answered ${r.status}`);
-    return binary ? Buffer.from(await r.arrayBuffer()) : r.json();
-  } catch (e) {
-    if (e?.message === 'the server rejected the token' || /^the server answered \d+$/.test(e?.message || '')) throw e;
-    if (e?.name === 'AbortError') throw new Error('the server did not answer in time');
-    throw new Error(`could not reach ${src.url} (${e?.cause?.code || e?.message || e})`);
-  } finally { clearTimeout(t); }
+export async function plexGet(src, pathAndQuery, { doFetch = fetch, headers = {}, timeout = 30000, binary = false, attempts = RETRY_DELAYS.length + 1, wait = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+  // `retry` travels on the error: it is the one thing the loop below has to know, and a message would be a
+  // string a caller could change by accident.
+  const fail = (message, retry) => Object.assign(new Error(message), { retry });
+  const once = async () => {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), timeout);
+    try {
+      const r = await doFetch(`${src.url}${pathAndQuery}`, {
+        headers: { ...HEADERS(src), Accept: binary ? '*/*' : 'application/json', ...headers },
+        signal: ctl.signal,
+      });
+      if (r.status === 401 || r.status === 403) throw fail('the server rejected the token', false);
+      if (!r.ok) throw fail(`the server answered ${r.status}`, r.status >= 500);
+      return binary ? Buffer.from(await r.arrayBuffer()) : r.json();
+    } catch (e) {
+      if (e?.retry !== undefined) throw e;
+      if (e?.name === 'AbortError') throw fail('the server did not answer in time', true);
+      throw fail(`could not reach ${src.url} (${e?.cause?.code || e?.message || e})`, true);
+    } finally { clearTimeout(t); }
+  };
+  for (let n = 1; ; n += 1) {
+    try {
+      return await once();
+    } catch (e) {
+      if (!e?.retry || n >= attempts) throw e;
+      await wait(RETRY_DELAYS[Math.min(n, RETRY_DELAYS.length) - 1]);
+    }
+  }
 }
 
 /** What ffmpeg should read for a stored item path: ms://<sourceId>/<part key> -> the part's URL, token in the query. */
