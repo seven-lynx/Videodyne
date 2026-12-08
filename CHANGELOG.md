@@ -59,6 +59,16 @@ here.
   it would have duplicated, while re-posting the same address still updates it, which is how a changed
   token is stored. `src/mediaserver.js`, `src/server.js`, `docs/API.md`. Proved by
   `test/mediaserver.test.js`.
+- **The documents name the lines that carry what they claim again.** The deb's unit file pointed a
+  reader at the container's `PORT=` line for the invocation it meant, and `docs/ARCHITECTURE.md`
+  described a `src/server.js` about 260 lines shorter than the one it ships: the boot order, the
+  lifetime of a channel and the timer table all landed on lines that carried something else, and the
+  `VIDEODYNE_TMP` row in `docs/ENVIRONMENT.md` cited a comment inside `shutdown` for the boot wipe.
+  Every anchor in those files is re-resolved against today's source, and `test/doc-anchors.test.js`
+  now reads `Dockerfile:NNN` citations and the deb's unit file, so where a sentence names an
+  instruction the cited line has to start with it - reverted on purpose, the gate fails.
+  `docs/ARCHITECTURE.md`, `docs/ENVIRONMENT.md`, `packaging/deb/videodyne-server.service`.
+  Proved by `test/doc-anchors.test.js`.
 
 ## [0.2.0] - 2026-12-08
 

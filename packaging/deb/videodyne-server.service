@@ -2,7 +2,7 @@
 # /lib/systemd/system/videodyne-server.service, and `postinst` creates the account and the directory
 # named below before enabling it.
 #
-# The invocation is the container's own (Dockerfile:41), on the Node this package bundles rather than the
+# The invocation is the container's own `CMD` (Dockerfile:50), on the Node this package bundles rather than the
 # distribution's: `node:sqlite` needs 22.13, and the Pi OS releases before Trixie ship 18.x. 8420 is the
 # port every client and every document names; 8080 in `src/config.js` is the container's inner port, not
 # an address a TV is given.
