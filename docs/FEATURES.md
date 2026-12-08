@@ -174,6 +174,32 @@ Two apps from one module, and they install side by side: the **TV** one for a re
 - **Settings** for the connection, the themes and the server's own switches — the same ones the TV app has.
 - Opening the app starts no stream: it tunes when you pick a channel, so a phone in a pocket never makes the server encode.
 
+## Roku channel
+
+A BrightScript / SceneGraph channel for a Roku, side-loaded in developer mode: `roku/`, packaged and
+uploaded with the commands in [CLIENTS.md](CLIENTS.md) and `roku/README.md`. Nothing to build - the
+`manifest`, `source/` and `components/` are what the device runs.
+
+- Draws what the TV app draws, from the same `/api/epg` answer: the guide grid with its filter chips and
+  their counts, a header with the poster, `S/E`, times, year, certificate, genres and cast, a now marker,
+  and the nine themes as palettes.
+- **A channel plays on the device's own `Video` node** over the server's HLS, with pause, 30-second steps,
+  a return to live, channel up and down, the previous channel on **Replay**, and a channel number in a
+  dialog - a Roku remote has no digit keys.
+- **A held OK** opens the program sheet. A held OK during an advert break cuts the break for every
+  television watching that channel, and the pill is drawn from the server's own answer, so it never
+  appears over a program.
+- **The library**, as on the TV app: rails with a Home billboard, **Movies** and **TV Shows** as tabs, a
+  rail's **See all** with its four orders and its filters, a film's page offering **Play from beginning**
+  or **Resume at mm:ss**, and a series with its episodes. A film is fetched straight off the disk through
+  `GET /vod/:id/file` and reports its place every ten seconds, so it resumes in the browser.
+- **Joins with a PIN** - the eight characters from **Setup > Network > Pair a device** - or with the access
+  key, and keeps both in its own registry. **Forget this server and its key** is the way out of an address
+  that does not work, because a reinstall does not clear them.
+- **A settings screen** for the nine themes, fullscreen on select, and the server's own switches: the
+  advert, announcements, rescan, the pause buffer, stream size and subtitle mode.
+- Run on a Roku as channel 0.2.12 build 24, with the remote in hand.
+
 ## Performance
 
 - **One shared encode per watched channel**, stopped about 25 seconds after the last viewer leaves.

@@ -111,6 +111,9 @@ filters, a film's page offering Play from beginning or Resume at mm:ss, and a se
 a file plays on the device's own `Video` node and reports its place every ten seconds, so a film watched
 here resumes in the browser.
 
+It is side-loaded rather than installed from a store, and it has been run on a Roku: the guide, a channel's
+picture, the library and Skip Ads all drew at channel 0.2.12 build 24, with the remote in hand.
+
 ## Building and running each one
 
 | Client | How |

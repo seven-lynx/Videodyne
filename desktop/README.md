@@ -121,9 +121,10 @@ your channels or your settings leaves the machine. **`VIDEODYNE_NO_UPDATE_CHECK=
 entirely, and `server.log` in the profile (whose tail **Server status…** shows) records what the last
 check found.
 
-Desktop releases are published as **prereleases**, so the check asks for those explicitly
-(`desktop/update.js`); a plain "latest" lookup would find nothing at all. The version compared is
-`desktop/package.json`'s, not the server's.
+The check asks for prereleases as well as releases (`desktop/update.js`), because every build up to
+`v0.1.8` was published as one: a plain "latest" lookup would have found none of them, and a copy that far
+behind would report itself up to date forever. The version compared is `desktop/package.json`'s, not the
+server's.
 
 The Windows build is not code-signed, and electron-updater only compares a publisher name when the
 package carries one - so the update's integrity rests on the SHA-512 in `latest.yml` (over HTTPS from

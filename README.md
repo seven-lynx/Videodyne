@@ -456,15 +456,15 @@ put it behind HTTPS with a reverse proxy such as Caddy or Nginx Proxy Manager. F
 
 ## Status
 
-Videodyne is young, maintained by one person, and developed on real hardware (a Proxmox LXC and a Fire TV). Here is exactly where it stands:
+Videodyne is young, maintained by one person, and developed on real hardware (a Proxmox LXC, a Fire TV and a Roku). Here is exactly where it stands:
 
 | Area | State |
 |---|---|
 | Web UI, scheduling, ads, announcements, music/radio/lyrics, live IPTV/YouTube, M3U/XMLTV/HDHomeRun | ✅ In daily use |
-| Android TV / Fire TV app | ✅ Tested on a Fire TV (Android 9); ran for a full night without a crash |
-| Roku channel | 🟡 The guide, live channels, the library, Skip Ads and a settings screen are built and side-loaded with a zip; never yet run on a Roku |
+| Android TV / Fire TV app | ✅ Run on a Fire TV (Android 9) and a Fire TV Stick 4K (Android 7.1): the guide, the library, the program sheet and Skip Ads, with the remote in hand |
+| Roku channel | ✅ The guide, live channels, the library, Skip Ads and a settings screen, side-loaded from `roku.zip` as channel 0.2.12 build 24 and run on a Roku: the guide fills the screen, a channel's picture paints, and a film resumes where it was left |
 | On Demand (poster Home screen, film/series pages, resume) | ✅ Web UI, the desktop app, the Android TV app and the Roku channel. Not the phone app yet |
-| Desktop app (Windows, Linux) | ✅ The installer, its updater and the embedded server; published as `desktop-v*` pre-releases while the app settles |
+| Desktop app (Windows, Linux) | ✅ The installer, its updater and the embedded server; published as `desktop-v*` releases |
 | CPU (x264) encoding, amd64 | ✅ The tested path |
 | Hardware encoding (VAAPI / NVENC) | 🟡 New. Self-test and fallback verified; not yet seen on a real GPU |
 | arm64 (Raspberry Pi 4/5) | 🟡 Built by CI; not yet run on real hardware |

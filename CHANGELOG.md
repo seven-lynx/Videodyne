@@ -11,6 +11,8 @@ here.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-08
+
 ### Added
 
 - **The Roku channel is a television client, not a channel list.** It draws what the TV app draws - a guide
