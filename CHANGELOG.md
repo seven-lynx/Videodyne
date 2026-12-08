@@ -11,6 +11,16 @@ here.
 
 ## [Unreleased]
 
+### Added
+
+- **Setup > Channels says how far behind each channel is.** The Items cell carries the shows that have
+  no airing in the planned window as a second number - `120 · 3 waiting` - with the sentence behind it
+  in the cell's own tooltip, so a channel working through a library larger than its window shows what it
+  still owes instead of looking like it has nothing left. `GET /api/channels` answers `shows` and
+  `waiting` per row out of one grouped query, and a channel with nothing to air answers neither rather
+  than `0 of 0`. `src/scheduler.js`, `src/server.js`, `public/app.js`, `docs/API.md`. Proved by
+  `test/scheduler.test.js`.
+
 ### Changed
 
 - **A channel airs the shows it has not had on before it repeats one.** Coverage was a lottery: the

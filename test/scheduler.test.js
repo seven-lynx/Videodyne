@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { openDb, setSettings } from '../src/db.js';
-import { getBlockAt, rescheduleFuture, ensureChannelSchedule, adStateFor, fillAds } from '../src/scheduler.js';
+import { getBlockAt, rescheduleFuture, ensureChannelSchedule, adStateFor, fillAds, coverageOf } from '../src/scheduler.js';
 
 // `rescheduleFuture(db, now, [ids])` is the only thing that deletes part of the guide, so an id
 // landing in another channel's `IN (...)` list would wipe a schedule nobody asked about. Both
@@ -307,5 +307,24 @@ test('a film channel airs each film once before it repeats one', () => {
   const rows = windowOf(db, ch);
   assert.ok(rows.length >= 12, `the window held ${rows.length} entries, which is not enough to test the rule`);
   assert.equal(new Set(rows.slice(0, 12).map((r) => r.item)).size, 12, 'a film repeated while another had not aired');
+});
+
+// The reading the Channels table shows: how much of a channel the window still owes. It is the same
+// order as everything above, asked as a number - what a person can watch fall as the cycle turns.
+
+test('a channel says how many of its shows the window still owes', () => {
+  const { db, ch } = channelOf({ shows: 40 });
+  ensureChannelSchedule(db, ch, NOW);
+  const behind = coverageOf(db).get(ch);
+  assert.equal(behind.shows, 40, 'the channel holds forty shows');
+  assert.equal(behind.waiting, 40 - windowOf(db, ch).length, 'the window owes exactly the shows it has not reached');
+});
+
+test('a channel with every show on and a channel with nothing to air are both quiet', () => {
+  const fitted = channelOf({ shows: 5 });
+  ensureChannelSchedule(fitted.db, fitted.ch, NOW);
+  assert.deepEqual(coverageOf(fitted.db).get(fitted.ch), { shows: 5, waiting: 0 }, 'five shows, every one of them in the window');
+  const bare = channelOf({ shows: 0 });
+  assert.equal(coverageOf(bare.db).get(bare.ch), undefined, 'a channel with nothing to air reports nothing rather than 0 of 0');
 });
 

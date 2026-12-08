@@ -745,3 +745,30 @@ function byKey(pool, aired, total, keyOf = (x) => x.id) {
   const oldest = pool.slice().sort((a, b) => aired.get(keyOf(a)) - aired.get(keyOf(b)));
   return oldest.slice(0, Math.min(band, oldest.length));
 }
+
+/**
+ * How far behind its window a channel is: the shows it holds, and how many of them have no airing in
+ * the window it has planned. `channel_items` says what the channel has, the scheduled rows say what
+ * has had a turn, and the difference is the number a person can watch fall.
+ *
+ * Grouped by channel rather than asked per channel, because Setup > Channels asks once for every row
+ * in its table. A channel with nothing to air answers nothing at all - `0 of 0` would read as a
+ * rotation that is keeping up.
+ */
+export function coverageOf(db) {
+  const held = new Map();
+  for (const r of db.prepare(`SELECT ci.channel_id AS id, COUNT(DISTINCT COALESCE(i.show_id, 0)) AS n
+      FROM channel_items ci JOIN items i ON i.id=ci.item_id GROUP BY ci.channel_id`).all()) {
+    held.set(Number(r.id), Number(r.n));
+  }
+  const aired = new Map();
+  for (const r of db.prepare(`SELECT p.channel_id AS id, COUNT(DISTINCT COALESCE(i.show_id, 0)) AS n
+      FROM programmes p JOIN items i ON i.id=p.item_id GROUP BY p.channel_id`).all()) {
+    aired.set(Number(r.id), Number(r.n));
+  }
+  const behind = new Map();
+  for (const [id, shows] of held) {
+    if (shows > 0) behind.set(id, { shows, waiting: Math.max(0, shows - (aired.get(id) ?? 0)) });
+  }
+  return behind;
+}
