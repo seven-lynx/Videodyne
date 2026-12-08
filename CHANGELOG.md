@@ -55,6 +55,14 @@ here.
 
 ### Fixed
 
+- **A channel starts playing again, however long its first frame takes.** The player asked the browser to
+  play once, at the moment the playlist was parsed, and threw the answer away: a refusal was dropped on the
+  floor. A channel that has never been watched waits for its encoder to fill the first segments - up to 25
+  seconds - and a live music channel resolves its source through yt-dlp before ffmpeg starts, so that one
+  request always came back `NotAllowedError`, long after the keypress that asked for it: the picture sat on
+  its first frame. One rule now holds the request open, retries while the source is still arriving, and
+  answers a refusal by playing the picture muted and saying so, because a muted element may always play.
+  `public/app.js`. Proved by `test/player-autoplay.test.js`.
 - **A password no longer hides the tuner.** Plex, Jellyfin, Emby and Channels add a Live TV source by
   address, and the first thing they ask - `/discover.json` - came back `401 login required`, which every
   one of them reports as *no devices found*: turning the password on silently removed the tuner, and
