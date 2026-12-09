@@ -108,15 +108,15 @@ test('the strip is seven tabs, and each holds what its name says', () => {
 // that three times: the Music videos tab left and `docs/FEATURES.md` still pasted a playlist on it, the
 // Live TV tab left and four documents still sent a reader to it, and the ten tabs became seven while
 // `docs/CONNECT.md`, `docs/REMOTE.md`, `SECURITY.md`, `desktop/README.md` and `roku/README.md` kept
-// naming Network, Settings and Announcements. The strip is the one list of screens, so the two trees a
-// person reads are held against it. `CHANGELOG.md` is excluded on purpose: an old entry describes the
-// strip as it was, and a released note is not a claim about today.
+// naming Network, Settings and Announcements. The strip is the one list of screens, so the documents and
+// the sample env a person reads are held against it. `CHANGELOG.md` is excluded on purpose: an old entry
+// describes the strip as it was, and a released note is not a claim about today.
 test('no document names a Setup screen the strip has not got', () => {
   const strip = web.slice(web.indexOf('const tabs = ['), web.indexOf("const body = h('div', { class: 'body' })"));
   const labels = [...strip.matchAll(/\['[a-z]+', '([A-Za-z]+)'\]/g)].map((m) => m[1]);
   assert.deepEqual(labels, ['Channels', 'Libraries', 'Presentation', 'Playback', 'Ads', 'Access', 'Diagnostics'],
     'the strip this case holds the documents to is not the seven screens');
-  const docs = ['../README.md', ...fs.readdirSync(new URL('../docs', import.meta.url))
+  const docs = ['../README.md', '../.env.example', ...fs.readdirSync(new URL('../docs', import.meta.url))
     .filter((f) => f.endsWith('.md')).sort().map((f) => `../docs/${f}`)];
   const named = [];
   for (const rel of docs) {
