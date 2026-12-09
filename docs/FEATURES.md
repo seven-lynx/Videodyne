@@ -9,7 +9,7 @@ The complete feature list, by area. For what's new in each version see the [rele
   - Shows with no (big enough) studio land on themed **genre channels**, e.g. *The Spooky Channel* for Horror.
   - Movie libraries feed movie channels only: **genre** (*Fright Night Cinema*), **studio** and **decade** (*1990s Cinema*) channels.
   - **Music videos** become genre and decade channels (*Pop Videos*, *Rock Box*, *1990s Music TV*), numbered from 500.
-  - **Pop-up facts** on a music video channel (Settings > Presentation): short trivia burned into the picture from MusicBrainz, Wikidata, Wikipedia and the NFO beside the file, laid out clear of the lower third and the channel bug. At most eight to a track, a track with nothing to say airs unchanged, and nothing at all is fetched while it plays.
+  - **Pop-up facts** on a music video channel (Setup > Presentation): short trivia burned into the picture from MusicBrainz, Wikidata, Wikipedia and the NFO beside the file, laid out clear of the lower third and the channel bug. At most eight to a track, a track with nothing to say airs unchanged, and nothing at all is fetched while it plays.
   - **Radio** stations by genre and decade (*Jazz FM*, *1990s Radio*), numbered from 800.
   - **Spoken-word stations**: interviews, podcasts and audiobooks, one station per library.
   - **Live** channels (IPTV playlists, HLS links, YouTube live), numbered from 600.
@@ -76,7 +76,7 @@ The complete feature list, by area. For what's new in each version see the [rele
 
 - **"Coming up next" announcements**: after each program a continuity slot plays a clip from inside the next program while a voice reads what's on next and after that, with UP NEXT / AFTER THAT / LATER captions. Uses each program's description, with sensible fallbacks.
   - **Generated locally and offline** with [Piper](https://github.com/rhasspy/piper): free, no AI service, nothing leaves your network.
-  - Two British voices built in; **more voices (British and American, including high-quality ones) install with one click** from Setup > Announcements, with a sample button and a volume slider for how loud the announcer sits over the program.
+  - Two British voices built in; **more voices (British and American, including high-quality ones) install with one click** from Setup > Presentation, with a sample button and a volume slider for how loud the announcer sits over the program.
   - **Natural speech**: years ("nineteen eighty-nine"), episode codes ("season four, episode ten"), abbreviations, numbers and punctuation pauses are said the way a person would say them.
   - Choose how many programs to mention and how long the slot may run; announcements never hold up a tune-in.
 - **Classic ad breaks**: mid-program breaks of a length and frequency you set, on TV and film channels, after each half-hour rotation on a clips channel, and between the programs of a spoken-word station. Every channel has its own switch (Setup > Channels, the **Ads** column), and a channel you made starts with it off.
@@ -196,7 +196,7 @@ uploaded with the commands in [CLIENTS.md](CLIENTS.md) and `roku/README.md`. Not
   rail's **See all** with its four orders and its filters, a film's page offering **Play from beginning**
   or **Resume at mm:ss**, and a series with its episodes. A film is fetched straight off the disk through
   `GET /vod/:id/file` and reports its place every ten seconds, so it resumes in the browser.
-- **Joins with a PIN** - the eight characters from **Setup > Network > Pair a device** - or with the access
+- **Joins with a PIN** - the eight characters from **Setup > Access > Pair a device** - or with the access
   key, and keeps both in its own registry. **Forget this server and its key** is the way out of an address
   that does not work, because a reinstall does not clear them.
 - **A settings screen** for the nine themes, fullscreen on select, and the server's own switches: the

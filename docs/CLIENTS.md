@@ -16,11 +16,11 @@ over `src/tv`, `src/phone` and `src/main`, read on 2026-12-12; `src/test` is 100
 The Roku and web figures are the same expression over `roku/source`, `roku/components` and `public/`, read
 on 2026-12-12.
 
-The web UI is also the setup screen: libraries, sources, channels, ads, announcements, music videos and
-security all live in it. Every other client carries a settings screen for the server's switches - a phone,
+The web UI is also the setup screen: channels, libraries, presentation, playback, ads, access and
+diagnostics all live in it. Every other client carries a settings screen for the server's switches - a phone,
 a Fire TV box or a Roku can turn the adverts off without a browser. The Roku channel asks once for the
 server address and then joins either with the access key or with the eight characters the server shows in
-**Setup ▸ Network ▸ Pair a device**, and keeps both in its own registry (`roku/source/api.brs`).
+**Setup ▸ Access ▸ Pair a device**, and keeps both in its own registry (`roku/source/api.brs`).
 
 ## What each client actually calls
 
@@ -219,7 +219,7 @@ picture, the library and Skip Ads all drew at channel 0.2.12 build 24, with the 
   AppImage replace their own files, while a portable exe and a `.deb`/`.rpm` are told where to download,
   because a portable exe would get a second copy installed beside it and a system package needs root.
   The version it compares is `desktop/package.json`'s, not the server's - no route, no field and no
-  database is involved. **Setup ▸ Settings ▸ Desktop app** is the same answer on a screen the guide
+  database is involved. **Setup ▸ Diagnostics** is the same answer on a screen the guide
   already draws: the sentence, and the one button that follows from it (the four `update:*` channels of
   `desktop/preload.js`), and nothing at all in a browser tab. **Videodyne ▸ Install a local build…** does
   the same thing for a build that has not been tagged yet, which is how a change is reviewed in the
