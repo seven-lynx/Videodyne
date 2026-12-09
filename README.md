@@ -429,7 +429,7 @@ Videodyne logs a line such as `tune-in 7.4s (slow): ...` whenever a channel take
 
 ### Hardware encoding (optional)
 
-Settings > Video encoding is **Automatic** by default: Videodyne runs a real test encode and silently falls back to the CPU if the GPU is not usable, and the Settings page tells you which one is in use.
+**Setup > Playback > Video encoding** is **Automatic** by default: Videodyne runs a real test encode and silently falls back to the CPU if the GPU is not usable, and the Playback screen tells you which one is in use.
 
 - **Intel / AMD (VAAPI):** add `devices: ["/dev/dri:/dev/dri"]` to the compose service (on Proxmox LXC, pass `/dev/dri/renderD128` through to the container first).
 - **NVIDIA (NVENC):** install the NVIDIA container toolkit and add `runtime: nvidia` with `NVIDIA_VISIBLE_DEVICES=all` and `NVIDIA_DRIVER_CAPABILITIES=video,compute,utility`.
@@ -441,7 +441,7 @@ Scaling and on-screen captions still run on the CPU; only the H.264 encode moves
 | Environment variable | Default | |
 |---|---|---|
 | `TZ` | `UTC` | Your timezone, so the guide and day-parting match your clock |
-| `VIDEODYNE_WIDTH` / `VIDEODYNE_HEIGHT` | `1280` / `720` | Stream resolution, 480 / 576 / 720 / 1080 (also in Settings > Stream size) |
+| `VIDEODYNE_WIDTH` / `VIDEODYNE_HEIGHT` | `1280` / `720` | Stream resolution, 480 / 576 / 720 / 1080 (also in Setup > Playback > Stream size) |
 | `VIDEODYNE_BROWSE_ROOTS` | `/mnt,/media,/data` | Folders the in-app folder browser may show |
 | `VIDEODYNE_DEBUG` | off | Log every channel start-up with timings |
 
