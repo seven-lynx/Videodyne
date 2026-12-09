@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-// Setup's dialog is one fixed-width panel with eight tabs, a wordmark and a Close button in a single header row, and a
+// Setup's dialog is one fixed-width panel with seven tabs, a wordmark and a Close button in a single header row, and a
 // flex item's automatic minimum size (`min-width: auto`) beat its own declared `width: min(980px, 94vw)`: on a
 // 1280px window the header's min-content width won and its tail - Close included - was painted outside the panel.
 // Nobody can drive a browser from `npm test`, so the stylesheet and the header markup are read as text.
@@ -19,9 +19,9 @@ test('the dialog and its body may shrink below their content', () => {
   assert.match(body, /overflow-wrap: anywhere/, 'a database path with no break in it still widens the panel');
 });
 
-test('the eight tabs wrap inside their own strip, and Close stays in the panel', () => {
+test('the seven tabs wrap inside their own strip, and Close stays in the panel', () => {
   assert.match(rule('.dlg header .tabs'), /min-width: 0/, 'the strip cannot shrink, so it pushes Close out again');
-  assert.match(rule('.dlg header .tabs'), /flex-wrap: wrap/, 'the tabs cannot wrap, so eight of them overflow the header');
+  assert.match(rule('.dlg header .tabs'), /flex-wrap: wrap/, 'the tabs cannot wrap, so seven of them overflow the header');
   assert.match(rule('.dlg header .x'), /flex: 0 0 auto/, 'Close may be squeezed or pushed out of the panel');
   assert.match(web, /h\('div', \{ class: 'tabs' \}/, 'the tabs are not in a strip of their own, so the header row cannot wrap them');
 });
@@ -50,3 +50,57 @@ test('the offers are added from Channels, and no tab draws one twice', () => {
   }
   assert.ok(!/music: tabMusicVideos|'Music videos'\]/.test(web), 'the Music videos tab is still in the strip with nothing left in it');
 });
+
+// One screen per subject, on the strip as well as inside it (plan SETUP T3): the names Setup used to carry -
+// Announcements as a tab of its own, Settings holding nine unrelated sections in one scroll, Appearance, and
+// Network apart from the password that gates it - became Presentation, Playback and Access, and every setting
+// is read on the screen whose name describes it. Read as text, for the reason above.
+test('the strip is seven tabs, and each holds what its name says', () => {
+  const strip = web.slice(web.indexOf('const tabs = ['), web.indexOf("const body = h('div', { class: 'body' })"));
+  assert.deepEqual([...strip.matchAll(/\['([a-z]+)', '[A-Za-z]+'\]/g)].map((m) => m[1]),
+    ['channels', 'libraries', 'presentation', 'playback', 'ads', 'access', 'diagnostics'],
+    'the strip is not the seven screens, in the order a person uses them');
+  for (const gone of ['announce', 'settings', 'appearance', 'network']) {
+    assert.ok(!strip.includes(`'${gone}'`), `the ${gone} row is still in the strip`);
+  }
+  const dispatch = web.slice(web.indexOf('({ channels: tabChannels'), web.indexOf('})[setupTab](body)'));
+  const screens = [['channels', 'tabChannels'], ['libraries', 'tabLibraries'], ['presentation', 'tabPresentation'],
+    ['playback', 'tabPlayback'], ['ads', 'tabAds'], ['access', 'tabAccess'], ['diagnostics', 'tabDiagnostics']];
+  for (const [key, name] of screens) {
+    assert.ok(dispatch.includes(`${key}: ${name}`), `a click on ${key} renders something other than ${name}`);
+    assert.match(web, new RegExp(`function ${name}\\(`), `${name} is dispatched but never defined`);
+  }
+  for (const gone of ['tabSettings', 'tabAnnounce', 'tabAppearance', 'tabNetwork']) {
+    assert.ok(!web.includes(`function ${gone}(`), `${gone} still exists, so one subject is drawn in two places`);
+  }
+  const between = (from, to) => { const at = web.indexOf(from); return at < 0 ? '' : web.slice(at, web.indexOf(to, at)); };
+  // A knob is named either as a field (`boolField(s, 'key', ...)`) or as the key of a PUT body (`put({ key: ... })`).
+  const holds = (text, key) => text.includes(`'${key}'`) || text.includes(`${key}:`);
+  const libraries = between('async function tabLibraries(body)', 'function addLibraryForm');
+  assert.ok(libraries.includes("'autoScan'") && libraries.includes("'scanIntervalMinutes'"),
+    'how often the folders are read is not on the tab that reads them');
+  assert.ok(!libraries.includes('pauseBufferMinutes') && !libraries.includes('vodSessions'),
+    'a playback knob is filed under the sources');
+  const playback = between('async function tabPlayback(body)', '// ---- the desktop app');
+  for (const key of ['pauseBufferMinutes', 'vodSessions', 'autoDaypart', 'hwEncoder', 'minChannelMinutes']) {
+    assert.ok(holds(playback, key), `Playback does not hold ${key}`);
+  }
+  const presentation = between('async function tabPresentation(body)', 'function announcerBlock(');
+  for (const key of ['channelBug', 'identsEnabled', 'lyrics', 'popupsEnabled', 'radioStyle', 'subtitleMode']) {
+    assert.ok(holds(presentation, key), `Presentation does not hold ${key}`);
+  }
+  assert.ok(presentation.includes('appearanceBlock(body)') && presentation.includes('announcerBlock(body, s, st)'),
+    'the theme and the announcer are not sections of Presentation');
+  const announcer = between('function announcerBlock(', 'function securityBlock(');
+  assert.ok(announcer.includes('promoVoice') && announcer.includes('promoVolume') && announcer.includes("'promoCount'"),
+    'the announcer section draws none of the voice settings');
+  const access = between('async function tabAccess(body)', 'async function tabPlayback(body)');
+  assert.ok(access.includes('securityBlock(au.enabled, apiKey)') && access.includes('networkBlock(body)'),
+    'Access does not draw the password and the addresses it guards on one screen');
+  const diagnostics = between('async function tabDiagnostics(body)', 'async function networkBlock(box)');
+  assert.ok(diagnostics.includes('desktopUpdatesBlock()'), "the app's own update is nowhere on Diagnostics");
+  const appearance = between('function appearanceBlock(body)', 'async function gate()');
+  assert.ok(appearance.includes('THEMES.map') && appearance.includes("'autofs'"),
+    'the theme picker is not the section of Presentation that draws it');
+});
+

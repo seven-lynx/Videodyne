@@ -218,7 +218,7 @@ test('the guide reaches the updater only through the preload bridge, and only wh
   const app = read('public/app.js');
   assert.match(app, /window\.videodyneDesktop && window\.videodyneDesktop\.updates/,
     'a browser tab draws no update block: there is no shell to update');
-  assert.match(app, /if \(desktopUpdates\) body\.append\(desktopUpdatesBlock\(\)\)/, 'and the Settings tab adds it when there is one');
+  assert.match(app, /if \(desktopUpdates\) body\.append\(desktopUpdatesBlock\(\)\)/, 'and the Diagnostics tab adds it when there is one');
   assert.match(app, /note\.textContent = snap\.panel\.line/, 'the page places the sentence');
   assert.doesNotMatch(app, /does not update itself|newest release/,
     'and never writes one: the wording belongs to the shell');

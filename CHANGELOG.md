@@ -69,6 +69,20 @@ here.
 
 ### Changed
 
+- **Setup is seven screens, each one subject.** The strip carried ten names, four of them for work that belongs
+  together: Announcements sat beside Settings, Appearance was a tab of its own, the password lived one screen
+  away from the network it protects, and Settings held nine unrelated sections in one scroll. Setup now reads
+  **Channels**, **Libraries**, **Presentation**, **Playback**, **Ads**, **Access**, **Diagnostics**.
+  Presentation is how a channel looks and sounds - the channel bug, station idents, the overnight closedown,
+  lyrics, pop-up facts, the radio look, the theme, language and subtitles, and the announcer, which stays a
+  section rather than growing a tab again. Playback is what ffmpeg is asked to do - the pause/rewind buffer, the
+  on-demand plays, the stream size and the encoder with this machine's own verdict, smart scheduling, and the
+  sizes a channel is cut at. Access keeps the password, the access key an app uses instead of it, pairing, the
+  addresses, the TLS certificate and the echo check on the one screen that answers "can I watch this away from
+  home". The three scan settings moved to the table of libraries they read, beside the button that scans now,
+  and the desktop app's own update row to Diagnostics, where a missing binary already sends you. Proved by
+  `test/setup-dialog.test.js`.
+
 - **Setup asks for a channel in one place, and for a source in the other.** A Signature pack, a music-video
   curator and a live playlist used to be three different tabs - Libraries, Music videos, Live TV - and each of
   the last two held one thing: the Music videos tab only offered curators, and Live TV only listed the sources
