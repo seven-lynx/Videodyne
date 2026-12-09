@@ -245,7 +245,7 @@ is `UNIQUE` - so two custom channels from one city list share it and each keeps 
 
 ## Antenna
 
-Setup > Live TV installs a **place** rather than a list: pick a country, a broadcast area (an ISO 3166-2
+Setup > Libraries installs a **place** rather than a list: pick a country, a broadcast area (an ISO 3166-2
 subdivision - a US state, a Spanish province) or a city, and every free channel iptv-org publishes for it
 arrives as one `iptv` library. The catalog is iptv-org's own `PLAYLISTS.md` (`src/places.js`): it is the
 index of the playlists that exist, nested country > area > city, so a pick cannot 404 a moment later -

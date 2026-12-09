@@ -1498,15 +1498,15 @@ async function openSetup() {
 function renderSetup() {
   stopAnnouncerSample(); // a tab switch or a re-render ends the sample it was auditioning
   const m = $('#modal');
-  const tabs = [['libraries', 'Libraries'], ['live', 'Live TV'], ['channels', 'Channels'], ['ads', 'Ads'], ['announce', 'Announcements'], ['settings', 'Settings'], ['appearance', 'Appearance'], ['network', 'Network'], ['diagnostics', 'Diagnostics']];
+  const tabs = [['libraries', 'Libraries'], ['channels', 'Channels'], ['ads', 'Ads'], ['announce', 'Announcements'], ['settings', 'Settings'], ['appearance', 'Appearance'], ['network', 'Network'], ['diagnostics', 'Diagnostics']];
   const body = h('div', { class: 'body' });
   m.replaceChildren(h('div', { class: 'dlg' },
     h('header', {}, h('img', { src: '/img/logo.png', alt: 'Videodyne', style: 'height:30px;margin-right:10px' }), h('b', { style: 'margin-right:12px' }, 'Setup'),
-      // the nine tabs live in their own strip: it wraps inside the header instead of pushing Close past the panel's edge
+      // the eight tabs live in their own strip: it wraps inside the header instead of pushing Close past the panel's edge
       h('div', { class: 'tabs' }, tabs.map(([k, l]) => h('button', { class: `tab ${k === setupTab ? 'on' : ''}`, onclick: () => { setupTab = k; renderSetup(); } }, l))),
       h('button', { class: 'x', onclick: closeModal }, 'Close ✕')), body));
   clearInterval(pollTimer);
-  ({ libraries: tabLibraries, live: tabLive, channels: tabChannels, ads: tabAds, announce: tabAnnounce, settings: tabSettings, appearance: tabAppearance, network: tabNetwork, diagnostics: tabDiagnostics })[setupTab](body);
+  ({ libraries: tabLibraries, channels: tabChannels, ads: tabAds, announce: tabAnnounce, settings: tabSettings, appearance: tabAppearance, network: tabNetwork, diagnostics: tabDiagnostics })[setupTab](body);
 }
 
 const LIB_TYPES = {
@@ -1698,9 +1698,15 @@ function musicChannels(box, reload, poll) {
   }).catch(() => box.replaceChildren());
 }
 
+/**
+ * One screen for sources: a folder, a YouTube channel, a media server, the source behind a live link and a place,
+ * with the scan that reads them. What a source produces is a channel, and every channel is added on Channels, so
+ * this tab carries no Add that makes one and no offer table.
+ */
 async function tabLibraries(body) {
   const status = h('div', {});
   const list = h('div', {});
+  const liveBox = h('div', {});
   body.append(status, h('h3', {}, 'Your libraries'), list, h('h3', {}, 'Add a library'), addLibraryForm(() => { reload(); poll(); }, ['tv', 'movies', 'music', 'clips', 'radio', 'talk_interviews', 'talk_podcasts', 'talk_audiobooks']),
     h('h3', {}, 'Or add a YouTube channel'),
     h('p', { class: 'note' }, 'A channel URL, not a folder: its uploads become one channel and play from YouTube, resolved with yt-dlp as they air, so nothing is downloaded. Tick full-length to keep only videos 40 minutes or longer, which turns a highlights feed into a replay channel stored as films. Off until you add one, and the public-domain and Creative Commons uploaders in the Signature guide are the ones its docs recommend.'),
@@ -1708,7 +1714,8 @@ async function tabLibraries(body) {
     h('h3', {}, 'Or read libraries from a media server'),
     h('p', { class: 'note' }, 'Jellyfin / Emby for TV, films and music videos, Navidrome for music. Videodyne reads titles, genres and pictures through the server API and plays the originals from it, so channels are built just like from folders. The key (or, for Navidrome, a login token; the password is not kept) stays on the Videodyne server. See the README for when folders are the better choice.'),
     addMediaServerForm(() => { reload(); poll(); }),
-    h('p', { class: 'note' }, 'Music videos: video files with an Artist - Title name (or a <musicvideo> NFO). Radio: audio files; tags are read from the files. Both build themed channels automatically. Live TV and news streams are added on the Channels tab, as a playlist link or one of the suggested lists there.'));
+    h('p', { class: 'note' }, 'Music videos: video files with an Artist - Title name (or a <musicvideo> NFO). Radio: audio files; tags are read from the files. Both build themed channels automatically. Live TV and news streams are added on the Channels tab, as a playlist link or one of the suggested lists there; the source then lands below, under Your live sources, with its streams and its own switches.'),
+    liveBox);
   const poll = () => scanStatus(status, reload);
   async function reload() {
     // A pack has its own table on the Channels tab and a music-video curator its own beside it, each
@@ -1717,6 +1724,10 @@ async function tabLibraries(body) {
     const libs = (await api('/api/libraries')).filter((l) => isMediaLib(l) && !isOfferLib(l));
     list.replaceChildren(libTable(libs, reload, poll),
       h('div', { class: 'row2' }, h('button', { onclick: async () => { await api('/api/scan', { method: 'POST', body: {} }); poll(); } }, 'Scan all libraries')));
+    // A live source's streams are tested over the seconds after it is added, so the table redraws itself once more
+    // while any of them is still out. `pollTimer` is the scan's own tick, and its first pass clears it, so this asks
+    // for one more render instead of holding an interval - the shape the Announcements tab uses for a download.
+    if (await liveSources(liveBox, reload, poll)) setTimeout(() => { if (setupTab === 'libraries') renderSetup(); }, 6000);
   }
   reload(); poll();
 }
@@ -1827,8 +1838,8 @@ function antennaPicker(places, onInstalled, msg) {
 
 /**
  * A live playlist, one HLS stream, a YouTube live or a Twitch channel: added from the Channels tab, where
- * every other Add that produces a channel lives, and listed on the Live TV tab afterwards with its
- * streams, its dead ones and its own switches. The suggested lists are `LIVE_PRESETS` in
+ * every other Add that produces a channel lives, and listed on the Libraries tab afterwards under Your live
+ * sources with its streams, its dead ones and its own switches. The suggested lists are `LIVE_PRESETS` in
  * `src/server.js`: public community lists, health-checked like any other source.
  */
 function liveLinkBlock(box, reload, poll) {
@@ -1851,35 +1862,40 @@ function liveLinkBlock(box, reload, poll) {
       h('h3', {}, 'Suggested live sources'),
       h('table', {}, presets.map((p) => h('tr', {}, h('td', {}, h('b', {}, p.name), h('div', { class: 'note' }, p.note)),
         h('td', { style: 'width:90px' }, have.has(p.url) ? h('span', { class: 'ok' }, 'added') : h('button', { class: 'sm', onclick: () => add(p.url, p.name) }, 'Add'))))),
-      h('p', { class: 'note' }, 'These are public community lists of free streams, not run by Videodyne; availability changes and some streams are dead or region-locked. The source then appears under Your live sources on the Live TV tab, with the number of streams it holds and its own switches.'));
+      h('p', { class: 'note' }, 'These are public community lists of free streams, not run by Videodyne; availability changes and some streams are dead or region-locked. The source then appears under Your live sources on the Libraries tab, with the number of streams it holds and its own switches.'));
   }).catch(() => box.replaceChildren());
 }
 
-async function tabLive(body) {
+/**
+ * The live sources: a place (a country, a broadcast area, a city), every source already installed with the streams
+ * it holds and its own switches, and the re-test that clears the dead ones. A live channel has no schedule to plan,
+ * so its source is the whole subject - the channels themselves are listed and switched on in the Channels tab and
+ * filtered by the guide's Live chip. Returns whether a source is still being tested, so the tab can redraw itself.
+ */
+async function liveSources(box, reload, poll) {
   const [sum, catalog] = await Promise.all([api('/api/live/summary'),
-    api('/api/live/places').catch((e) => ({ error: e.message }))]); // no index, no picker: the rest of the tab still renders
-  const status = h('div', {});
+    api('/api/live/places').catch((e) => ({ error: e.message }))]); // no index, no picker: the rest of the block still draws
   const antennaMsg = h('span', { class: 'note' });
   const msg = h('span', { class: 'note' });
-  body.append(
-    status,
+  box.replaceChildren(
+    h('h3', {}, 'Or add live channels by broadcast area'),
     h('p', { class: 'note' }, 'Live channels (news, music TV, radio stations, any HLS stream) have no schedule: you join what is on right now. Videodyne re-encodes them to match everything else and tests each stream so dead ones are hidden. A Twitch channel is a live event: it stays listed and shows Off air between broadcasts, so you do not lose it after the first check.'),
-    h('h3', { style: 'margin-top:0' }, 'Local channels by broadcast area'),
     catalog.error
       ? h('p', { class: 'err' }, `Could not read the iptv-org playlist index: ${catalog.error} `, h('button', { class: 'sm', onclick: () => renderSetup() }, 'Try again'))
-      : antennaPicker(catalog.places, () => scanStatus(status, () => setTimeout(renderSetup, 800)), antennaMsg),
+      : antennaPicker(catalog.places, poll, antennaMsg),
     h('p', { class: 'note' }, 'Pick where you are and Videodyne installs every free channel iptv-org lists there: a whole country, a state or province, or just your city. They arrive as one source under the Antenna chip, with every channel switched on - the dead ones drop out as they are tested - and removing the source takes them all away again.'),
     h('h3', {}, 'Your live sources'),
     sum.length ? h('table', {}, h('tr', {}, ['Name', 'Streams', 'Working', 'Dead', 'On air', ''].map((t) => h('th', {}, t))),
       sum.map((l) => h('tr', {}, h('td', { style: 'word-break:break-all' }, l.name), h('td', {}, String(l.total)),
         h('td', {}, String(l.alive ?? 0) + (l.unchecked ? ` (+${l.unchecked} testing…)` : '')), h('td', {}, String(l.dead ?? 0)), h('td', {}, String(l.on_air ?? 0)),
-        h('td', {}, h('button', { class: 'sm', onclick: async () => { await api(`/api/live/${l.id}/enable`, { method: 'POST', body: { enabled: true } }); renderSetup(); } }, 'Enable all working'), ' ',
-          h('button', { class: 'sm', onclick: async () => { await api(`/api/live/${l.id}/enable`, { method: 'POST', body: { enabled: false } }); renderSetup(); } }, 'Disable all'), ' ',
-          h('button', { class: 'sm', onclick: async () => { await api('/api/scan', { method: 'POST', body: { libraryId: l.id } }); scanStatus(status, () => setTimeout(renderSetup, 800)); } }, 'Refresh'), ' ',
-          h('button', { class: 'sm danger', onclick: async () => { if (confirm('Remove this source and its channels?')) { await api(`/api/libraries/${l.id}`, { method: 'DELETE' }); renderSetup(); } } }, 'Remove'))))) : h('p', { class: 'note' }, 'None yet.'),
-    h('div', { class: 'row2' }, h('button', { onclick: async () => { await api('/api/live/recheck', { method: 'POST', body: {} }); msg.textContent = 'Re-testing dead streams in the background…'; setTimeout(renderSetup, 4000); } }, 'Re-test dead streams'),
-      h('span', { class: 'note' }, 'Big playlists start with the first 80 working channels on. Switch more on in the Channels tab (use the search box). An antenna source is not capped: every channel it holds is on.')));
-  if (sum.some((l) => l.unchecked)) pollTimer = setInterval(() => { if (setupTab === 'live') renderSetup(); }, 6000);
+        h('td', {}, h('button', { class: 'sm', onclick: async () => { await api(`/api/live/${l.id}/enable`, { method: 'POST', body: { enabled: true } }); reload(); } }, 'Enable all working'), ' ',
+          h('button', { class: 'sm', onclick: async () => { await api(`/api/live/${l.id}/enable`, { method: 'POST', body: { enabled: false } }); reload(); } }, 'Disable all'), ' ',
+          h('button', { class: 'sm', onclick: async () => { await api('/api/scan', { method: 'POST', body: { libraryId: l.id } }); poll(); } }, 'Refresh'), ' ',
+          h('button', { class: 'sm danger', onclick: async () => { if (confirm('Remove this source and its channels?')) { await api(`/api/libraries/${l.id}`, { method: 'DELETE' }); reload(); } } }, 'Remove'))))) : h('p', { class: 'note' }, 'None yet.'),
+    h('div', { class: 'row2' }, h('button', { onclick: async () => { await api('/api/live/recheck', { method: 'POST', body: {} }); msg.textContent = 'Re-testing dead streams in the background…'; setTimeout(() => { if (setupTab === 'libraries') renderSetup(); }, 4000); } }, 'Re-test dead streams'),
+      h('span', { class: 'note' }, 'Big playlists start with the first 80 working channels on. Switch more on in the Channels tab (use the search box). An antenna source is not capped: every channel it holds is on.')),
+    msg);
+  return sum.some((l) => l.unchecked);
 }
 
 function logoCell(c) {
