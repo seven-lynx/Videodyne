@@ -5,7 +5,7 @@ import { cfg } from './config.js';
 /**
  * Where a viewer's local channels come from. iptv-org publishes one playlist per country, per broadcast
  * area (an ISO 3166-2 subdivision: a US state, a Brazilian state, a Spanish province) and per city, and
- * the picker in Setup > Live TV installs one of them as an `iptv` library (`installAntenna` in `iptv.js`).
+ * the picker in Setup > Libraries installs one of them as an `iptv` library (`installAntenna` in `iptv.js`).
  *
  * The catalogue is iptv-org's own `PLAYLISTS.md` rather than its JSON API, because the API is a database
  * of places while this document is an index of the playlists that exist: `cities.json` is several

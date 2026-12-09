@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-// Setup's dialog is one fixed-width panel with nine tabs, a wordmark and a Close button in a single header row, and a
+// Setup's dialog is one fixed-width panel with eight tabs, a wordmark and a Close button in a single header row, and a
 // flex item's automatic minimum size (`min-width: auto`) beat its own declared `width: min(980px, 94vw)`: on a
 // 1280px window the header's min-content width won and its tail - Close included - was painted outside the panel.
 // Nobody can drive a browser from `npm test`, so the stylesheet and the header markup are read as text.
@@ -19,9 +19,9 @@ test('the dialog and its body may shrink below their content', () => {
   assert.match(body, /overflow-wrap: anywhere/, 'a database path with no break in it still widens the panel');
 });
 
-test('the nine tabs wrap inside their own strip, and Close stays in the panel', () => {
+test('the eight tabs wrap inside their own strip, and Close stays in the panel', () => {
   assert.match(rule('.dlg header .tabs'), /min-width: 0/, 'the strip cannot shrink, so it pushes Close out again');
-  assert.match(rule('.dlg header .tabs'), /flex-wrap: wrap/, 'the tabs cannot wrap, so nine of them overflow the header');
+  assert.match(rule('.dlg header .tabs'), /flex-wrap: wrap/, 'the tabs cannot wrap, so eight of them overflow the header');
   assert.match(rule('.dlg header .x'), /flex: 0 0 auto/, 'Close may be squeezed or pushed out of the panel');
   assert.match(web, /h\('div', \{ class: 'tabs' \}/, 'the tabs are not in a strip of their own, so the header row cannot wrap them');
 });
@@ -39,7 +39,14 @@ test('the offers are added from Channels, and no tab draws one twice', () => {
   const librariesTab = between('async function tabLibraries(body)', 'function addLibraryForm');
   assert.ok(!/starterPacks|musicChannels|liveLinkBlock/.test(librariesTab), 'the Libraries tab draws an offer table the Channels tab also draws');
   assert.ok(!librariesTab.includes('/api/starters') && !librariesTab.includes('/api/music'), 'the Libraries tab still reads the offer catalogs');
-  const liveTab = between('async function tabLive(body)', 'function logoCell');
-  assert.ok(!/liveLinkBlock|api\('\/api\/live\/presets'\)/.test(liveTab), 'the Live TV tab still offers the paste form or the suggested lists');
+  // The Live TV tab held sources and nothing else - the area picker, the table of the ones installed, the re-test -
+  // so it left with them: Libraries draws that block, and the strip carries no row that would open onto nothing.
+  assert.ok(!/function tabLive\(/.test(web) && !web.includes("'live', 'Live TV'"), 'the Live TV tab is still in the strip with nothing left in it');
+  assert.ok(!/live: tabLive/.test(web), 'the render dispatch still answers a Live TV tab');
+  assert.ok(librariesTab.includes('liveSources(liveBox'), 'the Libraries tab draws no live sources, so a live source has nowhere to be added or switched off');
+  const liveBlock = between('async function liveSources(box', 'function logoCell');
+  for (const call of ["api('/api/live/summary')", "api('/api/live/places')", 'antennaPicker(catalog.places']) {
+    assert.ok(liveBlock.includes(call), `the live sources block does not draw ${call}`);
+  }
   assert.ok(!/music: tabMusicVideos|'Music videos'\]/.test(web), 'the Music videos tab is still in the strip with nothing left in it');
 });

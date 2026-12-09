@@ -68,7 +68,7 @@ export async function syncIptvLibrary(db, lib, progress, { doFetch = fetch } = {
     else entries = parseM3u(text).map((e) => ({ ...e, kind: isYoutube(e.url) ? 'youtube' : 'hls' }));
   }
   // a library added as a custom channel keeps only the streams that channel picked (`live_pick`); a
-  // playlist with no pick mirrors every entry, which is what the Live TV tab has always done
+  // playlist with no pick mirrors every entry, which is what a live source has always done
   const picked = parsePick(lib.live_pick);
   if (picked) entries = entries.filter((e) => picked.includes(e.url));
   if (!entries.length) throw new Error(picked ? 'none of the streams this channel picked are in that playlist any more' : 'no channels found in that playlist');
@@ -171,7 +171,7 @@ export function ensurePickLibrary(db, url, pick, label) {
  * An address that is already a library is adopted rather than added twice (`libraries.path` is unique), so
  * pressing Install on a country whose playlist was pasted in by hand gives that source the chip. The list
  * is read before the stamp is written, and a source this call created is dropped again when it cannot be
- * read, so a pick that cannot be served leaves nothing behind in Setup > Live TV.
+ * read, so a pick that cannot be served leaves nothing behind in Setup > Libraries.
  */
 export async function installAntenna(db, place, { doFetch = fetch } = {}) {
   const url = playlistUrl(place);
