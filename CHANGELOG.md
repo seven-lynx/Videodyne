@@ -41,6 +41,15 @@ here.
 
 ### Changed
 
+- **Setup asks for a channel in one place.** A Signature pack, a music-video curator and a live playlist
+  used to be three different tabs - Libraries, Music videos, Live TV - and the Music videos tab held one
+  thing, so removing it left nine tabs. Every Add that produces a channel is now on **Channels**, each
+  offer in its own table with its own switch, reporting into the tab's one scan line, and the channel
+  table below redraws when one of them adds a channel. **Libraries** keeps what a library is - a folder,
+  a YouTube channel, a media server - and **Live TV** keeps the streams it tested with their switches;
+  the pack and curator tables still cannot appear in the library list, so one channel has one row.
+  `public/app.js`, `README.md`, `docs/FEATURES.md`, `docs/STARTER.md`, `docs/CHANNELS.md`, `docs/API.md`.
+  Proved by `test/setup-dialog.test.js` and `test/starter.test.js`.
 - **A channel airs the shows it has not had on before it repeats one.** Coverage was a lottery: the
   picker drew a show at random with "not the same one twice in a row" and nothing else behind it, so a
   channel of forty shows aired about half of them in the fourteen-hour window and the other half sat

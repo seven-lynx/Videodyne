@@ -1490,27 +1490,15 @@ async function openSetup() {
 function renderSetup() {
   stopAnnouncerSample(); // a tab switch or a re-render ends the sample it was auditioning
   const m = $('#modal');
-  const tabs = [['libraries', 'Libraries'], ['live', 'Live TV'], ['channels', 'Channels'], ['ads', 'Ads'], ['announce', 'Announcements'], ['music', 'Music videos'], ['settings', 'Settings'], ['appearance', 'Appearance'], ['network', 'Network'], ['diagnostics', 'Diagnostics']];
+  const tabs = [['libraries', 'Libraries'], ['live', 'Live TV'], ['channels', 'Channels'], ['ads', 'Ads'], ['announce', 'Announcements'], ['settings', 'Settings'], ['appearance', 'Appearance'], ['network', 'Network'], ['diagnostics', 'Diagnostics']];
   const body = h('div', { class: 'body' });
   m.replaceChildren(h('div', { class: 'dlg' },
     h('header', {}, h('img', { src: '/img/logo.png', alt: 'Videodyne', style: 'height:30px;margin-right:10px' }), h('b', { style: 'margin-right:12px' }, 'Setup'),
-      // the ten tabs live in their own strip: it wraps inside the header instead of pushing Close past the panel's edge
+      // the nine tabs live in their own strip: it wraps inside the header instead of pushing Close past the panel's edge
       h('div', { class: 'tabs' }, tabs.map(([k, l]) => h('button', { class: `tab ${k === setupTab ? 'on' : ''}`, onclick: () => { setupTab = k; renderSetup(); } }, l))),
       h('button', { class: 'x', onclick: closeModal }, 'Close ✕')), body));
   clearInterval(pollTimer);
-  ({ libraries: tabLibraries, live: tabLive, channels: tabChannels, ads: tabAds, announce: tabAnnounce, music: tabMusicVideos, settings: tabSettings, appearance: tabAppearance, network: tabNetwork, diagnostics: tabDiagnostics })[setupTab](body);
-}
-
-// ---- Music videos: the optional channels on offer, added on request, plus one the owner pastes -----------
-// Not a downloader and not a pack: a row is one curator's own address, read at scan time and played from
-// YouTube as it airs (`src/music.js`). The table, the paste row and "yours" are `musicChannels` below.
-async function tabMusicVideos(body) {
-  const status = h('div', {});
-  const list = h('div', {});
-  body.append(status, list);
-  const poll = () => scanStatus(status, reload);
-  async function reload() { await musicChannels(list, reload, poll); }
-  reload(); poll();
+  ({ libraries: tabLibraries, live: tabLive, channels: tabChannels, ads: tabAds, announce: tabAnnounce, settings: tabSettings, appearance: tabAppearance, network: tabNetwork, diagnostics: tabDiagnostics })[setupTab](body);
 }
 
 const LIB_TYPES = {
@@ -1520,9 +1508,10 @@ const LIB_TYPES = {
 const isAdsLib = (l) => l.type.startsWith('ads');
 const isMediaLib = (l) => !isAdsLib(l) && l.type !== 'iptv';
 // The two offer tables (Signature packs, music-video channels) own these types, each row carrying its
-// own Add, on/off and Remove. The library table has to keep out of them: a pack or a curator that
-// reached both lists was one channel with two rows and two switches to enable it.
-const OFFER_TYPES = new Set(['starter', 'youtube_music']);
+// own Add, on/off and Remove, and both of them are drawn on the Channels tab. The library table has to
+// keep out of them: a pack or a curator that reached both lists was one channel with two rows and two
+// switches to enable it.
+const isOfferLib = (l) => l.type === 'starter' || l.type === 'youtube_music';
 
 /** scan status + progress bar; `onIdle` runs when no scan is running */
 function scanStatus(box, onIdle) {
@@ -1620,7 +1609,7 @@ function starterPacks(box, reload, poll) {
     h('p', { class: 'note' }, 'Public-domain and openly licensed programs, one channel per pack, streamed from archive.org: no library of yours, no disk space. A first boot adds the core packs; optional archive packs and live streams are offered here and added only when you ask. A pack you remove stays removed until you add it again. The live packs - NASA TV, FilmRise, The Bill and the music channels the labels run themselves - are streams rather than catalogs of files: they are offered here, never added for you, and they play through yt-dlp like any YouTube live link.'),
     h('table', {}, h('tr', {}, ['Channel', 'Programs', 'Your name', ''].map((t) => h('th', {}, t))),
       packs.map((p) => {
-        const toggle = h('label', { class: 'note', title: 'Off keeps the pack and its channel and stops it airing: switch it back on here, or on the Libraries tab above.' },
+        const toggle = h('label', { class: 'note', title: 'Off keeps the pack and its channel and stops it airing: switch it back on here.' },
           h('input', { type: 'checkbox', checked: p.enabled, onchange: async (e) => { await api(`/api/libraries/${p.libraryId}`, { method: 'PATCH', body: { enabled: e.target.checked } }).catch((err) => alert(err.message)); reload(); poll(); } }), ' on');
         const addIt = h('button', { class: 'sm', onclick: async (e) => {
           e.target.disabled = true; e.target.textContent = 'Adding...';
@@ -1644,7 +1633,7 @@ function starterPacks(box, reload, poll) {
  * download - an address is read at scan time and its videos play from YouTube as they air, so the genre
  * channel in the guide fills up by itself, with an artist from each title.
  *
- * A pasted library is listed here and nowhere else: `OFFER_TYPES` keeps `youtube_music` out of the
+ * A pasted library is listed here and nowhere else: `isOfferLib` keeps `youtube_music` out of the
  * generic library table, so without this list the owner could add one and never see it again.
  */
 function musicChannels(box, reload, poll) {
@@ -1704,24 +1693,22 @@ function musicChannels(box, reload, poll) {
 async function tabLibraries(body) {
   const status = h('div', {});
   const list = h('div', {});
-  const starters = h('div', {});
-  body.append(status, h('h3', {}, 'Your libraries'), list, starters, h('h3', {}, 'Add a library'), addLibraryForm(() => { reload(); poll(); }, ['tv', 'movies', 'music', 'clips', 'radio', 'talk_interviews', 'talk_podcasts', 'talk_audiobooks']),
+  body.append(status, h('h3', {}, 'Your libraries'), list, h('h3', {}, 'Add a library'), addLibraryForm(() => { reload(); poll(); }, ['tv', 'movies', 'music', 'clips', 'radio', 'talk_interviews', 'talk_podcasts', 'talk_audiobooks']),
     h('h3', {}, 'Or add a YouTube channel'),
     h('p', { class: 'note' }, 'A channel URL, not a folder: its uploads become one channel and play from YouTube, resolved with yt-dlp as they air, so nothing is downloaded. Tick full-length to keep only videos 40 minutes or longer, which turns a highlights feed into a replay channel stored as films. Off until you add one, and the public-domain and Creative Commons uploaders in the Signature guide are the ones its docs recommend.'),
     addYoutubeForm(() => { reload(); poll(); }),
     h('h3', {}, 'Or read libraries from a media server'),
     h('p', { class: 'note' }, 'Jellyfin / Emby for TV, films and music videos, Navidrome for music. Videodyne reads titles, genres and pictures through the server API and plays the originals from it, so channels are built just like from folders. The key (or, for Navidrome, a login token; the password is not kept) stays on the Videodyne server. See the README for when folders are the better choice.'),
     addMediaServerForm(() => { reload(); poll(); }),
-    h('p', { class: 'note' }, 'Music videos: video files with an Artist - Title name (or a <musicvideo> NFO). Radio: audio files; tags are read from the files. Both build themed channels automatically. Live TV and news streams are on the Live TV tab.'));
+    h('p', { class: 'note' }, 'Music videos: video files with an Artist - Title name (or a <musicvideo> NFO). Radio: audio files; tags are read from the files. Both build themed channels automatically. Live TV and news streams are added on the Channels tab, as a playlist link or one of the suggested lists there.'));
   const poll = () => scanStatus(status, reload);
   async function reload() {
-    // A pack has its own table below and a music-video curator its own on the Music videos tab, each
+    // A pack has its own table on the Channels tab and a music-video curator its own beside it, each
     // with its own Add / on-off / Remove, so they are filtered out here: one channel, one row
-    // (`OFFER_TYPES`).
-    const libs = (await api('/api/libraries')).filter((l) => isMediaLib(l) && !OFFER_TYPES.has(l.type));
+    // (`isOfferLib`).
+    const libs = (await api('/api/libraries')).filter((l) => isMediaLib(l) && !isOfferLib(l));
     list.replaceChildren(libTable(libs, reload, poll),
       h('div', { class: 'row2' }, h('button', { onclick: async () => { await api('/api/scan', { method: 'POST', body: {} }); poll(); } }, 'Scan all libraries')));
-    starterPacks(starters, reload, poll);
   }
   reload(); poll();
 }
@@ -1830,19 +1817,42 @@ function antennaPicker(places, onInstalled, msg) {
   return h('div', {}, h('div', { class: 'row2' }, h('label', {}, 'Country ', country), areaRow, cityRow, go), h('div', {}, where), msg);
 }
 
+/**
+ * A live playlist, one HLS stream, a YouTube live or a Twitch channel: added from the Channels tab, where
+ * every other Add that produces a channel lives, and listed on the Live TV tab afterwards with its
+ * streams, its dead ones and its own switches. The suggested lists are `LIVE_PRESETS` in
+ * `src/server.js`: public community lists, health-checked like any other source.
+ */
+function liveLinkBlock(box, reload, poll) {
+  return Promise.all([api('/api/live/presets'), api('/api/libraries')]).then(([presets, libs]) => {
+    const name = h('input', { type: 'text', placeholder: 'Name (optional)', style: 'width:200px' });
+    const url = h('input', { type: 'text', placeholder: 'Playlist (.m3u/.m3u8), single stream, YouTube live or Twitch channel link', style: 'flex:1;min-width:300px' });
+    const msg = h('span', { class: 'note' });
+    const have = new Set(libs.map((l) => l.path));
+    const add = async (u, n) => {
+      try {
+        await api('/api/libraries', { method: 'POST', body: { path: u, type: 'iptv', name: n || undefined } });
+        msg.className = 'note'; msg.textContent = 'Added. Fetching and testing streams…';
+        reload(); poll();
+      } catch (e) { msg.textContent = e.message; msg.className = 'err'; }
+    };
+    box.replaceChildren(
+      h('h3', {}, 'Add a live channel'),
+      h('p', { class: 'note' }, 'A playlist of live streams, one HLS link, a YouTube live URL (a news channel\'s live stream) or a Twitch channel: one source, its channels numbered from 600, every stream tested so the dead ones stay hidden. A Twitch channel is a live event, so it stays listed and shows Off air between broadcasts instead of dropping out of the guide. Nothing is downloaded: a stream is re-encoded to match everything else as it airs.'),
+      h('div', { class: 'row2' }, name, url, h('button', { onclick: () => add(url.value.trim(), name.value.trim()) }, 'Add')), msg,
+      h('h3', {}, 'Suggested live sources'),
+      h('table', {}, presets.map((p) => h('tr', {}, h('td', {}, h('b', {}, p.name), h('div', { class: 'note' }, p.note)),
+        h('td', { style: 'width:90px' }, have.has(p.url) ? h('span', { class: 'ok' }, 'added') : h('button', { class: 'sm', onclick: () => add(p.url, p.name) }, 'Add'))))),
+      h('p', { class: 'note' }, 'These are public community lists of free streams, not run by Videodyne; availability changes and some streams are dead or region-locked. The source then appears under Your live sources on the Live TV tab, with the number of streams it holds and its own switches.'));
+  }).catch(() => box.replaceChildren());
+}
+
 async function tabLive(body) {
-  const [presets, sum, libs, catalog] = await Promise.all([api('/api/live/presets'), api('/api/live/summary'), api('/api/libraries'),
+  const [sum, catalog] = await Promise.all([api('/api/live/summary'),
     api('/api/live/places').catch((e) => ({ error: e.message }))]); // no index, no picker: the rest of the tab still renders
   const status = h('div', {});
   const antennaMsg = h('span', { class: 'note' });
-  const name = h('input', { type: 'text', placeholder: 'Name (optional)', style: 'width:200px' });
-  const url = h('input', { type: 'text', placeholder: 'Playlist (.m3u/.m3u8), single stream, YouTube live or Twitch channel link', style: 'flex:1;min-width:300px' });
   const msg = h('span', { class: 'note' });
-  const add = async (u, n) => {
-    try { await api('/api/libraries', { method: 'POST', body: { path: u, type: 'iptv', name: n || undefined } }); msg.textContent = 'Added. Fetching and testing streams…'; scanStatus(status, () => setTimeout(renderSetup, 800)); }
-    catch (e) { msg.textContent = e.message; msg.className = 'err'; }
-  };
-  const have = new Set(libs.map((l) => l.path));
   body.append(
     status,
     h('p', { class: 'note' }, 'Live channels (news, music TV, radio stations, any HLS stream) have no schedule: you join what is on right now. Videodyne re-encodes them to match everything else and tests each stream so dead ones are hidden. A Twitch channel is a live event: it stays listed and shows Off air between broadcasts, so you do not lose it after the first check.'),
@@ -1851,12 +1861,6 @@ async function tabLive(body) {
       ? h('p', { class: 'err' }, `Could not read the iptv-org playlist index: ${catalog.error} `, h('button', { class: 'sm', onclick: () => renderSetup() }, 'Try again'))
       : antennaPicker(catalog.places, () => scanStatus(status, () => setTimeout(renderSetup, 800)), antennaMsg),
     h('p', { class: 'note' }, 'Pick where you are and Videodyne installs every free channel iptv-org lists there: a whole country, a state or province, or just your city. They arrive as one source under the Antenna chip, with every channel switched on - the dead ones drop out as they are tested - and removing the source takes them all away again.'),
-    h('h3', {}, 'Add a playlist or stream'),
-    h('div', { class: 'row2' }, name, url, h('button', { onclick: () => add(url.value.trim(), name.value.trim()) }, 'Add')), msg,
-    h('h3', {}, 'Suggested sources'),
-    h('table', {}, presets.map((p) => h('tr', {}, h('td', {}, h('b', {}, p.name), h('div', { class: 'note' }, p.note)),
-      h('td', { style: 'width:90px' }, have.has(p.url) ? h('span', { class: 'ok' }, 'added') : h('button', { class: 'sm', onclick: () => add(p.url, p.name) }, 'Add'))))),
-    h('p', { class: 'note' }, 'These are public community lists of free streams, not run by Videodyne; availability changes and some streams are dead or region-locked. You can also paste a YouTube live URL (e.g. a news channel\'s live stream) or a Twitch channel URL; both are resolved with yt-dlp.'),
     h('h3', {}, 'Your live sources'),
     sum.length ? h('table', {}, h('tr', {}, ['Name', 'Streams', 'Working', 'Dead', 'On air', ''].map((t) => h('th', {}, t))),
       sum.map((l) => h('tr', {}, h('td', { style: 'word-break:break-all' }, l.name), h('td', {}, String(l.total)),
@@ -2011,45 +2015,75 @@ function sourcesPanel(panel, c, reload) {
 }
 
 async function tabChannels(body) {
-  const [chans, logos] = await Promise.all([api('/api/channels?all=1'), api('/api/channels/logos').catch(() => null)]);
+  const logos = await api('/api/channels/logos').catch(() => null);
   if (logos) logoJob = logos;
   const logoPanel = h('div', { id: 'logoPanel' });
   drawLogoPanel(logoPanel, logoJob);
   if (logos?.running && !logoTimer) logoTimer = setInterval(() => refreshLogoJob().catch(() => {}), 1500);
   const sourcePanel = h('div', {});
-  const rows = chans.map((c) => {
-    const patch = (b) => api(`/api/channels/${c.id}`, { method: 'PATCH', body: b }).catch((e) => alert(e.message));
-    return h('tr', { class: 'chrow', 'data-n': `${c.name} ${c.number} ${c.key}`.toLowerCase(), 'data-id': c.id, 'data-items': c.item_count, style: c.item_count ? '' : 'opacity:.45' },
-      h('td', {}, h('input', { type: 'number', value: c.number ?? '', min: 1, onchange: (e) => patch({ number: Number(e.target.value) }) })),
-      h('td', {}, h('input', { type: 'text', value: c.name, style: 'width:100%', onchange: (e) => patch({ name: e.target.value === c.auto_name ? '' : e.target.value }) })),
-      h('td', {}, ({ movie: 'Movies', music: 'Music', clips: 'TV', radio: 'Radio', live: 'Live' }[c.kind] || 'TV')), h('td', { title: c.kind === 'live' ? '' : c.item_count ? (c.waiting ? `${c.waiting} of ${c.shows} shows have no airing in the window yet` : 'Every show in this channel has an airing in the window') : 'Nothing is in this channel: its library was removed or no longer has matching content. It stays here so your name and number come back if it returns.' }, c.kind === 'live' ? (c.item_count ? 'on air' : 'dead') : c.item_count ? `${c.item_count}${c.waiting ? ` · ${c.waiting} waiting` : ''}` : 'empty'),
-      h('td', { class: 'note' }, c.key.replace(/^(tv|movie):/, '')),
-      h('td', {}, h('input', { type: 'checkbox', checked: !!c.enabled, onchange: (e) => patch({ enabled: e.target.checked }) })),
-      // another channel's breaks are not what this switch changes, so the server re-plans only this one
-      h('td', {}, c.kind === 'live'
-        ? h('span', { class: 'note', title: 'A live channel has no schedule, so there is nothing to break' }, '—')
-        : h('input', { type: 'checkbox', checked: !!c.ads, title: 'Advert breaks on this channel', onchange: (e) => patch({ ads: e.target.checked }) })),
-      // a live channel has no music video of its own to put a fact over, so the cell says so instead of lying
-      h('td', {}, c.kind === 'live'
-        ? h('span', { class: 'note', title: 'A live channel has no music video of its own to put a fact over' }, '\u2014')
-        : h('input', { type: 'checkbox', checked: c.popups !== 0, title: 'Pop-up facts on this channel', onchange: (e) => patch({ popups: e.target.checked }) })),
-      h('td', {}, logoCell(c)),
-      h('td', {},
-        // a group channel is the one whose folders can be re-pointed: that is what a custom channel is
-        (c.key || '').startsWith('group:') ? h('button', { class: 'sm', title: 'Choose the folders this channel is made of', onclick: () => sourcesPanel(sourcePanel, c, renderSetup) }, 'Sources') : '',
-        !c.item_count && c.kind !== 'live' ? h('button', { class: 'sm danger', title: 'Remove this empty channel', onclick: async () => { await api(`/api/channels/${c.id}`, { method: 'DELETE' }).catch((e) => alert(e.message)); renderSetup(); } }, '✕') : ''));
-  });
-  const q = h('input', { type: 'text', placeholder: 'Search channels…', style: 'min-width:220px' });
-  const apply = () => { const t = q.value.toLowerCase(); for (const r of document.querySelectorAll('.chrow')) r.style.display = !t || r.dataset.n.includes(t) ? '' : 'none'; };
-  q.addEventListener('input', apply);
-  const bulk = (on) => async () => {
-    const shown = [...document.querySelectorAll('.chrow')].filter((r) => r.style.display !== 'none' && r.dataset.items !== '0');
-    if (shown.length > 60 && !confirm(`Switch ${on ? 'on' : 'off'} ${shown.length} channels?`)) return;
-    for (const r of shown) await api(`/api/channels/${r.dataset.id}`, { method: 'PATCH', body: { enabled: on } }).catch(() => {});
-    renderSetup();
-  };
+  const status = h('div', {});
+  // Every Add that produces a channel is on this tab, one screen per subject: the Signature packs, the
+  // music-video curators, a live link, a channel of one's own, and a playlist link. Each offer block draws
+  // its own table and reports into this tab's one status line; `reload` refills them and the channel table
+  // below, which an Add changes.
+  const packBox = h('div', {});
+  const musicBox = h('div', {});
+  const liveBox = h('div', {});
+  const chansBox = h('div', {});
+  const poll = () => scanStatus(status, reload);
+  async function reload() {
+    await Promise.all([
+      starterPacks(packBox, reload, poll),
+      musicChannels(musicBox, reload, poll),
+      liveLinkBlock(liveBox, reload, poll),
+      api('/api/channels?all=1').then(drawChannels),
+    ]);
+  }
+  function drawChannels(chans) {
+    const rows = chans.map((c) => {
+      const patch = (b) => api(`/api/channels/${c.id}`, { method: 'PATCH', body: b }).catch((e) => alert(e.message));
+      return h('tr', { class: 'chrow', 'data-n': `${c.name} ${c.number} ${c.key}`.toLowerCase(), 'data-id': c.id, 'data-items': c.item_count, style: c.item_count ? '' : 'opacity:.45' },
+        h('td', {}, h('input', { type: 'number', value: c.number ?? '', min: 1, onchange: (e) => patch({ number: Number(e.target.value) }) })),
+        h('td', {}, h('input', { type: 'text', value: c.name, style: 'width:100%', onchange: (e) => patch({ name: e.target.value === c.auto_name ? '' : e.target.value }) })),
+        h('td', {}, ({ movie: 'Movies', music: 'Music', clips: 'TV', radio: 'Radio', live: 'Live' }[c.kind] || 'TV')), h('td', { title: c.kind === 'live' ? '' : c.item_count ? (c.waiting ? `${c.waiting} of ${c.shows} shows have no airing in the window yet` : 'Every show in this channel has an airing in the window') : 'Nothing is in this channel: its library was removed or no longer has matching content. It stays here so your name and number come back if it returns.' }, c.kind === 'live' ? (c.item_count ? 'on air' : 'dead') : c.item_count ? `${c.item_count}${c.waiting ? ` · ${c.waiting} waiting` : ''}` : 'empty'),
+        h('td', { class: 'note' }, c.key.replace(/^(tv|movie):/, '')),
+        h('td', {}, h('input', { type: 'checkbox', checked: !!c.enabled, onchange: (e) => patch({ enabled: e.target.checked }) })),
+        // another channel's breaks are not what this switch changes, so the server re-plans only this one
+        h('td', {}, c.kind === 'live'
+          ? h('span', { class: 'note', title: 'A live channel has no schedule, so there is nothing to break' }, '—')
+          : h('input', { type: 'checkbox', checked: !!c.ads, title: 'Advert breaks on this channel', onchange: (e) => patch({ ads: e.target.checked }) })),
+        // a live channel has no music video of its own to put a fact over, so the cell says so instead of lying
+        h('td', {}, c.kind === 'live'
+          ? h('span', { class: 'note', title: 'A live channel has no music video of its own to put a fact over' }, '\u2014')
+          : h('input', { type: 'checkbox', checked: c.popups !== 0, title: 'Pop-up facts on this channel', onchange: (e) => patch({ popups: e.target.checked }) })),
+        h('td', {}, logoCell(c)),
+        h('td', {},
+          // a group channel is the one whose folders can be re-pointed: that is what a custom channel is
+          (c.key || '').startsWith('group:') ? h('button', { class: 'sm', title: 'Choose the folders this channel is made of', onclick: () => sourcesPanel(sourcePanel, c, renderSetup) }, 'Sources') : '',
+          !c.item_count && c.kind !== 'live' ? h('button', { class: 'sm danger', title: 'Remove this empty channel', onclick: async () => { await api(`/api/channels/${c.id}`, { method: 'DELETE' }).catch((e) => alert(e.message)); renderSetup(); } }, '✕') : ''));
+    });
+    const q = h('input', { type: 'text', placeholder: 'Search channels…', style: 'min-width:220px' });
+    const apply = () => { const t = q.value.toLowerCase(); for (const r of document.querySelectorAll('.chrow')) r.style.display = !t || r.dataset.n.includes(t) ? '' : 'none'; };
+    q.addEventListener('input', apply);
+    const bulk = (on) => async () => {
+      const shown = [...document.querySelectorAll('.chrow')].filter((r) => r.style.display !== 'none' && r.dataset.items !== '0');
+      if (shown.length > 60 && !confirm(`Switch ${on ? 'on' : 'off'} ${shown.length} channels?`)) return;
+      for (const r of shown) await api(`/api/channels/${r.dataset.id}`, { method: 'PATCH', body: { enabled: on } }).catch(() => {});
+      renderSetup();
+    };
+    chansBox.replaceChildren(
+      h('div', { class: 'row2' }, q, h('button', { onclick: bulk(true) }, 'Enable shown'), h('button', { onclick: bulk(false) }, 'Disable shown')),
+      h('div', { class: 'row2' }, h('button', { onclick: async () => { await api('/api/channels/rebuild', { method: 'POST', body: {} }); renderSetup(); } }, 'Re-infer channels'),
+        chans.some((c) => !c.item_count && c.kind !== 'live') ? h('button', { class: 'danger', title: 'Delete every channel that has nothing in it', onclick: async () => { if (confirm(`Remove ${chans.filter((c) => !c.item_count && c.kind !== 'live').length} empty channels?`)) { await api('/api/channels', { method: 'DELETE' }); renderSetup(); } } }, 'Remove empty channels') : null,
+        h('span', { class: 'note' }, `${chans.filter((c) => c.item_count).length} channels. Rebuilt automatically after every scan; your renames and numbers are kept. How many get created is controlled in the Settings tab.`)),
+      chans.length ? h('table', {}, h('tr', {}, ['No.', 'Name', 'Type', 'Items', 'Source', 'On', 'Ads', 'Pop-ups', 'Logo'].map((t) => h('th', {}, t))), rows) : h('p', { class: 'note' }, 'No channels yet — add a library first.'));
+  }
   body.append(
     logoPanel,
+    status,
+    packBox,
+    musicBox,
+    liveBox,
     h('h3', {}, 'Add a custom channel'),
     h('p', { class: 'note' }, 'One channel of your own: name it, tick the folders it is made of, and it appears in the guide like any other - with its own number, name and logo, all editable in the table below. The folders keep their own settings; this only says which of them air together.'),
     customChannelForm(() => { renderSetup(); loadGuide(true).catch(() => {}); }),
@@ -2057,11 +2091,8 @@ async function tabChannels(body) {
     h('p', { class: 'note' }, 'A public channel list (an IPTV .m3u) as one channel: check the link, tick the station you want, and that stream becomes a live channel you can name. A link that is a single stream skips the picking, and the link itself is never stored in a page.'),
     playlistChannelForm(() => { renderSetup(); loadGuide(true).catch(() => {}); }),
     sourcePanel,
-    h('div', { class: 'row2' }, q, h('button', { onclick: bulk(true) }, 'Enable shown'), h('button', { onclick: bulk(false) }, 'Disable shown')),
-    h('div', { class: 'row2' }, h('button', { onclick: async () => { await api('/api/channels/rebuild', { method: 'POST', body: {} }); renderSetup(); } }, 'Re-infer channels'),
-      chans.some((c) => !c.item_count && c.kind !== 'live') ? h('button', { class: 'danger', title: 'Delete every channel that has nothing in it', onclick: async () => { if (confirm(`Remove ${chans.filter((c) => !c.item_count && c.kind !== 'live').length} empty channels?`)) { await api('/api/channels', { method: 'DELETE' }); renderSetup(); } } }, 'Remove empty channels') : null,
-      h('span', { class: 'note' }, `${chans.filter((c) => c.item_count).length} channels. Rebuilt automatically after every scan; your renames and numbers are kept. How many get created is controlled in the Settings tab.`)),
-    chans.length ? h('table', {}, h('tr', {}, ['No.', 'Name', 'Type', 'Items', 'Source', 'On', 'Ads', 'Pop-ups', 'Logo'].map((t) => h('th', {}, t))), rows) : h('p', { class: 'note' }, 'No channels yet — add a library first.'));
+    chansBox);
+  reload();
 }
 
 const put = (body) => api('/api/settings', { method: 'PUT', body });

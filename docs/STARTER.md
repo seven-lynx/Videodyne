@@ -169,7 +169,7 @@ it has instead is a URL that must be one, an `optIn` mark that keeps it off a fi
   eighteen of the live packs are music.
 - **A music-video pack.** The MTV-shaped channels - one video per song, a presenter between them - are
   not the rights holders' own YouTube feeds: they run as free FAST channels, and a pack pinning one
-  broadcaster's HLS endpoint would rot the week it changed. Those belong through the Live TV tab's
+  broadcaster's HLS endpoint would rot the week it changed. Those belong through the Channels tab's
   *Music channels (iptv-org)* suggestion (`LIVE_PRESETS` in `src/server.js`), which is health-checked
   like any other community list. A live music pack is the label's own stream, which is a different
   thing and does not pretend otherwise - and the label's own *themed station* is that same thing again:
@@ -196,7 +196,7 @@ shuffle of highlights. The minimum is a scanner option (`src/youtube.js`), not a
 posts no long video is left as it was, with the scan saying why.
 
 Filing that same paste under one of the guide's own music genres makes it a **music video channel**
-instead. On the Music videos tab, `POST /api/music/channels {url, genre}`
+instead. On the Channels tab, `POST /api/music/channels {url, genre}`
 takes a channel page **or a playlist** and adds it as a `youtube_music` library (`src/music.js`). A
 playlist is the shape a 24/7-style rotation usually travels in - a curator's queue kept on YouTube - so
 this is how one is rebuilt here without relaying anybody's stream: it is still an address read at scan
@@ -216,7 +216,7 @@ adds one - that is the whole of the opt-in.
 
 ## Music video channels, opt-in
 
-The Music videos tab offers one music-video channel for every genre the roster names (`src/music.js`),
+The Channels tab offers one music-video channel for every genre the roster names (`src/music.js`),
 each naming the curator whose channel it reads: UKF for drum & bass, NewRetroWave for synthwave, Motown
 for R&B, Blue Note for jazz, and so on.
 Press Add and the row becomes a `youtube_music` library - the same listing as a YouTube channel, stored as
