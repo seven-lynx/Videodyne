@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { CATALOGUE_FILE, PLAYLISTS_URL, loadPlaces, parsePlaces, placeByCode, playlistUrl } from '../src/places.js';
 
-// Setup > Live TV installs a place's channels: a country, a broadcast area (an ISO 3166-2 subdivision, so a
+// Setup > Libraries installs a place's channels: a country, a broadcast area (an ISO 3166-2 subdivision, so a
 // US state or a Spanish province) or a city. The catalogue is iptv-org's `PLAYLISTS.md`, whose "grouped by
 // country" section is an indented list of links - so the indent is the tree, the URL says the level, and
 // every line is a playlist that exists. These tests pin the parse, the address it builds from an entry, and

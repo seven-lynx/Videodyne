@@ -7,7 +7,7 @@ import { openDb, setSettings } from '../src/db.js';
 import { ANTENNA_CHIP, CUSTOM_CHIP, SIGNATURE_CHIP, inferChannels, syncLiveChannels } from '../src/channels.js';
 import { installAntenna } from '../src/iptv.js';
 
-// Setup > Live TV installs a place rather than a list: the country, the broadcast area (a state or
+// Setup > Libraries installs a place rather than a list: the country, the broadcast area (a state or
 // province) or the city the owner lives in. That install is one `iptv` library stamped
 // `libraries.antenna`, and the stamp is what makes its channels different from any other playlist's - they
 // wear the `Antenna` chip, and they are all switched on instead of the first 80 (`syncLiveChannels`).
