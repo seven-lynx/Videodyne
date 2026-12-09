@@ -32,6 +32,7 @@ test('SCHEMA builds the columns that used to live only in migrate()', () => {
     // At the end of each block, so a fresh table's order is what migrate() leaves on an old one.
     assert.deepEqual(columns(db, 'libraries').slice(-6), ['channel_group', 'group_mode', 'enabled', 'live_pick', 'antenna', 'genres']);
     assert.deepEqual(columns(db, 'channels').slice(-6), ['grp', 'network', 'number_locked', 'ads', 'popups', 'medium']);
+    assert.deepEqual(columns(db, 'live_streams').slice(-1), ['medium'], 'a live stream keeps the medium its pack declares, at the end of the block like the ALTER leaves it');
     assert.deepEqual(columns(db, 'shows').slice(-1), ['audio_pref'], 'a show keeps the track the viewer chose, at the end of the block like the ALTER leaves it');
     db.prepare("INSERT INTO libraries(id,name,path,type) VALUES(1,'Films','/media/films','movies')").run();
     assert.equal(db.prepare('SELECT group_mode FROM libraries WHERE id=1').get().group_mode, 'inferred', 'the NOT NULL default is half the fix');

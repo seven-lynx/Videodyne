@@ -11,6 +11,7 @@ export default {
   id: 'rhino-new-wave',
   name: 'Rhino · The New Wave Station',
   type: 'live',
+  medium: 'music',
   basis: 'official',
   source: 'https://www.youtube.com/watch?v=TdsQNofzCXM',
   verified: '2026-12-05',

@@ -41,6 +41,14 @@ here.
 
 ### Changed
 
+- **A music feed the catalog ships is listed by what it plays, not under Signature.** Rhino's seven stations
+  and the eleven other music feeds the starter catalog offers are one live channel each, and each pack now
+  says what it carries (`medium: 'music'`). `syncLiveChannels` puts that on the channel, so the guide lists
+  them under **Music Videos** instead of **Signature**, which is the television the fork ships, and a channel
+  that already holds the Signature chip loses it on the next sync. NASA TV and the two film and television
+  feeds declare no medium and stay where they were, as does any stream pasted into Setup. `src/db.js`,
+  `src/starter.js`, `src/channels.js`, `src/starters/*.js`, `docs/STARTER.md`, `docs/CHANNELS.md`,
+  `docs/DATA-MODEL.md`. Proved by `test/channel-sets.test.js`, `test/starter.test.js`, `test/db.test.js`.
 - **A channel airs the shows it has not had on before it repeats one.** Coverage was a lottery: the
   picker drew a show at random with "not the same one twice in a row" and nothing else behind it, so a
   channel of forty shows aired about half of them in the fourteen-hour window and the other half sat

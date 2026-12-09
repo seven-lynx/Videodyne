@@ -45,7 +45,9 @@ CREATE TABLE IF NOT EXISTS items (
 CREATE TABLE IF NOT EXISTS live_streams (
   id INTEGER PRIMARY KEY, library_id INTEGER NOT NULL REFERENCES libraries(id) ON DELETE CASCADE,
   name TEXT, url TEXT NOT NULL, grp TEXT, logo TEXT, tvg_id TEXT, src_kind TEXT DEFAULT 'hls',
-  alive INTEGER, checked REAL, channel_id INTEGER, UNIQUE(library_id, url)
+  alive INTEGER, checked REAL, channel_id INTEGER,
+  medium TEXT, -- the medium the feed carries, when a live pack declares one: music video or radio (CHIP/C2)
+  UNIQUE(library_id, url)
 );
 CREATE INDEX IF NOT EXISTS idx_items_lib ON items(library_id);
 CREATE INDEX IF NOT EXISTS idx_items_show ON items(show_id); -- deleting a show (cascade) and the channel planner look episodes up by show
@@ -205,6 +207,9 @@ export function migrate(db) {
   // a radio station, so the medium sits beside the kind. Display-only - the schedule still reads `kind`, and
   // the guide answers `medium ?? kind`, which is the kind until a pack declares one (CHIP/C1)
   if (!db.prepare('PRAGMA table_info(channels)').all().some((c) => c.name === 'medium')) db.exec('ALTER TABLE channels ADD COLUMN medium TEXT');
+  // the medium the feed carries, as its pack declares it: `syncLiveChannels` reads it to give a music feed the
+  // medium's chip instead of `Signature`, and a stream the owner pasted carries none (CHIP/C2)
+  if (!db.prepare('PRAGMA table_info(live_streams)').all().some((c) => c.name === 'medium')) db.exec('ALTER TABLE live_streams ADD COLUMN medium TEXT');
   // libraries can be given a channel group (libraries sharing one merge into a channel) and a mode: inferred | single | both
   const lcols = db.prepare('PRAGMA table_info(libraries)').all().map((c) => c.name);
   if (!lcols.includes('channel_group')) db.exec('ALTER TABLE libraries ADD COLUMN channel_group TEXT');

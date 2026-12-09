@@ -11,6 +11,7 @@ export default {
   id: 'rhino-90s',
   name: 'Rhino · The 90s Station',
   type: 'live',
+  medium: 'music',
   basis: 'official',
   source: 'https://www.youtube.com/watch?v=0_ZXJkQ4a8w',
   verified: '2026-12-05',

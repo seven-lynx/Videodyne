@@ -51,6 +51,11 @@ CREATE TABLE ads (
 CREATE TABLE sources (
   id INTEGER PRIMARY KEY, kind TEXT NOT NULL DEFAULT 'jellyfin', name TEXT, url TEXT NOT NULL UNIQUE, token TEXT, user_id TEXT
 );
+CREATE TABLE live_streams (
+  id INTEGER PRIMARY KEY, library_id INTEGER NOT NULL REFERENCES libraries(id) ON DELETE CASCADE,
+  name TEXT, url TEXT NOT NULL, grp TEXT, logo TEXT, tvg_id TEXT, src_kind TEXT DEFAULT 'hls',
+  alive INTEGER, checked REAL, channel_id INTEGER, UNIQUE(library_id, url)
+);
 `;
 
 /** Write a pre-migration database in `dir` holding one library, one channel and one item. */
@@ -82,6 +87,7 @@ test('an old database gains the columns only migrate() knows about, and keeps it
     assert.ok(columns(db, 'channels').includes('grp'));
     assert.ok(columns(db, 'channels').includes('number_locked'), 'a number set by hand survives as a lock');
     assert.ok(columns(db, 'channels').includes('medium'), 'a database written before the column existed gains it');
+    assert.ok(columns(db, 'live_streams').includes('medium'), 'and so does the stream a pack writes, not only the channel it becomes');
     assert.ok(columns(db, 'items').includes('artist'));
     assert.ok(columns(db, 'items').includes('album'));
     assert.ok(columns(db, 'blocks').includes('promo_id'));

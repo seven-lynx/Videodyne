@@ -201,13 +201,16 @@ A group that also keeps its genre channels (`group_mode='both'`) is a category, 
 chip of its own name, beside the set labels. All three labels are reserved - `createCustomChannel` refuses
 them as a channel name, because a channel of that name would put its own group on the chip row.
 
-One pack has no catalog to fold: a `live` pack (`nasa`, then the thirteen channels that follow it) has
-its sync write a single `live_streams` row - the row a pasted YouTube link writes - and `syncLiveChannels`
-(`src/channels.js:501-540`) makes its channel the way it makes any other live one. That is why the guide
-gives it a rolling entry instead of a schedule, and why it needs `yt-dlp` to play. They are all `optIn`,
-so a first boot offers them and does not add them. A Twitch source is a live event rather than a 24/7
-stream: `syncLiveChannels` keeps it at one program even when the check says it is off air, and the
-guide says `Off air` instead of dropping the channel.
+One pack has no catalog to fold: a `live` pack (`nasa`, then the twenty channels beside it) has its sync
+write a single `live_streams` row - the row a pasted YouTube link writes - and `syncLiveChannels` in
+`src/channels.js` makes its channel the way it makes any other live one. That is why the guide gives it a
+rolling entry instead of a schedule, and why it needs `yt-dlp` to play. They are all `optIn`, so a first
+boot offers them and does not add them. A pack whose feed is a music station declares `medium: 'music'`, and
+its channel takes that medium instead of the `Signature` chip: that shelf is the television the pack ships, a
+station of Rhino's is not, and the medium is the chip that lists it (`docs/STARTER.md`). Eighteen of the
+twenty-one declare one; a link pasted into Setup declares none and keeps the chip it had. A Twitch source is
+a live event rather than a 24/7 stream: `syncLiveChannels` keeps it at one program even when the check says
+it is off air, and the guide says `Off air` instead of dropping the channel.
 
 ## Custom channels
 
@@ -349,7 +352,7 @@ hundreds of live streams fill `600-799` and then `900` and up, never a number a 
 | the era table | `src/channels.js:217-236` |
 | the catch-alls | `src/channels.js:240-245` |
 | a starter pack's one channel, and the set chip it is under instead | `channel_group` + `group_mode='single'` on its `libraries` row (`src/starter.js`); `stampChannelSets` (`src/channels.js:414-429`) |
-| the place an antenna source was installed for, and the chip and cap it changes | `libraries.antenna` (`src/db.js:22`), `installAntenna` (`src/iptv.js:176-192`), `ANTENNA_CHIP` + `syncLiveChannels` (`src/channels.js:375`, `:621-681`) |
+| the place an antenna source was installed for, and the chip and cap it changes | `libraries.antenna` (`src/db.js:22`), `installAntenna` (`src/iptv.js:176-192`), `ANTENNA_CHIP` + `syncLiveChannels` (`src/channels.js:375`, `:624-687`) |
 | the countries, broadcast areas and cities a source can be installed for | `src/places.js` (the parse, the cache and the address), `GET /api/live/places`, `POST /api/live/antenna` (`src/server.js:538-558`) |
 | the `network` and `number_locked` columns | `src/db.js:53-57` (fresh), `src/db.js:160-165` (upgrade) |
 | the row the API sends, `network` and `medium` included | `CHANNEL_COLUMNS` (`src/channels.js:178-179`) |
