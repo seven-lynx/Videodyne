@@ -531,14 +531,16 @@ test('the catalog names the channel behind an added pack, and a rename reaches i
 });
 
 // One channel, one row. A pack and a music-video curator each have their own table with their own Add,
-// on/off and Remove, so the generic library table has to filter those two types out - otherwise each
-// channel arrives twice, with two checkboxes to switch it on. The page is a classic script no test can
-// import, so this reads the lines that own the rule (precedent: `test/guide-chips.test.js`).
+// on/off and Remove, and the Channels tab draws both, so the generic library table has to filter those
+// two types out - otherwise each channel arrives twice, with two checkboxes to switch it on. The page is
+// a classic script no test can import, so this reads the lines that own the rule (precedent:
+// `test/guide-chips.test.js`).
 test('the library table cannot list a pack or a curator a second time', () => {
   const web = fs.readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
-  assert.match(web, /const OFFER_TYPES = new Set\(\['starter', 'youtube_music'\]\)/, 'the two offer tables no longer say which types they own');
-  const tab = web.slice(web.indexOf('async function tabLibraries'));
-  assert.match(tab.split('\n').filter((l) => l.includes('/api/libraries')).join('\n'), /OFFER_TYPES\.has\(l\.type\)/,
+  assert.match(web, /const isOfferLib = \(l\) => l\.type === 'starter' \|\| l\.type === 'youtube_music'/,
+    'no predicate says which two types the offer tables own');
+  const tab = web.slice(web.indexOf('async function tabLibraries'), web.indexOf('function addLibraryForm'));
+  assert.match(tab.split('\n').filter((l) => l.includes('/api/libraries')).join('\n'), /!isOfferLib\(l\)/,
     'the library table lists a pack or a curator again, so one channel has two rows and two switches');
 });
 

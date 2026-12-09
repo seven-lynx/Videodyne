@@ -139,7 +139,7 @@ that was handed the key, which is the whole point: `POST /api/auth/key` issues a
 
 ## Music videos
 
-Setup > **Music videos** is the offer of optional music-video channels (`src/music.js`): a curator for
+Setup > **Channels** is the offer of optional music-video channels (`src/music.js`): a curator for
 every genre the roster names, plus a channel or playlist the owner pastes. The two routes are documented
 with the libraries above; nothing is downloaded and no disk is used, because every video stays an address
 that is resolved as it airs (`src/youtube.js`). Each channel the offer creates is a `kind: music` row in

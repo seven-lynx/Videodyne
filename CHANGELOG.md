@@ -69,6 +69,15 @@ here.
 
 ### Changed
 
+- **Setup asks for a channel in one place.** A Signature pack, a music-video curator and a live playlist
+  used to be three different tabs - Libraries, Music videos, Live TV - and the Music videos tab held one
+  thing, so removing it left nine tabs. Every Add that produces a channel is now on **Channels**, each
+  offer in its own table with its own switch, reporting into the tab's one scan line, and the channel
+  table below redraws when one of them adds a channel. **Libraries** keeps what a library is - a folder,
+  a YouTube channel, a media server - and **Live TV** keeps the streams it tested with their switches;
+  the pack and curator tables still cannot appear in the library list, so one channel has one row.
+  `public/app.js`, `README.md`, `docs/FEATURES.md`, `docs/STARTER.md`, `docs/CHANNELS.md`, `docs/API.md`.
+  Proved by `test/setup-dialog.test.js` and `test/starter.test.js`.
 - **A music feed the catalog ships is listed by what it plays, not under Signature.** Rhino's seven stations
   and the eleven other music feeds the starter catalog offers are one live channel each, and each pack now
   says what it carries (`medium: 'music'`). `syncLiveChannels` puts that on the channel, so the guide lists
