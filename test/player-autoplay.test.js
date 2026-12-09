@@ -42,3 +42,15 @@ test('a browser that refuses sound plays the picture muted', () => {
   assert.match(web, /say\('Sound is off: this browser blocked it\. Press any key to turn it on\.'\)/, 'a muted picture is never said out loud');
   assert.match(web, /let soundBlocked = false;/, 'the next key has nothing to read to give the sound back');
 });
+
+test('the next key gives the sound back', () => {
+  assert.match(web, /function soundBack\(\) \{\n  if \(!soundBlocked\) return;\n  soundBlocked = false; video\.muted = false;/, 'nothing unmutes the element, so a blocked browser stays silent for good');
+  assert.match(web, /if \(soundBlocked && act\.action !== 'mute'\) soundBack\(\);/, 'the next key never reads the flag the refusal set');
+  assert.match(web, /case 'mute': video\.muted = !video\.muted; soundBlocked = false;/, 'the mute key leaves a block the viewer has just answered');
+});
+
+test('a refusal that is not about sound is said with its reason', () => {
+  assert.match(web, /if \(!wantSaid && e\?\.name !== 'AbortError'\) \{/, 'every refusal that is not the sound is silent again');
+  assert.match(web, /say\(`The channel did not start: \$\{e\?\.name \|\| 'the browser refused it'\}\.`\)/, 'the banner never names what went wrong');
+  assert.match(web, /wantFrame = true; wantTries = 0; wantSaid = false;/, 'a second tune cannot say anything, because the first one used the one line');
+});

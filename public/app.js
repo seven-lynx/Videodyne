@@ -761,13 +761,13 @@ async function showInfo(p, ch) {
  * and only the viewer's own pause takes the want away.
  */
 const PLAY_BACKOFF = [1000, 2000, 4000, 8000]; // four tries after the first refusal; the media events keep asking
-let wantFrame = false, wantTries = 0, wantTimer = 0;
-let soundBlocked = false; // the browser refused sound, so the picture plays muted (A2 gives it back)
+let wantFrame = false, wantTries = 0, wantTimer = 0, wantSaid = false;
+let soundBlocked = false; // the browser refused sound, so the picture plays muted until a key gives it back
 
 /** Ask for a frame now, and again while the source is still arriving. */
 function wantPlay() {
   clearTimeout(wantTimer); wantTimer = 0;
-  wantFrame = true; wantTries = 0;
+  wantFrame = true; wantTries = 0; wantSaid = false; // a new tune is a new thing to say
   tryPlay();
 }
 
@@ -775,6 +775,13 @@ function wantPlay() {
 function stopWanting() {
   wantFrame = false; wantTries = 0;
   clearTimeout(wantTimer); wantTimer = 0;
+}
+
+/** Give the sound back after a browser refused it: the element, the flag the keys read, and one line. */
+function soundBack() {
+  if (!soundBlocked) return;
+  soundBlocked = false; video.muted = false;
+  say('Sound is back on.', 2000);
 }
 
 async function tryPlay() {
@@ -790,6 +797,13 @@ async function tryPlay() {
       say('Sound is off: this browser blocked it. Press any key to turn it on.');
       if (wantFrame) setTimeout(tryPlay, 250);
       return;
+    }
+    // A tune changes the source under a pending request, so `AbortError` is the ordinary case and not a
+    // failure: say nothing about it. Any other refusal is said once, with the reason the browser gave,
+    // because a retry loop that never speaks is the silence this rule exists to end.
+    if (!wantSaid && e?.name !== 'AbortError') {
+      wantSaid = true;
+      say(`The channel did not start: ${e?.name || 'the browser refused it'}.`);
     }
     if (wantTries < PLAY_BACKOFF.length) wantTimer = setTimeout(tryPlay, PLAY_BACKOFF[wantTries++]);
     else wantTries = PLAY_BACKOFF.length; // the timers stop here; a late `canplay` still asks
@@ -1392,6 +1406,9 @@ addEventListener('keydown', (e) => {
     film: !!S.playingVod, // a file is playing: the arrows are its transport, not the library's (ODPL A4)
   });
   if (!act) return;
+  // A browser that refused sound left the picture muted and said so. The next key gives it back - except the
+  // mute key, which is the viewer's own answer and toggles for itself.
+  if (soundBlocked && act.action !== 'mute') soundBack();
   switch (act.action) {
     case 'volume': setVolume(act.step); break;
     case 'move': odMove(act.step); break;                       // the library's cursor (OND O6)
@@ -1418,7 +1435,7 @@ addEventListener('keydown', (e) => {
     case 'guide': if (S.mode === 'ondemand') setMode('guide'); else exitFullscreen(); break;
     case 'stop': stopPlaying(); break;
     case 'subtitles': toggleSubtitles(); break;
-    case 'mute': video.muted = !video.muted; break;
+    case 'mute': video.muted = !video.muted; soundBlocked = false; break; // the viewer's own answer ends the block
     case 'info': if (S.playing != null) toggleInfo(); break;
     case 'digit':
       S.digits = (S.digits + act.step).slice(-3);

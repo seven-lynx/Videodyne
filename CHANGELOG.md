@@ -55,6 +55,13 @@ here.
 
 ### Fixed
 
+- **A browser that blocks sound says so, and the next key gives it back.** A channel whose first frame
+  arrives a minute after the keypress that asked for it can only be started muted, and the picture was
+  left quiet with the reason on screen and no way out of it short of a reload. The next key now turns
+  the sound on and says that it did, the mute key clears the notice instead of being pre-empted by it,
+  and a refusal that is not about sound - anything but a source changed under the request, which is
+  what every tune does - puts its reason in the banner once rather than retrying in silence.
+  `public/app.js`. Proved by `test/player-autoplay.test.js`.
 - **The quit button belongs to a screen with nothing around it.** TV mode locks the window to the whole
   screen, so the page carries **Quit** in the guide's footer and in the corner of the picture - two presses,
   the second of which stops the guide for the house. It was drawn for any window the desktop shell had put
