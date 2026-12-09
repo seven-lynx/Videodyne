@@ -255,8 +255,8 @@ Rename, renumber or switch off anything in **Setup**. Your edits survive rescans
 </p>
 
 1. **Libraries**: add a folder and say what's in it: *TV Shows*, *Movies*, *Music videos*, *Radio* (and the spoken-word types) feed channels; *Ads* folders feed ad breaks.
-2. **Live TV**: add an IPTV playlist, a stream or a YouTube live link.
-3. **Channels**: check what was built (there is a search box), rename or renumber things, switch channels on and off, upload a logo.
+2. **Live TV**: the streams you added, tested and numbered from 600, with the dead ones hidden.
+3. **Channels**: everything that makes a channel of its own is added here - a Signature pack, a music-video curator, a live link, a channel of your own, a playlist link - and here you check what was built (there is a search box), rename or renumber things, switch channels on and off, upload a logo.
 4. **Ads** (optional): turn on ad breaks, set how long and how often, add a whole decade of commercials in one click, or your own ad folders and links.
 5. **Announcements**: switch the voice-overs on or off, pick the voice (with a sample button) or install more, and choose how many programs to mention.
 6. **Settings**: automatic rescans, the pause/rewind buffer, how many channels get created, presentation (logos, idents, closedown, dayparting, lyrics), video encoding, and security.
@@ -271,7 +271,7 @@ Rename, renumber or switch off anything in **Setup**. Your edits survive rescans
 | Interview recordings | **Radio: interviews** | One station named after the library, shuffled |
 | Podcast folders (one folder per show) | **Radio: podcasts** | **One channel per show**, episodes oldest first, looping (or switch the library to one station that rotates between shows) |
 | Audiobooks (`.m4b`, or a folder of chapter files per book) | **Radio: audiobooks** | One station: one book at a time, chapters in order, then the next book. Tick *one channel per show / book* in Setup > Libraries for a channel per book that always plays in order and loops |
-| `.m3u` / `.m3u8` playlist, single stream, or YouTube live URL | **Live TV** tab | One channel per stream, numbered from 600; dead streams hidden |
+| `.m3u` / `.m3u8` playlist, single stream, or YouTube live URL | **Channels** tab (*Live TV / IPTV*, listed on Live TV) | One channel per stream, numbered from 600; dead streams hidden |
 
 **Lyrics:** put a `.lrc` (time-synced), `.srt` or `.txt` file next to a track with the same name (`01 - Song.flac` + `01 - Song.lrc`), or keep them in the file tags, and they appear under the cover art. Synced lyrics follow the song; plain text is paged across it as an estimate. Switch it off in Setup > Settings.
 
@@ -292,7 +292,7 @@ Big playlists (more than 80 streams) start with the first 80 *working* channels 
 
 ### Add music video channels (optional)
 
-Setup > **Music videos** offers one optional channel for every genre the guide already names - 28 of them, each naming the curator whose channel it reads (UKF, THE FIRST TAKE, Motown, Nuclear Blast, Blue Note...) - and a channel page or playlist you paste. Adding one files its videos under that genre, so they air on the genre's channel with an Artist - Title lower-third and the pop-up facts. Nothing is downloaded and no disk is used. See [docs/FEATURES.md](docs/FEATURES.md#music-videos).
+Setup > **Channels** offers one optional channel for every genre the guide already names - 28 of them, each naming the curator whose channel it reads (UKF, THE FIRST TAKE, Motown, Nuclear Blast, Blue Note...) - and a channel page or playlist you paste. Adding one files its videos under that genre, so they air on the genre's channel with an Artist - Title lower-third and the pop-up facts. Nothing is downloaded and no disk is used. See [docs/FEATURES.md](docs/FEATURES.md#music-videos).
 
 ### Tidy your music videos (optional)
 
