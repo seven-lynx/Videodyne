@@ -27,7 +27,7 @@ Three words come up throughout, and one of them is a trap:
 
 Do not start with the internet. A problem you solve on the sofa is a problem you can see.
 
-1. Find the address. In Videodyne open **Setup > Network**: it lists every address this server answers
+1. Find the address. In Videodyne open **Setup > Access**: it lists every address this server answers
    on, with the port already on it. On a workstation that is usually `http://<machine-name>:8080`, in the
    container `http://<machine-name>:8420`.
 2. Open that address in a browser **on another device on the same wifi** - a phone is perfect. If the
@@ -41,7 +41,7 @@ Do not start with the internet. A problem you solve on the sofa is a problem you
      ```
    - **The desktop app**: open the **Videodyne** menu and tick **Let other devices connect** (the first-run
      wizard asks the same question, and the tray carries it too), then allow the Windows firewall prompt
-     **on private networks**. Setup > Network then says which address answered, or that the firewall is
+     **on private networks**. Setup > Access then says which address answered, or that the firewall is
      what is blocking it.
 4. Write down the address that worked. Step 8 types it again.
 
@@ -50,9 +50,9 @@ Do not start with the internet. A problem you solve on the sofa is a problem you
 A server on the open internet with no password is a public server. Do this before the internet can reach
 it, not after.
 
-**Setup > Settings > Security**: set a password (four characters is the minimum, and not a target). The
+**Setup > Access**: set a password (four characters is the minimum, and not a target). The
 page then shows an **access key** - the long string an app uses instead of logging in. You will not have to
-type it: step 8 pairs the app with eight characters from the Network page instead.
+type it: step 8 pairs the app with eight characters from the Access screen instead.
 
 ## 3. Decide how the internet reaches it
 
@@ -60,7 +60,7 @@ There is no single way, because homes differ. Two questions decide it:
 
 | Question | Where the answer is | If the answer is... |
 |---|---|---|
-| Does your provider give you a real address you can open a door on? | **Setup > Network**, the public address row, and whether it says carrier-grade | carrier-grade, or you cannot open a port: take **B** or **A** |
+| Does your provider give you a real address you can open a door on? | **Setup > Access**, the public address row, and whether it says carrier-grade | carrier-grade, or you cannot open a port: take **B** or **A** |
 | Will the people watching install an app once? | your household | yes: **A** is the least work; no: **B** |
 
 | Door | What you do | What it costs | What breaks |
@@ -108,7 +108,7 @@ port - it does not replace it, because the TVs, the desktop window and the web g
 `http` on your own network. A pair that is missing, unreadable or does not match its certificate stops the
 boot with the file's path in the message, rather than leaving you quietly on cleartext.
 
-Look at **Setup > Network** again: it now says whether TLS is on, the name the certificate is for, and how
+Look at **Setup > Access** again: it now says whether TLS is on, the name the certificate is for, and how
 many days it has left. Fix a negative day count here; a phone will refuse a certificate that a browser
 might let you click past.
 
@@ -147,7 +147,7 @@ Android TV or Fire TV box, not on a phone, so use the phone build for this page.
 
 Open the app. With no server remembered it starts on its own settings screen.
 
-1. On the server: **Setup > Network > Pair a device**. It shows the address to use and eight characters,
+1. On the server: **Setup > Access > Pair a device**. It shows the address to use and eight characters,
    and counts down the five minutes they are good for.
 2. In the app: put the address in **Server address**, the eight characters in **PIN from the server's
    screen**, and press **Pair this device**.
@@ -157,7 +157,7 @@ from `2`-`9` and the letters other than `I`, `O`, `L` and `U`, so no glyph can b
 one outside that set is refused by name rather than guessed at. The PIN is spent by the first device that
 types it.
 
-What the app ends up holding is the same **access key** the Security page shows, so the two are
+What the app ends up holding is the same **access key** the Access screen shows, so the two are
 interchangeable - and **Make a new access key** un-pairs every device that was given the old one.
 
 What can go wrong says which it was:
