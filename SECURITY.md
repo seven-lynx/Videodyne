@@ -1,6 +1,6 @@
 # Security
 
-Videodyne is built for a home network. By default it has no login; you can turn on a password and access key in **Setup > Settings > Security**, and you should put it behind HTTPS (a reverse proxy) if it is ever reachable from the internet.
+Videodyne is built for a home network. By default it has no login; you can turn on a password and access key in **Setup > Access**, and you should put it behind HTTPS (a reverse proxy) if it is ever reachable from the internet.
 
 ## Reporting a vulnerability
 

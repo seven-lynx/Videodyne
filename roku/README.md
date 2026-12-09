@@ -36,7 +36,7 @@ TV app, side-loaded onto a Roku in developer mode. No build step: `manifest`, `s
 4. The channel appears on the Roku's home screen as **Videodyne**. Open it, type the server's address -
    `192.168.1.110` is enough, it takes the published `8420`; add `:port` only if your server answers on a
    different one, and `http://` in front is fine in any letter case - and either the access key from
-   **Setup ▸ Settings ▸ Security** or the eight characters the server shows in **Setup ▸ Network ▸ Pair a
+   **Setup ▸ Access** or the eight characters the server shows in **Setup ▸ Access ▸ Pair a
    device** (the settings screen has a row for each). The address is asked for before it is kept: an address
    that does not answer says so on the screen, and nothing is stored.
 

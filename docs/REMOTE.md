@@ -19,7 +19,7 @@ All three have to be right, and they fail differently, so it helps to know which
 |---|---|---|
 | **Bind** | whether the server can be reached from another machine at all | `VIDEODYNE_HOST` (`src/config.js:100`), loopback by default |
 | **Reach** | whether that machine is your home network or the internet | your router, a VPN, or a tunnel - nothing in this repository |
-| **Lock** | who may read the guide and watch a channel | Setup > Settings > Security (`src/auth.js:123-137`) |
+| **Lock** | who may read the guide and watch a channel | Setup > Access (`src/auth.js:123-137`) |
 
 The first one is a knob, the second is your network, and the third is the only one this program owns.
 A phone that cannot see the server on the same wifi has a bind problem. A phone that sees it on the
@@ -149,7 +149,7 @@ managed in one place for everything the machine serves.
 
 ## 4. Lock it
 
-Setup > Settings > Security. Set a password (four characters is the minimum, and not a target), and the
+Setup > Access. Set a password (four characters is the minimum, and not a target), and the
 page then shows the **access key** an app or a script uses instead of logging in.
 
 | Caller | Presents | Notes |
@@ -176,15 +176,15 @@ second one is eight characters rather than a key:
 | Field | What to type |
 |---|---|
 | **Server address** | `192.168.1.110:8420`, a VPN address such as `100.x.y.z:8420`, or a tunnel hostname. Leave the scheme off: an address on your own network is reached as `http://`, anything else as `https://` - and a typed `http://` address on the internet is refused, because the access key would travel in clear text (`Api.kt`) |
-| **PIN from the server's screen** | the eight characters **Setup > Network > Pair a device** shows, good once and for five minutes. Then **Pair this device** |
+| **PIN from the server's screen** | the eight characters **Setup > Access > Pair a device** shows, good once and for five minutes. Then **Pair this device** |
 
 The PIN is spent by the first device that types it, and what the app receives is the same access key the
-Security page lists - so the two are interchangeable, and a new key un-pairs every device at once. The
+Access screen lists - so the two are interchangeable, and a new key un-pairs every device at once. The
 alphabet leaves out `0`, `1`, `I`, `O`, `L` and `U`, so a glyph cannot be misread as another, and a character
 outside it is refused by name rather than guessed at (`src/auth.js`, `Pairing.kt`). The key can still be
 pasted by hand, behind **Or enter an access key by hand**.
 
-Which address to type is on **Setup > Network**, beside Diagnostics: every address this server answers on
+Which address to type is on **Setup > Access**, beside Diagnostics: every address this server answers on
 with the port already on it, the public address the internet sees (asked only when you press the button, as
 one configured echo URL - `VIDEODYNE_ECHO_URL` - reports it), whether that address is carrier-grade NAT, and
 whether it has changed since the last look (`src/network.js`). A carrier-grade verdict is the panel telling

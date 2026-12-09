@@ -31,7 +31,7 @@ Twenty-three names are read by the server. `Where` is the line that reads it —
 | `VIDEODYNE_TLS_CERT` | unset | `config.js:124` | the certificate the HTTPS listener serves, as a path; set it with the key or not at all |
 | `VIDEODYNE_TLS_KEY` | unset | `config.js:125` | the private key for that certificate; a pair that does not match stops the boot with both paths |
 | `VIDEODYNE_TLS_PORT` | `8443` | `config.js:126` | the HTTPS listener's port; `PORT` keeps answering plain http beside it (see *Exposure*) |
-| `VIDEODYNE_ECHO_URL` | `https://api.ipify.org` | `config.js:130` | the one URL Setup > Network may ask what public address the internet sees, and only when the button is pressed; empty disables the call, and the panel then reports the LAN addresses alone |
+| `VIDEODYNE_ECHO_URL` | `https://api.ipify.org` | `config.js:130` | the one URL Setup > Access may ask what public address the internet sees, and only when the button is pressed; empty disables the call, and the panel then reports the LAN addresses alone |
 | `VIDEODYNE_DEBUG` | off | `broadcaster.js:130,159` | logs every tune-in with its timing breakdown |
 | `VIDEODYNE_HWACCEL` | unset | `hw.js:132` | **overrides** the `hwEncoder` setting for the process |
 | `VIDEODYNE_VAAPI_DEVICE` | `/dev/dri/renderD128` | `hw.js:9` | the render node VAAPI uses |
@@ -104,7 +104,7 @@ Diagnostics tab shows the same note.
 | Missing | Consequence |
 |---|---|
 | `yt-dlp` | non-archive ad downloads fail with a message in `ads.error`; a `youtube` / `youtube_games` library's scan and playback, and a Twitch live source, need it too, and the scan says so; every other channel is unaffected. A `youtube_music` channel is nothing but resolved links, so a missing or blocked one is named twice over: the scan reports `Could not scan: <library> — <why>` on **Setup ▸ Libraries**, and **Setup ▸ Diagnostics** counts the videos that would not resolve with the reason yt-dlp gave. A build older than the one the desktop app pins is used as it is — the `--js-runtimes` flag is dropped once when the binary does not know it, rather than failing every video over an argument. A channel page is asked for its **Videos** tab (`scanUrl`, `src/youtube.js`), because YouTube answers a bare `@handle` with three entries naming the page's own tabs, none of which is a playable video |
-| Piper, a voice, or a voice this engine cannot load | announcements are skipped and the program plays. **Setup ▸ Announcements** names a voice that cannot be used and leaves it out of the picker rather than installing it and saying nothing: the pinned Piper refuses a model whose `phoneme_id_map` names a phoneme with more than one codepoint, which is what the voice library's 2026-11-09 and 2026-12-01 retrains produced for every British voice but Cori, and what kept the announcer silent while the voice looked installed |
+| Piper, a voice, or a voice this engine cannot load | announcements are skipped and the program plays. **Setup ▸ Presentation** names a voice that cannot be used and leaves it out of the picker rather than installing it and saying nothing: the pinned Piper refuses a model whose `phoneme_id_map` names a phoneme with more than one codepoint, which is what the voice library's 2026-11-09 and 2026-12-01 retrains produced for every British voice but Cori, and what kept the announcer silent while the voice looked installed |
 | `ffmpeg` | nothing plays — the test card is also produced by ffmpeg, so this is fatal in practice |
 | a GPU | x264 |
 | a font file | captions, the channel bug's text fallback and the ident card lose their text |
@@ -157,7 +157,7 @@ is what `GET /api/status`'s `expiresInDays` is there to catch. Door A is the usu
 connection - one name, one renewal every 90 days (the CA's default lifetime, on its way to 45), and a
 wildcard if the DNS host allows it.
 
-**Setup > Network measures the connection, and that is what picks the door.** It reads
+**Setup > Access measures the connection, and that is what picks the door.** It reads
 `GET /api/network` (`src/network.js`): every address the server answers on with its port, the public
 address the internet sees - asked only when you press the button, as one configured echo URL,
 `VIDEODYNE_ECHO_URL`, reports it - whether that address is carrier-grade NAT (`100.64.0.0/10`) or private,

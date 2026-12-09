@@ -4,7 +4,7 @@ Everything the web UI and the Android TV app do goes through this API, so you ca
 
 ## Authentication
 
-Off by default. When you set a password (Setup > Settings > Security) every endpoint below except `/healthz` and `/api/auth/*` needs one of:
+Off by default. When you set a password (Setup > Access) every endpoint below except `/healthz` and `/api/auth/*` needs one of:
 
 - the session cookie from `POST /api/auth/login` — `videodyne_session` (browsers), or
 - the **access key**, sent as `Authorization: Bearer <key>`, `x-videodyne-key: <key>`, or `?key=<key>` (apps, scripts, IPTV players).
@@ -34,7 +34,7 @@ out is not a guess and is never counted. The count is per address, so one scanne
 
 ## Pairing a device
 
-An app gets the access key without anybody copying 32 characters. On the server (Setup > Network) the owner
+An app gets the access key without anybody copying 32 characters. On the server (Setup > Access) the owner
 presses **Pair a device**: the panel shows eight characters and the address to type. The PIN is drawn from
 `23456789ABCDEFGHJKMNPQRSTVWXYZ` - no `0`, `1`, `I`, `O`, `L` or `U`, so no glyph on the screen can be read
 as another - is spent by the first app that types it, and dies after five minutes even if nobody does. It
@@ -163,7 +163,7 @@ spellings it may ask for.
 | `/iptv/epg.xml` | XMLTV guide — one hour of history plus exactly the horizon the scheduler plans (14 hours), so it never runs past the schedule |
 | `/discover.json`, `/lineup.json`, `/lineup_status.json`, `/device.xml` | HDHomeRun emulation for Plex, Jellyfin, Emby and Channels |
 
-When a password is set, URLs shown in Setup > Settings > Security already include `?key=`.
+When a password is set, URLs shown in Setup > Access already include `?key=`.
 
 **The tuner is added by address, so its handshake is open.** `/discover.json`, `/device.xml` and
 `/lineup_status.json` are what a client asks before it can present anything, and a 401 there is reported

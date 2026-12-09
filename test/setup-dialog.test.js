@@ -104,3 +104,29 @@ test('the strip is seven tabs, and each holds what its name says', () => {
     'the theme picker is not the section of Presentation that draws it');
 });
 
+// A tab that moves leaves its name behind in every document that sends a person there, and this plan met
+// that three times: the Music videos tab left and `docs/FEATURES.md` still pasted a playlist on it, the
+// Live TV tab left and four documents still sent a reader to it, and the ten tabs became seven while
+// `docs/CONNECT.md`, `docs/REMOTE.md`, `SECURITY.md`, `desktop/README.md` and `roku/README.md` kept
+// naming Network, Settings and Announcements. The strip is the one list of screens, so the two trees a
+// person reads are held against it. `CHANGELOG.md` is excluded on purpose: an old entry describes the
+// strip as it was, and a released note is not a claim about today.
+test('no document names a Setup screen the strip has not got', () => {
+  const strip = web.slice(web.indexOf('const tabs = ['), web.indexOf("const body = h('div', { class: 'body' })"));
+  const labels = [...strip.matchAll(/\['[a-z]+', '([A-Za-z]+)'\]/g)].map((m) => m[1]);
+  assert.deepEqual(labels, ['Channels', 'Libraries', 'Presentation', 'Playback', 'Ads', 'Access', 'Diagnostics'],
+    'the strip this case holds the documents to is not the seven screens');
+  const docs = ['../README.md', ...fs.readdirSync(new URL('../docs', import.meta.url))
+    .filter((f) => f.endsWith('.md')).sort().map((f) => `../docs/${f}`)];
+  const named = [];
+  for (const rel of docs) {
+    fs.readFileSync(new URL(rel, import.meta.url), 'utf8').split('\n').forEach((line, i) => {
+      // `Setup > **Channels**` and `Setup ▸ Access ▸ Pair a device` both name their screen first.
+      for (const m of line.matchAll(/Setup\s*(?:>|▸)\s*\**`?([A-Za-z]+)/g)) {
+        if (!labels.includes(m[1])) named.push(`${rel.replace('../', '')}:${i + 1} sends a reader to ${m[1]}`);
+      }
+    });
+  }
+  assert.deepEqual(named, [], 'a document sends a reader to a Setup screen the strip no longer has');
+});
+
