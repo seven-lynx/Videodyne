@@ -123,7 +123,7 @@ growing another responsibility.
 
 | Step | Where | What it does |
 |---|---|---|
-| 1 | `server.js:51` → `db.js:143-167` | refuses a config dir on a network share, moves an older database file to `videodyne.db` and opens or creates it, sets `WAL`, `foreign_keys`, `busy_timeout`, runs the schema (`db.js:14-125`), then `migrate()` (`db.js:169`) |
+| 1 | `server.js:51` → `db.js:144-168` | refuses a config dir on a network share, moves an older database file to `videodyne.db` and opens or creates it, sets `WAL`, `foreign_keys`, `busy_timeout`, runs the schema (`db.js:14-126`), then `migrate()` (`db.js:170`) |
 | 2 | `server.js:54-102` | Fastify instance, the CORS, HSTS and gzip `onSend` hooks, the image-body parser |
 | 3 | `server.js:84` | `initAuth` — the gate, then the six `/api/auth/*` routes |
 | 4 | `server.js:161-814` | the library, channel, schedule, settings, ad, promo and live routes |

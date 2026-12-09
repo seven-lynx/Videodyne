@@ -81,6 +81,7 @@ test('an old database gains the columns only migrate() knows about, and keeps it
     assert.ok(columns(db, 'libraries').includes('group_mode'));
     assert.ok(columns(db, 'channels').includes('grp'));
     assert.ok(columns(db, 'channels').includes('number_locked'), 'a number set by hand survives as a lock');
+    assert.ok(columns(db, 'channels').includes('medium'), 'a database written before the column existed gains it');
     assert.ok(columns(db, 'items').includes('artist'));
     assert.ok(columns(db, 'items').includes('album'));
     assert.ok(columns(db, 'blocks').includes('promo_id'));
@@ -93,6 +94,7 @@ test('an old database gains the columns only migrate() knows about, and keeps it
     assert.equal(lib.path, '/media/films');
     assert.equal(lib.group_mode, 'inferred', 'a NOT NULL column added later arrives with its default on an old row');
     assert.equal(db.prepare('SELECT key FROM channels WHERE id=1').get().key, 'films');
+    assert.equal(db.prepare('SELECT medium FROM channels WHERE id=1').get().medium, null, 'an existing channel has no medium, so every chip answers as it did');
     const item = db.prepare('SELECT title,path FROM items WHERE id=1').get();
     assert.equal(item.title, 'A Film');
     assert.equal(item.path, '/media/films/a.mkv');

@@ -191,7 +191,7 @@ hand-made "one channel" library gets. So a pack is curated the way a group chann
 What that group does not do is add a chip of its own. One chip per group would give every pack a tab
 holding the single channel the TV, Movies or Radio chip already lists, so a group of one channel never
 reaches `channels.grp` as its name (`src/channels.js:462-467`): it carries a **set label** instead.
-`stampChannelSets` (`src/channels.js:413-427`) writes `Signature` on a channel fed by starter packs only
+`stampChannelSets` (`src/channels.js:414-429`) writes `Signature` on a channel fed by starter packs only
 and `Custom` on one built from a group the owner named, and `syncLiveChannels` writes `Antenna` on the
 channels of a place the owner installed from iptv-org (a country, a broadcast area or a city, `Antenna`
 below) - one chip per set, and no chip at all when a set is empty. Both clients build a chip per distinct
@@ -342,17 +342,17 @@ hundreds of live streams fill `600-799` and then `900` and up, never a number a 
 | the roster, and which genre reaches which channel | `src/channels.js:22-134` |
 | the bands, and the number a network reserves | `src/channels.js:136-171` |
 | the one-time pass that lays an existing guide out | `src/channels.js:585-604` |
-| the music families and the station dial positions | `MUSIC_FAMILIES` (`src/channels.js:190-208`), and the lookup that picks one (`musicFamily`, `:232-247`) |
+| the music families and the station dial positions | `MUSIC_FAMILIES` (`src/channels.js:191-232`), and the lookup that picks one (`musicFamily`, `:233-248`) |
 | the genres that reach a channel but no station | `videoOnly` rows in `src/channels.js:212-222` |
 | the music channels the Music videos tab offers, the curator behind each, and the ones the owner pasted | `src/music.js` (the rows, `musicCatalog`, `musicOwned`, `channelUrl`, `addMusicLibrary`, `GET /api/music`, `POST /api/music/channels`), `musicGenres` (`src/channels.js`) for the genres a pasted channel may be filed under, `tools/music.mjs` (the check) |
 | a YouTube channel read as music videos: the artist split, the source's genres, and the Videos tab | `artistAndTitle` + `libraryGenres` + `scanUrl` (`src/youtube.js`), `libraries.genres` (`src/db.js:23`), the `youtube_music` branch of `scanLibrary` (`src/scanner.js:134-137`) |
 | the era table | `src/channels.js:217-236` |
 | the catch-alls | `src/channels.js:240-245` |
-| a starter pack's one channel, and the set chip it is under instead | `channel_group` + `group_mode='single'` on its `libraries` row (`src/starter.js`); `stampChannelSets` (`src/channels.js:413-428`) |
-| the place an antenna source was installed for, and the chip and cap it changes | `libraries.antenna` (`src/db.js:22`), `installAntenna` (`src/iptv.js:176-192`), `ANTENNA_CHIP` + `syncLiveChannels` (`src/channels.js:374`, `:620-680`) |
+| a starter pack's one channel, and the set chip it is under instead | `channel_group` + `group_mode='single'` on its `libraries` row (`src/starter.js`); `stampChannelSets` (`src/channels.js:414-429`) |
+| the place an antenna source was installed for, and the chip and cap it changes | `libraries.antenna` (`src/db.js:22`), `installAntenna` (`src/iptv.js:176-192`), `ANTENNA_CHIP` + `syncLiveChannels` (`src/channels.js:375`, `:621-681`) |
 | the countries, broadcast areas and cities a source can be installed for | `src/places.js` (the parse, the cache and the address), `GET /api/live/places`, `POST /api/live/antenna` (`src/server.js:538-558`) |
 | the `network` and `number_locked` columns | `src/db.js:53-57` (fresh), `src/db.js:160-165` (upgrade) |
-| the row the API sends, `network` included | `CHANNEL_COLUMNS` (`src/channels.js:177-178`) |
-| the guide's Networks and Genres chips, which filter that field for video | `FILTERS` (`public/app.js:49-62`) |
+| the row the API sends, `network` and `medium` included | `CHANNEL_COLUMNS` (`src/channels.js:178-179`) |
+| the guide's Networks and Genres chips, which filter that field for video, and the medium every medium-deciding chip reads | `mediumOf` + `FILTERS` (`public/app.js:51-68`) |
 | what a scan produces | `test/channelnames.test.js` |
 
