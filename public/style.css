@@ -182,7 +182,7 @@ a.sm:hover { background: var(--btn-h); }
 .modal.hidden { display: none; }
 .dlg { width: min(980px, 94vw); max-height: 90vh; min-width: 0; display: flex; flex-direction: column; background: var(--panel); border: 2px solid var(--frame); border-radius: var(--radius); text-transform: none; }
 .dlg header { display: flex; align-items: center; gap: 6px; padding: 10px 14px; border-bottom: 1px solid var(--panel-line); }
-/* The tabs are the dialog's index and there are ten of them: the strip takes the space between the wordmark and
+/* The tabs are the dialog's index and there are seven of them: the strip takes the space between the wordmark and
    Close and wraps inside it. Without a container of its own the row's min-content width (about 1230px) beat the
    declared `94vw` on a 1280px window, and the tail of the header - Close included - was painted outside the panel. */
 .dlg header .tabs { display: flex; align-items: center; gap: 2px; flex: 1 1 auto; min-width: 0; flex-wrap: wrap; }

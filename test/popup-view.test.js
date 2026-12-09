@@ -12,9 +12,9 @@ const src = fs.readFileSync(path.join(here, '..', 'public', 'app.js'), 'utf8');
 
 test('the pop-up switch sits in Presentation, beside lyrics', () => {
   const at = src.indexOf("boolField(s, 'popupsEnabled'");
-  assert.ok(at > 0, 'Setup > Settings has a switch for pop-ups');
-  const block = src.slice(src.indexOf("h('h3', {}, 'Presentation')"), src.indexOf("h('h3', {}, 'Language and subtitles')"));
-  assert.ok(block.includes("boolField(s, 'popupsEnabled'"), 'inside the Presentation block, where the other picture switches are');
+  assert.ok(at > 0, 'Setup > Presentation has a switch for pop-ups');
+  const block = src.slice(src.indexOf('async function tabPresentation(body)'), src.indexOf("h('h3', {}, 'Language and subtitles')"));
+  assert.ok(block.includes("boolField(s, 'popupsEnabled'"), 'inside the Presentation screen, where the other picture switches are');
   assert.ok(block.indexOf("boolField(s, 'lyrics'") < block.indexOf("boolField(s, 'popupsEnabled'"), 'after lyrics, which is its sibling');
 });
 test('the guide editor carries the per-channel switch beside the advert one', () => {

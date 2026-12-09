@@ -1498,15 +1498,17 @@ async function openSetup() {
 function renderSetup() {
   stopAnnouncerSample(); // a tab switch or a re-render ends the sample it was auditioning
   const m = $('#modal');
-  const tabs = [['libraries', 'Libraries'], ['channels', 'Channels'], ['ads', 'Ads'], ['announce', 'Announcements'], ['settings', 'Settings'], ['appearance', 'Appearance'], ['network', 'Network'], ['diagnostics', 'Diagnostics']];
+  // Seven screens, each one subject, in the order a person uses them: a channel, the sources behind it,
+  // how it looks and sounds, how it is built, its adverts, who can reach it, and what the machine is doing.
+  const tabs = [['channels', 'Channels'], ['libraries', 'Libraries'], ['presentation', 'Presentation'], ['playback', 'Playback'], ['ads', 'Ads'], ['access', 'Access'], ['diagnostics', 'Diagnostics']];
   const body = h('div', { class: 'body' });
   m.replaceChildren(h('div', { class: 'dlg' },
     h('header', {}, h('img', { src: '/img/logo.png', alt: 'Videodyne', style: 'height:30px;margin-right:10px' }), h('b', { style: 'margin-right:12px' }, 'Setup'),
-      // the eight tabs live in their own strip: it wraps inside the header instead of pushing Close past the panel's edge
+      // the seven tabs live in their own strip: it wraps inside the header instead of pushing Close past the panel's edge
       h('div', { class: 'tabs' }, tabs.map(([k, l]) => h('button', { class: `tab ${k === setupTab ? 'on' : ''}`, onclick: () => { setupTab = k; renderSetup(); } }, l))),
       h('button', { class: 'x', onclick: closeModal }, 'Close ✕')), body));
   clearInterval(pollTimer);
-  ({ libraries: tabLibraries, channels: tabChannels, ads: tabAds, announce: tabAnnounce, settings: tabSettings, appearance: tabAppearance, network: tabNetwork, diagnostics: tabDiagnostics })[setupTab](body);
+  ({ channels: tabChannels, libraries: tabLibraries, presentation: tabPresentation, playback: tabPlayback, ads: tabAds, access: tabAccess, diagnostics: tabDiagnostics })[setupTab](body);
 }
 
 const LIB_TYPES = {
@@ -1707,7 +1709,8 @@ async function tabLibraries(body) {
   const status = h('div', {});
   const list = h('div', {});
   const liveBox = h('div', {});
-  body.append(status, h('h3', {}, 'Your libraries'), list, h('h3', {}, 'Add a library'), addLibraryForm(() => { reload(); poll(); }, ['tv', 'movies', 'music', 'clips', 'radio', 'talk_interviews', 'talk_podcasts', 'talk_audiobooks']),
+  const scanBox = h('div', {});
+  body.append(status, h('h3', {}, 'Your libraries'), list, scanBox, h('h3', {}, 'Add a library'), addLibraryForm(() => { reload(); poll(); }, ['tv', 'movies', 'music', 'clips', 'radio', 'talk_interviews', 'talk_podcasts', 'talk_audiobooks']),
     h('h3', {}, 'Or add a YouTube channel'),
     h('p', { class: 'note' }, 'A channel URL, not a folder: its uploads become one channel and play from YouTube, resolved with yt-dlp as they air, so nothing is downloaded. Tick full-length to keep only videos 40 minutes or longer, which turns a highlights feed into a replay channel stored as films. Off until you add one, and the public-domain and Creative Commons uploaders in the Signature guide are the ones its docs recommend.'),
     addYoutubeForm(() => { reload(); poll(); }),
@@ -1717,6 +1720,21 @@ async function tabLibraries(body) {
     h('p', { class: 'note' }, 'Music videos: video files with an Artist - Title name (or a <musicvideo> NFO). Radio: audio files; tags are read from the files. Both build themed channels automatically. Live TV and news streams are added on the Channels tab, as a playlist link or one of the suggested lists there; the source then lands below, under Your live sources, with its streams and its own switches.'),
     liveBox);
   const poll = () => scanStatus(status, reload);
+  // How the folders are read, under the table they are read into: the button that starts a scan is on that
+  // table, so the interval and the switch that decide whether one ever runs unprompted belong beside it.
+  Promise.all([api('/api/settings'), api('/api/scan')])
+    .then(([s, sc]) => {
+      const mins = Math.round((Date.now() - sc.finished) / 60000);
+      const lastScan = sc.finished ? `Last scan ${mins < 1 ? 'just now' : mins < 120 ? `${mins} min ago` : `${Math.round(mins / 60)} h ago`}` : 'Not scanned yet';
+      const next = sc.nextAuto ? ` · next automatic scan ${sc.nextAuto <= Date.now() ? 'any moment' : 'in ' + Math.max(1, Math.round((sc.nextAuto - Date.now()) / 60000)) + ' min'}` : '';
+      scanBox.replaceChildren(
+        h('h3', {}, 'Scanning'),
+        boolField(s, 'autoScan', 'Rescan libraries automatically', 'Picks up new, changed and removed media. Scans are incremental, so they are quick.'),
+        numField(s, 'scanIntervalMinutes', 'Rescan every (minutes)', 'Network shares give no change notifications, so Videodyne checks on this interval.', { min: 5 }),
+        boolField(s, 'scanOnStartup', 'Scan when Videodyne starts', ''),
+        h('p', { class: 'note' }, lastScan + next + (sc.running ? ' · scanning…' : '')));
+    })
+    .catch(() => {});
   async function reload() {
     // A pack has its own table on the Channels tab and a music-video curator its own beside it, each
     // with its own Add / on-off / Remove, so they are filtered out here: one channel, one row
@@ -1726,7 +1744,7 @@ async function tabLibraries(body) {
       h('div', { class: 'row2' }, h('button', { onclick: async () => { await api('/api/scan', { method: 'POST', body: {} }); poll(); } }, 'Scan all libraries')));
     // A live source's streams are tested over the seconds after it is added, so the table redraws itself once more
     // while any of them is still out. `pollTimer` is the scan's own tick, and its first pass clears it, so this asks
-    // for one more render instead of holding an interval - the shape the Announcements tab uses for a download.
+    // for one more render instead of holding an interval - the shape the Presentation tab uses for a voice download.
     if (await liveSources(liveBox, reload, poll)) setTimeout(() => { if (setupTab === 'libraries') renderSetup(); }, 6000);
   }
   reload(); poll();
@@ -2196,7 +2214,7 @@ async function tabAds(body) {
 function moreVoices(st) {
   const more = st.voices.filter((v) => !v.installed && (v.installable || v.installing || v.error));
   if (!more.length) return '';
-  if (more.some((v) => v.installing)) setTimeout(() => { if (setupTab === 'announce') renderSetup(); }, 3000);
+  if (more.some((v) => v.installing)) setTimeout(() => { if (setupTab === 'presentation') renderSetup(); }, 3000);
   return h('div', { class: 'row2', style: 'align-items:flex-start' }, h('label', { style: 'width:280px' }, 'More voices'),
     h('div', {}, more.map((v) => h('div', { style: 'margin-bottom:6px' },
       h('button', { disabled: v.installing, onclick: async () => { await api(`/api/promo/voices/${v.id}/install`, { method: 'POST' }); renderSetup(); } },
@@ -2205,8 +2223,48 @@ function moreVoices(st) {
       h('p', { class: 'note' }, 'A one-off download from the Piper voice library, kept in your config folder. The "high quality" voices sound the most natural. Choosing a different voice re-plans the announcements.')));
 }
 
-async function tabAnnounce(body) {
+/**
+ * One screen for how a channel looks and sounds: the bug, idents and the overnight closedown, the music
+ * extras (lyrics, pop-up facts, the radio look), the language it prefers and the subtitles it burns in, the
+ * theme and the one behavior this browser remembers, and the announcer. Each was a heading of the old
+ * Settings scroll or a tab of its own, and all of them answer the same question.
+ */
+async function tabPresentation(body) {
   const [s, st] = await Promise.all([api('/api/settings'), api('/api/promo/status')]);
+  body.append(
+    h('h3', { style: 'margin-top:0' }, 'On screen'),
+    boolField(s, 'channelBug', 'Channel bug on programs', 'A small channel logo (add logos in the Channels tab) or, without one, the channel name, in the top-right corner.'),
+    boolField(s, 'identsEnabled', 'Station idents', 'A short ident before each program: by default a generated 5 second card (big channel number and name), or your own clips if you add a Station idents folder in the Ads tab. Re-plans the schedule.'),
+    boolField(s, 'signOffEnabled', 'Closedown overnight', 'TV and movie channels show a test card and tone between these times, then start up again. The guide shows "Off air".'),
+    h('div', { class: 'row2' }, h('label', { style: 'width:280px' }, 'Closedown from / to'),
+      h('input', { type: 'time', style: 'width:120px', value: s.signOffFrom, onchange: (e) => put({ signOffFrom: e.target.value }) }),
+      h('input', { type: 'time', style: 'width:120px', value: s.signOffTo, onchange: (e) => put({ signOffTo: e.target.value }) })),
+    h('h3', {}, 'Music'),
+    boolField(s, 'lyrics', 'Show lyrics on music radio', 'Uses a .lrc (time-synced), .srt or .txt file with the same name as the track, or lyrics stored in the file tags. Plain text is paged across the song as an estimate.'),
+    boolField(s, 'popupsEnabled', 'Pop-up facts on music videos', 'Short trivia burned into a music video, clear of the track lower third: from MusicBrainz, Wikidata, Wikipedia and the NFO beside the file. A track with nothing to say airs exactly as it does now, and nothing is fetched while it plays.'),
+    h('div', { class: 'row2' }, h('label', { style: 'width:280px' }, 'Radio station look'),
+      h('select', { onchange: async (e) => { await put({ radioStyle: e.target.value }); renderSetup(); } },
+        [['classic', 'Classic: waveform over a dark background'], ['blur', 'Blurred cover as the backdrop, with the waveform'], ['bars', 'Frequency bars (visualizer)']].map(([v, l]) => h('option', { value: v, selected: v === (s.radioStyle || 'classic') }, l))),
+      h('span', { class: 'note' }, 'How music radio stations are drawn. Applies from the next track.')),
+    h('h3', {}, 'Language and subtitles'),
+    h('div', { class: 'row2' }, h('label', { style: 'width:280px' }, 'Preferred language'),
+      h('select', { onchange: async (e) => { await put({ language: e.target.value }); renderSetup(); } },
+        [['eng', 'English'], ['fre', 'French'], ['ger', 'German'], ['spa', 'Spanish'], ['ita', 'Italian'], ['jpn', 'Japanese'], ['kor', 'Korean'], ['chi', 'Chinese'], ['rus', 'Russian'], ['por', 'Portuguese'], ['dut', 'Dutch'], ['wel', 'Welsh']].map(([v, l]) => h('option', { value: v, selected: v === s.language }, l))),
+      h('span', { class: 'note' }, 'If a file has several audio tracks, the one in this language is used.')),
+    h('div', { class: 'row2' }, h('label', { style: 'width:280px' }, 'Subtitles'),
+      h('select', { onchange: async (e) => { await put({ subtitleMode: e.target.value }); renderSetup(); } },
+        [['foreign', 'Only when there is no audio in my language'], ['always', 'Always, when the file has them'], ['off', 'Never']].map(([v, l]) => h('option', { value: v, selected: v === s.subtitleMode }, l))),
+      h('span', { class: 'note' }, 'Subtitles are burned into the picture (a live stream has no subtitle menu): from a file beside the video such as Movie.en.srt, or a text track inside it. Tracks inside a file are prepared in the background the first time, so the first showing may not have them. Forced subtitles for foreign dialogue are included.')));
+  appearanceBlock(body);
+  announcerBlock(body, s, st);
+}
+
+/**
+ * The announcer and what it reads. A section of Presentation rather than a tab of its own (plan SETUP Q1):
+ * the voice is how a channel sounds, and the switch, the voice, its volume and what it says are one answer.
+ * `s` and `st` are the settings and the engine's own status, both already read by the tab above.
+ */
+function announcerBlock(body, s, st) {
   // A voice this engine cannot load is never offered: picking it would leave the announcements silent,
   // which is exactly what "the default voice does not play" turned out to be.
   const installed = st.voices.filter((v) => v.installed);
@@ -2237,6 +2295,7 @@ async function tabAnnounce(body) {
     } catch { sampleMsg.textContent = 'The sample could not be played'; }
   };
   body.append(
+    h('h3', {}, 'Announcements'),
     st.available ? '' : h('p', { class: 'err' }, 'The speech engine (Piper) is not installed on the machine running the server, so announcements are switched off. The desktop app can add it from Setup > Diagnostics.'),
     broken.length ? h('p', { class: 'err' }, `${broken.map((v) => v.label).join(', ')} cannot be used by this speech engine: ${broken[0].problem}. Those voices are left out of the list above, because choosing one would leave the announcements silent.`) : '',
     st.available && !installed.length ? h('p', { class: 'err' }, 'Piper is installed, but no announcer voice is: install one below.') : '',
@@ -2275,47 +2334,33 @@ function securityBlock(enabled, key) {
   return h('div', {}, rows);
 }
 
-async function tabSettings(body) {
-  const [s, sc, hwi, au] = await Promise.all([api('/api/settings'), api('/api/scan'), api('/api/hw'), api('/api/auth/status')]);
+/**
+ * One screen for who can reach this server: the password and the access key an app uses instead of it, then
+ * the addresses it answers on, whether other devices may connect, TLS, and what the internet sees. The
+ * password was a heading of Settings while the network it protects had a tab of its own; they are one
+ * screen because they answer one question - can I watch this away from home (plan SETUP Q2).
+ */
+async function tabAccess(body) {
+  const au = await api('/api/auth/status');
   const apiKey = au.enabled ? (await api('/api/auth/key')).key : '';
-  const ago = (ms) => { const m = Math.round((Date.now() - ms) / 60000); return m < 1 ? 'just now' : m < 120 ? `${m} min ago` : `${Math.round(m / 60)} h ago`; };
-  const lastScan = sc.finished ? `Last scan ${ago(sc.finished)}` : 'Not scanned yet';
-  const next = sc.nextAuto ? ` · next automatic scan ${sc.nextAuto <= Date.now() ? 'any moment' : 'in ' + Math.max(1, Math.round((sc.nextAuto - Date.now()) / 60000)) + ' min'}` : '';
+  body.append(h('h3', { style: 'margin-top:0' }, 'Password and access key'), securityBlock(au.enabled, apiKey));
+  await networkBlock(body);
+}
+
+/**
+ * One screen for how a channel is built and how far back it can be rewound: the buffer and the on-demand
+ * plays, the scheduling preferences, the stream size and the encoder (with this machine's own verdict), and
+ * the sizes a channel is cut at. It is the screen that decides what ffmpeg is asked to do.
+ */
+async function tabPlayback(body) {
+  const [s, hwi] = await Promise.all([api('/api/settings'), api('/api/hw')]);
   body.append(
-    h('h3', { style: 'margin-top:0' }, 'Library scanning'),
-    boolField(s, 'autoScan', 'Rescan libraries automatically', 'Picks up new, changed and removed media. Scans are incremental, so they are quick.'),
-    numField(s, 'scanIntervalMinutes', 'Rescan every (minutes)', 'Network shares give no change notifications, so Videodyne checks on this interval.', { min: 5 }),
-    boolField(s, 'scanOnStartup', 'Scan when Videodyne starts', ''),
+    h('h3', { style: 'margin-top:0' }, 'Playback'),
     numField(s, 'pauseBufferMinutes', 'Pause / rewind buffer (minutes)', 'How far back you can pause or rewind live TV (0 = off, max 30). Kept in RAM on the server (about 20 MB per minute per watched channel).', { min: 0 }),
     numField(s, 'vodSessions', 'On-demand plays at once', 'How many on-demand plays this server may encode together, 1 to 8. Each one is an ffmpeg process here, like a watched channel; a film a browser can play directly never counts.', { min: 1 }),
-    h('div', { class: 'row2' }, h('button', { onclick: async () => { await api('/api/scan', { method: 'POST', body: {} }); setTimeout(renderSetup, 800); } }, 'Scan now'), h('span', { class: 'note' }, lastScan + next + (sc.running ? ' · scanning…' : ''))),
-    h('h3', {}, 'Security'),
-    securityBlock(au.enabled, apiKey),
     h('h3', {}, 'Smart scheduling'),
     boolField(s, 'autoDaypart', 'Schedule to suit the time of day', 'Uses your genres and age ratings: cartoons and family shows after school and on Saturday mornings, mature and horror late at night, factual by day. Soft preferences, so channels never run dry. Re-plans the schedule.'),
     boolField(s, 'eraAds', 'Match adverts to the era', 'A 1990s program gets 1990s adverts more often. Videodyne reads the year from the ad title or folder name ("1994", "1990s", "80s"). Ads with no year are unaffected.'),
-    h('h3', {}, 'Presentation'),
-    boolField(s, 'channelBug', 'Channel bug on programs', 'A small channel logo (add logos in the Channels tab) or, without one, the channel name, in the top-right corner.'),
-    boolField(s, 'lyrics', 'Show lyrics on music radio', 'Uses a .lrc (time-synced), .srt or .txt file with the same name as the track, or lyrics stored in the file tags. Plain text is paged across the song as an estimate.'),
-    boolField(s, 'popupsEnabled', 'Pop-up facts on music videos', 'Short trivia burned into a music video, clear of the track lower third: from MusicBrainz, Wikidata, Wikipedia and the NFO beside the file. A track with nothing to say airs exactly as it does now, and nothing is fetched while it plays.'),
-    boolField(s, 'identsEnabled', 'Station idents', 'A short ident before each program: by default a generated 5 second card (big channel number and name), or your own clips if you add a Station idents folder in the Ads tab. Re-plans the schedule.'),
-    boolField(s, 'signOffEnabled', 'Closedown overnight', 'TV and movie channels show a test card and tone between these times, then start up again. The guide shows "Off air".'),
-    h('div', { class: 'row2' }, h('label', { style: 'width:280px' }, 'Closedown from / to'),
-      h('input', { type: 'time', style: 'width:120px', value: s.signOffFrom, onchange: (e) => put({ signOffFrom: e.target.value }) }),
-      h('input', { type: 'time', style: 'width:120px', value: s.signOffTo, onchange: (e) => put({ signOffTo: e.target.value }) })),
-    h('h3', {}, 'Language and subtitles'),
-    h('div', { class: 'row2' }, h('label', { style: 'width:280px' }, 'Preferred language'),
-      h('select', { onchange: async (e) => { await put({ language: e.target.value }); renderSetup(); } },
-        [['eng', 'English'], ['fre', 'French'], ['ger', 'German'], ['spa', 'Spanish'], ['ita', 'Italian'], ['jpn', 'Japanese'], ['kor', 'Korean'], ['chi', 'Chinese'], ['rus', 'Russian'], ['por', 'Portuguese'], ['dut', 'Dutch'], ['wel', 'Welsh']].map(([v, l]) => h('option', { value: v, selected: v === s.language }, l))),
-      h('span', { class: 'note' }, 'If a file has several audio tracks, the one in this language is used.')),
-    h('div', { class: 'row2' }, h('label', { style: 'width:280px' }, 'Subtitles'),
-      h('select', { onchange: async (e) => { await put({ subtitleMode: e.target.value }); renderSetup(); } },
-        [['foreign', 'Only when there is no audio in my language'], ['always', 'Always, when the file has them'], ['off', 'Never']].map(([v, l]) => h('option', { value: v, selected: v === s.subtitleMode }, l))),
-      h('span', { class: 'note' }, 'Subtitles are burned into the picture (a live stream has no subtitle menu): from a file beside the video such as Movie.en.srt, or a text track inside it. Tracks inside a file are prepared in the background the first time, so the first showing may not have them. Forced subtitles for foreign dialogue are included.')),
-    h('div', { class: 'row2' }, h('label', { style: 'width:280px' }, 'Radio station look'),
-      h('select', { onchange: async (e) => { await put({ radioStyle: e.target.value }); renderSetup(); } },
-        [['classic', 'Classic: waveform over a dark background'], ['blur', 'Blurred cover as the backdrop, with the waveform'], ['bars', 'Frequency bars (visualizer)']].map(([v, l]) => h('option', { value: v, selected: v === (s.radioStyle || 'classic') }, l))),
-      h('span', { class: 'note' }, 'How music radio stations are drawn. Applies from the next track.')),
     h('h3', {}, 'Video encoding'),
     h('div', { class: 'row2' }, h('label', { style: 'width:280px' }, 'Stream size'),
       h('select', { onchange: async (e) => { await put({ streamHeight: Number(e.target.value) }); renderSetup(); } },
@@ -2335,7 +2380,6 @@ async function tabSettings(body) {
     numField(s, 'movieStudioMinFilms', 'Films needed for a studio channel', '', { min: 1 }),
     boolField(s, 'movieDecadeChannels', 'Movie decade channels', 'e.g. 1990s Cinema.'),
     h('p', { class: 'note' }, 'Changes rebuild the channels and re-plan everything that has not aired yet. Stream quality is set with environment variables (VIDEODYNE_WIDTH, VIDEODYNE_HEIGHT, VIDEODYNE_CRF).'));
-  if (desktopUpdates) body.append(desktopUpdatesBlock());
 }
 
 // ---- the desktop app's own update channel ---------------------------------------------------------
@@ -2478,16 +2522,23 @@ async function tabDiagnostics(body) {
       : 'Install a missing binary, or point FFMPEG_PATH, FFPROBE_PATH or YTDLP_PATH at it and restart: a missing one costs that one feature, never the channel. The encoder is chosen at start-up and proven with a real test encode, so the CPU is used whenever the GPU refuses the job.'),
   );
   if (buf && buf.note) body.append(h('p', { class: 'note' }, buf.note));
+  // The desktop app's own update channel: it lived on Settings while that tab held everything, and it
+  // belongs where a person looks when a channel will not play (the Piper sentence above sends them here).
+  if (desktopUpdates) body.append(desktopUpdatesBlock());
 }
 
-// ---- Network: what this connection actually is - the tab that answers "can I watch this away from home" ------------------------------------------------------
+// ---- Access, part 2: what this connection actually is - the half of "can I watch this away from home" that only the network can answer --------------
 /**
  * The addresses to type, and the one thing this server cannot see for itself: the public address. That
  * question is asked only when the button is pressed (`POST /api/network/lookup`, `src/network.js`), so
- * opening this tab costs no call out, and an empty `VIDEODYNE_ECHO_URL` leaves the public row out rather
+ * drawing this block costs no call out, and an empty `VIDEODYNE_ECHO_URL` leaves the public row out rather
  * than failing. Nothing here changes a setting: it reports, and the routes are in `docs/REMOTE.md`.
  */
-async function tabNetwork(body) {
+async function networkBlock(box) {
+  // Its own pane: "Ask the internet" redraws this block, and Access draws the password and key above it,
+  // so a redraw into the tab's body would take the key with it.
+  const pane = h('div', {});
+  box.append(pane);
   // The desktop window can put this server on the network; a browser tab cannot, and says so instead of
   // offering a switch that would change nothing. `r` is the shell's own answer, measured on this machine.
   const desk = (window.videodyneDesktop && window.videodyneDesktop.reach) || null;
@@ -2547,7 +2598,7 @@ async function tabNetwork(body) {
         btn.disabled = false;
       };
       return h('div', {},
-        h('h3', { style: 'margin-top:0' }, 'Pair a device'),
+        h('h3', {}, 'Pair a device'),
         h('p', { class: 'note' }, address
           ? `The app needs this address and eight characters, so nothing has to be copied by hand. Server address: ${address}`
           : 'The app needs an address on your network, and this server is answering on this computer only: turn on "Let other devices connect" (or set VIDEODYNE_HOST=0.0.0.0, docs/REMOTE.md), then pair.'),
@@ -2636,9 +2687,9 @@ async function tabNetwork(body) {
       h('p', { class: 'note' }, verdict),
       pub && pub.note ? h('p', { class: 'note' }, pub.note) : null,
       error ? h('p', { class: 'err' }, error) : null,
-      h('p', { class: 'note' }, 'A phone on mobile data is the only proof that any of this works from outside. Nothing on this tab changes a setting.'),
+      h('p', { class: 'note' }, 'A phone on mobile data is the only proof that any of this works from outside. Nothing here changes a setting.'),
     ];
-    body.replaceChildren(...nodes.filter(Boolean));
+    pane.replaceChildren(...nodes.filter(Boolean));
   };
   draw(await api('/api/network'), null);
 }
@@ -2654,10 +2705,14 @@ const THEMES = [
   ['satellite', 'Satellite (classic)', ['#c8dcf4', '#1d3fae', '#ffd90f', '#1c2672']],
   ['satellite-hd', 'Satellite HD', ['#0a2a6e', '#2f6fc4', '#ffd90f', '#ffffff']],
 ];
-function tabAppearance(body) {
+/**
+ * The one thing this browser remembers, and the theme it draws: both are stored in `localStorage`, not on
+ * the server, so a television and a laptop can look different. The last section of Presentation.
+ */
+function appearanceBlock(body) {
   const cur = document.documentElement.dataset.theme;
   body.append(
-    h('h3', { style: 'margin-top:0' }, 'Behavior'),
+    h('h3', {}, 'Behavior'),
     h('div', { class: 'row2' }, h('label', {}, h('input', { type: 'checkbox', checked: autoFullscreen(), onchange: (e) => remember('autofs', e.target.checked ? '1' : '0') }), ' Go fullscreen when I select a program'),
       h('span', { class: 'note' }, 'Off: the channel plays in the small preview and you press Enter on it again (or F) for fullscreen.')),
     h('h3', {}, 'Theme'), h('p', { class: 'note' }, 'Behavior and theme are remembered in this browser.'),
