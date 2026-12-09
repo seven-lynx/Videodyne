@@ -193,8 +193,9 @@ picture, the library and Skip Ads all drew at channel 0.2.12 build 24, with the 
   **TV mode** is that window on the whole screen with nothing around it, for a machine that drives one
   television: no title bar, no panel, and **Quit** where the close button would have been - in the guide's
   footer and in the corner of the picture, two presses, the second of which is the same `app.quit()` the
-  menu's Quit makes. It is drawn only where the desktop shell answers the page, so a browser tab carries
-  neither the control nor any other sign of it.
+  menu's Quit makes. It is drawn only in TV mode, so a browser tab carries neither the control nor any
+  other sign of it, and neither does a desktop window that was only filled to the screen: that one still
+  has a title bar, a menu and `Esc`.
 - **The desktop app updates itself, and says which copies cannot.** An installed copy reads
   `latest.yml` from the `desktop-v*` releases (`desktop/update.js`): the Windows installer and the Linux
   AppImage replace their own files, while a portable exe and a `.deb`/`.rpm` are told where to download,

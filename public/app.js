@@ -879,11 +879,12 @@ addEventListener('pagehide', leave);
 window.videodyneDesktop?.onLeave?.(() => stopPlaying());
 
 // ---- the way out of a screen with nothing around it (TV mode) -------------------------------------
-// The desktop shell can put its window on the whole screen, which is the shape a television wants and a
+// The desktop shell can lock its window to the whole screen, which is the shape a television wants and a
 // trap for a remote: no title bar to close, and a Pi under a TV may show no tray icon to bring it back
 // from. So the page carries the way out, in the two places a viewer looks for one - the guide's footer
-// beside Setup, and the corner of the picture - and only where the shell is there to answer, which is the
-// rule the Settings block and the Diagnostics tab already follow: a browser tab draws neither.
+// beside Setup, and the corner of the picture - and only while the shell says it is in TV mode, which is
+// the rule the Settings block and the Diagnostics tab already follow: a browser tab draws neither, and
+// neither does a desktop window that simply filled the screen.
 //
 // The press that quits is the second one. The shell holds the clock and the rule (`desktop/window.js`,
 // `exitPress`), and says which press this was in the state it pushes back, so this file draws an answer
@@ -895,15 +896,16 @@ const tvExitChip = h('button', { class: 'tvexit hidden', title: 'Quit Videodyne'
 $('#player').append(tvExitChip);
 let winState = { kiosk: false, fullscreen: false, confirm: false };
 /**
- * Draw the two exits, or take them away. The shell on the whole screen is the one case that needs them,
- * and there are two shapes of it: the guide up (the footer is the page's bottom bar, so the button is
- * there, beside Setup) and the picture filling the screen on top of it (then the footer is behind the
- * picture, and the chip in its corner is the one that can be pressed). Never both, and never in a window
- * that still has a title bar to close.
+ * Draw the two exits, or take them away. A window locked to the television is the only case that needs
+ * them - it has no title bar to close and no menu on screen - and there are two shapes of it: the guide up
+ * (the footer is the page's bottom bar, so the button is there, beside Setup) and the picture filling the
+ * screen on top of it (then the footer is behind the picture, and the chip in its corner is the one that
+ * can be pressed). Never both, and never in a window that still has a title bar of its own: a desktop
+ * someone filled the screen with F11 has Escape, the menu and its close button, so it draws neither.
  */
 function paintTvExit() {
   if (!shellWindow) return;
-  const tv = winState.fullscreen, picture = !!document.fullscreenElement;
+  const tv = winState.kiosk, picture = !!document.fullscreenElement;
   tvExit.classList.toggle('hidden', !tv || picture);
   tvExitChip.classList.toggle('hidden', !tv || !picture);
   tvExit.textContent = winState.confirm ? '⏻ Press again' : '⏻ Quit';

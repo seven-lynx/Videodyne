@@ -13,7 +13,8 @@ A window around your Videodyne server's web UI, for a PC. Enter the server addre
   **Videodyne ▸ TV mode (full screen)**, or `"kiosk": true` in the profile. A screen with no title bar has
   no close button, so the page carries one - **Quit** in the guide's footer and in the corner of the
   picture, in two presses, the second of which quits and therefore stops any server this window carries.
-  `Esc` is still an ordinary window, and nothing new appears in a browser tab.
+  Accepting F11 draws none of that: a filled window still has its title bar, its menu and `Esc`. `Esc` is
+  still an ordinary window, and nothing new appears in a browser tab.
 - **A television's remote works** where the machine has HDMI-CEC, which a Raspberry Pi does: the app starts
   `cec-client` itself and turns each press into the key the page already answers - the arrows browse and
   step channels, OK tunes, Exit goes back, and the power button takes the same two-press way out as the

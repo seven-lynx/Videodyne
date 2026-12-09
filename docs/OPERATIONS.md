@@ -125,7 +125,8 @@ whole screen, with no title bar and no panel, and `"kiosk": true` in its profile
 brings the way out with it, because a screen with nothing around it has no close button: **Quit** sits in
 the guide's footer and in the corner of the picture, and it takes two presses - the second stops the guide
 for every television pointed at this box, which is what the menu's **Quit** does. `Esc` returns an
-ordinary window without stopping anything.
+ordinary window without stopping anything. Filling the window with F11 is not TV mode and draws no **Quit**
+of its own: that window keeps its title bar, its menu and `Esc`.
 
 To have it come up with the Pi, add the launcher to the session - `~/.config/autostart/videodyne.desktop`,
 a `[Desktop Entry]` with `Type=Application` and `Exec=videodyne`. There is no service and no kiosk session
