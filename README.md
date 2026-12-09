@@ -48,7 +48,7 @@ Install with `apt`, not `dpkg -i`: that is what pulls `ffmpeg` and the fonts the
 
 - **With the app:** closing the window hides it rather than ending it, because the server inside is still serving every TV and phone pointed at the box. **Quit** is the one action that stops the guide, and it stops it for everyone watching.
 - **Headless:** the guide is at `http://<your-pi>:8420`, and `sudo systemctl status videodyne-server` says whether it is up. The database, the covers and the settings live in `/var/lib/videodyne`: `apt remove` keeps them, `apt purge` deletes them. Change a setting with `sudo systemctl edit videodyne-server` rather than editing a file an upgrade replaces.
-- **Speed:** the Pi encodes on its CPU like any other machine, so the [one core per channel at 720p](#performance) rule is the one to plan against, and **Setup > Settings > Video encoding** is where the stream size drops to 576p or 480p if a second channel at once is too much for the board.
+- **Speed:** the Pi encodes on its CPU like any other machine, so the [one core per channel at 720p](#performance) rule is the one to plan against, and **Setup > Playback > Video encoding** is where the stream size drops to 576p or 480p if a second channel at once is too much for the board.
 - The arm64 packages are new: CI builds them, and they have not run on real Pi hardware yet. [Please tell me how it goes](https://github.com/seven-lynx/Videodyne/issues/new/choose).
 
 What each package does in full — upgrading, what closing the window does, and the unit — is in [docs/OPERATIONS.md](docs/OPERATIONS.md#the-raspberry-pi-package), with the headless half in its [own section](docs/OPERATIONS.md#the-headless-server-package).
@@ -253,12 +253,13 @@ Rename, renumber or switch off anything in **Setup**. Your edits survive rescans
   <img src="Images/Screenshots/web-setup-appearance.jpg" alt="Appearance: nine themes" width="48%">
 </p>
 
-1. **Libraries**: add a folder and say what's in it: *TV Shows*, *Movies*, *Music videos*, *Radio* (and the spoken-word types) feed channels; *Ads* folders feed ad breaks. Every live source is listed here too - a playlist, one stream, a broadcast area - with the streams it holds, its own switches and the re-test that clears the dead ones.
-2. **Channels**: everything that makes a channel of its own is added here - a Signature pack, a music-video curator, a live link, a channel of your own, a playlist link - and here you check what was built (there is a search box), rename or renumber things, switch channels on and off, upload a logo.
-3. **Ads** (optional): turn on ad breaks, set how long and how often, add a whole decade of commercials in one click, or your own ad folders and links.
-4. **Announcements**: switch the voice-overs on or off, pick the voice (with a sample button) or install more, and choose how many programs to mention.
-5. **Settings**: automatic rescans, the pause/rewind buffer, how many channels get created, presentation (logos, idents, closedown, dayparting, lyrics), video encoding, and security.
-6. **Appearance**: pick a theme, and whether selecting a program jumps straight to fullscreen.
+1. **Channels**: everything that makes a channel of its own is added here - a Signature pack, a music-video curator, a live link, a channel of your own, a playlist link - and here you check what was built (there is a search box), rename or renumber things, switch channels on and off, upload a logo.
+2. **Libraries**: add a folder and say what's in it: *TV Shows*, *Movies*, *Music videos*, *Radio* (and the spoken-word types) feed channels; *Ads* folders feed ad breaks. Every live source is listed here too - a playlist, one stream, a broadcast area - with the streams it holds, its own switches and the re-test that clears the dead ones. How often the folders are read sits under the table of them, beside the button that scans now.
+3. **Presentation**: how a channel looks and sounds - the channel bug, station idents, the overnight closedown, lyrics, pop-up facts, the radio look, language and subtitles, the announcer (voice, volume, how many programs it mentions), the theme, and whether selecting a program goes fullscreen.
+4. **Playback**: the pause/rewind buffer, how many on-demand plays run at once, video encoding (stream size and hardware), smart scheduling, and the sizes that decide which channels get built.
+5. **Ads** (optional): turn on ad breaks, set how long and how often, add a whole decade of commercials in one click, or your own ad folders and links.
+6. **Access**: the password and the access key an app uses instead of it, pairing a device, the addresses this server answers on, whether other devices may connect, TLS, and what the internet sees.
+7. **Diagnostics**: the server, the font and the encoder, the four binaries and a button to install one, the desktop app's own updates, and what is on air right now.
 
 ### Music, radio and live channels
 
@@ -271,7 +272,7 @@ Rename, renumber or switch off anything in **Setup**. Your edits survive rescans
 | Audiobooks (`.m4b`, or a folder of chapter files per book) | **Radio: audiobooks** | One station: one book at a time, chapters in order, then the next book. Tick *one channel per show / book* in Setup > Libraries for a channel per book that always plays in order and loops |
 | `.m3u` / `.m3u8` playlist, single stream, or YouTube live URL | **Channels** tab (*Live TV / IPTV*, listed on Libraries) | One channel per stream, numbered from 600; dead streams hidden |
 
-**Lyrics:** put a `.lrc` (time-synced), `.srt` or `.txt` file next to a track with the same name (`01 - Song.flac` + `01 - Song.lrc`), or keep them in the file tags, and they appear under the cover art. Synced lyrics follow the song; plain text is paged across it as an estimate. Switch it off in Setup > Settings.
+**Lyrics:** put a `.lrc` (time-synced), `.srt` or `.txt` file next to a track with the same name (`01 - Song.flac` + `01 - Song.lrc`), or keep them in the file tags, and they appear under the cover art. Synced lyrics follow the song; plain text is paged across it as an estimate. Switch it off in **Setup > Presentation**.
 
 <p align="center">
   <img src="Images/Screenshots/radio-lyrics.gif" alt="A radio station: cover art, now-playing text, time-synced lyrics and a live waveform" width="560"><br>
@@ -417,7 +418,7 @@ adb install -r app/build/outputs/apk/tv/debug/app-tv-debug.apk
 ## Performance
 
 Every channel you watch is encoded live (ffmpeg, H.264), and everyone watching the same channel shares one encode. A channel stops about 25 seconds after its last viewer leaves.
-Rough guide: **one CPU core per channel being watched at 720p**. If the machine also runs other apps, in **Setup > Settings > Video encoding**:
+Rough guide: **one CPU core per channel being watched at 720p**. If the machine also runs other apps, in **Setup > Playback > Video encoding**:
 
 - **Stream size:** 1080p costs about **1.7× the CPU per channel of 720p** — measured on a 6-core i5-12400 with ffmpeg 2026-10-04 (libx264): 12.9 s against 7.7 s for the same 2-minute 1080p episode; 576p uses roughly 30% less CPU per channel than 720p; 480p is the lightest.
 - **Hardware encoding:** see below, if the server has a GPU.
@@ -448,7 +449,7 @@ There are fourteen more: `PORT`, `VIDEODYNE_CONFIG`, `VIDEODYNE_TMP`, `VIDEODYNE
 
 ### Security
 
-By default Videodyne has **no login**: it is built for a home network. If you open it up (or just want a lock on it), turn on a password in **Setup > Settings > Security**.
+By default Videodyne has **no login**: it is built for a home network. If you open it up (or just want a lock on it), turn on a password in **Setup > Access**.
 Browsers log in once; the Android TV app, IPTV players and Plex/Jellyfin use an **access key** shown on the same page. Don't expose any self-hosted app to the internet over plain http;
 put it behind HTTPS with a reverse proxy such as Caddy or Nginx Proxy Manager. For a VPN, a tunnel or a proxy, and what each one exposes, see [docs/REMOTE.md](docs/REMOTE.md); for the numbered first-time walkthrough, [docs/CONNECT.md](docs/CONNECT.md). Your media is mounted read-only, and Videodyne never writes to it. The full API is documented in [docs/API.md](docs/API.md).
 
