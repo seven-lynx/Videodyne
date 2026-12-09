@@ -243,7 +243,6 @@ Rename, renumber or switch off anything in **Setup**. Your edits survive rescans
   <img src="Images/Screenshots/web-setup-channels.jpg" alt="Channels: everything that was built for you, ready to rename" width="48%">
 </p>
 <p align="center">
-  <img src="Images/Screenshots/web-setup-livetv.jpg" alt="Live TV: playlists, streams and YouTube live" width="48%">
   <img src="Images/Screenshots/web-setup-ads.jpg" alt="Ads: break timing, ad packs from archive.org added a whole pack at a time, folders and links" width="48%">
 </p>
 <p align="center">
@@ -254,13 +253,12 @@ Rename, renumber or switch off anything in **Setup**. Your edits survive rescans
   <img src="Images/Screenshots/web-setup-appearance.jpg" alt="Appearance: nine themes" width="48%">
 </p>
 
-1. **Libraries**: add a folder and say what's in it: *TV Shows*, *Movies*, *Music videos*, *Radio* (and the spoken-word types) feed channels; *Ads* folders feed ad breaks.
-2. **Live TV**: the streams you added, tested and numbered from 600, with the dead ones hidden.
-3. **Channels**: everything that makes a channel of its own is added here - a Signature pack, a music-video curator, a live link, a channel of your own, a playlist link - and here you check what was built (there is a search box), rename or renumber things, switch channels on and off, upload a logo.
-4. **Ads** (optional): turn on ad breaks, set how long and how often, add a whole decade of commercials in one click, or your own ad folders and links.
-5. **Announcements**: switch the voice-overs on or off, pick the voice (with a sample button) or install more, and choose how many programs to mention.
-6. **Settings**: automatic rescans, the pause/rewind buffer, how many channels get created, presentation (logos, idents, closedown, dayparting, lyrics), video encoding, and security.
-7. **Appearance**: pick a theme, and whether selecting a program jumps straight to fullscreen.
+1. **Libraries**: add a folder and say what's in it: *TV Shows*, *Movies*, *Music videos*, *Radio* (and the spoken-word types) feed channels; *Ads* folders feed ad breaks. Every live source is listed here too - a playlist, one stream, a broadcast area - with the streams it holds, its own switches and the re-test that clears the dead ones.
+2. **Channels**: everything that makes a channel of its own is added here - a Signature pack, a music-video curator, a live link, a channel of your own, a playlist link - and here you check what was built (there is a search box), rename or renumber things, switch channels on and off, upload a logo.
+3. **Ads** (optional): turn on ad breaks, set how long and how often, add a whole decade of commercials in one click, or your own ad folders and links.
+4. **Announcements**: switch the voice-overs on or off, pick the voice (with a sample button) or install more, and choose how many programs to mention.
+5. **Settings**: automatic rescans, the pause/rewind buffer, how many channels get created, presentation (logos, idents, closedown, dayparting, lyrics), video encoding, and security.
+6. **Appearance**: pick a theme, and whether selecting a program jumps straight to fullscreen.
 
 ### Music, radio and live channels
 
@@ -271,7 +269,7 @@ Rename, renumber or switch off anything in **Setup**. Your edits survive rescans
 | Interview recordings | **Radio: interviews** | One station named after the library, shuffled |
 | Podcast folders (one folder per show) | **Radio: podcasts** | **One channel per show**, episodes oldest first, looping (or switch the library to one station that rotates between shows) |
 | Audiobooks (`.m4b`, or a folder of chapter files per book) | **Radio: audiobooks** | One station: one book at a time, chapters in order, then the next book. Tick *one channel per show / book* in Setup > Libraries for a channel per book that always plays in order and loops |
-| `.m3u` / `.m3u8` playlist, single stream, or YouTube live URL | **Channels** tab (*Live TV / IPTV*, listed on Live TV) | One channel per stream, numbered from 600; dead streams hidden |
+| `.m3u` / `.m3u8` playlist, single stream, or YouTube live URL | **Channels** tab (*Live TV / IPTV*, listed on Libraries) | One channel per stream, numbered from 600; dead streams hidden |
 
 **Lyrics:** put a `.lrc` (time-synced), `.srt` or `.txt` file next to a track with the same name (`01 - Song.flac` + `01 - Song.lrc`), or keep them in the file tags, and they appear under the cover art. Synced lyrics follow the song; plain text is paged across it as an estimate. Switch it off in Setup > Settings.
 
@@ -282,7 +280,7 @@ Rename, renumber or switch off anything in **Setup**. Your edits survive rescans
 
 **Cover art** comes from a `cover.jpg` / `folder.jpg` in the album folder or from the picture embedded in the files (read once per album). Spoken-word stations read the tags in your files (title, show or book, author, date, track number, description) and fall back to folder names. Like a real broadcast, you join mid-episode.
 
-Big playlists (more than 80 streams) start with the first 80 *working* channels switched on; use the **Channels** tab search box and *Enable shown* to switch on more, or *Enable all working* on the Live TV tab. The built-in suggestions point at public community lists of free streams (not run by Videodyne), so availability changes and some are region-locked. YouTube live links are resolved with yt-dlp each time you tune in.
+Big playlists (more than 80 streams) start with the first 80 *working* channels switched on; use the **Channels** tab search box and *Enable shown* to switch on more, or *Enable all working* on the Libraries tab. The built-in suggestions point at public community lists of free streams (not run by Videodyne), so availability changes and some are region-locked. YouTube live links are resolved with yt-dlp each time you tune in.
 
 <p align="center">
   <img src="Images/Screenshots/web-guide-filters.jpg" alt="Filter chips: Movies" width="80%">
