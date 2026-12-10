@@ -93,11 +93,12 @@ import java.util.Locale
 private val timeFmt = SimpleDateFormat("HH:mm", Locale.getDefault())
 private fun hm(sec: Double) = timeFmt.format(Date((sec * 1000).toLong()))
 
-/** The four panes the bottom bar switches between. */
+/** The five panes the bottom bar switches between. */
 private enum class Tab(val label: String, val glyph: String) {
     NOW("On now", "▤"),
     GUIDE("Guide", "▦"),
     LIBRARY("Library", "▥"),
+    DOWNLOADS("Downloads", "⤓"),
     SETTINGS("Settings", "⚙"),
 }
 
@@ -129,17 +130,25 @@ fun PhoneRoot(vm: PhoneAppVm) {
         }
         // The library is the view model's mode rather than a tab of its own: entering asks it for the screen,
         // and leaving hands the guide back - or `libRefreshAfterPlay` stays armed against a guide that is no
-        // longer the library (`58-anod/a5`)
+        // longer the library (`58-anod/a5`). The downloads tab reads the same store the sheet writes to, so
+        // opening it is also the moment a transfer a kill left half done is picked up (`58-anod/a6`)
         LaunchedEffect(tab) {
-            if (tab == Tab.LIBRARY) vm.openLibrary() else if (vm.mode == Mode.ONDEMAND) vm.leaveLibrary()
+            when (tab) {
+                Tab.LIBRARY -> vm.openLibrary()
+                Tab.DOWNLOADS -> vm.openDownloads()
+                else -> if (vm.mode == Mode.ONDEMAND) vm.leaveLibrary()
+            }
         }
         // and the other way round, so Go to Series inside a sheet opens the tab that draws the page it asked for
         LaunchedEffect(vm.mode) { if (vm.mode == Mode.ONDEMAND) tab = Tab.LIBRARY }
 
         // Back collapses a fullscreen player, then leaves the channel, then walks out of the library a page at
-        // a time, and only then lets Android close the app
+        // a time, then lets Android close the app
         val libPage = if (tab == Tab.LIBRARY) vm.libView else null
-        val back = PhoneNav.back(playing = playing, expanded = expanded, landscape = landscape, page = libPage)
+        val back = PhoneNav.back(
+            playing = playing, expanded = expanded, landscape = landscape,
+            page = libPage, downloads = tab == Tab.DOWNLOADS,
+        )
         BackHandler(enabled = back != PhoneNav.Back.NONE) {
             // either way the list is where the viewer lands: a landscape window shows it again once the
             // channel or the file is gone, and a portrait pane comes back at its own size
@@ -173,6 +182,8 @@ fun PhoneRoot(vm: PhoneAppVm) {
                         // which is the whole of this tab's state
                         Tab.LIBRARY -> if (vm.libView == LibView.SERIES) LibrarySeries(vm, t, Modifier.weight(1f))
                             else LibraryRails(vm, t, Modifier.weight(1f))
+                        // what this device keeps: a list the store answers with no server asked for anything
+                        Tab.DOWNLOADS -> DownloadsList(vm, t, Modifier.weight(1f))
                         Tab.SETTINGS -> PhoneSettings(vm, t, Modifier.weight(1f))
                     }
                     BottomBar(tab, t) { tab = it }
@@ -203,8 +214,8 @@ private fun BottomBar(tab: Tab, t: WbtvTheme, onTab: (Tab) -> Unit) {
     ) {
         for (each in Tab.entries) {
             val on = each == tab
-            // the tabs share the width and their labels are one line each, so a fourth one cannot push the bar
-            // wider than the window on a 320 dp phone
+            // the tabs share the width and their labels are one line each, so five of them on a 320 dp phone
+            // still do not push the bar wider than the window
             Column(
                 Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable { onTab(each) }.padding(vertical = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,

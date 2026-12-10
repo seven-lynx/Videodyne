@@ -46,4 +46,12 @@ class PhoneNavTest {
         assertEquals(PhoneNav.Back.STOP, PhoneNav.back(playing = true, expanded = false, landscape = true, page = LibView.RAILS))
         assertEquals(PhoneNav.Back.COLLAPSE, PhoneNav.back(playing = true, expanded = true, landscape = false, page = LibView.SERIES))
     }
+
+    // The Downloads tab keeps no page of its own, so one press leaves it - and a picture that is playing is
+    // still the louder thing, exactly as it is over the library (`58-anod/a6`).
+    @Test fun theDownloadsTabLeavesOnOnePress() {
+        assertEquals(PhoneNav.Back.TAB, PhoneNav.back(playing = false, expanded = false, landscape = false, downloads = true))
+        assertEquals(PhoneNav.Back.STOP, PhoneNav.back(playing = true, expanded = false, landscape = false, downloads = true))
+        assertEquals(PhoneNav.Back.COLLAPSE, PhoneNav.back(playing = true, expanded = true, landscape = false, downloads = true))
+    }
 }

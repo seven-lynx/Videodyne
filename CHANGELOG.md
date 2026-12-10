@@ -13,6 +13,15 @@ here.
 
 ### Added
 
+- **A phone can keep a film and watch it with the server off.** The library's sheet offers **Download** beside
+  its play chips, and `GET /vod/:id/file` is written into the app's own storage with the poster saved beside
+  it, so a film plays off the device with the server off, out of on-demand sessions or out of reach. A fifth
+  tab lists what is kept: each row says how big it is and how much has arrived while it arrives, a file bigger
+  than the free space is refused before a byte is written, a transfer cut off by a kill asks for the rest of
+  its part with a `Range` when the tab is opened again, and **Back** leaves the tab in one press.
+  `android/app/src/main/java/com/videodyne/DownloadMath.kt`, `DownloadStore.kt`, `AppVm.kt`, `InfoActions.kt`
+  (`InfoAction.DOWNLOAD`), `PhoneNav.kt`, `phone/ui/PhoneDownloads.kt`, `phone/ui/PhoneScreens.kt`. Proved by
+  `DownloadMathTest`, `InfoActionsTest` and `PhoneNavTest` - 14 classes and 100 tests per debug flavor.
 - **The phone gets a Library tab.** A fourth tab stacks one screen of the catalog's rails - Continue watching,
   Recently added, Recently released, the film and series doorways, the genres - as rows of posters you flick
   sideways, from `GET /api/ondemand/rows`, with your place in a film drawn along the bottom of its tile. A tap
