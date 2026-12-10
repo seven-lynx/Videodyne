@@ -13,6 +13,15 @@ here.
 
 ### Added
 
+- **A film's page in the library offers Download.** Beside **Play from beginning** and **Resume** there is one
+  link that saves the film the library holds, under the name the library gave it, from
+  `GET /vod/:id/file?download=1`. The browser does the saving: the page is same-origin and the session cookie
+  is the credential, so no access key rides in the URL, and the saved file plays with the server stopped. A
+  title with nothing to serve - a starter-pack item, a stream address, a file gone since the scan - draws
+  neither button and says where it can be watched instead, which is #198, where the page offered **Play** on a
+  file `/vod/:id/file` answers `404` to. `public/ondemand.js` (`detail`), `public/app.js` (`odItem` carries the
+  catalog's `file` stamp), `public/style.css` (`a.sm`) and `src/vod.js` (`?download=1` sets
+  `content-disposition`). Proved by `test/vod.test.js` and `test/ondemand-view.test.js`.
 - **The phone gets a Library tab.** A fourth tab stacks one screen of the catalog's rails - Continue watching,
   Recently added, Recently released, the film and series doorways, the genres - as rows of posters you flick
   sideways, from `GET /api/ondemand/rows`, with your place in a film drawn along the bottom of its tile. A tap
