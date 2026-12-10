@@ -39,7 +39,7 @@ import { installFatalHandlers } from './fatal.js';
 import { addAdPack, addAdUrls, adPackStatus, processAds, removeAd, removeAdPack } from './ads.js';
 import { AD_PACKS, packById, packSources } from './adpacks/index.js';
 import { initAuth, reqSerializer } from './auth.js';
-import { logoFile, saveLogo, saveLogoFromUrl, removeLogo, MIME } from './logos.js';
+import { logoFor, logoFields, saveLogo, saveLogoFromUrl, removeLogo, MIME } from './logos.js';
 import { registerLogodl } from './logodl.js';
 import { hw, detectHw, caps, probeFilters, bufferVerdict } from './hw.js';
 import { registerIptvOut } from './iptvout.js';
@@ -394,11 +394,11 @@ app.get('/api/browse', async (req, reply) => {
 app.get('/api/channels', (req) => {
   const all = req.query.all === '1', due = coverageOf(db);
   return db.prepare(`SELECT ${CHANNEL_COLUMNS} FROM channels ${all ? '' : 'WHERE enabled=1 AND item_count>0'} ORDER BY number, id`).all()
-    .map((c) => ({ ...c, logo: !!logoFile(c.id), ...(due.get(c.id) || {}) }));
+    .map((c) => ({ ...c, ...logoFields(c), ...(due.get(c.id) || {}) }));
 });
 
 app.get('/api/channels/:id/logo', async (req, reply) => {
-  const f = logoFile(req.params.id);
+  const f = logoFor(db.prepare('SELECT id, kind, network FROM channels WHERE id=?').get(req.params.id) || { id: req.params.id });
   if (!f) return reply.code(404).send();
   return reply.header('Cache-Control', 'no-cache').type(MIME[path.extname(f).slice(1)]).send(fs.createReadStream(f));
 });

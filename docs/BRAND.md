@@ -77,6 +77,12 @@ remains the trademark of its holder and is offered there as a convenience for la
 downloaded into the owner's `config/logos` and are not part of this repository, the image or the
 installer.
 
+The marks in [`public/networks/`](../public/networks) are **not** third-party work: they are this
+fork's own emblems for the networks, stations, eras and catch-alls its roster names, drawn for the
+corner bug and shipped with the app. They follow the identity in `brand/brand.json` (the same
+`#12212B` outline, the same flat fills) and are replaced by an owner's upload rather than competing
+with it.
+
 ## Changing the identity
 
 1. Change the value in `brand/brand.json`, not in the surface that shows it.

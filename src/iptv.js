@@ -261,7 +261,7 @@ export async function checkStreams(db, libraryId = null, onProgress) {
   // Every other source is asked once and then asked **again** six hours later, whatever the answer
   // was. `alive IS NULL` used to be the only way back into this list, so a single failed probe - a
   // label's `/live` URL between broadcasts, an HLS origin restarting - wrote `alive=0` for good:
-  // `syncLiveChannels` keeps that channel at `item_count=0` (`channels.js:635`), and both the guide
+  // `syncLiveChannels` keeps that channel at `item_count=0` (`channels.js:674`), and both the guide
   // (`guide.js:78`) and `GET /api/channels` drop anything at 0. A Signature music pack then read
   // "no items" for the life of the install, with no retry and no reason, and the only cure was
   // removing the pack and adding it again.

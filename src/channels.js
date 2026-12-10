@@ -302,6 +302,45 @@ const CATCH_ALL = {
   radio: { network: 'frequency', name: 'Frequency' },
 };
 
+/** The art stem a brand name becomes: `The B-Side` -> `the-b-side`, `AM Gold` -> `am-gold`. */
+const brandSlug = (s) => String(s).toLowerCase()
+  .replace(/&/g, ' and ')
+  .replace(/[^a-z0-9]+/g, '-')
+  .replace(/^-+|-+$/g, '');
+
+/**
+ * The mark each brand wears in the corner of its programs, keyed `network\0kind`. A network and a
+ * station key on their id with a `*` kind, because one brand is one mark however many channels it
+ * runs (`Nightshade` and `Nightshade Grindhouse` share it). An era keys on the kind as well, because
+ * one era id names up to three channels with three different brands (`neon` is a film, a music and a
+ * radio channel), and the four catch-alls are already one per medium. The values are the stems of
+ * `public/networks/<stem>.png`; `src/networkart.js` turns a channel row into the file.
+ */
+const BRAND_ART = new Map();
+for (const n of NETWORKS) BRAND_ART.set(`${n.id}\u0000*`, n.id);
+for (const f of MUSIC_FAMILIES) BRAND_ART.set(`${f.id}\u0000*`, f.id);
+for (const e of ERAS) {
+  for (const kind of ['movie', 'music', 'radio']) {
+    if (e[kind]) BRAND_ART.set(`${e.id}\u0000${kind}`, brandSlug(e[kind]));
+  }
+}
+for (const c of Object.values(CATCH_ALL)) BRAND_ART.set(`${c.network}\u0000*`, brandSlug(c.name));
+
+/**
+ * The art stem for a channel, or `null` when its brand has no mark - a studio, a group, a live
+ * stream, a talk station and the packs all answer null, and keep the name in the corner.
+ */
+export function brandArt({ network, kind } = {}) {
+  const id = String(network ?? '').trim();
+  if (!id) return null;
+  return BRAND_ART.get(`${id}\u0000${kind}`) ?? BRAND_ART.get(`${id}\u0000*`) ?? null;
+}
+
+/** Every stem the roster names, so a test can prove each one has a file to draw. */
+export function brandArtStems() {
+  return [...new Set(BRAND_ART.values())].sort();
+}
+
 
 const STUDIO_ALIASES = [
   [/^bbc[\s-]*(1|one)$/i, 'BBC One'], [/^bbc[\s-]*(2|two)$/i, 'BBC Two'], [/^bbc[\s-]*(3|three)$/i, 'BBC Three'],
