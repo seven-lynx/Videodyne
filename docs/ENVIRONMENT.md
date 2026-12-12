@@ -32,6 +32,8 @@ Twenty-three names are read by the server. `Where` is the line that reads it —
 | `VIDEODYNE_TLS_KEY` | unset | `config.js:150` | the private key for that certificate; a pair that does not match stops the boot with both paths |
 | `VIDEODYNE_TLS_PORT` | `8443` | `config.js:151` | the HTTPS listener's port; `PORT` keeps answering plain http beside it (see *Exposure*) |
 | `VIDEODYNE_ECHO_URL` | `https://api.ipify.org` | `config.js:155` | the one URL Setup > Access may ask what public address the internet sees, and only when the button is pressed; empty disables the call, and the panel then reports the LAN addresses alone |
+| `VIDEODYNE_DDNS_HOST` | unset | `config.js:159` | the DuckDNS name that follows the address - the hostname alone, without `.duckdns.org`; empty leaves the update off |
+| `VIDEODYNE_DDNS_TOKEN` | unset | `config.js:160` | that name's update token, a secret: never logged, and empty leaves the update off the way an empty echo URL does |
 | `VIDEODYNE_DEBUG` | off | `broadcaster.js:130,159` | logs every tune-in with its timing breakdown |
 | `VIDEODYNE_HWACCEL` | unset | `hw.js:132` | **overrides** the `hwEncoder` setting for the process |
 | `VIDEODYNE_VAAPI_DEVICE` | `/dev/dri/renderD128` | `hw.js:9` | the render node VAAPI uses |
@@ -178,6 +180,13 @@ whether it has changed since the last look, and the TLS state with its days left
 settles it on its own: there is no inbound port to validate over, so the tunnel is the only door left.
 [REMOTE.md](REMOTE.md) has the routes themselves, what a tunnel puts in front of the login, and the phone's
 two fields.
+
+**A free name can follow the address on its own.** Door A needs a name, and a name that stops pointing
+at the house is the failure the certificate's 90 days hide until they lapse. Set `VIDEODYNE_DDNS_HOST`
+and `VIDEODYNE_DDNS_TOKEN` and the server tells DuckDNS the new address once, when a look records that it
+changed - not on a timer, and never for a look that found the same address. The line it logs names the
+provider, the name and the outcome, and never the token or the URL that carried it. It is off until both
+values are set, and an unset one is not an error.
 
 **What the door has to carry.** The certificate is the cheap half. One channel at 720p is up to 3000
 kbit/s of upstream and 1080p doubles it (`src/hw.js:20-29`, the ladder `streamHeight` picks from), so the

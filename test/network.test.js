@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import Fastify from 'fastify';
 import { getSettings, SCHEMA } from '../src/db.js';
-import { describe, ipKind, lookup, recall, registerNetwork, remember } from '../src/network.js';
+import { describe, ipKind, lookup, recall, registerNetwork, remember, updateName } from '../src/network.js';
 
 // What the internet sees is the one thing this server cannot ask itself, so the panel's answer is proved
 // here with an injected adapter list and an injected fetch: no real addresses, no network, no port.
@@ -206,4 +206,82 @@ test('an empty echo URL leaves everything but the public address on the panel', 
   assert.equal(body.echo.enabled, false);
   assert.equal(body.public, null);
   assert.equal(body.lan.length, 2, 'the LAN rows are what is left, and they are the useful half');
+});
+
+// #264: the free name follows the address, once. Every case injects the fetch the route already takes, so
+// nothing below dials out, and the change is what decides - not a timer, not a boot.
+const DDNS_CFG = { ...CFG, ddnsHost: 'home.duckdns.org', ddnsToken: 'secret-token' };
+const isDdns = (url) => String(url).includes('duckdns');
+
+test('the name is updated once when a look records a change, and never when it did not', async () => {
+  const calls = [];
+  const seen = ['81.2.3.4', '81.2.3.9', '81.2.3.9'];
+  let i = 0;
+  const doFetch = async (url) => {
+    calls.push(String(url));
+    if (String(url).startsWith('https://echo.test')) return { ok: true, status: 200, text: async () => seen[Math.min(i++, seen.length - 1)] };
+    return { ok: true, status: 200, text: async () => 'OK' };
+  };
+  const { app } = setup(DDNS_CFG, { tls: TIGHT, doFetch });
+  const first = await app.inject({ method: 'POST', url: '/api/network/lookup' });
+  assert.equal(first.statusCode, 200);
+  assert.equal(calls.filter(isDdns).length, 0, 'the first look has nothing to compare against');
+  const second = await app.inject({ method: 'POST', url: '/api/network/lookup' });
+  const ddns = calls.filter(isDdns);
+  assert.equal(ddns.length, 1, 'a changed address is one call');
+  assert.ok(ddns[0].includes('domains=home.duckdns.org'), 'the name the owner registered');
+  assert.ok(ddns[0].includes('ip=81.2.3.9'), 'the address the look took, not a second measurement of it');
+  assert.equal(second.json().public.changed, true);
+  await app.inject({ method: 'POST', url: '/api/network/lookup' });
+  await app.close();
+  assert.equal(calls.filter(isDdns).length, 1, 'the same address again calls nothing');
+});
+
+test('an unset token somewhere leaves the call off, and the look still lands', async () => {
+  const calls = [];
+  const seen = ['81.2.3.4', '81.2.3.9'];
+  let i = 0;
+  const doFetch = async (url) => {
+    calls.push(String(url));
+    return { ok: true, status: 200, text: async () => seen[Math.min(i++, seen.length - 1)] };
+  };
+  const { app } = setup({ ...CFG, ddnsHost: 'home.duckdns.org' }, { tls: TIGHT, doFetch });
+  await app.inject({ method: 'POST', url: '/api/network/lookup' });
+  const r = await app.inject({ method: 'POST', url: '/api/network/lookup' });
+  await app.close();
+  assert.equal(r.json().public.address, '81.2.3.9', "the look is the panel's answer either way");
+  assert.deepEqual(calls.filter(isDdns), [], 'no token, no call');
+});
+
+test('a refused update is one line naming the provider, the host and what came back - never the token', async () => {
+  const lines = [];
+  const real = console.log;
+  console.log = (...args) => lines.push(args.join(' '));
+  try {
+    const seen = ['81.2.3.4', '81.2.3.9'];
+    let i = 0;
+    const doFetch = async (url) => (String(url).startsWith('https://echo.test')
+      ? { ok: true, status: 200, text: async () => seen[Math.min(i++, seen.length - 1)] }
+      : { ok: false, status: 500, text: async () => 'KO' });
+    const { app } = setup(DDNS_CFG, { tls: TIGHT, doFetch });
+    await app.inject({ method: 'POST', url: '/api/network/lookup' });
+    await app.inject({ method: 'POST', url: '/api/network/lookup' });
+    await app.close();
+  } finally { console.log = real; }
+  const said = lines.filter((l) => l.startsWith('[ddns]'));
+  assert.equal(said.length, 1, 'one line per recorded change');
+  assert.match(said[0], /duckdns/);
+  assert.match(said[0], /home\.duckdns\.org/);
+  assert.match(said[0], /KO/, 'what the provider answered is the whole diagnosis');
+  assert.equal(said[0].includes('secret-token'), false, 'the token never reaches a log line');
+});
+
+test('a provider that cannot be reached is a sentence of ours, never the error it threw', async () => {
+  const out = await updateName({
+    host: 'home.duckdns.org', token: 'secret-token', address: '81.2.3.9',
+    doFetch: async (url) => { throw new Error(`connect ECONNREFUSED ${url}`); },
+  });
+  assert.equal(out.ok, false);
+  assert.equal(out.error, 'the provider could not be reached');
+  assert.equal(JSON.stringify(out).includes('secret-token'), false, 'the URL carries the token, so the message is ours');
 });

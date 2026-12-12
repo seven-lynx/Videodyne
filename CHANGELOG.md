@@ -13,6 +13,15 @@ here.
 
 ### Added
 
+- **The free name follows the address on its own.** A DDNS name that stops pointing at the house is the
+  failure a 90-day certificate hides until it lapses, and the fix was a second tool on a timer. Set
+  `VIDEODYNE_DDNS_HOST` and `VIDEODYNE_DDNS_TOKEN` and the server tells DuckDNS the new address once, when
+  a look on **Setup ▸ Access** records that the public address changed - never for a look that found the
+  same one, and never on a timer. The line it logs names the provider, the name and the outcome, and never
+  the token or the URL that carried it; leaving either value empty is a documented "off", not an error.
+  `src/network.js` (`updateName`, `followName`), `src/config.js`, `docs/ENVIRONMENT.md`, `.env.example`.
+  Proved by four cases in `test/network.test.js`.
+
 - **The desktop app can serve the HTTPS door itself.** The window supervises its own server, so a household
   that wanted a certificate had to quit the app and run the server by hand - and the phone then met
   `https://<name>:8443` with nothing listening. **Setup ▸ Access** carries the switch, the two paths
