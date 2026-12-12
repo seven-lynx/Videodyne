@@ -7,6 +7,7 @@ export default {
   id: 'lofi-girl',
   name: 'Lofi Girl',
   type: 'live',
+  medium: 'music',
   basis: 'official',
   source: 'https://www.youtube.com/@LofiGirl/live',
   verified: '2026-11-30',

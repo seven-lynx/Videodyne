@@ -5,15 +5,16 @@ Five ways to watch, one server. Everything a client needs comes from the HTTP AP
 
 | Client | Where | Language | Lines | Playback |
 |---|---|---|---|---|
-| Web UI | `public/` | vanilla JS, no framework and no bundler | 2197 (`app.js`) + 35.5 KB CSS | `hls.js` from `/vendor/`, or native HLS on Safari |
-| Android TV / Fire TV | `android/`, the `tv` flavor | Kotlin, Jetpack Compose, Media3 | 1130 in `src/tv` + 2461 shared | ExoPlayer |
-| Android (phone) | `android/`, the `phone` flavor | Kotlin, Jetpack Compose, Media3 | 978 in `src/phone` + 2461 shared | ExoPlayer |
+| Web UI | `public/` | vanilla JS, no framework and no bundler | 2517 (`app.js`) + 40.8 KB CSS | `hls.js` from `/vendor/`, or native HLS on Safari |
+| Android TV / Fire TV | `android/`, the `tv` flavor | Kotlin, Jetpack Compose, Media3 | 1130 in `src/tv` + 2471 shared | ExoPlayer |
+| Android (phone) | `android/`, the `phone` flavor | Kotlin, Jetpack Compose, Media3 | 980 in `src/phone` + 2471 shared | ExoPlayer |
 | Desktop | `desktop/`, packaged for Windows, Linux and Raspberry Pi OS | Electron shell + Node supervisor (`embedded.js`, `supervisor.js`) | 806 (`main.js`, the supervisor, `preload.js`, `connect.html`) | the web UI in a `BrowserWindow` |
-| Roku | `roku/` | BrightScript + SceneGraph, no build step and no bundler | 4523 in `source/` (26 files) + 215 in `components/`, and a 12-line manifest | the device's own `Video` node, on the broadcaster's HLS and on the library's own files |
+| Roku | `roku/` | BrightScript + SceneGraph, no build step and no bundler | 4532 in `source/` (26 files) + 215 in `components/`, and a 12-line manifest | the device's own `Video` node, on the broadcaster's HLS and on the library's own files |
 
 The Android figures are `(Get-ChildItem <dir> -Recurse -Filter *.kt | Get-Content | Measure-Object -Line).Lines`
-over `src/tv`, `src/phone` and `src/main`, read on 2026-12-08; `src/test` is 890 more and is not a client.
-The Roku figures are the same expression over `roku/source` and `roku/components`, read on 2026-12-07.
+over `src/tv`, `src/phone` and `src/main`, read on 2026-12-09; `src/test` is 902 more and is not a client.
+The Roku and web figures are the same expression over `roku/source`, `roku/components` and `public/`, read
+on 2026-12-09.
 
 The web UI is also the setup screen: libraries, sources, channels, ads, announcements, music videos and
 security all live in it. Every other client carries a settings screen for the server's switches - a phone,
@@ -88,7 +89,9 @@ Every client implements the same shape, because they render the same `/api/epg` 
 - a Freeview-style grid with a now/next column and poster, plot, cast, year, rating and genres;
 - **filter chips**: All / TV / Movies / Music Videos / Radio / Live / Networks / Genres, plus one chip per
   channel group the owner set that owns a channel (a starter pack's group names its channel and adds
-  none);
+  none). Music Videos and Radio ask what the channel carries — the medium the server sends beside the
+  kind, which is the kind until a pack declares one — so a live music station is a music channel in all
+  three guides, and a station answers neither Networks nor Genres;
 - **pause and rewind** inside the server's window, with a "return to live" action;
 - an info banner with a progress bar, "N min left", what is next, and how far behind live the viewer is (in fullscreen the info key folds the poster, title and a two-line description of what is airing into that same banner);
 - **channel surfing**: number entry, channel up/down, last channel;

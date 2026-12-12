@@ -45,20 +45,25 @@ let logoJob = null;
 let logoTimer = null;
 const logoChipText = () => !logoJob?.running ? '' : `Logos ${logoJob.done}/${logoJob.total}${logoJob.current ? ` · ${logoJob.current}` : ''}`;
 
+// What a channel carries, when its `kind` cannot say it: a live stream is one kind and either a
+// music-video or a radio station, so the server names the medium beside the kind and every chip below asks
+// this. A database written before the column answers `null` here, and the chip answers exactly as it did.
+const mediumOf = (c) => c.medium || c.kind;
+
 // filter chips: which channels the guide lists
 const FILTERS = [
   ['all', 'All channels', () => true],
   ['tv', 'TV', (c) => c.kind === 'tv' || c.kind === 'clips'], // clips and interviews are scheduled back to back, but they sit with TV
   ['movie', 'Movies', (c) => c.kind === 'movie'],
-  ['music', 'Music Videos', (c) => c.kind === 'music'],
-  ['radio', 'Radio', (c) => c.kind === 'radio'],
+  ['music', 'Music Videos', (c) => mediumOf(c) === 'music'],
+  ['radio', 'Radio', (c) => mediumOf(c) === 'radio'],
   ['live', 'Live', (c) => c.kind === 'live'],
   // a roster channel names the network it shares with its siblings (`network`, sent with every row); a studio
   // channel is outside the roster and has no network, but is a brand too, so it keeps the place it had here.
   // Radio answers neither chip: a station carries its brand as its `network` and its genre as `radio:genre:*`,
-  // so without the kind check the two video chips listed the stations as well, and Radio listed them alone.
-  ['network', 'Networks', (c) => c.kind !== 'radio' && (!!c.network || (c.key || '').startsWith('tv:studio:'))],
-  ['genre', 'Genres', (c) => c.kind !== 'radio' && (c.key || '').includes(':genre:')],
+  // so without the medium check the two video chips listed the stations as well, and Radio listed them alone.
+  ['network', 'Networks', (c) => mediumOf(c) !== 'radio' && (!!c.network || (c.key || '').startsWith('tv:studio:'))],
+  ['genre', 'Genres', (c) => mediumOf(c) !== 'radio' && (c.key || '').includes(':genre:')],
 ];
 // one chip per channel group (set on a library in Setup), added to the fixed ones above
 const filters = () => [...FILTERS, ...[...new Set((S.allChannels || []).map((c) => c.grp).filter(Boolean))].sort((a, b) => a.localeCompare(b)).map((g) => [`g:${g}`, g, (c) => c.grp === g])];

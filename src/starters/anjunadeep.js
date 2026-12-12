@@ -7,6 +7,7 @@ export default {
   id: 'anjunadeep',
   name: 'Anjunadeep',
   type: 'live',
+  medium: 'music',
   basis: 'official',
   source: 'https://www.youtube.com/@anjunadeep/live',
   verified: '2026-11-30',

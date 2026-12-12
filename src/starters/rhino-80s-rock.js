@@ -10,6 +10,7 @@ export default {
   id: 'rhino-80s-rock',
   name: 'Rhino · The 80s Rock Station',
   type: 'live',
+  medium: 'music',
   basis: 'official',
   source: 'https://www.youtube.com/watch?v=uNKLI8f8rCA',
   verified: '2026-12-05',

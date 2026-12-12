@@ -22,6 +22,15 @@ here.
   file `/vod/:id/file` answers `404` to. `public/ondemand.js` (`detail`), `public/app.js` (`odItem` carries the
   catalog's `file` stamp), `public/style.css` (`a.sm`) and `src/vod.js` (`?download=1` sets
   `content-disposition`). Proved by `test/vod.test.js` and `test/ondemand-view.test.js`.
+
+- **Reaching a carrier-grade connection over IPv6 now has a worked example, and the desktop app's missing
+  `https` door is named.** A home connection with no IPv4 port to forward often still has a public IPv6
+  prefix: `docs/REMOTE.md` Route D walks the whole of it - an `AAAA` record named at the machine's global
+  IPv6, a certificate proved over `dns-01`, the two `VIDEODYNE_TLS_*` knobs, and the two jobs that keep the
+  address and the renewal from drifting - and says plainly that the desktop app serves the LAN on `8420`
+  and no `https`, so the `8443` door comes from the container, `npm start` or the packaged server.
+  `docs/CONNECT.md` step 5 carries the same caveat for a first-timer. `docs/REMOTE.md`, `docs/CONNECT.md`.
+
 - **The phone gets a Library tab.** A fourth tab stacks one screen of the catalog's rails - Continue watching,
   Recently added, Recently released, the film and series doorways, the genres - as rows of posters you flick
   sideways, from `GET /api/ondemand/rows`, with your place in a film drawn along the bottom of its tile. A tap
@@ -39,7 +48,7 @@ here.
   channel can serve offers no chip and says where it can be watched instead, and a tap still tunes. A film
   started from the sheet plays in the phone's own pane with its title, its clock and a progress bar, and Back
   leaves it with its place written. `android/app/src/phone`, `android/app/src/main`. Proved by the Kotlin
-  suite (`InfoActionsTest`, `PhoneNavTest`), 85 tests in 13 classes per debug flavor.
+  suite (`InfoActionsTest`, `PhoneNavTest`), 91 tests in 13 classes per debug flavor.
 - **Setup > Channels says how far behind each channel is.** The Items cell carries the shows that have
   no airing in the planned window as a second number - `120 · 3 waiting` - with the sentence behind it
   in the cell's own tooltip, so a channel working through a library larger than its window shows what it
@@ -50,6 +59,17 @@ here.
 
 ### Changed
 
+- **A music feed the catalog ships is listed by what it plays, not under Signature.** Rhino's seven stations
+  and the eleven other music feeds the starter catalog offers are one live channel each, and each pack now
+  says what it carries (`medium: 'music'`). `syncLiveChannels` puts that on the channel, so the guide lists
+  them under **Music Videos** instead of **Signature**, which is the television the fork ships, and a channel
+  that already holds the Signature chip loses it on the next sync. It is the same list on the web page, on
+  Android and on Roku: all three read what the channel carries, and a channel with no medium answers as its
+  kind, so nothing moved that did not declare one. NASA TV and the two film and television feeds declare no
+  medium and stay where they were, as does any stream pasted into Setup. `src/db.js`, `src/starter.js`,
+  `src/channels.js`, `src/starters/*.js`, `android/app/src/main`, `roku/source/guide.brs`, `docs/STARTER.md`,
+  `docs/CHANNELS.md`, `docs/DATA-MODEL.md`, `docs/CLIENTS.md`. Proved by `test/channel-sets.test.js`,
+  `test/starter.test.js`, `test/db.test.js`, `test/guide-chips.test.js`, `ChannelFilterTest`.
 - **A channel airs the shows it has not had on before it repeats one.** Coverage was a lottery: the
   picker drew a show at random with "not the same one twice in a row" and nothing else behind it, so a
   channel of forty shows aired about half of them in the fourteen-hour window and the other half sat
