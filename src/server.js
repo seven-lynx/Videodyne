@@ -15,7 +15,7 @@ import zlib from 'node:zlib';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { cfg, binFound } from './config.js';
-import { openDb, getSettings, setSettings, sqliteProbe, DB_FILE } from './db.js';
+import { openDb, getSettings, setSettings, sqliteProbe, DB_FILE, tx } from './db.js';
 import { registerGuide } from './guide.js';
 import { registerOnDemand } from './ondemand.js';
 import { registerVod, stopVod, vodSessions } from './vod.js';
@@ -26,7 +26,7 @@ import { scanLibrary } from './scanner.js';
 import { ensureStarterPacks, addStarterPack, removeStarterPack, starterCatalog } from './starter.js';
 import { musicCatalog, addMusicChannel, addMusicLibrary, musicOwned } from './music.js';
 import { libraryGenres, ytResolveStatus } from './youtube.js';
-import { inferChannels, musicGenres, syncLiveChannels, talkPerTitle, setChannelNumber, renumberBands, setLibraryEnabled, stampChannelSets, channelSources, createCustomChannel, setCustomChannelSources, finishCustomChannel, CHANNEL_COLUMNS } from './channels.js';
+import { inferChannels, musicGenres, syncLiveChannels, talkPerTitle, setChannelNumber, renumberBands, setLibraryEnabled, stampChannelSets, channelSources, createCustomChannel, setCustomChannelSources, finishCustomChannel, libraryUnits, CHANNEL_COLUMNS } from './channels.js';
 import { checkStreams, isUrl, isTwitch, previewSource, ensurePickLibrary, parsePick, syncIptvLibrary, installAntenna } from './iptv.js';
 import { loadPlaces, placeByCode } from './places.js';
 import { discover, forgetSource, normalizeUrl, sameServer } from './mediaserver.js';
@@ -390,6 +390,15 @@ app.get('/api/browse', async (req, reply) => {
   } catch (e) { return reply.code(400).send({ error: String(e.message) }); }
 });
 
+// What a library holds, grouped the way a channel airs it: a show with its episodes, and a film or a clip
+// on its own, each with the folder it lives in. This is the picker behind a custom channel, so it reads only
+// rows a scan wrote - every folder it offers is one `inferChannels` can match. `?path=` narrows to a folder
+// and `?q=` filters titles; the list is capped and `total` says how many there were.
+app.get('/api/libraries/:id/units', (req, reply) => {
+  try { return libraryUnits(db, req.params.id, req.query || {}); }
+  catch (e) { return reply.code(e.statusCode || 400).send({ error: e.message }); }
+});
+
 // ---------------------------------------------------------------- channels / EPG
 
 app.get('/api/channels', (req) => {
@@ -412,15 +421,24 @@ app.delete('/api/channels/:id/logo', async (req) => { removeLogo(req.params.id);
 
 // a channel with nothing in it (its library was removed, or a tag was changed) can be deleted; one with content cannot, it would just be rebuilt
 app.delete('/api/channels/:id', async (req, reply) => {
-  const c = db.prepare('SELECT id, kind, item_count FROM channels WHERE id=?').get(req.params.id);
+  const c = db.prepare('SELECT id, key, kind, item_count FROM channels WHERE id=?').get(req.params.id);
   if (!c) return reply.code(404).send({ error: 'no such channel' });
   if (c.item_count > 0 || c.kind === 'live') return reply.code(400).send({ error: 'only empty channels can be removed' });
-  db.prepare('DELETE FROM channels WHERE id=?').run(c.id);
+  // the authored record goes with the row, or the next plan builds the channel straight back from it
+  tx(db, () => {
+    db.prepare('DELETE FROM custom_channels WHERE key=?').run(c.key);
+    db.prepare('DELETE FROM channels WHERE id=?').run(c.id);
+  });
   return { ok: true };
 });
 app.delete('/api/channels', async () => { // every empty (non-live) channel
-  const r = db.prepare("DELETE FROM channels WHERE item_count=0 AND kind<>'live'").run();
-  return { removed: Number(r.changes) };
+  return tx(db, () => {
+    for (const { key } of db.prepare("SELECT key FROM channels WHERE item_count=0 AND kind<>'live'").all()) {
+      db.prepare('DELETE FROM custom_channels WHERE key=?').run(key);
+    }
+    const r = db.prepare("DELETE FROM channels WHERE item_count=0 AND kind<>'live'").run();
+    return { removed: Number(r.changes) };
+  });
 });
 
 app.patch('/api/channels/:id', async (req, reply) => {
@@ -472,7 +490,7 @@ app.post('/api/channels/custom', async (req, reply) => {
       if (!real || !fs.existsSync(real) || !fs.statSync(real).isDirectory()) return reply.code(400).send({ error: `folder not found / not allowed: ${p}` });
       folders.push(real);
     }
-    const made = createCustomChannel(db, { name: body.name, kind: body.kind, libraryIds: body.libraryIds, folders, ads: body.ads === true });
+    const made = createCustomChannel(db, { name: body.name, kind: body.kind, libraryIds: body.libraryIds, folders, picks: body.picks, ads: body.ads === true });
     let channel = made.channel;
     if (made.newLibraryIds.length) {
       // A folder that was not a library holds nothing until it is read, and `inferChannels` builds a
@@ -480,7 +498,7 @@ app.post('/api/channels/custom', async (req, reply) => {
       await runScan(made.newLibraryIds);
       channel = finishCustomChannel(db, body.name, made.ads) || channel;
     }
-    console.log(`[channels] custom channel "${channel?.name}" (#${channel?.id}) from ${folders.length} folder(s) and ${(body.libraryIds || []).length} library(ies)`);
+    console.log(`[channels] custom channel "${channel?.name}" (#${channel?.id}) from ${folders.length} folder(s), ${(body.libraryIds || []).length} library(ies) and ${(body.picks || []).length} pick(s)`);
     await rescheduleFuture(db);
     if (!channel) return reply.code(400).send({ error: `"${String(body.name || '').trim()}" has no channel: those folders hold no playable media yet, so there is nothing to air. They stay added, and the next scan builds the channel as soon as a file appears.` });
     return channel;
@@ -489,8 +507,10 @@ app.post('/api/channels/custom', async (req, reply) => {
 
 app.patch('/api/channels/:id/sources', async (req, reply) => {
   try {
-    const channel = setCustomChannelSources(db, req.params.id, { libraryIds: req.body?.libraryIds || [] });
-    console.log(`[channels] "${channel?.name}" (#${channel?.id}) now has ${(req.body?.libraryIds || []).length} source(s)`);
+    // `picks` is a list and therefore the whole answer; `libraryIds` is the older whole-library one
+    const picks = Array.isArray(req.body?.picks) ? req.body.picks : undefined;
+    const channel = setCustomChannelSources(db, req.params.id, { libraryIds: req.body?.libraryIds || [], picks });
+    console.log(`[channels] "${channel?.name}" (#${channel?.id}) now has ${picks ? `${picks.length} pick(s)` : `${(req.body?.libraryIds || []).length} source(s)`}`);
     await rescheduleFuture(db);
     return channel;
   } catch (e) { return reply.code(e.statusCode || 500).send({ error: e.message }); }

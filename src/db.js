@@ -66,6 +66,25 @@ CREATE TABLE IF NOT EXISTS channel_items (
   PRIMARY KEY (channel_id, item_id)
 );
 CREATE INDEX IF NOT EXISTS idx_ci_item ON channel_items(item_id);
+-- A channel the owner composed out of what a library holds - a Bond channel out of twenty-five film
+-- folders. This is the authored record and not a row in channels: inferChannels rebuilds every channel
+-- from the media on each plan and zeroes one it did not produce, so the planner has to be able to read
+-- the owner's choice. Key is the group:<slug(name)> key that planner builds, which is why the number, the
+-- logo, name_override and everything the channel has aired survive a re-plan; kind is the medium the
+-- owner picked, and it is what the guide's Movies / TV / Music Videos chip reads.
+CREATE TABLE IF NOT EXISTS custom_channels (
+  key TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'tv'
+);
+-- What one of those channels airs: a folder is a path prefix (a show's folder, a film's own directory),
+-- an item is one file exactly. Its own table rather than a column on libraries, because the record has
+-- to outlive a scan: a pick whose media has not been read yet, and a channel emptied back to zero
+-- folders, both still hold their name, number and sources.
+CREATE TABLE IF NOT EXISTS custom_channel_sources (
+  channel_key TEXT NOT NULL REFERENCES custom_channels(key) ON DELETE CASCADE,
+  library_id INTEGER NOT NULL REFERENCES libraries(id) ON DELETE CASCADE,
+  path TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'folder',
+  PRIMARY KEY (channel_key, path)
+);
 CREATE TABLE IF NOT EXISTS ads (
   id INTEGER PRIMARY KEY, title TEXT, source TEXT UNIQUE, file TEXT,
   duration REAL DEFAULT 0, status TEXT DEFAULT 'pending', error TEXT, kind TEXT NOT NULL DEFAULT 'all',
