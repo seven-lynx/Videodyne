@@ -377,16 +377,55 @@ const tlsPlan = () => tlsDoor.plan(tlsProfile()).pass || {};
 async function setTls(want) {
   const keep = tlsProfile();
   const next = tlsDoor.profile({ ...keep, ...(want && typeof want === 'object' ? want : {}) }, app.getPath('userData'));
-  save({ ...load(), tls: next });
+  // What the child reads is `plan(next).pass` and nothing else, so the restart is earned: a path saved
+  // while the pair is still absent changes nothing the child would see, and stopping every channel for ten
+  // seconds to change nothing is the cost the old unconditional restart paid per field.
+  const before = tlsDoor.plan(keep);
   const planned = tlsDoor.plan(next);
+  save({ ...load(), tls: next });
   log.write(`[tls] ${next.on
     ? (planned.pass ? `the server will also answer https on port ${next.port}` : `asked for https, but ${planned.reason}`)
     : 'https off on the next start'}`);
   // A restart, not a new supervisor: makeEnv reads the plan when the child starts, which is the only
   // thing that has to change - the host and the port below it stay exactly what they were.
-  if (server) await server.restart();
+  if (server && tlsDoor.needsRestart(before, planned)) await server.restart();
   return tlsSnapshot();
 }
+
+/**
+ * Pick one of the two files with the dialog the rest of the shell already uses.
+ *
+ * The default is a folder under the profile - `%APPDATA%` on Windows, which Explorer hides - so the dialog
+ * is the only way most people will find the pair their certificate client wrote, and `defaultPath` opens it
+ * where the field already points. An empty answer is a cancel: the page keeps the path it had.
+ */
+ipcMain.handle('tls:browse', async (_e, which) => {
+  const p = tlsProfile();
+  const start = path.dirname(which === 'key' ? p.key : p.cert);
+  const made = tlsDoor.prepareFolder(app.getPath('userData'));
+  const opts = {
+    title: which === 'key' ? 'Choose the private key' : 'Choose the certificate',
+    defaultPath: fs.existsSync(start) ? start : made.path,
+    properties: ['openFile'],
+    filters: [
+      { name: 'Certificates and keys', extensions: ['pem', 'crt', 'cer', 'key'] },
+      { name: 'All files', extensions: ['*'] },
+    ],
+  };
+  const r = win && !win.isDestroyed() ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
+  return r.canceled || !r.filePaths.length ? '' : r.filePaths[0];
+});
+
+// The folder the two defaults live in, made on demand: the page says "put the pair there", and this is what
+// turns that into a press. Only the directory is written, and the child is not restarted, because a folder
+// is not something it reads.
+ipcMain.handle('tls:folder', async () => {
+  const made = tlsDoor.prepareFolder(app.getPath('userData'));
+  if (made.error) return made;
+  const failed = await shell.openPath(made.path);
+  if (failed) log.write(`[tls] ${failed}`);
+  return { path: made.path, error: failed ? `could not open the folder ${made.path}` : '' };
+});
 
 ipcMain.handle('tls:get', () => tlsSnapshot());
 ipcMain.handle('tls:set', async (_e, want) => setTls(want));

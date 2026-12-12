@@ -8,11 +8,19 @@ class Prefs(context: Context) {
     private val sp = context.getSharedPreferences("wbtv", Context.MODE_PRIVATE)
 
     var server: String
-        get() = sp.getString("server", "") ?: ""
+        get() = Defaults.kept(
+            sp.getString("server", "").orEmpty(),
+            sp.contains("server"),
+            BuildConfig.VIDEODYNE_SERVER,
+        )
         set(v) = sp.edit { putString("server", v) }
 
     var key: String
-        get() = sp.getString("key", "") ?: ""
+        get() = Defaults.kept(
+            sp.getString("key", "").orEmpty(),
+            sp.contains("key"),
+            BuildConfig.VIDEODYNE_KEY,
+        )
         set(v) = sp.edit { putString("key", v) }
 
     var theme: String
