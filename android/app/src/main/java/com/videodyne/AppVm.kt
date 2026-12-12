@@ -1,6 +1,7 @@
 package com.videodyne
 
 import android.app.Application
+import android.net.Uri
 import android.view.KeyEvent
 import androidx.annotation.OptIn
 import androidx.compose.runtime.getValue
@@ -18,6 +19,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
@@ -63,6 +65,13 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     open val autoTuneOnLaunch = true
     var api: Api = Api(prefs.server, prefs.key)
         private set
+
+    /**
+     * The films this device keeps (`58-anod/a6`). One store for both apps, because what a box keeps is what
+     * it keeps: the file is the server's own `/vod/:id/file` bytes on this device's storage, and the same
+     * list answers a phone in a tunnel and a television in the other room.
+     */
+    val store = DownloadStore(app) { api }
 
     // ---- state the UI observes ------------------------------------------------
     var server by mutableStateOf(prefs.server)
@@ -124,6 +133,19 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     var canSkip by mutableStateOf(false)
     var sheet by mutableStateOf<Sheet?>(null)
 
+    // ---- what this device keeps (`58-anod/a6`) -----------------------------------
+    /** The rows the downloads list draws: what is kept, what is still arriving, and why one was refused. */
+    var downloads by mutableStateOf(emptyList<Download>())
+    /** Bytes on disk for a transfer in flight, kept apart from the index so a bar moves without a file read. */
+    var downloadArrived by mutableStateOf<Map<Int, Long>>(emptyMap())
+
+    init {
+        store.onChange = { downloads = store.list() }
+        store.onProgress = { item, have -> downloadArrived = downloadArrived + (item to have) }
+        store.onFail = { d, why -> toast = "${d.title}: $why" }
+        downloads = store.list()
+    }
+
 
     /** Chips that have at least one channel (All is always there), so the row never overflows the screen. */
     val visibleFilters: List<ChannelFilter> get() = ChannelFilter.entries.filter { (it == ChannelFilter.ALL || it == filter || allChannels.any(it.test)) } +
@@ -165,8 +187,11 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
 
     // Media audio, and focus is taken: a call or a navigation prompt ducks the channel instead of playing over
     // it, and unplugging the headphones pauses rather than moving the sound to the speaker.
+    // `DefaultDataSource` wraps the HTTP factory rather than replacing it: a channel and a stream are still
+    // fetched over the network with the key as a header, and a film this device keeps is a `file:` uri that
+    // only the file half of that resolver can open (`58-anod/a6`).
     val player: ExoPlayer = ExoPlayer.Builder(app)
-        .setMediaSourceFactory(DefaultMediaSourceFactory(http))
+        .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(app, http)))
         .setAudioAttributes(
             AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true,
         )
@@ -756,6 +781,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         when (libActions.getOrNull(libAction) ?: return) {
             InfoAction.PLAY -> playVod(item.id, 0.0, item.title)
             InfoAction.RESUME -> playVod(item.id, InfoActions.resumeAt(libPlace, libVerdict), item.title)
+            InfoAction.DOWNLOAD -> startDownload(item.id, item.title, libVerdict?.duration ?: 0.0)
             InfoAction.SERIES -> item.showId?.let { goToSeries(it) }
         }
     }
@@ -774,6 +800,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         when (s.actions.getOrNull(index) ?: return) {
             InfoAction.PLAY -> playVod(s.item, 0.0, s.title)
             InfoAction.RESUME -> playVod(s.item, InfoActions.resumeAt(s.place, s.verdict), s.title)
+            InfoAction.DOWNLOAD -> startDownload(s.item, s.title, s.verdict?.duration ?: 0.0)
             InfoAction.SERIES -> s.detail?.showId?.let { goToSeries(it) }
         }
     }
@@ -930,7 +957,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             libDetail = LibItem.of(row, detail)
             libPlace = place
             libVerdict = verdict
-            libActions = InfoActions.actions(detail, verdict, place)
+            libActions = InfoActions.actions(detail, verdict, place, kept = downloads.any { it.item == id })
             libAction = 0
             libView = LibView.DETAIL
             libLoading = false
@@ -966,7 +993,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             libDetail = LibItem.of(ep, show, detail)
             libPlace = place
             libVerdict = verdict
-            libActions = InfoActions.actions(detail, verdict, place)
+            libActions = InfoActions.actions(detail, verdict, place, kept = downloads.any { it.item == ep.id })
             libAction = 0
             libView = LibView.DETAIL
             libLoading = false
@@ -1170,6 +1197,81 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { runCatching { api.savePlace(viewer, v.item, position, duration.takeIf { it > 0 }) } }
     }
 
+    // ---- what this device keeps (`58-anod/a6`) -----------------------------------
+    /**
+     * Keep one film on this device.
+     *
+     * The verdict is asked first for the same reason [playVod] asks it: a Signature title has no file to
+     * fetch. The place is asked too, so a kept film can start where the viewer stopped - and both answers
+     * have to come from the server while it is still here, which is the whole point of keeping one.
+     */
+    fun startDownload(item: Int, title: String, duration: Double = 0.0) {
+        if (item <= 0 || api.base.isEmpty()) return
+        if (downloads.any { it.item == item }) return
+        viewModelScope.launch {
+            val verdict = runCatching { api.verdict(item) }.getOrNull()
+            if (verdict == null) {
+                toast = "Cannot keep that: there is no file for it."
+                return@launch
+            }
+            val place = runCatching { api.place(prefs.viewer, item) }.getOrNull()
+            val length = verdict.duration ?: duration
+            val at = VodRules.resumeAt(place?.position ?: 0.0, place?.duration ?: length)
+            store.start(Download(item = item, title = title, duration = length, position = at), at)
+        }
+    }
+
+    /** Forget one kept film: its row and the file it kept go together. */
+    fun removeDownload(item: Int) {
+        store.remove(item)
+    }
+
+    /** The list was opened: the index again, and a transfer a kill left half done is picked up. */
+    fun openDownloads() {
+        downloads = store.list()
+        store.resumeUnfinished()
+    }
+
+    /** What [d] has on this device now: the transfer's own count while it runs, the file's own size after. */
+    fun downloadBytes(d: Download): Long = downloadArrived[d.item] ?: d.bytes
+
+    /** The room left where these films are kept, which is what a refusal is measured against (Q2). */
+    fun downloadFree(): Long = store.free()
+
+    /**
+     * Play a kept film off this device.
+     *
+     * No verdict is asked and no URL is built: the file is here, so the server may be off, out of on-demand
+     * sessions, or answering nothing at all - which is what keeping it was for. Everything after this is the
+     * path a fetched film already takes ([playingVod], [stopVod] and the ten-second place), so one banner,
+     * one transport and one Back rule serve a film the server sent and one it did not.
+     */
+    fun playDownload(d: Download) {
+        val file = store.fileOf(d)
+        if (file == null) {
+            toast = "That film is not on this device any more."
+            downloads = store.list()
+            return
+        }
+        if (playingId != null) stopWatching()
+        startJob?.cancel()
+        sheet = null
+        playingVod = Vod(d.item, d.title, "direct", 0.0, d.duration)
+        lastVodReport = d.position
+        status = null
+        paused = false
+        behindSec = 0.0
+        buffering = true
+        retries = 0
+        canSkip = false
+        guideVisible = false
+        osdUntil = System.currentTimeMillis() + 4500
+        player.setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
+        if (d.position > 0) player.seekTo((d.position * 1000).toLong())
+        player.prepare()
+        player.playWhenReady = true
+    }
+
     /** Cut the advert break that is on air. The server decides what may be cut, and cuts it for every viewer. */
     fun skipAds() {
         val id = playingId ?: return
@@ -1230,7 +1332,8 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             val verdict = runCatching { api.verdict(id) }.getOrNull()
             if (sheet?.item != id) return@launch // the viewer moved on before the answer landed
             sheet = Sheet(
-                programme = prog, detail = meta, actions = InfoActions.actions(meta, verdict, place),
+                programme = prog, detail = meta,
+                actions = InfoActions.actions(meta, verdict, place, kept = downloads.any { it.item == id }),
                 refusal = InfoActions.refusal(meta, verdict), place = place, verdict = verdict, row = page(meta),
             )
         }
@@ -1297,6 +1400,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        store.close()
         player.release()
         super.onCleared()
     }

@@ -5,16 +5,16 @@ Five ways to watch, one server. Everything a client needs comes from the HTTP AP
 
 | Client | Where | Language | Lines | Playback |
 |---|---|---|---|---|
-| Web UI | `public/` | vanilla JS, no framework and no bundler | 2517 (`app.js`) + 40.8 KB CSS | `hls.js` from `/vendor/`, or native HLS on Safari |
-| Android TV / Fire TV | `android/`, the `tv` flavor | Kotlin, Jetpack Compose, Media3 | 1130 in `src/tv` + 2471 shared | ExoPlayer |
-| Android (phone) | `android/`, the `phone` flavor | Kotlin, Jetpack Compose, Media3 | 980 in `src/phone` + 2471 shared | ExoPlayer |
+| Web UI | `public/` | vanilla JS, no framework and no bundler | 2520 (`app.js`) + 41.2 KB CSS | `hls.js` from `/vendor/`, or native HLS on Safari |
+| Android TV / Fire TV | `android/`, the `tv` flavor | Kotlin, Jetpack Compose, Media3 | 1130 in `src/tv` + 2924 shared | ExoPlayer |
+| Android (phone) | `android/`, the `phone` flavor | Kotlin, Jetpack Compose, Media3 | 1116 in `src/phone` + 2924 shared | ExoPlayer |
 | Desktop | `desktop/`, packaged for Windows, Linux and Raspberry Pi OS | Electron shell + Node supervisor (`embedded.js`, `supervisor.js`) | 806 (`main.js`, the supervisor, `preload.js`, `connect.html`) | the web UI in a `BrowserWindow` |
 | Roku | `roku/` | BrightScript + SceneGraph, no build step and no bundler | 4532 in `source/` (26 files) + 215 in `components/`, and a 12-line manifest | the device's own `Video` node, on the broadcaster's HLS and on the library's own files |
 
 The Android figures are `(Get-ChildItem <dir> -Recurse -Filter *.kt | Get-Content | Measure-Object -Line).Lines`
-over `src/tv`, `src/phone` and `src/main`, read on 2026-12-09; `src/test` is 902 more and is not a client.
+over `src/tv`, `src/phone` and `src/main`, read on 2026-12-12; `src/test` is 1001 more and is not a client.
 The Roku and web figures are the same expression over `roku/source`, `roku/components` and `public/`, read
-on 2026-12-09.
+on 2026-12-12.
 
 The web UI is also the setup screen: libraries, sources, channels, ads, announcements, music videos and
 security all live in it. Every other client carries a settings screen for the server's switches - a phone,
@@ -155,6 +155,14 @@ picture, the library and Skip Ads all drew at channel 0.2.12 build 24, with the 
   started from a tile plays in the pane above with its place written every ten seconds, and leaving the tab
   hands the guide back - so no part of the library stays armed while a channel is on. The grid behind a rail's
   **See all** is the one library page a phone does not draw.
+- **A fifth tab keeps films on the device.** **Downloads** is the one screen that asks the server for nothing:
+  a film's sheet offers **Download** beside its play chips (drawn from the same `GET /vod/:id/verdict` answer
+  the play chip rests on), and `GET /vod/:id/file` is written into this app's own storage with the poster
+  saved beside it, so the film plays with the server off, out of on-demand sessions or out of reach, through
+  the same pane and the same ten-second place as a fetched one. A row says what it costs and how much has
+  arrived; a file bigger than the free space is refused before a byte is written, a transfer cut off by a
+  kill asks for the rest of its part with a `Range` when the tab is opened again, and **Back** leaves the tab
+  in one press (`PhoneNav`).
 - **The browser keeps a film by saving it.** A film's page in the library carries **Download** beside its play
   buttons: a plain link to `GET /vod/:id/file?download=1`, which answers `content-disposition: attachment` with
   the name the library holds the file under, so the browser saves it rather than opening it. No key rides in

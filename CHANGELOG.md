@@ -13,6 +13,16 @@ here.
 
 ### Added
 
+- **A phone can keep a film and watch it with the server off.** The library's sheet offers **Download** beside
+  its play chips, and `GET /vod/:id/file` is written into the app's own storage with the poster saved beside
+  it, so a film plays off the device with the server off, out of on-demand sessions or out of reach. A fifth
+  tab lists what is kept: each row says how big it is and how much has arrived while it arrives, a file bigger
+  than the free space is refused before a byte is written, a transfer cut off by a kill asks for the rest of
+  its part with a `Range` when the tab is opened again, and **Back** leaves the tab in one press.
+  `android/app/src/main/java/com/videodyne/DownloadMath.kt`, `DownloadStore.kt`, `AppVm.kt`, `InfoActions.kt`
+  (`InfoAction.DOWNLOAD`), `PhoneNav.kt`, `phone/ui/PhoneDownloads.kt`, `phone/ui/PhoneScreens.kt`. Proved by
+  `DownloadMathTest`, `InfoActionsTest` and `PhoneNavTest` - 14 classes and 100 tests per debug flavor.
+
 - **A film's page in the library offers Download.** Beside **Play from beginning** and **Resume** there is one
   link that saves the film the library holds, under the name the library gave it, from
   `GET /vod/:id/file?download=1`. The browser does the saving: the page is same-origin and the session cookie

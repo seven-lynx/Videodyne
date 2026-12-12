@@ -29,6 +29,23 @@ class InfoActionsTest {
         assertEquals(listOf(InfoAction.PLAY), InfoActions.actions(ItemDetail(id = 7), direct, Place(item = 7, position = 2.0, duration = 7260.0)))
     }
 
+    // Keeping a film (`58-anod/a6`): the Download chip rests on the same `200` the play chip does, and it is
+    // drawn only where the surface keeps films and this one is not already here - a second copy of a film on
+    // the disk is not an action anyone wants.
+    @Test
+    fun aServableFilmCanBeKeptAndOneAlreadyKeptOffersNoSecondCopy() {
+        assertEquals(
+            listOf(InfoAction.PLAY, InfoAction.DOWNLOAD),
+            InfoActions.actions(ItemDetail(id = 7, title = "Heat"), direct, null, kept = false),
+        )
+        assertEquals(listOf(InfoAction.PLAY), InfoActions.actions(ItemDetail(id = 7, title = "Heat"), direct, null, kept = true))
+        // a surface that keeps nothing is offered nothing to keep
+        assertEquals(listOf(InfoAction.PLAY), InfoActions.actions(ItemDetail(id = 7, title = "Heat"), direct, null))
+        // and a title with no servable file has nothing to keep
+        assertEquals(emptyList<InfoAction>(), InfoActions.actions(ItemDetail(id = 7), null, null, kept = false))
+        assertEquals("Download", InfoActions.label(InfoAction.DOWNLOAD, null, direct))
+    }
+
     @Test
     fun aFileWithNoVerdictOffersNoPlayAndSaysWhereItCanBeWatched() {
         val actions = InfoActions.actions(ItemDetail(id = 7, showId = 9, kind = "episode"), null, Place(item = 7, position = 300.0))
