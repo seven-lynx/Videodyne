@@ -4,6 +4,7 @@ import { buildPromo } from './promo.js';
 import { ttsReady, voiceSpeed } from './tts.js';
 import { classify, daypartWeight, pickWeighted, guessAdYear, eraWeight, programmeYear } from './daypart.js';
 import { CUT_FLOOR } from './media.js';
+import { isFranchiseKey, orderOf } from './franchises.js';
 
 /**
  * The "broadcast" schedule. It is generated ahead of time and *persisted*, so the guide
@@ -27,10 +28,29 @@ function weigher(settings) {
   };
 }
 
+/**
+ * A franchise channel plays its roster in order and loops. History is the cursor: the next item is the
+ * one after the last that aired, so a restart carries on, and a channel that has aired nothing starts at
+ * the top. Unlike the rotation below there is no daypart weight - a marathon that reordered itself by
+ * the hour would not be one.
+ */
+function makeOrderedPicker(db, ch, order) {
+  const hist = db.prepare('SELECT item_id FROM programmes WHERE channel_id=? ORDER BY start DESC LIMIT 400')
+    .all(ch.id).map((r) => r.item_id);
+  const at = new Map(order.map((it, i) => [it.id, i]));
+  let next = 0;
+  for (const id of hist) if (at.has(id)) { next = (at.get(id) + 1) % order.length; break; }
+  return () => { const it = order[next]; next = (next + 1) % order.length; return it; };
+}
+
 function makePicker(db, ch, items, settings) {
   const wOf = weigher(settings);
   const hist = db.prepare('SELECT item_id FROM programmes WHERE channel_id=? ORDER BY start DESC LIMIT 400')
     .all(ch.id).map((r) => r.item_id).reverse();
+
+  // A franchise channel is a marathon, not a rotation: the roster's order, resumed from what aired.
+  const order = isFranchiseKey(ch.key) ? orderOf(ch.key) : null;
+  if (order) return makeOrderedPicker(db, ch, items.slice().sort(order));
 
   if (ch.kind === 'movie') {
     const recent = hist.slice(), aired = dueOrder(db, ch, true);
@@ -598,7 +618,7 @@ function prune(db, now) {
 
 /** Synchronous, for ONE channel (used by a broadcaster that finds a hole in its schedule). */
 export function ensureChannelSchedule(db, channelId, now = Date.now() / 1000) {
-  const c = db.prepare("SELECT id, kind, network, ads FROM channels WHERE id=? AND enabled=1 AND item_count>0 AND kind<>'live'").get(channelId);
+  const c = db.prepare("SELECT id, key, kind, network, ads FROM channels WHERE id=? AND enabled=1 AND item_count>0 AND kind<>'live'").get(channelId);
   if (c) extendOne(db, c, planContext(db), now);
 }
 
@@ -611,7 +631,7 @@ export function ensureSchedule(db, now = Date.now() / 1000) {
       const ctx = planContext(db);
       // channels with nothing ahead are planned first: a scan or a rebuild can leave several bare, and a
       // guide that is already full must never delay the one channel a viewer is waiting on
-      const chans = db.prepare(`SELECT c.id, c.kind, c.network, c.ads, EXISTS(SELECT 1 FROM programmes p WHERE p.channel_id=c.id AND p.end>?) AS ahead
+      const chans = db.prepare(`SELECT c.id, c.key, c.kind, c.network, c.ads, EXISTS(SELECT 1 FROM programmes p WHERE p.channel_id=c.id AND p.end>?) AS ahead
         FROM channels c WHERE c.enabled=1 AND c.item_count>0 AND c.kind<>'live' ORDER BY ahead, c.id`).all(now);
       for (const c of chans) {
         // one channel with odd data must never stop every channel after it from being planned

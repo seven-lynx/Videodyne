@@ -11,6 +11,18 @@ here.
 
 ## [Unreleased]
 
+### Added
+
+- **Franchise channels.** A library holding Marvel, DC, Star Wars or Bond content now gets that brand's
+  channels beside its genre channels: *Marvel* and *Marvel Multiverse*, *DC* and *DC Universe*, *Star
+  Wars* and *Star Wars Saga*, and *Bond*. Membership is a rule over titles and studio credits rather
+  than a genre, so *Sling Blade* stays off Marvel and *Judge Dredd* stays off DC, and a film franchise
+  appears at three films. Each film channel plays in the order its story asks for - Star Wars runs
+  Episode I-III, *Solo*, *Rogue One*, IV-IX, and the Marvel channel runs the MCU timeline before the
+  legacy titles - then loops; a television channel plays the earlier show first, episodes in order.
+  `src/franchises.js`, `src/channels.js`, `src/scheduler.js`, `docs/CHANNELS.md`. Proved by
+  `test/franchises.test.js`, `test/channelnames.test.js` and `test/scheduler.test.js`.
+
 ## [0.3.0] - 2026-12-12
 
 ### Added

@@ -2,7 +2,7 @@
 
 The schedule is generated ahead of time and **persisted**, so the guide, the stream and the XMLTV feed
 always describe the same thing, and "what was on an hour ago" is a query rather than a guess
-(`scheduler.js:8-13`).
+(`scheduler.js:9-15`).
 
 Two tables carry it: `programmes` is what the guide shows, `blocks` is what actually plays. One
 program is usually several blocks — the content slices and the adverts between them.
@@ -13,7 +13,7 @@ program is usually several blocks — the content slices and the adverts between
 |---|---|---|
 | `HORIZON_HOURS` | 14 | how far ahead every channel is planned |
 | `HISTORY_HOURS` | 2 | a channel with no schedule starts no earlier than this, so a fresh install does not backfill yesterday |
-| prune cut-off | 3 h | everything that ended earlier is deleted (`scheduler.js:592-597`) |
+| prune cut-off | 3 h | everything that ended earlier is deleted (`scheduler.js:612-619`) |
 | top-up | every 10 min | `server.js:913`; a broadcaster that finds a hole calls `ensureChannelSchedule` for its own channel |
 
 The 14-hour horizon is the reason `iptvout.js` asks for 14 hours of guide (`iptvout.js:43`): asking
@@ -21,18 +21,18 @@ for more leaves an IPTV player's grid blank at the end.
 
 ## 2. One channel at a time, never two planners
 
-`ensureSchedule` (`scheduler.js:607-625`) is single-flight: a second call while one is running returns
+`ensureSchedule` (`scheduler.js:627-647`) is single-flight: a second call while one is running returns
 the same promise. It builds the plan context once (settings, ready adverts, idents), then plans each
 channel and `setImmediate`s between them so the web server stays responsive. A channel that throws is
 logged and skipped — one broken channel must not stop the eleven after it.
 
-`rescheduleFuture` (`scheduler.js:628-640`) is the destructive one: it waits for a running plan, then
+`rescheduleFuture` (`scheduler.js:648-661`) is the destructive one: it waits for a running plan, then
 deletes future `programmes` and any orphaned ad blocks in one transaction, and re-plans. It is called
 when a setting, a library or a channel changes.
 
 ## 3. Choosing what airs
 
-`makePicker` (`scheduler.js:30-81`) reads the last 400 programs on the channel and then:
+`makePicker` (`scheduler.js:46-107`) reads the last 400 programs on the channel and then:
 
 | Channel kind | Rule |
 |---|---|
@@ -75,34 +75,34 @@ Two more things that look like bugs and are not. An episodic show spends **one t
 `autoDaypart` decides the hour among the shows that are due rather than whether they air, so a horror
 show that comes up at noon still airs — once.
 
-Dayparting is a **weight**, never a filter (`weigher`, `scheduler.js:22-28`): with `autoDaypart` off
+Dayparting is a **weight**, never a filter (`weigher`, `scheduler.js:23-36`): with `autoDaypart` off
 every item weighs 1; with it on, `classify` puts the item in a bucket from its genres and age rating
 and `daypartWeight` scores it for the hour. A channel therefore never runs out of things to play — it
 just plays the right things more often.
 
 ## 4. Filling one slot, in order
 
-For every program the planner emits (`extendChannel`, `scheduler.js:317-427`):
+For every program the planner emits (`extendChannel`, `scheduler.js:337-448`):
 
 1. **Closedown first.** If the clock is inside the sign-off window, one `signoff` block covers the
-   whole window and planning resumes when it ends (`scheduler.js:357-359`).
+   whole window and planning resumes when it ends (`scheduler.js:377-379`).
 2. **Before the program**: adverts up to the next grid line (`alignMinutes`), then the "coming up
    next" announcement, then the station ident. The order is deliberate — the promise is that the
    program starts on the grid line, so the filler goes before it, sized to fit.
 3. **The ident** is the user's own clip when an ident library has one of 1–20 s — the clip whose file
    name carries the channel's network (`bump-nightshade.mp4`) when there is one, any of them
-   otherwise — else a generated card of `IDENT_SECONDS = 5` (`scheduler.js:269,370-373`).
+   otherwise — else a generated card of `IDENT_SECONDS = 5` (`scheduler.js:289,389-393`).
 4. **The program is split** only when adverts are on and it runs at least 15 minutes:
-   `breakSegments(D, every) = clamp(round(D / everyMinutes), 2, 40)` parts (`scheduler.js:283-286`),
+   `breakSegments(D, every) = clamp(round(D / everyMinutes), 2, 40)` parts (`scheduler.js:303-311`),
    each cut nudged by ±6 % of a part so breaks do not land on the same beat every time.
-5. **Each mid-break** targets `breakLengthMinutes × 60 × rand(0.7, 1.2)` seconds (`scheduler.js:418`),
+5. **Each mid-break** targets `breakLengthMinutes × 60 × rand(0.7, 1.2)` seconds (`scheduler.js:439`),
    filled by `fillAds` to within a second, out of whole spots.
 6. The `programmes` row is inserted with `end = start` and corrected once its last block is placed
-   (`scheduler.js:413,424`) — a program's duration is the sum of its blocks, not the file's runtime.
+   (`scheduler.js:433,444`) — a program's duration is the sum of its blocks, not the file's runtime.
 
-`fillAds` (`scheduler.js:223-267`) is worth knowing when adverts look odd. A break is a
+`fillAds` (`scheduler.js:243-288`) is worth knowing when adverts look odd. A break is a
 **combination** of spots landing within a second (`FILL_TOLERANCE`) of the slot it was given — a bounded
-search over `ads.duration` (`bestFill`, `:195-216`, at most 24 ranked candidates) rather than one pick at
+search over `ads.duration` (`bestFill`, `:215-242`, at most 24 ranked candidates) rather than one pick at
 a time, so a 66 s slot against 24/23/22/21 s spots plays 23 + 22 + 21 whole instead of reaching 69 s and
 cutting one. An ad is never repeated inside one break, and never the same one twice running across
 breaks. Where the slot itself is the promise — the fill before a program starts on its grid line — the
@@ -113,18 +113,18 @@ has emptied the pool, and one log line a pass says so. A "reel" — anything ove
 i.e. a recorded ad break — is entered at a random offset and played for as long as the slot needs, unless
 the row carries a **cut list** (`ads.cuts`): `blackdetect` runs once, at import, over the file that was
 downloaded (`detectCuts`, `media.js:92`), and each advert the scan found is a spot of its own — played
-whole, entered at its own start (`adSpots`, `scheduler.js:183`) rather than halfway into the recording. A
+whole, entered at its own start (`adSpots`, `scheduler.js:203`) rather than halfway into the recording. A
 reel nothing could be cut out of keeps the random offset. A break is capped at 60 pieces.
 
 ## 5. The other three channel shapes
 
 | Kind | What a "program" is | Where |
 |---|---|---|
-| music, radio | a 30-minute rotation of tracks, one block per track; the guide entry's title is the first track and its description is the whole list. No adverts: a jukebox plays back to back | `extendRotation`, `scheduler.js:437-482` |
-| clips | the same 30-minute rotation, and a break after each entry when adverts are on - the one rotation channel that breaks, because its programs are television | `extendRotation`, `scheduler.js:437-482` |
-| talk (podcasts, audiobooks, interviews) | one item per entry, and a break between two programs when adverts are on | `extendTalk`, `scheduler.js:501-572` |
+| music, radio | a 30-minute rotation of tracks, one block per track; the guide entry's title is the first track and its description is the whole list. No adverts: a jukebox plays back to back | `extendRotation`, `scheduler.js:457-503` |
+| clips | the same 30-minute rotation, and a break after each entry when adverts are on - the one rotation channel that breaks, because its programs are television | `extendRotation`, `scheduler.js:457-503` |
+| talk (podcasts, audiobooks, interviews) | one item per entry, and a break between two programs when adverts are on | `extendTalk`, `scheduler.js:521-593` |
 
-Which spot a channel may air is one table, `AD_KINDS` (`scheduler.js:315`): a spot made for
+Which spot a channel may air is one table, `AD_KINDS` (`scheduler.js:335`): a spot made for
 television (`tv`, the kind every shipped pack carries) airs on TV, clips and film channels, a trailer
 (`movie`) stays on film channels, and `all` airs anywhere. A break on a rotation or talk channel is
 sized like a mid-break (`breakLengthMinutes × 60 × rand(0.7, 1.2)`) and is written with no
@@ -162,7 +162,7 @@ something comes up.
 
 ## 7. Closedown
 
-`signOffEnd(settings, t)` (`scheduler.js:293-305`) answers "when does the closedown that contains `t`
+`signOffEnd(settings, t)` (`scheduler.js:313-334`) answers "when does the closedown that contains `t`
 end", or null. A window that crosses midnight (`23:00`–`06:00`) is handled, and `from === to` means
 "off" rather than "all day". The guide shows the block as *Off air / Closedown* (`guide.js:89-95`), and
 the broadcaster plays a test card for it.
@@ -178,10 +178,10 @@ the answer every hour.
 ## 9. What a planner failure looks like
 
 - One channel throwing → `[plan] channel N could not be planned: …`, the rest continue
-  (`scheduler.js:618-620`).
+  (`scheduler.js:638`).
 - No items with a known runtime → that channel is skipped silently: `extendChannel` returns when its
-  item query is empty (`scheduler.js:327`). A channel in the guide with nothing on it therefore
+  item query is empty (`scheduler.js:347`). A channel in the guide with nothing on it therefore
   means "every item on it is unprobed", which is a scanning problem, not a scheduling one.
 - A hole found at play time → the broadcaster calls `ensureChannelSchedule` for its own channel only
-  (`broadcaster.js:220`, via `ensureChannelSchedule`, `scheduler.js:600`).
+  (`broadcaster.js:220`, via `ensureChannelSchedule`, `scheduler.js:620-626`).
 
