@@ -43,5 +43,12 @@ contextBridge.exposeInMainWorld('videodyneDesktop', {
     set: (on) => ipcRenderer.invoke('reach:set', on),
     onChange: (cb) => { if (typeof cb === 'function') ipcRenderer.on('videodyne:reach', (_e, snap) => cb(snap)); },
   },
+  // The HTTPS listener this window's own server can serve (#259): the switch, the pair it points at, and
+  // why it stays off when a file is not there. Absent in a browser tab, where the `.env` names are the
+  // answer and the server is somebody else's to start.
+  tls: {
+    state: () => ipcRenderer.invoke('tls:get'),
+    set: (want) => ipcRenderer.invoke('tls:set', want),
+  },
 });
 

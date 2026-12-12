@@ -13,6 +13,16 @@ here.
 
 ### Added
 
+- **The desktop app can serve the HTTPS door itself.** The window supervises its own server, so a household
+  that wanted a certificate had to quit the app and run the server by hand - and the phone then met
+  `https://<name>:8443` with nothing listening. **Setup ▸ Access** carries the switch, the two paths
+  (defaulting to the profile's own `tls` folder) and the port; the app hands the pair to the server it
+  supervises and restarts it, and the certificate's subject and expiry stay on the row above, read from
+  `/api/status`. A pair it cannot read leaves the switch off and names the missing file instead of
+  stopping the server, and a key that does not match its certificate stays the server's own error at
+  start-up. `desktop/tls.js`, `desktop/embedded.js`, `desktop/main.js`, `desktop/preload.js`,
+  `public/app.js`. Proved by `test/desktop-tls.test.js` and `test/desktop-embedded.test.js`.
+
 - **The server installs the optional binaries itself, so a recreated container is not a broken one.** A
   missing Piper, yt-dlp, ffmpeg or caption font cost one feature and there was no way to get it back but
   a shell and an env var. The server now answers what each one costs and whether it resolves, and takes

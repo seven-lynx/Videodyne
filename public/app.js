@@ -2598,8 +2598,13 @@ async function networkBlock(box) {
   // The desktop window can put this server on the network; a browser tab cannot, and says so instead of
   // offering a switch that would change nothing. `r` is the shell's own answer, measured on this machine.
   const desk = (window.videodyneDesktop && window.videodyneDesktop.reach) || null;
+  // The HTTPS listener the window can serve itself (#259): a browser tab has no child to tell, so this
+  // stays null there and the TLS section keeps the sentence it has today.
+  const tlsDesk = (window.videodyneDesktop && window.videodyneDesktop.tls) || null;
   let r = null;
+  let t = null;
   try { r = desk ? await desk.state() : null; } catch { r = null; }
+  try { t = tlsDesk ? await tlsDesk.state() : null; } catch { t = null; }
   // A verdict nobody took is not the sentence "nothing answered", so it is taken once before drawing.
   if (r && r.embedded && !r.checked) { try { r = await desk.check(); } catch { /* the snapshot stands */ } }
   const draw = (n, error) => {
@@ -2701,6 +2706,39 @@ async function networkBlock(box) {
         h('p', { class: 'note' }, 'On: this server answers on this computer\'s network address, so a phone, a TV or another machine on your network can reach it. Applying it restarts the server, so every channel stops for about ten seconds. Off is the default, and a browser tab cannot change it there: the answer is VIDEODYNE_HOST=0.0.0.0 in .env (docs/REMOTE.md).'),
         msg);
     };
+    // The HTTPS listener this window's own server can serve (#259). The same shape as the bind switch
+    // above - drawn only where the shell reports an embedded server - and every change is a restart the
+    // shell performs, because the child reads the three names when it starts (desktop/main.js `setTls`).
+    const tlsBlock = () => {
+      if (!tlsDesk || !t || !t.embedded) return null;
+      const msg = h('p', { class: 'note' });
+      const say = (s) => {
+        t = s || t;
+        if (!t.requested) { msg.className = 'note'; msg.textContent = 'Off: the app serves the plaintext listener alone, as it always has.'; return; }
+        if (!t.on) { msg.className = 'err'; msg.textContent = `Asked for HTTPS, but ${t.reason}. Put the pair there, or point the two paths below at it.`; return; }
+        msg.className = 'note';
+        msg.textContent = `On: the app also answers https on port ${t.port}. The row above is the certificate the server read.`;
+      };
+      const apply = async (want) => {
+        msg.className = 'note';
+        msg.textContent = 'Restarting the server to apply it, about ten seconds…';
+        try { t = await tlsDesk.set(want); draw(await api('/api/network'), null); } catch (e) { msg.className = 'err'; msg.textContent = e.message; }
+      };
+      const field = (label, key, width = '420px') => {
+        const input = h('input', { type: 'text', value: t[key], style: `width:${width}` });
+        input.onchange = () => apply({ [key]: input.value });
+        return h('div', { class: 'row2' }, h('label', { style: 'width:280px' }, label), input);
+      };
+      const box = h('input', { type: 'checkbox', checked: t.requested });
+      box.onchange = () => apply({ on: box.checked });
+      say(t);
+      return h('div', {},
+        h('div', { class: 'row2' }, h('label', { style: 'width:280px' }, box, ' Serve HTTPS too'), msg),
+        field('Certificate', 'cert'),
+        field('Key', 'key'),
+        field('Port', 'port', '110px'),
+        h('p', { class: 'note' }, 'Both files, or neither: the app hands the pair to its own server, and a pair it cannot read leaves the switch off instead of stopping the server. The default is the "tls" folder inside the profile this app keeps its settings in. A browser tab, a container and a headless server take the same three as VIDEODYNE_TLS_CERT, VIDEODYNE_TLS_KEY and VIDEODYNE_TLS_PORT, and a key that does not match its certificate is the server\'s own error at start-up, in its log.'));
+    };
     const look = h('button', { class: 'sm' }, n.echo.enabled ? 'Ask the internet' : 'No echo URL');
     look.disabled = !n.echo.enabled;
     look.onclick = async () => {
@@ -2732,6 +2770,7 @@ async function networkBlock(box) {
       row('Certificate', n.tls && n.tls.on
         ? `on - ${n.tls.subject}, ${n.tls.expiresInDays} day${n.tls.expiresInDays === 1 ? '' : 's'} left, port ${n.tls.port}`
         : 'off - https is not being served', n.tls && n.tls.on ? '' : 'note'),
+      tlsBlock(),
       h('h3', {}, 'From the internet'),
       row('Public address', pub
         ? `${pub.address}${pub.changed === true ? ' (changed)' : pub.changed === false ? ' (unchanged)' : ''}`

@@ -143,7 +143,10 @@ address - the only inbound door a carrier-grade NAT connection has. The app asks
 
 **A second listener is what the internet uses.** Set `VIDEODYNE_TLS_CERT` and `VIDEODYNE_TLS_KEY` and the
 same server answers HTTPS on `VIDEODYNE_TLS_PORT` as well - two doors, one Fastify instance, so no route
-exists on one and is missing from the other (`src/tls.js`). It never replaces the plain one: a certificate
+exists on one and is missing from the other (`src/tls.js`). In the desktop window the same three are a
+switch on **Setup ▸ Access**: it hands the pair to the server the app supervises and restarts it, and a
+pair it cannot read leaves the switch off with the missing file named (`docs/CLIENTS.md`). It never
+replaces the plain one: a certificate
 covers the name or address the internet dials, and a LAN address is not that name. HTTPS sends
 `Strict-Transport-Security` (`server.js:73`), so a browser that has seen this door is not talked back down
 to cleartext. `GET /api/status` publishes whether TLS is on, the certificate's subject and the days it has

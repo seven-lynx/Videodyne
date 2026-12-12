@@ -13,6 +13,7 @@ const { CEC_ARGS, parseCecLine, cecPress } = require('./cec');
 const { needsWizard, applyAnswers, wizardEnv, firewallNote } = require('./wizard/rules');
 const { plan: planEncoders, ensure: ensureEncoders } = require('./ffmpeg');
 const deps = require('./deps'); // the optional binaries a setup or Diagnostics can install (DEPI)
+const tlsDoor = require('./tls'); // the HTTPS listener this window can serve itself (#259)
 const { ability, feed, manualUrl, versionNote, panel, SELF, MANUAL, OFF, STORE } = require('./update');
 const { checkBuild, installPlan } = require('./localbuild');
 
@@ -360,6 +361,36 @@ ipcMain.handle('reach:get', () => reachSnapshot());
 ipcMain.handle('reach:check', () => reachCheck());
 ipcMain.handle('reach:set', async (_e, on) => setReach(on === true));
 
+// ---- tls: the second listener, when this window is the server -------------------------------
+// `src/tls.js` reads the three names when the child starts, and a pair it cannot read stops that child
+// rather than leaving it quietly on cleartext - so the switch hands over only a pair this machine can see,
+// and says which file is missing instead of letting the boot fail. The pair's own consistency (a key that
+// does not match its certificate) stays the server's check: the shell does not parse certificates, and a
+// switch that claimed to would be reporting a check nobody ran.
+const tlsProfile = () => tlsDoor.profile(load().tls, app.getPath('userData'));
+const tlsSnapshot = () => {
+  const p = tlsProfile();
+  return { embedded: embeddedWanted(), ...tlsDoor.snapshot(p, tlsDoor.plan(p)) };
+};
+const tlsPlan = () => tlsDoor.plan(tlsProfile()).pass || {};
+
+async function setTls(want) {
+  const keep = tlsProfile();
+  const next = tlsDoor.profile({ ...keep, ...(want && typeof want === 'object' ? want : {}) }, app.getPath('userData'));
+  save({ ...load(), tls: next });
+  const planned = tlsDoor.plan(next);
+  log.write(`[tls] ${next.on
+    ? (planned.pass ? `the server will also answer https on port ${next.port}` : `asked for https, but ${planned.reason}`)
+    : 'https off on the next start'}`);
+  // A restart, not a new supervisor: makeEnv reads the plan when the child starts, which is the only
+  // thing that has to change - the host and the port below it stay exactly what they were.
+  if (server) await server.restart();
+  return tlsSnapshot();
+}
+
+ipcMain.handle('tls:get', () => tlsSnapshot());
+ipcMain.handle('tls:set', async (_e, want) => setTls(want));
+
 
 const label = (st) => ({
   idle: 'Server idle',
@@ -509,11 +540,17 @@ async function startEmbedded() {
   server = createEmbedded({
     root: runtime.root, command: runtime.command, args: runtime.args, cwd: runtime.root, port,
     // The child is told the port the probe actually got, not the one the profile asked for: an env
-    // built before the probe left a gate on the fallback port watching a child still on 8420.
-    makeEnv: (p) => serverEnv(process.env, {
-      port: p, host, configDir: userData, tmpDir, browseRoots: roots,
-      fontFile: font, ffmpeg: encoders.ffmpeg, ffprobe: encoders.ffprobe, ...tools,
-    }),
+    // built before the probe left a gate on the fallback port watching a child still on 8420. The TLS
+    // plan is read here rather than above for the same reason: a switch flip restarts this child, and
+    // the pair it may be handed is whatever the profile says at that start.
+    makeEnv: (p) => {
+      const tls = tlsPlan();
+      return serverEnv(process.env, {
+        port: p, host, configDir: userData, tmpDir, browseRoots: roots,
+        fontFile: font, ffmpeg: encoders.ffmpeg, ffprobe: encoders.ffprobe, ...tools,
+        tlsCert: tls.cert, tlsKey: tls.key, tlsPort: tls.port,
+      });
+    },
     log,
     kill: (child) => killTree(child),
     onLine: (stream, text) => log.write(`[${stream}] ${text.trimEnd()}`),

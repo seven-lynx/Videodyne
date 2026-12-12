@@ -48,6 +48,18 @@ test('an unset option leaves the shell variable alone instead of blanking it', (
   assert.equal('VIDEODYNE_HOST' in env, false, 'absent, so a profile that never answered stays on config.js:100 loopback');
 });
 
+// #259: the pair is the shell's to hand over, and only where it has one. Absent is what makes the
+// server keep its own default (src/config.js:149-151), so "off" must leave the three names out rather
+// than set them empty - an empty VIDEODYNE_TLS_CERT is a pair with half a file in it.
+test('the TLS pair is handed over only where there is one to hand over', () => {
+  const on = serverEnv({}, { port: 8420, tlsCert: 'C:\\tls\\cert.pem', tlsKey: 'C:\\tls\\key.pem', tlsPort: 8443 });
+  assert.equal(on.VIDEODYNE_TLS_CERT, 'C:\\tls\\cert.pem');
+  assert.equal(on.VIDEODYNE_TLS_KEY, 'C:\\tls\\key.pem');
+  assert.equal(on.VIDEODYNE_TLS_PORT, '8443', 'the string config.js:151 turns into a number');
+  const off = serverEnv({}, { port: 8420 });
+  assert.deepEqual(['VIDEODYNE_TLS_CERT', 'VIDEODYNE_TLS_KEY', 'VIDEODYNE_TLS_PORT'].filter((k) => k in off), []);
+});
+
 test('the restart backoff climbs and then holds a 30 second floor', () => {
   assert.deepEqual(BACKOFF.map((_, i) => nextBackoff(i)), [...BACKOFF]);
   assert.equal(nextBackoff(BACKOFF.length), 30000, 'past the table it does not grow');
