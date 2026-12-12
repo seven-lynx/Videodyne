@@ -77,9 +77,9 @@ test('roku/ is a channel Roku would load, and its manifest is the current one', 
 
 test('every helper a component calls is a script it includes, and every include exists', () => {
   // Roku gives a component its own script scope, so a helper is callable from a component only when that
-  // component's XML names it. The scene includes every shared helper; the NetTask includes just the two it
-  // runs on the task thread (util.brs and api.brs). Every source file must be reachable from one of them, or
-  // it compiles in a scope nothing can reach - which is how render() once went missing.
+  // component's XML names it. The scene includes every shared helper; the NetTask includes just the three
+  // it runs on the task thread (util.brs, api.brs and preset.brs). Every source file must be reachable from
+  // one of them, or it compiles in a scope nothing can reach - which is how render() once went missing.
   const sources = fs.readdirSync(path.join(roku, 'source')).filter((f) => f.endsWith('.brs') && f !== 'main.brs');
   const reached = new Set();
   for (const component of components) {
@@ -432,8 +432,12 @@ test('the address a viewer types takes the published port, whatever the scheme a
   //   192.168.8.227:8420   -> http://192.168.8.227:8420   (a typed port is kept)
   //   http://192.168.8.227 -> http://192.168.8.227:8420
   //   HTTP://192.168.8.227 -> http://192.168.8.227:8420
+  //   https://192.168.8.227 -> https://192.168.8.227:8443   (the TLS door, src/config.js:151)
+  //   https://192.168.8.227:9443 -> https://192.168.8.227:9443   (a typed port is kept)
   // A scheme used to have to be lower-case and used to switch the default port off, so `http://192.168.8.227`
   // asked port 80 and the guide came up as "No answer ... (HTTP 0)" on a server that was running all along.
+  // A typed `https://` used to be sent to 8420, which answers plain HTTP: the address the TLS listener is on
+  // is 8443 (`src/config.js:151`), and the port a scheme speaks is the scheme's to choose, not the build's.
   const brs = read('source/api.brs').split(/\r?\n/).filter((line) => !/^\s*'/.test(line)).join('\n');
   const fn = brs.match(/^function apiNormalise\([\s\S]*?\nend function/m);
   assert.ok(fn, 'source/api.brs has no function apiNormalise()');
@@ -444,11 +448,56 @@ test('the address a viewer types takes the published port, whatever the scheme a
   // A typed scheme is kept (and written lower), not prefixed again.
   assert.match(body, /"https:\/\/"\s*\+\s*Mid\(base,\s*9\)/, 'a typed https scheme is not carried through');
   assert.match(body, /"http:\/\/"\s*\+\s*Mid\(base,\s*8\)/, 'a typed http scheme is not carried through');
-  // The published port is filled in whenever there is none, scheme or no scheme: gating it on whether a
-  // scheme was typed is the defect that sent a full URL to port 80.
-  assert.match(body, /if not apiHasPort\(base\) then base = base \+ ":8420"/,
-    'the port is only filled in for an address with no scheme, so a typed http:// address asks port 80');
+  // The port is filled in whenever there is none, scheme or no scheme - gating it on whether a scheme was
+  // typed is the defect that sent a full URL to port 80 - and which port it is belongs to the scheme that
+  // was typed: the published 8420 answers plain HTTP, and a typed `https://` means the TLS listener.
+  const portAt = body.indexOf('if not apiHasPort(base) then');
+  const tlsAt = body.indexOf('if apiIsHttps(base) then');
+  const doorAt = body.indexOf('":8443"');
+  const plainAt = body.indexOf('":8420"');
+  assert.ok(portAt > 0 && tlsAt > portAt && doorAt > tlsAt && plainAt > doorAt,
+    'the port filled in does not follow the typed scheme, so a typed https:// asks the plain listener');
   assert.ok(!/not typed/.test(body), 'the port still depends on whether a scheme was typed');
+});
+
+test('a build can carry a preset, this tree carries none, and a forgotten server stays forgotten', () => {
+  // A channel is handed to a tester with the server in it (plan `90-beta`, D2/D5): the staging copy of
+  // `source/preset.brs` answers the address and the key, and this tree's copy answers empty, because the
+  // owner's address and key are not a repository's to hold. The fallback is what makes the rest of it
+  // worth having - a stored value still wins, and "Forget this server and its key" stores an empty value
+  // rather than deleting the name, so the preset does not come back on the next launch and read as a
+  // server that was never forgotten.
+  const code = (text) => text.split(/\r?\n/).filter((line) => !/^\s*'/.test(line)).join('\n');
+  const api = read('source/api.brs');
+  const preset = read('source/preset.brs');
+  for (const name of ['presetServer', 'presetKey']) {
+    const hit = preset.match(new RegExp(`^function ${name}\\(\\) as string[\\s\\S]*?\\nend function`, 'm'));
+    assert.ok(hit, `source/preset.brs has no function ${name}() as string`);
+    assert.match(code(hit[0]), /return ""/, `${name}() does not answer empty in the tracked copy`);
+    assert.doesNotMatch(code(hit[0]), /https?:\/\/|\d{1,3}(?:\.\d{1,3}){3}|[A-Za-z0-9_-]{24,}/,
+      `${name}() carries an address or a key in the tracked copy`);
+  }
+  const setting = api.match(/^function apiSetting\([\s\S]*?\nend function/m);
+  assert.ok(setting, 'source/api.brs has no function apiSetting()');
+  const kept = code(setting[0]);
+  assert.match(kept, /if section\.Exists\(name\) then return section\.Read\(name\)/,
+    'a stored value does not win over the one the build carries');
+  assert.match(kept, /if name = "server" then return presetServer\(\)/,
+    'the address a build carries is not read when the registry holds none');
+  assert.match(kept, /if name = "key" then return presetKey\(\)/,
+    'the key a build carries is not read when the registry holds none');
+  // Roku compiles one scope per component, so both include the preset: the NetTask builds every URL the
+  // channel asks for, and a helper missing there is "function not found" on the task thread at the first one.
+  for (const component of ['MainScene.xml', 'NetTask.xml']) {
+    assert.match(read(`components/${component}`), /pkg:\/source\/preset\.brs/,
+      `${component} does not include the preset, so no URL can be built from it`);
+  }
+  const forget = api.match(/^sub apiForget\([\s\S]*?\nend sub/m);
+  assert.ok(forget, 'source/api.brs has no sub apiForget()');
+  assert.match(code(forget[0]), /section\.Write\(name, ""\)/,
+    'forgetting deletes the name, so the build preset answers it again on the next launch');
+  assert.doesNotMatch(code(forget[0]), /section\.Delete\(/,
+    'forgetting deletes the name, so the build preset answers it again on the next launch');
 });
 
 

@@ -45,9 +45,15 @@ function apiPath(name as string, id as dynamic) as string
     return p
 end function
 
+' A value the registry holds, and the two names a build may already know when it holds neither. A stored
+' value wins even when it is empty, and the preset is read only for a name the registry has never held -
+' the rule Prefs.server follows on the Android side (android/app/src/main/java/com/videodyne/Defaults.kt),
+' so a tester handed a build types nothing, and a viewer who forgets a server does not get it back.
 function apiSetting(name as string) as string
     section = CreateObject("roRegistrySection", "videodyne")
     if section.Exists(name) then return section.Read(name)
+    if name = "server" then return presetServer()
+    if name = "key" then return presetKey()
     return ""
 end function
 
@@ -57,19 +63,22 @@ sub apiSave(name as string, value as string)
     section.Flush()
 end sub
 
+' The name written empty rather than deleted: an absent name is what the build's preset answers
+' (preset.brs), so deleting it would bring a forgotten server back on the next launch and make the row
+' that says it is forgotten a lie.
 sub apiForget(name as string)
     section = CreateObject("roRegistrySection", "videodyne")
-    if section.Exists(name) then
-        section.Delete(name)
-        section.Flush()
-    end if
+    if section.Exists(name) then section.Write(name, "")
+    section.Flush()
 end sub
 
-' The address as the viewer typed it, normalized: a trailing slash off, and the published port on when no
-' port was typed - `192.168.1.110` is what a viewer types, and the container publishes 8420 (docker.yml),
-' so asking port 80 for it answers nothing. The scheme is read whatever its case and written lower, and a
-' scheme is optional: a viewer who types `http://192.168.1.110` still takes 8420, because the port they
-' left off is the one this server is on. A port the viewer typed is always kept, proxy or not.
+' The address as the viewer typed it, normalized: a trailing slash off, and the port the typed scheme
+' speaks on when no port was typed - `192.168.1.110` is what a viewer types, and the container publishes
+' 8420 (docker.yml), so asking port 80 for it answers nothing. A typed `https://` takes the TLS door 8443
+' instead (src/config.js:151), because that is the listener an https address reaches and 8420 answers
+' plain HTTP. The scheme is read whatever its case and written lower, and a scheme is optional: a viewer
+' who types `http://192.168.1.110` still takes 8420, because the port they left off is the one this server
+' is on. A port the viewer typed is always kept, proxy or not.
 function apiNormalise(raw as string) as string
     base = raw.Trim()
     if base = "" then return ""
@@ -84,7 +93,13 @@ function apiNormalise(raw as string) as string
     else
         base = "http://" + base
     end if
-    if not apiHasPort(base) then base = base + ":8420"
+    if not apiHasPort(base) then
+        if apiIsHttps(base) then
+            base = base + ":8443"
+        else
+            base = base + ":8420"
+        end if
+    end if
     return base
 end function
 

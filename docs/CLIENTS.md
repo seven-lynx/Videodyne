@@ -76,8 +76,11 @@ header - the server copies the key onto each segment line for a player that arri
 (`src/server.js:813-814`).
 The web UI logs in and holds a cookie, the desktop window carries the key as a header
 (`desktop/main.js:75`), and the Roku concatenates it in one helper (`roku/source/api.brs`) and never
-writes a URL to a log. The Roku's address row reads the scheme in any letter case and fills in the
-published `8420` when no port is typed (`roku/source/api.brs`), so the server's IP alone is enough.
+writes a URL to a log. The Roku's address row reads the scheme in any letter case and fills in the port a
+typed scheme speaks when no port is typed (`roku/source/api.brs`) - the published `8420` for a plain
+address, the TLS door `8443` (`src/config.js:151`) for a typed `https://` - so the server's IP alone is
+enough, and a beta build can arrive holding the address and the key it was built with
+(`roku/source/preset.brs`, `90-beta`).
 
 Android asks for the guide with `slim=1` (`Api.kt`), which is the same payload with empty fields
 removed — the difference between a comfortable and an uncomfortable response on a TV box.
