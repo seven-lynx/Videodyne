@@ -13,6 +13,14 @@ here.
 
 ### Added
 
+- **Reaching a carrier-grade connection over IPv6 now has a worked example, and the desktop app's missing
+  `https` door is named.** A home connection with no IPv4 port to forward often still has a public IPv6
+  prefix: `docs/REMOTE.md` Route D walks the whole of it - an `AAAA` record named at the machine's global
+  IPv6, a certificate proved over `dns-01`, the two `VIDEODYNE_TLS_*` knobs, and the two jobs that keep the
+  address and the renewal from drifting - and says plainly that the desktop app serves the LAN on `8420`
+  and no `https`, so the `8443` door comes from the container, `npm start` or the packaged server.
+  `docs/CONNECT.md` step 5 carries the same caveat for a first-timer. `docs/REMOTE.md`, `docs/CONNECT.md`.
+
 - **The phone gets a Library tab.** A fourth tab stacks one screen of the catalog's rails - Continue watching,
   Recently added, Recently released, the film and series doorways, the genres - as rows of posters you flick
   sideways, from `GET /api/ondemand/rows`, with your place in a film drawn along the bottom of its tile. A tap
