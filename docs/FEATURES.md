@@ -19,7 +19,7 @@ The complete feature list, by area. For what's new in each version see the [rele
 - Duplicate station names are disambiguated automatically.
 - **Edit anything**: rename, renumber, switch channels on and off, upload a logo. Your edits survive rescans.
 - **Switch a whole source off** (Setup > Libraries, the *On* box on any row): its channels stop airing while the library, its items and every channel name and number stay, so switching it back on restores the guide instead of rebuilding it. A pack, a folder or a whole live playlist you only want out of the way does not have to be removed - and a rescan cannot switch it back on.
-- **Station logos in one click**: Setup > Channels can fetch US, Canada and UK logos from [tv-logos](https://github.com/tv-logo/tv-logos) for your studio and group TV, movie and clips channels. The download runs in the background (close Setup and keep watching), an existing logo is never replaced, and IPTV, YouTube, starter, live, music, radio and roster channels are left alone.
+- **Station logos in one click**: Setup > Channels can fetch US, Canada and UK logos, and the streaming services (Apple TV+, Netflix, Hulu, Max, Prime Video, Paramount+, Peacock), from [tv-logos](https://github.com/tv-logo/tv-logos) for your studio and group TV, movie and clips channels. The download runs in the background (close Setup and keep watching), an existing logo is never replaced, and IPTV, YouTube, starter, live, music, radio and roster channels are left alone.
 - Minimum channel size, genre channels for every show, movie studio/decade channels and the films needed for a studio channel are all adjustable.
 - Channel search box, and *Enable shown* for bulk switching. Empty channels (their library was removed) are marked *empty* and can be removed with one click.
 
@@ -93,7 +93,7 @@ The complete feature list, by area. For what's new in each version see the [rele
   - **Long ad-break compilations** supported: each break plays a random chunk, like joining a recorded break in progress.
   - **Era-matched adverts**: the year is read from an ad's title or folder name (`1994`, `1990s`, `80s`) and ads from the program's era are preferred. The preference is a ranking rather than a coin toss, so re-planning the same window plans the same order.
   - No pack is added for you and no advert airs until ad breaks are switched on: the catalog is an offer, not a default, and your own folders and links work the same way.
-- **Channel logos / name bug** on programs (upload a logo or fall back to the channel name).
+- **Channel logos / name bug** on programs: a network or station wears its own mark, you can upload one to replace it, and a channel with neither shows its name.
 - **Station idents**: a short ident before each program: a generated card (big channel number and name), or **your own clips** from a folder added as *Station idents / bumpers* (up to 20 seconds each; the one named for the channel's network plays first, otherwise one at random).
 - **Closedown**: an overnight test card ("Off air") in a time window you choose, shown in the guide too.
 - All of the above are individually switchable in Settings.

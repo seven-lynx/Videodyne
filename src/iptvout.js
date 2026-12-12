@@ -3,7 +3,7 @@
 import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import { cfg } from './config.js';
-import { logoFile } from './logos.js';
+import { logoFor } from './logos.js';
 import { HORIZON_HOURS } from './scheduler.js';
 
 // XML 1.0 forbids most control characters outright, and one stray byte in a scraped title makes a strict parser (Plex, Jellyfin) reject the whole guide
@@ -21,7 +21,7 @@ export function baseUrl(req) {
 }
 
 export function registerIptvOut(app, db, getBroadcaster, getToken = () => '') {
-  const channels = () => db.prepare(`SELECT id, kind, COALESCE(name_override, auto_name) AS name, number FROM channels
+  const channels = () => db.prepare(`SELECT id, kind, network, COALESCE(name_override, auto_name) AS name, number FROM channels
     WHERE enabled=1 AND item_count>0 AND number IS NOT NULL ORDER BY number`).all();
   const groupOf = { tv: 'TV', movie: 'Movies', music: 'Music', radio: 'Radio', live: 'Live' };
   // tokens: when a password is set, external players pass ?key=... (they can't log in interactively)
@@ -31,7 +31,7 @@ export function registerIptvOut(app, db, getBroadcaster, getToken = () => '') {
     const base = baseUrl(req);
     let out = `#EXTM3U url-tvg="${base}/iptv/epg.xml${tq()}"\n`;
     for (const c of channels()) {
-      out += `#EXTINF:-1 tvg-id="videodyne.${c.id}" tvg-chno="${c.number}" tvg-name="${attr(c.name)}"${logoFile(c.id) ? ` tvg-logo="${base}/api/channels/${c.id}/logo${tq()}"` : ''} group-title="${groupOf[c.kind] || 'TV'}",${attr(c.name)}\n`;
+      out += `#EXTINF:-1 tvg-id="videodyne.${c.id}" tvg-chno="${c.number}" tvg-name="${attr(c.name)}"${logoFor(c) ? ` tvg-logo="${base}/api/channels/${c.id}/logo${tq()}"` : ''} group-title="${groupOf[c.kind] || 'TV'}",${attr(c.name)}\n`;
       out += `${base}/live/${c.id}/index.m3u8${tq()}\n`;
     }
     return reply.type('audio/x-mpegurl').send(out);
@@ -44,7 +44,7 @@ export function registerIptvOut(app, db, getBroadcaster, getToken = () => '') {
     const epg = JSON.parse(res.body);
     const chs = channels();
     let x = '<?xml version="1.0" encoding="UTF-8"?>\n<tv generator-info-name="Videodyne">\n';
-    for (const c of chs) x += `<channel id="videodyne.${c.id}"><display-name>${esc(c.name)}</display-name><display-name>${c.number}</display-name>${logoFile(c.id) ? `<icon src="${esc(`${baseUrl(req)}/api/channels/${c.id}/logo${tq()}`)}"/>` : ''}</channel>\n`;
+    for (const c of chs) x += `<channel id="videodyne.${c.id}"><display-name>${esc(c.name)}</display-name><display-name>${c.number}</display-name>${logoFor(c) ? `<icon src="${esc(`${baseUrl(req)}/api/channels/${c.id}/logo${tq()}`)}"/>` : ''}</channel>\n`;
     for (const c of chs) {
       for (const p of epg.programmes[c.id] || []) {
         x += `<programme start="${xmltvTime(p.start)}" stop="${xmltvTime(p.end)}" channel="videodyne.${c.id}">`;

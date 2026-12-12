@@ -110,10 +110,14 @@ function renderToolbar() {
 // the toolbar chip is what says it is still working while the guide plays.
 function logoStatusLine(s) {
   if (!s) return '';
+  // A count says how many channels still have no logo; the names say which ones to look at.
+  const named = s.unmatchedNames?.length
+    ? ` · no match: ${s.unmatchedNames.slice(0, 6).join(', ')}${s.unmatchedNames.length > 6 ? `, +${s.unmatchedNames.length - 6}` : ''}`
+    : '';
   if (s.phase === 'error') return `Could not download logos: ${s.error || 'unknown error'}`;
   if (s.running) return `${s.done}/${s.total}${s.current ? ` · ${s.current}` : ''}`;
-  if (s.phase === 'cancelled') return `Stopped after ${s.done}/${s.total}; ${s.added} added.`;
-  if (s.phase === 'done') return `${s.added} added${s.unmatched ? `, ${s.unmatched} no match` : ''}${s.failed ? `, ${s.failed} failed` : ''}.`;
+  if (s.phase === 'cancelled') return `Stopped after ${s.done}/${s.total}; ${s.added} added.${named}`;
+  if (s.phase === 'done') return `${s.added} added${s.unmatched ? `, ${s.unmatched} no match` : ''}${s.failed ? `, ${s.failed} failed` : ''}.${named}`;
   return s.candidates ? `${s.candidates} channel${s.candidates === 1 ? '' : 's'} without a logo.` : 'Every channel has a logo.';
 }
 
@@ -123,7 +127,7 @@ function drawLogoPanel(panel, s) {
     h('div', { class: 'row2' },
       h('button', { disabled: running || !s?.candidates, onclick: startLogoDownload }, running ? 'Downloading…' : `Download missing logos (${s?.candidates ?? 0})`),
       running ? h('button', { class: 'danger', onclick: stopLogoDownload }, 'Stop') : null,
-      h('span', { class: 'note' }, 'US, Canada and UK station logos from tv-logos. IPTV, YouTube and Signature channels are skipped, and a logo you added is never replaced.')),
+      h('span', { class: 'note' }, 'Station logos from tv-logos: the US, Canada and UK listings and the streaming services. IPTV, YouTube and Signature channels are skipped, and neither a network\'s own mark nor a logo you added is ever replaced.')),
     running ? h('progress', { max: Math.max(1, s.total), value: s.done, style: 'width:240px' }) : null,
     h('div', { class: 'note' }, logoStatusLine(s)));
 }
@@ -1919,11 +1923,17 @@ async function liveSources(box, reload, poll) {
 function logoCell(c) {
   const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', style: 'display:none' });
   const cell = h('span', {});
-  const draw = (has) => {
+  // An upload can be changed or removed; a brand's own mark ships with the app, so it is drawn and
+  // left alone - a delete would only put it straight back. `logoSource` is the server saying which.
+  const draw = (shown, source) => {
     cell.replaceChildren(
-      has ? h('img', { src: `/api/channels/${c.id}/logo?t=${Date.now()}`, style: 'height:22px;vertical-align:middle;margin-right:6px', title: 'Shown on screen in the corner of programs' }) : null,
-      h('button', { onclick: () => file.click() }, has ? 'Change' : 'Add'),
-      has ? h('button', { onclick: async () => { await api(`/api/channels/${c.id}/logo`, { method: 'DELETE' }); draw(false); } }, '✕') : null);
+      shown ? h('img', {
+        src: `/api/channels/${c.id}/logo?t=${Date.now()}`,
+        style: 'height:22px;vertical-align:middle;margin-right:6px',
+        title: source === 'builtin' ? "This network's own mark, drawn in the corner of programs - add a file to replace it" : 'Shown on screen in the corner of programs',
+      }) : null,
+      h('button', { onclick: () => file.click() }, source === 'upload' ? 'Change' : source === 'builtin' ? 'Replace' : 'Add'),
+      source === 'upload' ? h('button', { onclick: async () => { await api(`/api/channels/${c.id}/logo`, { method: 'DELETE' }); renderSetup(); } }, '✕') : null);
   };
   file.addEventListener('change', async () => {
     const f = file.files[0];
@@ -1931,9 +1941,9 @@ function logoCell(c) {
     const r = await fetch(`/api/channels/${c.id}/logo`, { method: 'PUT', headers: { 'Content-Type': f.type }, body: f });
     if (r.status === 401) return location.reload();
     if (!r.ok) return alert((await r.json().catch(() => ({}))).error || 'Upload failed');
-    draw(true);
+    draw(true, 'upload');
   });
-  draw(c.logo);
+  draw(c.logo, c.logoSource);
   return [cell, file];
 }
 
@@ -2233,7 +2243,7 @@ async function tabPresentation(body) {
   const [s, st] = await Promise.all([api('/api/settings'), api('/api/promo/status')]);
   body.append(
     h('h3', { style: 'margin-top:0' }, 'On screen'),
-    boolField(s, 'channelBug', 'Channel bug on programs', 'A small channel logo (add logos in the Channels tab) or, without one, the channel name, in the top-right corner.'),
+    boolField(s, 'channelBug', 'Channel bug on programs', 'A small mark in the top-right corner: the network\'s own, or the file you add in the Channels tab, and without either the channel name.'),
     boolField(s, 'identsEnabled', 'Station idents', 'A short ident before each program: by default a generated 5 second card (big channel number and name), or your own clips if you add a Station idents folder in the Ads tab. Re-plans the schedule.'),
     boolField(s, 'signOffEnabled', 'Closedown overnight', 'TV and movie channels show a test card and tone between these times, then start up again. The guide shows "Off air".'),
     h('div', { class: 'row2' }, h('label', { style: 'width:280px' }, 'Closedown from / to'),

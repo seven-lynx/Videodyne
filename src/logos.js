@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { cfg } from './config.js';
+import { markFor } from './networkart.js';
 
 const EXTS = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' };
 export const MIME = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' };
@@ -16,6 +17,26 @@ export function logoFile(id) {
     if (fs.existsSync(f)) return f;
   }
   return null;
+}
+
+/**
+ * The logo a channel actually wears: the file the owner uploaded, else the mark its brand ships
+ * with (`src/networkart.js`), else null and the broadcaster falls back to the name. `logoFile`
+ * stays what it was - the owner's file alone - because the logo download asks it whether a channel
+ * still needs one, and a built-in mark must not answer that.
+ */
+export function logoFor(channel = {}) {
+  return logoFile(channel.id) || markFor(channel);
+}
+
+/**
+ * The channel's logo and whose it is: `{ logo, logoSource }` as `GET /api/channels` reports them, so
+ * the Channels tab can offer Change and remove for an upload and only Replace for a brand's mark.
+ */
+export function logoFields(channel = {}) {
+  const own = logoFile(channel.id);
+  if (own) return { logo: true, logoSource: 'upload' };
+  return markFor(channel) ? { logo: true, logoSource: 'builtin' } : { logo: false, logoSource: null };
 }
 export function removeLogo(id) {
   for (const ext of Object.values(EXTS)) fs.rmSync(path.join(dir(), `${Number(id)}.${ext}`), { force: true });

@@ -13,6 +13,18 @@ here.
 
 ### Added
 
+- **A network's own mark in the corner, instead of its name.** The channel bug could draw an uploaded logo
+  or the channel's name, and a channel that came with the app had nothing to upload: Nightshade, Cadence
+  and Nitrate are brands, not studios, so every one of them read as text. The app now ships a mark for
+  every brand its roster names - the 33 television networks, the 28 music and radio stations, and the 26
+  era and catch-all brands that had none, rendered through the local edition and keyed to transparent PNG
+  - 87 files in `public/networks/`, drawn in the identity's outline and palette. With the channel bug on,
+  a roster or station channel draws that mark; an upload still outranks it, and a channel with neither
+  keeps its name. Setup's Logo column says whose mark it is (`logoSource`), so a brand's own is replaced
+  and only an upload is removed, and the tuner's `tvg-logo` and `<icon>` carry the same image.
+  `src/networkart.js`, `src/logos.js`, `src/broadcaster.js`, `src/server.js`, `src/iptvout.js`,
+  `public/app.js`. Proved by `test/network-art.test.js`.
+
 - **A phone can keep a film and watch it with the server off.** The library's sheet offers **Download** beside
   its play chips, and `GET /vod/:id/file` is written into the app's own storage with the poster saved beside
   it, so a film plays off the device with the server off, out of on-demand sessions or out of reach. A fifth
@@ -40,7 +52,6 @@ here.
   address and the renewal from drifting - and says plainly that the desktop app serves the LAN on `8420`
   and no `https`, so the `8443` door comes from the container, `npm start` or the packaged server.
   `docs/CONNECT.md` step 5 carries the same caveat for a first-timer. `docs/REMOTE.md`, `docs/CONNECT.md`.
-
 - **The phone gets a Library tab.** A fourth tab stacks one screen of the catalog's rails - Continue watching,
   Recently added, Recently released, the film and series doorways, the genres - as rows of posters you flick
   sideways, from `GET /api/ondemand/rows`, with your place in a film drawn along the bottom of its tile. A tap
@@ -119,6 +130,15 @@ here.
 
 ### Fixed
 
+- **The logo download found no streaming service, and missed the names libraries use.** The index read
+  only the US, UK and Canada listings of tv-logo/tv-logos and required a country suffix, so Apple TV+,
+  Netflix, Hulu, Max, Prime Video, Paramount+ and Peacock - which sit in `misc/media` as
+  `apple-tv-plus.png`, `netflix.png` and the like - could never match, and a tag the catalog spells
+  with another word (`Discovery`, `History`, `USA Network`, `Hallmark`, `Sundance`) matched nothing
+  either. The job now reads that fourth listing, tries the medium word with and without its suffix, and
+  names the channels it could not match so Setup says which ones want a logo by hand.
+  `src/logodl.js`, `public/app.js`, `docs/API.md`, `docs/CHANNELS.md`. Proved by
+  `test/logo-download.test.js`.
 - **A browser that blocks sound says so, and the next key gives it back.** A channel whose first frame
   arrives a minute after the keypress that asked for it can only be started muted, and the picture was
   left quiet with the reason on screen and no way out of it short of a reload. The next key now turns

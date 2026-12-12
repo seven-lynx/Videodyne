@@ -18,13 +18,21 @@ import { buildLookup, createLogoDownload, eligibleChannels, matchLogo, normalize
 // `network`, and an existing logo. Only the first kind may be touched.
 
 const FIXED = 1_700_000_000_000;
-const GH = 'https://api.github.com/repos/tv-logo/tv-logos/contents/countries/';
-const RAW = 'https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/';
+const GH = 'https://api.github.com/repos/tv-logo/tv-logos/contents/';
+const RAW = 'https://raw.githubusercontent.com/tv-logo/tv-logos/main/';
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+// The four listings the job reads, with the names the catalogue really carries: a country file ends in
+// its country, and `misc/media` is the streaming services, which carry no suffix at all. `usa-network`
+// is here on purpose as the name that does NOT exist - `usa-us.png` is what a strip of the word finds.
 const LISTING = {
-  'united-states': ['abc-us.png', 'abc-news-us.png', 'abc-news-hz-us.png', 'a-and-e-us.png', 'disney-plus-us.png', 'national-geographic-us.png', 'the-cw-us.png'],
+  'united-states': ['abc-us.png', 'abc-news-us.png', 'abc-news-hz-us.png', 'a-and-e-us.png', 'disney-plus-us.png',
+    'national-geographic-us.png', 'the-cw-us.png', 'adult-swim-us.png', 'discovery-channel-us.png',
+    'history-channel-us.png', 'hallmark-channel-us.png', 'sundance-tv-us.png', 'paramount-network-us.png',
+    'usa-us.png'],
   'united-kingdom': ['bbc-one-uk.png', 'channel-4-uk.png', 'itv-1-uk.png', 'sky-one-uk.png'],
   canada: ['cbc-ca.png', 'city-tv-ca.png', 'ctv-ca.png'],
+  'misc/media': ['apple-tv-plus.png', 'amazon-prime-video.png', 'hulu.png', 'max.png', 'hbo-max.png', 'netflix.png',
+    'paramount-plus.png', 'peacock.png'],
 };
 
 function fixture() {
@@ -66,7 +74,7 @@ const tempCache = (t) => {
 
 const writeIndex = (cacheFile, listing = LISTING, fetchedAt = FIXED) => {
   fs.mkdirSync(path.dirname(cacheFile), { recursive: true });
-  fs.writeFileSync(cacheFile, JSON.stringify({ fetchedAt, countries: listing }));
+  fs.writeFileSync(cacheFile, JSON.stringify({ v: 2, fetchedAt, groups: listing }));
 };
 
 function fetcher(o = {}) {
@@ -75,7 +83,7 @@ function fetcher(o = {}) {
     calls.push(url);
     if (url.startsWith(GH)) {
       if (o.indexError) throw new Error(o.indexError);
-      const slug = url.match(/\/countries\/([^?]+)/)[1];
+      const slug = url.slice(GH.length).split('?')[0];
       return { ok: true, status: 200, json: async () => (o.listing || LISTING)[slug].map((name) => ({ name, type: 'file' })) };
     }
     if (url.startsWith(RAW)) {
@@ -118,9 +126,37 @@ test('names match the catalogue the way television names are written', () => {
   assert.equal(matchLogo('Disney+', lookup).file, 'disney-plus-us.png');
   assert.equal(matchLogo('City TV', lookup).file, 'city-tv-ca.png');
   assert.equal(matchLogo('Citytv', lookup).file, 'city-tv-ca.png');
-  assert.equal(matchLogo('Netflix', lookup), null);
+  assert.equal(matchLogo('Netflix', lookup).file, 'netflix.png', 'a streaming service matches from misc/media');
   // A horizontal variant is a different key, never the canonical file.
   assert.equal(matchLogo('ABC News', lookup).file, 'abc-news-us.png');
+});
+
+test('every real network in the catalogue matches, the streaming services included', () => {
+  const lookup = buildLookup(LISTING);
+  const found = (name) => matchLogo(name, lookup)?.file ?? null;
+  // The services live in `misc/media` and carry no country suffix, which is why a library full of them
+  // matched nothing before: the index never asked for that folder, and the suffix rule refused it.
+  assert.equal(found('Apple TV+'), 'apple-tv-plus.png');
+  assert.equal(found('AppleTV'), 'apple-tv-plus.png', 'a studio tag writes it as one word');
+  assert.equal(found('Netflix'), 'netflix.png');
+  assert.equal(found('Hulu'), 'hulu.png');
+  assert.equal(found('Max'), 'max.png');
+  assert.equal(found('HBO Max'), 'hbo-max.png');
+  assert.equal(found('Prime Video'), 'amazon-prime-video.png', 'the tag says the service, the file says the store');
+  assert.equal(found('Amazon Prime Video'), 'amazon-prime-video.png');
+  assert.equal(found('Paramount+'), 'paramount-plus.png');
+  assert.equal(found('Peacock'), 'peacock.png');
+  // The catalogue spells these with a word a tag drops, or without one a tag keeps.
+  assert.equal(found('Adult Swim'), 'adult-swim-us.png');
+  assert.equal(found('Discovery'), 'discovery-channel-us.png');
+  assert.equal(found('History'), 'history-channel-us.png');
+  assert.equal(found('Hallmark'), 'hallmark-channel-us.png');
+  assert.equal(found('Sundance'), 'sundance-tv-us.png');
+  assert.equal(found('Paramount Network'), 'paramount-network-us.png');
+  assert.equal(found('USA Network'), 'usa-us.png', 'usa-network-us.png does not exist, so the strip finds usa');
+  assert.equal(found('USA'), 'usa-us.png');
+  // A name that is nowhere is still nowhere, and nothing is guessed.
+  assert.equal(found('A Studio Nobody Televises'), null);
 });
 
 test('a base in two countries is skipped unless the name says which one', () => {
@@ -150,15 +186,15 @@ test('a run downloads the matches, keeps an existing logo and skips optional cha
   await dl.whenIdle();
   const s = dl.status(db);
   assert.equal(s.phase, 'done');
-  assert.equal(s.added, 2);
-  assert.equal(s.unmatched, 2);
+  assert.equal(s.added, 3);
+  assert.equal(s.unmatched, 1);
   assert.equal(s.failed, 0);
   assert.equal(s.done, 4);
-  assert.deepEqual(saved.map((x) => x.id).sort(), [1, 3]);
+  assert.deepEqual(saved.map((x) => x.id).sort(), [1, 2, 3]);
   assert.equal(saved[0].type, 'image/png');
-  assert.equal(calls.filter((u) => u.startsWith(GH)).length, 3);
-  assert.equal(calls.filter((u) => u.startsWith(RAW)).length, 2);
-  assert.equal(s.candidates, 2, 'Netflix and Herringbone are still missing');
+  assert.equal(calls.filter((u) => u.startsWith(GH)).length, 4, 'a listing per group, the services included');
+  assert.equal(calls.filter((u) => u.startsWith(RAW)).length, 3);
+  assert.equal(s.candidates, 1, 'Herringbone is still missing');
   assert.ok(fs.existsSync(cacheFile), 'the index is cached for the next run');
 });
 
@@ -170,10 +206,21 @@ test('one failed download does not stop the others', async (t) => {
   await dl.whenIdle();
   const s = dl.status();
   assert.equal(s.phase, 'done');
-  assert.equal(s.added, 1);
+  assert.equal(s.added, 2);
   assert.equal(s.failed, 1);
-  assert.equal(s.unmatched, 2);
-  assert.deepEqual(saved.map((x) => x.id), [1]);
+  assert.equal(s.unmatched, 1);
+  assert.deepEqual(saved.map((x) => x.id), [1, 2]);
+});
+
+test('a channel with no match is named, not only counted', async (t) => {
+  const cacheFile = tempCache(t);
+  const { fn } = fetcher();
+  const { dl } = makeDownloader({ cacheFile, fetch: fn, hasLogo: (id) => id === 4 });
+  dl.start(fixture());
+  await dl.whenIdle();
+  const s = dl.status();
+  assert.equal(s.unmatched, 1);
+  assert.deepEqual(s.unmatchedNames, ['Herringbone'], 'the panel can say which channel needs a logo by hand');
 });
 
 test('no cache and no network is an error the UI can show', async (t) => {
@@ -196,7 +243,7 @@ test('a stale cache is still usable when GitHub is unreachable', async (t) => {
   dl.start(fixture());
   await dl.whenIdle();
   assert.equal(dl.status().phase, 'done');
-  assert.equal(saved.length, 2);
+  assert.equal(saved.length, 3);
 });
 
 test('a fresh cache means no listing request at all', async (t) => {
@@ -214,7 +261,7 @@ test('cancel stops a job in flight and reports it as cancelled', async (t) => {
   const cacheFile = tempCache(t);
   const slow = async (url, init = {}) => {
     if (url.startsWith(GH)) {
-      const slug = url.match(/\/countries\/([^?]+)/)[1];
+      const slug = url.slice(GH.length).split('?')[0];
       return { ok: true, status: 200, json: async () => LISTING[slug].map((name) => ({ name, type: 'file' })) };
     }
     return new Promise((resolve, reject) => {
@@ -250,8 +297,8 @@ test('the three routes start, report and cancel the same job', async (t) => {
   await dl.whenIdle();
   const done = await app.inject({ method: 'GET', url: '/api/channels/logos' });
   assert.equal(done.json().phase, 'done');
-  assert.equal(done.json().added, 2);
-  assert.equal(done.json().candidates, 2);
+  assert.equal(done.json().added, 3);
+  assert.equal(done.json().candidates, 1);
   const cancel = await app.inject({ method: 'POST', url: '/api/channels/logos/cancel' });
   assert.deepEqual(cancel.json(), { cancelled: false });
 });

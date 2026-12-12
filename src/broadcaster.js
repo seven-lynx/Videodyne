@@ -15,7 +15,7 @@ import { popupLead } from './channels.js';
 import { REEL } from './scheduler.js';
 import { getSettings } from './db.js';
 import { adPlayable } from './ads.js';
-import { logoFile } from './logos.js';
+import { logoFor } from './logos.js';
 import { prepare as prepareNarration, cached as cachedNarration } from './tts.js';
 import { findLyrics, buildAss, fontFamily, parseLyrics } from './lyrics.js';
 import { resolveMedia, isRemote, remoteLyrics } from './mediaserver.js';
@@ -610,19 +610,24 @@ export class Broadcaster {
   }
 
   chInfo() {
-    return this.db.prepare('SELECT COALESCE(name_override, auto_name) AS name, number, network FROM channels WHERE id=?').get(this.id) || { name: 'Videodyne', number: 0 };
+    return this.db.prepare('SELECT COALESCE(name_override, auto_name) AS name, number, network, kind FROM channels WHERE id=?').get(this.id) || { name: 'Videodyne', number: 0 };
   }
 
-  /** Channel logo (if one was uploaded) or the channel name, small in the corner of programmes. */
+  /**
+   * The channel's own mark in the corner of programs: what the owner uploaded, else the brand's
+   * shipped mark (`src/networkart.js`), else the channel name in white. Whichever it is, it appears
+   * on the next program - the filtergraph is built per item, so no viewer's stream restarts for it.
+   */
   withBug(vf, tail) {
     if (!getSettings(this.db).channelBug) return vf + tail;
     const { height: H } = cfg;
-    const logo = logoFile(this.id);
+    const info = this.chInfo();
+    const logo = logoFor({ id: this.id, network: info.network, kind: info.kind });
     if (logo) {
       return `[in]${vf}[m0];movie=${filterPath(this.asset(logo))},scale=-2:${Math.round(H * 0.075)},format=rgba,colorchannelmixer=aa=0.75[lg];[m0][lg]overlay=W-w-W*0.03:H*0.045${tail}[out]`;
     }
     if (!fs.existsSync(cfg.fontFile)) return vf + tail;
-    const name = this.textFile('bug', this.chInfo().name);
+    const name = this.textFile('bug', info.name);
     return `${vf},drawtext=fontfile=${filterPath(this.asset(cfg.fontFile))}:textfile=${name}:expansion=none:x=w-tw-w*0.03:y=h*0.045:fontsize=${Math.round(H * 0.04)}:fontcolor=white@0.7:shadowcolor=black@0.6:shadowx=2:shadowy=2${tail}`;
   }
 

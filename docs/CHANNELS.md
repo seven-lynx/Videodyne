@@ -191,7 +191,7 @@ hand-made "one channel" library gets. So a pack is curated the way a group chann
 What that group does not do is add a chip of its own. One chip per group would give every pack a tab
 holding the single channel the TV, Movies or Radio chip already lists, so a group of one channel never
 reaches `channels.grp` as its name (`src/channels.js:462-467`): it carries a **set label** instead.
-`stampChannelSets` (`src/channels.js:414-429`) writes `Signature` on a channel fed by starter packs only
+`stampChannelSets` (`src/channels.js:453-467`) writes `Signature` on a channel fed by starter packs only
 and `Custom` on one built from a group the owner named, and `syncLiveChannels` writes `Antenna` on the
 channels of a place the owner installed from iptv-org (a country, a broadcast area or a city, `Antenna`
 below) - one chip per set, and no chip at all when a set is empty. Both clients build a chip per distinct
@@ -265,44 +265,57 @@ leaves no source behind. Removing the source removes its channels, as it does fo
 
 ## Logos
 
-A channel can wear a logo in the corner of every program. It is one file per channel in
-`config/logos/<channelId>.png|jpg|webp` (`src/logos.js`); the broadcaster scales it to 7.5% of the
-picture height and overlays it at 75% opacity, and a channel without one falls back to its name
-(`src/broadcaster.js`). The file is not a database blob, so it survives a rescan and is not carried by
-a database backup alone.
+The corner draws one of three things, in this order:
 
-Setup > Channels has two ways to set one:
+- **the file you uploaded**, one per channel in `config/logos/<channelId>.png|jpg|webp` (`src/logos.js`), scaled to 7.5% of the picture height at 75% opacity;
+- **the mark the app ships for that brand** - a network, a station, an era or one of the four
+  catch-alls - drawn from `public/networks/<stem>.png` (`src/networkart.js`), so a channel that came
+  with Videodyne wears its own emblem instead of its name;
+- **the channel name**, in white, when it has neither (`src/broadcaster.js`).
+
+The uploaded file is not a database blob, so it survives a rescan and is not carried by a database
+backup alone; the shipped marks travel with the image, and an upload always outranks one.
+
+Setup > Channels offers two ways to set a file of your own:
 
 - **Add / Change** uploads a PNG, JPEG or WebP up to 2 MB. It wins: the download below never replaces
   a logo the owner added.
 - **Download missing logos (N)** fetches station logos from
-  [tv-logo/tv-logos](https://github.com/tv-logo/tv-logos) for the channels that have none. The job runs
+  [tv-logo/tv-logos](https://github.com/tv-logo/tv-logos) for the channels that have none, the
+  streaming services included. The job runs
   on the server with four downloads in flight; Setup can be closed and the guide keeps playing, and the
   toolbar says `Logos 12/48` until it finishes. The Channels tab shows the same progress with **Stop**.
 
 Only the owner's own media is touched: television, film and clips channels that are a studio or group
 channel (named after something in the library) and whose items come from a library that is not `iptv`,
 `youtube`, `youtube_games` or `starter`. Live channels, IPTV playlists, YouTube channels, replay
-channels, starter packs, talk stations,
-music/radio channels, the roster brands and the catch-alls are skipped - a television network's mark on
-a radio station or on Nightshade is the wrong answer, and tv-logos has no catalog for either. A
-channel that already has a logo is skipped, so a run is safe to repeat.
+channels, starter packs, talk stations, music and radio channels, the roster brands and the catch-alls
+are skipped - a roster brand and a station already wear their own mark, and tv-logos has no catalog
+for a radio station. A channel that already has a logo is skipped, so a run is safe to repeat, and the
+run names the channels it could not match (`no match: ...`) instead of reporting only a count.
 
-The catalog is organized by country and three folders are used: `united-states` (790 files),
-`united-kingdom` (747) and `canada` (291). A channel name is matched against a file's base name
+The catalog is organized by country, and four listings are read: `united-states` (790 files),
+`united-kingdom` (747), `canada` (291) and `misc/media` (54), the streaming services - Apple TV+,
+Netflix, Hulu, Max, HBO Max, Disney+, Paramount+, Peacock, Prime Video, YouTube TV - which carry no
+country suffix at all. A channel name is matched against a file's base name
 (`abc-us.png` -> `abc`, `bbc-one-uk.png` -> `bbc-one`), with `&` read as `and` and `+` as `plus`
 (`A&E` -> `a-and-e`, `Disney+` -> `disney-plus`), and with dashes ignored when that is the only way to
-match (`ITV1` -> `itv-1`), and a few short names are read as their long form (`CW` -> `the-cw`,
-`Nat Geo` -> `national-geographic`). A base that exists in two countries without a hint in the name
-(BBC/ITV/Sky are UK; CBC/CTV/Citytv/TSN are Canadian) is left for a manual upload rather than guessed.
-Local affiliates and call signs are not guessed either.
+match (`ITV1` -> `itv-1`). A few short names are read as their long form (`CW` -> `the-cw`,
+`Nat Geo` -> `national-geographic`, `AppleTV` -> `apple-tv-plus`, `Prime Video` ->
+`amazon-prime-video`). When the name finds nothing, the medium word is tried both ways, so `Discovery`
+finds `discovery-channel`, `Hallmark` finds `hallmark-channel`, `Sundance` finds `sundance-tv`, and
+`USA Network` finds `usa`. A base that exists in two countries without a hint in the name
+(BBC/ITV/Sky are UK; CBC/CTV/Citytv/TSN are Canadian) is left for a manual upload rather than guessed,
+and local affiliates and call signs are not guessed either.
 
-The listing is cached for seven days at `config/logos/tv-logos.json` (names only, three GitHub
+The listing is cached for seven days at `config/logos/tv-logos.json` (names only, four GitHub
 requests), so a repeat run with the same channels is just the logo downloads; if GitHub is unreachable
 the stale cache is used, and a run with no cache at all reports the error instead of failing silently.
-The artwork is **not bundled** with Videodyne: tv-logos is CC BY-SA / CC BY-NC-SA and every mark
-belongs to its holder, so a downloaded logo is for the owner's own screen and is never redistributed
-by the app (`BRAND.md`).
+A cache written before `misc/media` was read is fetched again rather than trusted.
+The third-party artwork is **not bundled** with Videodyne: tv-logos is CC BY-SA / CC BY-NC-SA and every
+mark belongs to its holder, so a downloaded logo is for the owner's own screen and is never
+redistributed by the app (`BRAND.md`). The marks in `public/networks/` are this fork's own artwork,
+drawn for its brands, and are the one part of the corner that ships.
 
 A logo appears on the channel's next program, not mid-program: the broadcaster builds the
 filtergraph for one item at a time, so no viewer's stream is restarted to add one.
@@ -351,8 +364,8 @@ hundreds of live streams fill `600-799` and then `900` and up, never a number a 
 | a YouTube channel read as music videos: the artist split, the source's genres, and the Videos tab | `artistAndTitle` + `libraryGenres` + `scanUrl` (`src/youtube.js`), `libraries.genres` (`src/db.js:23`), the `youtube_music` branch of `scanLibrary` (`src/scanner.js:134-137`) |
 | the era table | `src/channels.js:217-236` |
 | the catch-alls | `src/channels.js:240-245` |
-| a starter pack's one channel, and the set chip it is under instead | `channel_group` + `group_mode='single'` on its `libraries` row (`src/starter.js`); `stampChannelSets` (`src/channels.js:414-429`) |
-| the place an antenna source was installed for, and the chip and cap it changes | `libraries.antenna` (`src/db.js:22`), `installAntenna` (`src/iptv.js:176-192`), `ANTENNA_CHIP` + `syncLiveChannels` (`src/channels.js:375`, `:624-687`) |
+| a starter pack's one channel, and the set chip it is under instead | `channel_group` + `group_mode='single'` on its `libraries` row (`src/starter.js`); `stampChannelSets` (`src/channels.js:453-467`) |
+| the place an antenna source was installed for, and the chip and cap it changes | `libraries.antenna` (`src/db.js:22`), `installAntenna` (`src/iptv.js:176-192`), `ANTENNA_CHIP` + `syncLiveChannels` (`src/channels.js:414-420`, `:663-726`) |
 | the countries, broadcast areas and cities a source can be installed for | `src/places.js` (the parse, the cache and the address), `GET /api/live/places`, `POST /api/live/antenna` (`src/server.js:538-558`) |
 | the `network` and `number_locked` columns | `src/db.js:53-57` (fresh), `src/db.js:160-165` (upgrade) |
 | the row the API sends, `network` and `medium` included | `CHANNEL_COLUMNS` (`src/channels.js:178-179`) |
