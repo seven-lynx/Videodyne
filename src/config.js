@@ -53,18 +53,34 @@ export function platformDefaults(platform = process.platform, o = {}) {
       configDir,
       tmpDir: p.join(local, 'Videodyne', 'tmp'),
       browseRoots: [p.join(home, 'Videos'), ...driveRoots(exists)],
+      // Where an installed binary lives, one name per tool: the config folder is the one directory a
+      // recreated container keeps (`Dockerfile:47`), so nothing installs into a path an image owns. The
+      // installer reads these and nothing else, so moving one moves the button's answer with it.
+      piperDir: p.join(configDir, 'piper'),
+      binDir: p.join(configDir, 'bin'),
+      ffmpegDir: p.join(configDir, 'ffmpeg'),
+      fontDir: p.join(configDir, 'fonts'),
       // arialbd ships with Windows itself; a packaged build passes the DejaVu it bundles instead
       fontFile: [p.join(fonts, 'arialbd.ttf'), p.join(fonts, 'segoeuib.ttf')].find(exists) || '',
       piperBin: p.join(configDir, 'piper', 'piper.exe'),
       voiceDir: p.join(configDir, 'voices'),
     };
   }
+  const configDir = '/config';
+  const piperDir = p.join(configDir, 'piper');
   return {
-    configDir: '/config',
+    configDir,
     tmpDir: '/tmp/videodyne',
     browseRoots: ['/mnt', '/media', p.join(home, 'Videos')],
     fontFile: '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
-    piperBin: '/opt/piper/piper',
+    // The image's own Piper answers while it is there (`Dockerfile:16`); the copy an install puts under
+    // the config folder is the one a recreated container still has, so that is the fallback rather than
+    // the other way round. `adopt()` is what reads either one (`src/tools.js`).
+    piperDir,
+    piperBin: [p.join(piperDir, 'piper'), '/opt/piper/piper'].find(exists) || p.join(piperDir, 'piper'),
+    binDir: p.join(configDir, 'bin'),
+    ffmpegDir: p.join(configDir, 'ffmpeg'),
+    fontDir: p.join(configDir, 'fonts'),
     voiceDir: '/opt/piper/voices',
   };
 }
@@ -98,13 +114,22 @@ export function binFound(bin, o = {}) {
 }
 
 export function readConfig(env = process.env) {
-  const d = platformDefaults(); return {
+  const d = platformDefaults();
+  // The four install directories hang off the folder an install actually lands in, so `VIDEODYNE_CONFIG`
+  // moving the parent moves them too: the plan's proof step points it at an empty temp folder and expects
+  // the button to fill that one, not `/config` (`docs/ENVIRONMENT.md`, "Optional binaries").
+  const configDir = env.VIDEODYNE_CONFIG || env.WBTV_CONFIG || d.configDir;
+  return {
     port: Number(env.PORT || 8080),
     // Loopback unless told otherwise: one machine serves its own TVs, and a desktop app must not be
     // reachable from the LAN by default (D15). The container sets VIDEODYNE_HOST=0.0.0.0 to keep
     // publishing 8420; the desktop app's LAN answer is `::` instead, one socket for both families (#191).
     host: env.VIDEODYNE_HOST || '127.0.0.1',
-    configDir: env.VIDEODYNE_CONFIG || env.WBTV_CONFIG || d.configDir,
+    configDir,
+    piperDir: path.join(configDir, 'piper'),
+    binDir: path.join(configDir, 'bin'),
+    ffmpegDir: path.join(configDir, 'ffmpeg'),
+    fontDir: path.join(configDir, 'fonts'),
     tmpDir: env.VIDEODYNE_TMP || env.WBTV_TMP || d.tmpDir,
     browseRoots: (env.VIDEODYNE_BROWSE_ROOTS || env.WBTV_BROWSE_ROOTS || d.browseRoots.join(',')).split(',').map((s) => path.resolve(s.trim())).filter(Boolean),
     width: Number(env.VIDEODYNE_WIDTH || env.WBTV_WIDTH || 1280),

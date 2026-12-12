@@ -73,7 +73,7 @@ rather than sent, and an address with no scheme is `http://` on the viewer's own
 anywhere else (`Api.kt:201`). `?key=` (`src/auth.js:21`) stays supported, and is the form the Roku
 channel uses on every request it makes, because neither a Roku's `Video` node nor its `Poster` can send a
 header - the server copies the key onto each segment line for a player that arrives that way
-(`src/server.js:779-780`).
+(`src/server.js:813-814`).
 The web UI logs in and holds a cookie, the desktop window carries the key as a header
 (`desktop/main.js:75`), and the Roku concatenates it in one helper (`roku/source/api.brs`) and never
 writes a URL to a log. The Roku's address row reads the scheme in any letter case and fills in the

@@ -1,6 +1,6 @@
 # Environment
 
-Deploy-time facts, read once at start-up (`src/config.js:101-131`) or in the one place that needs them
+Deploy-time facts, read once at start-up (`src/config.js:116-157`) or in the one place that needs them
 (`hw.js`, `broadcaster.js`). A change here needs a restart; everything a user toggles is in
 [SETTINGS.md](SETTINGS.md). `.env.example` at the root is the copy-paste template: every name below
 with the default it falls back to, and no value.
@@ -12,26 +12,26 @@ Twenty-three names are read by the server. `Where` is the line that reads it —
 
 | Variable | Default | Where | What it does |
 |---|---|---|---|
-| `PORT` | `8080` | `config.js:102` | the only listening port |
-| `VIDEODYNE_HOST` | `127.0.0.1` | `config.js:106` | the address to bind; `0.0.0.0` puts it on the LAN (see *Exposure*) |
-| `VIDEODYNE_CONFIG` | `/config`, or `%APPDATA%\Videodyne` on Windows | `config.js:107` | database, covers, downloaded ads, logos, TTS cache, installed voices |
-| `VIDEODYNE_TMP` | `/tmp/videodyne`, or `%LOCALAPPDATA%\Videodyne\tmp` | `config.js:108` | live HLS segments; wiped at boot (`server.js:842`) |
-| `VIDEODYNE_BROWSE_ROOTS` | `/mnt,/media,~/Videos`, or `%USERPROFILE%\Videos` plus every drive root | `config.js:109` | comma-separated roots the folder browser and library paths are confined to |
-| `VIDEODYNE_WIDTH` | `1280` | `config.js:110` | encoded width |
-| `VIDEODYNE_HEIGHT` | `720` | `config.js:111` | encoded height, and the default for the `streamHeight` setting |
-| `VIDEODYNE_CRF` | `23` | `config.js:112` | x264 quality; lower is better and bigger |
-| `VIDEODYNE_PRESET` | `veryfast` | `config.js:113` | x264 preset |
-| `FFMPEG_PATH` | `ffmpeg` | `config.js:114` | the encoder binary; the desktop app exports the pair it resolved (what you exported, else its downloaded copy, else `PATH`) |
-| `FFPROBE_PATH` | `ffprobe` | `config.js:115` | the probe binary, resolved the same way beside the encoder |
-| `YTDLP_PATH` | `yt-dlp` | `config.js:116` | downloads for ads and music videos, the `youtube` / `youtube_games` libraries, and a Twitch live source |
-| `PIPER_BIN` | `/opt/piper/piper`, or `<config>\piper\piper.exe` | `config.js:117` | the speech engine |
-| `PIPER_VOICES` | `/opt/piper/voices`, or `<config>\voices` | `config.js:118` | the built-in voices; extra ones install to `<config>/voices` |
-| `VIDEODYNE_FONT` | DejaVuSans-Bold (Linux), `arialbd.ttf` (Windows) | `config.js:119` | the font `drawtext` and the subtitles use |
-| `VIDEODYNE_SCAN_CONCURRENCY` | `24` | `config.js:120` | how many files are stat-ed/probed at once during a scan |
-| `VIDEODYNE_TLS_CERT` | unset | `config.js:124` | the certificate the HTTPS listener serves, as a path; set it with the key or not at all |
-| `VIDEODYNE_TLS_KEY` | unset | `config.js:125` | the private key for that certificate; a pair that does not match stops the boot with both paths |
-| `VIDEODYNE_TLS_PORT` | `8443` | `config.js:126` | the HTTPS listener's port; `PORT` keeps answering plain http beside it (see *Exposure*) |
-| `VIDEODYNE_ECHO_URL` | `https://api.ipify.org` | `config.js:130` | the one URL Setup > Access may ask what public address the internet sees, and only when the button is pressed; empty disables the call, and the panel then reports the LAN addresses alone |
+| `PORT` | `8080` | `config.js:123` | the only listening port |
+| `VIDEODYNE_HOST` | `127.0.0.1` | `config.js:127` | the address to bind; `0.0.0.0` puts it on the LAN (see *Exposure*) |
+| `VIDEODYNE_CONFIG` | `/config`, or `%APPDATA%\Videodyne` on Windows | `config.js:128` | database, covers, downloaded ads, logos, TTS cache, installed voices |
+| `VIDEODYNE_TMP` | `/tmp/videodyne`, or `%LOCALAPPDATA%\Videodyne\tmp` | `config.js:133` | live HLS segments; wiped at boot (`server.js:862`) |
+| `VIDEODYNE_BROWSE_ROOTS` | `/mnt,/media,~/Videos`, or `%USERPROFILE%\Videos` plus every drive root | `config.js:134` | comma-separated roots the folder browser and library paths are confined to |
+| `VIDEODYNE_WIDTH` | `1280` | `config.js:135` | encoded width |
+| `VIDEODYNE_HEIGHT` | `720` | `config.js:136` | encoded height, and the default for the `streamHeight` setting |
+| `VIDEODYNE_CRF` | `23` | `config.js:137` | x264 quality; lower is better and bigger |
+| `VIDEODYNE_PRESET` | `veryfast` | `config.js:138` | x264 preset |
+| `FFMPEG_PATH` | `ffmpeg` | `config.js:139` | the encoder binary; the desktop app exports the pair it resolved (what you exported, else its downloaded copy, else `PATH`) |
+| `FFPROBE_PATH` | `ffprobe` | `config.js:140` | the probe binary, resolved the same way beside the encoder |
+| `YTDLP_PATH` | `yt-dlp` | `config.js:141` | downloads for ads and music videos, the `youtube` / `youtube_games` libraries, and a Twitch live source |
+| `PIPER_BIN` | `/opt/piper/piper` where the image has it, else `<config>/piper/piper`; `<config>\piper\piper.exe` on Windows | `config.js:142` | the speech engine, and where an install from Setup > Diagnostics lands; `adopt()` re-points this at whichever copy resolves |
+| `PIPER_VOICES` | `/opt/piper/voices`, or `<config>\voices` | `config.js:143` | the built-in voices; extra ones install to `<config>/voices` |
+| `VIDEODYNE_FONT` | DejaVuSans-Bold (Linux), `arialbd.ttf` (Windows) | `config.js:144` | the font `drawtext` and the subtitles use |
+| `VIDEODYNE_SCAN_CONCURRENCY` | `24` | `config.js:145` | how many files are stat-ed/probed at once during a scan |
+| `VIDEODYNE_TLS_CERT` | unset | `config.js:149` | the certificate the HTTPS listener serves, as a path; set it with the key or not at all |
+| `VIDEODYNE_TLS_KEY` | unset | `config.js:150` | the private key for that certificate; a pair that does not match stops the boot with both paths |
+| `VIDEODYNE_TLS_PORT` | `8443` | `config.js:151` | the HTTPS listener's port; `PORT` keeps answering plain http beside it (see *Exposure*) |
+| `VIDEODYNE_ECHO_URL` | `https://api.ipify.org` | `config.js:155` | the one URL Setup > Access may ask what public address the internet sees, and only when the button is pressed; empty disables the call, and the panel then reports the LAN addresses alone |
 | `VIDEODYNE_DEBUG` | off | `broadcaster.js:130,159` | logs every tune-in with its timing breakdown |
 | `VIDEODYNE_HWACCEL` | unset | `hw.js:132` | **overrides** the `hwEncoder` setting for the process |
 | `VIDEODYNE_VAAPI_DEVICE` | `/dev/dri/renderD128` | `hw.js:9` | the render node VAAPI uses |
@@ -50,7 +50,7 @@ Two of these are traps worth knowing:
 - **`VIDEODYNE_HEIGHT` is not a live knob.** It seeds `streamHeight` (`db.js:253`), which is then fitted to
   `480 | 576 | 720 | 1080`. A value off that ladder (say `VIDEODYNE_HEIGHT=900`) silently becomes 720.
   1080p costs about twice the CPU of 720p, so it is a deliberate choice rather than a default.
-- **`VIDEODYNE_HWACCEL` beats the setting.** `hw.js:132` reads it over the value `server.js:882` passes, so a
+- **`VIDEODYNE_HWACCEL` beats the setting.** `hw.js:132` reads it over the value `server.js:908` passes, so a
   container left with `VIDEODYNE_HWACCEL=none` will ignore a user who selects VAAPI in the UI.
 
 Two facts about the defaults themselves:
@@ -121,7 +121,7 @@ what the app fetches lives in the profile, which is where `config.js:52-53,107-1
 
 ## Exposure
 
-The server binds `VIDEODYNE_HOST` (`server.js:870`): `127.0.0.1` on a workstation, `0.0.0.0` in the
+The server binds `VIDEODYNE_HOST` (`server.js:890`): `127.0.0.1` on a workstation, `0.0.0.0` in the
 image (`Dockerfile:42`) so a published port still reaches it. That port is plain http, which is right for
 the LAN: the TVs, the desktop window and the web UI dial it and never meet a certificate.
 
@@ -129,7 +129,7 @@ The desktop app's LAN answer is `::` rather than `0.0.0.0` (`desktop/embedded.js
 dual-stack socket answering both families, which is what lets the same profile serve a public IPv6
 address - the only inbound door a carrier-grade NAT connection has. The app asks the stack first and keeps
 `0.0.0.0` where IPv6 cannot be bound, so an IPv4-only machine is not left with a child that cannot listen.
-`src/config.js:106` takes the value as given, so `VIDEODYNE_HOST=::` is all it takes by hand as well.
+`src/config.js:127` takes the value as given, so `VIDEODYNE_HOST=::` is all it takes by hand as well.
 
 **A second listener is what the internet uses.** Set `VIDEODYNE_TLS_CERT` and `VIDEODYNE_TLS_KEY` and the
 same server answers HTTPS on `VIDEODYNE_TLS_PORT` as well - two doors, one Fastify instance, so no route
