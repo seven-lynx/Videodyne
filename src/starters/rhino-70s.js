@@ -15,6 +15,7 @@ export default {
   id: 'rhino-70s',
   name: 'Rhino · The 70s Station',
   type: 'live',
+  medium: 'music',
   basis: 'official',
   source: 'https://www.youtube.com/watch?v=lTBjUv3-fsM',
   verified: '2026-12-05',

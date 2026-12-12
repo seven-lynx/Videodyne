@@ -126,17 +126,20 @@ function syncLivePack(db, lib, pack, progress) {
   // the way an empty manifest is refused, so a catalog edit cannot ship a channel nobody can tune to.
   if (!isUrl(url)) throw new Error(`[starter] ${pack.id} is a live pack with no stream URL to air`);
   const src = isYoutube(url) ? 'youtube' : 'hls';
-  const have = db.prepare('SELECT id,url,name,grp,src_kind FROM live_streams WHERE library_id=?').all(lib.id);
+  // what the feed carries, when the pack is more specific than the stream is: `syncLiveChannels` gives a channel
+  // its medium from this row, and a pack that declares none leaves the row's medium null (CHIP/C2)
+  const medium = pack.medium || null;
+  const have = db.prepare('SELECT id,url,name,grp,src_kind,medium FROM live_streams WHERE library_id=?').all(lib.id);
   let changed = 0;
   tx(db, () => {
     for (const r of have) if (r.url !== url) { db.prepare('DELETE FROM live_streams WHERE id=?').run(r.id); changed++; }
     const row = have.find((r) => r.url === url);
     if (!row) {
-      db.prepare('INSERT INTO live_streams(library_id,name,url,grp,logo,tvg_id,src_kind) VALUES(?,?,?,?,?,?,?)')
-        .run(lib.id, pack.name, url, pack.name, '', '', src);
+      db.prepare('INSERT INTO live_streams(library_id,name,url,grp,logo,tvg_id,src_kind,medium) VALUES(?,?,?,?,?,?,?,?)')
+        .run(lib.id, pack.name, url, pack.name, '', '', src, medium);
       changed++;
-    } else if (row.name !== pack.name || row.grp !== pack.name || row.src_kind !== src) {
-      db.prepare('UPDATE live_streams SET name=?, grp=?, src_kind=? WHERE id=?').run(pack.name, pack.name, src, row.id);
+    } else if (row.name !== pack.name || row.grp !== pack.name || row.src_kind !== src || (row.medium ?? null) !== medium) {
+      db.prepare('UPDATE live_streams SET name=?, grp=?, src_kind=?, medium=? WHERE id=?').run(pack.name, pack.name, src, medium, row.id);
       changed++;
     }
     db.prepare('UPDATE libraries SET last_scan=? WHERE id=?').run(Date.now(), lib.id);
@@ -148,7 +151,7 @@ function syncLivePack(db, lib, pack, progress) {
 // ---------------------------------------------------------------- the library row, and the first boot
 /**
  * The settings key that says the packs were offered once. Internal on purpose: it is not in `DEFAULTS`,
- * so `getSettings`/`setSettings` (`src/db.js:303-319`) neither show it on the Settings tab nor let a
+ * so `getSettings`/`setSettings` (`src/db.js:313-330`) neither show it on the Settings tab nor let a
  * saved setting overwrite it - the same arrangement as `plex_client_id`.
  */
 export const SEEDED = 'starter_seeded';

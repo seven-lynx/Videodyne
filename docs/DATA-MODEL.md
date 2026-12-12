@@ -42,8 +42,8 @@ else reading them is a consumer.
 | `sources` | Jellyfin/Emby/Plex/Navidrome servers: `kind`, `url`, `token`, `salt` | `server.js:145-157` | **none** — the link to `libraries` is the `ms://<id>/` path prefix, so a source delete does it by hand (`server.js:161`) |
 | `shows` | a series as its NFO describes it: studio, genre, poster | `scanner.js`, `tracks.js` (`audio_pref`) | `items.show_id` cascades from it |
 | `items` | one playable file: `kind` ∈ `episode`, `movie`, `track`, `musicvideo`, `clip`, `talk`, `live` | `scanner.js` | cascades from `libraries` and `shows`; deleting one cascades to `channel_items`, `programmes`, `blocks` |
-| `live_streams` | one IPTV/HLS/YouTube source: `src_kind` ∈ `hls`, `youtube`, playlist entry, with `alive` and `checked` | `iptv.js` | cascades from `libraries` |
-| `channels` | one station: `key` (unique), `kind`, `auto_name`, `name_override`, `number`, `enabled`, `item_count`, `grp`, `network`, `number_locked`, `ads` | `channels.js` | cascades to `channel_items`, `programmes`, `blocks` |
+| `live_streams` | one IPTV/HLS/YouTube source: `src_kind` ∈ `hls`, `youtube`, playlist entry, with `alive` and `checked`, and the `medium` a live pack declares | `iptv.js`, `starter.js` (`medium`) | cascades from `libraries` |
+| `channels` | one station: `key` (unique), `kind`, `medium`, `auto_name`, `name_override`, `number`, `enabled`, `item_count`, `grp`, `network`, `number_locked`, `ads` | `channels.js` | cascades to `channel_items`, `programmes`, `blocks` |
 | `channel_items` | membership, `PRIMARY KEY (channel_id, item_id)` | `channels.js:269` | both sides cascade |
 | `ads` | an advert, ident or bumper: `status` ∈ `pending`, `resolving`, `ready`, `error`; `kind` ∈ `all`, `tv`, `movie`, `ident` | `ads.js`, `scanner.js` (an ads library) | cascades from `libraries` |
 | `ads_shown` | the advert rotation window: the break number each advert last aired in, per channel. A settings key could not hold it — `setSettings` drops a key that is not in `DEFAULTS`, and there is one of these per advert per channel | `scheduler.js:124` | cascades from `ads` and `channels` |
@@ -64,8 +64,8 @@ Every column below exists in `SCHEMA`; the note is only where the name does not 
 | `sources` | `id`, `kind` ∈ `jellyfin`, `emby`, `plex`, `navidrome`, `name`, `url` UNIQUE, `token`, `user_id`, `salt` (Navidrome only) — never returned by a route (`server.js:141`) |
 | `shows` | `id`, `library_id`, `path` UNIQUE, `title`, `plot`, `year`, `rating`, `mpaa`, `studios`, `genres`, `poster` (a file under `config/covers`), `audio_pref` (the audio language chosen for the whole show, fitted with `normLang` on read; NULL = the global `language`) |
 | `items` | `id`, `library_id`, `show_id`, `kind`, `path` UNIQUE, `title`, `plot`, `year`, `season`, `episode`, `aired`, `rating`, `mpaa`, `runtime`, `probed`, `studios`, `genres`, `actors`, `poster`, `mtime`, `size`, `nfo_mtime` (when the sidecar was last read), `artist`, `album`, `probe_attempts`, `probe_checked` (seconds) |
-| `live_streams` | `id`, `library_id`, `name`, `url`, `grp` (the playlist's `group-title`), `logo`, `tvg_id`, `src_kind` ∈ `hls`, `youtube`, …, `alive` (NULL = never checked), `checked` (seconds), `channel_id`, `UNIQUE(library_id, url)` |
-| `channels` | `id`, `key` UNIQUE (the inference identity, e.g. `studio:bbc one`), `kind` ∈ `tv`, `movie`, `music`, `radio`, `clips`, `live`, `talk`, `auto_name` (what inference chose), `name_override` (what the user chose — `COALESCE`d over the auto name at every read), `number`, `enabled`, `item_count` (denormalised, recomputed by `inferChannels`), `grp` (a guide chip: the channel group whose category this is, the set label `Signature`, `Custom` or `Antenna`, or NULL - never the name of a group that holds one channel), `network` (the brand a genre, era or catch-all channel belongs to — `channels.js`'s roster; NULL for a studio, group, talk or live channel), `number_locked` (1 once the owner pinned the number by hand, so the band pass never moves it), `ads` (1 = this channel takes advert breaks, 0 = it does not; a channel the owner made starts at 0) |
+| `live_streams` | `id`, `library_id`, `name`, `url`, `grp` (the playlist's `group-title`), `logo`, `tvg_id`, `src_kind` ∈ `hls`, `youtube`, …, `alive` (NULL = never checked), `checked` (seconds), `channel_id`, `medium` (what the feed carries when its live pack declares it: `music` or `radio`; NULL for every pasted link, which is why `syncLiveChannels` copies it onto the channel rather than guessing), `UNIQUE(library_id, url)` |
+| `channels` | `id`, `key` UNIQUE (the inference identity, e.g. `studio:bbc one`), `kind` ∈ `tv`, `movie`, `music`, `radio`, `clips`, `live`, `talk`, `medium` (what a live channel carries, when `kind` cannot say it: `music` or `radio`; NULL = the `kind` is the answer, which every channel is today, and why the guide reads `medium ?? kind`), `auto_name` (what inference chose), `name_override` (what the user chose — `COALESCE`d over the auto name at every read), `number`, `enabled`, `item_count` (denormalised, recomputed by `inferChannels`), `grp` (a guide chip: the channel group whose category this is, the set label `Signature`, `Custom` or `Antenna`, or NULL - never the name of a group that holds one channel), `network` (the brand a genre, era or catch-all channel belongs to — `channels.js`'s roster; NULL for a studio, group, talk or live channel), `number_locked` (1 once the owner pinned the number by hand, so the band pass never moves it), `ads` (1 = this channel takes advert breaks, 0 = it does not; a channel the owner made starts at 0) |
 | `channel_items` | `channel_id`, `item_id`, PK on both |
 | `ads` | `id`, `title`, `source` UNIQUE (the URL it came from), `file` (a path, or an archive.org URL that is streamed rather than stored), `duration`, `status`, `error`, `kind`, `library_id`, `cuts` (the adverts a recorded break holds, JSON `[{start,len}]` — NULL means the file is one spot) |
 | `ads_shown` | `ad_id`, `channel_id`, `last_shown` (the break number it last aired in), PK on both |
@@ -112,17 +112,19 @@ rewriting every path.
 
 ## 6. Migrations that exist today
 
-`migrate()` (`db.js:117-148`) is six independent repairs, each guarded by what it finds, so it is safe
-to run on every open:
+`migrate()` (`db.js:172-238`) repairs what it finds, each repair guarded by a pragma, so it is safe to run
+on every open:
 
 1. a pre-`music` `libraries` table whose `CHECK` refused every new type is rebuilt without it
    (foreign keys off, copy, drop, rename, back on);
-2. `items.artist`, `items.album`;
-3. `items.probe_attempts`, `items.probe_checked`;
-4. `blocks.promo_id`;
-5. `channels.grp`, `channels.network`, `channels.number_locked`;
+2. `items.artist`, `items.album`, `items.probe_attempts`, `items.probe_checked`, and `items.channel_id`
+   dropped with its index, because membership has always been `channel_items`;
+3. `blocks.promo_id`;
+4. `channels.grp`, `channels.network`, `channels.number_locked`, `channels.ads`, `channels.popups`,
+   `channels.medium`;
+5. `live_streams.medium`, the medium a live pack declares for its feed;
 6. `libraries.channel_group`, `libraries.group_mode`, `libraries.enabled`, `libraries.live_pick`,
-   `sources.salt`, `ads.kind`.
+   `libraries.antenna`, `libraries.genres`, `sources.salt`, `ads.kind`, `ads.cuts`, `shows.audio_pref`.
 
 A schema change that drops or renames a populated column is not a migration — it is an owner
 decision, because an installed database is somebody's library.

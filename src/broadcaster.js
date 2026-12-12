@@ -601,20 +601,11 @@ export class Broadcaster {
   runLive(urls, info, name, group) {
     urls = [].concat(urls);
     const e = this.encodeArgs();
-    const args = ['-hide_banner', '-loglevel', 'error', '-nostdin'];
-    for (const u of urls) {
-      if (isUrl(u)) args.push('-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_delay_max', '5', '-rw_timeout', '15000000');
-      args.push('-i', u);
-    }
-    const split = urls.length > 1;
-    if (info.hasVideo) {
-      if (!info.hasAudio) args.push('-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-shortest');
-      args.push('-map', '0:v:0', '-map', split ? '1:a:0' : info.hasAudio ? '0:a:0' : '1:a:0', '-vf', e.vf + e.tail, '-af', 'aresample=48000:async=1,aformat=channel_layouts=stereo', ...e.codec);
-    } else {
-      // live radio station: draw a picture with the station name
-      args.push('-f', 'lavfi', '-i', `color=c=0x0a1030:s=${cfg.width}x${cfg.height}:r=25`);
-      args.push('-filter_complex', this.audioVisual({ hasArt: false, label: 'LIVE RADIO', title: name, sub1: group || '', sub2: '' }), '-map', '[v]', '-map', '[a]', ...e.codec);
-    }
+    if (info.hasVideo) return this.runFfmpeg(liveArgs({ urls, info, vf: e.vf + e.tail, codec: e.codec }));
+    // live radio station: draw a picture with the station name
+    const args = liveInputs(urls);
+    args.push('-f', 'lavfi', '-i', `color=c=0x0a1030:s=${cfg.width}x${cfg.height}:r=25`);
+    args.push('-filter_complex', this.audioVisual({ hasArt: false, label: 'LIVE RADIO', title: name, sub1: group || '', sub2: '' }), '-map', '[v]', '-map', '[a]', ...e.codec);
     return this.runFfmpeg(args);
   }
 
@@ -721,6 +712,37 @@ export class Broadcaster {
     this.tag = `${this.id}_${++instances}`;
     this.dir = path.join(path.dirname(this.dir), this.tag);
   }
+}
+
+/**
+ * The live input lines: `-hide_banner -loglevel error -nostdin`, then one `-i` per URL with the reconnect and
+ * read-timeout options a live HLS link needs. Its own function because the radio branch builds the same input
+ * lines and then draws a picture over them, and because a channel's arguments are worth reading without an
+ * ffmpeg behind them. Nothing here aligns the two inputs of a split source: measured on four of them, the two
+ * playlists of a YouTube live start within 2 ms of each other, and what a produced segment shows is the AAC
+ * packet straddling each segment cut, not a sound that runs ahead.
+ */
+export function liveInputs(urls) {
+  const args = ['-hide_banner', '-loglevel', 'error', '-nostdin'];
+  urls.forEach((u) => {
+    if (isUrl(u)) args.push('-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_delay_max', '5', '-rw_timeout', '15000000');
+    args.push('-i', u);
+  });
+  return args;
+}
+
+/**
+ * A live channel that has a picture: its input lines, the silence a video-only source needs, and the map, scale
+ * and resample lines every channel is encoded with. Pure - `vf` and `codec` arrive composed, `info` is the
+ * `{ hasVideo, hasAudio }` `openLive` answered - so the arguments can be checked without an ffmpeg behind them.
+ * The resampler is what holds a live source to the clock; it corrects drift inside a stream, never a start offset.
+ */
+export function liveArgs({ urls, info, vf, codec }) {
+  const args = liveInputs(urls);
+  const split = urls.length > 1;
+  if (!info.hasAudio) args.push('-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-shortest');
+  args.push('-map', '0:v:0', '-map', split ? '1:a:0' : info.hasAudio ? '0:a:0' : '1:a:0', '-vf', vf, '-af', 'aresample=48000:async=1,aformat=channel_layouts=stereo', ...codec);
+  return args;
 }
 
 /**

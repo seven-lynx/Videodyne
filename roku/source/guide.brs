@@ -111,7 +111,17 @@ function guideChannel(row as dynamic) as object
         kind: textOf(fieldOf(row, "kind", "tv"))
         key: textOf(fieldOf(row, "key", ""))
         grp: textOf(fieldOf(row, "grp", ""))
+        medium: textOf(fieldOf(row, "medium", ""))
     }
+end function
+
+' What a channel carries, when its `kind` cannot say it (Filters.kt, CHIP): a live stream is one kind and
+' either a music-video channel or a radio station, so the server names the medium beside the kind. A row
+' from before the column carries none, and answers its kind - which is what the chips asked before.
+function guideMedium(ch as object) as string
+    med = textOf(fieldOf(ch, "medium", ""))
+    if med <> "" then return med
+    return textOf(fieldOf(ch, "kind", "tv"))
 end function
 
 ' The fixed chips of Filters.kt plus one per channel group the owner set, in the order the toolbar
@@ -150,18 +160,18 @@ function guideCount(chipId as string) as dynamic
     return n
 end function
 
-' Filters.kt, predicate for predicate. `clips` and interviews sit with TV; a station's genre key is
-' radio:genre:*, so Genres filters the kind as the web guide does and Radio keeps its own chip.
+' Filters.kt, predicate for predicate. `clips` and interviews sit with TV; a live stream is one kind and
+' either medium, so the chips that decide a medium ask `guideMedium` and Radio keeps its own chip.
 function guideMatches(chipId as string, ch as object) as boolean
     if chipId = "all" then return true
     if chipId = "tv" then return ch.kind = "tv" or ch.kind = "clips"
     if chipId = "movie" then return ch.kind = "movie"
-    if chipId = "music" then return ch.kind = "music"
-    if chipId = "radio" then return ch.kind = "radio"
+    if chipId = "music" then return guideMedium(ch) = "music"
+    if chipId = "radio" then return guideMedium(ch) = "radio"
     if chipId = "live" then return ch.kind = "live"
     if chipId = "network" then return Left(ch.key, 10) = "tv:studio:"
     if chipId = "genre" then
-        if ch.kind = "radio" then return false
+        if guideMedium(ch) = "radio" then return false
         return Instr(1, ch.key, ":genre:") > 0
     end if
     if Left(chipId, 2) = "g:" then return ch.grp = Mid(chipId, 3)

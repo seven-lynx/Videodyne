@@ -7,6 +7,7 @@ export default {
   id: 'corgi-records',
   name: 'Corgi Records',
   type: 'live',
+  medium: 'music',
   basis: 'official',
   source: 'https://www.youtube.com/@CorgiRecords/live',
   verified: '2026-11-30',

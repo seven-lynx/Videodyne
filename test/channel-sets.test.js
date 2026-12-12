@@ -77,7 +77,28 @@ test('a pack channel is Signature, a picked live stream is Custom, and nothing e
   assert.equal(chip('auto_name=?', 'Some Station'), null, 'an ordinary IPTV channel joined a set chip');
 });
 
-// The set label for a pack's channel was `Included` until 2026-12-03. Every channel the old stamp wrote is
+// A pack that declares what its feed carries is not a Signature channel. `Signature` is the television a
+// fork ships, so a music or radio station is listed under its medium instead, and the row's `medium` is what
+// every chip on that shelf reads. A stream that declares none - every pasted link, and the television packs -
+// keeps the chip it had, and an install whose music channel already holds it loses it on the next sync.
+test('a music pack carries its medium and no Signature chip, and a television pack keeps its chip', () => {
+  const { db, lib, chip } = setup();
+  const tv = lib('NASA TV', 'starter', { channel_group: 'NASA TV', group_mode: 'single' });
+  db.prepare("INSERT INTO live_streams(library_id,name,url,grp,src_kind) VALUES(?,'NASA TV','https://example.test/nasa.m3u8','','hls')").run(tv);
+  const music = lib('Rhino 70s', 'starter', { channel_group: 'Rhino 70s', group_mode: 'single' });
+  db.prepare("INSERT INTO live_streams(library_id,name,url,grp,src_kind,medium) VALUES(?,'Rhino 70s','https://example.test/rhino.m3u8','','hls','music')").run(music);
+  syncLiveChannels(db);
+  assert.equal(chip('auto_name=?', 'Rhino 70s'), null, 'a music pack kept the Signature chip');
+  assert.equal(db.prepare('SELECT medium FROM channels WHERE auto_name=?').get('Rhino 70s').medium, 'music', 'the channel did not take the medium its feed declares');
+  assert.equal(chip('auto_name=?', 'NASA TV'), SIGNATURE_CHIP, 'a television feed lost its Signature chip');
+  assert.equal(db.prepare('SELECT medium FROM channels WHERE auto_name=?').get('NASA TV').medium, null, 'a feed that declares nothing answered a medium');
+  // the upgrade: the channel exists and already holds the chip, which is what an install from before the
+  // column has, so the next sync has to take it back rather than leave it for ever
+  db.prepare('UPDATE channels SET grp=? WHERE auto_name=?').run(SIGNATURE_CHIP, 'Rhino 70s');
+  syncLiveChannels(db);
+  assert.equal(chip('auto_name=?', 'Rhino 70s'), null, 'a music channel that already held Signature kept it');
+});
+
 // re-stamped under the new name, so an upgraded install needs no migration - but a channel no stamp reaches
 // (its programmes gone, its stream gone, the shape a removed library leaves before the next full re-plan)
 // would keep the old label for ever, and the guide would show an `Included` chip holding that one channel

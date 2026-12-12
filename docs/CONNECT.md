@@ -101,6 +101,7 @@ Set two paths and restart it:
 |---|---|
 | Container | in your `.env`, or however you pass variables to the container: `VIDEODYNE_TLS_CERT=/config/tls/cert.pem` and `VIDEODYNE_TLS_KEY=/config/tls/key.pem`, both pointing inside the `/config` volume you mounted |
 | `npm start` on a workstation | the same two lines in `.env`, then `node --env-file=.env src/server.js` |
+| The desktop app | it has no `https` door of its own: its window serves the LAN on `8420` and nothing else. For a certificate, run the container, the packaged server, or `npm start` with the two variables instead of the desktop app - [REMOTE.md](REMOTE.md) Route D has the detail |
 
 The server then answers HTTPS on `VIDEODYNE_TLS_PORT` (8443 unless you set another) **beside** the plain
 port - it does not replace it, because the TVs, the desktop window and the web guide keep using plain

@@ -7,6 +7,7 @@ export default {
   id: 'ninja-tune',
   name: 'Ninja Tune',
   type: 'live',
+  medium: 'music',
   basis: 'official',
   source: 'https://www.youtube.com/@NinjaTune/live',
   verified: '2026-11-30',
