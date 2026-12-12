@@ -81,14 +81,27 @@ export const PINS = {
  */
 export const TOOLS = {
   // piper's archive carries its own `piper/` top dir, so it unpacks into the config folder and lands
-  // at `<config>/piper/piper(.exe)` - which is already `cfg.piperBin` on Windows (`config.js:52`) and
+  // at `<config>/piper/piper(.exe)` - which is already `cfg.piperBin` on Windows (`config.js:58`) and
   // keeps `cwd: path.dirname(...)` pointing at the `espeak-ng-data` beside it (`tts.js:124`).
-  piper: { label: 'Piper', why: 'announcements are skipped', dir: (c) => c, file: (p) => path.join('piper', exe('piper', p)), under: 'piperBin' },
+  piper: { label: 'Piper', why: 'announcements are skipped', dir: (d) => d.configDir, file: (p) => path.join('piper', exe('piper', p)), under: 'piperBin' },
   // the yt-dlp release asset *is* the binary: there is nothing to unpack (`plain`).
-  ytdlp: { label: 'yt-dlp', why: 'adverts and music videos cannot download', dir: (c) => path.join(c, 'bin'), file: (p) => exe('yt-dlp', p), plain: true, under: 'ytdlp' },
-  ffmpeg: { label: 'ffmpeg', why: 'nothing can play', dir: (c) => path.join(c, 'ffmpeg'), file: (p) => exe('ffmpeg', p), under: 'ffmpeg' },
-  font: { label: 'font', why: 'idents and captions lose their text', dir: (c) => path.join(c, 'fonts'), file: () => 'DejaVuSans-Bold.ttf', under: 'fontFile' },
+  ytdlp: { label: 'yt-dlp', why: 'adverts and music videos cannot download', dir: (d) => d.binDir, file: (p) => exe('yt-dlp', p), plain: true, under: 'ytdlp' },
+  ffmpeg: { label: 'ffmpeg', why: 'nothing can play', dir: (d) => d.ffmpegDir, file: (p) => exe('ffmpeg', p), under: 'ffmpeg' },
+  font: { label: 'font', why: 'idents and captions lose their text', dir: (d) => d.fontDir, file: () => 'DejaVuSans-Bold.ttf', under: 'fontFile' },
 };
+
+/**
+ * The four directories an install lands in, from `cfg` or from a caller's own `configDir`: the suite
+ * hands in a temp dir and gets the same four derived from it, so no install test has to create `/config`
+ * to prove one. `cfg.*Dir` is what production reads, one name per tool (`src/config.js`).
+ */
+function dirsOf(o = {}) {
+  const configDir = o.configDir || cfg.configDir;
+  if (o.configDir) {
+    return { configDir, binDir: path.join(configDir, 'bin'), ffmpegDir: path.join(configDir, 'ffmpeg'), fontDir: path.join(configDir, 'fonts') };
+  }
+  return { configDir, binDir: cfg.binDir, ffmpegDir: cfg.ffmpegDir, fontDir: cfg.fontDir };
+}
 
 
 /** The pinned build for this machine, or null where there is none (ffmpeg publishes no Linux arm64 asset). */
@@ -174,7 +187,6 @@ export async function install(id, o = {}) {
   const pinned = o.pin !== undefined ? o.pin : pin(id, platform, arch);
   if (!pinned) throw new Error(`${tool.label} has no pinned build for ${platform}-${arch}`);
   if (installing.has(id)) throw new Error('already installing');
-  const configDir = o.configDir || cfg.configDir;
   const exists = o.exists || fs.existsSync;
   const mkdir = o.mkdir || ((p) => fs.mkdirSync(p, { recursive: true }));
   const writeFile = o.writeFile || fs.writeFileSync;
@@ -184,7 +196,7 @@ export async function install(id, o = {}) {
   const tarImpl = o.tarImpl || ((archive, into) => new Promise((resolve, reject) => {
     execFile('tar', ['-xf', archive, '-C', into], (err) => (err ? reject(err) : resolve()));
   }));
-  const dir = tool.dir(configDir);
+  const dir = tool.dir(dirsOf(o));
   const staged = path.join(dir, pinned.archive);
   installing.add(id);
   installErrors.delete(id);
@@ -198,12 +210,16 @@ export async function install(id, o = {}) {
     mkdir(dir);
     writeFile(staged, buf);
     if (tool.plain) {
-      // The asset is the binary itself (yt-dlp): nothing to unpack, just put it where we look for it.
-      fs.renameSync(staged, path.join(dir, tool.file(platform)));
+      // The asset is the binary itself (yt-dlp): nothing to unpack, just put it where we look for it. On
+      // Windows the release asset and the name we look for are both `yt-dlp.exe`, so the staged copy is
+      // already the answer - moving it onto itself and then removing "the archive" would delete the
+      // binary the digest just approved (found by `test/tools-routes.test.js`).
+      const target = path.join(dir, tool.file(platform));
+      if (target !== staged) fs.renameSync(staged, target);
     } else {
       await tarImpl(staged, dir);
+      rm(staged);
     }
-    rm(staged);
     if (pinned.single) {
       // One file is worth keeping out of a whole font family: lift it to `dir`, drop the tree.
       const inside = path.join(dir, pinned.single);
@@ -250,17 +266,55 @@ export function status(o = {}) {
 export function adopt(o = {}) {
   const platform = o.platform || process.platform;
   const exists = o.exists || fs.existsSync;
-  const configDir = o.configDir || cfg.configDir;
+  const dirs = dirsOf(o);
   const probe = (bin) => binFound(bin, { platform, exists, pathEnv: o.pathEnv });
-  const at = (id) => find(id, TOOLS[id].dir(configDir), { platform, exists, readdir: o.readdir });
+  const at = (id) => find(id, TOOLS[id].dir(dirs), { platform, exists, readdir: o.readdir });
   const adopted = [];
   if (!probe(cfg.piperBin)) { const hit = at('piper'); if (hit) { cfg.piperBin = hit; adopted.push('piper'); } }
   if (!probe(cfg.ytdlp)) { const hit = at('ytdlp'); if (hit) { cfg.ytdlp = hit; adopted.push('ytdlp'); } }
   if (!(probe(cfg.ffmpeg) && probe(cfg.ffprobe))) {
-    const pair = locate(TOOLS.ffmpeg.dir(configDir), { platform, exists, readdir: o.readdir });
+    const pair = locate(TOOLS.ffmpeg.dir(dirs), { platform, exists, readdir: o.readdir });
     if (pair) { cfg.ffmpeg = pair.ffmpeg; cfg.ffprobe = pair.ffprobe; adopted.push('ffmpeg'); }
   }
   if (!(cfg.fontFile && exists(cfg.fontFile))) { const hit = at('font'); if (hit) { cfg.fontFile = hit; adopted.push('font'); } }
   return adopted;
+}
+
+/**
+ * The two routes a warning turns into a press: what each optional tool costs and what this machine has,
+ * then the one request that fetches it. Every refusal is decided here rather than at the button, so a
+ * page cannot offer a press the server would decline - the rule `GET /api/channels/:id/airing` already
+ * follows for Skip Ads (`docs/API.md`).
+ *
+ * A route that downloads and then runs a third-party binary is bounded on purpose (the plan's Q1): the
+ * four names are an allowlist, neither the URL nor the digest ever comes from the request, the write
+ * stays inside the config folder, and `/api/*` is already behind the password/key hook (`src/auth.js:13`).
+ *
+ * `after` is the seam the server fills in - an ffmpeg install re-probes the filters so the next piece
+ * starts on the pair just fetched - and the suite proves the call without a GPU, a network or a shell.
+ */
+export function registerTools(app, o = {}) {
+  const deps = { ...o };
+  app.get('/api/tools', () => status(deps));
+  app.post('/api/tools/:id/install', async (req, reply) => {
+    const id = String(req.params.id || '');
+    const tool = TOOLS[id];
+    if (!tool) return reply.code(404).send({ error: `no such tool: ${id}` });
+    if (running(id, deps)) {
+      // Where the installer would have put it, or null for a copy on PATH or named in an env var: the
+      // answer says the feature works, not that this route made it work.
+      const file = find(id, tool.dir(dirsOf(deps)), deps);
+      return reply.code(409).send({ error: `${tool.label} already resolves, so there is nothing to fetch`, path: file });
+    }
+    if (!pin(id, deps.platform || process.platform, deps.arch || process.arch)) {
+      return reply.code(501).send({ error: `${tool.label} has no pinned build for this platform - install it with your package manager` });
+    }
+    // The answer is the press, not the download: ffmpeg is 188 MB and takes minutes, and the row that
+    // offered the button re-renders from `GET /api/tools` while it runs (the `moreVoices` pattern).
+    install(id, deps)
+      .then(async () => { adopt(deps); await deps.after?.(id); })
+      .catch((e) => console.error(`${tool.label} install failed: ${e.message}`));
+    return { started: true };
+  });
 }
 

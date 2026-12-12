@@ -13,6 +13,17 @@ here.
 
 ### Added
 
+- **The server installs the optional binaries itself, so a recreated container is not a broken one.** A
+  missing Piper, yt-dlp, ffmpeg or caption font cost one feature and there was no way to get it back but
+  a shell and an env var. The server now answers what each one costs and whether it resolves, and takes
+  the one request that fetches a pinned, digest-checked build into the config folder - the folder a
+  container recreate keeps. An unknown name is a `404`, one that already resolves is a `409` with the
+  path it found, and a platform with no pinned build is a `501` that says to use the package manager. The
+  digest is checked before a byte is unpacked, an install never restarts a live stream, and the binary is
+  picked up by the next piece that starts. The pages that draw the button beside each warning land with
+  S3. `src/tools.js` (`registerTools`), `src/config.js` (the four install directories), `src/server.js`,
+  `docs/API.md`. Proved by `test/tools-routes.test.js`.
+
 - **The television lists the films it keeps and plays them with the server off.** The library's sheet had offered
   **Download** on a TV with nowhere to read the result in, because the store is shared and only the phone drew it.
   The television's library now opens on **On this device**, a shelf of what the device keeps standing above the

@@ -46,6 +46,7 @@ import { registerIptvOut } from './iptvout.js';
 import { ttsStatus, sample, pruneCache, installVoice, speechQueue, VOICES } from './tts.js';
 import { readTls, statusOf } from './tls.js';
 import { registerNetwork } from './network.js';
+import { registerTools, adopt } from './tools.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const db = openDb(cfg.configDir);
@@ -659,7 +660,7 @@ app.get('/api/status', async (req) => ({
   // What this install actually has. A missing font or binary degrades one feature, never the server,
   // so the answer belongs on the screen a person opens when something is wrong (docs/ENVIRONMENT.md).
   font: { file: cfg.fontFile, exists: !!cfg.fontFile && fs.existsSync(cfg.fontFile) },
-  binaries: tools,
+  binaries: toolsNow(),
   sqlite: sqliteOk,
   scanning: scan.running ? scan.phase : null,
   // A music channel is nothing but `yt:` videos, so when YouTube will not serve them the channel is a test card
@@ -757,6 +758,17 @@ app.get('/api/channels/:id/promos', (req) => {
     .all(req.params.id, now).map((r) => ({ start: r.start, end: r.end, segments: JSON.parse(r.segments).map(({ label, text }) => ({ label, text })) }));
 });
 
+// The optional binaries' own installer, beside the voice one: the row that says `missing - ...` carries
+// the press that fixes it, and ffmpeg's success re-probes the filters so the next piece starts on the
+// pair it just fetched rather than on the one boot failed to find.
+registerTools(app, {
+  after: async (id) => {
+    if (id !== 'ffmpeg') return;
+    await detectHw(hw.active);
+    console.log(`[tools] ffmpeg installed at ${cfg.ffmpeg}: encoder re-probed`);
+  },
+});
+
 // ---------------------------------------------------------------- live streams
 const live = new Map();
 function broadcaster(id) {
@@ -832,11 +844,19 @@ if (!sqliteOk) {
   console.error(`node:sqlite cannot open a database on Node ${process.versions.node}: Videodyne needs Node >= 22.13`);
   process.exit(1);
 }
-// Resolved once, read by /api/status: `binFound` stats PATH rather than spawning, so a missing binary
-// is a line on the Diagnostics tab instead of a silent skip mid-programme (docs/ENVIRONMENT.md).
-const tools = { ffmpeg: binFound(cfg.ffmpeg), ffprobe: binFound(cfg.ffprobe), ytdlp: binFound(cfg.ytdlp), piper: binFound(cfg.piperBin) };
+// An install from an earlier run, or one this process just finished, is re-pointed before anything reads
+// `cfg`: `adopt()` moves only a value that no longer resolves, so `FFMPEG_PATH` and the image's own Piper
+// keep winning (`src/tools.js`).
+const adoptedTools = adopt();
+if (adoptedTools.length) console.log(`[tools] picked up ${adoptedTools.join(', ')} from ${cfg.configDir}`);
+// Read at request time, never once at boot: a binary installed from Setup > Diagnostics has to show on the
+// next read, and `binFound` stats PATH rather than spawning, so a missing binary is a line on the
+// Diagnostics tab instead of a silent skip mid-programme (docs/ENVIRONMENT.md).
+const toolsNow = () => ({ ffmpeg: binFound(cfg.ffmpeg), ffprobe: binFound(cfg.ffprobe), ytdlp: binFound(cfg.ytdlp), piper: binFound(cfg.piperBin) });
+const tools = toolsNow();
 if (!tools.ffmpeg) console.error(`[tools] ffmpeg not found (${cfg.ffmpeg}): nothing can play until it is on PATH or FFMPEG_PATH points at it`);
 if (!tools.ytdlp) console.error(`[tools] yt-dlp not found (${cfg.ytdlp}): advert and music-video downloads are unavailable`);
+if (!tools.piper) console.error(`[tools] piper not found (${cfg.piperBin}): announcements are skipped - install it from Setup > Diagnostics`);
 if (!cfg.fontFile || !fs.existsSync(cfg.fontFile)) console.error(`[tools] font ${cfg.fontFile || '(none for this platform)'} is missing: idents and captions lose their text`);
 fs.mkdirSync(cfg.tmpDir, { recursive: true });
 fs.rmSync(path.join(cfg.tmpDir, 'live'), { recursive: true, force: true });
