@@ -15,6 +15,11 @@ configure<com.android.build.api.dsl.ApplicationExtension> {
         targetSdk = 34
         versionCode = 13
         versionName = "0.10.0"
+
+        // The two symbols every variant compiles against. Only `beta` fills them (`buildTypes` below), so a
+        // debug or release build holds two empty strings - the tree's behavior until now.
+        buildConfigField("String", "VIDEODYNE_SERVER", "\"\"")
+        buildConfigField("String", "VIDEODYNE_KEY", "\"\"")
     }
 
     // Two apps from one module. Both share src/main (API, models, player, view model) and each owns
@@ -32,14 +37,46 @@ configure<com.android.build.api.dsl.ApplicationExtension> {
         }
     }
 
+    // A build a tester installs: release's rules, the owner's address and key already inside it, and signed
+    // with the owner's keystore when the four properties that point at it arrive together. The keystore lives
+    // outside the tree, so a build that passes none of them still answers `assembleTvBeta` - unsigned.
+    val presetServer = providers.gradleProperty("videodyneServer").orElse("").get()
+    val presetKey = providers.gradleProperty("videodyneKey").orElse("").get()
+    val keystorePath = providers.gradleProperty("videodyneKeystore").orNull
+    val storePassword = providers.gradleProperty("videodyneStorePassword").orNull
+    val keyAlias = providers.gradleProperty("videodyneKeyAlias").orNull
+    val keyPassword = providers.gradleProperty("videodyneKeyPassword").orNull
+    val betaSigning = if (
+        keystorePath != null && storePassword != null && keyAlias != null && keyPassword != null
+    ) {
+        signingConfigs.create("beta") {
+            storeFile = file(keystorePath)
+            this.storePassword = storePassword
+            this.keyAlias = keyAlias
+            this.keyPassword = keyPassword
+        }
+    } else {
+        null
+    }
+
     buildTypes {
         getByName("release") { isMinifyEnabled = false }
+        create("beta") {
+            initWith(getByName("release"))
+            buildConfigField("String", "VIDEODYNE_SERVER", "\"$presetServer\"")
+            buildConfigField("String", "VIDEODYNE_KEY", "\"$presetKey\"")
+            betaSigning?.let { signingConfig = it }
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        // `BuildConfig` is off by default since AGP 8, and the two preset fields above live in it.
+        buildConfig = true
+    }
 }
 
 kotlin {
