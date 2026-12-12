@@ -40,6 +40,12 @@ function serverEnv(base, o = {}) {
   if (o.ytdlp) env.YTDLP_PATH = o.ytdlp;
   if (o.piperBin) env.PIPER_BIN = o.piperBin;
   if (o.voiceDir) env.PIPER_VOICES = o.voiceDir;
+  // The TLS listener (src/tls.js): both files, or neither. A pair the server cannot read stops its boot
+  // rather than leaving it quietly on cleartext, so the shell hands these over only where they are there
+  // to read (desktop/tls.js `plan`) - the pair's contents are never passed, only the two paths.
+  if (o.tlsCert) env.VIDEODYNE_TLS_CERT = o.tlsCert;
+  if (o.tlsKey) env.VIDEODYNE_TLS_KEY = o.tlsKey;
+  if (o.tlsPort) env.VIDEODYNE_TLS_PORT = String(o.tlsPort);
   return env;
 }
 
