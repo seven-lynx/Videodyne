@@ -1,18 +1,40 @@
 // The second listener the window can serve (#259). `src/tls.js` owns what a certificate pair means at
 // boot - it parses it, checks the key against it, and stops the server when the material is wrong - so
-// this file owns only two things: what the profile asked for, and whether there is a pair to hand over.
-// It requires no `electron` and touches no disk at import, so test/ drives every rule with a fake
-// `readable`, the shape `desktop/deps.js` and `desktop/ffmpeg.js` established.
+// this file owns only what belongs to the shell: the profile's wish, whether there is a pair to hand over,
+// the folder the pair defaults to, and whether a different pair is worth a restart. It requires no
+// `electron` and touches no disk at import, so test/ drives every rule with a fake `readable` and a fake
+// `mkdir`, the shape `desktop/deps.js` and `desktop/ffmpeg.js` established.
 const fs = require('node:fs');
 const path = require('node:path');
 
 const DEFAULT_PORT = 8443;
 
+/** The folder the pair lives in when nobody says otherwise: `tls` inside the profile. */
+const folder = (userData) => path.join(userData || '', 'tls');
+
 /** Where the pair goes when nobody says otherwise: the folder `docs/ENVIRONMENT.md` names for a container. */
 const defaultPaths = (userData) => ({
-  cert: path.join(userData || '', 'tls', 'cert.pem'),
-  key: path.join(userData || '', 'tls', 'key.pem'),
+  cert: path.join(folder(userData), 'cert.pem'),
+  key: path.join(folder(userData), 'key.pem'),
 });
+
+/**
+ * Make the default folder, so the picker opens on a path that exists and the button beside the switch has
+ * something to reveal.
+ *
+ * Injected `mkdir`, like `plan`'s `readable`: a profile that cannot be written is a sentence on the screen
+ * that names the folder, not a throw out of an IPC handler. Nothing but the directory is created.
+ */
+function prepareFolder(userData, o = {}) {
+  const dir = folder(userData);
+  const mkdir = o.mkdir || ((p, opts) => fs.mkdirSync(p, opts));
+  try {
+    mkdir(dir, { recursive: true });
+  } catch {
+    return { path: dir, error: `could not make the folder ${dir}` };
+  }
+  return { path: dir, error: '' };
+}
 
 const text = (v) => (typeof v === 'string' ? v.trim() : '');
 
@@ -60,6 +82,17 @@ function plan(p, o = {}) {
   return { pass: { cert: p.cert, key: p.key, port: p.port }, reason: '' };
 }
 
+/**
+ * Whether the child has to start again: only when the pair or the port it would be handed changed.
+ *
+ * `plan(...).pass` is the whole of what `serverEnv` writes for TLS, so a typed path that leaves the plan
+ * where it was - half a pair, or the same pair on the same port - is a setting saved for the next start and
+ * nothing more. A restart for it would stop every channel for ten seconds to change nothing the child reads.
+ */
+const samePass = (a, b) => a === b
+  || (!!a && !!b && a.cert === b.cert && a.key === b.key && a.port === b.port);
+const needsRestart = (before, after) => !samePass(before.pass, after.pass);
+
 /** What the page prints: the wish, whether it could be handed over, and why not when it could not. */
 function snapshot(p, planned) {
   return {
@@ -72,4 +105,4 @@ function snapshot(p, planned) {
   };
 }
 
-module.exports = { DEFAULT_PORT, defaultPaths, profile, plan, snapshot };
+module.exports = { DEFAULT_PORT, folder, defaultPaths, prepareFolder, profile, plan, needsRestart, snapshot };

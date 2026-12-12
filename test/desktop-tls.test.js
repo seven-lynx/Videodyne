@@ -53,6 +53,27 @@ test('one file missing keeps the switch off and names the file it looked for', (
   assert.ok(none.reason.includes(certPath) && none.reason.includes(keyPath), 'both paths, not one of them');
 });
 
+test('the folder the defaults live in is made on demand, and a folder that cannot be made says where', () => {
+  const calls = [];
+  const ok = tlsDoor.prepareFolder(profileDir, { mkdir: (dir, opts) => { calls.push([dir, opts]); } });
+  assert.equal(ok.path, path.join(profileDir, 'tls'));
+  assert.equal(ok.error, '');
+  assert.deepEqual(calls, [[path.join(profileDir, 'tls'), { recursive: true }]], 'one folder, and its parents');
+  const bad = tlsDoor.prepareFolder(profileDir, { mkdir: () => { throw new Error('EPERM'); } });
+  assert.ok(bad.error.includes(path.join(profileDir, 'tls')), 'the sentence names the folder it could not make');
+  assert.equal(bad.path, path.join(profileDir, 'tls'), 'and the page still knows where it looked');
+});
+
+test('the child restarts only when the pair or the port it would be handed changed', () => {
+  const off = { pass: null, reason: 'off' };
+  const at = (port) => ({ pass: { cert: certPath, key: keyPath, port }, reason: '' });
+  assert.equal(tlsDoor.needsRestart(off, { pass: null, reason: 'there is no pair' }), false, 'nothing to hand over either way');
+  assert.equal(tlsDoor.needsRestart(off, at(8443)), true, 'the switch just became servable');
+  assert.equal(tlsDoor.needsRestart(at(8443), off), true, 'the switch went off');
+  assert.equal(tlsDoor.needsRestart(at(8443), at(8443)), false, 'the same pair on the same port');
+  assert.equal(tlsDoor.needsRestart(at(8443), at(9443)), true, 'the port moved');
+});
+
 test('the snapshot keeps the wish and the listener apart, so the page can say which is which', () => {
   const p = tlsDoor.profile({ on: true }, profileDir);
   const ok = tlsDoor.snapshot(p, tlsDoor.plan(p, { readable: () => true }));
