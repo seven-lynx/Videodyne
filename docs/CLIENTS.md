@@ -128,6 +128,7 @@ picture, the library and Skip Ads all drew at channel 0.2.12 build 24, with the 
 |---|---|
 | Web | nothing to build — `npm start` serves `public/` from `/` |
 | Android | `cd android; ./gradlew :app:assembleTvDebug :app:assemblePhoneDebug` — two APKs, two application ids (`com.videodyne.tv` and `com.videodyne.app`), installable side by side; needs Android 7.1+ |
+| Android beta | `cd android; ./gradlew :app:assembleTvBeta :app:assemblePhoneBeta` — the same two apps with the address and the key already inside, passed as `-PvideodyneServer=<url>` and `-PvideodyneKey=<key>`; only this build type carries them, and an address or key already stored on the device still wins. Add `-PvideodyneKeystore`, `-PvideodyneStorePassword`, `-PvideodyneKeyAlias` and `-PvideodyneKeyPassword` to sign it, or the APK comes out unsigned |
 | Desktop | `cd desktop; npm install; npm start` — see `desktop/README.md` |
 | Roku | side-load it: `cd roku; tar -a -c -f ..\roku.zip manifest source components images` (Roku wants `/` in the entry paths, so not `Compress-Archive`), then upload that zip at `http://<roku-ip>` with developer mode on — see `roku/README.md` |
 
