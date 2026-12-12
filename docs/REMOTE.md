@@ -151,7 +151,7 @@ managed in one place for everything the machine serves.
 
 A home connection behind carrier-grade NAT has no IPv4 port worth forwarding, but most of them still
 delegate a public IPv6 prefix, and the server answers on it the moment `VIDEODYNE_HOST=::` and the
-machine holds a global IPv6 address - **Setup > Network** lists every address it answers on. That
+machine holds a global IPv6 address - **Setup > Access** lists every address it answers on. That
 address is the door: name it in DNS with an `AAAA` record, get a certificate for that name over
 `dns-01` (Door A in [ENVIRONMENT.md](ENVIRONMENT.md) section *Exposure* proves the name without an
 inbound connection or port 80), and point the two knobs at the files. Then forward `8443` - or set
