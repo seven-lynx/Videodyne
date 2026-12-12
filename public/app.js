@@ -2240,7 +2240,7 @@ function moreVoices(st) {
  * Settings scroll or a tab of its own, and all of them answer the same question.
  */
 async function tabPresentation(body) {
-  const [s, st] = await Promise.all([api('/api/settings'), api('/api/promo/status')]);
+  const [s, st, served] = await Promise.all([api('/api/settings'), api('/api/promo/status'), api('/api/tools').catch(() => null)]);
   body.append(
     h('h3', { style: 'margin-top:0' }, 'On screen'),
     boolField(s, 'channelBug', 'Channel bug on programs', 'A small mark in the top-right corner: the network\'s own, or the file you add in the Channels tab, and without either the channel name.'),
@@ -2266,20 +2266,43 @@ async function tabPresentation(body) {
         [['foreign', 'Only when there is no audio in my language'], ['always', 'Always, when the file has them'], ['off', 'Never']].map(([v, l]) => h('option', { value: v, selected: v === s.subtitleMode }, l))),
       h('span', { class: 'note' }, 'Subtitles are burned into the picture (a live stream has no subtitle menu): from a file beside the video such as Movie.en.srt, or a text track inside it. Tracks inside a file are prepared in the background the first time, so the first showing may not have them. Forced subtitles for foreign dialogue are included.')));
   appearanceBlock(body);
-  announcerBlock(body, s, st);
+  announcerBlock(body, s, st, served);
 }
 
 /**
  * The announcer and what it reads. A section of Presentation rather than a tab of its own (plan SETUP Q1):
  * the voice is how a channel sounds, and the switch, the voice, its volume and what it says are one answer.
- * `s` and `st` are the settings and the engine's own status, both already read by the tab above.
+ * `s` and `st` are the settings and the engine's own status, both already read by the tab above;
+ * `served` is `GET /api/tools`, the answer that says whether the engine can be fetched from here.
  */
-function announcerBlock(body, s, st) {
+function announcerBlock(body, s, st, served) {
   // A voice this engine cannot load is never offered: picking it would leave the announcements silent,
   // which is exactly what "the default voice does not play" turned out to be.
   const installed = st.voices.filter((v) => v.installed);
   const usable = installed.filter((v) => v.usable);
   const broken = installed.filter((v) => !v.usable);
+  // The engine's own press. `adopt()` re-points `cfg.piperBin` the moment the download lands, so the next
+  // read of `/api/promo/status` finds it - no reload and no restart (`src/tools.js` `registerTools`). A
+  // machine with no pinned build says what to install instead, and carries no button (plan D8).
+  const engine = st.available ? null : (served && served.piper) || null;
+  const engineMsg = h('span', { class: 'note' });
+  let engineRow = '';
+  if (engine) {
+    if (engine.error) { engineMsg.className = 'err'; engineMsg.textContent = engine.error; }
+    if (engine.installing) setTimeout(() => { if (setupTab === 'presentation') renderSetup(); }, 3000);
+    engineRow = h('div', { class: 'row2' }, h('label', { style: 'width:280px' }, 'Speech engine'),
+      engine.installable || engine.installing || engine.error
+        ? h('button', { disabled: engine.installing, onclick: async (e) => {
+          e.target.disabled = true;
+          e.target.textContent = 'Installing…';
+          engineMsg.className = 'note';
+          engineMsg.textContent = 'Fetching the build this server pins, and checking its digest…';
+          try { await api('/api/tools/piper/install', { method: 'POST' }); renderSetup(); }
+          catch (err) { engineMsg.className = 'err'; engineMsg.textContent = err.message; e.target.disabled = false; e.target.textContent = `Install Piper (${engine.mb} MB)`; }
+        } }, engine.installing ? 'Installing…' : `Install Piper (${engine.mb} MB)`)
+        : h('span', { class: 'note' }, 'No pinned build for this machine: install Piper with your package manager, or point PIPER_BIN at it, and restart.'),
+      engineMsg);
+  }
   const voiceSel = h('select', { onchange: (e) => put({ promoVoice: e.target.value }) }, usable.map((v) => h('option', { value: v.id, selected: v.id === s.promoVoice }, v.label)));
   const sampleMsg = h('span', { class: 'note' });
   const volOut = h('span', { class: 'note' }, `${s.promoVolume}%`);
@@ -2306,7 +2329,8 @@ function announcerBlock(body, s, st) {
   };
   body.append(
     h('h3', {}, 'Announcements'),
-    st.available ? '' : h('p', { class: 'err' }, 'The speech engine (Piper) is not installed on the machine running the server, so announcements are switched off. The desktop app can add it from Setup > Diagnostics.'),
+    st.available ? '' : h('p', { class: 'err' }, 'The speech engine (Piper) is not installed yet, so announcements are switched off.'),
+    engineRow,
     broken.length ? h('p', { class: 'err' }, `${broken.map((v) => v.label).join(', ')} cannot be used by this speech engine: ${broken[0].problem}. Those voices are left out of the list above, because choosing one would leave the announcements silent.`) : '',
     st.available && !installed.length ? h('p', { class: 'err' }, 'Piper is installed, but no announcer voice is: install one below.') : '',
     st.available && installed.length && !usable.length ? h('p', { class: 'err' }, 'None of the installed voices can be loaded by this speech engine, so nothing would be said. A newer Videodyne, or a voice this one can load, is what fixes it.') : '',
@@ -2434,29 +2458,49 @@ function desktopUpdatesBlock() {
 const WHERE_WORD = { env: 'set by the shell', profile: 'downloaded here', installer: 'installed by setup', path: 'on PATH' };
 
 /**
- * The Binaries rows. A browser tab reads `/api/status` and nothing else: the four lines it has always had,
- * plus the sentence that says to install one by hand. The desktop window asks the shell instead
- * (`desktop/preload.js` -> `desktop/deps.js`), because there the two things a person wants are where the
- * binary came from and a button that fetches the pinned build. `local` is what decides the button: a
- * window pointed at another machine must not offer to install something beside a server that never sees it.
+ * The Binaries rows. A browser tab reads `/api/status` for the four lines and `GET /api/tools` for the
+ * press that fetches a missing one; the desktop window asks the shell instead (`desktop/preload.js` ->
+ * `desktop/deps.js`), because there the two things a person wants are where the binary came from and a
+ * button that fetches the pinned build. `local` is the one predicate: a window pointed at another machine
+ * installs through the server, on the machine that plays, and never beside itself.
  */
-function binariesRows(bins, tools) {
+function binariesRows(bins, shell, served) {
   const status = h('p', { class: 'note' });
-  const plain = (label, ok, what) => h('div', { class: 'row2' },
-    h('label', { style: 'width:280px' }, label),
-    h('span', { class: ok ? '' : label === 'ffmpeg' || label === 'ffprobe' ? 'err' : 'note' }, ok ? 'found' : what));
-  if (!tools) {
+  const plain = (label, ok, what, id) => {
+    const tool = id ? (served && served[id]) || null : null;
+    const row = h('div', { class: 'row2' },
+      h('label', { style: 'width:280px' }, label),
+      h('span', { class: ok ? '' : label === 'ffmpeg' || label === 'ffprobe' ? 'err' : 'note' }, ok ? 'found' : what));
+    // `installable` is the server's own answer to "would a press here succeed", so no page draws a button
+    // the route would refuse; `installing` and `error` outlive a render, so the row has to keep asking.
+    if (!tool || ok || !(tool.installable || tool.installing || tool.error)) return row;
+    const press = h('button', { class: 'sm', disabled: !!tool.installing, onclick: async (e) => {
+      e.target.disabled = true;
+      e.target.textContent = 'Installing…';
+      status.className = 'note';
+      status.textContent = `${tool.label}: fetching the build this server pins, and checking its digest…`;
+      try { await api(`/api/tools/${id}/install`, { method: 'POST' }); if (setupTab === 'diagnostics') renderSetup(); }
+      catch (err) { status.className = 'err'; status.textContent = err.message; e.target.disabled = false; e.target.textContent = `Install (${tool.mb} MB)`; }
+    } }, tool.installing ? 'Installing…' : `Install (${tool.mb} MB)`);
+    row.append(press, tool.error ? h('span', { class: 'err' }, tool.error) : null);
+    // The server owns the clock: while it says `installing`, this row asks again, and the render that
+    // replaces the row (installed, or the error it ended on) takes the question with it.
+    if (tool.installing) setTimeout(() => { if (setupTab === 'diagnostics' && row.isConnected) renderSetup(); }, 3000);
+    return row;
+  };
+  if (!shell || !shell.local) {
     return {
       status,
       rows: [
-        plain('ffmpeg', bins.ffmpeg, 'missing - nothing can play'),
+        plain('ffmpeg', bins.ffmpeg, 'missing - nothing can play', 'ffmpeg'),
+        // one press fetches the pair (`src/tools.js` `locate()`), so only the row above carries the button
         plain('ffprobe', bins.ffprobe, 'missing - media cannot be measured'),
-        plain('yt-dlp', bins.ytdlp, 'missing - adverts and music videos cannot download'),
-        plain('Piper', bins.piper, 'missing - announcements are skipped'),
+        plain('yt-dlp', bins.ytdlp, 'missing - adverts and music videos cannot download', 'ytdlp'),
+        plain('Piper', bins.piper, 'missing - announcements are skipped', 'piper'),
       ],
     };
   }
-  const rows = tools.rows.map((r) => {
+  const rows = shell.rows.map((r) => {
     const button = h('button', { class: 'sm' }, 'Install');
     button.onclick = async () => {
       button.disabled = true;
@@ -2477,19 +2521,19 @@ function binariesRows(bins, tools) {
     return h('div', { class: 'row2' },
       h('label', { style: 'width:280px' }, r.label),
       h('span', { class: r.present ? '' : 'err' }, r.present ? `found (${WHERE_WORD[r.where] || r.where})` : `missing - ${r.about}`),
-      r.present || !tools.local ? null : button);
+      r.present ? null : button);
   });
   return { rows, status };
 }
 
 async function tabDiagnostics(body) {
-  const st = await api('/api/status');
+  const [st, served] = await Promise.all([api('/api/status'), api('/api/tools').catch(() => null)]);
   const bins = st.binaries || {};
   // one request to the shell, and only where there is a shell to ask
-  const tools = desktopDeps ? await desktopDeps.state().catch(() => null) : null;
+  const shell = desktopDeps ? await desktopDeps.state().catch(() => null) : null;
   const row = (label, value, cls = '') => h('div', { class: 'row2' },
     h('label', { style: 'width:280px' }, label), h('span', { class: cls }, value));
-  const binaries = binariesRows(bins, tools);
+  const binaries = binariesRows(bins, shell, served);
   const minutes = Math.round((st.uptimeSeconds || 0) / 60);
   const fontOk = !!(st.font && st.font.exists);
   // What the pause/rewind buffer holds at the height in use: a 1080p channel costs twice a 720p one, so
@@ -2527,13 +2571,15 @@ async function tabDiagnostics(body) {
     row('Channels on air', (st.broadcasters || []).length
       ? st.broadcasters.map((c) => `${c.name} (${c.viewers} watching)`).join(', ')
       : 'none'),
-    h('p', { class: 'note' }, tools && tools.local
+    h('p', { class: 'note' }, shell && shell.local
       ? 'Install fetches the build this app pins, checks its digest, and restarts the server to pick it up. Only the encoder is required for a channel to play: every other row costs the feature it names, never the channel. The encoder is chosen at start-up and proven with a real test encode, so the CPU is used whenever the GPU refuses the job.'
-      : 'Install a missing binary, or point FFMPEG_PATH, FFPROBE_PATH or YTDLP_PATH at it and restart: a missing one costs that one feature, never the channel. The encoder is chosen at start-up and proven with a real test encode, so the CPU is used whenever the GPU refuses the job.'),
+      : served
+        ? 'Install fetches the build this server pins and checks its digest before it is used, and an installed copy is picked up without a restart. The encoder row installs ffmpeg and ffprobe together. Point FFMPEG_PATH, FFPROBE_PATH or YTDLP_PATH at your own copy instead, and restart, if you would rather. A missing one costs that one feature, never the channel, and the encoder is chosen at start-up and proven with a real test encode, so the CPU is used whenever the GPU refuses the job.'
+        : 'Install a missing binary, or point FFMPEG_PATH, FFPROBE_PATH or YTDLP_PATH at it and restart: a missing one costs that one feature, never the channel. The encoder is chosen at start-up and proven with a real test encode, so the CPU is used whenever the GPU refuses the job.'),
   );
   if (buf && buf.note) body.append(h('p', { class: 'note' }, buf.note));
   // The desktop app's own update channel: it lived on Settings while that tab held everything, and it
-  // belongs where a person looks when a channel will not play (the Piper sentence above sends them here).
+  // belongs where a person looks when a channel will not play, which is this tab.
   if (desktopUpdates) body.append(desktopUpdatesBlock());
 }
 

@@ -250,4 +250,8 @@ picture, the library and Skip Ads all drew at channel 0.2.12 build 24, with the 
   install (`/S`, which `desktop/localbuild.js` and electron-updater both run) fetches nothing. **Setup ▸
   Diagnostics** then installs any of the three one row at a time from the same table (`desktop/deps.js`,
   the `deps` bridge of `desktop/preload.js`), and the server restarts so `/api/status` sees it. A browser
-  tab draws the same tab with no buttons: there is nothing behind it to install anything.
+  tab draws the same tab with the server's own button (`POST /api/tools/<id>/install`, `docs/API.md`): it
+  fetches the same pinned, digest-checked build into the server's config folder, which is the machine that
+  plays, and nothing restarts because the server adopts what landed. A desktop window pointed at another
+  machine gets that button and never the shell's, because the shell would install beside a server that
+  never sees it.

@@ -20,9 +20,11 @@ here.
   container recreate keeps. An unknown name is a `404`, one that already resolves is a `409` with the
   path it found, and a platform with no pinned build is a `501` that says to use the package manager. The
   digest is checked before a byte is unpacked, an install never restarts a live stream, and the binary is
-  picked up by the next piece that starts. The pages that draw the button beside each warning land with
-  S3. `src/tools.js` (`registerTools`), `src/config.js` (the four install directories), `src/server.js`,
-  `docs/API.md`. Proved by `test/tools-routes.test.js`.
+  picked up by the next piece that starts. **Setup ▸ Diagnostics** draws the button beside each missing row
+  and **Setup ▸ Presentation** draws it beside the sentence that says announcements are off, each saying the
+  size before it is pressed. `src/tools.js` (`registerTools`), `src/config.js` (the four install
+  directories), `src/server.js`, `public/app.js`, `docs/API.md`. Proved by `test/tools-routes.test.js` and
+  `test/setup-tools-buttons.test.js`.
 
 - **The television lists the films it keeps and plays them with the server off.** The library's sheet had offered
   **Download** on a TV with nowhere to read the result in, because the store is shared and only the phone drew it.

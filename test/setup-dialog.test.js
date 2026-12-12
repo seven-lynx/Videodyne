@@ -89,7 +89,7 @@ test('the strip is seven tabs, and each holds what its name says', () => {
   for (const key of ['channelBug', 'identsEnabled', 'lyrics', 'popupsEnabled', 'radioStyle', 'subtitleMode']) {
     assert.ok(holds(presentation, key), `Presentation does not hold ${key}`);
   }
-  assert.ok(presentation.includes('appearanceBlock(body)') && presentation.includes('announcerBlock(body, s, st)'),
+  assert.ok(presentation.includes('appearanceBlock(body)') && presentation.includes('announcerBlock(body, s, st, served)'),
     'the theme and the announcer are not sections of Presentation');
   const announcer = between('function announcerBlock(', 'function securityBlock(');
   assert.ok(announcer.includes('promoVoice') && announcer.includes('promoVolume') && announcer.includes("'promoCount'"),

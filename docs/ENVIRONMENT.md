@@ -109,6 +109,16 @@ Diagnostics tab shows the same note.
 | a GPU | x264 |
 | a font file | captions, the channel bug's text fallback and the ident card lose their text |
 
+Three of these the server can fetch itself. **Setup ▸ Diagnostics** puts an **Install** button on a
+missing `yt-dlp`, encoder or Piper row, and **Setup ▸ Presentation** offers Piper beside the sentence that
+says announcements are off; each button says the size before it is pressed. Every fetch is pinned to one
+immutable release and the digest is checked before the archive is unpacked (`src/tools.js`), the build
+lands in the config folder (`<config>/piper`, `<config>/bin`, `<config>/ffmpeg`, `<config>/fonts`), and the
+server adopts it where it landed: the encoder pair is re-probed, nothing is restarted, and a live stream is
+never touched. `GET /api/tools` is the same answer as JSON and `POST /api/tools/<id>/install` is the press,
+both in `docs/API.md`. A platform with no pinned build gets no button and a sentence naming what to install
+instead.
+
 The Windows desktop app installs three of these for you. Its setup offers **Full**, **Lite** or **Custom**
 on a page of its own, between the folder chooser and the copy (`packaging/installer.nsh`), and **Setup ▸
 Diagnostics** has an Install button on whichever row is missing. Every fetch is pinned to one immutable
