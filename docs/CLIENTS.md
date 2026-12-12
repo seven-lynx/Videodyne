@@ -262,9 +262,10 @@ picture, the library and Skip Ads all drew at channel 0.2.12 build 24, with the 
 - **The desktop window can serve the HTTPS door itself.** The shell supervises its own server, so a
   household that wanted `VIDEODYNE_TLS_CERT`/`_KEY`/`_PORT` had to quit the app and run the server by
   hand, and the phone then met `https://<name>:8443` with nothing listening. **Setup ▸ Access** now
-  carries the switch, the two paths (defaulting to the profile's own `tls` folder) and the port: the
-  shell hands the pair to the child it supervises and restarts it, so the second listener is the app's
-  own (`desktop/tls.js`). A pair it cannot read leaves the switch off and names the file instead of
+  carries the switch, the two paths (defaulting to the profile's own `tls` folder, picked with **Choose…**
+  or revealed by **Open the tls folder**) and the port: the shell hands the pair to the child it supervises
+  and restarts it only when the pair or port it would be handed changed, so the second listener is the
+  app's own (`desktop/tls.js`). A pair it cannot read leaves the switch off and names the file instead of
   stopping the server, and a key that does not match its certificate stays the server's error at
   start-up, in its log - the shell does not parse certificates and does not claim to. A browser tab,
   a container and a headless server keep the three names in `.env` (`docs/ENVIRONMENT.md`).

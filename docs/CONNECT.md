@@ -93,6 +93,10 @@ Where those come from is the provider's or the certificate client's business, so
 a command for it. What matters is that the certificate names the address the phone types, and that the
 server can read both files.
 
+On a desktop install, **Open the tls folder** on **Setup ▸ Access** makes that folder and reveals it in
+Explorer, so the pair can be dropped where the switch already looks; **Choose…** beside each path points the
+app at a pair kept somewhere else.
+
 ## 5. Hand the two files to the server
 
 Set two paths and restart it:
@@ -101,7 +105,7 @@ Set two paths and restart it:
 |---|---|
 | Container | in your `.env`, or however you pass variables to the container: `VIDEODYNE_TLS_CERT=/config/tls/cert.pem` and `VIDEODYNE_TLS_KEY=/config/tls/key.pem`, both pointing inside the `/config` volume you mounted |
 | `npm start` on a workstation | the same two lines in `.env`, then `node --env-file=.env src/server.js` |
-| The desktop app | it has no `https` door of its own: its window serves the LAN on `8420` and nothing else. For a certificate, run the container, the packaged server, or `npm start` with the two variables instead of the desktop app - [REMOTE.md](REMOTE.md) Route D has the detail |
+| The desktop app | **Setup ▸ Access**: tick **Serve HTTPS too**, pick the two files with **Choose…** (they default to `cert.pem` and `key.pem` in the profile's `tls` folder - on Windows `%APPDATA%\videodyne-desktop\tls`), and the app restarts the server it supervises so the second listener is its own |
 
 The server then answers HTTPS on `VIDEODYNE_TLS_PORT` (8443 unless you set another) **beside** the plain
 port - it does not replace it, because the TVs, the desktop window and the web guide keep using plain

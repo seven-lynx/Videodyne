@@ -2806,21 +2806,22 @@ async function networkBlock(box) {
         msg);
     };
     // The HTTPS listener this window's own server can serve (#259). The same shape as the bind switch
-    // above - drawn only where the shell reports an embedded server - and every change is a restart the
-    // shell performs, because the child reads the three names when it starts (desktop/main.js `setTls`).
+    // above - drawn only where the shell reports an embedded server - and every change is saved by the shell,
+    // which restarts the child only when the pair or port it would be handed changed (desktop/main.js
+    // `setTls`, desktop/tls.js `needsRestart`), because the child reads the three names when it starts.
     const tlsBlock = () => {
       if (!tlsDesk || !t || !t.embedded) return null;
       const msg = h('p', { class: 'note' });
       const say = (s) => {
         t = s || t;
         if (!t.requested) { msg.className = 'note'; msg.textContent = 'Off: the app serves the plaintext listener alone, as it always has.'; return; }
-        if (!t.on) { msg.className = 'err'; msg.textContent = `Asked for HTTPS, but ${t.reason}. Put the pair there, or point the two paths below at it.`; return; }
+        if (!t.on) { msg.className = 'err'; msg.textContent = `Asked for HTTPS, but ${t.reason}. Choose the two files below, or press "Open the tls folder" and drop them in it - a certificate the phone will trust names the address it dials and comes from a provider or your own CA (docs/CONNECT.md, step 4).`; return; }
         msg.className = 'note';
         msg.textContent = `On: the app also answers https on port ${t.port}. The row above is the certificate the server read.`;
       };
       const apply = async (want) => {
         msg.className = 'note';
-        msg.textContent = 'Restarting the server to apply it, about ten seconds…';
+        msg.textContent = 'Applying it. A changed pair or port restarts the server, about ten seconds…';
         try { t = await tlsDesk.set(want); draw(await api('/api/network'), null); } catch (e) { msg.className = 'err'; msg.textContent = e.message; }
       };
       const field = (label, key, width = '420px') => {
@@ -2828,15 +2829,45 @@ async function networkBlock(box) {
         input.onchange = () => apply({ [key]: input.value });
         return h('div', { class: 'row2' }, h('label', { style: 'width:280px' }, label), input);
       };
+      // A path is picked, not typed, where the machine can: the default folder sits under the profile
+      // (`%APPDATA%` on Windows, which Explorer hides), and a certificate client writes the pair wherever
+      // it likes. The dialog is the shell's, and an empty answer is a cancel - the field keeps its path.
+      const pickField = (label, key) => {
+        const input = h('input', { type: 'text', value: t[key], style: 'width:420px' });
+        input.onchange = () => apply({ [key]: input.value });
+        const pick = h('button', { class: 'sm' }, 'Choose…');
+        pick.onclick = async () => {
+          pick.disabled = true;
+          try {
+            const file = await tlsDesk.browse(key);
+            if (file) { input.value = file; await apply({ [key]: file }); }
+          } catch (e) { msg.className = 'err'; msg.textContent = e.message; }
+          pick.disabled = false;
+        };
+        return h('div', { class: 'row2' }, h('label', { style: 'width:280px' }, label), input, pick);
+      };
+      // The folder the two defaults name, made and revealed: the sentence beside the switch says "put the
+      // pair there", and this is the press that makes that possible without hunting through a hidden profile.
+      const open = h('button', { class: 'sm' }, 'Open the tls folder');
+      open.onclick = async () => {
+        open.disabled = true;
+        try {
+          const r = await tlsDesk.folder();
+          if (r && r.error) { msg.className = 'err'; msg.textContent = r.error; }
+          else { msg.className = 'note'; msg.textContent = `Opened ${r.path}. Put cert.pem and key.pem there, or use Choose… if your certificate client keeps them elsewhere.`; }
+        } catch (e) { msg.className = 'err'; msg.textContent = e.message; }
+        open.disabled = false;
+      };
       const box = h('input', { type: 'checkbox', checked: t.requested });
       box.onchange = () => apply({ on: box.checked });
       say(t);
       return h('div', {},
         h('div', { class: 'row2' }, h('label', { style: 'width:280px' }, box, ' Serve HTTPS too'), msg),
-        field('Certificate', 'cert'),
-        field('Key', 'key'),
+        pickField('Certificate', 'cert'),
+        pickField('Key', 'key'),
         field('Port', 'port', '110px'),
-        h('p', { class: 'note' }, 'Both files, or neither: the app hands the pair to its own server, and a pair it cannot read leaves the switch off instead of stopping the server. The default is the "tls" folder inside the profile this app keeps its settings in. A browser tab, a container and a headless server take the same three as VIDEODYNE_TLS_CERT, VIDEODYNE_TLS_KEY and VIDEODYNE_TLS_PORT, and a key that does not match its certificate is the server\'s own error at start-up, in its log.'));
+        h('div', { class: 'row2' }, h('label', { style: 'width:280px' }, 'Pair folder'), open),
+        h('p', { class: 'note' }, 'Both files, or neither: the app hands the pair to its own server, and a pair it cannot read leaves the switch off instead of stopping the server. The default is the "tls" folder inside the profile this app keeps its settings in; Choose… takes the pair from wherever your certificate client put it. A browser tab, a container and a headless server take the same three as VIDEODYNE_TLS_CERT, VIDEODYNE_TLS_KEY and VIDEODYNE_TLS_PORT, and a key that does not match its certificate is the server\'s own error at start-up, in its log.'));
     };
     const look = h('button', { class: 'sm' }, n.echo.enabled ? 'Ask the internet' : 'No echo URL');
     look.disabled = !n.echo.enabled;
