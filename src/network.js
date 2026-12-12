@@ -14,6 +14,9 @@ import os from 'node:os';
 
 const KEY = 'netPublicAddress';
 const DEFAULT_ECHO = 'https://api.ipify.org';
+// The one provider the name update speaks to (#264): one HTTPS GET, no client id, and an answer of `OK`
+// or `KO`. A second provider is a second shape and out of this change's scope.
+const DDNS = 'https://www.duckdns.org/update';
 const UA = 'Videodyne/1.0';
 
 /**
@@ -141,6 +144,36 @@ export async function lookup(o = {}) {
 }
 
 /**
+ * Tell one provider the address a look just recorded (#264).
+ *
+ * The address is the one the echo lookup already took, passed as `ip`: asking the provider to work it out
+ * for itself would be a second measurement of the same fact. DuckDNS answers `OK` or `KO` and nothing
+ * else, so that text is the whole answer. A missing hostname or token is the documented way to keep the
+ * call off, exactly as an empty `VIDEODYNE_ECHO_URL` keeps the lookup off. Nothing returned here carries
+ * the token or the URL that held it, because the one place that prints this is a log.
+ */
+export async function updateName(o = {}) {
+  const host = String(o.host || '').trim();
+  const token = String(o.token || '').trim();
+  const address = String(o.address || '').trim();
+  if (!host || !token) return { skipped: 'disabled' };
+  if (!address) return { skipped: 'no-address' };
+  const doFetch = o.doFetch || ((...a) => fetch(...a));
+  const query = `domains=${encodeURIComponent(host)}&token=${encodeURIComponent(token)}&ip=${encodeURIComponent(address)}`;
+  let r;
+  let text = '';
+  try {
+    r = await doFetch(`${DDNS}?${query}`, { signal: AbortSignal.timeout(o.timeout || 8000) });
+    text = String(await r.text()).trim();
+  } catch (e) {
+    // a thrown message can carry the URL, and the URL carries the token: the sentence printed is ours
+    const why = e && e.name === 'TimeoutError' ? 'the provider did not answer in time' : 'the provider could not be reached';
+    return { provider: 'duckdns', host, ok: false, error: why };
+  }
+  return { provider: 'duckdns', host, ok: r.ok && text === 'OK', answer: text.slice(0, 40) };
+}
+
+/**
  * `GET /api/network` is the honest, network-free answer; `POST /api/network/lookup` is the button, and it
  * is the only thing in this file that can reach the internet. A failed look answers `502` with the sentence
  * and the unchanged record, so the panel can show both.
@@ -153,10 +186,31 @@ export function registerNetwork(app, { db, cfg = {}, tls = { on: false }, doFetc
     bind: cfg.host,
   });
   app.get('/api/network', () => state());
+  /**
+   * The name follows the address, once, and only when a look recorded a change (#264). The first look a
+   * server ever takes, and a look that found the same address again, call nothing: "the address changed"
+   * is the only fact that makes the call worth making, and a provider's rate limit is what a timer would
+   * spend. The log line names the provider, the host and the outcome - never the token, never the URL.
+   */
+  const followName = async (seen, before) => {
+    const moved = !!before && before.address !== seen.address;
+    if (!moved) return { skipped: 'unchanged' };
+    const out = await updateName({ host: cfg.ddnsHost, token: cfg.ddnsToken, address: seen.address, doFetch: doFetch });
+    if (out.skipped) return out;
+    const how = out.ok
+      ? `pointed ${out.host} at the new address`
+      : `left ${out.host} alone (${out.answer ? `answered ${out.answer}` : out.error})`;
+    console.log(`[ddns] ${out.provider} ${how}`);
+    return out;
+  };
   app.post('/api/network/lookup', async (req, reply) => {
     try {
       const seen = await lookup({ echoUrl: cfg.echoUrl, doFetch: doFetch });
-      if (!seen.skipped) remember(db, seen);
+      if (!seen.skipped) {
+        const before = recall(db);
+        remember(db, seen);
+        await followName(seen, before);
+      }
     } catch (e) {
       reply.code(502);
       return { error: e.message, ...state() };

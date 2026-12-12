@@ -153,6 +153,11 @@ export function readConfig(env = process.env) {
     // owner presses the button - never at boot, never on a page load. Empty is a documented answer rather than
     // a misconfiguration: the panel then reports the LAN addresses alone (`src/network.js`).
     echoUrl: env.VIDEODYNE_ECHO_URL ?? 'https://api.ipify.org',
+    // The free name that follows the address (#264): one provider's update call, made once after a look
+    // records a change. The hostname is a name and the token is a secret - a missing one leaves the call
+    // off the way an empty echo URL does, and nothing that reaches a log carries either.
+    ddnsHost: env.VIDEODYNE_DDNS_HOST || '',
+    ddnsToken: env.VIDEODYNE_DDNS_TOKEN || '',
   };
 }
 export const cfg = readConfig();
