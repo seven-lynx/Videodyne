@@ -140,10 +140,11 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     var downloadArrived by mutableStateOf<Map<Int, Long>>(emptyMap())
 
     init {
-        store.onChange = { downloads = store.list() }
+        store.onChange = { downloads = store.list(); syncRows() } // a kept film joins the shelf the moment its file lands
         store.onProgress = { item, have -> downloadArrived = downloadArrived + (item to have) }
         store.onFail = { d, why -> toast = "${d.title}: $why" }
         downloads = store.list()
+        syncRows()
     }
 
 
@@ -162,6 +163,8 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     private var retries = 0
     private var baselineOffsetMs: Long? = null     // the normal live latency, so "behind live" only counts time we've given up
     private var libTicket = 0                      // the answer that decides whose page lands: a slow page must not overwrite a later click's
+    private var serverRows: List<Rail> = emptyList()      // the rails the server composed; `libRows` is these behind the kept shelf
+    private var deleteArm: Pair<Int, Long>? = null        // a held OK armed a delete on a kept film: its item, and when that lapses
     private val heroPlots = mutableMapOf<Int, String>()  // one line of plot per hero, asked once per item
     private var lastVodReport = 0.0                // seconds, in the film's own clock
     private var vodResume: Pair<Int, Double>? = null     // where to come back to after the activity was in the background
@@ -289,6 +292,17 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         .data(api.artUrl(item))
         .headers(Headers.Builder().apply { for ((k, v) in api.headers) add(k, v) }.build())
         .build()
+
+    /**
+     * What a poster is drawn from: the file saved beside a kept film, so the shelf of them draws with the
+     * server off, or the server's own art for anything else (`58-anod/b1`).
+     */
+    fun artFor(posterId: Int?): Any? {
+        val id = posterId ?: return null
+        if (id <= 0) return null
+        downloads.firstOrNull { it.item == id }?.let { d -> store.posterOf(d)?.let { return it } }
+        return artRequest(id)
+    }
 
     // ---- data ------------------------------------------------------------------
     suspend fun refresh(initial: Boolean) {
@@ -646,7 +660,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> openScreen(OdNav.screenStep(libScreen, 1))
             KeyEvent.KEYCODE_INFO -> seeAll()
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
-            KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_MEDIA_PLAY -> if (repeat == 0) enter()
+            KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_MEDIA_PLAY -> if (repeat == 0) enter() else holdOnKept()
             KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BUTTON_B -> libBack()
             KeyEvent.KEYCODE_GUIDE -> leaveLibrary()
             KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SETTINGS -> openSettings()
@@ -654,6 +668,21 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             else -> return false
         }
         return true
+    }
+
+    /**
+     * A held OK on a kept film asks before it forgets it (`58-anod/b1`).
+     *
+     * A television with no phone beside it must still be able to free a film - Q2 refuses one bigger than the
+     * room left, so a full device with no way to delete is a dead end - and one press that deletes is one
+     * press too few. The second OK has to come within [ARM_MS]; anything else on the D-pad leaves it armed
+     * and harmless, because it lapses on its own.
+     */
+    private fun holdOnKept() {
+        val row = libRows.getOrNull(libCursor.row)?.items?.getOrNull(libCursor.tile) ?: return
+        if (row.kind != KeptRail.KIND) return
+        deleteArm = row.id to System.currentTimeMillis() + ARM_MS
+        say("Press OK again to delete ${row.title}")
     }
 
     /** The grid: its chips sit above its tiles, and Up from the top line reaches them. */
@@ -773,7 +802,34 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             if (libCursor.tile == 0) playVod(hero.id, hero.position ?: 0.0, hero.title) else openTile(hero)
             return
         }
-        libRows.getOrNull(libCursor.row)?.items?.getOrNull(libCursor.tile)?.let { openTile(it) }
+        libRows.getOrNull(libCursor.row)?.items?.getOrNull(libCursor.tile)?.let { row ->
+            if (row.kind == KeptRail.KIND) keptTile(row) else openTile(row)
+        }
+    }
+
+    /**
+     * OK on a kept film: it plays off this device, and a second OK after a held one deletes it.
+     *
+     * A film still arriving only says so, because its tile is on the shelf before its file is and there is
+     * nothing on the device to play yet (`58-anod/b1`).
+     */
+    private fun keptTile(row: CatalogueRow) {
+        val armed = deleteArm
+        deleteArm = null
+        if (armed != null && armed.first == row.id && armed.second > System.currentTimeMillis()) {
+            removeDownload(row.id)
+            say("Deleted ${row.title}")
+            return
+        }
+        val d = KeptRail.play(downloads, row)
+        if (d == null) { say("${row.title} is still arriving."); return }
+        playDownload(d)
+    }
+
+    /** Say one thing and take it back, unless something newer has already taken its place. */
+    private fun say(text: String, ms: Long = 2500) {
+        toast = text
+        viewModelScope.launch { delay(ms); if (toast == text) toast = null }
     }
 
     private fun runDetailAction() {
@@ -860,9 +916,20 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     }
 
     // ---- the library's pages -----------------------------------------------------
+    /**
+     * The list the rails screen draws: the films this device keeps, then the shelves the server composed.
+     *
+     * One place composes it, so a kept film that lands, a delete and a fresh page all leave the cursor on
+     * something that is still there (`58-anod/b1`).
+     */
+    private fun syncRows() {
+        libRows = listOfNotNull(KeptRail.rail(downloads, downloadArrived)) + serverRows
+        if (libView == LibView.RAILS) libCursor = OdNav.clamp(libCursor, libRows, libHero() != null)
+    }
+
     /** One screen of rails, plus the chips a grid behind it will draw (`GET /api/ondemand/rows`). */
     private fun loadRails() {
-        if (api.base.isEmpty()) return
+        if (api.base.isEmpty()) { syncRows(); return } // with the server off, what this device keeps is the library
         val ticket = ++libTicket
         libLoading = true
         libError = null
@@ -870,9 +937,9 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             val answer = runCatching { api.rows(libScreen, prefs.viewer) }
             if (ticket != libTicket) return@launch // a slower page must not land over a later one
             answer.onSuccess { page ->
-                libRows = page.rows
+                serverRows = page.rows
+                syncRows()
                 libFacets = page.facets
-                libCursor = OdNav.clamp(libCursor, page.rows, OdNav.heroOf(page.rows) != null)
                 libLoading = false
                 heroPlot()
             }.onFailure {
@@ -930,6 +997,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
                 "movie" -> { openScreen("movies"); return }
                 "series" -> { openScreen("tv"); return }
                 "continue" -> return // a continue rail is all of itself, so there is nothing beyond it
+                KeptRail.KIND -> return // and a shelf of this device's films has no server grid behind it
                 else -> Unit
             }
             libFrom = LibView.RAILS
@@ -1410,5 +1478,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         const val PAGE = 8
         /** The page `/api/ondemand` answers unless a caller asks for another (`src/ondemand.js`). */
         const val LIB_PAGE = 200
+        /** How long a held OK's delete stays armed: long enough to press again, short enough to forget. */
+        const val ARM_MS = 2500L
     }
 }

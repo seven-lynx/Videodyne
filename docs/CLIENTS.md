@@ -6,13 +6,13 @@ Five ways to watch, one server. Everything a client needs comes from the HTTP AP
 | Client | Where | Language | Lines | Playback |
 |---|---|---|---|---|
 | Web UI | `public/` | vanilla JS, no framework and no bundler | 2520 (`app.js`) + 41.2 KB CSS | `hls.js` from `/vendor/`, or native HLS on Safari |
-| Android TV / Fire TV | `android/`, the `tv` flavor | Kotlin, Jetpack Compose, Media3 | 1130 in `src/tv` + 2924 shared | ExoPlayer |
-| Android (phone) | `android/`, the `phone` flavor | Kotlin, Jetpack Compose, Media3 | 1116 in `src/phone` + 2924 shared | ExoPlayer |
+| Android TV / Fire TV | `android/`, the `tv` flavor | Kotlin, Jetpack Compose, Media3 | 1137 in `src/tv` + 3055 shared | ExoPlayer |
+| Android (phone) | `android/`, the `phone` flavor | Kotlin, Jetpack Compose, Media3 | 1116 in `src/phone` + 3055 shared | ExoPlayer |
 | Desktop | `desktop/`, packaged for Windows, Linux and Raspberry Pi OS | Electron shell + Node supervisor (`embedded.js`, `supervisor.js`) | 806 (`main.js`, the supervisor, `preload.js`, `connect.html`) | the web UI in a `BrowserWindow` |
 | Roku | `roku/` | BrightScript + SceneGraph, no build step and no bundler | 4532 in `source/` (26 files) + 215 in `components/`, and a 12-line manifest | the device's own `Video` node, on the broadcaster's HLS and on the library's own files |
 
 The Android figures are `(Get-ChildItem <dir> -Recurse -Filter *.kt | Get-Content | Measure-Object -Line).Lines`
-over `src/tv`, `src/phone` and `src/main`, read on 2026-12-12; `src/test` is 1001 more and is not a client.
+over `src/tv`, `src/phone` and `src/main`, read on 2026-12-12; `src/test` is 1068 more and is not a client.
 The Roku and web figures are the same expression over `roku/source`, `roku/components` and `public/`, read
 on 2026-12-12.
 
@@ -147,6 +147,13 @@ picture, the library and Skip Ads all drew at channel 0.2.12 build 24, with the 
   with `/live/:id/stop` first - so a film watched on the television resumes in the browser. The cursor is a
   rail and a tile in it (`OdNav`), no digit is a channel number while the library is up, and **Back** goes
   back one page at a time before it goes back to the guide.
+- **The TV keeps films too, and the library opens on them.** The sheet offers **Download** as it does on a
+  phone, and **On this device** stands above the server's own shelves: a kept film draws the poster saved
+  beside it and plays off the disk with the server off, out of on-demand sessions or out of reach, its tile
+  saying what it costs and how much of it has been watched. A film still arriving is a tile too, its bar the
+  bytes that have landed, so a download started on the television is never invisible while it runs. A held
+  OK on a kept tile says what a second OK would delete, and the second OK deletes it (`KeptRail`), because
+  a box with no phone beside it is still a device whose space fills up.
 - **The phone carries the same library, as a fourth tab.** **Library** stacks a screen's rails - Continue
   watching, Recently added, Recently released, the film and series doorways, the genres - one row of posters
   each, from `GET /api/ondemand/rows`; a tile opens the sheet (`GET /api/items/:id`, `/vod/:id/verdict` and the

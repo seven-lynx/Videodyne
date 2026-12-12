@@ -13,6 +13,16 @@ here.
 
 ### Added
 
+- **The television lists the films it keeps and plays them with the server off.** The library's sheet had offered
+  **Download** on a TV with nowhere to read the result in, because the store is shared and only the phone drew it.
+  The television's library now opens on **On this device**, a shelf of what the device keeps standing above the
+  server's own: a kept film draws the poster saved beside it and plays off the disk with the server off, out of
+  on-demand sessions or out of reach, its tile saying what it costs and how much of it has been watched. A film
+  still arriving is a tile too, its bar the bytes that have landed. Holding OK on a kept tile says what a second
+  OK would delete and the second OK deletes it, so a box with no phone beside it can still free the room a
+  download is measured against. `android/app/src/main/java/com/videodyne/KeptRail.kt`, `AppVm.kt`, `Models.kt`
+  (`CatalogueRow.note`), `tv/ui/Library.kt`. Proved by `KeptRailTest` - 15 classes and 106 tests per debug flavor.
+
 - **A network's own mark in the corner, instead of its name.** The channel bug could draw an uploaded logo
   or the channel's name, and a channel that came with the app had nothing to upload: Nightshade, Cadence
   and Nitrate are brands, not studios, so every one of them read as text. The app now ships a mark for
