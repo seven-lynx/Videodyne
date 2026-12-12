@@ -6,15 +6,23 @@ class ChannelFilter(val id: String, val label: String, val test: (Channel) -> Bo
     override fun hashCode() = id.hashCode()
 
     companion object {
+        /**
+         * What a channel carries, when its `kind` cannot say it: a live stream is one kind and either a
+         * music-video channel or a radio station, so the server names the medium beside the kind and every
+         * chip that decides one asks this. A database written before the column answers null here, and the
+         * chip answers exactly as it did.
+         */
+        private fun mediumOf(c: Channel) = c.medium ?: c.kind
+
         val ALL = ChannelFilter("all", "All channels") { true }
         val TV = ChannelFilter("tv", "TV") { it.kind == "tv" || it.kind == "clips" } // clips and interviews sit with TV
         val MOVIES = ChannelFilter("movie", "Movies") { it.kind == "movie" }
-        val MUSIC = ChannelFilter("music", "Music Videos") { it.kind == "music" } // a music-video channel: audio tracks are Radio
-        val RADIO = ChannelFilter("radio", "Radio") { it.kind == "radio" }
-        val LIVE = ChannelFilter("live", "Live") { it.kind == "live" }
+        val MUSIC = ChannelFilter("music", "Music Videos") { mediumOf(it) == "music" } // an audio track's medium is radio
+        val RADIO = ChannelFilter("radio", "Radio") { mediumOf(it) == "radio" }
+        val LIVE = ChannelFilter("live", "Live") { it.kind == "live" } // how the channel arrives, not what it carries
         val NETWORKS = ChannelFilter("network", "Networks") { it.key.startsWith("tv:studio:") }
-        // a station's genre key is `radio:genre:*`, so the chip filters the kind as the web guide does: Radio is its own chip
-        val GENRES = ChannelFilter("genre", "Genres") { it.kind != "radio" && it.key.contains(":genre:") }
+        // a station's genre key is `radio:genre:*`, so the chip skips a radio medium as the web guide does
+        val GENRES = ChannelFilter("genre", "Genres") { mediumOf(it) != "radio" && it.key.contains(":genre:") }
 
         /** The fixed chips; the server's channel groups are added after them (see [group]). */
         val entries = listOf(ALL, TV, MOVIES, MUSIC, RADIO, LIVE, NETWORKS, GENRES)

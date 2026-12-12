@@ -42,6 +42,11 @@ test('every pack declares what a channel and a licence need', () => {
     assert.match(p.verified, /^\d{4}-\d{2}-\d{2}$/, `${p.id} needs the date it was verified`);
     assert.ok(p.pdMark == null || typeof p.pdMark === 'boolean', `${p.id}: pdMark must be a boolean when present`);
     if (p.pdMark) assert.equal(p.basis, 'pd-us', `${p.id}: pdMark is a public-domain claim, so its basis must be pd-us`);
+    // What a feed carries, when the stream cannot say it: a live pack declares `music` (or `radio`) and the
+    // guide lists its channel by that medium instead of under Signature. A scheduled pack needs none - its
+    // channel's medium is its kind - so declaring one there would be a claim nothing reads (CHIP/C2).
+    assert.ok(p.medium == null || p.medium === 'music' || p.medium === 'radio', `${p.id}: medium must be music or radio when present`);
+    if (p.medium) assert.equal(p.type, 'live', `${p.id}: only a live pack declares a medium`);
   }
 });
 
@@ -384,8 +389,8 @@ test('a live pack is one stream, one live channel, and nothing to fold', () => {
     syncStarterLibrary(db, lib, {});
 
     // node:sqlite hands back null-prototype rows, so they are spread before a deepEqual against an object.
-    assert.deepEqual(db.prepare('SELECT name,url,grp,src_kind FROM live_streams WHERE library_id=?').all(lib.id).map((r) => ({ ...r })),
-      [{ name: p.name, url: p.url, grp: p.name, src_kind: 'youtube' }], 'the pack did not become one YouTube live stream');
+    assert.deepEqual(db.prepare('SELECT name,url,grp,src_kind,medium FROM live_streams WHERE library_id=?').all(lib.id).map((r) => ({ ...r })),
+      [{ name: p.name, url: p.url, grp: p.name, src_kind: 'youtube', medium: p.medium ?? null }], 'the pack did not become one YouTube live stream');
     assert.equal(db.prepare('SELECT COUNT(*) AS n FROM items WHERE library_id=?').get(lib.id).n, 0, 'a live pack wrote items');
 
     syncLiveChannels(db);

@@ -7,6 +7,7 @@ export default {
   id: 'state-of-trance',
   name: 'A State of Trance',
   type: 'live',
+  medium: 'music',
   basis: 'official',
   source: 'https://www.youtube.com/@astateoftrance/live',
   verified: '2026-11-30',

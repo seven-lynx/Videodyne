@@ -11,6 +11,7 @@ export default {
   id: 'rhino-metal',
   name: 'Rhino · The Metal Station',
   type: 'live',
+  medium: 'music',
   basis: 'official',
   source: 'https://www.youtube.com/watch?v=6a18Qrr-Vuw',
   verified: '2026-12-05',

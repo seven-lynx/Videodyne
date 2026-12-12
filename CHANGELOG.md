@@ -30,7 +30,7 @@ here.
   channel can serve offers no chip and says where it can be watched instead, and a tap still tunes. A film
   started from the sheet plays in the phone's own pane with its title, its clock and a progress bar, and Back
   leaves it with its place written. `android/app/src/phone`, `android/app/src/main`. Proved by the Kotlin
-  suite (`InfoActionsTest`, `PhoneNavTest`), 85 tests in 13 classes per debug flavor.
+  suite (`InfoActionsTest`, `PhoneNavTest`), 91 tests in 13 classes per debug flavor.
 - **Setup > Channels says how far behind each channel is.** The Items cell carries the shows that have
   no airing in the planned window as a second number - `120 · 3 waiting` - with the sentence behind it
   in the cell's own tooltip, so a channel working through a library larger than its window shows what it
@@ -41,6 +41,17 @@ here.
 
 ### Changed
 
+- **A music feed the catalog ships is listed by what it plays, not under Signature.** Rhino's seven stations
+  and the eleven other music feeds the starter catalog offers are one live channel each, and each pack now
+  says what it carries (`medium: 'music'`). `syncLiveChannels` puts that on the channel, so the guide lists
+  them under **Music Videos** instead of **Signature**, which is the television the fork ships, and a channel
+  that already holds the Signature chip loses it on the next sync. It is the same list on the web page, on
+  Android and on Roku: all three read what the channel carries, and a channel with no medium answers as its
+  kind, so nothing moved that did not declare one. NASA TV and the two film and television feeds declare no
+  medium and stay where they were, as does any stream pasted into Setup. `src/db.js`, `src/starter.js`,
+  `src/channels.js`, `src/starters/*.js`, `android/app/src/main`, `roku/source/guide.brs`, `docs/STARTER.md`,
+  `docs/CHANNELS.md`, `docs/DATA-MODEL.md`, `docs/CLIENTS.md`. Proved by `test/channel-sets.test.js`,
+  `test/starter.test.js`, `test/db.test.js`, `test/guide-chips.test.js`, `ChannelFilterTest`.
 - **A channel airs the shows it has not had on before it repeats one.** Coverage was a lottery: the
   picker drew a show at random with "not the same one twice in a row" and nothing else behind it, so a
   channel of forty shows aired about half of them in the fourteen-hour window and the other half sat

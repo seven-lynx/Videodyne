@@ -8,6 +8,7 @@ export default {
   id: 'bootleg-boy',
   name: 'The Bootleg Boy',
   type: 'live',
+  medium: 'music',
   basis: 'official',
   source: 'https://www.youtube.com/@thebootlegboy/live',
   verified: '2026-11-30',

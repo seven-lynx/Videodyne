@@ -7,6 +7,7 @@ export default {
   id: 'nightride-fm',
   name: 'Nightride FM',
   type: 'live',
+  medium: 'music',
   basis: 'official',
   source: 'https://www.youtube.com/@NightrideFM/live',
   verified: '2026-11-30',
