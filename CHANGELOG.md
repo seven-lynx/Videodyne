@@ -23,6 +23,21 @@ here.
   `src/franchises.js`, `src/channels.js`, `src/scheduler.js`, `docs/CHANNELS.md`. Proved by
   `test/franchises.test.js`, `test/channelnames.test.js` and `test/scheduler.test.js`.
 
+### Fixed
+
+- **The HTTPS switch can reach the pair it asks for.** Turning on **Serve HTTPS too** named two files under
+  the profile's `tls` folder and offered no way to put them there: the folder sits inside `%APPDATA%`, which
+  Explorer hides, and the paths were text fields. **Choose…** beside each path opens the shell's own file
+  dialog, and **Open the tls folder** creates that folder and reveals it, so a pair dropped in is the default
+  the switch already reads. A pick or a typed path now restarts the server only when the pair or port it
+  would be handed actually changed, instead of once per field - with no pair yet, nothing restarts and
+  nothing is interrupted. `desktop/tls.js`, `desktop/main.js`, `desktop/preload.js`, `public/app.js`,
+  proved by `test/desktop-tls.test.js`.
+- **Two pages still said the desktop app had no HTTPS door.** `docs/CONNECT.md` and `docs/REMOTE.md` sent a
+  desktop household to the container for a certificate after the window learned to serve `8443` itself, which
+  is where a reader looking for the folder to put the pair in was being sent. Both now name the switch on
+  **Setup ▸ Access** and the profile's `tls` folder.
+
 ## [0.3.0] - 2026-12-12
 
 ### Added

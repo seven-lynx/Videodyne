@@ -167,12 +167,11 @@ Two parts drift, and both drift quietly, so both are scheduled rather than remem
 `GET /api/status` answers `tls.expiresInDays`, so a renewal that failed is visible before the door
 closes - a phone refuses an expired certificate that a browser might let you click past.
 
-**The desktop app has no `https` door.** Its window serves the LAN on `8420` over plain `http` and
-nothing else, so `https://<your-name>:8443` has to be answered by a server started with
-`VIDEODYNE_TLS_CERT` and `VIDEODYNE_TLS_KEY`: the container, `npm start`, or the packaged server
-(`node src/server.js`). That server takes the desktop app's place while it runs - two processes cannot
-hold the same `8420` port or share one library - so quit the desktop app first, and reopen it when you
-want the window back.
+**The desktop app serves `8443` too.** Its window supervises its own server, so **Setup ▸ Access** carries
+the switch, the two paths (defaulting to the profile's `tls` folder) and the port, and the app hands the pair
+to that server and restarts it. Nothing has to be quit, and no second process competes for `8420`; the
+container, `npm start` and the packaged server stay the routes for a setup that does not use the desktop app
+([CONNECT.md](CONNECT.md) step 5 owns the table).
 
 ## 4. Lock it
 

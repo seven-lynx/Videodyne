@@ -76,8 +76,11 @@ header - the server copies the key onto each segment line for a player that arri
 (`src/server.js:813-814`).
 The web UI logs in and holds a cookie, the desktop window carries the key as a header
 (`desktop/main.js:75`), and the Roku concatenates it in one helper (`roku/source/api.brs`) and never
-writes a URL to a log. The Roku's address row reads the scheme in any letter case and fills in the
-published `8420` when no port is typed (`roku/source/api.brs`), so the server's IP alone is enough.
+writes a URL to a log. The Roku's address row reads the scheme in any letter case and fills in the port a
+typed scheme speaks when no port is typed (`roku/source/api.brs`) - the published `8420` for a plain
+address, the TLS door `8443` (`src/config.js:151`) for a typed `https://` - so the server's IP alone is
+enough, and a beta build can arrive holding the address and the key it was built with
+(`roku/source/preset.brs`, `90-beta`).
 
 Android asks for the guide with `slim=1` (`Api.kt`), which is the same payload with empty fields
 removed — the difference between a comfortable and an uncomfortable response on a TV box.
@@ -128,6 +131,7 @@ picture, the library and Skip Ads all drew at channel 0.2.12 build 24, with the 
 |---|---|
 | Web | nothing to build — `npm start` serves `public/` from `/` |
 | Android | `cd android; ./gradlew :app:assembleTvDebug :app:assemblePhoneDebug` — two APKs, two application ids (`com.videodyne.tv` and `com.videodyne.app`), installable side by side; needs Android 7.1+ |
+| Android beta | `cd android; ./gradlew :app:assembleTvBeta :app:assemblePhoneBeta` — the same two apps with the address and the key already inside, passed as `-PvideodyneServer=<url>` and `-PvideodyneKey=<key>`; only this build type carries them, and an address or key already stored on the device still wins. Add `-PvideodyneKeystore`, `-PvideodyneStorePassword`, `-PvideodyneKeyAlias` and `-PvideodyneKeyPassword` to sign it, or the APK comes out unsigned |
 | Desktop | `cd desktop; npm install; npm start` — see `desktop/README.md` |
 | Roku | side-load it: `cd roku; tar -a -c -f ..\roku.zip manifest source components images` (Roku wants `/` in the entry paths, so not `Compress-Archive`), then upload that zip at `http://<roku-ip>` with developer mode on — see `roku/README.md` |
 
@@ -258,9 +262,10 @@ picture, the library and Skip Ads all drew at channel 0.2.12 build 24, with the 
 - **The desktop window can serve the HTTPS door itself.** The shell supervises its own server, so a
   household that wanted `VIDEODYNE_TLS_CERT`/`_KEY`/`_PORT` had to quit the app and run the server by
   hand, and the phone then met `https://<name>:8443` with nothing listening. **Setup ▸ Access** now
-  carries the switch, the two paths (defaulting to the profile's own `tls` folder) and the port: the
-  shell hands the pair to the child it supervises and restarts it, so the second listener is the app's
-  own (`desktop/tls.js`). A pair it cannot read leaves the switch off and names the file instead of
+  carries the switch, the two paths (defaulting to the profile's own `tls` folder, picked with **Choose…**
+  or revealed by **Open the tls folder**) and the port: the shell hands the pair to the child it supervises
+  and restarts it only when the pair or port it would be handed changed, so the second listener is the
+  app's own (`desktop/tls.js`). A pair it cannot read leaves the switch off and names the file instead of
   stopping the server, and a key that does not match its certificate stays the server's error at
   start-up, in its log - the shell does not parse certificates and does not claim to. A browser tab,
   a container and a headless server keep the three names in `.env` (`docs/ENVIRONMENT.md`).
