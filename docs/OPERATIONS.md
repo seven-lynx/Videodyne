@@ -64,7 +64,7 @@ source URL, and the modules that log a path already do.
 | a channel vanished from an IPTV playlist | its number was taken by another channel | issue #32; `GET /api/channels?all=1` |
 | every library looks empty after a mount blip | `safeRemovals` is holding the removal back — this is the guard working | `[scan] "X": N of M known files look gone` |
 | a library scans to zero files | the folder is not under `WBTV_BROWSE_ROOTS` | `GET /api/libraries`; the scan's `dirs` count |
-| playback is fine, announcements are not | no Piper, no voice, or the voice is not installed | `GET /api/promo/status` |
+| playback is fine, announcements are not | no Piper, no voice, or the voice is not installed | `GET /api/promo/status`; **Setup ▸ Presentation** installs the engine, and `GET /api/tools` says what a press would fetch |
 | the window opens and never answers, and `server.log` says `cannot listen on <host>:<port>` | another process already holds that port: the bind is exclusive, so Windows no longer lets a specific address share a socket a wildcard bind owns | `server.log`; the port and `dbPath` `/api/status` reports on whatever *is* answering |
 
 The last row hides the worst shape: a copy holding `0.0.0.0` answers `/healthz` and the guide for the
