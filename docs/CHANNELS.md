@@ -191,7 +191,7 @@ hand-made "one channel" library gets. So a pack is curated the way a group chann
 What that group does not do is add a chip of its own. One chip per group would give every pack a tab
 holding the single channel the TV, Movies or Radio chip already lists, so a group of one channel never
 reaches `channels.grp` as its name (`src/channels.js:462-467`): it carries a **set label** instead.
-`stampChannelSets` (`src/channels.js:453-467`) writes `Signature` on a channel fed by starter packs only
+`stampChannelSets` (`src/channels.js:481-497`) writes `Signature` on a channel fed by starter packs only
 and `Custom` on one built from a group the owner named, and `syncLiveChannels` writes `Antenna` on the
 channels of a place the owner installed from iptv-org (a country, a broadcast area or a city, `Antenna`
 below) - one chip per set, and no chip at all when a set is empty. Both clients build a chip per distinct
@@ -214,34 +214,48 @@ it is off air, and the guide says `Off air` instead of dropping the channel.
 
 ## Custom channels
 
-A channel the owner makes by hand is the same pair again, with a front door: name the channel, point it
-at one or more folders, and `POST /api/channels/custom` (`createCustomChannel` in `src/channels.js`)
-writes `channel_group=<name>` with `group_mode='single'` on every library behind it - inserting a
-library for a folder that has none yet. `inferChannels` then builds the channel like any other group
-channel, which is the point: nothing inserts a `channels` row, because a row the planner did not produce
-is zeroed by the next re-plan. `PATCH /api/channels/:id/sources` re-points it later (a folder joins, a
-dropped one goes back to its own inferred channels, and removing the last one empties the channel without
-deleting it), and `GET /api/channels/:id/sources` lists the folders so the editor can show them.
+A channel the owner makes by hand is a channel `inferChannels` builds from an authored record - never a
+`channels` row somebody inserted, because a row the planner did not produce is zeroed by the next re-plan.
+There are two such records, and the **pick** is the one a folder inside a library needs:
 
-Two rules follow from the key being the group name. **Renaming is `name_override`**, never the group:
-`PATCH /api/channels/:id {name}` keeps the channel, its number, its logo and everything it has aired,
-while renaming the group would orphan the row. And **a name belongs to one channel** - a group name
-another library already carries is refused with `409`, because two channels with one name would merge on
-the next scan.
+- **Picks** (`custom_channels` + `custom_channel_sources`, `POST /api/channels/custom` with `picks`).
+  `custom_channels` holds the key, the name and the medium the owner chose; each source row is a folder
+  (matched as a path prefix) or one file (matched exactly). That is the only record that can name a film
+  folder in the middle of a 500-film library: a Bond channel is twenty-five folder picks, and nothing is
+  added to the library, moved or rescanned. The medium the form carries is `channels.kind`, so the guide's
+  Movies, TV, Clips or Music Videos chip inks the channel, and `stampPicked` writes the **Custom** label.
+- **Groups** (`channel_group` + `group_mode='single'` on the libraries behind it), the older answer, which
+  is what a starter pack is too. `createCustomChannel` still takes `libraryIds` and `folders` this way, and
+  a channel built so can be converted: the first `picks` save writes the record under the key it already
+  had and takes the group off the libraries, so nothing it aired leaves the channel. A **pack** is refused,
+  because its sources are the catalog.
 
-A custom channel is not a chip of its own: every one of them is under the **Custom** chip, so fifty
-channels you made are still one tab in the guide. The name is reserved - `createCustomChannel` refuses
-`Signature`, `Custom` and `Antenna` as a channel name, and the retired `Included` with them - and a channel
-that loses every folder keeps no chip at all, so the Custom chip disappears again when the last one is emptied.
+A pick is **additive**: the title also stays on the genre, decade or studio channel it aired on, so a
+channel the owner makes is one more place it shows and never a move (the owner's 2026-12-12 ruling). Two
+custom channels may therefore hold the same title, and a pick claims nothing. A folder that loses its
+media is reported `missing` by `GET /api/channels/:id/sources` rather than quietly shrinking the channel.
 
-It also starts with **advert breaks off** (`channels.ads = 0`): a channel you made is your broadcast, so
-a break is a choice rather than a default. The tick is on the create form and in the **Ads** column of
-the Channels tab, and switching it changes that channel's future guide and nothing else.
+A channel the owner made starts with **advert breaks off** (`channels.ads = 0`): their broadcast, their
+choice. The tick is on the create form and in the **Ads** column, and switching it changes that channel's
+future guide and nothing else. Removing every source empties the channel without deleting it - its name,
+number, logo and picks are kept, so it comes back when a folder does - and `DELETE /api/channels/:id`
+removes the record too, or the next plan would build the channel straight back.
 
-A custom channel with a playlist behind it is a live channel instead, because a stream has no schedule to
-plan: `POST /api/live/preview` reads the list, the owner ticks an entry, and the picked URLs go into
+Two rules follow from the key being the name. **Renaming is `name_override`**, never the group: a rename
+keeps the channel, its number, its logo and everything it has aired, while renaming the group would orphan
+the row. And **a name belongs to one channel** - a name another library's group or another record already
+carries is refused with `409`, because two channels with one name would merge on the next scan.
+
+Every custom channel sits under the **Custom** chip, so fifty of them are still one tab in the guide. The
+name is reserved - `createCustomChannel` refuses `Signature`, `Custom` and `Antenna` as a channel name, and
+the retired `Included` with them - and a channel that loses every source keeps no chip at all, so the Custom
+chip disappears again when the last one is emptied.
+
+A custom channel with a playlist behind it is a **live** channel instead, because a stream has no schedule
+to plan: `POST /api/live/preview` reads the list, the owner ticks an entry, and the picked URLs go into
 `libraries.live_pick` so a rescan mirrors only those (`src/iptv.js`). One playlist is one library - `path`
-is `UNIQUE` - so two custom channels from one city list share it and each keeps its own entry.
+is `UNIQUE` - so two custom channels from one city list share it and each keeps its own entry. The same
+preview offers the whole list as one source when the owner wants every stream, tested, with its switches.
 
 ## Antenna
 
@@ -364,9 +378,9 @@ hundreds of live streams fill `600-799` and then `900` and up, never a number a 
 | a YouTube channel read as music videos: the artist split, the source's genres, and the Videos tab | `artistAndTitle` + `libraryGenres` + `scanUrl` (`src/youtube.js`), `libraries.genres` (`src/db.js:23`), the `youtube_music` branch of `scanLibrary` (`src/scanner.js:134-137`) |
 | the era table | `src/channels.js:217-236` |
 | the catch-alls | `src/channels.js:240-245` |
-| a starter pack's one channel, and the set chip it is under instead | `channel_group` + `group_mode='single'` on its `libraries` row (`src/starter.js`); `stampChannelSets` (`src/channels.js:453-467`) |
-| the place an antenna source was installed for, and the chip and cap it changes | `libraries.antenna` (`src/db.js:22`), `installAntenna` (`src/iptv.js:176-192`), `ANTENNA_CHIP` + `syncLiveChannels` (`src/channels.js:414-420`, `:663-726`) |
-| the countries, broadcast areas and cities a source can be installed for | `src/places.js` (the parse, the cache and the address), `GET /api/live/places`, `POST /api/live/antenna` (`src/server.js:538-558`) |
+| a starter pack's one channel, and the set chip it is under instead | `channel_group` + `group_mode='single'` on its `libraries` row (`src/starter.js`); `stampChannelSets` (`src/channels.js:481-497`) |
+| the place an antenna source was installed for, and the chip and cap it changes | `libraries.antenna` (`src/db.js:22`), `installAntenna` (`src/iptv.js:176-192`), `ANTENNA_CHIP` + `syncLiveChannels` (`src/channels.js:431-437`, `:705-768`) |
+| the countries, broadcast areas and cities a source can be installed for | `src/places.js` (the parse, the cache and the address), `GET /api/live/places`, `POST /api/live/antenna` (`src/server.js:612-630`) |
 | the `network` and `number_locked` columns | `src/db.js:53-57` (fresh), `src/db.js:160-165` (upgrade) |
 | the row the API sends, `network` and `medium` included | `CHANNEL_COLUMNS` (`src/channels.js:178-179`) |
 | the guide's Networks and Genres chips, which filter that field for video, and the medium every medium-deciding chip reads | `mediumOf` + `FILTERS` (`public/app.js:51-68`) |

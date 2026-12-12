@@ -11,6 +11,33 @@ here.
 
 ## [Unreleased]
 
+### Added
+
+- **A channel of your own out of the folders and titles inside a library.** A custom channel used to be
+  made of whole libraries, so a Bond channel out of a 500-film folder meant adding every Bond film's folder
+  as a library of its own: a second scan root, items probed twice, and the films still sitting in the first
+  library. Setup > Channels now lists what a library holds - a show with its episodes, a film on its own,
+  each under the folder it lives in - and the channel is what you tick: a folder, or one title out of a
+  folder that holds more. Nothing is added to the library and nothing is rescanned, the titles keep airing
+  on the channels they already did, and **Sources** brings the picker back to change the list afterwards.
+  The channel carries the medium you pick, so the guide's Movies, TV, Clips or Music Videos chip lists it
+  and **Custom** labels it; a folder whose media was renamed is named in red rather than quietly emptying
+  the channel. A channel made the older way (whole libraries) converts on its first save with its number
+  and name intact, and a Signature pack is refused because its sources are the pack.
+  `src/db.js` (two tables), `src/channels.js` (`inferChannels`, `libraryUnits`, `createCustomChannel`,
+  `channelSources`, `setCustomChannelSources`), `src/server.js` (`GET /api/libraries/:id/units`, the
+  `picks` bodies, the two delete routes), `public/app.js` (the picker and the sources editor).
+  Proved by nine new cases in `test/custom-channel.test.js`, four in `test/library-units.test.js` and the
+  schema pin in `test/db-schema.test.js`.
+
+### Changed
+
+- **One playlist link, not two.** Setup > Channels asked for the same `.m3u` twice - once to install the
+  whole list as a source, once to preview it and make a channel of a ticked station - each with its own
+  status line. One block now reads the link and offers both outcomes from the same preview: the stations
+  you tick become channels of their own, or the whole list becomes one source with every stream tested and
+  its own switches. `public/app.js`, and the Suggestions table stayed where it already was.
+
 ## [0.3.0] - 2026-12-12
 
 ### Added

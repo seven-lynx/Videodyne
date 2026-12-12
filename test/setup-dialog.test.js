@@ -48,7 +48,25 @@ test('the offers are added from Channels, and no tab draws one twice', () => {
   for (const call of ["api('/api/live/summary')", "api('/api/live/places')", 'antennaPicker(catalog.places']) {
     assert.ok(liveBlock.includes(call), `the live sources block does not draw ${call}`);
   }
-  assert.ok(!/music: tabMusicVideos|'Music videos'\]/.test(web), 'the Music videos tab is still in the strip with nothing left in it');
+  const strip = web.slice(web.indexOf('const tabs = ['), web.indexOf("const body = h('div', { class: 'body' })"));
+  assert.ok(!/music: tabMusicVideos|\['music', 'Music videos'\]/.test(strip), 'the Music videos tab is still in the strip with nothing left in it');
+});
+
+// The playlist link had two doors on the Channels tab - one that installed the whole list as a source, and
+// one that previewed the same list and made a channel per tick - so the same address was asked for twice,
+// with two status lines and no way to tell which one the owner wanted. One block now asks once and offers
+// both outcomes. Read as text, for the reason above.
+test('a playlist link has one door, and it is the live block', () => {
+  const between = (from, to) => web.slice(web.indexOf(from), web.indexOf(to));
+  const channelsTab = between('async function tabChannels(body)', 'const put = (body) => api');
+  assert.ok(!web.includes('function playlistChannelForm('), 'the second playlist form is back, so one link is added from two places again');
+  assert.equal(web.split("api('/api/live/preview'").length - 1, 1, 'the link is read from more than one place');
+  assert.ok(!channelsTab.includes("'Or from a playlist link'"), 'the tab still offers a playlist link twice');
+  assert.equal((web.match(/placeholder: '[^']*m3u[^']*'/g) || []).length, 1, 'two boxes accept a playlist, so the tab asks for the same link twice');
+  // both outcomes the one block answers with: the ticked stations, and the whole list as a source
+  const liveBlock = between('function liveLinkBlock(box', 'async function liveSources');
+  assert.ok(liveBlock.includes("/api/channels/custom/live"), 'the block cannot make a channel of a ticked station');
+  assert.ok(liveBlock.includes("type: 'iptv'"), 'the block cannot install the whole list as a source');
 });
 
 // One screen per subject, on the strip as well as inside it (plan SETUP T3): the names Setup used to carry -
