@@ -147,6 +147,20 @@ function fileFor(db, id) {
   return { real: at.real, size: at.st.size, mtime: at.st.mtimeMs, container, type: TYPES[container] || 'application/octet-stream' };
 }
 
+/**
+ * What a saved film is called: the name the library holds it under, spelled twice.
+ *
+ * `filename` is the plain-ASCII fallback RFC 6266 asks for, and `filename*` carries the real name so a
+ * title in any language survives the round trip. A quote, a backslash or a newline would end the header
+ * early in the first spelling, and an apostrophe would end the `filename*` value, so all four are escaped
+ * rather than dropped.
+ */
+function attachment(name) {
+  const ascii = name.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
+  const utf8 = encodeURIComponent(name).replace(/['()]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${utf8}`;
+}
+
 // ---------------------------------------------------------------- the pipe (B in D1's ladder)
 //
 // The probe is cached on `path|mtime|size` (D3): a play asks what a file is, and the answer changes only when
@@ -255,6 +269,11 @@ export function registerVod(app, db, { probe: pr = probe, spawn: sp = spawn } = 
   app.get('/vod/:id/file', (req, reply) => {
     const f = fileFor(db, req.params.id);
     if (!f) return reply.code(404).send({ error: 'no such file' });
+    // `?download=1` is a viewer keeping the film rather than watching it: the header names it, because the
+    // page cannot know the name the library holds, and `attachment` is what makes a browser save a type it
+    // would otherwise render (the library page's Download link, `public/ondemand.js`). A player's plain GET
+    // is answered exactly as it was, which is what `content-type` and `accept-ranges` alone already say.
+    if (req.query?.download) reply.header('content-disposition', attachment(path.basename(f.real)));
     const range = req.headers.range;
     if (!range) {
       return reply.header('accept-ranges', 'bytes').type(f.type)

@@ -173,8 +173,9 @@ function allocate(name, kind, taken) {
 // The columns a channel row is read with, and the one place they are listed: the API hands exactly this row
 // to the guide, and `network` is in it because the guide's Networks chip filters on that field - a field the
 // client is not given is a chip that cannot answer. Studio, group, talk and live channels are outside the
-// roster and carry no network, so they answer `null` there.
-export const CHANNEL_COLUMNS = 'id, key, kind, COALESCE(name_override, auto_name) AS name, auto_name, name_override, number, enabled, item_count, grp, network, ads, popups';
+// roster and carry no network, so they answer `null` there. `medium` is here for the same reason: a live
+// channel is one kind and either a music-video or a radio station, and the Music Videos chip reads it.
+export const CHANNEL_COLUMNS = 'id, key, kind, medium, COALESCE(name_override, auto_name) AS name, auto_name, name_override, number, enabled, item_count, grp, network, ads, popups';
 
 const title = (s) => s.replace(/\b\w/g, (c) => c.toUpperCase());
 
@@ -654,7 +655,10 @@ export function inferChannels(db) {
  *
  * A live channel carries a set chip for the same reason a scheduled one does: the local channels of an
  * installed place are `Antenna`, a pack's stream is `Signature`, and a stream the owner picked out of a
- * playlist (`libraries.live_pick`) is `Custom`.
+ * playlist (`libraries.live_pick`) is `Custom`. A pack that declares a medium (`medium: 'music'` on a
+ * music feed, `live_streams.medium`) is the one exception: `Signature` is the television a fork ships, so a
+ * music or radio station of a pack carries no set chip and the guide lists it under its medium instead - the
+ * row's `channels.medium` is what every chip on that shelf reads (CHIP/C2).
  */
 export function syncLiveChannels(db) {
   const CAP = 80;
@@ -665,8 +669,8 @@ export function syncLiveChannels(db) {
   tx(db, () => {
     const existing = new Map(db.prepare("SELECT * FROM channels WHERE key LIKE 'live:%'").all().map((c) => [c.key, c]));
     const taken = new Set(db.prepare('SELECT number FROM channels WHERE number IS NOT NULL').all().map((r) => r.number));
-    const ins = db.prepare("INSERT INTO channels(key,kind,auto_name,number,enabled,item_count,grp) VALUES(?,'live',?,?,?,?,?)");
-    const upd = db.prepare('UPDATE channels SET auto_name=?, item_count=?, grp=? WHERE id=?');
+    const ins = db.prepare("INSERT INTO channels(key,kind,auto_name,number,enabled,item_count,grp,medium) VALUES(?,'live',?,?,?,?,?,?)");
+    const upd = db.prepare('UPDATE channels SET auto_name=?, item_count=?, grp=?, medium=? WHERE id=?');
     const link = db.prepare('UPDATE live_streams SET channel_id=? WHERE id=?');
     const aliveIds = new Map();
     for (const st of streams) {
@@ -675,15 +679,18 @@ export function syncLiveChannels(db) {
       // a place the owner installed is not a list to prune, and its chip comes before the other two: it is
       // the reason the source exists, so it wins over a pack's `Signature` and a pick's `Custom`
       const cap = st.lib_antenna ? Number.POSITIVE_INFINITY : CAP;
-      const set = st.lib_antenna ? ANTENNA_CHIP : st.lib_type === 'starter' ? SIGNATURE_CHIP : st.lib_pick ? CUSTOM_CHIP : null;
+      // a pack that says what its feed carries is not a Signature channel: that shelf is the television a fork
+      // ships, and the medium is the chip that lists a music or radio station, so the chip is left to the guide
+      const tvPack = st.lib_type === 'starter' && st.medium !== 'music' && st.medium !== 'radio';
+      const set = st.lib_antenna ? ANTENNA_CHIP : tvPack ? SIGNATURE_CHIP : st.lib_pick ? CUSTOM_CHIP : null;
       let ch = existing.get(key);
       if (!ch) {
         // the live band, and past it rather than into the radio band: a source of hundreds of streams must not
         // push a station out of 8xx, the number a listener reads off the guide (`allocate` skips reserved slots)
         const num = allocate(st.name, 'live', taken);
         taken.add(num);
-        ch = { id: Number(ins.run(key, st.name, num, st.lib_enabled === 0 ? 0 : st.total <= cap ? 1 : 0, count, set).lastInsertRowid) };
-      } else upd.run(st.name, count, set, ch.id);
+        ch = { id: Number(ins.run(key, st.name, num, st.lib_enabled === 0 ? 0 : st.total <= cap ? 1 : 0, count, set, st.medium ?? null).lastInsertRowid) };
+      } else upd.run(st.name, count, set, st.medium ?? null, ch.id);
       link.run(ch.id, st.id);
       if (st.alive === 1) aliveIds.set(st.library_id, [...(aliveIds.get(st.library_id) || []), ch.id]);
     }

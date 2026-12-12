@@ -4,6 +4,7 @@ package com.videodyne
 enum class InfoAction(val label: String) {
     PLAY("Play from beginning"),
     RESUME("Resume"),
+    DOWNLOAD("Download"),
     SERIES("Go to Series"),
 }
 
@@ -74,8 +75,16 @@ data class Sheet(
  * [GuideNav] and [VodRules] sit on.
  */
 object InfoActions {
-    /** `[verdict]` null means the file has no servable copy, so no play and no resume are offered. */
-    fun actions(detail: ItemDetail?, verdict: Verdict?, place: Place?): List<InfoAction> {
+    /**
+     * `[verdict]` null means the file has no servable copy, so no play and no resume are offered.
+     *
+     * `[kept]` is the surface's answer about keeping films (`58-anod/a6`): null when it keeps none, false
+     * when this one could be kept, true when it already is. A `Download` chip over a film already on the
+     * disk would be a second copy of it, so it is drawn from that answer rather than from a tap. Saying
+     * "not offered here" with null and "offered and already done" with true is why the type is nullable:
+     * a call site has to mean one of the two.
+     */
+    fun actions(detail: ItemDetail?, verdict: Verdict?, place: Place?, kept: Boolean? = null): List<InfoAction> {
         val id = detail?.id ?: return emptyList()
         if (id <= 0) return emptyList()
         val out = ArrayList<InfoAction>()
@@ -85,6 +94,7 @@ object InfoActions {
             val at = place?.position ?: 0.0
             val dur = place?.duration ?: verdict?.duration ?: 0.0
             if (VodRules.resumable(at, dur)) out.add(InfoAction.RESUME)
+            if (kept == false) out.add(InfoAction.DOWNLOAD)
         }
         if (detail.showId != null) out.add(InfoAction.SERIES)
         return out

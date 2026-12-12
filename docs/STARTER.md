@@ -116,6 +116,13 @@ asymmetry: a channel feed outlives anything it airs, while a station's stream is
 loop replaces, so that row has to move with it. `node tools/starter.mjs --live` is what reports the
 difference, and it reads the station form exactly as it reads a feed.
 
+Eighteen of the twenty-one name what they carry: `medium: 'music'` on the music feeds above, which is what
+tells the guide to list the channel under **Music Videos** instead of **Signature** (`docs/CHANNELS.md`).
+The field is the pack's, not a guess from the name: a channel's medium decides which chip lists it, and a
+feed called *Lofi Girl* could as easily be talk. NASA TV and the two film and television feeds declare
+nothing, because a television feed's medium is its kind and **Live** already lists it, and neither does a
+stream the owner pastes - so a link added by hand keeps the shelf it always had.
+
 ## What a basis means
 
 | Basis | What it claims | What it requires |
@@ -136,8 +143,8 @@ The claim is per row, and `test/starter.test.js` refuses a row with no basis, a 
 whose name or file looks like a restoration, any pack under three quarters of an hour of material,
 and a second row for a work another pack already airs - whichever address that row came from. A
 `live` pack has no rows to add up, so that last rule has nothing to say about it - what
-it has instead is a URL that must be one, an `optIn` mark that keeps it off a first boot, and
-`node tools/starter.mjs --live` to ask whether the feed is airing right now.
+it has instead is a URL that must be one, an `optIn` mark that keeps it off a first boot, a `medium` when
+the feed is a music station, and `node tools/starter.mjs --live` to ask whether the feed is airing right now.
 
 ## What is deliberately not here
 

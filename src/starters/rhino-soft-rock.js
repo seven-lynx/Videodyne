@@ -11,6 +11,7 @@ export default {
   id: 'rhino-soft-rock',
   name: 'Rhino · The Soft Rock Station',
   type: 'live',
+  medium: 'music',
   basis: 'official',
   source: 'https://www.youtube.com/watch?v=jsF53UkTeUg',
   verified: '2026-12-05',

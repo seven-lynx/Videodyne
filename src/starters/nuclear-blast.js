@@ -8,6 +8,7 @@ export default {
   id: 'nuclear-blast',
   name: 'Nuclear Blast',
   type: 'live',
+  medium: 'music',
   basis: 'official',
   source: 'https://www.youtube.com/@NuclearBlastRecords/live',
   verified: '2026-11-30',

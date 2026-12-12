@@ -147,6 +147,33 @@ cleartext.
 Choose D when you want one program and one port. Choose C when the certificate and the exposure should be
 managed in one place for everything the machine serves.
 
+#### A worked example: your own name over IPv6
+
+A home connection behind carrier-grade NAT has no IPv4 port worth forwarding, but most of them still
+delegate a public IPv6 prefix, and the server answers on it the moment `VIDEODYNE_HOST=::` and the
+machine holds a global IPv6 address - **Setup > Access** lists every address it answers on. That
+address is the door: name it in DNS with an `AAAA` record, get a certificate for that name over
+`dns-01` (Door A in [ENVIRONMENT.md](ENVIRONMENT.md) section *Exposure* proves the name without an
+inbound connection or port 80), and point the two knobs at the files. Then forward `8443` - or set
+`VIDEODYNE_TLS_PORT` - exactly as Route D above says.
+
+Two parts drift, and both drift quietly, so both are scheduled rather than remembered:
+
+| What drifts | What keeps it right |
+|---|---|
+| the machine's global IPv6, when the provider renumbers | a job every few minutes that reads the address with `RouterAdvertisement` origin and `Link` suffix - not one of Windows' rotating privacy addresses - compares it with the `AAAA` record, and updates that record only when it has actually changed |
+| the certificate, at its renewal birthday | the ACME client on a daily schedule: it reads the certificate on disk and does nothing while it is still fresh, so a daily run is safe, and the running server keeps the old one in memory until it restarts |
+
+`GET /api/status` answers `tls.expiresInDays`, so a renewal that failed is visible before the door
+closes - a phone refuses an expired certificate that a browser might let you click past.
+
+**The desktop app has no `https` door.** Its window serves the LAN on `8420` over plain `http` and
+nothing else, so `https://<your-name>:8443` has to be answered by a server started with
+`VIDEODYNE_TLS_CERT` and `VIDEODYNE_TLS_KEY`: the container, `npm start`, or the packaged server
+(`node src/server.js`). That server takes the desktop app's place while it runs - two processes cannot
+hold the same `8420` port or share one library - so quit the desktop app first, and reopen it when you
+want the window back.
+
 ## 4. Lock it
 
 Setup > Access. Set a password (four characters is the minimum, and not a target), and the

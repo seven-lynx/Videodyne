@@ -388,10 +388,17 @@ export function flatEpisodes(s) {
  * One film or one episode, with the buttons `OND` is done when they work.
  *
  * `it` is the host's normalised row: `{id, title, sub, plot, year, mpaa, rating, runtime, cast:[names],
- * studios, posterId, kind, season, episode, showId}`; `place` is `{position, duration}` from the progress
- * route. The resume button is not drawn when there is nothing to resume, which leaves "Play from
+ * studios, posterId, kind, season, episode, showId, file}`; `place` is `{position, duration}` from the
+ * progress route. The resume button is not drawn when there is nothing to resume, which leaves "Play from
  * beginning" as the only button on a film nobody has started - and no button at all is hidden behind a
  * disabled state a viewer would have to interpret.
+ *
+ * `file === false` is the catalogue's own stamp for a title with nothing to serve - a starter-pack item, a
+ * stream address, a file gone since the scan (#198) - and that page draws no Play and no Download, only the
+ * sentence, so a button on this one is never a button that 404s. **Download** is an anchor rather than a
+ * button because the browser is what saves the film: `/vod/:id/file?download=1` answers
+ * `content-disposition: attachment` with the name the library holds it under, and the session cookie the
+ * page already has is what authorizes the read, so no key rides in the link.
  */
 export function detail(h, art, it, place, on) {
   const sub = it.kind === 'series' ? 'Series' : it.season != null
@@ -401,6 +408,7 @@ export function detail(h, art, it, place, on) {
     .filter(Boolean);
   const at = Number(place?.position) || 0;
   const dur = Number(place?.duration) || Number(it.runtime) || 0;
+  const serve = it.file !== false; // the server stamped `false` only where there is no file to fetch
   return h('div', { class: 'oddetail' },
     it.posterId ? h('div', { class: 'odwash', 'aria-hidden': 'true' }, art(it.posterId)) : null,
     it.posterId ? h('div', { class: 'odfade' }) : null,
@@ -413,10 +421,14 @@ export function detail(h, art, it, place, on) {
       h('div', { class: 'plot' }, it.plot || 'No description for this one.'),
       it.cast?.length ? h('div', { class: 'cast' }, 'Starring: ' + it.cast.slice(0, 6).join(', ')) : null,
       it.studios?.length ? h('div', { class: 'cast' }, 'Studio: ' + it.studios.join(', ')) : null,
-      h('div', { class: 'odacts' },
-        h('button', { class: 'sm on', onclick: () => on.play(it, 0) }, 'Play from beginning'),
-        at >= BACK ? h('button', { class: 'sm', onclick: () => on.play(it, at) }, resumeLabel(at, dur)) : null,
-        it.showId ? h('button', { class: 'sm', onclick: () => on.series(it.showId) }, 'Go to Series') : null)));
+      h('div', { class: 'odacts' }, serve
+        ? [
+          h('button', { class: 'sm on', onclick: () => on.play(it, 0) }, 'Play from beginning'),
+          at >= BACK ? h('button', { class: 'sm', onclick: () => on.play(it, at) }, resumeLabel(at, dur)) : null,
+          h('a', { class: 'sm', href: `/vod/${it.id}/file?download=1` }, 'Download'),
+          it.showId ? h('button', { class: 'sm', onclick: () => on.series(it.showId) }, 'Go to Series') : null,
+        ]
+        : h('div', { class: 'note' }, 'A channel airs this one - watch it there.'))));
 }
 
 /**

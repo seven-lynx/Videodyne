@@ -11,6 +11,9 @@ data class Channel(
     val kind: String = "tv",
     val key: String = "",
     val grp: String? = null,
+    // What a channel carries, when its `kind` cannot say it: a live stream is one kind and either a
+    // music-video channel or a radio station. Last, so a five-argument construction still binds `key`.
+    val medium: String? = null,
 )
 
 @Serializable
