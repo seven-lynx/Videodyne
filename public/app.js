@@ -389,6 +389,9 @@ function odItem(it, meta) {
     studios: meta?.studios || [],
     sub: it.kind === 'episode' ? meta?.showTitle || it.showTitle || '' : '',
     showId: it.showId || null,
+    // the catalogue's stamp for "there is a file behind this": `false` is a starter-pack item, a stream
+    // address or a file gone since the scan, and the page draws no Play and no Download for it (#198)
+    file: it.file,
   };
 }
 

@@ -121,6 +121,26 @@ test('a play with no range is the whole file, and it says so', async () => {
   } finally { await app.close(); done(); }
 });
 
+test('a download names the file the library holds, and a play does not', async () => {
+  const { db, root, lib, put, done } = fresh('videodyne-vod-download-');
+  const app = Fastify();
+  registerVod(app, db);
+  try {
+    const id = put(lib('Films'), path.join(root, 'A Film (2016) [1080p].mp4'));
+    const play = await app.inject({ method: 'GET', url: `/vod/${id}/file` });
+    assert.equal(play.headers['content-disposition'], undefined,
+      'a player is handed the bytes, not a file to save - the header is what would silently break its playback');
+    const save = await app.inject({ method: 'GET', url: `/vod/${id}/file?download=1` });
+    assert.equal(save.statusCode, 200);
+    assert.equal(save.body, 'ABCDEFGHIJ', 'the same ten bytes, saved instead of played');
+    assert.equal(save.headers['content-disposition'],
+      'attachment; filename="A Film (2016) [1080p].mp4"; filename*=UTF-8\'\'A%20Film%20%282016%29%20%5B1080p%5D.mp4',
+      'the name the library holds it under, and the same name spelled for a non-ASCII title');
+    const gone = await app.inject({ method: 'GET', url: '/vod/999999/file?download=1' });
+    assert.equal(gone.statusCode, 404, 'a download of nothing is still a 404');
+  } finally { await app.close(); done(); }
+});
+
 test('a ranged GET answers exactly the bytes it names, with the range in the headers', async () => {
   const { db, root, lib, put, done } = fresh('videodyne-vod-range-');
   const app = Fastify();

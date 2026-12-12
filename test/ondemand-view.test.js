@@ -247,19 +247,34 @@ test('an empty grid, a loading grid and a failed one each say which they are', (
 test('a film with no poster, no plot and no runtime still renders, with the buttons that apply', () => {
   const bare = { id: 9, kind: 'movie', title: 'Untitled', posterId: null, plot: '', runtime: 0, cast: [], studios: [], sub: '', showId: null };
   const d = detail(h, art, bare, { position: 0, duration: null }, handlers());
-  assert.deepEqual(labels(d, 'odacts'), ['Play from beginning'], 'nothing to resume, nothing to go to');
+  assert.deepEqual(labels(d, 'odacts'), ['Play from beginning', 'Download'], 'nothing to resume, nothing to go to');
   assert.match(text(d), /No description for this one\./);
   assert.match(text(d), /Film/);
   assert.equal(/NaN|undefined/.test(text(d)), false);
 
   const resumed = detail(h, art, { ...bare, id: 10, title: 'Arrival', runtime: 6000 }, { position: 1200, duration: 6000 }, handlers());
-  assert.deepEqual(labels(resumed, 'odacts'), ['Play from beginning', 'Resume at 20:00']);
+  assert.deepEqual(labels(resumed, 'odacts'), ['Play from beginning', 'Resume at 20:00', 'Download']);
 
   const ep = detail(h, art, { ...bare, kind: 'episode', season: 1, episode: 2, sub: 'Nightshade', showId: 4 }, { position: 0, duration: null }, handlers());
   const seen = text(ep);
   assert.match(seen, /Season 1 · Episode 2/);
   assert.match(seen, /Nightshade/);
   assert.match(seen, /Go to Series/);
+});
+
+// #198 from the other side: the catalogue stamps a row `file: false` where nothing can be served, so the page
+// draws no Play and no Download - two buttons that would 404 - and says where the title can be watched instead.
+test('a title the catalogue says has no file offers no play and no download', () => {
+  const sig = { id: 21, kind: 'movie', title: 'Se7en', posterId: 21, plot: '', runtime: 0, cast: [], studios: [], sub: '', showId: null, file: false };
+  const d = detail(h, art, sig, { position: 1200, duration: 6000 }, handlers());
+  assert.equal(tagged(d, 'a').length, 0, 'no Download link: there is nothing to save');
+  assert.equal(/Play from beginning|Resume at/.test(text(d)), false, 'and no play button to 404');
+  assert.deepEqual(labels(d, 'odacts'), ['A channel airs this one - watch it there.'], 'one sentence in their place');
+  assert.equal(/NaN|undefined/.test(text(d)), false);
+
+  // a server that sends no stamp answers as it always did: the page keeps the buttons rather than hiding them
+  const unstamped = detail(h, art, { ...sig, file: undefined }, { position: 0, duration: null }, handlers());
+  assert.deepEqual(labels(unstamped, 'odacts'), ['Play from beginning', 'Download']);
 });
 
 test('the series page lists its seasons and every episode, in the order the route gave', () => {

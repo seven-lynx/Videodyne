@@ -155,6 +155,13 @@ picture, the library and Skip Ads all drew at channel 0.2.12 build 24, with the 
   started from a tile plays in the pane above with its place written every ten seconds, and leaving the tab
   hands the guide back - so no part of the library stays armed while a channel is on. The grid behind a rail's
   **See all** is the one library page a phone does not draw.
+- **The browser keeps a film by saving it.** A film's page in the library carries **Download** beside its play
+  buttons: a plain link to `GET /vod/:id/file?download=1`, which answers `content-disposition: attachment` with
+  the name the library holds the file under, so the browser saves it rather than opening it. No key rides in
+  the link - the page is same-origin and the session cookie is the credential - and the saved film plays with
+  the server stopped. A row the catalog stamped `file: false` (a starter-pack item, a stream address, a file
+  gone since the scan) draws no play and no download button, only the sentence saying where it can be watched,
+  which is #198. The desktop app is this same page, so it keeps a film the same way.
 - **A held OK opens the sheet over the guide**, and so does the info key: what the program is (poster,
   `S/E · subtitle`, times, year, certificate, genres, studios, plot, cast) and the actions the server has
   already agreed to, from an `InfoAction` list built out of `/api/items/:id`, `/vod/:id/verdict` and the
