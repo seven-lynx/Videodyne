@@ -152,10 +152,8 @@ private fun LibRails(vm: AppVm, t: WbtvTheme, u: Float, modifier: Modifier) {
         Tabs(vm, t, u)
         val hero = vm.libHero()
         when {
-            vm.libError != null -> Message(vm.libError.orEmpty(), t, u)
-            vm.libRows.isEmpty() && vm.libLoading -> Message("Reading the library…", t, u)
-            vm.libRows.isEmpty() -> Message("Nothing to show: add a library in Setup, and the shelves fill in as the scan finds titles.", t, u)
-            else -> {
+            // a shelf from this device draws whether or not the server answered: that is what keeping a film is for
+            vm.libRows.isNotEmpty() -> {
                 val listState = rememberLazyListState()
                 val row = vm.libCursor.row
                 LaunchedEffect(row, vm.libRows.size) {
@@ -165,9 +163,16 @@ private fun LibRails(vm: AppVm, t: WbtvTheme, u: Float, modifier: Modifier) {
                 LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
                     if (hero != null) item("hero") { Hero(vm, t, u, hero.first, hero.second, lit = row == OdNav.HERO) }
                     itemsIndexed(vm.libRows) { i, rail -> RailRow(vm, t, u, rail, i) }
+                    // with a shelf drawn, an unreachable server is one line under it rather than the whole screen
+                    vm.libError?.let { why ->
+                        item("why") { Text(why, color = t.dim, fontSize = (11 * u).sp, modifier = Modifier.padding(12.dp * u)) }
+                    }
                     item("foot") { Spacer(Modifier.height(12.dp * u)) }
                 }
             }
+            vm.libError != null -> Message(vm.libError.orEmpty(), t, u)
+            vm.libLoading -> Message("Reading the library…", t, u)
+            else -> Message("Nothing to show: add a library in Setup, and the shelves fill in as the scan finds titles.", t, u)
         }
     }
 }
@@ -241,6 +246,7 @@ private fun Tile(vm: AppVm, t: WbtvTheme, u: Float, row: CatalogueRow, selected:
 
 /** The second line under a tile: an episode says which one and what it belongs to, a series counts its episodes. */
 private fun tileSub(row: CatalogueRow): String {
+    if (row.note.isNotEmpty()) return row.note // a kept film says its size; a transfer, how much has arrived
     if (row.kind == "series") return "${row.episodes} episode" + (if (row.episodes == 1) "" else "s")
     val bits = ArrayList<String>()
     if (row.kind == "episode") {
@@ -271,7 +277,8 @@ private fun Poster(vm: AppVm, t: WbtvTheme, u: Float, posterId: Int?, fillHeight
     Box(box.clip(RoundedCornerShape(3.dp)).background(Color.Black).border(1.dp, t.frame.copy(alpha = .6f), RoundedCornerShape(3.dp))) {
         if (posterId != null && posterId > 0) {
             AsyncImage(
-                model = remember(vm.api, posterId) { vm.artRequest(posterId) }, contentDescription = null,
+                // a kept film draws the poster saved beside it, so the shelf does not need the server at all
+                model = remember(vm.downloads, posterId) { vm.artFor(posterId) }, contentDescription = null,
                 contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
             )
         }

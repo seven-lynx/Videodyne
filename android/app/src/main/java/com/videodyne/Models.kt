@@ -105,6 +105,9 @@ data class CatalogueRow(
     val position: Double? = null,
     val duration: Double? = null,
     val updated: Long? = null,
+    // drawn by a surface whose rows are its own rather than the server's - the kept shelf's size line
+    // (`KeptRail`), which no rail answer carries
+    val note: String = "",
 )
 
 /** One shelf: what it is called, the scope its See all opens, and its tiles. */
