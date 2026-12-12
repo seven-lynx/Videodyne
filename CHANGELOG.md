@@ -11,6 +11,8 @@ here.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-12
+
 ### Added
 
 - **The free name follows the address on its own.** A DDNS name that stops pointing at the house is the
