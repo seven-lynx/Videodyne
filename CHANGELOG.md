@@ -11,6 +11,16 @@ here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The banner says "Tuning…" instead of "Paused" while a channel is coming in.** Switching to a cold
+  channel, or landing on one that is in an ad break, showed **Paused** until the first frame arrived,
+  because the badge read the video element alone - and an element waiting for its stream is paused. The
+  banner now names the wait: **Tuning…** until a channel's first frame, **Loading…** for a film,
+  **Buffering…** when a picture that has played is waiting, and **Paused** only for the viewer's own
+  press. `public/app.js`, `public/playstate.js`, `docs/FEATURES.md`, `docs/CLIENTS.md`. Proved by
+  `test/playstate.test.js`.
+
 ## [0.3.0] - 2026-12-12
 
 ### Added

@@ -31,7 +31,7 @@ test('the want survives a source that arrives long after the keypress', () => {
 });
 
 test("a viewer's own pause is never undone by the rule", () => {
-  assert.match(web, /if \(video\.paused\) wantPlay\(\); else \{ stopWanting\(\); video\.pause\(\); \}/, 'Space pauses into a want that plays it again');
+  assert.match(web, /if \(video\.paused\) wantPlay\(\); else \{ viewerPaused = true; stopWanting\(\); video\.pause\(\); \}/, 'Space pauses without saying the viewer asked, or leaves a want that plays it again');
   assert.match(web, /stopWanting\(\); \/\/ the frame this channel was waiting for is not wanted any more/, 'leaving a channel keeps asking for its frame');
   assert.match(web, /\/\/ a detached <video> keeps painting its last frame, and keeps the audio going: drop the source too\n\s+stopWanting\(\);/, 'stopping the player leaves a retry armed on a dropped source');
 });
