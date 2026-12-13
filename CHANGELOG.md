@@ -11,6 +11,8 @@ here.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-12
+
 ### Added
 
 - **A channel of your own out of the folders and titles inside a library.** A custom channel used to be
@@ -29,6 +31,24 @@ here.
   `picks` bodies, the two delete routes), `public/app.js` (the picker and the sources editor).
   Proved by nine new cases in `test/custom-channel.test.js`, four in `test/library-units.test.js` and the
   schema pin in `test/db-schema.test.js`.
+
+- **A beta build arrives already knowing the server.** `assembleTvBeta` and `assemblePhoneBeta` build the
+  same two apps with the address and the access key already inside them, from `-PvideodyneServer` and
+  `-PvideodyneKey`, so a tester installs one and watches with nothing typed. Only the `beta` type fills the
+  two fields, so a debug or release build still holds two empty strings, and a build without the four
+  keystore properties produces an unsigned APK rather than failing, because no keystore is in the tree. A
+  value the tester typed always wins, and an address cleared to empty stays cleared, because the store
+  reads "never set" and "set to empty" the same way. `android/app/build.gradle.kts`, `Defaults.kt`,
+  `Prefs.kt`, `docs/CLIENTS.md`. Proved by four cases in `DefaultsTest.kt`, run on both flavors.
+
+- **The Roku falls back to a preset, and a typed `https://` takes the TLS door.** A channel handed to a
+  tester opens on the guide holding the address and the key it was built with: the two rows answer from a
+  preset only when the box has never stored either, so a value typed on the Roku still wins. **Forget this
+  server and its key** stores an empty value instead of deleting the name, because a deleted name is
+  exactly what the preset answers and a forgotten server would have come back on the next launch. An
+  address typed with no port takes `8443` when its scheme is `https://` and `8420` when it is not.
+  `roku/source/preset.brs`, `roku/source/api.brs`, `roku/README.md`, `docs/CLIENTS.md`. Proved by
+  `test/roku-client.test.js`, including the case that the tracked preset carries no address and no key.
 
 ### Changed
 
