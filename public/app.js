@@ -845,6 +845,7 @@ async function tune(ci) {
     S.hls = hls;
     hls.loadSource(url); hls.attachMedia(video);
     hls.on(Hls.Events.MANIFEST_PARSED, () => wantPlay());
+    hls.on(Hls.Events.LEVEL_UPDATED, () => { if (S.hls === hls) hopPastBreak(); }); // a skipped break: see resumeAt
     hls.on(Hls.Events.ERROR, (_, d) => {
       if (!d.fatal || S.hls !== hls) return; // not this channel any more
       if (d.type === Hls.ErrorTypes.NETWORK_ERROR) setTimeout(() => { if (S.hls === hls) hls.startLoad(); }, 2000);
@@ -859,6 +860,7 @@ function leave() {
   if (S.playing != null) fetch(`/live/${S.playing}/stop?v=${viewer}`, { method: 'POST', keepalive: true }).catch(() => {});
   stopAiring();
   stopWanting(); // the frame this channel was waiting for is not wanted any more
+  resumeAt = 0; // a hop armed by a skip belongs to the channel being left
   S.hls?.destroy(); S.hls = null;
 }
 /**
@@ -944,9 +946,34 @@ if (shellWindow) {
 const skipBtn = h('button', { class: 'skipbtn hidden', id: 'skipBtn', onclick: () => skipAds() }, 'Skip Ads');
 $('#player').append(skipBtn);
 let airing = null, airTimer = null;
+/**
+ * Where a skip tells this picture to carry on from, in playlist time - the edge the encoder had reached when
+ * the press was taken, which is the instant it was cut at (`skipBreak`, src/broadcaster.js) and where the next
+ * run's PTS starts (`-output_ts_offset`). 0 means nothing is armed.
+ *
+ * It is armed because the press cuts the channel and not this player: the picture sits `liveSyncDurationCount`
+ * segments behind the live edge (12 s of 4 s segments), the playlist only grows (`-hls_list_size 0`), and
+ * hls.js never pulls a drifting player forward - so without a hop the viewer still watches everything the
+ * encoder had already made, which is the tail of the break they just asked to end.
+ */
+let resumeAt = 0;
 /** Draw the pill, or take it away. Hidden for a file playing here (on demand) as well as for a programme. */
 function paintSkip() {
   skipBtn.classList.toggle('hidden', !(airing?.canSkip && S.playing != null && !S.playingVod));
+}
+/**
+ * Hop over what is left of the break, once, when the live sync position has moved past `resumeAt` - not when
+ * the first new fragment appears: a hop at the cut itself would leave the player with no buffer to play in
+ * front of an encoder that has gone back to 1x, and it would stall there. `goLive()` is the control the
+ * transport already offers, so the press reads the same way it always has: it hops from a deep pause-buffer
+ * position too, because a press means "put me on the program", and a paused picture resumes with it. Like
+ * `goLive()`, it rides hls.js: a browser playing the playlist natively arms nothing and keeps what it had.
+ */
+function hopPastBreak() {
+  if (!resumeAt || !S.hls) return;
+  if (!(S.hls.liveSyncPosition >= resumeAt)) return; // the adverts are still the end of the playlist
+  resumeAt = 0;
+  goLive();
 }
 async function pollAiring() {
   const id = S.playing;
@@ -967,10 +994,12 @@ function stopAiring() {
 async function skipAds() {
   const id = S.playing;
   if (id == null) return;
+  const edge = S.hls?.levels?.[S.hls.currentLevel]?.details?.edge || 0; // the cut instant, read before the request
   airing = null; paintSkip(); // the pill goes before the request, so a slow answer cannot leave it over the programme
   try {
     const r = await api(`/api/channels/${id}/skip`, { method: 'POST' });
     say(r.seconds ? `Skipped ${r.seconds}s of ads` : 'The break is over');
+    resumeAt = edge; hopPastBreak(); // and again from LEVEL_UPDATED, once the resumed programme reaches the manifest
     loadGuide(true).catch(() => {}); // the rest of this channel's evening moved back with the cut
   } catch (e) { say(e.message); }
 }

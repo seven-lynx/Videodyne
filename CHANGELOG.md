@@ -13,6 +13,14 @@ here.
 
 ### Fixed
 
+- **Skip Ads no longer plays out the rest of the break it just ended.** The server cuts the break on the
+  channel the instant the button is pressed, but a player keeps the advert fragments it already holds — it
+  sits three target durations behind the live edge, and further behind if its picture has drifted — so a
+  press still showed ten, twenty or thirty seconds of spots before the program came back. The web player now
+  hops to the resumed program as soon as the playlist carries it: one rebuffer, and the press lands where it
+  says it does. `public/app.js`, `docs/BROADCAST.md`, `docs/FEATURES.md`. Proved by pressing it on a real
+  break with a stopwatch, since a seek cannot be a unit test; the Android and Roku clients keep the old
+  behavior until they make the same hop.
 - **The HTTPS switch can reach the pair it asks for.** Turning on **Serve HTTPS too** named two files under
   the profile's `tls` folder and offered no way to put them there: the folder sits inside `%APPDATA%`, which
   Explorer hides, and the paths were text fields. **Choose…** beside each path opens the shell's own file
