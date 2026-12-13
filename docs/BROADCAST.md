@@ -131,6 +131,17 @@ Two different stops, and the difference matters when a stream seems to linger:
 So "one encoder per watched channel, stopped 25 seconds after the last viewer leaves" is true for the
 abandoned case; an explicit stop is immediate.
 
+A skip is the other end of that same window. `POST /api/channels/:id/skip` takes the break off the
+*schedule* and kills the run on air (`skipBreak`, `:458-465`), which ends it on the stream at that
+instant — but the player holds whatever it has already fetched, and it sits three target durations
+behind the edge (`liveSyncDurationCount: 3`, `public/app.js:844`). The playlist only grows, so neither
+hls.js nor Media3 is ever told to move forward, and a picture that has drifted stays drifted. Left
+alone, a press therefore still plays out the tail of the break it just ended. `public/app.js` reads
+the playlist's edge at the press — the end of the last segment the killed run finished, which is
+where the next run's `-output_ts_offset` starts, `:690` — and hops there once the live sync position
+has moved past it, so the press costs a moment of rebuffer rather than the spots. Landing at the cut
+itself is deliberately avoided: the encoder is back at 1x, so a picture placed there would starve.
+
 
 ## 7. Live channels
 
@@ -162,4 +173,9 @@ the process). So a change to a filtergraph is verified by watching a channel, an
 for it is: the channel id, the block kind, and the `[chN]` line or the picture. A filtergraph nobody
 watched is a hypothesis — and it fails loudly rather than subtly, because a rejected filter means no
 segments at all and the failure is logged with the command.
+
+A skip makes a claim about the *player* as well as the encoder, and no test can hold it either: the
+hop above is a seek, so the evidence for it is a press taken on a real break, with the seconds between
+the press and the resumed program read off a stopwatch by whoever pressed. A channel id and a
+`[chN] advert break skipped` line prove the cut; they say nothing about what the picture did.
 
