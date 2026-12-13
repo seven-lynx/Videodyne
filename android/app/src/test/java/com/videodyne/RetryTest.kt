@@ -16,4 +16,17 @@ class RetryTest {
         // the channel is still being started, or the box is having a bad minute: a live stream may come up
         for (code in listOf(null, 500, 502, 503, 504)) assertTrue("HTTP $code", Retry.worthRetrying(code))
     }
+
+    @Test fun aMissingSegmentMeansGoBackToLiveNotTheEnd() {
+        // the rolling window moved on while the picture was paused or drifting, and the channel is still on air
+        assertTrue(Retry.behindLive("https://h/live/4/r7_00021.ts", 404))
+        assertTrue("a key on the segment line does not hide the extension", Retry.behindLive("http://h:8420/live/4/r7_00021.ts?key=abc", 404))
+    }
+
+    @Test fun aMissingPlaylistOrARefusalIsStillFinal() {
+        assertFalse("a channel that is gone stays gone", Retry.behindLive("https://h/live/4/index.m3u8?v=abc", 404))
+        assertFalse("a withdrawn key is not a missed window", Retry.behindLive("https://h/live/4/r7_00021.ts", 401))
+        assertFalse(Retry.behindLive(null, 404))
+        assertFalse("a 5xx is retried, not seeked past", Retry.behindLive("https://h/live/4/r7_00021.ts", 500))
+    }
 }

@@ -115,6 +115,25 @@ class Api(rawBase: String, val key: String = "") {
         }
     }
 
+    /**
+     * Ask for the channel's playlist again while a paused picture holds it. The server counts a viewer by the
+     * playlist request it answers, and a channel nobody has asked about for 25 seconds is forgotten and its
+     * encoder stopped (`src/server.js`, `src/broadcaster.js`) - which takes the rolling window, the very thing a
+     * pause is for, with it. Nothing of the answer is read: the playlist is one this player already has.
+     */
+    suspend fun hold(channelId: Int, viewer: String) = withContext(Dispatchers.IO) {
+        runCatching {
+            val c = URL(liveUrl(channelId, viewer)).openConnection() as HttpURLConnection
+            try {
+                c.requestMethod = "GET"
+                for ((k, v) in headers) c.setRequestProperty(k, v)
+                c.connectTimeout = 3000
+                c.readTimeout = 8000
+                c.responseCode
+            } finally { c.disconnect() }
+        }
+    }
+
     // ---- the library: the catalogue, one series, one file and one place ----
     //
     // Every call carries the key as a header and - where the answer is somebody's - the viewer as a query,

@@ -15,7 +15,6 @@ import androidx.lifecycle.viewModelScope
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
-import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -159,6 +158,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     private var detailJob: Job? = null
     private var lastBack = 0L
     private var startJob: Job? = null   // the pending stream start, so a burst of channel changes only starts the channel we land on
+    private var holdJob: Job? = null    // the playlist request a paused picture keeps making: see holdChannel
     private var lastTuneAt = 0L
     private var retries = 0
     private var baselineOffsetMs: Long? = null     // the normal live latency, so "behind live" only counts time we've given up
@@ -220,7 +220,13 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
                 // time, at most every 9 s) for as long as this channel is selected, so a blip in the night never leaves an error screen.
                 // A 4xx answers the same however often we ask - a withdrawn key, a channel that is gone - so
                 // stop and show the sentence instead of spinning: each rejected key is counted by the server.
-                val http = (error.cause as? HttpDataSource.InvalidResponseCodeException)?.responseCode
+                val invalid = error.cause as? HttpDataSource.InvalidResponseCodeException
+                val http = invalid?.responseCode
+                // ...except a segment, which 404s when the rolling window moved on under a pause, a rewind or a
+                // picture that had drifted: the channel is still on air, so go back to the edge and keep it
+                if (Retry.behindLive(invalid?.dataSpec?.uri?.toString(), http)) {
+                    seekToDefaultPosition(); prepare(); baselineOffsetMs = null; return
+                }
                 if (http != null && !Retry.worthRetrying(http)) {
                     stopStream(); playingId = null; buffering = false
                     status = Api.describe(HttpStatus(http), api.base)
@@ -242,6 +248,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
 
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                 paused = !playWhenReady
+                holdChannel(paused && playingId != null) // a paused picture is still a viewer, or it loses the window
                 // the info banner stays up while paused
                 osdUntil = if (paused) Long.MAX_VALUE else System.currentTimeMillis() + 4500
             }
@@ -504,13 +511,34 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     private fun startStream(channelId: Int) {
         baselineOffsetMs = null
         paused = false; behindSec = 0.0
-        player.setMediaItem(MediaItem.Builder().setUri(api.liveUrl(channelId, viewer)).setMimeType(MimeTypes.APPLICATION_M3U8)
-            .setLiveConfiguration(MediaItem.LiveConfiguration.Builder().setMinPlaybackSpeed(1f).setMaxPlaybackSpeed(1f).build()).build())
+        holdChannel(false) // the picture is (re)starting, and a playing one holds the channel by itself
+        player.setMediaItem(LiveRules.liveItem(api.liveUrl(channelId, viewer)))
         player.prepare()
         player.playWhenReady = true
     }
 
+    /**
+     * Keep a paused channel awake.
+     *
+     * The server counts a viewer by the playlist request it answers and stops a channel nobody has asked about
+     * for 25 seconds, deleting the segments (`src/server.js`, `src/broadcaster.js`) - so a pause past half a
+     * minute used to end the channel and take the rolling window, the very thing a pause is for, with it. This
+     * asks for the same playlist a playing picture asks for, every ten seconds, and reads nothing back.
+     */
+    private fun holdChannel(on: Boolean) {
+        if (!on) { holdJob?.cancel(); holdJob = null; return }
+        if (holdJob?.isActive == true) return
+        val id = playingId ?: return
+        holdJob = viewModelScope.launch {
+            while (playingId == id) {
+                delay(LiveRules.HOLD_MS)
+                runCatching { api.hold(id, viewer) }
+            }
+        }
+    }
+
     private fun stopStream() {
+        holdChannel(false)
         player.stop(); player.clearMediaItems()
         paused = false; behindSec = 0.0
         playingId?.let { id -> viewModelScope.launch { api.leave(id, viewer) } }
@@ -568,7 +596,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
      * place first - that is what lets the same title come back where it was, here or in a browser.
      */
     fun onBackground() {
-        startJob?.cancel(); buffering = false; canSkip = false
+        startJob?.cancel(); holdChannel(false); buffering = false; canSkip = false
         playingVod?.let { v ->
             val at = VodRules.position(v.base, player.currentPosition)
             stopVod()

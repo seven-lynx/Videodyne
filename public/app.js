@@ -829,6 +829,24 @@ video.addEventListener('playing', () => {
   wantFrame = false; // a frame is moving, so the want is answered
 });
 
+// ---- holding a paused channel -------------------------------------------------
+// A viewer is counted by the playlist request the server answers (`src/server.js`), and a channel nobody has
+// asked about for 25 seconds is forgotten and its encoder stopped (`src/broadcaster.js`), which takes the
+// pause window with it. So a pause of half a minute used to end the channel instead of building anything, and
+// the resume re-tuned from the live edge and threw the pause away. While the picture is paused this asks for
+// the same playlist again and ignores the answer: nothing is decoded, a few kilobytes every ten seconds, and
+// the ten minutes behind the picture keep growing the way a pause is supposed to.
+const HOLD_MS = 10000;
+let liveUrl = ''; // the playlist the picture is playing, or '' for nothing playing and for a file
+let holdTimer = 0;
+function holdLive(on) {
+  if (!on || !liveUrl) { clearInterval(holdTimer); holdTimer = 0; return; }
+  if (holdTimer) return;
+  holdTimer = setInterval(() => { fetch(liveUrl).catch(() => {}); }, HOLD_MS);
+}
+video.addEventListener('pause', () => holdLive(S.playing != null && !S.playingVod));
+video.addEventListener('play', () => holdLive(false));
+
 async function tune(ci) {
   const ch = S.channels[ci];
   if (!ch) return;
@@ -840,15 +858,30 @@ async function tune(ci) {
   document.querySelectorAll('.chan').forEach((e, i) => e.classList.toggle('playing', i === ci));
   $('#nosignal').classList.add('hidden');
   const url = `/live/${ch.id}/index.m3u8?v=${viewer}`;
+  liveUrl = url;
+  holdLive(false); // a fresh tune is playing; the pause listener arms the hold again if it is not
   if (window.Hls?.isSupported()) {
-    const hls = new Hls({ liveSyncDurationCount: 3, manifestLoadingMaxRetry: 4, lowLatencyMode: false });
+    // Three segments behind the edge is where the picture starts, and six is where it may not fall further:
+    // past 24 s hls.js pulls it back to the edge, and between the two it plays up to 1.2x to close the gap. A
+    // player with no ceiling keeps whatever drift it picks up for the rest of the program, which is a freeze
+    // every few minutes on a link that is one segment short.
+    const hls = new Hls({
+      liveSyncDurationCount: 3, liveMaxLatencyDurationCount: 6, maxLiveSyncPlaybackRate: 1.2,
+      manifestLoadingMaxRetry: 4, lowLatencyMode: false,
+    });
     S.hls = hls;
     hls.loadSource(url); hls.attachMedia(video);
     hls.on(Hls.Events.MANIFEST_PARSED, () => wantPlay());
     hls.on(Hls.Events.LEVEL_UPDATED, () => { if (S.hls === hls) hopPastBreak(); }); // a skipped break: see resumeAt
     hls.on(Hls.Events.ERROR, (_, d) => {
       if (!d.fatal || S.hls !== hls) return; // not this channel any more
-      if (d.type === Hls.ErrorTypes.NETWORK_ERROR) setTimeout(() => { if (S.hls === hls) hls.startLoad(); }, 2000);
+      if (d.type === Hls.ErrorTypes.NETWORK_ERROR) {
+        // a segment that answered 404 has aged out of the server's rolling window, because the pause outlasted
+        // it or the picture had drifted: the channel is still on air, so go back to the edge rather than asking
+        // for the same missing fragment
+        if (d.details === Hls.ErrorDetails.FRAG_LOAD_ERROR && d.response?.code === 404) goLive();
+        setTimeout(() => { if (S.hls === hls) hls.startLoad(); }, 2000);
+      }
       else if (d.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError();
     });
   } else { video.src = url; wantPlay(); }
@@ -861,6 +894,7 @@ function leave() {
   stopAiring();
   stopWanting(); // the frame this channel was waiting for is not wanted any more
   resumeAt = 0; // a hop armed by a skip belongs to the channel being left
+  liveUrl = ''; holdLive(false); // the channel being left is not the one a pause holds open
   S.hls?.destroy(); S.hls = null;
 }
 /**

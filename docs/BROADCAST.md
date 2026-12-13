@@ -110,6 +110,13 @@ segments — there is no second playlist and no separate buffer to keep in sync.
 (`:209-224`) emits the last `windowSegs` entries with `#EXT-X-MEDIA-SEQUENCE`, and a
 `#EXT-X-DISCONTINUITY` at each run boundary so a player knows the encoder restarted between blocks.
 
+The players bound their own distance from that edge. The web UI starts three segments behind it and allows
+six before pulling the picture back, closing the gap at up to 1.2x (`liveMaxLatencyDurationCount` and
+`maxLiveSyncPlaybackRate`, `public/app.js`); the Android app opens every channel through `LiveRules`
+(`android/app/src/main/java/com/videodyne/LiveRules.kt`), which is the same three-and-six. A player with no
+ceiling keeps whatever drift a slow minute gave it for the rest of the program, and on a link that is one
+segment short that is a rebuffer every few minutes.
+
 Files are kept a little longer than they are advertised — `windowSegs + 6` before the oldest is dropped
 (`:200`) — which absorbs a player that is a segment behind. A dropped file the OS refuses to unlink is
 parked by `createReaper` and retried on the next sync, reported once if it never comes free; stopping
