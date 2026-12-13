@@ -138,6 +138,12 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     /** Bytes on disk for a transfer in flight, kept apart from the index so a bar moves without a file read. */
     var downloadArrived by mutableStateOf<Map<Int, Long>>(emptyMap())
 
+    // Every field the block below reads has to be declared ABOVE it. Kotlin runs property initializers and
+    // `init` blocks in textual order, so a field further down is still `null` here - `syncRows()` read
+    // `serverRows` that way and threw in the constructor on every launch (#286), which no gate catches because
+    // no Android unit test can construct an `AndroidViewModel`.
+    private var serverRows: List<Rail> = emptyList()      // the rails the server composed; `libRows` is these behind the kept shelf
+
     init {
         store.onChange = { downloads = store.list(); syncRows() } // a kept film joins the shelf the moment its file lands
         store.onProgress = { item, have -> downloadArrived = downloadArrived + (item to have) }
@@ -163,7 +169,6 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     private var retries = 0
     private var baselineOffsetMs: Long? = null     // the normal live latency, so "behind live" only counts time we've given up
     private var libTicket = 0                      // the answer that decides whose page lands: a slow page must not overwrite a later click's
-    private var serverRows: List<Rail> = emptyList()      // the rails the server composed; `libRows` is these behind the kept shelf
     private var deleteArm: Pair<Int, Long>? = null        // a held OK armed a delete on a kept film: its item, and when that lapses
     private val heroPlots = mutableMapOf<Int, String>()  // one line of plot per hero, asked once per item
     private var lastVodReport = 0.0                // seconds, in the film's own clock
