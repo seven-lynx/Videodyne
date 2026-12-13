@@ -22,7 +22,7 @@ TV app, side-loaded onto a Roku in developer mode. No build step: `manifest`, `s
    ```
 
    The `Select-String` line prints three lines: `major_version=0`, `minor_version=2` and
-   `build_version=24`, read from the `manifest` **inside** the zip, because that copy is the one the
+   `build_version=25`, read from the `manifest` **inside** the zip, because that copy is the one the
    installer compares and the file beside it on disk is not. The package's `build_version` has to be above
    the channel on the television, or the upload is declined in one line and the screen keeps the build that
    was already there (`When an install does not take`, below) - so a package built before a bump reads like
@@ -47,6 +47,49 @@ channel does not clear them, because the registry outlives the package. The guid
 demand** and **Settings**: Fast-forward past the last chip lands the cursor on them, OK opens the screen,
 and any arrow brings the cursor back to the filter so OK still tunes. On a channel with no server yet the
 guide says so, and OK opens Settings from that sentence.
+
+## Handing a tester a build
+
+A channel handed to a tester arrives already knowing the server. The `source/preset.brs` in this tree answers
+empty on purpose - an address and a key belong to whoever runs the server, not to a repository - so the
+package that holds them is built from a **staging copy** of `roku/`, outside the tree:
+
+```powershell
+$stage = Join-Path $env:TEMP 'videodyne-roku-beta'
+Remove-Item -Recurse -Force $stage -ErrorAction SilentlyContinue
+Copy-Item -Recurse roku $stage
+```
+
+Then three edits in the copy, and one `tar`:
+
+1. `source/preset.brs`: put the address between the quotes of `presetServer()` and the access key between
+   the quotes of `presetKey()`, keeping the quotes - `return "https://<your-name>:8443"` is the encrypted
+   door of the Android guide, and the key is the one **Setup ▸ Access** shows.
+2. `manifest`: raise `build_version` above the build the television already holds. An install of the same
+   number is declined in one line, so the number in this tree is a floor rather than a promise.
+3. Build the zip from **inside** the copy, with the same `tar` line as step 2 of *Install it*:
+
+   ```powershell
+   cd $stage
+   Remove-Item -Force ..\roku-beta.zip -ErrorAction SilentlyContinue
+   tar -a -c -f ..\roku-beta.zip manifest source components images
+   ```
+
+4. Upload it the way step 3 of *Install it* does: `http://<roku-ip>`, `rokudev`, then **Upload**.
+
+The channel opens on the guide with nothing typed. What the tester types still wins, including nothing at
+all: **Settings ▸ Forget this server and its key** stores an empty value rather than deleting the name, so
+the copy's address does not come back on the next launch.
+
+**The package is not a secret, and it is not public.** The address is text inside the zip, and the key
+travels as `?key=` on every URL the channel asks for, so hand it to testers you can name rather than linking
+it anywhere, and make a new access key on the server once the builds are back.
+
+**The beta channel** is the other route: a private channel in Roku's developer dashboard takes the same
+`manifest`, `source/`, `components/` and `images/` and installs from the store once it is published. Two
+things there are not this tree's - the `id` in a submitted `manifest` has to be the id that channel is
+registered under, where this tree ships the developer-mode `dev_videodyne`, and the submission itself is
+made in the dashboard.
 
 ## When an install does not take
 
@@ -124,7 +167,11 @@ Five things cost a build, or an hour, if you meet them first at the television:
   `[videodyne] boot start`, then `[videodyne] first frame`. From 0.2.12 build 24 the info banner says a
   plain "Starting..." rather than the node's own state and hides again a few seconds after the picture
   starts (the one-second tick draws it away), and On demand shows "Loading the library..." and retries a
-  slow first answer twice before it calls the library empty.
+  slow first answer twice before it calls the library empty. From 0.2.12 build 25 the channel can be handed
+  to a tester already holding the address and the key: `source/preset.brs` answers them when the registry
+  has never held the name, so the guide opens with nothing typed, a value the viewer typed still wins, and
+  **Forget this server and its key** stores an empty value rather than deleting the name - a forgotten
+  server does not come back on the next launch and read as a server that was never forgotten.
 
 ## The remote
 

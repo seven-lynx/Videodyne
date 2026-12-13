@@ -221,6 +221,62 @@ Three things look like faults and are not:
 | the certificate error names a different name | the certificate is for the public name, and the phone typed the LAN address | type the public name, or use the LAN address on plain `http` while you are at home |
 | a channel stops a few seconds after the last viewer leaves | that is the server shutting the encoder down, not an error | step 9, the third bullet |
 
+## Handing a tester a build
+
+A build made for someone testing for you arrives already knowing the server: it carries the address and the
+access key, so the tester installs it and the guide is on the screen with nothing typed.
+
+| What to hand over | Where it comes from |
+|---|---|
+| `app-phone-beta.apk` | `cd android; .\gradlew.bat :app:assemblePhoneBeta`, with the four keystore properties - [CLIENTS.md](CLIENTS.md) has the row |
+| `app-tv-beta.apk` | `:app:assembleTvBeta`, the same four properties |
+| `roku-beta.zip` | a staging copy of `roku/` - [roku/README.md](../roku/README.md), *Handing a tester a build* |
+
+Two properties fill the build's pair, `-PvideodyneServer=https://<your-name>:8443` and
+`-PvideodyneKey=<the access key>`, and two more sign it with your keystore. With none of the four the
+build still runs and holds nothing; with the pair and no keystore the APK comes out unsigned, which a device
+refuses to install - so all four are what make a build a tester can hold. The first two alone are enough to
+follow what the build does, and the next beta signed with the same keystore updates over the one already on
+the device.
+
+Three rules the build follows, and each one is something to tell the tester:
+
+- **Only the `beta` type holds the pair.** A `debug` or `release` build holds two empty strings, so the
+  beta build is the one to hand out and the one to rebuild when the address changes.
+- **What the tester stores wins, even when they store nothing.** An address typed on the settings screen
+  replaces the baked one, and clearing it leaves it empty on purpose: the baked address does not come back,
+  because a server somebody forgot has to stay forgotten. The Roku's **Settings ▸ Forget this server and
+  its key** follows the same rule.
+- **The package is not a secret.** The address and the key sit in the APK as strings, and on every URL the
+  Roku asks for as `?key=`, so anyone holding the file can read them. Hand it to testers you can name, keep
+  it off a public link, and **Make a new access key** on **Setup > Access** when someone is done.
+
+Then there is nothing to talk them through: the channel or the app opens on the guide. A guide that does
+not appear is step 10's table, or a build made with the wrong address.
+
+### Does their network carry IPv6?
+
+The address the build carries is the encrypted door of step 6, `<your-name>:8443`, and that door answers over
+IPv6 as well as over IPv4: where the IPv4 side sits behind carrier-grade NAT or a port the provider will not
+open, the IPv6 path is the one that still reaches it. So a single question - does their network carry IPv6 -
+decides whether the build works where the tester actually is, before anything is installed.
+
+Ask them to run it in PowerShell on Windows 10 or 11, or in `cmd`, Linux or macOS. The `.exe` matters on
+Windows, because `curl` alone in PowerShell 5.1 is a different command (`Invoke-WebRequest`); on `cmd`,
+Linux and macOS, drop it and the rest is the same line.
+
+```powershell
+curl.exe -6 -s -I https://ipv6.google.com
+```
+
+`HTTP/1.1 200 OK` (or `HTTP/2 200`) is a yes. A `(6)` or `(7)` line from `curl` is a no, and `-6` is what
+makes the question about IPv6 rather than about the internet.
+
+**When the answer is no**, the fallback is door B: a tunnel, decided in step 3, where the provider
+terminates TLS and the name the tester types is the provider's. Build again with that name as the address -
+the beta is made per address - and nothing else on this page changes. Nothing in this tree takes the
+server out of the provider's path yet, so for an IPv4-only network a tunnel stays the answer.
+
 ## Where the depth lives
 
 | Want to know | Read |
