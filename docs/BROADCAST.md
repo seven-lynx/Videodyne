@@ -143,7 +143,7 @@ A **paused** viewer is the third case, and it is why `?hold=1` exists. A native 
 playlist request alone it would be forgotten 25 s in — and `stop()` deletes the folder it had paused into.
 So a paused client sends **one** request, `GET /live/:id/index.m3u8?v=<viewer>&hold=1`, and `hold()`
 (`:184-188`) keeps that viewer until `pauseBufferMinutes` runs out — the setting's own promise, "how long you
-can pause live TV" (`src/db.js:289`), 0 meaning no hold at all. The next ordinary playlist request clears it,
+can pause live TV" (`src/db.js:299`), 0 meaning no hold at all. The next ordinary playlist request clears it,
 because a viewer fetching the playlist is watching again, and `leave()` clears it at once. A timer on the
 client cannot do the same job: a hidden tab and a phone in Doze both throttle one to nothing. The reaper's
 rule is `reapViewers` (`:68-72`), pure and tested on its own; the channel is still stopped the moment nobody

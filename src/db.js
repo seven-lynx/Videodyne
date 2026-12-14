@@ -143,6 +143,16 @@ CREATE TABLE IF NOT EXISTS watch_state (
   updated INTEGER NOT NULL, done INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (viewer, item_id)
 );
+-- What paired, and what it may do (DEVR): one row per client that redeemed a pairing PIN, and the row *is*
+-- the credential - the token is what that client sends on every request, so deleting the row un-pairs that
+-- device and nothing else. The shared key in the auth setting stays valid beside these rows, because a
+-- client installed before this table existed holds it (src/auth.js). No foreign key and no index of its own:
+-- the primary key and the unique token are the two lookups, and a home's dozen rows never need more. Times
+-- are milliseconds, the address is the socket peer the server saw - no proxy is trusted (src/server.js).
+CREATE TABLE IF NOT EXISTS devices (
+  id TEXT PRIMARY KEY, token TEXT NOT NULL UNIQUE, name TEXT, ua TEXT, created INTEGER NOT NULL,
+  first_ip TEXT, last_ip TEXT, last_seen INTEGER, last_channel INTEGER
+);
 CREATE INDEX IF NOT EXISTS idx_popup_expires ON popup_facts(expires);
 CREATE INDEX IF NOT EXISTS idx_blocks ON blocks(channel_id, start);
 CREATE INDEX IF NOT EXISTS idx_blocks_prog ON blocks(programme_id);
