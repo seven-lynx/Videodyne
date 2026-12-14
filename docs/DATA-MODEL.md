@@ -44,14 +44,14 @@ else reading them is a consumer.
 | `items` | one playable file: `kind` ∈ `episode`, `movie`, `track`, `musicvideo`, `clip`, `talk`, `live` | `scanner.js` | cascades from `libraries` and `shows`; deleting one cascades to `channel_items`, `programmes`, `blocks` |
 | `live_streams` | one IPTV/HLS/YouTube source: `src_kind` ∈ `hls`, `youtube`, playlist entry, with `alive` and `checked`, and the `medium` a live pack declares | `iptv.js`, `starter.js` (`medium`) | cascades from `libraries` |
 | `channels` | one station: `key` (unique), `kind`, `medium`, `auto_name`, `name_override`, `number`, `enabled`, `item_count`, `grp`, `network`, `number_locked`, `ads` | `channels.js` | cascades to `channel_items`, `programmes`, `blocks` |
-| `channel_items` | membership, `PRIMARY KEY (channel_id, item_id)` | `channels.js:269` | both sides cascade |
+| `channel_items` | membership, `PRIMARY KEY (channel_id, item_id)` | `channels.js:695` | both sides cascade |
 | `custom_channels` | one channel the owner made: the `group:` key `inferChannels` builds, its name, and the medium it is (`tv`, `movie`, `clips`, `music`) | `channels.js` (`createCustomChannel`, `setPickedSources`) | cascades to `custom_channel_sources` |
 | `custom_channel_sources` | what one of them airs: a library, a path, and whether that path is a `folder` (matched as a prefix) or one `item` (matched exactly) | `channels.js` (`writePicks`) | cascades from `custom_channels` and `libraries` |
 | `ads` | an advert, ident or bumper: `status` ∈ `pending`, `resolving`, `ready`, `error`; `kind` ∈ `all`, `tv`, `movie`, `ident` | `ads.js`, `scanner.js` (an ads library) | cascades from `libraries` |
-| `ads_shown` | the advert rotation window: the break number each advert last aired in, per channel. A settings key could not hold it — `setSettings` drops a key that is not in `DEFAULTS`, and there is one of these per advert per channel | `scheduler.js:124` | cascades from `ads` and `channels` |
+| `ads_shown` | the advert rotation window: the break number each advert last aired in, per channel. A settings key could not hold it — `setSettings` drops a key that is not in `DEFAULTS`, and there is one of these per advert per channel | `scheduler.js:142` | cascades from `ads` and `channels` |
 | `programmes` | what the guide shows: one row per airing, `start`/`end` | `scheduler.js` | cascades from `channels` and `items` |
 | `blocks` | the playable pieces inside an airing: `kind` ∈ `content`, `ad`, `promo`, `ident`, `signoff`; `in_point` is the offset into the file | `scheduler.js` | cascades from channel, program, item and ad |
-| `promos` | a generated announcement: `segments` (JSON) and `est` seconds | `scheduler.js:345` (`insPromo`) | **none** — `blocks.promo_id` is a plain integer, so a deleted promo leaves a dangling id and the block simply has no narration |
+| `promos` | a generated announcement: `segments` (JSON) and `est` seconds | `scheduler.js:365` (`insPromo`) | **none** — `blocks.promo_id` is a plain integer, so a deleted promo leaves a dangling id and the block simply has no narration |
 | `popup_facts` | the pop-up facts for a music video: one row per track, keyed by artist, title and year, holding either the facts or a recorded miss with its expiry | `popups.js:61` | — |
 | `watch_state` | a viewer's place in one file: the position, the duration it was measured against, the file's mtime when the row was written, and whether it is finished | `ondemand.js:339` (`recordProgress`) | cascades from `items` |
 
@@ -96,7 +96,7 @@ rewriting every path.
 | `idx_ci_item` | the `channel_items` cascade from `items` |
 | `idx_blocks` (`channel_id, start`) | `getBlockAt` — every segment decision the broadcaster makes |
 | `idx_blocks_prog`, `idx_blocks_ad`, `idx_blocks_item` | the three cascades into `blocks` |
-| `idx_ads_shown_ch` | the rotation read per channel (`scheduler.js:122`) |
+| `idx_ads_shown_ch` | the rotation read per channel (`scheduler.js:142`) |
 | `idx_popup_expires` | the expiry sweep that lets the fact cache fill itself |
 | the `watch_state` primary key (`viewer, item_id`) | the continue route's read — no index of its own is declared, because the key already is one |
 
@@ -104,7 +104,7 @@ rewriting every path.
 
 | Thing | Grows by | Trimmed by |
 |---|---|---|
-| `programmes` | one row per airing, per channel, per roll-forward | `prune` (`scheduler.js:592-597`): everything that ended more than 3 h ago |
+| `programmes` | one row per airing, per channel, per roll-forward | `prune` (`scheduler.js:612-619`): everything that ended more than 3 h ago |
 | `blocks` | 1 + one per ad, ident and promo, per airing | the same prune, same cut-off |
 | `promos` | one row per generated announcement | the same prune deletes any promo no block refers to |
 | `items` | one row per file | `safeRemovals` on scan, two scans apart |

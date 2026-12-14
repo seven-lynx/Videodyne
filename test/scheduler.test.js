@@ -328,3 +328,45 @@ test('a channel with every show on and a channel with nothing to air are both qu
   assert.equal(coverageOf(bare.db).get(bare.ch), undefined, 'a channel with nothing to air reports nothing rather than 0 of 0');
 });
 
+
+// A franchise channel is a marathon, not a rotation: it plays the roster in the order the roster gives,
+// loops at the end, and a later pass resumes after the film that last aired rather than at the top.
+function saga() {
+  const db = openDb(fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-saga-')));
+  setSettings(db, { adsEnabled: false, promosEnabled: false, identsEnabled: false, signOffEnabled: false, autoDaypart: false });
+  db.prepare("INSERT INTO libraries(id,name,path,type) VALUES(1,'Films','/media/films','movies')").run();
+  const item = db.prepare("INSERT INTO items(id,library_id,kind,path,title,year,runtime,probed) VALUES(?,1,'movie',?,?,?,600,1)");
+  const films = [
+    [1, 'Star Wars Episode IV - A New Hope', 1977],
+    [2, 'Star Wars Episode I - The Phantom Menace', 1999],
+    [3, 'Rogue One - A Star Wars Story', 2016],
+  ];
+  for (const [id, title, year] of films) item.run(id, `/media/films/${id}.mkv`, title, year);
+  const ch = Number(db.prepare("INSERT INTO channels(key,kind,auto_name,enabled,item_count) VALUES('franchise:star-wars:movie','movie','Star Wars Saga',1,3)").run().lastInsertRowid);
+  db.prepare('INSERT INTO channel_items(channel_id,item_id) SELECT ?, id FROM items').run(ch);
+  const aired = () => db.prepare(`SELECT i.title AS t, p.start AS at FROM programmes p JOIN items i ON i.id=p.item_id
+    WHERE p.channel_id=? ORDER BY p.start`).all(ch);
+  return { db, ch, aired };
+}
+
+test('a franchise channel plays its roster in order and loops at the end', () => {
+  const { db, ch, aired } = saga();
+  ensureChannelSchedule(db, ch, NOW);
+  const rows = aired();
+  assert.ok(rows.length >= 4, `the window held only ${rows.length} programmes`);
+  assert.deepEqual(rows.slice(0, 4).map((r) => r.t), [
+    'Star Wars Episode I - The Phantom Menace',
+    'Rogue One - A Star Wars Story',
+    'Star Wars Episode IV - A New Hope',
+    'Star Wars Episode I - The Phantom Menace',
+  ], 'the saga did not play in order, or did not loop');
+});
+
+test('a franchise channel resumes after the film that last aired', () => {
+  const { db, ch, aired } = saga();
+  db.prepare('INSERT INTO programmes(channel_id,item_id,start,end) VALUES(?,3,?,?)').run(ch, NOW - 1200, NOW - 600);
+  ensureChannelSchedule(db, ch, NOW);
+  const next = aired().find((r) => r.at >= NOW - 600);
+  assert.equal(next?.t, 'Star Wars Episode IV - A New Hope', 'a restart played from the top of the roster instead of carrying on');
+});
+

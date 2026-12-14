@@ -7,6 +7,7 @@
 
 import { tx, getSettings } from './db.js';
 import { TALK } from './scanner.js';
+import { FRANCHISES, FRANCHISE_MIN_FILMS, matchFranchise } from './franchises.js';
 
 // ---- naming -------------------------------------------------------------
 
@@ -18,7 +19,9 @@ import { TALK } from './scanner.js';
 // The roster is explicit and append-only: an entry names the channels of one network, the genres each
 // answers to, and the number block its channels are allocated from. Array order means nothing, and a
 // genre that is not on the roster invents no channel of its own: the item falls to the medium's
-// catch-all, because a genre nobody funded is not a brand.
+// catch-all, because a genre nobody funded is not a brand. A franchise (`src/franchises.js`) reserves
+// numbers the same way but is not an entry here: it has no genre, and no shipped mark yet, so its
+// channel draws its name in the corner (`brandArt` answers null).
 const NETWORKS = [
   { id: 'nightshade', brand: 'Nightshade', tv: 110, film: 310, channels: [
     { kind: 'tv', name: 'Nightshade', genres: ['horror'] },
@@ -142,9 +145,10 @@ for (const n of NETWORKS) for (const c of n.channels) for (const g of c.genres) 
 // by a library that arrived before the horror shows did - cannot sit on the number a network is promised.
 const BANDS = { tv: [110, 299], movie: [310, 449], clips: [450, 499], music: [500, 599], live: [600, 699], radio: [800, 899] };
 /** `kind` + name -> the number the roster reserves for it; the map the one-time pass renumbers from. Keyed by
- * kind because a film studio and a television studio can share a name, and a live stream can carry one too. */
+ * kind because a film studio and a television studio can share a name, and a live stream can carry one too.
+ * A franchise reserves its block the same way, so a channel created later can never sit on 197 or 397. */
 const ROSTER_NUMBER = new Map();
-for (const n of NETWORKS) for (const c of n.channels) { const num = c.kind === 'tv' ? n.tv : n.film; if (num) ROSTER_NUMBER.set(`${c.kind}\u0000${c.name}`, num); }
+for (const n of [...NETWORKS, ...FRANCHISES]) for (const c of n.channels) { const num = c.kind === 'tv' ? n.tv : n.film; if (num) ROSTER_NUMBER.set(`${c.kind}\u0000${c.name}`, num); }
 /** Every number the roster reserves, whoever is asking: a slot belongs to its channel before that channel exists. */
 const RESERVED = new Set(ROSTER_NUMBER.values());
 /** The band a kind is allocated from; a kind with no band of its own (a group of clips, an odd one) lands in the nearest. */
@@ -504,7 +508,7 @@ export function inferChannels(db) {
 
   const rows = db.prepare(`
     SELECT i.id, i.kind, i.title AS i_title, i.show_id, i.year, i.runtime, i.studios, i.genres, i.artist, i.album, i.path, i.library_id, l.name AS lib_name, l.type AS lib_type, l.path AS lib_path, l.channel_group AS grp, l.group_mode AS gmode, l.enabled AS lib_enabled,
-      s.studios AS s_studios, s.genres AS s_genres, s.path AS s_path
+      s.studios AS s_studios, s.genres AS s_genres, s.path AS s_path, s.title AS s_title, s.year AS s_year
     FROM items i LEFT JOIN shows s ON s.id = i.show_id LEFT JOIN libraries l ON l.id = i.library_id WHERE i.runtime > 0 AND (i.kind <> 'track' OR i.runtime BETWEEN ? AND ?) ORDER BY i.year IS NULL, i.year, i.id`).all(trackMin, trackMax); // radio: no clips of a few seconds, no hour-long mixes (both adjustable); the oldest release of a song comes first
 
   // What the owner picked out of a library, keyed by the library each pick belongs to: a channel made of
@@ -528,6 +532,9 @@ export function inferChannels(db) {
     let u = units.get(key);
     if (!u) {
       u = { kind: ukind, ids: [], paths: [], showPath: null, seconds: 0, year: r.year, studios: new Map(), genres: new Map(), lib: r.library_id, libName: r.lib_name, libType: r.lib_type, album: r.album, title: talkTitle(r),
+        // what a franchise matches on: a film's own title, or the show's, never an episode's title
+        matchTitle: ukind === 'movie' ? (r.i_title || '') : (r.s_title || ''),
+        matchYear: ukind === 'movie' ? r.year : (r.s_year ?? r.year),
         grp: String(r.grp || '').trim(), mode: ukind === 'clip' ? 'single' : (r.gmode || 'inferred') }; // clips and interviews are only ever a channel of their own
       units.set(key, u);
     }
@@ -561,12 +568,37 @@ export function inferChannels(db) {
     }
   }
 
+  // Franchise membership is counted before a channel exists, so the threshold decides whether the
+  // brand appears at all: films are counted, television is weighed by runtime like every genre.
+  const franchiseHits = { tv: new Map(), movie: new Map() };
+  for (const u of units.values()) {
+    if (u.kind !== 'tv' && u.kind !== 'movie') continue;
+    const shape = { kind: u.kind, title: u.matchTitle, year: u.matchYear, studios: [...u.studios.values()].map((s) => s.norm) };
+    for (const f of FRANCHISES) if (matchFranchise(f, shape)) bump(franchiseHits[u.kind], f.id, u.kind === 'movie' ? 1 : u.seconds);
+  }
+
   const assign = new Map(); // channel key -> { kind, name, network, ids:Set }
   const put = (key, kind, name, ids, network = null) => {
     const c = assign.get(key) || { kind, name, network, ids: new Set() };
     if (c.kind !== kind && key.startsWith('group:') && !['music', 'clips'].includes(c.kind) && !['music', 'clips'].includes(kind)) c.kind = 'tv'; // films and shows in one group: scheduled as TV
     for (const id of ids) c.ids.add(id);
     assign.set(key, c);
+  };
+
+  /** Put a unit on every franchise channel it belongs to, once the brand has enough to be a channel. */
+  const franchisePlaced = (u) => {
+    const kind = u.kind === 'movie' ? 'movie' : 'tv';
+    const shape = { kind, title: u.matchTitle, year: u.matchYear, studios: [...u.studios.values()].map((s) => s.norm) };
+    let hit = false;
+    for (const f of FRANCHISES) {
+      const ch = f.channels.find((c) => c.kind === kind);
+      if (!ch) continue;
+      const enough = kind === 'movie'
+        ? (franchiseHits.movie.get(f.id) || 0) >= FRANCHISE_MIN_FILMS
+        : (franchiseHits.tv.get(f.id) || 0) >= minSec;
+      if (enough && matchFranchise(f, shape)) { put(`franchise:${f.id}:${kind}`, kind, ch.name, u.ids, f.id); hit = true; }
+    }
+    return hit;
   };
 
   for (const u of units.values()) {
@@ -600,6 +632,7 @@ export function inferChannels(db) {
           if (ch && (secs.tv.genre.get(k) || 0) >= minSec) { put(`tv:genre:${k}`, 'tv', ch.name, u.ids, ch.network); placed = true; }
         }
       }
+      if (franchisePlaced(u)) placed = true;
       if (!placed) put('tv:misc', 'tv', CATCH_ALL.tv.name, u.ids, CATCH_ALL.tv.network);
     } else if (u.kind === 'music' || u.kind === 'radio') {
       for (const [k, name] of u.genres) {
@@ -629,6 +662,7 @@ export function inferChannels(db) {
         const era = decadeName(d, 'movie');
         if (era && ((secs.movie.decade.get(d) || 0) >= minSec || d < 1960)) { put(key, 'movie', era.name, u.ids, era.network); placed = true; }
       }
+      if (franchisePlaced(u)) placed = true;
       if (!placed) put('movie:misc', 'movie', CATCH_ALL.movie.name, u.ids, CATCH_ALL.movie.network);
     }
   }

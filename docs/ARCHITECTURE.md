@@ -51,8 +51,9 @@ config.js  ←  db.js  ←  …every stateful module
 | `plex.js` | config, db | mediaserver, server |
 | `mediaserver.js` | config, db, navidrome, plex | broadcaster, scanner, server |
 | `scanner.js` | nfo, db, config, media, iptv, mediaserver | channels, server |
-| `channels.js` | db, scanner | server |
-| `scheduler.js` | db, promo, tts, daypart | broadcaster, iptvout, server |
+| `channels.js` | db, scanner, franchises | server |
+| `franchises.js` | — | channels, scheduler |
+| `scheduler.js` | db, promo, tts, daypart, franchises | broadcaster, iptvout, server |
 | `broadcaster.js` | hw, config, media, scheduler, db, logos, tts, lyrics, mediaserver, streams, iptv | server |
 | `guide.js` | — (takes `app`) | server |
 | `auth.js` | `node:crypto` | server |
@@ -74,6 +75,7 @@ and the rest of this document cites those lines.
 | `nfo.js` | a forgiving `.nfo` reader: missing element → empty value, repeated tags → always arrays |
 | `scanner.js` | folders and servers into rows, incremental by mtime, and every removal decided by `safeRemovals` |
 | `channels.js` | inference keyed by `key`, with the user's name and number in overrides so an edit survives a rescan |
+| `franchises.js` | the brands that are a body of work, with the patterns that place a title and the order a marathon plays in |
 | `scheduler.js` | the only writer of `programmes` and `blocks`; planned ahead, persisted, and stable across a rescan |
 | `daypart.js` | two pure functions (classify, weight) so the taste of a schedule is testable without a database |
 | `promo.js` | the announcement script, pure, so the wording can be tested |

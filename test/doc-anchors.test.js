@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 // lookup that had moved 160 lines down. A module outside `src/` now resolves too, and a sentence that names
 // no symbol is only ever held to the blank-line rule - so the correction carries a name beside its number.
 //
-// A citation that points at a comment is allowed - `docs/SCHEDULE.md` cites `scheduler.js:8-13`
+// A citation that points at a comment is allowed - `docs/SCHEDULE.md` cites `scheduler.js:9-15`
 // deliberately - but a sentence that names a symbol may not land outside it.
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');

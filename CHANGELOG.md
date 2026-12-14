@@ -13,6 +13,15 @@ here.
 
 ### Added
 
+- **Franchise channels.** A library holding Marvel, DC, Star Wars or Bond content now gets that brand's
+  channels beside its genre channels: *Marvel* and *Marvel Multiverse*, *DC* and *DC Universe*, *Star
+  Wars* and *Star Wars Saga*, and *Bond*. Membership is a rule over titles and studio credits rather
+  than a genre, so *Sling Blade* stays off Marvel and *Judge Dredd* stays off DC, and a film franchise
+  appears at three films. Each film channel plays in the order its story asks for - Star Wars runs
+  Episode I-III, *Solo*, *Rogue One*, IV-IX, and the Marvel channel runs the MCU timeline before the
+  legacy titles - then loops; a television channel plays the earlier show first, episodes in order.
+  `src/franchises.js`, `src/channels.js`, `src/scheduler.js`, `docs/CHANNELS.md`. Proved by
+  `test/franchises.test.js`, `test/channelnames.test.js` and `test/scheduler.test.js`.
 - **Skip Ads is on the phone.** While an advert break is on air the phone app puts a semi-transparent
   **Skip ads** pill over the picture - drawn from the server's own verdict, so never over a program or a
   switched-off channel - and a tap cuts the break for every viewer of that channel. It sits outside the

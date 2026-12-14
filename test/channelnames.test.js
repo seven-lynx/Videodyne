@@ -307,3 +307,32 @@ test('the lead follows the family the roster already placed, and the network whe
   assert.equal(popupLead({}), 'Did you know? ');
   assert.equal(popupLead({ label: 'polka', network: 'strobe' }), 'Studio note: ', 'the network answers when the genre does not');
 });
+
+// A franchise is a roster entry like a genre, but its membership is a rule over the library: the film
+// channel and the television channel are two, 200 apart, and a title that only carries a brand's word
+// inside another one stays off them.
+test('a franchise is two channels, and a title that sounds like one is not on them', () => {
+  const { db, lib, film, show, channels, done } = fresh('wbtv-franchise-');
+  try {
+    const films = lib('Films', 'movies'), shows = lib('Shows', 'tv');
+    for (const t of ['Iron Man', 'The Avengers', 'Blade']) film(films, t, 'Action');
+    film(films, 'Sling Blade', 'Drama');
+    film(films, 'Blade Runner', 'Science Fiction');
+    show(shows, "X-Men '97", 'Animation');
+
+    inferChannels(db);
+    const marvel = channels().filter((c) => c.network === 'marvel');
+    const movie = marvel.find((c) => c.kind === 'movie');
+    const tv = marvel.find((c) => c.kind === 'tv');
+    assert.ok(movie && tv, `Marvel made ${marvel.map((c) => c.name).join(', ') || 'no channel'}`);
+    assert.equal(movie.name, 'Marvel Multiverse');
+    assert.equal(movie.number, 397);
+    assert.equal(movie.item_count, 3, 'Blade is Marvel; Sling Blade and Blade Runner are not');
+    assert.equal(tv.name, 'Marvel');
+    assert.equal(tv.number, 197);
+    assert.equal(tv.item_count, 3, 'the show is one unit, and its three episodes are its items');
+    const titles = db.prepare(`SELECT i.title FROM channel_items ci JOIN items i ON i.id=ci.item_id
+      WHERE ci.channel_id=(SELECT id FROM channels WHERE key='franchise:marvel:movie')`).all().map((r) => r.title).sort();
+    assert.deepEqual(titles, ['Blade', 'Iron Man', 'The Avengers']);
+  } finally { done(); }
+});

@@ -13,11 +13,11 @@ Terms that mean something specific here, with the file that decides them.
 | **block** | one playable piece inside a program. A program is usually several blocks | `db.js:90-96` |
 | **segment** | a 4-second HLS file written by ffmpeg; what a player actually fetches | `broadcaster.js` `SEG_SECONDS` |
 | **run** | one ffmpeg process, one block; `r<n>_<seg>.ts` is its output | `runFfmpeg` `broadcaster.js:721-752` |
-| **reel** | an advert longer than 10 minutes — a recorded ad break, entered at a random offset unless its adverts were cut out at import (`ads.cuts`) | `scheduler.js:105` `REEL`, `adSpots` `scheduler.js:183` |
-| **ident** | a short station identity clip before a program: generated, or one of yours | `IDENT_SECONDS` `scheduler.js:269`, `runIdent` `broadcaster.js:691-711` |
+| **reel** | an advert longer than 10 minutes — a recorded ad break, entered at a random offset unless its adverts were cut out at import (`ads.cuts`) | `scheduler.js:125` `REEL`, `adSpots` `scheduler.js:203` |
+| **ident** | a short station identity clip before a program: generated, or one of yours | `IDENT_SECONDS` `scheduler.js:289`, `runIdent` `broadcaster.js:691-711` |
 | **promo** | the "coming up next" announcement: a script, then a Piper recording | `promo.js`, `tts.js` |
-| **closedown / sign-off** | the overnight test card | `signOffEnd` `scheduler.js:293-305` |
-| **horizon** | how far ahead the schedule exists: 14 hours | `HORIZON_HOURS` `scheduler.js:16` |
+| **closedown / sign-off** | the overnight test card | `signOffEnd` `scheduler.js:313-334` |
+| **horizon** | how far ahead the schedule exists: 14 hours | `HORIZON_HOURS` `scheduler.js:17` |
 | **dayparting** | leaning the schedule towards what suits the hour, by genre and age rating | `daypart.js` |
 | **era ad** | an advert whose year matches the program's | `daypart.js:guessAdYear` |
 | **`ms://` path** | an item that lives on a media server: `ms://<sourceId>/<ref>`, resolved only at play time | `mediaserver.js`, `plex.js`, `navidrome.js` |
