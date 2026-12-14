@@ -31,6 +31,13 @@ here.
 
 ### Fixed
 
+- **The banner says "Tuning…" instead of "Paused" while a channel is coming in.** Switching to a cold
+  channel, or landing on one that is in an ad break, showed **Paused** until the first frame arrived,
+  because the badge read the video element alone - and an element waiting for its stream is paused. The
+  banner now names the wait: **Tuning…** until a channel's first frame, **Loading…** for a film,
+  **Buffering…** when a picture that has played is waiting, and **Paused** only for the viewer's own
+  press. `public/app.js`, `public/playstate.js`, `docs/FEATURES.md`, `docs/CLIENTS.md`. Proved by
+  `test/playstate.test.js`.
 - **A paused channel is kept for the pause buffer, not 25 seconds.** `pauseBufferMinutes` says "how long you
   can pause live TV" and only ever sized the rewind window; a picture that stopped fetching the playlist was
   forgotten after 25 seconds and the channel was stopped, deleting the window it had paused into. A client now

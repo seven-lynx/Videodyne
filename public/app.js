@@ -1,4 +1,5 @@
 import { resolveKey, VOLUME_STEP } from './keymap.js'; // the key table and the volume step it dispatches
+import { playLabel, fmtClock } from './playstate.js'; // the badge's one word, from the two facts the element cannot say
 import * as od from './ondemand.js'; // the library view: the grid, its detail pages and the series page
 
 // replaceChildren stringifies null/arrays; make it behave like h() children
@@ -775,11 +776,14 @@ async function showInfo(p, ch) {
 const PLAY_BACKOFF = [1000, 2000, 4000, 8000]; // four tries after the first refusal; the media events keep asking
 let wantFrame = false, wantTries = 0, wantTimer = 0, wantSaid = false;
 let soundBlocked = false; // the browser refused sound, so the picture plays muted until a key gives it back
+let viewerPaused = false; // the viewer's own pause: the only one the badge may call by that name
+let started = false; // a frame has moved since this source was chosen, so "still tuning" is no longer the truth
 
 /** Ask for a frame now, and again while the source is still arriving. */
 function wantPlay() {
   clearTimeout(wantTimer); wantTimer = 0;
   wantFrame = true; wantTries = 0; wantSaid = false; // a new tune is a new thing to say
+  viewerPaused = false; // a frame is being asked for, so a pause from here on is not the viewer's
   tryPlay();
 }
 
@@ -827,6 +831,7 @@ video.addEventListener('loadeddata', () => { if (wantFrame) tryPlay(); });
 video.addEventListener('playing', () => {
   clearTimeout(wantTimer); wantTimer = 0;
   wantFrame = false; // a frame is moving, so the want is answered
+  started = true; // and the badge can stop saying it is still tuning
 });
 
 // ---- holding a paused channel -------------------------------------------------
@@ -888,6 +893,7 @@ function leave() {
   if (S.playing != null) fetch(`/live/${S.playing}/stop?v=${viewer}`, { method: 'POST', keepalive: true }).catch(() => {});
   stopAiring();
   stopWanting(); // the frame this channel was waiting for is not wanted any more
+  started = false; viewerPaused = false; // the next source has painted nothing yet, and nobody has paused it
   resumeAt = 0; // a hop armed by a skip belongs to the channel being left
   liveUrl = ''; // the channel being left is not the one a pause holds open
   S.hls?.destroy(); S.hls = null;
@@ -1070,8 +1076,6 @@ function behindSec() {
   if (!S.hls || !S.hls.liveSyncPosition) return 0;
   return Math.max(0, S.hls.liveSyncPosition - video.currentTime);
 }
-const fmtClock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-
 function renderOsd() {
   const osd = $('#osd');
   if (osdDigits) return paintOsd(osd, `digits|${osdDigits}`, () => [h('span', { class: 'n' }, osdDigits + '_')]);
@@ -1082,7 +1086,8 @@ function renderOsd() {
   const behindRaw = ch ? behindSec() : 0, behind = behindRaw > 20 ? behindRaw : 0; // a few seconds of live latency is normal
   const t = Date.now() / 1000 - behind;                                    // the broadcast time we are actually watching
   const cur = ch ? currentOf(ch, t) : null, nxt = ch ? nextOf(ch, t) : null;
-  const state = video.paused ? '⏸ Paused' : behind ? `⏪ ${fmtClock(behind)} behind live` : '';
+  // the element cannot say why it is paused, so the badge asks the two facts the page keeps (playstate.js)
+  const state = playLabel({ live: !!ch, viewerPaused, started, paused: video.paused, readyState: video.readyState, behind });
   // music and radio: follow the track being watched (a programme is half an hour of tracks)
   const trk = cur?.trk?.find((x) => x[0] <= t && x[1] > t);
   const nxtTrk = trk && cur.trk.find((x) => x[0] >= trk[1] - 1 && x !== trk);
@@ -1259,7 +1264,7 @@ video.addEventListener('play', () => { if (S.playing != null) showOsd(3000); });
 // transport a film gets: the two are one pair of keys over two very different sources (ODPL A4)
 function togglePause() {
   if (S.playing == null && !S.playingVod) return;
-  if (video.paused) wantPlay(); else { stopWanting(); video.pause(); } // a viewer's own pause is never undone by the rule
+  if (video.paused) wantPlay(); else { viewerPaused = true; stopWanting(); video.pause(); } // a viewer's own pause is never undone by the rule
   paintTransport();
 }
 
