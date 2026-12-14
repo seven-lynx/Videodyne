@@ -98,6 +98,15 @@ class ApiTest {
         }
     }
 
+    @Test fun aPausedChannelCarriesTheHoldOnItsOwnPlaylist() {
+        // the server keeps a viewer for `pauseBufferMinutes` only when the request says so, and a client timer
+        // dies with the screen, so the hold has to be the request itself (`src/server.js`)
+        val api = Api("192.168.1.110:8420", "s3cr3t")
+        assertEquals("http://192.168.1.110:8420/live/7/index.m3u8?v=viewer1&hold=1", api.holdUrl(7, "viewer1"))
+        assertTrue("the hold is a different request, not the same one", api.holdUrl(7, "viewer1").startsWith(api.liveUrl(7, "viewer1")))
+        assertTrue("the key still travels as a header", !api.holdUrl(7, "viewer1").contains("s3cr3t"))
+    }
+
     @Test fun aServerWithNoPasswordSendsNoHeader() {
         assertEquals(emptyMap<String, String>(), Api("192.168.1.110:8420").headers)
     }

@@ -15,7 +15,6 @@ import androidx.lifecycle.viewModelScope
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
-import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -139,6 +138,12 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     /** Bytes on disk for a transfer in flight, kept apart from the index so a bar moves without a file read. */
     var downloadArrived by mutableStateOf<Map<Int, Long>>(emptyMap())
 
+    // Every field the block below reads has to be declared ABOVE it. Kotlin runs property initializers and
+    // `init` blocks in textual order, so a field further down is still `null` here - `syncRows()` read
+    // `serverRows` that way and threw in the constructor on every launch (#286), which no gate catches because
+    // no Android unit test can construct an `AndroidViewModel`.
+    private var serverRows: List<Rail> = emptyList()      // the rails the server composed; `libRows` is these behind the kept shelf
+
     init {
         store.onChange = { downloads = store.list(); syncRows() } // a kept film joins the shelf the moment its file lands
         store.onProgress = { item, have -> downloadArrived = downloadArrived + (item to have) }
@@ -163,7 +168,6 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     private var retries = 0
     private var baselineOffsetMs: Long? = null     // the normal live latency, so "behind live" only counts time we've given up
     private var libTicket = 0                      // the answer that decides whose page lands: a slow page must not overwrite a later click's
-    private var serverRows: List<Rail> = emptyList()      // the rails the server composed; `libRows` is these behind the kept shelf
     private var deleteArm: Pair<Int, Long>? = null        // a held OK armed a delete on a kept film: its item, and when that lapses
     private val heroPlots = mutableMapOf<Int, String>()  // one line of plot per hero, asked once per item
     private var lastVodReport = 0.0                // seconds, in the film's own clock
@@ -220,7 +224,13 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
                 // time, at most every 9 s) for as long as this channel is selected, so a blip in the night never leaves an error screen.
                 // A 4xx answers the same however often we ask - a withdrawn key, a channel that is gone - so
                 // stop and show the sentence instead of spinning: each rejected key is counted by the server.
-                val http = (error.cause as? HttpDataSource.InvalidResponseCodeException)?.responseCode
+                val invalid = error.cause as? HttpDataSource.InvalidResponseCodeException
+                val http = invalid?.responseCode
+                // ...except a segment, which 404s when the rolling window moved on under a pause, a rewind or a
+                // picture that had drifted: the channel is still on air, so go back to the edge and keep it
+                if (Retry.behindLive(invalid?.dataSpec?.uri?.toString(), http)) {
+                    seekToDefaultPosition(); prepare(); baselineOffsetMs = null; return
+                }
                 if (http != null && !Retry.worthRetrying(http)) {
                     stopStream(); playingId = null; buffering = false
                     status = Api.describe(HttpStatus(http), api.base)
@@ -242,6 +252,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
 
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                 paused = !playWhenReady
+                if (paused && playingId != null) holdChannel() // a paused picture asks the server to keep the channel
                 // the info banner stays up while paused
                 osdUntil = if (paused) Long.MAX_VALUE else System.currentTimeMillis() + 4500
             }
@@ -504,10 +515,22 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     private fun startStream(channelId: Int) {
         baselineOffsetMs = null
         paused = false; behindSec = 0.0
-        player.setMediaItem(MediaItem.Builder().setUri(api.liveUrl(channelId, viewer)).setMimeType(MimeTypes.APPLICATION_M3U8)
-            .setLiveConfiguration(MediaItem.LiveConfiguration.Builder().setMinPlaybackSpeed(1f).setMaxPlaybackSpeed(1f).build()).build())
+        player.setMediaItem(LiveRules.liveItem(api.liveUrl(channelId, viewer)))
         player.prepare()
         player.playWhenReady = true
+    }
+
+    /**
+     * Tell the server this channel is paused, once.
+     *
+     * A viewer is counted by the playlist request the server answers and is forgotten 25 seconds after the
+     * last one, which stops the encoder and deletes the window the pause was building. A timer here would not
+     * survive a sleeping phone - Doze suspends it - so the request carries a hold instead: the server owns the
+     * duration (`pauseBufferMinutes`), and the next ordinary request ends it.
+     */
+    private fun holdChannel() {
+        val id = playingId ?: return
+        viewModelScope.launch { runCatching { api.hold(id, viewer) } }
     }
 
     private fun stopStream() {

@@ -11,6 +11,19 @@ here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A paused channel is kept for the pause buffer, not 25 seconds.** `pauseBufferMinutes` says "how long you
+  can pause live TV" and only ever sized the rewind window; a picture that stopped fetching the playlist was
+  forgotten after 25 seconds and the channel was stopped, deleting the window it had paused into. A client now
+  asks once - `GET /live/:id/index.m3u8?v=<viewer>&hold=1` - and the server keeps that viewer until the buffer
+  runs out (`0` keeps the old rule exactly), with the next ordinary request clearing the hold. The reaper's
+  rule is `reapViewers` in `src/broadcaster.js`, tested without an encoder.
+- **A remote channel stops freezing every few minutes.** Both players bound their distance from the live edge
+  - six segments, with up to 1.2x to close the gap - instead of keeping whatever drift a slow minute gave
+  them for the rest of the program, and a segment that has aged out sends the picture back to live rather
+  than ending the channel or asking for the same missing fragment forever.
+
 ## [0.4.0] - 2026-12-12
 
 ### Added
