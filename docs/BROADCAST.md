@@ -110,6 +110,13 @@ segments — there is no second playlist and no separate buffer to keep in sync.
 (`:209-224`) emits the last `windowSegs` entries with `#EXT-X-MEDIA-SEQUENCE`, and a
 `#EXT-X-DISCONTINUITY` at each run boundary so a player knows the encoder restarted between blocks.
 
+The players bound their own distance from that edge. The web UI starts three segments behind it and allows
+six before pulling the picture back, closing the gap at up to 1.2x (`liveMaxLatencyDurationCount` and
+`maxLiveSyncPlaybackRate`, `public/app.js`); the Android app opens every channel through `LiveRules`
+(`android/app/src/main/java/com/videodyne/LiveRules.kt`), which is the same three-and-six. A player with no
+ceiling keeps whatever drift a slow minute gave it for the rest of the program, and on a link that is one
+segment short that is a rebuffer every few minutes.
+
 Files are kept a little longer than they are advertised — `windowSegs + 6` before the oldest is dropped
 (`:200`) — which absorbs a player that is a segment behind. A dropped file the OS refuses to unlink is
 parked by `createReaper` and retried on the next sync, reported once if it never comes free; stopping
@@ -137,10 +144,11 @@ playlist request alone it would be forgotten 25 s in — and `stop()` deletes th
 So a paused client sends **one** request, `GET /live/:id/index.m3u8?v=<viewer>&hold=1`, and `hold()`
 (`:184-188`) keeps that viewer until `pauseBufferMinutes` runs out — the setting's own promise, "how long you
 can pause live TV" (`src/db.js:278`), 0 meaning no hold at all. The next ordinary playlist request clears it,
-because a viewer fetching the playlist is watching again, and `leave()` clears it at once. The reaper's rule
-is `reapViewers` (`:68-72`), pure and tested on its own; the channel is still stopped the moment nobody is
-left. A pause therefore holds the encoder and its share of the uplink for as long as the buffer lasts, which
-is the cost of the window being there when the viewer comes back.
+because a viewer fetching the playlist is watching again, and `leave()` clears it at once. A timer on the
+client cannot do the same job: a hidden tab and a phone in Doze both throttle one to nothing. The reaper's
+rule is `reapViewers` (`:68-72`), pure and tested on its own; the channel is still stopped the moment nobody
+is left. A pause therefore holds the encoder and its share of the uplink for as long as the buffer lasts,
+which is the cost of the window being there when the viewer comes back.
 
 A skip is the other end of that same window. `POST /api/channels/:id/skip` takes the break off the
 *schedule* and kills the run on air (`skipBreak`, `:458-465`), which ends it on the stream at that
