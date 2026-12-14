@@ -461,7 +461,7 @@ test('the address a viewer types takes the published port, whatever the scheme a
 });
 
 test('a build can carry a preset, this tree carries none, and a forgotten server stays forgotten', () => {
-  // A channel is handed to a tester with the server in it (plan `90-beta`, D2/D5): the staging copy of
+  // A channel is handed to a tester with the server in it: the staging copy of
   // `source/preset.brs` answers the address and the key, and this tree's copy answers empty, because the
   // owner's address and key are not a repository's to hold. The fallback is what makes the rest of it
   // worth having - a stored value still wins, and "Forget this server and its key" stores an empty value

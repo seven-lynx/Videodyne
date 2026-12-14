@@ -224,6 +224,11 @@ http://<your-server>:8420/iptv/playlist.m3u?key=<access key>
 http://<your-server>:8420/iptv/epg.xml?key=<access key>
 ```
 
+A build made for a tester is the fourth way in: it arrives holding the address and the key, so nothing is
+typed on the device at all. [CONNECT.md](CONNECT.md) section *Handing a tester a build* is the list of what
+to give them, the warning about what such a package holds, and the one command that says whether their
+network carries IPv6 - which is the question that decides whether Route D's door reaches them.
+
 ## 6. Tune it for a mobile link
 
 Away from home the limit is usually your **upload**, not the phone's download, and one setting decides

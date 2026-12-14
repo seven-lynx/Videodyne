@@ -1,7 +1,7 @@
 package com.videodyne
 
 /**
- * What a build already holds, and when it is allowed to speak (`90-beta/b1`).
+ * What a build already holds, and when it is allowed to speak.
  *
  * A preset is a courtesy to a tester, never an override: an address someone typed wins, and an address
  * someone cleared stays cleared, because a forgotten server that came back on the next launch was never

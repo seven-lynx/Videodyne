@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * What a build holds against what a viewer typed (`90-beta/b1`): a preset answers only a name never written,
+ * What a build holds against what a viewer typed: a preset answers only a name never written,
  * so a typed address wins and a cleared one stays cleared. Held here, so the rule is proven with no device
  * and no `SharedPreferences`.
  */

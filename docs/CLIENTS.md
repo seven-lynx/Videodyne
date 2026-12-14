@@ -80,7 +80,8 @@ writes a URL to a log. The Roku's address row reads the scheme in any letter cas
 typed scheme speaks when no port is typed (`roku/source/api.brs`) - the published `8420` for a plain
 address, the TLS door `8443` (`src/config.js:151`) for a typed `https://` - so the server's IP alone is
 enough, and a beta build can arrive holding the address and the key it was built with
-(`roku/source/preset.brs`, `90-beta`).
+(`roku/source/preset.brs`) - `roku/README.md` has the staging copy that fills it in, and
+[CONNECT.md](CONNECT.md) the section a tester is handed.
 
 Android asks for the guide with `slim=1` (`Api.kt`), which is the same payload with empty fields
 removed — the difference between a comfortable and an uncomfortable response on a TV box.
