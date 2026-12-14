@@ -32,6 +32,14 @@ here.
   - six segments, with up to 1.2x to close the gap - instead of keeping whatever drift a slow minute gave
   them for the rest of the program, and a segment that has aged out sends the picture back to live rather
   than ending the channel or asking for the same missing fragment forever.
+- **A skipped break ends on the picture on the Roku, not on the spots.** The server cuts the break the
+  instant the button is pressed, but the box keeps playing the advert fragments its `Video` node already
+  holds, so a press still showed the rest of the break. The channel now reads the window's end at the
+  press and seeks to it once twelve seconds of program follow - the same cushion the web player keeps,
+  because landing at the cut itself would park the picture in front of an encoder back at 1x.
+  `roku/source/player.brs`, `roku/manifest` (build 26), `roku/README.md`. Proved by the source case in
+  `test/roku-client.test.js`; the press itself is a stopwatch on the box.
+
 
 ## [0.4.0] - 2026-12-12
 

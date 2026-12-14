@@ -205,6 +205,7 @@ picture, the library and Skip Ads all drew at channel 0.2.12 build 24, with the 
   `container` becomes the node's `streamFormat`, and the box's own decoder decides. A file it cannot decode
   costs one sentence naming the container and keeps the remote alive, and so does a start that never
   reaches a frame - 25 seconds, then the guide.
+- **The Roku's picture carries no latency ceiling.** Its `Video` node has no playback rate to close a gap with, so a missed segment is recovered by re-opening the channel at live (the retry timer) rather than by speeding up; a slow link there reads a rebuffer, not the drift the web and Android players bound. The trade is deliberate: the alternative on a set-top box is a seek that lands on an encoder back at 1x.
 - **The desktop app is a shell around the web UI**, not a fourth UI. It can point at another machine's
   server, or carry one itself: `src/server.js` runs as a child of the window (`desktop/embedded.js`),
   on port 8420 or the next free one, and is restarted with a backoff if it dies. Closing the window

@@ -12,6 +12,7 @@ sub playerInit()
     m.pausedAt = 0
     m.behindSec = 0
     m.baseline = invalid
+    m.resumeAt = 0
     m.canSkip = false
     m.retries = 0
     m.buffering = false
@@ -65,6 +66,7 @@ sub playerTune(channelId as dynamic, fullscreen as boolean)
     m.pausedAt = 0
     m.behindSec = 0
     m.baseline = invalid
+    m.resumeAt = 0
     m.canSkip = false
     m.retries = 0
     m.buffering = true
@@ -181,6 +183,7 @@ sub playerStop()
     m.buffering = false
     m.paused = false
     m.behindSec = 0
+    m.resumeAt = 0
     m.mode = "guide"
     m.guideVisible = true
     guideSelectRow(m.selRow)
@@ -397,6 +400,7 @@ sub playerGoLive()
     m.paused = false
     m.behindSec = 0
     m.baseline = invalid
+    m.resumeAt = 0
     m.osdUntil = localSeconds() + 5
     render()
 end sub
@@ -437,6 +441,9 @@ end sub
 sub playerSkipAds()
     if m.playingId = 0 or not m.canSkip then return
     m.canSkip = false
+    ' The edge at the press: the end of the last segment the killed run finished, which is where the next
+    ' run's PTS starts. Read before the request; the tick applies the hop once the window is past it.
+    if m.video <> invalid then m.resumeAt = m.video.duration
     render()
     netPost("skip", apiPath("skip", m.playingId), "{}", "skip", invalid)
 end sub
@@ -528,6 +535,20 @@ sub onTick()
             m.behindSec = behind
         end if
     end if
+    ' A skipped break: move to where the program resumed, once the window carries a cushion of program past
+    ' the cut - the same twelve seconds the web player's live sync point holds, so the seek lands on a
+    ' buffered picture rather than at the encoder that has gone back to 1x (`public/app.js`, `hopPastBreak`).
+    if m.resumeAt > 0 and m.playingVod = invalid and m.video <> invalid then
+        windowMs = m.video.duration
+        if windowMs > 0 and windowMs - m.resumeAt >= 12 then
+            playerSeekTo(m.resumeAt)
+            m.resumeAt = 0
+            m.paused = false
+            m.behindSec = 0
+            m.baseline = invalid
+        end if
+    end if
+
     if m.toastText <> "" and localSeconds() > m.toastUntil then
         m.toastText = ""
         layoutToast()
