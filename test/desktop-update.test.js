@@ -44,12 +44,13 @@ test('only the installer and the AppImage replace themselves; every other copy i
   }
 });
 
-test('the check allows prereleases: every desktop release is one, so without it nothing is ever found', () => {
+test('the check allows prereleases, so a copy from either stretch finds the newest one', () => {
   assert.deepEqual(feed(), { allowPrerelease: true });
   const yml = read('.github/workflows/desktop.yml');
-  // the fact feed() is written around: a release marked prerelease, and never GitHub's "latest"
-  assert.match(yml, /prerelease: true/, 'the desktop releases really are prereleases');
-  assert.match(yml, /make_latest: false/, 'and make_latest is never moved, so /releases/latest answers nothing');
+  // the fact feed() is written around: a tag publishes a full release, and the builds before it were
+  // all prereleases - a check that filtered them out would strand every copy installed from one
+  assert.match(yml, /prerelease: false/, 'the desktop releases are full releases now');
+  assert.match(yml, /make_latest: true/, 'and the newest one takes GitHub\'s latest slot');
 });
 
 test('a note names the newer version first, because that is the number being compared', () => {
