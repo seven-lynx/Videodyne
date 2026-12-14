@@ -97,7 +97,7 @@ Every client implements the same shape, because they render the same `/api/epg` 
   kind, which is the kind until a pack declares one — so a live music station is a music channel in all
   three guides, and a station answers neither Networks nor Genres;
 - **pause and rewind** inside the server's window, with a "return to live" action;
-- an info banner with a progress bar, "N min left", what is next, and how far behind live the viewer is (in fullscreen the info key folds the poster, title and a two-line description of what is airing into that same banner);
+- an info banner with a progress bar, "N min left", what is next, and how far behind live the viewer is (in fullscreen the info key folds the poster, title and a two-line description of what is airing into that same banner); the state word is the picture's, not the element's — **Tuning…** until a channel's first frame, **Loading…** for a film, **Buffering…** when a picture that has played is waiting, **Paused** only for the viewer's own press (the web and both Android apps; the Roku's banner stays up through the same wait);
 - **channel surfing**: number entry, channel up/down, last channel;
 - nine themes (Classic, Vintage, 90s, Modern, Aero, Teletext, Synthwave, and two Satellite looks).
 
