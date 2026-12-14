@@ -89,7 +89,8 @@ CREATE TABLE IF NOT EXISTS ads (
   id INTEGER PRIMARY KEY, title TEXT, source TEXT UNIQUE, file TEXT,
   duration REAL DEFAULT 0, status TEXT DEFAULT 'pending', error TEXT, kind TEXT NOT NULL DEFAULT 'all',
   library_id INTEGER REFERENCES libraries(id) ON DELETE CASCADE,
-  cuts TEXT -- the adverts a recorded break holds (JSON [{start,len}], from media.js detectCuts); NULL = one spot
+  cuts TEXT, -- the adverts a recorded break holds (JSON [{start,len}], from media.js detectCuts); NULL = one spot
+  gain REAL NOT NULL DEFAULT 0 -- how much quieter this spot airs, in dB (applied by broadcaster.js runContent); 0 = the file's own level
 );
 -- AD1's rotation window: the break an advert last aired in, per channel, so the window outlives a
 -- schedule pass. A settings key cannot hold it - setSettings drops any key that is not in DEFAULTS,
@@ -101,6 +102,13 @@ CREATE TABLE IF NOT EXISTS ads_shown (
   PRIMARY KEY (ad_id, channel_id)
 );
 CREATE INDEX IF NOT EXISTS idx_ads_shown_ch ON ads_shown(channel_id);
+-- What was done to a spot from Setup > Diagnostics: quieter, or out of the pool for good. No foreign key
+-- on purpose - the point of the record is the spot that is gone, so the title and the source are copied
+-- in and the row outlives the advert it names (src/adreview.js, src/ads.js recordAdAction).
+CREATE TABLE IF NOT EXISTS ad_actions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, action TEXT NOT NULL,
+  ad_id INTEGER, title TEXT, source TEXT, channel_id TEXT, detail TEXT
+);
 CREATE TABLE IF NOT EXISTS programmes (
   id INTEGER PRIMARY KEY, channel_id INTEGER NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
   item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE, start REAL NOT NULL, end REAL NOT NULL
@@ -251,6 +259,9 @@ export function migrate(db) {
   }
   // older DBs: the adverts a recorded break holds, so one reel can air as its individual spots (media.js detectCuts)
   if (!db.prepare('PRAGMA table_info(ads)').all().some((c) => c.name === 'cuts')) db.exec('ALTER TABLE ads ADD COLUMN cuts TEXT');
+  // older DBs: how much quieter a spot airs than its own file, in dB (Diagnostics, src/adreview.js). The
+  // ALTER leaves it at the end of the table, which is where `SCHEMA` declares it as well.
+  if (!db.prepare('PRAGMA table_info(ads)').all().some((c) => c.name === 'gain')) db.exec('ALTER TABLE ads ADD COLUMN gain REAL NOT NULL DEFAULT 0');
   // a language chosen for a whole show, so its next episode starts on the same track (NULL = the global setting)
   if (!db.prepare('PRAGMA table_info(shows)').all().some((c) => c.name === 'audio_pref')) db.exec('ALTER TABLE shows ADD COLUMN audio_pref TEXT');
 }

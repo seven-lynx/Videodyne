@@ -11,6 +11,14 @@ here.
 
 ## [Unreleased]
 
+### Changed
+
+- **Removing an advert no longer leaves its file behind.** The unlink now waits out a spot that is
+  still airing and retries, instead of failing in silence on Windows with the row gone and the file
+  orphaned. The removal is also written to a new `ad_actions` table that keeps the title and the
+  source of what it names, so the record outlives a spot taken out of the pool.
+  `src/ads.js`, `src/db.js`. Proved by `test/ad-review.test.js` and `test/db-schema.test.js`.
+
 ## [0.5.0] - 2026-12-14
 
 ### Added
