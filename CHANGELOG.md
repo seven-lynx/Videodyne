@@ -22,9 +22,99 @@ here.
   legacy titles - then loops; a television channel plays the earlier show first, episodes in order.
   `src/franchises.js`, `src/channels.js`, `src/scheduler.js`, `docs/CHANNELS.md`. Proved by
   `test/franchises.test.js`, `test/channelnames.test.js` and `test/scheduler.test.js`.
+- **Skip Ads is on the phone.** While an advert break is on air the phone app puts a semi-transparent
+  **Skip ads** pill over the picture - drawn from the server's own verdict, so never over a program or a
+  switched-off channel - and a tap cuts the break for every viewer of that channel. It sits outside the
+  transport bar, so a press is there while the break plays rather than after a tap brings the controls back.
+  `android/app/src/phone/java/com/videodyne/ui/PhoneScreens.kt` (`PlayerPane`), `docs/CLIENTS.md`,
+  `docs/FEATURES.md`.
 
 ### Fixed
 
+- **A paused channel is kept for the pause buffer, not 25 seconds.** `pauseBufferMinutes` says "how long you
+  can pause live TV" and only ever sized the rewind window; a picture that stopped fetching the playlist was
+  forgotten after 25 seconds and the channel was stopped, deleting the window it had paused into. A client now
+  asks once - `GET /live/:id/index.m3u8?v=<viewer>&hold=1` - and the server keeps that viewer until the buffer
+  runs out (`0` keeps the old rule exactly), with the next ordinary request clearing the hold. The reaper's
+  rule is `reapViewers` in `src/broadcaster.js`, tested without an encoder.
+- **A remote channel stops freezing every few minutes.** Both players bound their distance from the live edge
+  - six segments, with up to 1.2x to close the gap - instead of keeping whatever drift a slow minute gave
+  them for the rest of the program, and a segment that has aged out sends the picture back to live rather
+  than ending the channel or asking for the same missing fragment forever.
+- **A skipped break ends on the picture on the TV and the phone, not on the spots.** The server cuts
+the break the instant the button is pressed, but the player keeps playing the advert fragments it
+already holds - three target durations behind the edge, and further behind if its picture had drifted -
+so a press still showed the rest of the spots. Both Android apps now read the window end at the press
+and seek there from the one-second tick once twelve seconds of program follow it, the same cushion the
+web player keeps; landing at the cut itself would park the picture in front of an encoder back at 1x.
+`LiveRules.kt` (`hopReady`), `AppVm.kt`. Proved by the cases in `LiveRulesTest.kt`; the press itself is
+a stopwatch on the TV and the phone.
+- **A skipped break ends on the picture on the Roku, not on the spots.** The server cuts the break the
+  instant the button is pressed, but the box keeps playing the advert fragments its `Video` node already
+  holds, so a press still showed the rest of the break. The channel now reads the window's end at the
+  press and seeks to it once twelve seconds of program follow - the same cushion the web player keeps,
+  because landing at the cut itself would park the picture in front of an encoder back at 1x.
+  `roku/source/player.brs`, `roku/manifest` (build 26), `roku/README.md`. Proved by the source case in
+  `test/roku-client.test.js`; the press itself is a stopwatch on the box.
+
+
+## [0.4.0] - 2026-12-12
+
+### Added
+
+- **A channel of your own out of the folders and titles inside a library.** A custom channel used to be
+  made of whole libraries, so a Bond channel out of a 500-film folder meant adding every Bond film's folder
+  as a library of its own: a second scan root, items probed twice, and the films still sitting in the first
+  library. Setup > Channels now lists what a library holds - a show with its episodes, a film on its own,
+  each under the folder it lives in - and the channel is what you tick: a folder, or one title out of a
+  folder that holds more. Nothing is added to the library and nothing is rescanned, the titles keep airing
+  on the channels they already did, and **Sources** brings the picker back to change the list afterwards.
+  The channel carries the medium you pick, so the guide's Movies, TV, Clips or Music Videos chip lists it
+  and **Custom** labels it; a folder whose media was renamed is named in red rather than quietly emptying
+  the channel. A channel made the older way (whole libraries) converts on its first save with its number
+  and name intact, and a Signature pack is refused because its sources are the pack.
+  `src/db.js` (two tables), `src/channels.js` (`inferChannels`, `libraryUnits`, `createCustomChannel`,
+  `channelSources`, `setCustomChannelSources`), `src/server.js` (`GET /api/libraries/:id/units`, the
+  `picks` bodies, the two delete routes), `public/app.js` (the picker and the sources editor).
+  Proved by nine new cases in `test/custom-channel.test.js`, four in `test/library-units.test.js` and the
+  schema pin in `test/db-schema.test.js`.
+
+- **A beta build arrives already knowing the server.** `assembleTvBeta` and `assemblePhoneBeta` build the
+  same two apps with the address and the access key already inside them, from `-PvideodyneServer` and
+  `-PvideodyneKey`, so a tester installs one and watches with nothing typed. Only the `beta` type fills the
+  two fields, so a debug or release build still holds two empty strings, and a build without the four
+  keystore properties produces an unsigned APK rather than failing, because no keystore is in the tree. A
+  value the tester typed always wins, and an address cleared to empty stays cleared, because the store
+  reads "never set" and "set to empty" the same way. `android/app/build.gradle.kts`, `Defaults.kt`,
+  `Prefs.kt`, `docs/CLIENTS.md`. Proved by four cases in `DefaultsTest.kt`, run on both flavors.
+
+- **The Roku falls back to a preset, and a typed `https://` takes the TLS door.** A channel handed to a
+  tester opens on the guide holding the address and the key it was built with: the two rows answer from a
+  preset only when the box has never stored either, so a value typed on the Roku still wins. **Forget this
+  server and its key** stores an empty value instead of deleting the name, because a deleted name is
+  exactly what the preset answers and a forgotten server would have come back on the next launch. An
+  address typed with no port takes `8443` when its scheme is `https://` and `8420` when it is not.
+  `roku/source/preset.brs`, `roku/source/api.brs`, `roku/README.md`, `docs/CLIENTS.md`. Proved by
+  `test/roku-client.test.js`, including the case that the tracked preset carries no address and no key.
+
+### Changed
+
+- **One playlist link, not two.** Setup > Channels asked for the same `.m3u` twice - once to install the
+  whole list as a source, once to preview it and make a channel of a ticked station - each with its own
+  status line. One block now reads the link and offers both outcomes from the same preview: the stations
+  you tick become channels of their own, or the whole list becomes one source with every stream tested and
+  its own switches. `public/app.js`, and the Suggestions table stayed where it already was.
+
+### Fixed
+
+- **Skip Ads no longer plays out the rest of the break it just ended.** The server cuts the break on the
+  channel the instant the button is pressed, but a player keeps the advert fragments it already holds — it
+  sits three target durations behind the live edge, and further behind if its picture has drifted — so a
+  press still showed ten, twenty or thirty seconds of spots before the program came back. The web player now
+  hops to the resumed program as soon as the playlist carries it: one rebuffer, and the press lands where it
+  says it does. `public/app.js`, `docs/BROADCAST.md`, `docs/FEATURES.md`. Proved by pressing it on a real
+  break with a stopwatch, since a seek cannot be a unit test; the Android and Roku clients keep the old
+  behavior until they make the same hop.
 - **The HTTPS switch can reach the pair it asks for.** Turning on **Serve HTTPS too** named two files under
   the profile's `tls` folder and offered no way to put them there: the folder sits inside `%APPDATA%`, which
   Explorer hides, and the paths were text fields. **Choose…** beside each path opens the shell's own file

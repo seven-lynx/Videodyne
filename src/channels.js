@@ -406,6 +406,23 @@ export function talkPerTitle(db, libId, libType) {
 const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
 
 /**
+ * A path as a pick compares it: separators unified, no trailing one. Stored paths are whatever the scan
+ * read - `C:\Media\Bond` on the workstation, `/media/bond` in the container, `ms://1/show/123` for a
+ * media server - so a comparison that assumed one separator would select nothing on the other platform.
+ */
+const normPath = (p) => String(p || '').replace(/\\/g, '/').replace(/\/+$/, '');
+/** Is `file` the folder `dir`, or somewhere under it? The one rule a folder pick matches by. */
+const inDir = (file, dir) => {
+  const f = normPath(file); const d = normPath(dir);
+  return !!d && (f === d || f.startsWith(`${d}/`));
+};
+/** The folder that holds a file, in either separator, without depending on the platform this runs on. */
+const dirOf = (p) => {
+  const s = String(p || ''); const i = Math.max(s.lastIndexOf('/'), s.lastIndexOf('\\'));
+  return i > 0 ? s.slice(0, i) : s;
+};
+
+/**
  * The chip labels the guide filters on: the Signature shelf (the channels that come with Videodyne), a
  * channel the owner made, and the local channels of a place they installed - a country, a broadcast area
  * or a city (`src/places.js`). `channels.grp` carries them, which is why no client needed a new field: both
@@ -449,6 +466,17 @@ function stampCustom(db) {
 }
 
 /**
+ * A channel the owner composed out of what a library holds (`custom_channels`) carries the `Custom` set
+ * label like any other channel they made. `stampCustom` cannot reach it: that one reads the group on the
+ * libraries behind the channel, and a channel made of twenty-five folders inside one library has no such
+ * group. This runs between the two existing stamps for the same reason they are ordered - a pack's channel
+ * stays `Signature`, and an owner's channel gets the one chip the set is filtered by.
+ */
+function stampPicked(db) {
+  return Number(db.prepare('UPDATE channels SET grp=? WHERE key IN (SELECT key FROM custom_channels)').run(CUSTOM_CHIP).changes) || 0;
+}
+
+/**
  * Write the two set chips, and take back a per-pack chip a guide planned before them still carries and a
  * label no stamp writes any more (`RETIRED_CHIPS`). `inferChannels` runs the two stamps on every scan; the
  * boot calls this for an install that never re-plans, which is the job `clearPackChips` did when a pack's
@@ -463,10 +491,11 @@ export function stampChannelSets(db) {
     const retired = Number(db.prepare(`UPDATE channels SET grp=NULL WHERE grp IN (${RETIRED_CHIPS.map(() => '?').join(',')})`)
       .run(...RETIRED_CHIPS).changes) || 0;
     const custom = stampCustom(db); // a pack is a one-channel group too, so Signature runs second and takes the pure packs back
+    const picked = stampPicked(db); // a channel made of picks has no group on a library for stampCustom to find
     const signature = stampSignature(db);
     if (cleared) console.log(`[channels] ${cleared} pack channel(s) gave up the chip of their own`);
     if (retired) console.log(`[channels] ${retired} channel(s) gave up a retired chip label (${RETIRED_CHIPS.join(', ')})`);
-    return { cleared, retired, custom, signature };
+    return { cleared, retired, custom, picked, signature };
   });
 }
 
@@ -479,8 +508,12 @@ export function inferChannels(db) {
 
   const rows = db.prepare(`
     SELECT i.id, i.kind, i.title AS i_title, i.show_id, i.year, i.runtime, i.studios, i.genres, i.artist, i.album, i.path, i.library_id, l.name AS lib_name, l.type AS lib_type, l.path AS lib_path, l.channel_group AS grp, l.group_mode AS gmode, l.enabled AS lib_enabled,
-      s.studios AS s_studios, s.genres AS s_genres, s.title AS s_title, s.year AS s_year
+      s.studios AS s_studios, s.genres AS s_genres, s.path AS s_path, s.title AS s_title, s.year AS s_year
     FROM items i LEFT JOIN shows s ON s.id = i.show_id LEFT JOIN libraries l ON l.id = i.library_id WHERE i.runtime > 0 AND (i.kind <> 'track' OR i.runtime BETWEEN ? AND ?) ORDER BY i.year IS NULL, i.year, i.id`).all(trackMin, trackMax); // radio: no clips of a few seconds, no hour-long mixes (both adjustable); the oldest release of a song comes first
+
+  // What the owner picked out of a library, keyed by the library each pick belongs to: a channel made of
+  // twenty-five folders inside one big library has no `channel_group` to be read from, so it is read here.
+  const picks = loadPicks(db);
 
   // A "unit" is a whole show (all its episodes stay together) or a single movie.
   const units = new Map();
@@ -498,14 +531,15 @@ export function inferChannels(db) {
     const ukind = r.kind === 'movie' ? 'movie' : r.kind === 'musicvideo' ? 'music' : r.kind === 'track' ? 'radio' : r.kind === 'talk' ? 'talk' : r.kind === 'clip' ? 'clip' : 'tv';
     let u = units.get(key);
     if (!u) {
-      u = { kind: ukind, ids: [], seconds: 0, year: r.year, studios: new Map(), genres: new Map(), lib: r.library_id, libName: r.lib_name, libType: r.lib_type, album: r.album, title: talkTitle(r),
+      u = { kind: ukind, ids: [], paths: [], showPath: null, seconds: 0, year: r.year, studios: new Map(), genres: new Map(), lib: r.library_id, libName: r.lib_name, libType: r.lib_type, album: r.album, title: talkTitle(r),
         // what a franchise matches on: a film's own title, or the show's, never an episode's title
         matchTitle: ukind === 'movie' ? (r.i_title || '') : (r.s_title || ''),
         matchYear: ukind === 'movie' ? r.year : (r.s_year ?? r.year),
         grp: String(r.grp || '').trim(), mode: ukind === 'clip' ? 'single' : (r.gmode || 'inferred') }; // clips and interviews are only ever a channel of their own
       units.set(key, u);
     }
-    u.ids.push(r.id); u.seconds += r.runtime;
+    u.ids.push(r.id); u.paths.push(r.path); u.seconds += r.runtime;
+    if (r.s_path && u.showPath !== r.s_path) { u.showPath = r.s_path; u.paths.push(r.s_path); } // a show is picked by its folder
     // Only a category is a chip: a group that also keeps its genre channels (`both`) is one, and a group of
     // one channel is not - a starter pack, a custom channel and a replay channel each name a single channel,
     // and a chip holding one channel is a tab beside the TV or Movies chip that already lists it. Those
@@ -568,6 +602,13 @@ export function inferChannels(db) {
   };
 
   for (const u of units.values()) {
+    // A pick is a second, additive home: the unit still reaches its genre, decade or studio channel below,
+    // and the owner's channel is one more place it airs (2026-12-12). That is the difference from a
+    // whole-library group, which takes its items out of the genre bands - a folder inside a library has to
+    // be able to sit in two places, and the owner's ruling says it does.
+    for (const p of picks.get(u.lib) || []) {
+      if (u.paths.some((x) => (p.pick === 'item' ? normPath(x) === normPath(p.path) : inDir(x, p.path)))) put(p.key, p.channelKind, p.name, u.ids);
+    }
     let placed = false;
     // a channel group: libraries that share a group name become one channel ("Stand Up" = Stand Up Films + Stand Up Shows, Managed + Unmanaged)
     const gname = u.kind === 'talk' ? '' : (u.grp || (u.mode === 'single' ? String(u.libName || '').trim() : ''));
@@ -674,6 +715,7 @@ export function inferChannels(db) {
     // the two sets the guide filters on: Custom first, because a pack is a one-channel group as well, and
     // Signature second so a pure pack keeps its own label rather than the custom one
     stampCustom(db);
+    stampPicked(db);
     stampSignature(db);
   });
 }
@@ -786,7 +828,7 @@ export function setLibraryEnabled(db, libraryId, on) {
  * logged: a guide that reorders is something the owner should be able to see, not discover.
  *
  * The marker is written straight into `settings` because `setSettings` skips a key that is not in
- * `DEFAULTS` (`db.js:247,255`), which also keeps it out of `/api/settings` - the `starter_seeded`
+ * `DEFAULTS` (`db.js:263,271`), which also keeps it out of `/api/settings` - the `starter_seeded`
  * precedent in `src/starter.js`.
  */
 export function renumberBands(db) {
@@ -828,20 +870,21 @@ export function setChannelNumber(db, id, number) {
 }
 
 // ---- custom channels ------------------------------------------------------------------------------
-// A custom channel is not a second kind of channel: it is the group mechanism (`channel_group` +
-// `group_mode='single'`) with a front door. Libraries that share a group name already become one channel
-// - a starter pack is exactly that - so adding a channel, attaching a folder to it or taking one away is
-// a matter of writing that field on the folders behind it, and `inferChannels` rebuilds the channel on
-// the next scan without needing to know who asked. Nothing here writes a `channels` row: a row the
-// planner did not produce is zeroed by the next re-plan (`inferChannels`), which is why the channel is
-// always the planner's answer and never an insert.
+// A custom channel is not a second kind of channel: it is an answer `inferChannels` gives, from one of two
+// authored records. A **group** (`channel_group` + `group_mode='single'` on the folders behind it) is the
+// older one and is what a starter pack is too. A **pick** (`custom_channels` + `custom_channel_sources`) is
+// how a channel is made out of folders and titles *inside* a library, which is the only record that can
+// name a film folder in the middle of a 500-film library. Either way nothing here writes a `channels` row:
+// a row the planner did not produce is zeroed by the next re-plan, so the channel is the planner's answer.
 //
 // Renaming is `name_override` (`PATCH /api/channels/:id`), never the group name: the key is built from
 // the group name, so renaming the group would orphan the row - and with it the number, the logo, and
-// every recording of what aired on it.
+// every recording of what aired on it. That is why a picks channel's key is `group:<slug(name)>` too.
 
 /** The library type a new folder is added as, keyed by the channel kind the form offers. */
-const CUSTOM_LIB_TYPE = { tv: 'tv', movies: 'movies', clips: 'clips' };
+const CUSTOM_LIB_TYPE = { tv: 'tv', movies: 'movies', clips: 'clips', music: 'music' };
+/** The `channels.kind` a channel of that medium carries - what the guide's Movies / TV / Music chip reads. */
+const CUSTOM_KIND = { tv: 'tv', movies: 'movie', clips: 'clips', music: 'music' };
 /** An error the route can answer with: Fastify reads `statusCode` off a thrown error. */
 const withStatus = (statusCode, message) => Object.assign(new Error(message), { statusCode });
 const groupKey = (name) => `group:${slug(name)}`;
@@ -850,12 +893,47 @@ const baseName = (p) => String(p).replace(/[\\/]+$/, '').split(/[\\/]/).pop() ||
 const sameGroup = (a, b) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
 
 /**
- * The folders behind one channel, and whether a group built it. A live channel answers its stream
- * instead of a library, because that is what it has.
+ * Every pick, grouped by the library it belongs to, as `inferChannels` reads it: `{ key, name, channelKind,
+ * path, pick }`. Keyed by library because that is the join the planner already has in hand - a unit knows
+ * its library, and a library holds few picks, so the match stays linear in the units rather than in the
+ * whole picks table.
+ */
+function loadPicks(db) {
+  const rows = db.prepare(`SELECT s.channel_key AS key, c.name, c.kind AS channel_kind, s.library_id, s.path, s.kind AS pick_kind
+    FROM custom_channel_sources s JOIN custom_channels c ON c.key=s.channel_key
+    ORDER BY s.library_id, s.path`).all();
+  const byLib = new Map();
+  for (const r of rows) {
+    if (!byLib.has(r.library_id)) byLib.set(r.library_id, []);
+    byLib.get(r.library_id).push({ key: r.key, name: r.name, channelKind: r.channel_kind, path: r.path, pick: r.pick_kind });
+  }
+  return byLib;
+}
+
+
+/**
+ * How many programmes a pick actually holds, counted in SQL so no path list is pulled into memory: `instr`
+ * answers whether the stored path starts with the folder, and a stored path is never a filesystem read. An
+ * `item` pick is one exact path - a film whose own directory holds more than the one title that was ticked.
+ */
+function countPick(db, libraryId, path, kind) {
+  if (kind === 'item') return Number(db.prepare('SELECT COUNT(*) AS n FROM items WHERE library_id=? AND path=?').get(libraryId, path).n) || 0;
+  const sep = String(path).includes('\\') ? '\\' : '/';
+  const prefix = String(path).endsWith(sep) ? String(path) : String(path) + sep;
+  return Number(db.prepare('SELECT COUNT(*) AS n FROM items WHERE library_id=? AND (path=? OR instr(path,?)=1)').get(libraryId, path, prefix).n) || 0;
+}
+
+/**
+ * The sources behind one channel, and which mechanism built it. A live channel answers its stream instead
+ * of a library, because that is what it has.
  *
- * A group's folders are the libraries carrying its group name - not the libraries whose items reached
- * the channel, because a folder added a minute ago holds no items until its first scan and would
- * otherwise be invisible to the editor that has to be able to take it away again.
+ * A **pick** channel answers `picks` - the folders and titles the owner chose inside a library, with the
+ * number of programmes each one still holds (`items`) and whether it holds any (`missing`), so an editor can
+ * say a folder was renamed rather than quietly showing a channel that shrank.
+ *
+ * A **group** channel answers its libraries. Those are the libraries carrying its group name - not the
+ * libraries whose items reached the channel, because a folder added a minute ago holds no items until its
+ * first scan and would otherwise be invisible to the editor that has to be able to take it away again.
  */
 export function channelSources(db, channelId) {
   const id = Number(channelId);
@@ -863,15 +941,26 @@ export function channelSources(db, channelId) {
     FROM libraries l JOIN items i ON i.library_id=l.id JOIN channel_items ci ON ci.item_id=i.id
     WHERE ci.channel_id=? ORDER BY l.id`).all(id);
   const live = db.prepare('SELECT id, name, url FROM live_streams WHERE channel_id=? ORDER BY id').all(id);
-  const ch = db.prepare('SELECT key, auto_name FROM channels WHERE id=?').get(id);
+  const ch = db.prepare('SELECT key, auto_name, kind FROM channels WHERE id=?').get(id);
   const custom = String(ch?.key || '').startsWith('group:');
+  const authored = custom ? db.prepare('SELECT key, name, kind FROM custom_channels WHERE key=?').get(ch.key) : null;
+  if (authored) {
+    const picks = db.prepare(`SELECT s.library_id AS libraryId, s.path, s.kind, l.name AS library, l.type
+      FROM custom_channel_sources s LEFT JOIN libraries l ON l.id=s.library_id
+      WHERE s.channel_key=? ORDER BY s.library_id, s.path`).all(ch.key)
+      .map((p) => {
+        const items = countPick(db, p.libraryId, p.path, p.kind);
+        return { ...p, items, missing: items === 0 };
+      });
+    return { id, custom: true, group: authored.name, kind: authored.kind, libraries: [], picks, live };
+  }
   // the group name comes from the libraries, never from `grp`: that column now carries the `Custom` set
   // label for exactly these channels, and reading it back as a name would fork a new group called "Custom"
   const group = custom ? (linked.find((l) => String(l.channel_group || '').trim())?.channel_group || ch.auto_name) : null;
   const libraries = group
     ? db.prepare("SELECT id, name, path, type, group_mode, channel_group FROM libraries WHERE lower(TRIM(COALESCE(channel_group,'')))=lower(?) ORDER BY id").all(String(group).trim())
     : linked;
-  return { id, custom, group, libraries, live };
+  return { id, custom, group, kind: ch?.kind || null, libraries, picks: [], live };
 }
 
 /** Refuse a folder another channel already owns, rather than quietly moving it out of that channel. */
@@ -885,19 +974,47 @@ function claim(db, libraryId, label) {
 }
 
 /**
- * Make `libraryIds` and `folders` the sources of one new channel named `name`. `folders` are resolved
- * paths (the route checks them against the browse roots); a folder that is already a library joins the
- * channel instead of being added twice, because `libraries.path` is unique. A name another group already
+ * Write a channel's picks, replacing whatever it had: the list the form sends is the whole answer, so an
+ * unticked folder is an absent row. `kind` is `folder` (a path prefix) or `item` (one file exactly).
+ * Nothing here reads the filesystem - a pick is only ever compared against rows the scan wrote, so a path
+ * that no longer exists selects nothing and is reported `missing` rather than being served.
+ */
+function writePicks(db, key, picks) {
+  db.prepare('DELETE FROM custom_channel_sources WHERE channel_key=?').run(key);
+  const ins = db.prepare('INSERT OR REPLACE INTO custom_channel_sources(channel_key,library_id,path,kind) VALUES(?,?,?,?)');
+  const seen = new Set();
+  for (const p of picks) {
+    const libraryId = Number(p?.libraryId ?? p?.library_id);
+    const real = String(p?.path ?? '').trim().slice(0, 4000);
+    if (!Number.isInteger(libraryId) || !real) continue;
+    if (!db.prepare('SELECT 1 FROM libraries WHERE id=?').get(libraryId)) throw withStatus(404, `no library ${libraryId}`);
+    const kind = p?.kind === 'item' ? 'item' : 'folder';
+    const id = `${libraryId}\u0000${real}`;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    ins.run(key, libraryId, real, kind);
+  }
+  return seen.size;
+}
+
+/**
+ * Make `libraryIds`, `folders` and `picks` the sources of one new channel named `name`. `folders` are
+ * resolved paths (the route checks them against the browse roots); a folder that is already a library
+ * joins the channel instead of being added twice, because `libraries.path` is unique. `picks` are the
+ * folders and titles inside an existing library (`custom_channels`), which is the difference from a whole
+ * library: a Bond channel is twenty-five film folders in one films library. A name another channel already
  * uses is refused - two channels one name would merge on the next scan.
  *
  * Answers `{ channel, newLibraryIds }`: the libraries this created, so the caller can scan them.
  */
-export function createCustomChannel(db, { name, kind = 'tv', libraryIds = [], folders = [], ads = false }) {
+export function createCustomChannel(db, { name, kind = 'tv', libraryIds = [], folders = [], picks = [], ads = false }) {
   const label = String(name || '').trim().slice(0, 60);
   if (!label) throw withStatus(400, 'give the channel a name');
   const type = CUSTOM_LIB_TYPE[kind];
-  if (!type) throw withStatus(400, 'a custom channel is TV, films or clips');
+  const channelKind = CUSTOM_KIND[kind];
+  if (!type || !channelKind) throw withStatus(400, 'a custom channel is TV, films, clips or music videos');
   if (!slug(label)) throw withStatus(400, 'that name has no letters or numbers in it');
+  const key = groupKey(label);
   // the three set labels are labels `channels.grp` carries, so a channel of that name would be a second
   // `Custom` (or `Antenna`) chip on the next scan. A retired label is refused too: a channel called
   // `Included` would put the old chip back on the guide of an install that still holds one.
@@ -905,6 +1022,8 @@ export function createCustomChannel(db, { name, kind = 'tv', libraryIds = [], fo
   if (reserved) throw withStatus(409, `"${reserved}" is the name of a guide chip: choose another`);
   const taken = db.prepare("SELECT name FROM libraries WHERE TRIM(COALESCE(channel_group,''))<>'' AND lower(TRIM(channel_group))=lower(?) LIMIT 1").get(label);
   if (taken) throw withStatus(409, `"${taken.name}" already uses "${label}" as its channel group`);
+  const takenPick = db.prepare('SELECT name FROM custom_channels WHERE key=?').get(key);
+  if (takenPick) throw withStatus(409, `"${takenPick.name}" is already the name of a channel`);
   const ids = new Set();
   for (const id of libraryIds) ids.add(claim(db, id, label).id);
   const dirs = [];
@@ -915,9 +1034,14 @@ export function createCustomChannel(db, { name, kind = 'tv', libraryIds = [], fo
     if (have) { ids.add(claim(db, have.id, label).id); continue; }
     dirs.push(real);
   }
-  if (!ids.size && !dirs.length) throw withStatus(400, 'give the channel at least one folder');
+  const picking = Array.isArray(picks) && picks.length > 0;
+  if (!ids.size && !dirs.length && !picking) throw withStatus(400, 'give the channel at least one folder or pick one');
   const added = [];
   tx(db, () => {
+    if (picking) {
+      db.prepare('INSERT INTO custom_channels(key,name,kind) VALUES(?,?,?)').run(key, label, channelKind);
+      writePicks(db, key, picks);
+    }
     const join = db.prepare("UPDATE libraries SET channel_group=?, group_mode='single' WHERE id=?");
     for (const id of ids) join.run(label, id);
     const ins = db.prepare("INSERT INTO libraries(name,path,type,channel_group,group_mode) VALUES(?,?,?,?,'single')");
@@ -959,16 +1083,26 @@ export function finishCustomChannel(db, name, ads) {
 }
 
 /**
- * Re-point an existing group channel at `libraryIds`. A library the group did not have joins it, one it
- * had that is no longer named leaves it (back to `inferred`, the default), and a library another group
- * owns is refused rather than stolen. Removing the last source empties the channel without deleting it,
- * so its name, number and logo come back when a folder does; `DELETE /api/channels/:id` then removes it,
- * which is the rule every empty channel already follows.
+ * Re-point an existing channel. With `picks`, the folders and titles the owner ticked replace whatever the
+ * channel had: a pick that is no longer sent is an absent row, and nothing else about the channel moves -
+ * the key, the number, the logo and `name_override` are untouched, so its guide and its history survive.
+ *
+ * A `group:` channel with no authored record is converted on its first `picks` save: the record is written
+ * under the key it already had, the group name comes off the libraries (their whole roots stop being the
+ * source), and the picks the form sent become the list. A channel a **pack** built is refused, because that
+ * channel's sources are the pack's catalog and not something the owner points anywhere.
+ *
+ * With `libraryIds`, the older whole-library answer applies unchanged: a library the group did not have
+ * joins it, one it had that is no longer named leaves it (back to `inferred`, the default), and a library
+ * another group owns is refused rather than stolen. Removing the last source empties the channel without
+ * deleting it, so its name, number and logo come back when a folder does; `DELETE /api/channels/:id` then
+ * removes it, which is the rule every empty channel already follows.
  */
-export function setCustomChannelSources(db, channelId, { libraryIds = [] } = {}) {
-  const ch = db.prepare('SELECT id, key, auto_name FROM channels WHERE id=?').get(Number(channelId));
+export function setCustomChannelSources(db, channelId, { libraryIds = [], picks } = {}) {
+  const ch = db.prepare('SELECT id, key, auto_name, kind FROM channels WHERE id=?').get(Number(channelId));
   if (!ch) throw withStatus(404, 'no such channel');
   if (!String(ch.key || '').startsWith('group:')) throw withStatus(400, 'only a channel built from a channel group has sources to edit');
+  if (Array.isArray(picks)) return setPickedSources(db, ch, picks);
   const { group, libraries } = channelSources(db, ch.id);
   const label = group || ch.auto_name; // the group name the key was built from, never the override
   const current = new Set(libraries.map((l) => l.id));
@@ -982,6 +1116,72 @@ export function setCustomChannelSources(db, channelId, { libraryIds = [] } = {})
   });
   inferChannels(db);
   return db.prepare(`SELECT ${CHANNEL_COLUMNS} FROM channels WHERE id=?`).get(ch.id);
+}
+
+/** The `picks` half of `setCustomChannelSources`, which is where a group channel becomes an authored one. */
+function setPickedSources(db, ch, picks) {
+  const authored = db.prepare('SELECT name, kind FROM custom_channels WHERE key=?').get(ch.key);
+  const group = authored ? authored.name : (channelSources(db, ch.id).group || ch.auto_name);
+  const kind = authored?.kind || ch.kind;
+  if (!authored) {
+    const pack = db.prepare(`SELECT 1 FROM channel_items ci JOIN items i ON i.id=ci.item_id JOIN libraries l ON l.id=i.library_id
+      WHERE ci.channel_id=? AND l.type='starter' LIMIT 1`).get(ch.id);
+    if (pack) throw withStatus(400, 'this channel is a Signature pack: its sources are the pack, not a folder');
+  }
+  tx(db, () => {
+    if (!authored) {
+      db.prepare('INSERT INTO custom_channels(key,name,kind) VALUES(?,?,?)').run(ch.key, String(group).trim().slice(0, 60), kind);
+      // the whole roots were the source under the old mechanism, and they are not the list the owner just sent
+      db.prepare("UPDATE libraries SET channel_group=NULL, group_mode='inferred' WHERE lower(TRIM(COALESCE(channel_group,'')))=lower(?)")
+        .run(String(group).trim());
+    }
+    writePicks(db, ch.key, picks);
+  });
+  inferChannels(db);
+  return db.prepare(`SELECT ${CHANNEL_COLUMNS} FROM channels WHERE id=?`).get(ch.id);
+}
+
+/**
+ * What a library holds, grouped the way a channel airs it: one row per show (its episodes together) and one
+ * per film, clip or music video, each with the folder it lives in. That is the picker's answer, and it reads
+ * only rows a scan wrote - so every path it offers is one `inferChannels` can match, and the form never
+ * sends a path it made up.
+ *
+ * `o.path` narrows the list to one folder and `o.q` filters titles; the answer is capped, with `total`
+ * saying how many there were. A media-server library answers units too: its paths are `ms://<source>/...`,
+ * so a show is picked by its pseudo path (which the planner matches on the show, not on an episode) and
+ * there is no folder tree above it to walk.
+ */
+export function libraryUnits(db, libraryId, { path: sub = '', q = '', offset = 0, limit = 400 } = {}) {
+  const lib = db.prepare('SELECT id, name, path, type FROM libraries WHERE id=?').get(Number(libraryId));
+  if (!lib) throw withStatus(404, 'no such library');
+  const rows = db.prepare(`SELECT i.id, i.kind, i.path, i.title, i.year, i.runtime, s.id AS show_id, s.title AS show_title, s.year AS show_year, s.path AS show_path
+    FROM items i LEFT JOIN shows s ON s.id=i.show_id
+    WHERE i.library_id=? AND i.kind IN ('episode','movie','clip','musicvideo') AND i.runtime > 0
+    ORDER BY i.year IS NULL, i.year, i.id`).all(lib.id);
+  const units = new Map();
+  for (const r of rows) {
+    const show = r.kind === 'episode' && r.show_id != null ? String(r.show_id) : '';
+    const key = show ? `s${show}` : `m${r.id}`;
+    let u = units.get(key);
+    if (!u) {
+      u = { id: show ? r.show_id : r.id, kind: show ? 'show' : r.kind, title: show ? (r.show_title || r.title) : (r.title || 'Untitled'),
+        year: show ? (r.show_year ?? r.year) : r.year, folder: show ? (r.show_path || dirOf(r.path)) : dirOf(r.path), itemPath: r.path, items: 0 };
+      units.set(key, u);
+    }
+    u.items += 1;
+  }
+  const text = String(q || '').trim().toLowerCase();
+  const folder = String(sub || '').trim();
+  const all = [...units.values()].filter((u) => (!folder || inDir(u.folder, folder)) && (!text || String(u.title).toLowerCase().includes(text)));
+  const start = Math.max(0, Math.trunc(Number(offset)) || 0);
+  const take = Math.min(1000, Math.max(1, Math.trunc(Number(limit)) || 400));
+  const shown = all.slice(start, start + take);
+  // the folders are listed with the count the library holds, not the page's: a header that said "2 titles"
+  // because the page stopped at two would make the form pick half a folder
+  const countIn = (f) => all.filter((u) => u.folder === f).length;
+  const folders = [...new Set(all.map((u) => u.folder))].sort().map((f) => ({ path: f, name: baseName(f), units: countIn(f) }));
+  return { library: { id: lib.id, name: lib.name, path: lib.path, type: lib.type }, path: folder, units: shown, folders, total: all.length, offset: start, limit: take };
 }
 
 /**

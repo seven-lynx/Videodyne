@@ -1,6 +1,6 @@
 ' ---- what a build already knows ---------------------------------------------
 '
-' A channel is handed to a tester with the server in it (plan `90-beta`, D2/D5). apiSetting() asks this
+' A channel is handed to a tester with the server in it. apiSetting() asks this
 ' file before it answers empty, so a fresh install opens on the guide with nothing typed - and because the
 ' registry is asked first, an address a viewer typed still wins, and an address a viewer forgot stays
 ' forgotten (apiForget() writes an empty value rather than deleting the name).
