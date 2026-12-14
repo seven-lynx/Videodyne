@@ -42,7 +42,7 @@ Measured from the source, not from intent:
 | `GET /vod/:id/stream?pos=` | ✓ | ✓ | ✓ | ✓ | - a Roku's player opens neither a response with no length nor a Range, so the channel plays `/vod/:id/file` for every rung |
 | `GET /live/:id/index.m3u8` + segments | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `POST /live/:id/stop` | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `GET /api/channels/:id/airing`, `POST /api/channels/:id/skip` | ✓ | ✓ | ✓ | - planned | ✓ |
+| `GET /api/channels/:id/airing`, `POST /api/channels/:id/skip` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `GET /api/settings`, `PUT /api/settings` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `GET /api/scan`, `POST /api/scan` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `GET /api/libraries`, `/api/browse`, `/api/sources` | ✓ | ✓ | - setup | - setup | - setup |
@@ -62,7 +62,7 @@ not open `/api/ondemand/continue`** - its Continue rail arrives inside `/api/ond
 every client that draws a shelf leaves that read to the browser (`public/app.js:285`). The library itself is
 on three clients - the phone's **Library** tab (`phone/ui/PhoneLibrary.kt`, plan `58-anod/a5`), the TV app in
 the guide (`tv/ui/Library.kt`, `OdNav`) and the Roku channel (`roku/source/library.brs`).
-**`planned`** on the phone is the Skip Ads control it has not drawn yet (`64-skip`). A `-` without a reason
+A `-` without a reason
 is the drift this table exists to catch, and `test/roku-client.test.js` fails a tick the channel's own source
 does not back.
 
@@ -193,7 +193,9 @@ picture, the library and Skip Ads all drew at channel 0.2.12 build 24, with the 
   nothing else (`GET /api/channels/:id/airing`, polled every three seconds while a channel plays), so it can
   never appear over a program, over a channel whose advert switch is off, or in the last two seconds of a
   break; the press posts `/api/channels/:id/skip` and cuts the break for every viewer of that channel. A
-  remote with a next key skips without holding anything.
+  remote with a next key skips without holding anything. **The phone draws the same pill over the picture**,
+  outside its transport, and a tap cuts the break - the same answer, so a phone and a television cannot
+  disagree about whether a break may be cut.
 - **The TV app carries no transport bar** - rewind, fast-forward, pause and skip are keys on the remote -
   and its settings screen carries the server's own switches beside the theme, the connection and the
   subtitle mode. The phone's player draws a transport bar instead.

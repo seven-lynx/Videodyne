@@ -262,6 +262,19 @@ private fun PlayerPane(vm: AppVm, t: WbtvTheme, full: Boolean, landscape: Boolea
                     .padding(horizontal = 14.dp, vertical = 6.dp),
             )
         }
+        // Drawn from the server's own `canSkip` and nothing else, the way the TV banner draws it - a break
+        // airing, both advert switches on, and time left - so it never sits over a programme. It lives
+        // outside the transport on purpose: a press is wanted while the break plays, not after a tap
+        // brings the controls back.
+        if (vm.canSkip) {
+            Text(
+                "⏭  Skip ads", color = t.selTxt, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.align(Alignment.TopEnd).padding(12.dp)
+                    .clip(RoundedCornerShape(50)).background(t.sel.copy(alpha = .78f))
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { vm.skipAds() }
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
+            )
+        }
         if (controls) {
             val film = vm.playingVod
             val ch = vm.allChannels.firstOrNull { it.id == vm.playingId }

@@ -11,6 +11,15 @@ here.
 
 ## [Unreleased]
 
+### Added
+
+- **Skip Ads is on the phone.** While an advert break is on air the phone app puts a semi-transparent
+  **Skip ads** pill over the picture - drawn from the server's own verdict, so never over a program or a
+  switched-off channel - and a tap cuts the break for every viewer of that channel. It sits outside the
+  transport bar, so a press is there while the break plays rather than after a tap brings the controls back.
+  `android/app/src/phone/java/com/videodyne/ui/PhoneScreens.kt` (`PlayerPane`), `docs/CLIENTS.md`,
+  `docs/FEATURES.md`.
+
 ### Fixed
 
 - **A paused channel is kept for the pause buffer, not 25 seconds.** `pauseBufferMinutes` says "how long you
