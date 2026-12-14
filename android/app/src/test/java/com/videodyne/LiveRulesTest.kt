@@ -22,4 +22,14 @@ class LiveRulesTest {
             .build()
         assertEquals("startStream builds its own numbers, so the rule is decoration", asked, LiveRules.liveConfig())
     }
+
+    @Test fun aSkippedBreakHopsOnlyOnceACushionOfProgramFollowsTheCut() {
+        val cut = 60_000L
+        assertTrue("the press itself must not park the picture at an encoder back at 1x", !LiveRules.hopReady(cut, cut))
+        assertTrue("a hop a second early still starves it", !LiveRules.hopReady(cut + LiveRules.HOP_CUSHION_MS - 1, cut))
+        assertTrue("the cushion is where the hop lands on a buffered program", LiveRules.hopReady(cut + LiveRules.HOP_CUSHION_MS, cut))
+        assertTrue("no press armed, no hop", !LiveRules.hopReady(cut + 60_000, 0L))
+        assertTrue("a window that cannot say its length never hops", !LiveRules.hopReady(0L, cut))
+    }
+
 }
