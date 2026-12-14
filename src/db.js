@@ -90,7 +90,7 @@ CREATE TABLE IF NOT EXISTS ads (
   duration REAL DEFAULT 0, status TEXT DEFAULT 'pending', error TEXT, kind TEXT NOT NULL DEFAULT 'all',
   library_id INTEGER REFERENCES libraries(id) ON DELETE CASCADE,
   cuts TEXT, -- the adverts a recorded break holds (JSON [{start,len}], from media.js detectCuts); NULL = one spot
-  gain REAL NOT NULL DEFAULT 0 -- how much quieter this spot airs, in dB (applied by broadcaster.js runContent); 0 = the file's own level
+  gain REAL NOT NULL DEFAULT 0 -- how much quieter this spot airs than its own file, in dB; 0 = the file's own level (ads.js lowerGain sets it)
 );
 -- AD1's rotation window: the break an advert last aired in, per channel, so the window outlives a
 -- schedule pass. A settings key cannot hold it - setSettings drops any key that is not in DEFAULTS,
