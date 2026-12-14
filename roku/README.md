@@ -22,7 +22,7 @@ TV app, side-loaded onto a Roku in developer mode. No build step: `manifest`, `s
    ```
 
    The `Select-String` line prints three lines: `major_version=0`, `minor_version=2` and
-   `build_version=25`, read from the `manifest` **inside** the zip, because that copy is the one the
+   `build_version=26`, read from the `manifest` **inside** the zip, because that copy is the one the
    installer compares and the file beside it on disk is not. The package's `build_version` has to be above
    the channel on the television, or the upload is declined in one line and the screen keeps the build that
    was already there (`When an install does not take`, below) - so a package built before a bump reads like

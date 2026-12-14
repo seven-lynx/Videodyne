@@ -965,3 +965,22 @@ test('the banner is a banner, and On Demand waits for its scan before saying it 
 
 
 
+
+test('a skipped break ends on the picture, not on the spots the node had fetched', () => {
+  const player = read('source/player.brs');
+  const sub = (name) => {
+    const hit = player.match(new RegExp(`^sub ${name}\\([^)]*\\)[\\s\\S]*?\\r?\\nend sub`, 'm'));
+    assert.ok(hit, `source/player.brs has no sub ${name}()`);
+    return hit[0].replace(/^\s*'.*$/gm, '' );
+  };
+  // The press cuts the channel, not the box: the node keeps the advert fragments it already holds, so the
+  // channel has to move itself - the edge read at the press, and a hop once a cushion of program follows it.
+  assert.match(sub('playerSkipAds'), /if m\.video <> invalid then m\.resumeAt = m\.video\.duration/,
+    'the press never reads the edge it has to hop past');
+  const tick = sub('onTick');
+  assert.match(tick, /if m\.resumeAt > 0[^]*?windowMs - m\.resumeAt >= 12[^]*?playerSeekTo\(m\.resumeAt\)/,
+    'a hop without the twelve-second cushion lands on an encoder that is back at 1x');
+  for (const name of ['playerInit', 'playerTune', 'playerStop', 'playerGoLive']) {
+    assert.match(sub(name), /m\.resumeAt = 0/, `${name}() leaves a press armed for the next picture`);
+  }
+});
