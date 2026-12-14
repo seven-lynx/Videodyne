@@ -11,6 +11,15 @@ here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A paused channel is kept for the pause buffer, not 25 seconds.** `pauseBufferMinutes` says "how long you
+  can pause live TV" and only ever sized the rewind window; a picture that stopped fetching the playlist was
+  forgotten after 25 seconds and the channel was stopped, deleting the window it had paused into. A client now
+  asks once - `GET /live/:id/index.m3u8?v=<viewer>&hold=1` - and the server keeps that viewer until the buffer
+  runs out (`0` keeps the old rule exactly), with the next ordinary request clearing the hold. The reaper's
+  rule is `reapViewers` in `src/broadcaster.js`, tested without an encoder.
+
 ## [0.4.0] - 2026-12-12
 
 ### Added

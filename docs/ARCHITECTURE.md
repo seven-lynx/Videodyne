@@ -137,7 +137,7 @@ growing another responsibility.
 
 Two self-tests run before the bind and report through `GET /api/status`: `sqliteProbe` opens a
 throw-away database (`server.js:842`, `db.js:134-141`) and exits 1 if the runtime cannot, and
-`binFound` stats `ffmpeg`, `ffprobe`, `yt-dlp` and Piper on PATH (`server.js:855`) so a missing
+`binFound` stats `ffmpeg`, `ffprobe`, `yt-dlp` and Piper on PATH (`server.js:877`) so a missing
 binary is a line on the Diagnostics tab rather than a silent skip.
 
 The scan itself (`server.js:108-158`) is serialised through a queue: a scan in progress takes new

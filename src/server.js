@@ -817,7 +817,9 @@ app.get('/live/:id/index.m3u8', async (req, reply) => {
     b = live.get(id);
     if (!b) { b = broadcaster(id); created = true; }
   }
-  b.touch(req.query.v);
+  // a paused client asks once (`?hold`) and is kept for the pause buffer (`pauseBufferMinutes`), so the
+  // channel survives a picture nobody is fetching for; any later playlist request is a viewer watching again
+  if (req.query.hold) b.hold(req.query.v, b.pauseSec); else b.touch(req.query.v);
   const t0 = Date.now();
   while (!gone && ((b.ready < 2 && Date.now() - t0 < 9000) || (b.ready < 1 && Date.now() - t0 < 25000))) {
     await sleep(150);

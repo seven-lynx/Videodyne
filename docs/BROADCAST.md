@@ -29,7 +29,7 @@ Every run ends with the same HLS arguments (`broadcaster.js:596-598`):
 -hls_segment_filename <dir>/r<n>_%05d.ts <dir>/r<n>.m3u8
 ```
 
-and the same picture pipeline (`encodeArgs`, `broadcaster.js:467-476`):
+and the same picture pipeline (`encodeArgs`, `broadcaster.js:504-513`):
 
 `yadif` (deinterlace) → `scale` + `pad` to `cfg.width × cfg.height` (aspect preserved, black bars) →
 `setsar=1` → `fps=25` → `format=yuv420p`, then the hardware tail when VAAPI is active.
@@ -83,7 +83,7 @@ When no font file exists, every `drawtext` layer is skipped rather than failing 
 
 ## 5. The loop that decides what plays
 
-`loop` (`broadcaster.js:226` onward) is one `while (!this.stopped)` cycle: ask the schedule for the
+`loop` (`broadcaster.js:263` onward) is one `while (!this.stopped)` cycle: ask the schedule for the
 block at `now + LEAD` (`getBlockAt`, `scheduler.js:642`), then dispatch on `block.kind`:
 
 | Block kind | Played by |
@@ -130,6 +130,17 @@ Two different stops, and the difference matters when a stream seems to linger:
 
 So "one encoder per watched channel, stopped 25 seconds after the last viewer leaves" is true for the
 abandoned case; an explicit stop is immediate.
+
+A **paused** viewer is the third case, and it is why `?hold=1` exists. A native player (Media3, a Roku's
+`Video` node, a browser tab in the background) makes no request at all while the picture is held, so on the
+playlist request alone it would be forgotten 25 s in — and `stop()` deletes the folder it had paused into.
+So a paused client sends **one** request, `GET /live/:id/index.m3u8?v=<viewer>&hold=1`, and `hold()`
+(`:184-188`) keeps that viewer until `pauseBufferMinutes` runs out — the setting's own promise, "how long you
+can pause live TV" (`src/db.js:278`), 0 meaning no hold at all. The next ordinary playlist request clears it,
+because a viewer fetching the playlist is watching again, and `leave()` clears it at once. The reaper's rule
+is `reapViewers` (`:68-72`), pure and tested on its own; the channel is still stopped the moment nobody is
+left. A pause therefore holds the encoder and its share of the uplink for as long as the buffer lasts, which
+is the cost of the window being there when the viewer comes back.
 
 A skip is the other end of that same window. `POST /api/channels/:id/skip` takes the break off the
 *schedule* and kills the run on air (`skipBreak`, `:458-465`), which ends it on the stream at that

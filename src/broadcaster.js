@@ -57,6 +57,21 @@ const PARKED_CAP = 200;  // files the OS is holding: the live window is bounded,
 const PARKED_TRIES = 10; // syncs a parked file is retried in before it is reported and left to the shutdown
 
 /**
+ * Which viewers to forget, and whether the channel has anybody left.
+ *
+ * A viewer is counted by the playlist request it makes (`src/server.js`), so a paused picture - which makes
+ * none - was forgotten after 25 seconds and the channel stopped under it, deleting the window it had paused
+ * in. `hold` records the moment a declared pause lapses, and until then the viewer stays; past it, it is
+ * forgotten like any other. Pure, so the rule can be held by a test without an encoder: `createReaper` below
+ * is the same shape, for files.
+ */
+export function reapViewers({ viewers, paused = new Map(), now = Date.now(), idleMs = 25000 }) {
+  const forget = [];
+  for (const [v, at] of viewers) if (at < now - idleMs && (paused.get(v) || 0) < now) forget.push(v);
+  return { forget, stop: viewers.size - forget.length === 0 };
+}
+
+/**
  * Segment files the OS will not let go of yet. Windows refuses the unlink (EPERM, or EBUSY) while another
  * program still has the file open, and by then the segment has already left the playlist - so nothing would
  * ever ask again and the live folder would grow for the life of the channel. Park it, try again on the next
@@ -114,11 +129,14 @@ export class Broadcaster {
     this.streamTime = 0; this.stopped = false;
     this.skipTo = 0; // set by skipBreak(): the instant the loop should carry on from after a cut break
     this.viewers = new Map();
+    this.paused = new Map(); // viewer -> the moment its declared pause lapses: see hold()
     this.startedAt = Date.now();
     this.marks = {}; this.firstKind = '';
     // the live playlist advertises this many segments; the more, the further back viewers can pause/rewind
     const mins = Number(getSettings(db).pauseBufferMinutes) || 0;
     this.windowSegs = Math.max(WINDOW, Math.round((mins * 60) / SEG_SECONDS));
+    // the same setting's other half ("how long you can pause live TV"): how long a paused viewer is held
+    this.pauseSec = Math.max(0, Math.round(mins * 60));
   }
 
   /** Cold-start timing: logs one line the first time the channel has 3 segments, so slow tune-ins can be explained. */
@@ -145,15 +163,34 @@ export class Broadcaster {
     // next announcement's voice-over is generated well before it airs.
     this.warmTimer = setInterval(() => { this.warmNarration(Date.now() / 1000 + LEAD); this.warmStreams(Date.now() / 1000 + LEAD); this.warmPopups(Date.now() / 1000 + LEAD); }, 15000);
     this.reaper = setInterval(() => {
-      const cut = Date.now() - 25000;
-      for (const [v, t] of this.viewers) if (t < cut) this.viewers.delete(v);
-      if (!this.viewers.size && Date.now() - this.startedAt > 25000) this.stop();
+      const { forget, stop } = reapViewers({ viewers: this.viewers, paused: this.paused, now: Date.now() });
+      for (const v of forget) { this.viewers.delete(v); this.paused.delete(v); }
+      if (stop && Date.now() - this.startedAt > 25000) this.stop();
     }, 5000);
   }
 
-  touch(viewer) { this.viewers.set(viewer || 'anon', Date.now()); }
+  /** A request that means somebody is watching: it renews the viewer and ends any pause it asked for. */
+  touch(viewer) {
+    const v = viewer || 'anon';
+    this.viewers.set(v, Date.now());
+    this.paused.delete(v);
+  }
+
+  /**
+   * A viewer that has paused. It renews the viewer and keeps it for `sec` seconds, so the reaper does not
+   * forget it and stop the channel - which would delete the window it paused in. `sec` 0 is no hold, and the
+   * next ordinary request (`touch`) ends it, because a viewer fetching the playlist is watching again.
+   */
+  hold(viewer, sec) {
+    const v = viewer || 'anon';
+    this.viewers.set(v, Date.now());
+    if (sec > 0) this.paused.set(v, Date.now() + sec * 1000); else this.paused.delete(v);
+  }
+
   leave(viewer) {
-    this.viewers.delete(viewer);
+    const v = viewer || 'anon';
+    this.viewers.delete(v);
+    this.paused.delete(v);
     if (!this.viewers.size) this.stop();
   }
 
