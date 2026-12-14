@@ -29,7 +29,7 @@ Every run ends with the same HLS arguments (`broadcaster.js:596-598`):
 -hls_segment_filename <dir>/r<n>_%05d.ts <dir>/r<n>.m3u8
 ```
 
-and the same picture pipeline (`encodeArgs`, `broadcaster.js:467-476`):
+and the same picture pipeline (`encodeArgs`, `broadcaster.js:504-513`):
 
 `yadif` (deinterlace) → `scale` + `pad` to `cfg.width × cfg.height` (aspect preserved, black bars) →
 `setsar=1` → `fps=25` → `format=yuv420p`, then the hardware tail when VAAPI is active.
@@ -83,7 +83,7 @@ When no font file exists, every `drawtext` layer is skipped rather than failing 
 
 ## 5. The loop that decides what plays
 
-`loop` (`broadcaster.js:226` onward) is one `while (!this.stopped)` cycle: ask the schedule for the
+`loop` (`broadcaster.js:263` onward) is one `while (!this.stopped)` cycle: ask the schedule for the
 block at `now + LEAD` (`getBlockAt`, `scheduler.js:642`), then dispatch on `block.kind`:
 
 | Block kind | Played by |
@@ -110,6 +110,13 @@ segments — there is no second playlist and no separate buffer to keep in sync.
 (`:209-224`) emits the last `windowSegs` entries with `#EXT-X-MEDIA-SEQUENCE`, and a
 `#EXT-X-DISCONTINUITY` at each run boundary so a player knows the encoder restarted between blocks.
 
+The players bound their own distance from that edge. The web UI starts three segments behind it and allows
+six before pulling the picture back, closing the gap at up to 1.2x (`liveMaxLatencyDurationCount` and
+`maxLiveSyncPlaybackRate`, `public/app.js`); the Android app opens every channel through `LiveRules`
+(`android/app/src/main/java/com/videodyne/LiveRules.kt`), which is the same three-and-six. A player with no
+ceiling keeps whatever drift a slow minute gave it for the rest of the program, and on a link that is one
+segment short that is a rebuffer every few minutes.
+
 Files are kept a little longer than they are advertised — `windowSegs + 6` before the oldest is dropped
 (`:200`) — which absorbs a player that is a segment behind. A dropped file the OS refuses to unlink is
 parked by `createReaper` and retried on the next sync, reported once if it never comes free; stopping
@@ -130,6 +137,31 @@ Two different stops, and the difference matters when a stream seems to linger:
 
 So "one encoder per watched channel, stopped 25 seconds after the last viewer leaves" is true for the
 abandoned case; an explicit stop is immediate.
+
+A **paused** viewer is the third case, and it is why `?hold=1` exists. A native player (Media3, a Roku's
+`Video` node, a browser tab in the background) makes no request at all while the picture is held, so on the
+playlist request alone it would be forgotten 25 s in — and `stop()` deletes the folder it had paused into.
+So a paused client sends **one** request, `GET /live/:id/index.m3u8?v=<viewer>&hold=1`, and `hold()`
+(`:184-188`) keeps that viewer until `pauseBufferMinutes` runs out — the setting's own promise, "how long you
+can pause live TV" (`src/db.js:278`), 0 meaning no hold at all. The next ordinary playlist request clears it,
+because a viewer fetching the playlist is watching again, and `leave()` clears it at once. A timer on the
+client cannot do the same job: a hidden tab and a phone in Doze both throttle one to nothing. The reaper's
+rule is `reapViewers` (`:68-72`), pure and tested on its own; the channel is still stopped the moment nobody
+is left. A pause therefore holds the encoder and its share of the uplink for as long as the buffer lasts,
+which is the cost of the window being there when the viewer comes back.
+
+A skip is the other end of that same window. `POST /api/channels/:id/skip` takes the break off the
+*schedule* and kills the run on air (`skipBreak`, `:458-465`), which ends it on the stream at that
+instant — but the player holds whatever it has already fetched, and it sits three target durations
+behind the edge (`liveSyncDurationCount: 3`, `public/app.js:844`). The playlist only grows, so nothing moves a picture forward of its own accord. Left alone, a press
+therefore still plays out the tail of the break it just ended, so every client moves itself: each
+reads the playlist edge at the press - the end of the last segment the killed run finished, which is
+where the next run starts its PTS, `:690` - and hops there once a cushion of program follows it. On
+the web that is `resumeAt` and `hopPastBreak()` in `public/app.js`, once `liveSyncPosition` has passed
+it; on the TV and the phone it is `skipResumeAtMs` and `LiveRules.hopReady`; on the Roku it is
+`m.resumeAt` and the one-second tick. The press costs a moment of rebuffer rather than the spots.
+Landing at the cut itself is deliberately avoided: the encoder is back at 1x, so a picture placed
+there would starve.
 
 
 ## 7. Live channels
@@ -162,4 +194,9 @@ the process). So a change to a filtergraph is verified by watching a channel, an
 for it is: the channel id, the block kind, and the `[chN]` line or the picture. A filtergraph nobody
 watched is a hypothesis — and it fails loudly rather than subtly, because a rejected filter means no
 segments at all and the failure is logged with the command.
+
+A skip makes a claim about the *player* as well as the encoder, and no test can hold it either: the
+hop above is a seek, so the evidence for it is a press taken on a real break, with the seconds between
+the press and the resumed program read off a stopwatch by whoever pressed. A channel id and a
+`[chN] advert break skipped` line prove the cut; they say nothing about what the picture did.
 

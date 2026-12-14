@@ -49,6 +49,29 @@ test('SCHEMA builds the columns that used to live only in migrate()', () => {
   }
 });
 
+test('a custom channel owns its sources in tables the planner reads', () => {
+  // `inferChannels` deletes `channel_items` and rebuilds it on every plan, so what the owner picked has
+  // to live somewhere a re-plan does not touch. The source row cascades from the channel record and from
+  // the library, so a removed folder takes its picks with it rather than leaving a path no library holds.
+  const db = new DatabaseSync(':memory:');
+  try {
+    db.exec(SCHEMA);
+    assert.equal(columns(db, 'custom_channels').join(','), 'key,name,kind');
+    assert.equal(columns(db, 'custom_channel_sources').join(','), 'channel_key,library_id,path,kind');
+    db.prepare("INSERT INTO libraries(id,name,path,type) VALUES(1,'Films','/media/films','movies')").run();
+    db.prepare("INSERT INTO custom_channels(key,name) VALUES('group:bond','Bond')").run();
+    assert.equal(db.prepare('SELECT kind FROM custom_channels WHERE key=?').get('group:bond').kind, 'tv', 'a channel is TV until the form says which medium it is');
+    db.prepare("INSERT INTO custom_channel_sources(channel_key,library_id,path,kind) VALUES('group:bond',1,'/media/films/bond','folder')").run();
+    assert.equal(db.prepare('SELECT kind FROM custom_channel_sources WHERE channel_key=?').get('group:bond').kind, 'folder', 'a source is a folder until a single title is picked');
+    db.prepare('PRAGMA foreign_keys=ON').run();
+    db.prepare("DELETE FROM libraries WHERE id=1").run();
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM custom_channel_sources').get().n, 0, 'removing the library leaves no pick behind');
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM custom_channels').get().n, 1, 'and the channel record is not the library');
+  } finally {
+    db.close();
+  }
+});
+
 test('items has no channel_id, and no index for one', () => {
   // Membership has always been `channel_items`: the column was written by nothing, and it carried an
   // index on the largest table. Dropping it is the schema change issue #34 asked for.

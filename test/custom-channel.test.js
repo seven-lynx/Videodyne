@@ -26,7 +26,10 @@ function setup() {
   const lib = (name, type) => Number(db.prepare('INSERT INTO libraries(name,path,type) VALUES(?,?,?)').run(name, `/media/${name}`, type).lastInsertRowid);
   const item = (libraryId, kind, title, runtime = 1800) => Number(db.prepare('INSERT INTO items(library_id,kind,path,title,runtime,probed) VALUES(?,?,?,?,?,1)')
     .run(libraryId, kind, `/media/${libraryId}/${title}.mkv`, title, runtime).lastInsertRowid);
-  return { db, lib, item };
+  // a file at its own path, for the cases about what is picked rather than which library
+  const file = (libraryId, kind, path, title, runtime = 1800) => Number(db.prepare('INSERT INTO items(library_id,kind,path,title,runtime,probed) VALUES(?,?,?,?,?,1)')
+    .run(libraryId, kind, path, title, runtime).lastInsertRowid);
+  return { db, lib, item, file };
 }
 
 test('two folders become one channel, and a re-plan keeps it, its number and its name', () => {
@@ -181,4 +184,136 @@ test('two custom channels from one playlist share its library and each keeps its
   assert.deepEqual(parsePick(second.live_pick), ['https://a.example/fox.m3u8', 'https://b.example/wfts.m3u8']);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM libraries WHERE path=?').get(url).n, 1);
   assert.throws(() => ensurePickLibrary(db, url, [], 'Nothing'), /pick at least one/);
+});
+
+test('two film folders inside one library become a channel of their own', () => {
+  const { db, lib, file } = setup();
+  const films = lib('Films', 'movies');
+  file(films, 'movie', '/media/films/bond/dr-no/dr-no.mkv', 'Dr. No', 3600);
+  file(films, 'movie', '/media/films/bond/goldfinger/goldfinger.mkv', 'Goldfinger', 3900);
+  file(films, 'movie', '/media/films/other/another.mkv', 'Another Film', 3300);
+  const { channel } = createCustomChannel(db, { name: 'Bond', kind: 'movies', picks: [
+    { libraryId: films, path: '/media/films/bond/dr-no' },
+    { libraryId: films, path: '/media/films/bond/goldfinger' },
+  ] });
+  assert.ok(channel, 'the planner builds the channel from the picks');
+  assert.equal(channel.name, 'Bond');
+  assert.equal(channel.kind, 'movie', 'a channel declared films is a film channel: that is what the Movies chip reads');
+  assert.equal(channel.item_count, 2);
+  assert.equal(channel.grp, 'Custom', 'and it sits under the same set chip as every channel the owner made');
+  // nothing was added, moved or scanned: a pick is a second home for media that is already in the library
+  assert.deepEqual(db.prepare('SELECT path FROM libraries').all().map((r) => r.path), ['/media/Films']);
+  db.prepare('UPDATE channels SET name_override=?, number=? WHERE id=?').run('007 Night', 421, channel.id);
+  inferChannels(db);
+  const again = db.prepare('SELECT * FROM channels WHERE id=?').get(channel.id);
+  assert.equal(again.name_override, '007 Night', 'a rename survives the re-plan');
+  assert.equal(again.number, 421, 'and so does the number');
+  assert.equal(again.item_count, 2);
+  assert.equal(again.grp, 'Custom', 'and the chip is written again on every plan');
+});
+
+test('a picked title still airs on the channel it aired on before', () => {
+  const { db, lib, file } = setup();
+  const films = lib('Films', 'movies');
+  file(films, 'movie', '/media/films/bond/dr-no.mkv', 'Dr. No', 3600);
+  file(films, 'movie', '/media/films/bond/goldfinger.mkv', 'Goldfinger', 3900);
+  file(films, 'movie', '/media/films/other/another.mkv', 'Another Film', 3300);
+  const { channel } = createCustomChannel(db, { name: 'Bond', kind: 'movies', picks: [{ libraryId: films, path: '/media/films/bond' }] });
+  assert.equal(channel.item_count, 2);
+  // the owner's 2026-12-12 ruling: a channel they make does not take anything off another one
+  const misc = db.prepare("SELECT id FROM channels WHERE key='movie:misc'").get();
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM channel_items WHERE channel_id=?').get(misc.id).n, 3, 'every film is still on the catch-all it was on');
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM channel_items WHERE channel_id=?').get(channel.id).n, 2, 'and two of them are also on the channel the owner made');
+});
+
+
+
+test('one title picked out of a folder that holds more', () => {
+  const { db, lib, file } = setup();
+  const films = lib('Films', 'movies');
+  file(films, 'movie', '/media/films/grind/drive.mkv', 'Drive', 3600);
+  file(films, 'movie', '/media/films/grind/heat.mkv', 'Heat', 3600);
+  const { channel } = createCustomChannel(db, { name: 'Heist', kind: 'movies', picks: [
+    { libraryId: films, path: '/media/films/grind/heat.mkv', kind: 'item' },
+  ] });
+  assert.equal(channel.item_count, 1, 'an item pick is one file, not its folder');
+  const s = channelSources(db, channel.id);
+  assert.equal(s.picks.length, 1);
+  assert.equal(s.picks[0].items, 1);
+  assert.equal(s.picks[0].missing, false);
+});
+
+test('a pick whose folder was renamed says so instead of shrinking silently', () => {
+  const { db, lib, file } = setup();
+  const films = lib('Films', 'movies');
+  file(films, 'movie', '/media/films/bond/dr-no.mkv', 'Dr. No', 3600);
+  const { channel } = createCustomChannel(db, { name: 'Bond', kind: 'movies', picks: [
+    { libraryId: films, path: '/media/films/bond' },
+    { libraryId: films, path: '/media/films/bond-renamed' },
+  ] });
+  assert.equal(channel.item_count, 1);
+  const s = channelSources(db, channel.id);
+  assert.deepEqual(s.picks.map((p) => [p.missing, p.items]), [[false, 1], [true, 0]]);
+});
+
+test('a pick whose media has not been scanned yet keeps its record', () => {
+  const { db, lib, file } = setup();
+  const films = lib('Films', 'movies');
+  const { channel } = createCustomChannel(db, { name: 'Later', kind: 'movies', picks: [{ libraryId: films, path: '/media/films/later' }] });
+  assert.equal(channel, null, 'a folder that has not been read holds nothing to air');
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM custom_channels').get().n, 1, 'the record stays, so the next scan builds the channel');
+  file(films, 'movie', '/media/films/later/x.mkv', 'X', 3600);
+  inferChannels(db);
+  assert.equal(customChannelFor(db, 'Later').item_count, 1);
+});
+
+test('a channel declared music videos is a music channel', () => {
+  const { db, lib, file } = setup();
+  const videos = lib('Videos', 'music');
+  file(videos, 'musicvideo', '/media/videos/kraftwerk/autobahn.mkv', 'Kraftwerk - Autobahn', 600);
+  const { channel } = createCustomChannel(db, { name: 'Krautrock', kind: 'music', picks: [{ libraryId: videos, path: '/media/videos/kraftwerk' }] });
+  assert.equal(channel.kind, 'music', 'the declared medium is the kind, so the Music Videos chip lists it');
+  assert.equal(channel.grp, 'Custom');
+});
+
+test('two channels may show the same title, and a name is still one channel', () => {
+  const { db, lib, file } = setup();
+  const films = lib('Films', 'movies');
+  file(films, 'movie', '/media/films/spy/dr-no.mkv', 'Dr. No', 3600);
+  const pick = [{ libraryId: films, path: '/media/films/spy' }];
+  const one = createCustomChannel(db, { name: 'Bond', kind: 'movies', picks: pick }).channel;
+  const two = createCustomChannel(db, { name: 'Spies', kind: 'movies', picks: pick }).channel;
+  assert.equal(one.item_count, 1);
+  assert.equal(two.item_count, 1, 'a pick claims nothing, so a title may sit in two channels');
+  assert.throws(() => createCustomChannel(db, { name: 'bond', kind: 'movies', picks: pick }), (e) => e.statusCode === 409);
+});
+
+
+test('an old whole-library channel becomes a picked one, keeping its number and its name', () => {
+  const { db, lib, file } = setup();
+  const films = lib('Films', 'movies');
+  file(films, 'movie', '/media/films/noir/the-brain-eaters.mkv', 'The Brain Eaters', 3600);
+  file(films, 'movie', '/media/films/noir/carnival-of-souls.mkv', 'Carnival of Souls', 3600);
+  const { channel } = createCustomChannel(db, { name: 'Late Night', kind: 'movies', libraryIds: [films] });
+  db.prepare('UPDATE channels SET name_override=?, number=? WHERE id=?').run('Night Shift', 350, channel.id);
+  const same = setCustomChannelSources(db, channel.id, { picks: [
+    { libraryId: films, path: '/media/films/noir/carnival-of-souls.mkv', kind: 'item' },
+  ] });
+  assert.equal(same.id, channel.id, 'the channel is the same row, so its guide and its history are not orphaned');
+  assert.equal(same.name, 'Night Shift');
+  assert.equal(same.number, 350);
+  assert.equal(same.item_count, 1);
+  assert.equal(db.prepare('SELECT channel_group FROM libraries WHERE id=?').get(films).channel_group, null, 'the whole library stopped being the source');
+  const s = channelSources(db, same.id);
+  assert.equal(s.picks.length, 1);
+  assert.deepEqual(s.libraries, [], 'and the editor shows the pick, not the folder that used to be the source');
+  assert.equal(db.prepare('SELECT key FROM custom_channels').get().key, 'group:late-night', 'under the key the row was already built from');
+});
+
+test('a pack channel is not convertible to a folder of the owner\'s', () => {
+  const { db, lib, file } = setup();
+  const pack = lib('Pack', 'starter');
+  file(pack, 'episode', 'starter://pack/one.mkv', 'Episode 1', 1800);
+  const { channel } = createCustomChannel(db, { name: 'Pack Channel', kind: 'tv', libraryIds: [pack] });
+  assert.throws(() => setCustomChannelSources(db, channel.id, { picks: [] }), (e) => e.statusCode === 400 && /pack/.test(e.message));
 });

@@ -19,4 +19,17 @@ object Retry {
      * is the server having a bad moment, and the channel it is encoding may still come up.
      */
     fun worthRetrying(httpStatus: Int?): Boolean = httpStatus == null || httpStatus !in 400..499
+
+    /**
+     * Whether a 404 on [url] means "go back to live" rather than "this channel is gone".
+     *
+     * A playlist that 404s is a channel that was removed or switched off (`src/server.js` answers that only for
+     * a row it cannot find, or one that is disabled) and no amount of asking changes it. A *segment* that 404s
+     * is the other thing entirely: the rolling window behind the edge moved on while this picture was paused,
+     * rewound or drifting, and the channel is still on air with its window waiting a few seconds forward. The
+     * server names its segments `r<n>_<nnnnn>.ts` (`src/broadcaster.js`), so the extension is what tells the two
+     * apart - and before this rule a paused picture that outlasted the window ended the channel instead.
+     */
+    fun behindLive(url: String?, httpStatus: Int?): Boolean =
+        httpStatus == 404 && url?.substringBefore('?')?.endsWith(".ts") == true
 }

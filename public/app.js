@@ -834,6 +834,20 @@ video.addEventListener('playing', () => {
   started = true; // and the badge can stop saying it is still tuning
 });
 
+// ---- holding a paused channel -------------------------------------------------
+// A viewer is counted by the playlist request the server answers (`src/server.js`), and a channel nobody has
+// asked about for 25 seconds is stopped and its folder deleted (`src/broadcaster.js`) - taking the pause
+// window with it. A paused picture makes no request at all, so it asks once, with `hold`: the server keeps
+// this viewer for `pauseBufferMinutes`, its own "how long you can pause live TV", and that outlives a hidden
+// tab, where a timer of ours would be throttled to nothing. The resume is an ordinary playlist request, and
+// that is what ends the hold.
+let liveUrl = ''; // the playlist the picture is playing, or '' for nothing playing and for a file
+function holdLive() {
+  if (!liveUrl) return;
+  fetch(`${liveUrl}&hold=1`).catch(() => {});
+}
+video.addEventListener('pause', () => { if (S.playing != null && !S.playingVod) holdLive(); });
+
 async function tune(ci) {
   const ch = S.channels[ci];
   if (!ch) return;
@@ -845,14 +859,29 @@ async function tune(ci) {
   document.querySelectorAll('.chan').forEach((e, i) => e.classList.toggle('playing', i === ci));
   $('#nosignal').classList.add('hidden');
   const url = `/live/${ch.id}/index.m3u8?v=${viewer}`;
+  liveUrl = url; // a pause holds this one, and a resume is a plain request to it that ends the hold
   if (window.Hls?.isSupported()) {
-    const hls = new Hls({ liveSyncDurationCount: 3, manifestLoadingMaxRetry: 4, lowLatencyMode: false });
+    // Three segments behind the edge is where the picture starts, and six is where it may not fall further:
+    // past 24 s hls.js pulls it back to the edge, and between the two it plays up to 1.2x to close the gap. A
+    // player with no ceiling keeps whatever drift it picks up for the rest of the program, which is a freeze
+    // every few minutes on a link that is one segment short.
+    const hls = new Hls({
+      liveSyncDurationCount: 3, liveMaxLatencyDurationCount: 6, maxLiveSyncPlaybackRate: 1.2,
+      manifestLoadingMaxRetry: 4, lowLatencyMode: false,
+    });
     S.hls = hls;
     hls.loadSource(url); hls.attachMedia(video);
     hls.on(Hls.Events.MANIFEST_PARSED, () => wantPlay());
+    hls.on(Hls.Events.LEVEL_UPDATED, () => { if (S.hls === hls) hopPastBreak(); }); // a skipped break: see resumeAt
     hls.on(Hls.Events.ERROR, (_, d) => {
       if (!d.fatal || S.hls !== hls) return; // not this channel any more
-      if (d.type === Hls.ErrorTypes.NETWORK_ERROR) setTimeout(() => { if (S.hls === hls) hls.startLoad(); }, 2000);
+      if (d.type === Hls.ErrorTypes.NETWORK_ERROR) {
+        // a segment that answered 404 has aged out of the server's rolling window, because the pause outlasted
+        // it or the picture had drifted: the channel is still on air, so go back to the edge rather than asking
+        // for the same missing fragment
+        if (d.details === Hls.ErrorDetails.FRAG_LOAD_ERROR && d.response?.code === 404) goLive();
+        setTimeout(() => { if (S.hls === hls) hls.startLoad(); }, 2000);
+      }
       else if (d.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError();
     });
   } else { video.src = url; wantPlay(); }
@@ -865,6 +894,8 @@ function leave() {
   stopAiring();
   stopWanting(); // the frame this channel was waiting for is not wanted any more
   started = false; viewerPaused = false; // the next source has painted nothing yet, and nobody has paused it
+  resumeAt = 0; // a hop armed by a skip belongs to the channel being left
+  liveUrl = ''; // the channel being left is not the one a pause holds open
   S.hls?.destroy(); S.hls = null;
 }
 /**
@@ -950,9 +981,34 @@ if (shellWindow) {
 const skipBtn = h('button', { class: 'skipbtn hidden', id: 'skipBtn', onclick: () => skipAds() }, 'Skip Ads');
 $('#player').append(skipBtn);
 let airing = null, airTimer = null;
+/**
+ * Where a skip tells this picture to carry on from, in playlist time - the edge the encoder had reached when
+ * the press was taken, which is the instant it was cut at (`skipBreak`, src/broadcaster.js) and where the next
+ * run's PTS starts (`-output_ts_offset`). 0 means nothing is armed.
+ *
+ * It is armed because the press cuts the channel and not this player: the picture sits `liveSyncDurationCount`
+ * segments behind the live edge (12 s of 4 s segments), the playlist only grows (`-hls_list_size 0`), and
+ * hls.js never pulls a drifting player forward - so without a hop the viewer still watches everything the
+ * encoder had already made, which is the tail of the break they just asked to end.
+ */
+let resumeAt = 0;
 /** Draw the pill, or take it away. Hidden for a file playing here (on demand) as well as for a programme. */
 function paintSkip() {
   skipBtn.classList.toggle('hidden', !(airing?.canSkip && S.playing != null && !S.playingVod));
+}
+/**
+ * Hop over what is left of the break, once, when the live sync position has moved past `resumeAt` - not when
+ * the first new fragment appears: a hop at the cut itself would leave the player with no buffer to play in
+ * front of an encoder that has gone back to 1x, and it would stall there. `goLive()` is the control the
+ * transport already offers, so the press reads the same way it always has: it hops from a deep pause-buffer
+ * position too, because a press means "put me on the program", and a paused picture resumes with it. Like
+ * `goLive()`, it rides hls.js: a browser playing the playlist natively arms nothing and keeps what it had.
+ */
+function hopPastBreak() {
+  if (!resumeAt || !S.hls) return;
+  if (!(S.hls.liveSyncPosition >= resumeAt)) return; // the adverts are still the end of the playlist
+  resumeAt = 0;
+  goLive();
 }
 async function pollAiring() {
   const id = S.playing;
@@ -973,10 +1029,12 @@ function stopAiring() {
 async function skipAds() {
   const id = S.playing;
   if (id == null) return;
+  const edge = S.hls?.levels?.[S.hls.currentLevel]?.details?.edge || 0; // the cut instant, read before the request
   airing = null; paintSkip(); // the pill goes before the request, so a slow answer cannot leave it over the programme
   try {
     const r = await api(`/api/channels/${id}/skip`, { method: 'POST' });
     say(r.seconds ? `Skipped ${r.seconds}s of ads` : 'The break is over');
+    resumeAt = edge; hopPastBreak(); // and again from LEVEL_UPDATED, once the resumed programme reaches the manifest
     loadGuide(true).catch(() => {}); // the rest of this channel's evening moved back with the cut
   } catch (e) { say(e.message); }
 }
@@ -1864,31 +1922,59 @@ function antennaPicker(places, onInstalled, msg) {
 }
 
 /**
- * A live playlist, one HLS stream, a YouTube live or a Twitch channel: added from the Channels tab, where
- * every other Add that produces a channel lives, and listed on the Libraries tab afterwards under Your live
- * sources with its streams, its dead ones and its own switches. The suggested lists are `LIVE_PRESETS` in
- * `src/server.js`: public community lists, health-checked like any other source.
+ * A live link, one door: a playlist, one HLS stream, a YouTube live or a Twitch channel. The link is read
+ * first (`/api/live/preview`) so nothing is added blind, and the same screen offers the two things a list
+ * can become - the stations the owner ticks, each its own channel, or the whole list as one source. The
+ * suggested lists are `LIVE_PRESETS` in `src/server.js`: public community lists, health-checked like any
+ * other source.
  */
 function liveLinkBlock(box, reload, poll) {
   return Promise.all([api('/api/live/presets'), api('/api/libraries')]).then(([presets, libs]) => {
     const name = h('input', { type: 'text', placeholder: 'Name (optional)', style: 'width:200px' });
     const url = h('input', { type: 'text', placeholder: 'Playlist (.m3u/.m3u8), single stream, YouTube live or Twitch channel link', style: 'flex:1;min-width:300px' });
+    const out = h('div', {});
     const msg = h('span', { class: 'note' });
     const have = new Set(libs.map((l) => l.path));
-    const add = async (u, n) => {
+    const addWhole = async (u, n) => {
       try {
         await api('/api/libraries', { method: 'POST', body: { path: u, type: 'iptv', name: n || undefined } });
-        msg.className = 'note'; msg.textContent = 'Added. Fetching and testing streams…';
+        msg.className = 'note'; msg.textContent = 'Added as a source. Fetching and testing streams…';
         reload(); poll();
       } catch (e) { msg.textContent = e.message; msg.className = 'err'; }
     };
+    const check = async () => {
+      const link = url.value.trim();
+      if (!link) return;
+      out.replaceChildren(h('div', { class: 'note' }, 'Reading the link…'));
+      const r = await api('/api/live/preview', { method: 'POST', body: { url: link } }).catch((e) => ({ error: e.message }));
+      if (r.error) { out.replaceChildren(h('div', { class: 'err' }, r.error)); return; }
+      const ticked = new Set(r.kind === 'stream' ? [r.entries[0].url] : []);
+      const tick = (e) => h('label', { class: 'note', style: 'display:block;margin:2px 0' },
+        h('input', { type: 'checkbox', checked: ticked.has(e.url), onchange: (ev) => (ev.target.checked ? ticked.add(e.url) : ticked.delete(e.url)) }),
+        ` ${e.name || e.url}${e.group ? ` · ${e.group}` : ''}`);
+      out.replaceChildren(
+        h('p', { class: 'note' }, r.kind === 'stream'
+          ? 'That address is one stream: add it as a channel of its own, or as a source with its own switches.'
+          : `${r.total > r.entries.length ? `The first ${r.entries.length} of ${r.total}` : `${r.total}`} channels in that list. Tick the one(s) you want, or take the whole list as a source below - a source keeps every stream, tested, with switches to turn them off.`),
+        r.entries.map(tick),
+        h('div', { class: 'row2' },
+          h('button', { onclick: async () => {
+            msg.className = 'note'; msg.textContent = 'Adding…';
+            try {
+              const added = await api('/api/channels/custom/live', { method: 'POST', body: { url: link, pick: [...ticked], name: name.value.trim() || undefined } });
+              msg.textContent = `${added.channels.length} channel(s) added. The Channels table below renames, renumbers and gives them a logo.`;
+              reload();
+            } catch (e) { msg.className = 'err'; msg.textContent = e.message; }
+          } }, 'Add ticked as channels'),
+          r.kind === 'list' ? h('button', { onclick: () => addWhole(link, name.value.trim()) }, 'Add the whole list as a source') : null));
+    };
     box.replaceChildren(
       h('h3', {}, 'Add a live channel'),
-      h('p', { class: 'note' }, 'A playlist of live streams, one HLS link, a YouTube live URL (a news channel\'s live stream) or a Twitch channel: one source, its channels numbered from 600, every stream tested so the dead ones stay hidden. A Twitch channel is a live event, so it stays listed and shows Off air between broadcasts instead of dropping out of the guide. Nothing is downloaded: a stream is re-encoded to match everything else as it airs.'),
-      h('div', { class: 'row2' }, name, url, h('button', { onclick: () => add(url.value.trim(), name.value.trim()) }, 'Add')), msg,
+      h('p', { class: 'note' }, 'A playlist of live streams, one HLS link, a YouTube live URL (a news channel\'s live stream) or a Twitch channel: check the link, then take the stations you want as channels of their own, or the whole list as one source numbered from 600, with every stream tested so the dead ones stay hidden. A Twitch channel is a live event, so it stays listed and shows Off air between broadcasts instead of dropping out of the guide. Nothing is downloaded: a stream is re-encoded to match everything else as it airs.'),
+      h('div', { class: 'row2' }, name, url, h('button', { onclick: check }, 'Check the link')), out, msg,
       h('h3', {}, 'Suggested live sources'),
       h('table', {}, presets.map((p) => h('tr', {}, h('td', {}, h('b', {}, p.name), h('div', { class: 'note' }, p.note)),
-        h('td', { style: 'width:90px' }, have.has(p.url) ? h('span', { class: 'ok' }, 'added') : h('button', { class: 'sm', onclick: () => add(p.url, p.name) }, 'Add'))))),
+        h('td', { style: 'width:90px' }, have.has(p.url) ? h('span', { class: 'ok' }, 'added') : h('button', { class: 'sm', onclick: () => addWhole(p.url, p.name) }, 'Add'))))),
       h('p', { class: 'note' }, 'These are public community lists of free streams, not run by Videodyne; availability changes and some streams are dead or region-locked. The source then appears under Your live sources on the Libraries tab, with the number of streams it holds and its own switches.'));
   }).catch(() => box.replaceChildren());
 }
@@ -1953,30 +2039,113 @@ function logoCell(c) {
 }
 
 // ---- a custom channel, made here ------------------------------------------------------------------
-// The server turns the folders named here into a channel group (`src/channels.js`) - the same
-// mechanism the Libraries tab offers as "one channel" - so this panel never invents a channel: the
-// planner builds it, the guide shows it, and its name and logo are edited in the table below.
-const CUSTOM_KINDS = [['tv', 'TV shows'], ['movies', 'Films'], ['clips', 'Clips']];
+// A channel of the owner's own, made of what a library already holds: tick a title and it airs; tick the
+// one title of a folder and the folder is the pick. The server turns those into a channel it can re-plan
+// (`src/channels.js`), so this panel never invents a channel: the planner builds it, the guide shows it,
+// and its number, name and logo are edited in the table below. Nothing is added to a library and nothing
+// is rescanned, and a picked title stays on the channel it already aired on - one more place it shows,
+// not a move (the owner's 2026-12-12 ruling).
+const CUSTOM_KINDS = [['tv', 'TV shows'], ['movies', 'Films'], ['clips', 'Clips'], ['music', 'Music videos']];
+/** The library types that feed each medium: a music channel reads a music library, and a channel the owner
+ *  pasted through a curator is one too (`youtube_music`). */
+const MEDIUM_LIBS = { tv: ['tv'], movies: ['movies'], clips: ['clips'], music: ['music', 'youtube_music'] };
+
+/**
+ * One unit's pick. A show is always its folder, because every episode is in it; a film alone in its folder
+ * is the folder too, which is what "add each folder that holds a Bond film" means; and a title that shares
+ * its folder with another is that one file, so ticking it cannot drag its neighbour in.
+ */
+function pickFor(libraryId, u, folderUnits) {
+  const folder = u.kind === 'show' || folderUnits === 1;
+  return folder ? { libraryId, path: u.folder, kind: 'folder' } : { libraryId, path: u.itemPath, kind: 'item' };
+}
+const pickKey = (p) => `${p.libraryId}\u0000${p.path}`;
+
+/**
+ * The picker: one library at a time, its titles grouped under the folder each lives in, a tick per title.
+ * `chosen` is the Map the form sends, keyed so one unit cannot be counted twice; a ticked unit answers to
+ * either shape it can be stored in, so a pick the server already holds is drawn ticked whoever wrote it.
+ */
+function unitPicker(libraries, chosen, onChange) {
+  const list = h('div', {});
+  const search = h('input', { type: 'text', placeholder: 'Search titles…', style: 'width:200px' });
+  const libSel = h('select', {}, libraries.map((l) => h('option', { value: l.id }, l.name)));
+  let data = null;
+  const keysOf = (libId, u) => [pickKey(pickFor(libId, u, 1)), pickKey(pickFor(libId, u, 2))];
+  const isOn = (libId, u) => keysOf(libId, u).some((k) => chosen.has(k));
+  const setOn = (libId, u, on, folderUnits) => {
+    for (const k of keysOf(libId, u)) chosen.delete(k);
+    if (!on) return;
+    const p = pickFor(libId, u, folderUnits);
+    chosen.set(pickKey(p), p);
+  };
+  const tickRow = (libId, u, folderUnits) => h('label', { class: 'note', style: 'display:block;margin:2px 0 2px 18px' },
+    h('input', { type: 'checkbox', checked: isOn(libId, u), onchange: (e) => { setOn(libId, u, e.target.checked, folderUnits); onChange(); } }),
+    ` ${u.title}${u.year ? ` (${u.year})` : ''}${u.kind === 'show' ? ` · ${u.items} episode${u.items === 1 ? '' : 's'}` : ''}`);
+  const draw = () => {
+    if (!data) return;
+    const rows = [];
+    for (const f of data.folders) {
+      const units = data.units.filter((u) => u.folder === f.path);
+      if (!units.length) continue;
+      rows.push(h('div', { style: 'margin:10px 0 2px;display:flex;gap:8px;align-items:center' },
+        h('b', {}, f.name),
+        h('span', { class: 'note' }, `${f.units} title${f.units === 1 ? '' : 's'}`),
+        f.units > 1 ? h('button', { class: 'sm', title: 'Tick every title in this folder', onclick: () => {
+          for (const u of units) setOn(data.library.id, u, true, f.units);
+          draw(); onChange();
+        } }, 'Tick these') : null));
+      for (const u of units) rows.push(tickRow(data.library.id, u, f.units));
+    }
+    list.replaceChildren(
+      rows.length ? rows : h('p', { class: 'note' }, search.value.trim() ? 'Nothing in this library matches that search.' : 'This library holds nothing a channel can air yet.'),
+      data.total > data.units.length ? h('p', { class: 'note' }, `First ${data.units.length} of ${data.total}: search to narrow it.`) : null);
+  };
+  const load = () => {
+    if (!libSel.value) { list.replaceChildren(h('p', { class: 'note' }, 'No library of this kind yet: add one on the Libraries tab, or browse to a folder below.')); return; }
+    list.replaceChildren(h('p', { class: 'note' }, 'Reading the library…'));
+    api(`/api/libraries/${libSel.value}/units?q=${encodeURIComponent(search.value.trim())}`)
+      .then((r) => { data = r; draw(); })
+      .catch((e) => list.replaceChildren(h('div', { class: 'err' }, e.message)));
+  };
+  libSel.onchange = load;
+  search.oninput = () => { clearTimeout(search._t); search._t = setTimeout(load, 250); };
+  load();
+  return h('div', {}, h('div', { class: 'row2' }, libSel, search), list);
+}
+
 
 function customChannelForm(reload) {
   const name = h('input', { type: 'text', placeholder: 'Channel name', style: 'width:200px' });
   const kind = h('select', {}, CUSTOM_KINDS.map(([v, l]) => h('option', { value: v }, l)));
   const folder = h('input', { type: 'text', placeholder: 'A folder that is not a library yet (optional)', style: 'flex:1;min-width:280px' });
   const browser = h('div', { class: 'browser hidden' });
-  const picker = h('div', { class: 'note' }, 'Reading libraries…');
+  const pickerBox = h('div', {});
+  const picked = h('div', { class: 'note' }, 'Nothing picked yet.');
   const logo = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp' });
   const logoUrl = h('input', { type: 'text', placeholder: 'or a logo image URL', style: 'width:240px' });
   const ads = h('input', { type: 'checkbox' });
   const msg = h('span', { class: 'note' });
-  const chosen = new Set();
-  api('/api/libraries').then((libs) => {
-    const usable = libs.filter((l) => ['tv', 'movies', 'clips'].includes(l.type));
-    picker.replaceChildren(usable.length
-      ? usable.map((l) => h('label', { class: 'note', style: 'display:inline-block;margin:0 14px 4px 0' },
-        h('input', { type: 'checkbox', onchange: (e) => (e.target.checked ? chosen.add(l.id) : chosen.delete(l.id)) }),
-        ` ${l.name}${l.channel_group ? ` · ${l.channel_group}` : ''}`))
-      : 'No TV, film or clips library yet: browse to a folder below and this adds it.');
-  }).catch(() => picker.replaceChildren());
+  const chosen = new Map();
+  let libraries = [];
+  const summarise = () => {
+    const list = [...chosen.values()];
+    picked.className = 'note';
+    picked.textContent = list.length
+      ? `Airing ${list.length} source${list.length === 1 ? '' : 's'}: ${list.map((p) => {
+        const lib = libraries.find((l) => l.id === p.libraryId);
+        return `${lib ? lib.name : p.libraryId} › ${p.kind === 'folder' ? 'folder' : 'title'} ${String(p.path).split(/[\\/]/).pop()}`;
+      }).join(' · ')}`
+      : 'Nothing picked yet: tick a folder or a title above, or browse to a folder below.';
+  };
+  const drawPicker = () => {
+    const usable = libraries.filter((l) => (MEDIUM_LIBS[kind.value] || []).includes(l.type));
+    pickerBox.replaceChildren(unitPicker(usable, chosen, summarise));
+    summarise();
+  };
+  api('/api/libraries').then((libs) => { libraries = libs; drawPicker(); }).catch(() => pickerBox.replaceChildren());
+  // a medium is one rotation: a title of another kind would be planned as this one, so the ticks go with it
+  kind.onchange = () => { chosen.clear(); drawPicker(); };
   async function browse(p) {
     const r = await api('/api/browse?path=' + encodeURIComponent(p || '')).catch((e) => ({ error: e.message }));
     if (r.error) { browser.replaceChildren(h('div', { class: 'err' }, r.error)); return; }
@@ -1989,7 +2158,7 @@ function customChannelForm(reload) {
   const add = async () => {
     msg.className = 'note'; msg.textContent = 'Creating…';
     try {
-      const ch = await api('/api/channels/custom', { method: 'POST', body: { name: name.value.trim(), kind: kind.value, libraryIds: [...chosen], folders: folder.value.trim() ? [folder.value.trim()] : [], ads: ads.checked } });
+      const ch = await api('/api/channels/custom', { method: 'POST', body: { name: name.value.trim(), kind: kind.value, picks: [...chosen.values()], folders: folder.value.trim() ? [folder.value.trim()] : [], ads: ads.checked } });
       if (!ch) throw new Error('the channel was not created');
       if (logo.files[0]) {
         const r = await fetch(`/api/channels/${ch.id}/logo`, { method: 'PUT', headers: { 'Content-Type': logo.files[0].type }, body: logo.files[0] });
@@ -2004,7 +2173,9 @@ function customChannelForm(reload) {
   };
   return h('div', {},
     h('div', { class: 'row2' }, name, kind, h('label', { class: 'note', title: 'Off by default: a channel you made is your broadcast, and a break is your choice.' }, ads, ' Advert breaks on this channel'), h('button', { onclick: add }, 'Create the channel')),
-    h('div', { class: 'note', style: 'margin:6px 0' }, 'Folders already added as libraries:', picker),
+    h('p', { class: 'note' }, 'Tick the folders and titles this channel is made of, out of a library you already have. A show is its whole folder; a film that has its folder to itself is that folder too; a title that shares its folder is picked on its own. Nothing is added to the library and nothing is rescanned, and the titles keep airing where they already did.'),
+    pickerBox,
+    h('div', { style: 'margin:8px 0' }, picked),
     h('div', { class: 'row2' }, folder, h('button', { onclick: () => browse(folder.value) }, 'Browse…')),
     browser,
     h('div', { class: 'row2' }, logo, logoUrl),
@@ -2012,61 +2183,50 @@ function customChannelForm(reload) {
 }
 
 /**
- * A playlist as ONE channel. The link is read first (`/api/live/preview`) so nothing is added blind: a
- * city list shows its stations with a tick each, and a link that is a single stream shows the one entry
- * there is. What is ticked becomes a live channel, named here and re-logoed in the table below.
+ * What a channel is made of, and the picker that changes it: the same units the create form offers, seeded
+ * with the picks the server holds. A channel built the older way out of whole libraries shows one folder
+ * row per library, so saving it converts it into the equivalent picks and nothing it aired leaves the
+ * channel; a pick that holds nothing now is named in red, so a renamed folder is a sentence rather than a
+ * channel that quietly shrank.
  */
-function playlistChannelForm(reload) {
-  const url = h('input', { type: 'text', placeholder: 'https://iptv-org.github.io/iptv/cities/ustpa.m3u', style: 'flex:1;min-width:300px' });
-  const name = h('input', { type: 'text', placeholder: 'Channel name', style: 'width:200px' });
-  const out = h('div', {});
-  const msg = h('div', { class: 'note' });
-  const check = async () => {
-    out.replaceChildren(h('div', { class: 'note' }, 'Reading the playlist…'));
-    const r = await api('/api/live/preview', { method: 'POST', body: { url: url.value.trim() } }).catch((e) => ({ error: e.message }));
-    if (r.error) { out.replaceChildren(h('div', { class: 'err' }, r.error)); return; }
-    const ticked = new Set(r.kind === 'stream' ? [r.entries[0].url] : []);
-    const pick = (e) => h('label', { class: 'note', style: 'display:block;margin:2px 0' },
-      h('input', { type: 'checkbox', checked: ticked.has(e.url), onchange: (ev) => (ev.target.checked ? ticked.add(e.url) : ticked.delete(e.url)) }),
-      ` ${e.name || e.url}${e.group ? ` · ${e.group}` : ''}`);
-    out.replaceChildren(
-      h('p', { class: 'note' }, r.kind === 'stream'
-        ? 'That address is one stream, so there is nothing to pick: name it and add it.'
-        : `${r.total > r.entries.length ? `The first ${r.entries.length} of ${r.total}` : `${r.total}`} channels in that playlist. Tick the one(s) you want - each becomes a channel you can name and give a logo.`),
-      r.entries.map(pick),
-      h('div', { class: 'row2' }, name, h('button', { onclick: async () => {
-        msg.className = 'note'; msg.textContent = 'Adding…';
-        try {
-          const added = await api('/api/channels/custom/live', { method: 'POST', body: { url: url.value.trim(), pick: [...ticked], name: name.value.trim() || undefined } });
-          msg.textContent = `${added.channels.length} channel(s) added. The Channels table below renames, renumbers and gives them a logo.`;
-          reload();
-        } catch (e) { msg.className = 'err'; msg.textContent = e.message; }
-      } }, 'Add as a channel')));
-  };
-  return h('div', {}, h('div', { class: 'row2' }, url, h('button', { onclick: check }, 'Check the link')), out, msg);
-}
-
-/** The folders behind a channel, with the tick list the server's `PATCH /api/channels/:id/sources` takes. */
 function sourcesPanel(panel, c, reload) {
   Promise.all([api(`/api/channels/${c.id}/sources`), api('/api/libraries')]).then(([src, libs]) => {
-    const have = new Set(src.libraries.map((l) => l.id));
-    const usable = libs.filter((l) => ['tv', 'movies', 'clips'].includes(l.type));
-    const boxes = usable.map((l) => ({ id: l.id, box: h('input', { type: 'checkbox', checked: have.has(l.id) }) }));
+    const chosen = new Map();
+    for (const p of src.picks || []) chosen.set(pickKey(p), { libraryId: p.libraryId, path: p.path, kind: p.kind });
+    const legacy = (src.libraries || []).length > 0;
+    for (const l of src.libraries || []) {
+      const p = { libraryId: l.id, path: l.path, kind: 'folder' };
+      chosen.set(pickKey(p), p);
+    }
+    const missing = (src.picks || []).filter((p) => p.missing);
+    const usable = libs.filter((l) => ['tv', 'movies', 'clips', 'music', 'youtube_music'].includes(l.type));
+    const summary = h('div', { class: 'note' });
+    const draw = () => {
+      const list = [...chosen.values()];
+      summary.textContent = list.length
+        ? `This channel airs ${list.length} source${list.length === 1 ? '' : 's'}: ${list.map((p) => {
+          const lib = libs.find((l) => l.id === p.libraryId);
+          return `${lib ? lib.name : p.libraryId} › ${p.kind === 'folder' ? 'folder' : 'title'} ${String(p.path).split(/[\\/]/).pop()}`;
+        }).join(' · ')}`
+        : 'Nothing picked: the channel keeps its name, number and logo and airs nothing until something is ticked.';
+    };
     panel.replaceChildren(
       h('h3', {}, `Sources of "${c.name}"`),
-      h('p', { class: 'note' }, 'Tick the folders this channel is made of. A folder that belongs to another channel is refused rather than taken; removing the last one leaves the channel empty with its name, number and logo kept, so it comes back when a folder does.'),
-      usable.length ? boxes.map((b, i) => h('label', { class: 'note', style: 'display:block;margin:2px 0' }, b.box,
-        ` ${usable[i].name}${usable[i].channel_group && usable[i].channel_group !== src.group ? ` (in "${usable[i].channel_group}")` : ''}`))
-        : h('p', { class: 'note' }, 'No TV, film or clips library to choose from.'),
+      h('p', { class: 'note' }, 'Tick what airs on this channel: a folder, or one title out of a folder that holds more. A title you pick keeps airing on the channel it already airs on - this is one more place it shows.'),
+      legacy ? h('p', { class: 'note' }, 'This channel is made of whole libraries today: each is shown as its folder row, and saving turns them into the equivalent picks without changing what airs.') : null,
+      missing.length ? h('p', { class: 'err' }, `These picks hold nothing now, so they air nothing: ${missing.map((p) => String(p.path).split(/[\\/]/).pop()).join(', ')}. Untick one, or pick the folder again if it was renamed.`) : null,
+      unitPicker(usable, chosen, draw),
+      h('div', { style: 'margin:8px 0' }, summary),
       h('div', { class: 'row2' },
         h('button', { onclick: async () => {
           try {
-            await api(`/api/channels/${c.id}/sources`, { method: 'PATCH', body: { libraryIds: boxes.filter((b) => b.box.checked).map((b) => b.id) } });
+            await api(`/api/channels/${c.id}/sources`, { method: 'PATCH', body: { picks: [...chosen.values()] } });
             panel.replaceChildren(h('p', { class: 'ok' }, 'Saved. The guide re-plans now.'));
             reload();
           } catch (e) { alert(e.message); }
         } }, 'Save sources'),
         h('button', { onclick: () => panel.replaceChildren() }, 'Close')));
+    draw();
     panel.scrollIntoView({ block: 'nearest' });
   }).catch((e) => panel.replaceChildren(h('div', { class: 'err' }, e.message)));
 }
@@ -2142,11 +2302,8 @@ async function tabChannels(body) {
     musicBox,
     liveBox,
     h('h3', {}, 'Add a custom channel'),
-    h('p', { class: 'note' }, 'One channel of your own: name it, tick the folders it is made of, and it appears in the guide like any other - with its own number, name and logo, all editable in the table below. The folders keep their own settings; this only says which of them air together.'),
+    h('p', { class: 'note' }, 'One channel of your own, out of what a library already holds: name it, pick the medium, tick the folders and titles it is made of, and it appears in the guide under the Movies, TV, Clips or Music Videos chip and under Custom - with its own number, name and logo, all editable in the table below. Nothing is added to the library, and a title you pick keeps airing where it already did.'),
     customChannelForm(() => { renderSetup(); loadGuide(true).catch(() => {}); }),
-    h('h3', {}, 'Or from a playlist link'),
-    h('p', { class: 'note' }, 'A public channel list (an IPTV .m3u) as one channel: check the link, tick the station you want, and that stream becomes a live channel you can name. A link that is a single stream skips the picking, and the link itself is never stored in a page.'),
-    playlistChannelForm(() => { renderSetup(); loadGuide(true).catch(() => {}); }),
     sourcePanel,
     chansBox);
   reload();

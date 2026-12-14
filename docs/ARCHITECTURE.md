@@ -137,7 +137,7 @@ growing another responsibility.
 
 Two self-tests run before the bind and report through `GET /api/status`: `sqliteProbe` opens a
 throw-away database (`server.js:842`, `db.js:134-141`) and exits 1 if the runtime cannot, and
-`binFound` stats `ffmpeg`, `ffprobe`, `yt-dlp` and Piper on PATH (`server.js:855`) so a missing
+`binFound` stats `ffmpeg`, `ffprobe`, `yt-dlp` and Piper on PATH (`server.js:877`) so a missing
 binary is a line on the Diagnostics tab rather than a silent skip.
 
 The scan itself (`server.js:108-158`) is serialised through a queue: a scan in progress takes new
@@ -148,10 +148,10 @@ start two probes of the same file.
 
 1. A viewer asks for `/live/:id/index.m3u8` (`server.js:783`). If no `Broadcaster` exists for that
    channel, the request waits 250 ms and then for a cold-start slot — at most
-   `MAX_COLD_STARTS = 3` channels may be spinning up at once (`server.js:780-795`), so surfing does
+   `MAX_COLD_STARTS = 3` channels may be spinning up at once (`server.js:800-815`), so surfing does
    not start six encoders.
 2. `b.touch(viewer)` records the viewer; the request then waits up to 9 s for two segments, or 25 s
-   for one (`server.js:802`), touching the viewer while it waits so the idle timer cannot stop the
+   for one (`server.js:822`), touching the viewer while it waits so the idle timer cannot stop the
    encoder that is starting for it.
 3. `broadcaster.js` spawns `ffmpeg`, writes 4-second segments (`SEG_SECONDS`) into a per-instance
    folder, keeps 10 seconds buffered ahead of wall clock (`LEAD`) and advertises 6 segments

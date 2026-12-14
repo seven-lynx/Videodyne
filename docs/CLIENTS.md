@@ -42,7 +42,7 @@ Measured from the source, not from intent:
 | `GET /vod/:id/stream?pos=` | ✓ | ✓ | ✓ | ✓ | - a Roku's player opens neither a response with no length nor a Range, so the channel plays `/vod/:id/file` for every rung |
 | `GET /live/:id/index.m3u8` + segments | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `POST /live/:id/stop` | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `GET /api/channels/:id/airing`, `POST /api/channels/:id/skip` | ✓ | ✓ | ✓ | - planned | ✓ |
+| `GET /api/channels/:id/airing`, `POST /api/channels/:id/skip` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `GET /api/settings`, `PUT /api/settings` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `GET /api/scan`, `POST /api/scan` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `GET /api/libraries`, `/api/browse`, `/api/sources` | ✓ | ✓ | - setup | - setup | - setup |
@@ -62,7 +62,7 @@ not open `/api/ondemand/continue`** - its Continue rail arrives inside `/api/ond
 every client that draws a shelf leaves that read to the browser (`public/app.js:285`). The library itself is
 on three clients - the phone's **Library** tab (`phone/ui/PhoneLibrary.kt`, plan `58-anod/a5`), the TV app in
 the guide (`tv/ui/Library.kt`, `OdNav`) and the Roku channel (`roku/source/library.brs`).
-**`planned`** on the phone is the Skip Ads control it has not drawn yet (`64-skip`). A `-` without a reason
+A `-` without a reason
 is the drift this table exists to catch, and `test/roku-client.test.js` fails a tick the channel's own source
 does not back.
 
@@ -80,7 +80,8 @@ writes a URL to a log. The Roku's address row reads the scheme in any letter cas
 typed scheme speaks when no port is typed (`roku/source/api.brs`) - the published `8420` for a plain
 address, the TLS door `8443` (`src/config.js:151`) for a typed `https://` - so the server's IP alone is
 enough, and a beta build can arrive holding the address and the key it was built with
-(`roku/source/preset.brs`, `90-beta`).
+(`roku/source/preset.brs`) - `roku/README.md` has the staging copy that fills it in, and
+[CONNECT.md](CONNECT.md) the section a tester is handed.
 
 Android asks for the guide with `slim=1` (`Api.kt`), which is the same payload with empty fields
 removed — the difference between a comfortable and an uncomfortable response on a TV box.
@@ -192,7 +193,9 @@ picture, the library and Skip Ads all drew at channel 0.2.12 build 24, with the 
   nothing else (`GET /api/channels/:id/airing`, polled every three seconds while a channel plays), so it can
   never appear over a program, over a channel whose advert switch is off, or in the last two seconds of a
   break; the press posts `/api/channels/:id/skip` and cuts the break for every viewer of that channel. A
-  remote with a next key skips without holding anything.
+  remote with a next key skips without holding anything. **The phone draws the same pill over the picture**,
+  outside its transport, and a tap cuts the break - the same answer, so a phone and a television cannot
+  disagree about whether a break may be cut.
 - **The TV app carries no transport bar** - rewind, fast-forward, pause and skip are keys on the remote -
   and its settings screen carries the server's own switches beside the theme, the connection and the
   subtitle mode. The phone's player draws a transport bar instead.
@@ -202,6 +205,7 @@ picture, the library and Skip Ads all drew at channel 0.2.12 build 24, with the 
   `container` becomes the node's `streamFormat`, and the box's own decoder decides. A file it cannot decode
   costs one sentence naming the container and keeps the remote alive, and so does a start that never
   reaches a frame - 25 seconds, then the guide.
+- **The Roku's picture carries no latency ceiling.** Its `Video` node has no playback rate to close a gap with, so a missed segment is recovered by re-opening the channel at live (the retry timer) rather than by speeding up; a slow link there reads a rebuffer, not the drift the web and Android players bound. The trade is deliberate: the alternative on a set-top box is a seek that lands on an encoder back at 1x.
 - **The desktop app is a shell around the web UI**, not a fourth UI. It can point at another machine's
   server, or carry one itself: `src/server.js` runs as a child of the window (`desktop/embedded.js`),
   on port 8420 or the next free one, and is restarted with a backoff if it dies. Closing the window
