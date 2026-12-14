@@ -36,4 +36,17 @@ object LiveRules {
         .setMimeType(MimeTypes.APPLICATION_M3U8)
         .setLiveConfiguration(liveConfig())
         .build()
+
+    /** The cushion a skipped break waits for: the window must carry this much program past the cut. */
+    const val HOP_CUSHION_MS = 12_000L
+
+    /**
+     * Whether a skipped break may be hopped now. `edgeMs` is the playlist window's end, and `cutMs` is the
+     * edge read at the press - the end of the last segment the killed run finished, which is where the next
+     * run's PTS starts. Hopping at the cut itself would park the picture with no buffer in front of an
+     * encoder that has gone back to 1x, so the hop waits a cushion; `0` means no press is armed.
+     */
+    fun hopReady(edgeMs: Long, cutMs: Long): Boolean =
+        cutMs > 0 && edgeMs > cutMs && edgeMs - cutMs >= HOP_CUSHION_MS
+
 }

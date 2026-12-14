@@ -167,6 +167,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     private var lastTuneAt = 0L
     private var retries = 0
     private var baselineOffsetMs: Long? = null     // the normal live latency, so "behind live" only counts time we've given up
+    private var skipResumeAtMs = 0L                // the edge read at a skip press: where the hop resumes; 0 = nothing armed
     private var libTicket = 0                      // the answer that decides whose page lands: a slow page must not overwrite a later click's
     private var deleteArm: Pair<Int, Long>? = null        // a held OK armed a delete on a kept film: its item, and when that lapses
     private val heroPlots = mutableMapOf<Int, String>()  // one line of plot per hero, asked once per item
@@ -266,6 +267,16 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
                 val off = edgeDistanceMs()
                 val base = baselineOffsetMs
                 behindSec = if (playingId != null && off != null && base != null) ((off - base) / 1000.0).coerceAtLeast(0.0) else 0.0
+                // a skipped break: move to where the program resumed, once the window carries a cushion
+                // past the cut. Hopping at the cut itself would park the picture with no buffer in front of
+                // an encoder that has gone back to 1x - the web player waits the same way (`hopPastBreak`).
+                val cut = skipResumeAtMs
+                if (playingId != null && LiveRules.hopReady(player.duration, cut)) {
+                    skipResumeAtMs = 0
+                    player.seekTo(cut)
+                    baselineOffsetMs = null
+                    behindSec = 0.0
+                }
             }
         }
         viewModelScope.launch { while (true) { delay(5000); nowSec = serverClock.now() } }
@@ -513,6 +524,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     }
 
     private fun startStream(channelId: Int) {
+        skipResumeAtMs = 0
         baselineOffsetMs = null
         paused = false; behindSec = 0.0
         player.setMediaItem(LiveRules.liveItem(api.liveUrl(channelId, viewer)))
@@ -536,6 +548,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     private fun stopStream() {
         player.stop(); player.clearMediaItems()
         paused = false; behindSec = 0.0
+        skipResumeAtMs = 0
         playingId?.let { id -> viewModelScope.launch { api.leave(id, viewer) } }
     }
 
@@ -569,6 +582,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         if (playingVod != null) return // a file has no live edge to return to
         if (playingId == null) return
         player.seekToDefaultPosition(); player.playWhenReady = true
+        skipResumeAtMs = 0
         behindSec = 0.0
         osdUntil = System.currentTimeMillis() + 4500
     }
@@ -1368,6 +1382,11 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         val id = playingId ?: return
         if (!canSkip) return
         canSkip = false
+        // The edge at the press: the end of the last segment the cut run finished, which is where the next
+        // run's PTS starts. Read before the request, because the hop is the tick's job and the answer may
+        // take a moment.
+        val cut = player.duration.takeIf { it != C.TIME_UNSET && player.isCurrentMediaItemLive } ?: 0L
+
         viewModelScope.launch {
             val answer = runCatching { api.skip(id) }.getOrNull()
             val said = when {
@@ -1378,6 +1397,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             toast = said
             delay(2500)
             if (toast == said) toast = null
+            if (answer != null) skipResumeAtMs = cut // the tick hops once the window carries a cushion past it
             if (answer != null) refresh(false) // the rest of the channel's evening moved back with the cut
         }
     }

@@ -153,13 +153,15 @@ which is the cost of the window being there when the viewer comes back.
 A skip is the other end of that same window. `POST /api/channels/:id/skip` takes the break off the
 *schedule* and kills the run on air (`skipBreak`, `:458-465`), which ends it on the stream at that
 instant — but the player holds whatever it has already fetched, and it sits three target durations
-behind the edge (`liveSyncDurationCount: 3`, `public/app.js:844`). The playlist only grows, so neither
-hls.js nor Media3 is ever told to move forward, and a picture that has drifted stays drifted. Left
-alone, a press therefore still plays out the tail of the break it just ended. `public/app.js` reads
-the playlist's edge at the press — the end of the last segment the killed run finished, which is
-where the next run's `-output_ts_offset` starts, `:690` — and hops there once the live sync position
-has moved past it, so the press costs a moment of rebuffer rather than the spots. Landing at the cut
-itself is deliberately avoided: the encoder is back at 1x, so a picture placed there would starve.
+behind the edge (`liveSyncDurationCount: 3`, `public/app.js:844`). The playlist only grows, so nothing moves a picture forward of its own accord. Left alone, a press
+therefore still plays out the tail of the break it just ended, so every client moves itself: each
+reads the playlist edge at the press - the end of the last segment the killed run finished, which is
+where the next run starts its PTS, `:690` - and hops there once a cushion of program follows it. On
+the web that is `resumeAt` and `hopPastBreak()` in `public/app.js`, once `liveSyncPosition` has passed
+it; on the TV and the phone it is `skipResumeAtMs` and `LiveRules.hopReady`; on the Roku it is
+`m.resumeAt` and the one-second tick. The press costs a moment of rebuffer rather than the spots.
+Landing at the cut itself is deliberately avoided: the encoder is back at 1x, so a picture placed
+there would starve.
 
 
 ## 7. Live channels
