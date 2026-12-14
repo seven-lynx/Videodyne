@@ -344,6 +344,13 @@ sub playerTogglePause()
         m.paused = true
         m.pausedAt = localSeconds()
         m.video.control = "pause"
+        ' The server counts a viewer by the playlist request it answers and forgets one 25 seconds after the
+        ' last, which stops the encoder and deletes the window this pause is building. A paused node makes no
+        ' request at all, so this is the one that keeps the channel: `hold` tells the server to keep this viewer
+        ' for its own pause buffer (`pauseBufferMinutes`), and the resume's request ends it (src/server.js).
+        if m.playingId > 0 and m.playingVod = invalid then
+            netFire("GET", apiPath("live", m.playingId) + "?v=" + apiViewer() + "&hold=1", "")
+        end if
         m.osdUntil = localSeconds() + 3600
     end if
     render()

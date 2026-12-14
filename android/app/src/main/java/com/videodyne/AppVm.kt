@@ -164,7 +164,6 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     private var detailJob: Job? = null
     private var lastBack = 0L
     private var startJob: Job? = null   // the pending stream start, so a burst of channel changes only starts the channel we land on
-    private var holdJob: Job? = null    // the playlist request a paused picture keeps making: see holdChannel
     private var lastTuneAt = 0L
     private var retries = 0
     private var baselineOffsetMs: Long? = null     // the normal live latency, so "behind live" only counts time we've given up
@@ -253,7 +252,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
 
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                 paused = !playWhenReady
-                holdChannel(paused && playingId != null) // a paused picture is still a viewer, or it loses the window
+                if (paused && playingId != null) holdChannel() // a paused picture asks the server to keep the channel
                 // the info banner stays up while paused
                 osdUntil = if (paused) Long.MAX_VALUE else System.currentTimeMillis() + 4500
             }
@@ -516,34 +515,25 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     private fun startStream(channelId: Int) {
         baselineOffsetMs = null
         paused = false; behindSec = 0.0
-        holdChannel(false) // the picture is (re)starting, and a playing one holds the channel by itself
         player.setMediaItem(LiveRules.liveItem(api.liveUrl(channelId, viewer)))
         player.prepare()
         player.playWhenReady = true
     }
 
     /**
-     * Keep a paused channel awake.
+     * Tell the server this channel is paused, once.
      *
-     * The server counts a viewer by the playlist request it answers and stops a channel nobody has asked about
-     * for 25 seconds, deleting the segments (`src/server.js`, `src/broadcaster.js`) - so a pause past half a
-     * minute used to end the channel and take the rolling window, the very thing a pause is for, with it. This
-     * asks for the same playlist a playing picture asks for, every ten seconds, and reads nothing back.
+     * A viewer is counted by the playlist request the server answers and is forgotten 25 seconds after the
+     * last one, which stops the encoder and deletes the window the pause was building. A timer here would not
+     * survive a sleeping phone - Doze suspends it - so the request carries a hold instead: the server owns the
+     * duration (`pauseBufferMinutes`), and the next ordinary request ends it.
      */
-    private fun holdChannel(on: Boolean) {
-        if (!on) { holdJob?.cancel(); holdJob = null; return }
-        if (holdJob?.isActive == true) return
+    private fun holdChannel() {
         val id = playingId ?: return
-        holdJob = viewModelScope.launch {
-            while (playingId == id) {
-                delay(LiveRules.HOLD_MS)
-                runCatching { api.hold(id, viewer) }
-            }
-        }
+        viewModelScope.launch { runCatching { api.hold(id, viewer) } }
     }
 
     private fun stopStream() {
-        holdChannel(false)
         player.stop(); player.clearMediaItems()
         paused = false; behindSec = 0.0
         playingId?.let { id -> viewModelScope.launch { api.leave(id, viewer) } }
@@ -601,7 +591,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
      * place first - that is what lets the same title come back where it was, here or in a browser.
      */
     fun onBackground() {
-        startJob?.cancel(); holdChannel(false); buffering = false; canSkip = false
+        startJob?.cancel(); buffering = false; canSkip = false
         playingVod?.let { v ->
             val at = VodRules.position(v.base, player.currentPosition)
             stopVod()

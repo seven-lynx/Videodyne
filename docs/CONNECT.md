@@ -210,7 +210,8 @@ Three things look like faults and are not:
 - **You will be a few seconds behind live.** Segments are four seconds and the playlist advertises six, so
   a tune-in takes a moment. That is the pause window doing its job, and a picture that drifts - a slow
   minute on the upload, a phone paused for a while - is pulled back to within 24 seconds of the edge. A
-  pause holds the channel open instead of ending it, so the pause is still there when you come back.
+  pause is held for you by the server, which keeps the channel for your pause buffer (ten minutes by
+  default), so the pause is still there when you come back even if the phone sleeps in between.
 
 ## 10. When it does not work
 

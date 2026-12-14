@@ -831,21 +831,17 @@ video.addEventListener('playing', () => {
 
 // ---- holding a paused channel -------------------------------------------------
 // A viewer is counted by the playlist request the server answers (`src/server.js`), and a channel nobody has
-// asked about for 25 seconds is forgotten and its encoder stopped (`src/broadcaster.js`), which takes the
-// pause window with it. So a pause of half a minute used to end the channel instead of building anything, and
-// the resume re-tuned from the live edge and threw the pause away. While the picture is paused this asks for
-// the same playlist again and ignores the answer: nothing is decoded, a few kilobytes every ten seconds, and
-// the ten minutes behind the picture keep growing the way a pause is supposed to.
-const HOLD_MS = 10000;
+// asked about for 25 seconds is stopped and its folder deleted (`src/broadcaster.js`) - taking the pause
+// window with it. A paused picture makes no request at all, so it asks once, with `hold`: the server keeps
+// this viewer for `pauseBufferMinutes`, its own "how long you can pause live TV", and that outlives a hidden
+// tab, where a timer of ours would be throttled to nothing. The resume is an ordinary playlist request, and
+// that is what ends the hold.
 let liveUrl = ''; // the playlist the picture is playing, or '' for nothing playing and for a file
-let holdTimer = 0;
-function holdLive(on) {
-  if (!on || !liveUrl) { clearInterval(holdTimer); holdTimer = 0; return; }
-  if (holdTimer) return;
-  holdTimer = setInterval(() => { fetch(liveUrl).catch(() => {}); }, HOLD_MS);
+function holdLive() {
+  if (!liveUrl) return;
+  fetch(`${liveUrl}&hold=1`).catch(() => {});
 }
-video.addEventListener('pause', () => holdLive(S.playing != null && !S.playingVod));
-video.addEventListener('play', () => holdLive(false));
+video.addEventListener('pause', () => { if (S.playing != null && !S.playingVod) holdLive(); });
 
 async function tune(ci) {
   const ch = S.channels[ci];
@@ -858,8 +854,7 @@ async function tune(ci) {
   document.querySelectorAll('.chan').forEach((e, i) => e.classList.toggle('playing', i === ci));
   $('#nosignal').classList.add('hidden');
   const url = `/live/${ch.id}/index.m3u8?v=${viewer}`;
-  liveUrl = url;
-  holdLive(false); // a fresh tune is playing; the pause listener arms the hold again if it is not
+  liveUrl = url; // a pause holds this one, and a resume is a plain request to it that ends the hold
   if (window.Hls?.isSupported()) {
     // Three segments behind the edge is where the picture starts, and six is where it may not fall further:
     // past 24 s hls.js pulls it back to the edge, and between the two it plays up to 1.2x to close the gap. A
@@ -894,7 +889,7 @@ function leave() {
   stopAiring();
   stopWanting(); // the frame this channel was waiting for is not wanted any more
   resumeAt = 0; // a hop armed by a skip belongs to the channel being left
-  liveUrl = ''; holdLive(false); // the channel being left is not the one a pause holds open
+  liveUrl = ''; // the channel being left is not the one a pause holds open
   S.hls?.destroy(); S.hls = null;
 }
 /**

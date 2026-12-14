@@ -22,10 +22,4 @@ class LiveRulesTest {
             .build()
         assertEquals("startStream builds its own numbers, so the rule is decoration", asked, LiveRules.liveConfig())
     }
-
-    @Test fun thePauseHoldIsInsideTheServersIdleRule() {
-        // the server forgets a viewer after 25 s (src/broadcaster.js); the hold has to be well inside it
-        assertTrue("a ${LiveRules.HOLD_MS} ms hold leaves nothing to spare", LiveRules.HOLD_MS <= 15_000L)
-        assertTrue(LiveRules.HOLD_MS > 0L)
-    }
 }

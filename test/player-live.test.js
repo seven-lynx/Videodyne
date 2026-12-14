@@ -25,14 +25,17 @@ test('the picture has a latency ceiling, and a ceiling above where it starts', (
   assert.match(config, /lowLatencyMode: false/, 'a low-latency playlist this server never publishes');
 });
 
-test('a paused picture keeps asking for the playlist it paused into', () => {
-  assert.match(web, /const HOLD_MS = 10000;/, 'no pause hold is armed, so the encoder stops under the pause');
+test('a paused picture asks the server to hold the channel, once, with no timer of its own', () => {
   assert.match(web, /let liveUrl = '';/, 'the playlist a pause would hold open is never remembered');
-  assert.match(web, /setInterval\(\(\) => \{ fetch\(liveUrl\)\.catch\(\(\) => \{\}\); \}, HOLD_MS\);/, 'the hold never asks for the playlist');
-  assert.match(web, /video\.addEventListener\('pause', \(\) => holdLive\(S\.playing != null && !S\.playingVod\)\);/, 'a pause never arms it');
-  assert.match(web, /video\.addEventListener\('play', \(\) => holdLive\(false\)\);/, 'a resume never releases it');
+  assert.match(web, /function holdLive\(\) \{/, 'there is no single hold request to send');
+  assert.match(web, /fetch\(`\$\{liveUrl\}&hold=1`\)\.catch\(\(\) => \{\}\);/, 'the hold never reaches the server');
+  assert.match(web, /video\.addEventListener\('pause', \(\) => \{ if \(S\.playing != null && !S\.playingVod\) holdLive\(\); \}\);/, 'a pause never asks for the hold');
   assert.match(web, /liveUrl = url;/, 'the hold has no address, because tune() never records the playlist');
-  assert.match(web, /liveUrl = ''; holdLive\(false\);/, 'leaving a channel leaves its hold running');
+  assert.match(web, /liveUrl = '';/, 'leaving a channel leaves its hold open');
+  // the server owns the duration (`pauseBufferMinutes`), so a client timer here would be a second source of
+  // truth - and a hidden tab throttles one to a minute, which is longer than the reaper waits
+  assert.equal(web.includes('HOLD_MS'), false, 'the pause still carries a timeout constant of its own');
+  assert.equal(/setInterval\(\(\) => \{ fetch\(liveUrl\)/.test(web), false, 'a timer still holds the channel, and Chrome throttles it in a hidden tab');
 });
 
 test('a segment that has aged out goes back to the edge instead of ending the channel', () => {

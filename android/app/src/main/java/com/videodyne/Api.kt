@@ -100,6 +100,14 @@ class Api(rawBase: String, val key: String = "") {
 
     fun liveUrl(channelId: Int, viewer: String) = "$base/live/$channelId/index.m3u8?v=$viewer"
 
+    /**
+     * The playlist URL that also asks the server to hold this viewer. One request, sent on pause: the server
+     * keeps the channel for `pauseBufferMinutes` - its own "how long you can pause live TV" - instead of
+     * forgetting a viewer that has stopped asking after 25 seconds. That is what makes a pause survive a
+     * sleeping phone, where a timer of ours would not run; the next ordinary request ends the hold.
+     */
+    fun holdUrl(channelId: Int, viewer: String) = liveUrl(channelId, viewer) + "&hold=1"
+
     fun artUrl(itemId: Int) = "$base/api/art/$itemId"
 
     /** Tell the server we stopped watching so it can shut the channel's encoder down. */
@@ -123,7 +131,7 @@ class Api(rawBase: String, val key: String = "") {
      */
     suspend fun hold(channelId: Int, viewer: String) = withContext(Dispatchers.IO) {
         runCatching {
-            val c = URL(liveUrl(channelId, viewer)).openConnection() as HttpURLConnection
+            val c = URL(holdUrl(channelId, viewer)).openConnection() as HttpURLConnection
             try {
                 c.requestMethod = "GET"
                 for ((k, v) in headers) c.setRequestProperty(k, v)

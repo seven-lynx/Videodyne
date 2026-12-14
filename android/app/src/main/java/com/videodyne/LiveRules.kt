@@ -23,12 +23,6 @@ object LiveRules {
     /** Fast enough to take back a missed segment in a minute or two, slow enough not to be heard. */
     const val MAX_SPEED = 1.2f
 
-    /**
-     * How often a paused picture asks for the playlist again. The server forgets a viewer after 25 seconds,
-     * so this has to be well inside that (`src/broadcaster.js`), and it costs one small request.
-     */
-    const val HOLD_MS = 10_000L
-
     /** The live configuration every channel is opened with. */
     fun liveConfig(): MediaItem.LiveConfiguration = MediaItem.LiveConfiguration.Builder()
         .setTargetOffsetMs(TARGET_OFFSET_MS)

@@ -144,10 +144,11 @@ playlist request alone it would be forgotten 25 s in — and `stop()` deletes th
 So a paused client sends **one** request, `GET /live/:id/index.m3u8?v=<viewer>&hold=1`, and `hold()`
 (`:184-188`) keeps that viewer until `pauseBufferMinutes` runs out — the setting's own promise, "how long you
 can pause live TV" (`src/db.js:278`), 0 meaning no hold at all. The next ordinary playlist request clears it,
-because a viewer fetching the playlist is watching again, and `leave()` clears it at once. The reaper's rule
-is `reapViewers` (`:68-72`), pure and tested on its own; the channel is still stopped the moment nobody is
-left. A pause therefore holds the encoder and its share of the uplink for as long as the buffer lasts, which
-is the cost of the window being there when the viewer comes back.
+because a viewer fetching the playlist is watching again, and `leave()` clears it at once. A timer on the
+client cannot do the same job: a hidden tab and a phone in Doze both throttle one to nothing. The reaper's
+rule is `reapViewers` (`:68-72`), pure and tested on its own; the channel is still stopped the moment nobody
+is left. A pause therefore holds the encoder and its share of the uplink for as long as the buffer lasts,
+which is the cost of the window being there when the viewer comes back.
 
 A skip is the other end of that same window. `POST /api/channels/:id/skip` takes the break off the
 *schedule* and kills the run on air (`skipBreak`, `:458-465`), which ends it on the stream at that
