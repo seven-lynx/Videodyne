@@ -55,7 +55,7 @@ test("the page keeps the two facts the element cannot say", () => {
   assert.match(web, /let started = false;/, 'nothing records that a frame has moved since the source changed');
   const asked = web.match(/viewerPaused = true/g) || [];
   assert.equal(asked.length, 1, 'a pause is attributed to the viewer somewhere other than the pause key');
-  assert.match(web, /if \(video\.paused\) wantPlay\(\); else \{ viewerPaused = true; stopWanting\(\); video\.pause\(\); \}/,
+  assert.match(web, /if \(video\.paused\) wantPlay\(\);\s+else \{\s+viewerPaused = true; stopWanting\(\); video\.pause\(\);/,
     'the pause key no longer says the pause was the viewer\'s');
   assert.match(web, /viewerPaused = false; \/\/ a frame is being asked for/, 'asking for a frame leaves the viewer\'s pause recorded');
   assert.match(web, /started = true; \/\/ and the badge can stop saying it is still tuning/, 'a moving picture never clears the tuning word');

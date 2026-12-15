@@ -19,6 +19,18 @@ here.
   source of what it names, so the record outlives a spot taken out of the pool.
   `src/ads.js`, `src/db.js`. Proved by `test/ad-review.test.js` and `test/db-schema.test.js`.
 
+### Fixed
+
+- **A rewind, or a pause, on a live channel stays where it was put.** The live player's latency ceiling was
+  hls.js's `liveMaxLatencyDurationCount`, and hls.js enforces that ceiling by moving the playhead: six segments of
+  four seconds is 24 s behind the edge, a clean picture plays 12 s behind it, and the check runs on every
+  playlist refresh - a paused picture's included - so anything more than 12 s back, in a window the pause buffer
+  pays to keep for ten minutes, was dragged straight to live. The ceiling now stands down while the viewer holds
+  the picture behind the edge and comes back once the picture has played its way to it, so a picture that loses
+  ground on a slow link is still recovered and a picture the viewer moved is never. The 1.2x the docs promised
+  for closing that gap is hls.js's low-latency mode only, which this playlist is not, so the web's lever is the
+  ceiling alone. `public/app.js` (`guardDrift`), `docs/BROADCAST.md` §6, proved by `test/player-live.test.js`.
+
 ## [0.5.0] - 2026-12-14
 
 ### Added
