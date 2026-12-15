@@ -7,10 +7,10 @@
     "android/app/build.gradle.kts": "0.10.0"
   },
   "ytdlp": {
-    "tag": "2026.11.23",
+    "tag": "2026.12.12",
     "sha256": {
-      "yt-dlp_linux": "249ddb058234276bc449b9cd9492aad9f133bda5923c61a9e39983ae114ef17d",
-      "yt-dlp_linux_aarch64": "fb847a2e4a9ddc8cf5fcfb4bb7f42ba8969ecf72068def0278074f9d300bd13c"
+      "yt-dlp_linux": "57fb976d662123be366065e364f0f4a8924007c2988c7b1ca3b309201333cc7a",
+      "yt-dlp_linux_aarch64": "13bfe554bc33a4c476a57f95484ddc3003a67d57381002ce2193005b84cbb81a"
     }
   }
 }

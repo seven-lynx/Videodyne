@@ -48,6 +48,14 @@ here.
 
 ### Fixed
 
+- **A music channel plays its videos again instead of airing the test card.** YouTube refused the watch
+  page the pinned resolver asked for - `Sign in to confirm you're not a bot` on every video, exit 1 - and a
+  `yt:` block that cannot be resolved is a test card, so the three seeded rotations, and every other music
+  channel, went quiet while the guide still showed them playing. yt-dlp `2026.12.12` answers the same
+  request with a stream where `2026.11.23` is refused, so the installer, the container and Setup's own
+  install move to that release together: `desktop/deps.js`, `packaging/versions.json`, `src/tools.js`.
+  Every digest is that release's own `SHA2-256SUMS` line, checked here against the downloaded asset.
+  Proved by `test/desktop-deps.test.js` and `test/docker-pin.test.js`; the picture is the channel's.
 - **The guide's filters are a Back press away on the Roku.** A beta tester could not reach the chips. The
   TV app sends the focus from a row up to them (`TvNav.guideBack`, "climbing to them one row at a time is
   the long way round"), and the channel instead left the guide or the channel - so a cursor restored to the

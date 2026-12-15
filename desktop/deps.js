@@ -17,7 +17,7 @@ const path = require('node:path');
 const { execFile } = require('node:child_process');
 const encoders = require('./ffmpeg');
 
-const YTDLP_TAG = '2026.11.23';
+const YTDLP_TAG = '2026.12.12';
 const YTDLP_BASE = `https://github.com/yt-dlp/yt-dlp/releases/download/${YTDLP_TAG}`;
 // One executable per architecture, with the digest each one carries in that tag's SHA2-256SUMS.
 // Windows ARM64 runs its own build, so it is pinned rather than left to x64 emulation. Linux aarch64 is what
@@ -25,10 +25,10 @@ const YTDLP_BASE = `https://github.com/yt-dlp/yt-dlp/releases/download/${YTDLP_T
 // yt-dlp build is pinned for linux-arm64". The two `size` figures on the Linux rows are that tag's own asset
 // sizes from the release API - the sum the page shows is what a Full preset actually downloads.
 const YTDLP = {
-  'win32-x64': { file: 'yt-dlp.exe', sha256: '622ed48023cac1daa52a3bf3a6ac38f03514de214b5f0fa069389fd0f6d17e5c', size: 23627865 },
-  'win32-arm64': { file: 'yt-dlp_arm64.exe', sha256: '9bb324203d02970b70dab6c9f6a48bd5ff185db7859d562cdacd1dc655ccb72a', size: 22824772 },
-  'linux-x64': { file: 'yt-dlp_linux', sha256: '249ddb058234276bc449b9cd9492aad9f133bda5923c61a9e39983ae114ef17d', size: 41184064 },
-  'linux-arm64': { file: 'yt-dlp_linux_aarch64', sha256: 'fb847a2e4a9ddc8cf5fcfb4bb7f42ba8969ecf72068def0278074f9d300bd13c', size: 40807480 },
+  'win32-x64': { file: 'yt-dlp.exe', sha256: '4ecf269cf8d492df9a1e5c8b52658a2b531bb18cb7739045229707fa3d8c76b6', size: 23676803 },
+  'win32-arm64': { file: 'yt-dlp_arm64.exe', sha256: '3d672ebda85418e572033f6239c9f93f1c93b0db4f85460a84e62333e3e2a229', size: 22899179 },
+  'linux-x64': { file: 'yt-dlp_linux', sha256: '57fb976d662123be366065e364f0f4a8924007c2988c7b1ca3b309201333cc7a', size: 41443808 },
+  'linux-arm64': { file: 'yt-dlp_linux_aarch64', sha256: '13bfe554bc33a4c476a57f95484ddc3003a67d57381002ce2193005b84cbb81a', size: 40853744 },
 };
 
 // Piper's own last release, the one `Dockerfile:26` installs. There is no Windows ARM64 build of it, so
