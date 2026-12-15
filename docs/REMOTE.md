@@ -218,7 +218,7 @@ nothing.
 
 A rule at home is half of that end. Something has to be holding the port, and a rule that admits
 nothing looks exactly like a tunnel that carries nothing until you look. The TLS door listens on the
-same host as the plaintext one (`src/server.js:921`), so a server left on its default `127.0.0.1`
+same host as the plaintext one (`src/server.js:930`), so a server left on its default `127.0.0.1`
 (`src/config.js:127`) answers no tunnel address at all; `VIDEODYNE_HOST=::` gives one dual-stack
 socket, and `Get-NetTCPConnection -LocalPort 8443 -State Listen` names the address it bound and the
 process holding it. In the container the port is the one published rather than the one inside, and the

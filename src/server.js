@@ -24,7 +24,7 @@ import { registerTracks, trackState } from './tracks.js';
 import { registerSkip } from './skip.js';
 import { scanLibrary } from './scanner.js';
 import { ensureStarterPacks, addStarterPack, removeStarterPack, starterCatalog } from './starter.js';
-import { musicCatalog, addMusicChannel, addMusicLibrary, musicOwned } from './music.js';
+import { musicCatalog, addMusicChannel, addMusicLibrary, musicOwned, seedPlaylistChannels } from './music.js';
 import { libraryGenres, ytResolveStatus } from './youtube.js';
 import { inferChannels, musicGenres, syncLiveChannels, talkPerTitle, setChannelNumber, renumberBands, setLibraryEnabled, stampChannelSets, channelSources, createCustomChannel, setCustomChannelSources, finishCustomChannel, libraryUnits, CHANNEL_COLUMNS } from './channels.js';
 import { checkStreams, isUrl, isTwitch, previewSource, ensurePickLibrary, parsePick, syncIptvLibrary, installAntenna } from './iptv.js';
@@ -897,6 +897,15 @@ const starterSeed = ensureStarterPacks(db);
 if (starterSeed.seeded) {
   inferChannels(db);
   console.log(`[starters] seeded ${starterSeed.seeded} packs (${starterSeed.programmes} programs): ${starterSeed.packs.join(', ')}`);
+}
+// The three rotations that name a channel of their own (Night Out, Tripping, Chilling) are added once,
+// on the boot of the upgrade that brings them, so they are in the guide when the owner looks - the same
+// one-shot shape as the packs above, and the marker is what keeps a removed channel removed. Rows only:
+// each playlist is read by the first scan, exactly like one added by hand.
+const musicSeed = seedPlaylistChannels(db);
+if (musicSeed.seeded) {
+  inferChannels(db);
+  console.log(`[music] added ${musicSeed.channels.join(', ')} - read on the next scan`);
 }
 // An install that predates the number bands is laid out once, here, so the first guide the port answers is
 // already in order - and a channel whose number the owner set by hand is left where they put it. The

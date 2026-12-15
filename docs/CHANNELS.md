@@ -409,7 +409,7 @@ hundreds of live streams fill `600-799` and then `900` and up, never a number a 
 | the one-time pass that lays an existing guide out | `src/channels.js:822` |
 | the music families and the station dial positions | `MUSIC_FAMILIES` (`src/channels.js:195-236`), and the lookup that picks one (`musicFamily`, `:237-251`) |
 | the genres that reach a channel but no station | `videoOnly` rows in `src/channels.js:217-227` |
-| the music channels the Channels tab offers, the curator behind each, and the ones the owner pasted | `src/music.js` (the rows, `musicCatalog`, `musicOwned`, `channelUrl`, `addMusicLibrary`, `GET /api/music`, `POST /api/music/channels`), `musicGenres` (`src/channels.js`) for the genres a pasted channel may be filed under, `tools/music.mjs` (the check) |
+| the music channels the Channels tab offers, the curator behind each, and the ones the owner pasted | `src/music.js` (the rows, `musicCatalog`, `musicOwned`, `channelUrl`, `addMusicLibrary`, `seedPlaylistChannels` for the three rows that air as a channel of their own, `GET /api/music`, `POST /api/music/channels`), `musicGenres` (`src/channels.js`) for the genres a pasted channel may be filed under, `tools/music.mjs` (the check) |
 | a YouTube channel read as music videos: the artist split, the source's genres, and the Videos tab | `artistAndTitle` + `libraryGenres` + `scanUrl` (`src/youtube.js`), `libraries.genres` (`src/db.js:23`), the `youtube_music` branch of `scanLibrary` (`src/scanner.js:134-137`) |
 | the era table | `src/channels.js:283-293` |
 | the catch-alls | `src/channels.js:303-308` |

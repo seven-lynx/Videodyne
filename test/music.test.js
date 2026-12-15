@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { openDb, setSettings } from '../src/db.js';
 import { inferChannels, musicGenres } from '../src/channels.js';
-import { MUSIC_CHANNELS, musicChannel, musicCatalog, addMusicChannel, channelUrl, addMusicLibrary, musicOwned } from '../src/music.js';
+import { MUSIC_CHANNELS, musicChannel, musicCatalog, addMusicChannel, channelUrl, addMusicLibrary, musicOwned, seedPlaylistChannels, PLAYLIST_SEEDED } from '../src/music.js';
 
 // The offer is a table of curators, and the two things it must not drift on are: a row's genre reaches a
 // channel with that row's brand (`src/channels.js`), and a row is an address the owner adds rather than a
@@ -84,8 +84,10 @@ test('a row becomes one library, and the offer says so afterwards', () => {
 });
 
 // A family carries one music-video channel, so a second row on it is offered and added as a row of its own:
-// the label is what tells the two apart, and both file onto that one channel rather than a second brand.
-test('a second row on a family is its own library on the same channel', () => {
+// the label is what tells the two apart, and the family still says which brand's tag its genre is. A row
+// that names a `channel` goes one step further and airs as a channel of its own, which is why the two rows
+// of one family are not placed the same way.
+test('a second row on a family is its own library, filed under that family', () => {
   const { db, done } = fresh();
   try {
     const second = MUSIC_CHANNELS.find((c) => c.family);
@@ -97,12 +99,82 @@ test('a second row on a family is its own library on the same channel', () => {
     const first = addMusicChannel(db, canon.id);
     const other = addMusicChannel(db, second.id);
     assert.equal(first.name, canon.brand, "the family's own row is not named after the channel");
+    assert.equal(first.group_mode, 'inferred', "the family's own row became a channel of its own");
     assert.equal(other.name, second.name, "the second row was added under the first one's name");
     assert.equal(other.type, 'youtube_music');
     assert.equal(other.path, second.url);
     assert.equal(other.genres, JSON.stringify(second.genres), "the second row added the family's tags, not its own");
+    assert.equal(other.channel_group, second.channel, 'a row that names a channel did not join it');
+    assert.equal(other.group_mode, 'single');
     assert.equal(musicCatalog(db).find((r) => r.id === second.id).added, other.id);
     assert.equal(musicCatalog(db).find((r) => r.id === canon.id).added, first.id);
+  } finally { done(); }
+});
+
+/** One item per library, so the planner has something to build a channel from: nothing here scans. */
+function fill(db, lib, genre, title) {
+  db.prepare('INSERT INTO items(library_id,kind,path,title,runtime,probed,genres) VALUES(?,?,?,?,300,1,?)')
+    .run(lib, 'musicvideo', `/video/${title}.mp4`, title, JSON.stringify([genre]));
+}
+
+// The three rotations the owner asked for by name are channels in the guide, not more videos on the brand
+// their genre belongs to - which is the whole difference between these rows and the twenty-eight.
+test('a row that names a channel airs as that channel, not on the brand its genre belongs to', () => {
+  const { db, done } = fresh();
+  try {
+    const row = MUSIC_CHANNELS.find((c) => c.channel);
+    assert.ok(row, 'no row names a channel, so no rotation is a channel of its own');
+    const lib = addMusicChannel(db, row.id);
+    assert.equal(lib.channel_group, row.channel, 'the row was not claimed into its own channel');
+    assert.equal(lib.group_mode, 'single');
+    fill(db, lib.id, row.genres[0], row.channel);
+    inferChannels(db);
+
+    const ch = db.prepare('SELECT COALESCE(name_override, auto_name) AS name, number, kind FROM channels WHERE item_count>0').all();
+    const hit = ch.find((x) => x.name === row.channel);
+    assert.ok(hit, `${row.channel} was not built: have ${ch.map((x) => x.name).join(', ')}`);
+    assert.equal(hit.kind, 'music');
+    assert.equal(hit.number >= 500 && hit.number <= 599, true, `${row.channel} sits outside the 5xx band: ${hit.number}`);
+    assert.equal(ch.some((x) => x.name === row.brand), false, `${row.channel} airs on ${row.brand} as well`);
+    assert.equal(musicCatalog(db).find((r) => r.id === row.id).channel, row.channel);
+  } finally { done(); }
+});
+
+// Added for the owner on the boot of the upgrade, and exactly once: a second boot adds nothing, and a row
+// the owner removed stays removed - the same promise the seeded packs make (`src/starter.js`).
+test('the rows that name a channel are seeded once, and a removed one stays removed', () => {
+  const { db, done } = fresh();
+  try {
+    const rows = MUSIC_CHANNELS.filter((c) => c.channel);
+    assert.equal(rows.length, 3, `${rows.length} rows name a channel`);
+
+    const first = seedPlaylistChannels(db);
+    assert.deepEqual(first.channels, rows.map((c) => c.channel), 'the first boot did not add the three');
+    const libs = db.prepare("SELECT id,name,channel_group,group_mode FROM libraries WHERE type='youtube_music' ORDER BY name").all();
+    assert.deepEqual(libs.map((l) => l.name), ['Chilling', 'Night Out', 'Tripping']);
+    assert.deepEqual(libs.map((l) => l.channel_group), libs.map((l) => l.name), 'a seeded row was not claimed into its channel');
+    assert.equal(libs.every((l) => l.group_mode === 'single'), true);
+
+    rows.forEach((c) => fill(db, libs.find((l) => l.name === c.channel).id, c.genres[0], c.channel));
+    inferChannels(db);
+    const chans = db.prepare('SELECT COALESCE(name_override, auto_name) AS name, kind, number FROM channels WHERE item_count>0').all();
+    for (const c of rows) {
+      const hit = chans.find((x) => x.name === c.channel);
+      assert.ok(hit, `${c.channel} was seeded but no channel was built`);
+      assert.equal(hit.kind, 'music');
+      assert.equal(hit.number >= 500 && hit.number <= 599, true);
+    }
+
+    assert.deepEqual(seedPlaylistChannels(db).channels, [], 'a second boot added them again');
+    assert.equal(db.prepare('SELECT value FROM settings WHERE key=?').get(PLAYLIST_SEEDED).value.length > 0, true, 'the marker was not written');
+
+    db.prepare('DELETE FROM libraries WHERE name=?').run('Night Out');
+    inferChannels(db);
+    seedPlaylistChannels(db);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM libraries WHERE name='Night Out'").get().n, 0, 'a removed row came back');
+    // the row stays in the channel table with nothing on it - a name and a number come back with the
+    // library (docs/FEATURES.md); what must not happen is it still airing the row that was removed.
+    assert.equal(db.prepare('SELECT item_count FROM channels WHERE key=?').get('group:night-out')?.item_count ?? 0, 0, 'the channel still airs the removed row');
   } finally { done(); }
 });
 

@@ -13,12 +13,15 @@ here.
 
 ### Added
 
-- **Three playlist rotations join the music-video offer.** *Night Out*, *Tripping* and *Chilling* are
-  offered on Setup > **Channels** beside the curators, each a YouTube playlist read at scan time and played
-  as it airs, so nothing is downloaded and no disk is used. They fill Strobe, Sublevel and Haze from tags
-  those brands already carry - `electro`, `dubstep`, `dream pop` - which is how one genre carries a second
-  row without a second brand or dial, and a playlist row is added under its own name rather than the
-  channel's. The offer is 31 rows over the roster's 28 tags. `src/music.js`. Proved by `test/music.test.js`.
+- **Three playlist rotations join the music-video offer, as channels of their own.** *Night Out*,
+  *Tripping* and *Chilling* are YouTube playlists read at scan time and played as they air, so nothing is
+  downloaded and no disk is used. Each is added as a channel of its own in the 5xx band, under the Music
+  Videos chip and under Custom, rather than as more videos on Strobe, Sublevel and Haze: the row names the
+  channel, its genre still comes from the family those brands carry - `electro`, `dubstep`, `dream pop` -
+  and a channel of that name is what the Add button builds. The three are added once on the upgrade that
+  brings them, so they are in the guide when you open it, and a removed one stays removed; the other 28
+  rows still wait for Add. The offer is 31 rows over the roster's 28 tags. `src/music.js`. Proved by
+  `test/music.test.js`.
 
 ### Changed
 
