@@ -108,6 +108,25 @@ test('a spot carries its own level, and the record of what was done to it outliv
   }
 });
 
+test('a pairing is a row, and that row is the credential that un-pairs it', () => {
+  // `devices` is what makes a pairing a record: the client's token lives on the row, so `DELETE` is the
+  // revocation and nothing cascades it - the same reason `ad_actions` carries no foreign key. `SCHEMA`
+  // alone builds it, so a fresh install does not depend on `migrate()`.
+  const db = new DatabaseSync(':memory:');
+  try {
+    db.exec(SCHEMA);
+    assert.equal(columns(db, 'devices').join(','), 'id,token,name,ua,created,first_ip,last_ip,last_seen,last_channel');
+    db.prepare("INSERT INTO devices(id,token,name,created,first_ip,last_ip,last_seen) VALUES('abc','t1','Phone',1,'10.0.0.2','10.0.0.2',1)").run();
+    db.prepare("INSERT INTO devices(id,token,created) VALUES('abd','t2',2)").run();
+    assert.throws(() => db.prepare("INSERT INTO devices(id,created) VALUES('abe',3)").run(), 'a row with no token is not a device');
+    assert.throws(() => db.prepare("INSERT INTO devices(id,token,created) VALUES('abf','t1',3)").run(), 'two devices cannot share one credential');
+    db.exec("DELETE FROM devices WHERE id='abc'");
+    assert.deepEqual(db.prepare('SELECT name FROM devices').all().map((r) => r.name), [null], 'one removal leaves the other device alone');
+  } finally {
+    db.close();
+  }
+});
+
 test('migrate() adds ads.gain to a database written before it', () => {
   const db = new DatabaseSync(':memory:');
   try {

@@ -151,7 +151,7 @@ function syncLivePack(db, lib, pack, progress) {
 // ---------------------------------------------------------------- the library row, and the first boot
 /**
  * The settings key that says the packs were offered once. Internal on purpose: it is not in `DEFAULTS`,
- * so `getSettings`/`setSettings` (`src/db.js:343-360`) neither show it on the Settings tab nor let a
+ * so `getSettings`/`setSettings` (`src/db.js:353-369`) neither show it on the Settings tab nor let a
  * saved setting overwrite it - the same arrangement as `plex_client_id`.
  */
 export const SEEDED = 'starter_seeded';

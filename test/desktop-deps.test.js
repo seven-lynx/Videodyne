@@ -30,7 +30,7 @@ test('every component is pinned to one immutable name, with the digest its publi
   assert.ok(piper[0].url.includes(`/releases/download/${deps.PIPER_TAG}/`), 'the release the container uses');
   const voices = piper.filter((f) => f.kind === 'voice');
   assert.deepEqual(voices.map((v) => v.name), ['en_GB-alan-medium.onnx', 'en_GB-alan-medium.onnx.json'],
-    'the default voice (src/db.js:261) in both halves Piper needs');
+    'the default voice (src/db.js:305) in both halves Piper needs');
   assert.ok(voices.every((v) => v.url.includes(`/resolve/${deps.VOICES_REV}/`)),
     'a commit, not a branch: a branch would move the bytes out from under the digest');
   assert.equal(new Set(piper.map((p) => p.sha256)).size, piper.length, 'one digest each');
