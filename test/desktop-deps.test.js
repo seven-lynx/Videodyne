@@ -20,7 +20,7 @@ test('every component is pinned to one immutable name, with the digest its publi
   assert.equal(yt.length, 1);
   assert.equal(yt[0].name, 'yt-dlp.exe');
   assert.ok(yt[0].url.includes(`/releases/download/${deps.YTDLP_TAG}/`), 'a release tag, never `latest`');
-  assert.equal(yt[0].sha256, '622ed48023cac1daa52a3bf3a6ac38f03514de214b5f0fa069389fd0f6d17e5c');
+  assert.equal(yt[0].sha256, '4ecf269cf8d492df9a1e5c8b52658a2b531bb18cb7739045229707fa3d8c76b6');
   const arm = deps.files('ytdlp', { ...win, arch: 'arm64' });
   assert.equal(arm[0].name, 'yt-dlp_arm64.exe', 'ARM64 runs its own build rather than x64 emulation');
   assert.notEqual(arm[0].sha256, yt[0].sha256, 'one digest per asset, never one for the pair');
@@ -46,8 +46,8 @@ test('a Raspberry Pi is offered the aarch64 builds rather than told there is no 
   const pi = { platform: 'linux', arch: 'arm64' };
   const [yt] = deps.files('ytdlp', pi);
   assert.equal(yt.name, 'yt-dlp_linux_aarch64', 'the aarch64 executable from the same tag');
-  assert.equal(yt.sha256, 'fb847a2e4a9ddc8cf5fcfb4bb7f42ba8969ecf72068def0278074f9d300bd13c', 'that tag\'s sum');
-  assert.equal(yt.size, 40807480, 'a size, so the Full preset is a number the page can add up');
+  assert.equal(yt.sha256, '13bfe554bc33a4c476a57f95484ddc3003a67d57381002ce2193005b84cbb81a', 'that tag\'s sum');
+  assert.equal(yt.size, 40853744, 'a size, so the Full preset is a number the page can add up');
   const piper = deps.files('piper', pi);
   assert.deepEqual(piper.map((f) => f.name), ['piper_linux_aarch64.tar.gz', 'en_GB-alan-medium.onnx', 'en_GB-alan-medium.onnx.json'],
     'the archive and the one voice, as on every other platform');

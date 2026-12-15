@@ -31,7 +31,7 @@ const exe = (name, platform) => name + (platform === 'win32' ? '.exe' : '');
  *  - piper `2023.11.14-2` publishes no checksums file, so its three digests were measured here on
  *    2026-12-01 by downloading each archive and hashing it with `Get-FileHash -Algorithm SHA256`.
  *    Moving a piper pin means measuring all three again.
- *  - yt-dlp `2026.11.23` publishes `SHA2-256SUMS`; these are that file's lines, verbatim.
+ *  - yt-dlp `2026.12.12` publishes `SHA2-256SUMS`; these are that file's lines, verbatim.
  *  - ffmpeg is the pair `desktop/ffmpeg.js:21-30` pins, digests included.
  *  - the font is DejaVu's own `2.37` release; `single` is the one file worth keeping inside it.
  */
@@ -46,12 +46,12 @@ export const PINS = {
     },
   },
   ytdlp: {
-    tag: '2026.11.23',
-    base: 'https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23',
+    tag: '2026.12.12',
+    base: 'https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12',
     targets: {
-      'win32-x64': { archive: 'yt-dlp.exe', sha256: '622ed48023cac1daa52a3bf3a6ac38f03514de214b5f0fa069389fd0f6d17e5c', mb: 23 },
-      'linux-x64': { archive: 'yt-dlp_linux', sha256: '249ddb058234276bc449b9cd9492aad9f133bda5923c61a9e39983ae114ef17d', mb: 39 },
-      'linux-arm64': { archive: 'yt-dlp_linux_aarch64', sha256: 'fb847a2e4a9ddc8cf5fcfb4bb7f42ba8969ecf72068def0278074f9d300bd13c', mb: 39 },
+      'win32-x64': { archive: 'yt-dlp.exe', sha256: '4ecf269cf8d492df9a1e5c8b52658a2b531bb18cb7739045229707fa3d8c76b6', mb: 23 },
+      'linux-x64': { archive: 'yt-dlp_linux', sha256: '57fb976d662123be366065e364f0f4a8924007c2988c7b1ca3b309201333cc7a', mb: 39 },
+      'linux-arm64': { archive: 'yt-dlp_linux_aarch64', sha256: '13bfe554bc33a4c476a57f95484ddc3003a67d57381002ce2193005b84cbb81a', mb: 39 },
     },
   },
   ffmpeg: {
