@@ -110,12 +110,21 @@ segments — there is no second playlist and no separate buffer to keep in sync.
 (`:209-224`) emits the last `windowSegs` entries with `#EXT-X-MEDIA-SEQUENCE`, and a
 `#EXT-X-DISCONTINUITY` at each run boundary so a player knows the encoder restarted between blocks.
 
-The players bound their own distance from that edge. The web UI starts three segments behind it and allows
-six before pulling the picture back, closing the gap at up to 1.2x (`liveMaxLatencyDurationCount` and
-`maxLiveSyncPlaybackRate`, `public/app.js`); the Android app opens every channel through `LiveRules`
-(`android/app/src/main/java/com/videodyne/LiveRules.kt`), which is the same three-and-six. A player with no
-ceiling keeps whatever drift a slow minute gave it for the rest of the program, and on a link that is one
-segment short that is a rebuffer every few minutes.
+The players bound their own distance from that edge. The web UI starts three segments behind it and pulls a
+picture back once it is six behind - `SYNC_SEGS` and `DRIFT_SEGS` (`public/app.js`); the Android app opens
+every channel through `LiveRules` (`android/app/src/main/java/com/videodyne/LiveRules.kt`), which is the same
+three-and-six. A player with no ceiling keeps whatever drift a slow minute gave it for the rest of the
+program, and on a link that is one segment short that is a rebuffer every few minutes.
+
+On the web that ceiling is a seek, not a speed-up: hls.js re-seeks to its own sync point on every playlist
+refresh, and it answers a paused picture as readily as a playing one. Six segments is 24 s from the edge and
+a clean picture plays 12 s from it, so a rewind or a pause that left the picture 12 s or more behind the sync
+point was dragged back to live, and the window described above could never be reached. The ceiling is
+therefore armed only while the picture is at the edge (`guardDrift()`): a step back or a pause stands it
+down, and `goLive()`, a skip, or a picture that has played its way back to the edge arms it again. hls.js has
+a `maxLiveSyncPlaybackRate` to close a gap by playing faster, but it reads that only in low-latency mode and
+this playlist is not one - so on the web the ceiling is the only lever, and on Android the 1.2x is Media3's
+speed band in `LiveRules`.
 
 Files are kept a little longer than they are advertised — `windowSegs + 6` before the oldest is dropped
 (`:200`) — which absorbs a player that is a segment behind. A dropped file the OS refuses to unlink is
@@ -153,7 +162,8 @@ which is the cost of the window being there when the viewer comes back.
 A skip is the other end of that same window. `POST /api/channels/:id/skip` takes the break off the
 *schedule* and kills the run on air (`skipBreak`, `:458-465`), which ends it on the stream at that
 instant — but the player holds whatever it has already fetched, and it sits three target durations
-behind the edge (`liveSyncDurationCount: 3`, `public/app.js:844`). The playlist only grows, so nothing moves a picture forward of its own accord. Left alone, a press
+behind the edge (`SYNC_SEGS`, `public/app.js`). The playlist only grows, so nothing moves a picture forward
+of its own accord. Left alone, a press
 therefore still plays out the tail of the break it just ended, so every client moves itself: each
 reads the playlist edge at the press - the end of the last segment the killed run finished, which is
 where the next run starts its PTS, `:690` - and hops there once a cushion of program follows it. On

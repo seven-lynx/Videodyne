@@ -848,6 +848,36 @@ function holdLive() {
 }
 video.addEventListener('pause', () => { if (S.playing != null && !S.playingVod) holdLive(); });
 
+/**
+ * Segments behind the edge a picture at the edge starts at, and where hls.js aims to hold it
+ * (`liveSyncDurationCount`).
+ */
+const SYNC_SEGS = 3;
+/** Segments past that where a picture which *fell* behind is pulled back to the edge (`liveMaxLatencyDurationCount`). */
+const DRIFT_SEGS = 6;
+/** Seconds from the sync point that count as being at the edge again, once the picture has played its way there. */
+const SETTLE_SEC = 4;
+/** How fast a gap nobody asked for is closed. hls.js reads this only in low-latency mode, which this is not. */
+const DRIFT_RATE = 1.2;
+let viewerBehind = false; // the viewer put this picture behind the edge, so the ceiling above must not move it
+/**
+ * Arm the drift guard, or stand it down.
+ *
+ * hls.js pulls a live picture back to its sync point whenever the playhead is more than
+ * `liveMaxLatencyDurationCount` target durations behind the edge - `synchronizeToLiveEdge`, on every playlist
+ * refresh, and even while the picture is paused (1.7.4). Six segments of four seconds is 24 s behind the edge,
+ * and this picture already plays 12 s behind it, so an ordinary rewind - or a twelve-second pause - was
+ * dragged back to live and the window `pauseBufferMinutes` pays for could never be reached.
+ *
+ * The ceiling is for a picture that fell behind on a slow link, so it stands down while the viewer holds the
+ * picture away from the edge and comes back once the picture is at the edge again.
+ */
+function guardDrift() {
+  const h = S.hls;
+  if (!h) return;
+  h.config.liveMaxLatencyDurationCount = viewerBehind ? Infinity : DRIFT_SEGS;
+  h.config.maxLiveSyncPlaybackRate = viewerBehind ? 1 : DRIFT_RATE;
+}
 async function tune(ci) {
   const ch = S.channels[ci];
   if (!ch) return;
@@ -861,12 +891,12 @@ async function tune(ci) {
   const url = `/live/${ch.id}/index.m3u8?v=${viewer}`;
   liveUrl = url; // a pause holds this one, and a resume is a plain request to it that ends the hold
   if (window.Hls?.isSupported()) {
-    // Three segments behind the edge is where the picture starts, and six is where it may not fall further:
-    // past 24 s hls.js pulls it back to the edge, and between the two it plays up to 1.2x to close the gap. A
-    // player with no ceiling keeps whatever drift it picks up for the rest of the program, which is a freeze
-    // every few minutes on a link that is one segment short.
+    // A picture at the edge starts `SYNC_SEGS` behind it, and one that *fell* behind on a slow link is pulled
+    // back past `DRIFT_SEGS` rather than allowed to keep the drift for the rest of the program (a freeze every
+    // few minutes on a link that is one segment short). `guardDrift()` owns both numbers once the viewer moves
+    // the picture themselves: a rewind is not drift.
     const hls = new Hls({
-      liveSyncDurationCount: 3, liveMaxLatencyDurationCount: 6, maxLiveSyncPlaybackRate: 1.2,
+      liveSyncDurationCount: SYNC_SEGS, liveMaxLatencyDurationCount: DRIFT_SEGS, maxLiveSyncPlaybackRate: DRIFT_RATE,
       manifestLoadingMaxRetry: 4, lowLatencyMode: false,
     });
     S.hls = hls;
@@ -895,6 +925,7 @@ function leave() {
   stopWanting(); // the frame this channel was waiting for is not wanted any more
   started = false; viewerPaused = false; // the next source has painted nothing yet, and nobody has paused it
   resumeAt = 0; // a hop armed by a skip belongs to the channel being left
+  viewerBehind = false; // a fresh instance tunes in at the edge, with the drift guard armed
   liveUrl = ''; // the channel being left is not the one a pause holds open
   S.hls?.destroy(); S.hls = null;
 }
@@ -1264,7 +1295,13 @@ video.addEventListener('play', () => { if (S.playing != null) showOsd(3000); });
 // transport a film gets: the two are one pair of keys over two very different sources (ODPL A4)
 function togglePause() {
   if (S.playing == null && !S.playingVod) return;
-  if (video.paused) wantPlay(); else { viewerPaused = true; stopWanting(); video.pause(); } // a viewer's own pause is never undone by the rule
+  if (video.paused) wantPlay();
+  else {
+    viewerPaused = true; stopWanting(); video.pause(); // a viewer's own pause is never undone by the rule
+    // hls.js pulls a paused live picture back to the edge as readily as a playing one, and without waiting for
+    // the resume, so the pause is where the guard stands down; playing back to the edge puts it back.
+    if (S.playing != null && !S.playingVod) { viewerBehind = true; guardDrift(); }
+  }
   paintTransport();
 }
 
@@ -1302,7 +1339,10 @@ function seekBy(sec) {
   if (S.playingVod) return odSeek(sec);
   if (S.playing == null || !video.seekable.length) return;
   const lo = video.seekable.start(0), hi = video.seekable.end(video.seekable.length - 1);
-  video.currentTime = Math.min(hi - 1, Math.max(lo, video.currentTime + sec));
+  const at = Math.min(hi - 1, Math.max(lo, video.currentTime + sec));
+  viewerBehind = at < (S.hls?.liveSyncPosition || 0); // a step back is the viewer's own place to be, and it stays
+  guardDrift();
+  video.currentTime = at;
   showOsd();
 }
 
@@ -1392,11 +1432,18 @@ function paintTransport() {
   transportEls.time.textContent = `${od.clock(p.at)} / ${p.dur > 0 ? od.clock(p.dur) : '—'}`;
   transportEls.left.textContent = p.dur > 0 ? `${od.clock(Math.max(0, p.dur - p.at))} left` : '';
 }
-video.addEventListener('timeupdate', () => paintTransport());
+video.addEventListener('timeupdate', () => {
+  // the guard comes back once the picture has played its way to within a segment of the edge - and only while
+  // playing, because one trailing `timeupdate` after a pause would arm it over a picture about to sit behind
+  // the edge for a minute
+  if (viewerBehind && !video.paused && behindSec() <= SETTLE_SEC) { viewerBehind = false; guardDrift(); }
+  paintTransport();
+});
 video.addEventListener('play', () => { paintTransport(); wake(); });
 video.addEventListener('pause', () => { paintTransport(); wake(); }); // a paused picture keeps its chrome (PLYR C2)
 function goLive() {
   if (!S.hls) return;
+  viewerBehind = false; guardDrift(); // at the edge again, so the ceiling is armed again
   video.currentTime = S.hls.liveSyncPosition || video.currentTime;
   wantPlay();
   showOsd();
