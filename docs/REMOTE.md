@@ -232,22 +232,37 @@ GB forwarded a month  =  viewer-hours a month  x  1.35 GB
 ```
 
 1.35 GB is an hour at the 720p ceiling of 3000 kbit/s (`src/hw.js:20`), so it is the most an hour can
-cost and a real source usually lands under it; section 6 has the other heights. Two plans from the
-market at the time of writing:
+cost and a real source usually lands under it; section 6 has the other heights. Four kinds of plan, all
+priced in December 2026:
 
-| Plan | Included each month | Beyond it |
-|---|---|---|
-| a small instance from about $5 a month | 500 GiB to 1 TB | about $0.01 per GiB |
-| a European host from about EUR 6 a month | 20 TB | billed per 100 MB |
+| Kind of plan | Each month | Included traffic | Beyond it |
+|---|---|---|---|
+| a small instance on a bundled tier | $4 to $7 | 500 GiB to 2 TB | $0.01 to $0.09 per GiB |
+| the cheapest European cloud tier | about EUR 6, plus about EUR 0.50 for the address | 20 TB | billed per 100 MB |
+| a large provider's always-free tier | nothing | 10 TB outbound | nothing at this size |
+| per-resource compute, priced by the vCPU and the GiB | $17 and up for the smallest | varies | varies |
 
-Three testers watching two hours a day is 180 viewer-hours, about 243 GB for the month, which fits in
-the first row with room to spare. Divide a plan's included traffic by 1.35 GB to see the viewer-hours it
-buys, and remember that only viewers without IPv6 travel this path at all. Past the allowance,
-`streamHeight` 480 halves the cost before a bigger plan does (section 6).
+Concretely, that was DigitalOcean's bundled Basic tier at $4 and $6, Lightsail's Nano at $5, and Hetzner's
+CX23 at EUR 5.49 plus the address. Three testers watching two hours a day is 180 viewer-hours, about
+243 GB for the month, which fits inside every row but the last. Divide a plan's included traffic by
+1.35 GB to see the viewer-hours it buys, and remember that only viewers without IPv6 travel this path at
+all. Past the allowance, `streamHeight` 480 halves the cost before a bigger plan does (section 6).
 
-Read the plan's own rate card when you order it, because these figures move and the two numbers that
-decide the bill are the included traffic and the price of a gigabyte beyond it. A provider that gives an
-instance no public IPv4 by default charges for one, so check that line too.
+Two traps, both met while pricing this:
+
+- **"Starting at" is not what the size picker offers.** The bundled tiers are the cheap ones. The same
+  provider's newer per-resource compute prices the vCPU, the memory and the disk separately with no
+  monthly cap, and its smallest configuration lands at roughly three times the bundled price - so read
+  the card you are about to click rather than the headline on the page before it.
+- **A free tier is a proof, not a home.** The allowance is genuinely enough for a beta, and at least one
+  large provider's always-free tier - Oracle's - reclaims instances it judges idle, which is what a relay
+  forwarding 3 Mbit/s looks like on CPU and memory. Confirm that rule on the account you open, build the
+  route on the free instance, measure it, and move to a paid one if it is stopped.
+
+Read the plan's own rate card when you order it, because these figures move - Hetzner repriced twice in
+2026 alone - and the two numbers that decide the bill are the included traffic and the price of a
+gigabyte beyond it. A provider that bills public IPv4 separately charges for the very address this route
+depends on, so check that line too.
 
 #### Putting it together
 
