@@ -25,6 +25,7 @@ import { registerSkip } from './skip.js';
 import { scanLibrary } from './scanner.js';
 import { ensureStarterPacks, addStarterPack, removeStarterPack, starterCatalog } from './starter.js';
 import { musicCatalog, addMusicChannel, addMusicLibrary, musicOwned, seedPlaylistChannels } from './music.js';
+import { initDevices } from './devices.js';
 import { libraryGenres, ytResolveStatus } from './youtube.js';
 import { inferChannels, musicGenres, syncLiveChannels, talkPerTitle, setChannelNumber, renumberBands, setLibraryEnabled, stampChannelSets, channelSources, createCustomChannel, setCustomChannelSources, finishCustomChannel, libraryUnits, CHANNEL_COLUMNS } from './channels.js';
 import { checkStreams, isUrl, isTwitch, previewSource, ensurePickLibrary, parsePick, syncIptvLibrary, installAntenna } from './iptv.js';
@@ -51,7 +52,7 @@ import { registerTools, adopt } from './tools.js';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const db = openDb(cfg.configDir);
 // A request is logged by its method, path and peer, never its query string: `?key=` is where a player that
-// cannot send a header puts the access key (src/auth.js:87).
+// cannot send a header puts the access key (src/auth.js:89).
 const app = Fastify({ logger: { level: 'warn', serializers: { req: reqSerializer } } });
 // Read once, at boot: a certificate that is missing, unreadable or not paired with its key stops the
 // process with the path in the message, rather than leaving it quietly serving cleartext to the internet
@@ -82,7 +83,12 @@ app.addHook('onSend', async (req, reply, payload) => {
   reply.header('Content-Encoding', 'gzip').header('Vary', 'Accept-Encoding');
   return gzip(payload, { level: 4 });
 });
-const { getToken } = initAuth(app, db);
+const authHook = initAuth(app, db);
+const { getToken } = authHook;
+// The paired devices the access hook knows about (`src/devices.js`): one row per client, and its three
+// routes are what Setup > Access lists, renames and removes. Wiring it after `initAuth` is what gives the
+// hook the same registry the routes read, so removing a row closes that client on its next request.
+initDevices(app, db, authHook.devices);
 /** Stream picture size: a lower one costs much less CPU per channel. Applies to streams as they start. */
 function applyStreamSize(h) {
   cfg.height = [480, 576, 720, 1080].includes(Number(h)) ? Number(h) : 720;

@@ -38,9 +38,9 @@ else reading them is a consumer.
 
 | Table | Holds | Writer | Cascades |
 |---|---|---|---|
-| `settings` | one row per setting, plus two unfitted rows: `auth` and `talk_per_title_<libId>` | `db.setSettings`, `auth.js`, `server.js:240` | — |
+| `settings` | one row per setting, plus two unfitted rows: `auth` and `talk_per_title_<libId>` | `db.setSettings`, `auth.js`, `server.js:246` | — |
 | `libraries` | each scan root: `type` (13 values), `path`, `channel_group`, `group_mode` | `server.js` | deleting one cascades to `shows`, `items`, `live_streams`, `ads` |
-| `sources` | Jellyfin/Emby/Plex/Navidrome servers: `kind`, `url`, `token`, `salt` | `server.js:145-157` | **none** — the link to `libraries` is the `ms://<id>/` path prefix, so a source delete does it by hand (`server.js:161`) |
+| `sources` | Jellyfin/Emby/Plex/Navidrome servers: `kind`, `url`, `token`, `salt` | `server.js:151-157` | **none** — the link to `libraries` is the `ms://<id>/` path prefix, so a source delete does it by hand (`server.js:167`) |
 | `shows` | a series as its NFO describes it: studio, genre, poster | `scanner.js`, `tracks.js` (`audio_pref`) | `items.show_id` cascades from it |
 | `items` | one playable file: `kind` ∈ `episode`, `movie`, `track`, `musicvideo`, `clip`, `talk`, `live` | `scanner.js` | cascades from `libraries` and `shows`; deleting one cascades to `channel_items`, `programmes`, `blocks` |
 | `live_streams` | one IPTV/HLS/YouTube source: `src_kind` ∈ `hls`, `youtube`, playlist entry, with `alive` and `checked`, and the `medium` a live pack declares | `iptv.js`, `starter.js` (`medium`) | cascades from `libraries` |
@@ -66,7 +66,7 @@ Every column below exists in `SCHEMA`; the note is only where the name does not 
 |---|---|
 | `settings` | `key` PK, `value` — the value is `JSON.stringify`d and re-fitted on read (`getSettings`), so a hand-edited bad row is ignored rather than trusted |
 | `libraries` | `id`, `name`, `path` UNIQUE, `type`, `last_scan` (ms), `channel_group` (the guide chip, and the channel name in `single`/`both` mode - never a chip on a `starter` library, whose group names the pack's one channel), `group_mode` ∈ `inferred`, `single`, `both`, `enabled`, `live_pick` (the stream URLs a playlist library keeps, JSON; NULL mirrors every entry) |
-| `sources` | `id`, `kind` ∈ `jellyfin`, `emby`, `plex`, `navidrome`, `name`, `url` UNIQUE, `token`, `user_id`, `salt` (Navidrome only) — never returned by a route (`server.js:141`) |
+| `sources` | `id`, `kind` ∈ `jellyfin`, `emby`, `plex`, `navidrome`, `name`, `url` UNIQUE, `token`, `user_id`, `salt` (Navidrome only) — never returned by a route (`server.js:147`) |
 | `shows` | `id`, `library_id`, `path` UNIQUE, `title`, `plot`, `year`, `rating`, `mpaa`, `studios`, `genres`, `poster` (a file under `config/covers`), `audio_pref` (the audio language chosen for the whole show, fitted with `normLang` on read; NULL = the global `language`) |
 | `items` | `id`, `library_id`, `show_id`, `kind`, `path` UNIQUE, `title`, `plot`, `year`, `season`, `episode`, `aired`, `rating`, `mpaa`, `runtime`, `probed`, `studios`, `genres`, `actors`, `poster`, `mtime`, `size`, `nfo_mtime` (when the sidecar was last read), `artist`, `album`, `probe_attempts`, `probe_checked` (seconds) |
 | `live_streams` | `id`, `library_id`, `name`, `url`, `grp` (the playlist's `group-title`), `logo`, `tvg_id`, `src_kind` ∈ `hls`, `youtube`, …, `alive` (NULL = never checked), `checked` (seconds), `channel_id`, `medium` (what the feed carries when its live pack declares it: `music` or `radio`; NULL for every pasted link, which is why `syncLiveChannels` copies it onto the channel rather than guessing), `UNIQUE(library_id, url)` |
@@ -118,7 +118,7 @@ rewriting every path.
 | `ad_actions` | one row per press in Setup > Diagnostics | nothing — it is the record of what was screened, and trimming it would be a decision to forget |
 | `config/covers` | one image per poster, capped at 300 downloads per scan | nothing |
 | `config/tts` | one audio file per announcement | `pruneCache`, 3 days, every 6 h |
-| `config/live/*` (tmpfs) | 4-second segments | the broadcaster's 25 s reaper and the boot-time wipe (`server.js:548`) |
+| `config/live/*` (tmpfs) | 4-second segments | the broadcaster's 25 s reaper and the boot-time wipe (`server.js:554`) |
 | `devices` | one row per client that paired | the owner, by removing one; a new access key clears them all, which is what keeps "un-pairs them all" true |
 | `watch_state` | one row per viewer per unfinished file | nothing yet — the row goes when the file does, and a viewer who never comes back leaves theirs behind |
 

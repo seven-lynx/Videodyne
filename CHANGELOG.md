@@ -13,6 +13,16 @@ here.
 
 ### Added
 
+- **Setup > Access lists the devices that are paired, and un-pairs one at a time.** Each app that redeemed a
+  pairing PIN is a row now: the name it was given (editable), the kind its user-agent names, when it paired,
+  when it last asked for something, the address it asked from and the channel it is watching, with Remove -
+  which closes that device on its next request and touches no other row. The key a pairing hands out is the
+  device's own, never the shared one, and Diagnostics names the device behind a viewer instead of counting
+  one. The shared access key is still issued and still accepted, so IPTV players, the tuner and every app
+  paired before this version keep working, and **Make a new key** still un-pairs them all. A paired device
+  cannot read, rename or remove the list: that is the owner's. `src/devices.js`, `src/auth.js`. Proved by
+  `test/devices-api.test.js` and `test/auth-pair.test.js`.
+
 - **Three playlist rotations join the music-video offer, as channels of their own.** *Night Out*,
   *Tripping* and *Chilling* are YouTube playlists read at scan time and played as they air, so nothing is
   downloaded and no disk is used. Each is added as a channel of its own in the 5xx band, under the Music

@@ -182,7 +182,7 @@ sub netHandoff(name as string, answers as object, ctx as object)
     if name = "skip" then onNetSkip(answers, ctx) : return
 end sub
 
-' Leave one channel, for this viewer only: /live/:id/stop reads no body (src/server.js:806), so the POST
+' Leave one channel, for this viewer only: /live/:id/stop reads no body (src/server.js:812), so the POST
 ' carries an empty JSON object. The URL is built by api.brs, so no caller can post to a URL without the key.
 sub apiStop(channelId as dynamic)
     if apiBase() = "" then return

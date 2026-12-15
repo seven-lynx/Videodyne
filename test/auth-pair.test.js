@@ -9,6 +9,7 @@ import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import Fastify from 'fastify';
 import { initAuth, mintPin, readPin, PIN_ALPHABET, PIN_LENGTH, PIN_TTL_MS } from '../src/auth.js';
+import { TOUCH_MS } from '../src/devices.js';
 
 const PASSWORD = 'hunter2!';
 const KEY = 'k'.repeat(24);
@@ -27,6 +28,9 @@ const setup = async ({ password = PASSWORD } = {}) => {
   const clock = fakeClock();
   const db = new DatabaseSync(':memory:');
   db.exec('CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)');
+  // A pairing is a row now (`src/devices.js`), so the fixture carries the table the registry writes to.
+  db.exec(`CREATE TABLE devices (id TEXT PRIMARY KEY, token TEXT NOT NULL UNIQUE, name TEXT, ua TEXT,
+    created INTEGER NOT NULL, first_ip TEXT, last_ip TEXT, last_seen INTEGER, last_channel INTEGER)`);
   if (password) {
     const record = { salt: SALT, hash: hashPw(password, SALT), apiKey: KEY, secret: SECRET };
     db.prepare("INSERT INTO settings(key,value) VALUES('auth',?)").run(JSON.stringify(record));
@@ -34,15 +38,20 @@ const setup = async ({ password = PASSWORD } = {}) => {
   const said = [];
   const app = Fastify({ logger: { level: 'info', stream: { write: (line) => said.push(String(line)) } } });
   initAuth(app, db, { now: clock.now });
+  // One protected route, so "the credential opens the API" is a request rather than a claim.
+  app.get('/api/channels', async () => ({ ok: true }));
   await app.ready();
   const owner = { 'x-videodyne-key': KEY };
   return {
-    clock, app, said,
+    clock, app, db, said,
     // the owner arming a pairing: the only caller that may
     arm: () => app.inject({ method: 'POST', url: '/api/pair/start', headers: owner }),
     status: (headers = owner) => app.inject({ method: 'GET', url: '/api/pair/status', headers }),
-    redeem: (pin) => app.inject({ method: 'POST', url: '/api/pair', payload: { pin } }),
+    redeem: (pin, extra = {}) => app.inject({ method: 'POST', url: '/api/pair', payload: { pin, ...extra } }),
     cancel: (headers = owner) => app.inject({ method: 'DELETE', url: '/api/pair', headers }),
+    // what a paired client does next: the token it was handed, on the same protected route
+    withToken: (token, url = '/api/channels', method = 'GET') => app.inject({ method, url, headers: { 'x-videodyne-key': token } }),
+    rotate: () => app.inject({ method: 'POST', url: '/api/auth/key', headers: owner }),
   };
 };
 
@@ -81,10 +90,46 @@ test('a PIN is handed out once, and the second call finds nothing open', async (
   // typed the way a person types it: lower case, with the dash the screen put in
   const spent = await s.redeem(pin.toLowerCase().replace(/^(.{4})/, '$1-'));
   assert.equal(spent.statusCode, 200);
-  assert.deepEqual(spent.json(), { key: KEY });
+  // A pairing hands out a key of that device's own (`src/devices.js`), never the owner's: the row it
+  // writes is the device the panel lists, and the owner's key goes on opening everything beside it.
+  const { key } = spent.json();
+  assert.notEqual(key, KEY, 'a pairing still handed out the owner key');
+  assert.equal(key.length, 32);
+  assert.equal((await s.withToken(key)).statusCode, 200, 'the key a pairing handed out does not open the API');
+  assert.equal((await s.withToken(KEY)).statusCode, 200, 'the shared key stopped working, which strands every older client');
 
   assert.equal((await s.redeem(pin)).statusCode, 401); // spent, so it is not a second key
   assert.deepEqual((await s.status()).json(), { open: false, expiresAt: null });
+});
+
+test('a pairing is a row, and rotating the key closes every one', async () => {
+  const s = await setup();
+  const first = (await s.redeem((await s.arm()).json().pin)).json().key;
+  const second = (await s.redeem((await s.arm()).json().pin, { name: 'Kitchen TV' })).json().key;
+  assert.notEqual(first, second, 'two devices were handed the same string');
+  const rows = s.db.prepare('SELECT name,ua FROM devices ORDER BY created').all();
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].ua, 'lightMyRequest', 'the user-agent as it arrived is what the panel names a kind from');
+  assert.equal(rows[1].name, 'Kitchen TV', 'the name the client sent was not kept');
+
+  const rotated = (await s.rotate()).json().key;
+  assert.notEqual(rotated, KEY);
+  assert.equal((await s.withToken(first)).statusCode, 401, 'the old key still opens the API');
+  assert.equal((await s.withToken(second, '/api/channels')).statusCode, 401, 'a rotated key left a paired device open');
+  assert.equal(s.db.prepare('SELECT COUNT(*) AS n FROM devices').get().n, 0, 'the rows outlived the key they held');
+});
+
+test('a device that asks for a channel writes it, and the row is written once a minute', async () => {
+  const s = await setup();
+  const token = (await s.redeem((await s.arm()).json().pin)).json().key;
+  const id = s.db.prepare('SELECT id FROM devices').get().id;
+  await s.withToken(token, '/live/12/index.m3u8');
+  assert.equal(s.db.prepare('SELECT last_channel FROM devices WHERE id=?').get(id).last_channel, null,
+    'a request inside the minute wrote the row, and a player makes one every couple of seconds');
+  s.clock.advance(TOUCH_MS);
+  await s.withToken(token, '/live/12/seg1.ts');
+  assert.equal(s.db.prepare('SELECT last_channel FROM devices WHERE id=?').get(id).last_channel, 12,
+    'the channel the device asked for is not on its row');
 });
 
 test('a PIN that is not spent dies on its own five minutes later', async () => {

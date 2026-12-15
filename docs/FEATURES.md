@@ -228,7 +228,7 @@ uploaded with the commands in [CLIENTS.md](CLIENTS.md) and `roku/README.md`. Not
 - **Offline-share protection**: if a network share or mount disappears, Videodyne will not wipe its library; it waits for a second scan to confirm before removing anything.
 - Settings are validated before they are saved; a bad value can't hang the scheduler.
 - The server logs and continues on unexpected errors instead of dying; the container has a health check.
-- **Optional password and access key** for browsers, apps, IPTV players and tuners.
+- **Optional password and access key** for browsers, apps, IPTV players and tuners, with **Paired devices** on Setup > Access: every client that redeemed a pairing PIN, its kind, when it paired, when it was last seen, the address it asked from and what it is watching, with Rename and a Remove that closes that one device and no other.
 
 ## Install and run
 

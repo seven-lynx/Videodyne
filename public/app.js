@@ -2736,7 +2736,7 @@ function binariesRows(bins, shell, served) {
 }
 
 async function tabDiagnostics(body) {
-  const [st, served] = await Promise.all([api('/api/status'), api('/api/tools').catch(() => null)]);
+  const [st, served, devs] = await Promise.all([api('/api/status'), api('/api/tools').catch(() => null), api('/api/devices').catch(() => ({ devices: [] }))]);
   const bins = st.binaries || {};
   // one request to the shell, and only where there is a shell to ask
   const shell = desktopDeps ? await desktopDeps.state().catch(() => null) : null;
@@ -2777,8 +2777,17 @@ async function tabDiagnostics(body) {
     row('YouTube resolves', st.yt && st.yt.failed
       ? `${st.yt.failed} failed since start-up — ${st.yt.reason || 'no reason given'}`
       : 'none have failed', st.yt && st.yt.failed ? 'err' : ''),
+    // A bare count says a channel has viewers and nothing about who they are; the paired devices name
+    // themselves (`src/devices.js` `last_channel`, written once a minute), so a face is given where the
+    // server has one and the count stands where it does not - an IPTV player holds the shared key and is
+    // no row at all.
     row('Channels on air', (st.broadcasters || []).length
-      ? st.broadcasters.map((c) => `${c.name} (${c.viewers} watching)`).join(', ')
+      ? st.broadcasters.map((c) => {
+        const who = (devs.devices || [])
+          .filter((d) => String(d.last_channel) === String(c.channel) && Date.now() - Number(d.last_seen) < 120000)
+          .map((d) => d.name || `device ${d.id}`);
+        return `${c.name} (${c.viewers} watching${who.length ? `: ${who.join(', ')}` : ''})`;
+      }).join(', ')
       : 'none'),
     h('p', { class: 'note' }, shell && shell.local
       ? 'Install fetches the build this app pins, checks its digest, and restarts the server to pick it up. Only the encoder is required for a channel to play: every other row costs the feature it names, never the channel. The encoder is chosen at start-up and proven with a real test encode, so the CPU is used whenever the GPU refuses the job.'
@@ -2857,7 +2866,7 @@ async function networkBlock(box) {
           h('div', { class: 'row2' }, h('label', { style: 'width:280px' }, 'PIN'),
             h('code', { style: 'font-size:22px;letter-spacing:2px' }, `${p.pin.slice(0, 4)}-${p.pin.slice(4)}`), clock,
             h('button', { class: 'sm', onclick: async () => { stop(); out.replaceChildren(); await api('/api/pair', { method: 'DELETE' }).catch(() => {}); } }, 'Cancel')),
-          h('p', { class: 'note' }, 'Type that in the app with the address above. It works once, for five minutes, and what the app gets is the same access key this screen hands out by hand.'));
+          h('p', { class: 'note' }, 'Type that in the app with the address above. It works once, for five minutes, and what the app gets is a key of its own - the device appears in the list below, and that row is what Remove takes away.'));
       };
       btn.disabled = !address;
       btn.onclick = async () => {
@@ -2979,6 +2988,88 @@ async function networkBlock(box) {
         h('div', { class: 'row2' }, h('label', { style: 'width:280px' }, 'Pair folder'), open),
         h('p', { class: 'note' }, 'Both files, or neither: the app hands the pair to its own server, and a pair it cannot read leaves the switch off instead of stopping the server. The default is the "tls" folder inside the profile this app keeps its settings in; Choose… takes the pair from wherever your certificate client put it. A browser tab, a container and a headless server take the same three as VIDEODYNE_TLS_CERT, VIDEODYNE_TLS_KEY and VIDEODYNE_TLS_PORT, and a key that does not match its certificate is the server\'s own error at start-up, in its log.'));
     };
+    // Who is paired (plan `102-devr`): a device's row is its credential, so this table is the list of
+    // clients that can reach this server, with the press that takes one away and leaves the rest paired.
+    // The shared key is the row under it, read-only, because IPTV players, the tuner and a client paired
+    // before this version still use it - and its Remove is the rotation that already existed.
+    const devicesCard = () => {
+      const box = h('div', {});
+      const msg = h('p', { class: 'note' });
+      const kindOf = (ua) => {
+        const s = String(ua || '').toLowerCase();
+        if (/okhttp|android/.test(s)) return 'Android';
+        if (/roku/.test(s)) return 'Roku';
+        if (/iphone|ipad|cfnetwork|darwin/.test(s)) return 'iPhone / iPad';
+        if (/electron/.test(s)) return 'Desktop app';
+        if (/mozilla|firefox|chrome|safari/.test(s)) return 'Browser';
+        return ua ? 'App' : 'Unknown device';
+      };
+      const ago = (t) => {
+        if (!t) return '—';
+        const s = Math.round((Date.now() - t) / 1000);
+        if (s < 60) return 'just now';
+        if (s < 3600) return `${Math.round(s / 60)} min ago`;
+        if (s < 86400) return `${Math.round(s / 3600)} h ago`;
+        return `${Math.round(s / 86400)} d ago`;
+      };
+      const channelName = (id) => (S.allChannels || []).find((c) => String(c.id) === String(id))?.name || '';
+      const remove = async (d) => {
+        if (!confirm(`Un-pair "${d.name || kindOf(d.ua)}"? It cannot watch again until it pairs, and no other device is touched.`)) return;
+        try {
+          await api(`/api/devices/${encodeURIComponent(d.id)}`, { method: 'DELETE' });
+          msg.className = 'note'; msg.textContent = 'Removed. That device is refused on its next request.';
+          load();
+        } catch (e) { msg.className = 'err'; msg.textContent = e.message; }
+      };
+      const draw = (list) => {
+        const rotate = h('button', { class: 'sm danger' }, 'Make a new key');
+        rotate.onclick = async () => {
+          if (!confirm('Make a new access key? Every client that uses the key - IPTV playlists, the tuner and every device in the table above - is refused until it is given the new one.')) return;
+          try {
+            const r = await api('/api/auth/key', { method: 'POST' });
+            msg.className = 'note';
+            msg.textContent = `A new key was made (${String(r.key).slice(0, 8)}…). Pair the devices you want again.`;
+            load();
+          } catch (e) { msg.className = 'err'; msg.textContent = e.message; }
+        };
+        const rows = list.map((d) => {
+          const name = h('input', { type: 'text', value: d.name || '', placeholder: kindOf(d.ua), style: 'width:170px', title: 'What this device is called on this screen. Clear it to fall back to what its own user-agent says.', onchange: async (e) => {
+            try {
+              await api(`/api/devices/${encodeURIComponent(d.id)}`, { method: 'PATCH', body: { name: e.target.value } });
+              msg.className = 'note'; msg.textContent = e.target.value.trim() ? 'Renamed.' : 'Name cleared.';
+            } catch (err) { msg.className = 'err'; msg.textContent = err.message; }
+          } });
+          const ch = channelName(d.last_channel);
+          return h('tr', {},
+            h('td', {}, name),
+            h('td', {}, kindOf(d.ua)),
+            h('td', {}, ago(Number(d.created))),
+            h('td', {}, ago(Number(d.last_seen) || Number(d.created))),
+            h('td', { class: 'note' }, d.last_ip || '—'),
+            h('td', {}, ch || (d.last_channel ? `channel ${d.last_channel}` : '—')),
+            h('td', {}, h('button', { class: 'sm danger', onclick: () => remove(d) }, 'Remove')));
+        });
+        box.replaceChildren(
+          h('h3', {}, 'Paired devices'),
+          h('p', { class: 'note' }, 'Every app that redeemed a pairing PIN, newest seen first: what it is called, what kind it is, when it paired, when it last asked for something, the address it asked from and what it is watching. Remove closes that one device - its next request is a 401 and it pairs again - and touches no other row.'),
+          list.length
+            ? h('table', {}, h('tr', {}, ['Name', 'Kind', 'Paired', 'Last seen', 'Address', 'Watching', ''].map((t) => h('th', {}, t))), rows)
+            : h('p', { class: 'note' }, 'No device has paired yet. Pair one above and it appears here.'),
+          h('h3', {}, 'Shared access key'),
+          h('div', { class: 'row2' }, h('label', { style: 'width:280px' }, 'What it is still for'),
+            h('span', { class: 'note' }, 'IPTV players and the tuner, which have no pairing screen, and any app paired before this version - it opens everything, exactly as it always did.')),
+          h('div', { class: 'row2' }, h('label', { style: 'width:280px' }, 'Un-pair everything'), rotate,
+            h('span', { class: 'note' }, 'Makes a new key and closes every device in the table above.')),
+          msg);
+      };
+      const load = async () => {
+        try { draw((await api('/api/devices')).devices); }
+        catch (e) { box.replaceChildren(h('h3', {}, 'Paired devices'), h('p', { class: 'err' }, e.message)); }
+      };
+      box.append(h('h3', {}, 'Paired devices'), h('p', { class: 'note' }, 'Reading…'));
+      load();
+      return box;
+    };
     const look = h('button', { class: 'sm' }, n.echo.enabled ? 'Ask the internet' : 'No echo URL');
     look.disabled = !n.echo.enabled;
     look.onclick = async () => {
@@ -2995,6 +3086,7 @@ async function networkBlock(box) {
             : `${pub.address} is a public address${pub.changed === true ? `, and it changed since the last look (${pub.previous})` : pub.changed === false ? ', unchanged since the last look' : ''}.`;
     const nodes = [
       pairCard(),
+      devicesCard(),
       reachBlock(),
       h('h3', {}, 'On this network'),
       ...(n.lan.length

@@ -3,7 +3,7 @@
 '
 ' The server rows are the same PUT /api/settings the web UI and the TV app make, one key at a time, so a
 ' Roku can turn the adverts off without a browser. The address and the access key are asked for once and
-' kept in the registry; the PIN is the eight characters the server shows, spent once (src/auth.js:205-241).
+' kept in the registry; the PIN is the eight characters the server shows, spent once (src/auth.js:227-241).
 
 sub settingsInit()
     m.setIdx = 0

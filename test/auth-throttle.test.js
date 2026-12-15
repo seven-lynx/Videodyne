@@ -40,6 +40,8 @@ const capture = () => {
 const setup = async ({ clock = fakeClock(), limiter, logging = false } = {}) => {
   const db = new DatabaseSync(':memory:');
   db.exec('CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)');
+  // the access hook reads the paired-device table (`src/devices.js`), which every install's schema holds
+  db.exec('CREATE TABLE devices (id TEXT PRIMARY KEY, token TEXT NOT NULL UNIQUE, name TEXT, ua TEXT, created INTEGER NOT NULL, first_ip TEXT, last_ip TEXT, last_seen INTEGER, last_channel INTEGER)');
   const record = { salt: SALT, hash: hashPw(PASSWORD, SALT), apiKey: KEY, secret: SECRET };
   db.prepare("INSERT INTO settings(key,value) VALUES('auth',?)").run(JSON.stringify(record));
   const { lines, stream } = capture();

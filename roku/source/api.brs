@@ -1,8 +1,8 @@
 ' ---- the one request helper -------------------------------------------------
 '
 ' Every URL this channel asks for is built here and nowhere else. A Roku Video node cannot set a
-' request header, and neither can a Poster, so the key travels as ?key= (src/auth.js:21) - a form the
-' server already accepts and already copies onto each HLS segment line (src/server.js:772-773).
+' request header, and neither can a Poster, so the key travels as ?key= (src/auth.js:22) - a form the
+' server already accepts and already copies onto each HLS segment line (src/server.js:778-779).
 '
 ' The key is concatenated in apiUrl() and never printed, logged or shown: the same rule hideKeys
 ' enforces for src/broadcaster.js. Nothing in this file calls print().
@@ -128,7 +128,7 @@ function apiViewer() as string
     return "roku-" + id
 end function
 
-' path -> a URL with the key on it. The key is base64url (src/auth.js:16), so it needs no escaping.
+' path -> a URL with the key on it. The key is base64url (src/auth.js:17), so it needs no escaping.
 function apiUrl(path as string) as string
     url = apiBase() + path
     key = apiSetting("key")
@@ -250,7 +250,7 @@ function apiPutJson(path as string, body as string) as object
 end function
 
 ' One request at an address that is not stored yet, so a typed address can be proven before it is
-' kept: /healthz is the one route the server leaves open (src/auth.js:158), so this answers for a
+' kept: /healthz is the one route the server leaves open (src/auth.js:176), so this answers for a
 ' server whose password is on and whose key this device has not been given yet - the state every
 ' viewer is in on the screen this is asked from. `data` is the address that answered.
 function apiProbe(base as string) as object
@@ -287,7 +287,7 @@ function apiVodFileUrl(itemId as dynamic) as string
     return apiUrl(apiPath("file", itemId))
 end function
 
-' Leave one channel, for this viewer only: /live/:id/stop reads no body (src/server.js:806), so the POST
+' Leave one channel, for this viewer only: /live/:id/stop reads no body (src/server.js:812), so the POST
 ' carries an empty JSON object. The URL is built by api.brs, so no caller can post to a URL without the key.
 
 ' A place in one file, and the write that moves it: the same two routes the browser and the TV app

@@ -162,8 +162,9 @@ from `2`-`9` and the letters other than `I`, `O`, `L` and `U`, so no glyph can b
 one outside that set is refused by name rather than guessed at. The PIN is spent by the first device that
 types it.
 
-What the app ends up holding is the same **access key** the Access screen shows, so the two are
-interchangeable - and **Make a new access key** un-pairs every device that was given the old one.
+What the app ends up holding is a key of its own, and the pairing is a row in **Setup > Access > Paired
+devices** - named, dated, and removed on its own. **Make a new access key** still un-pairs every device,
+because it closes every row at once.
 
 What can go wrong says which it was:
 
@@ -253,7 +254,8 @@ Three rules the build follows, and each one is something to tell the tester:
   its key** follows the same rule.
 - **The package is not a secret.** The address and the key sit in the APK as strings, and on every URL the
   Roku asks for as `?key=`, so anyone holding the file can read them. Hand it to testers you can name, keep
-  it off a public link, and **Make a new access key** on **Setup > Access** when someone is done.
+  it off a public link, and **Setup > Access > Paired devices** removes a tester's own row when they are done
+  - or **Make a new access key** closes every row at once.
 
 Then there is nothing to talk them through: the channel or the app opens on the guide. A guide that does
 not appear is step 10's table, or a build made with the wrong address.

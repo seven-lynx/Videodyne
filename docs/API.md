@@ -30,7 +30,7 @@ out is not a guess and is never counted. The count is per address, so one scanne
 | `POST /api/auth/logout` | clears the cookie |
 | `POST /api/auth/password` | `{password}` (4+ chars) turns the password on or changes it; returns `{key}` |
 | `DELETE /api/auth` | turns the password off |
-| `GET /api/auth/key` / `POST /api/auth/key` | read / regenerate the access key |
+| `GET /api/auth/key` / `POST /api/auth/key` | read / regenerate the access key. A new key closes every paired device as well (`GET /api/devices`), which is how one press still un-pairs them all |
 
 ## Pairing a device
 
@@ -45,10 +45,22 @@ lives in the server's memory, so a restart forgets it.
 | `POST /api/pair/start` | Arms a pairing and answers `{pin, expiresAt}` in Unix ms. `409` while no password is set, because the key is the thing being handed out |
 | `GET /api/pair/status` | `{open, expiresAt}` - the arming state, and nothing else: no PIN, no address. **Open**, because a device that has not paired yet holds no cookie to send and a `401` is the same answer a wrong PIN gets, so it could not tell the two apart |
 | `DELETE /api/pair` | Ends an armed PIN |
-| `POST /api/pair` | `{pin}` → `{key}`. **Open** - the PIN is the credential it asks for. Lower case, spaces and the dash are read past; a glyph outside the alphabet answers `400` naming it; `401` when nothing is armed or the PIN is wrong, and a wrong one is counted like a wrong key (`429` + `Retry-After` past ten a minute) |
+| `POST /api/pair` | `{pin, name?}` → `{key}`. **Open** - the PIN is the credential it asks for. The answer is a key of that device's own, and the pairing becomes a row in `devices` (`GET /api/devices`) that `name`, the user-agent and the peer address are copied into; `name` is cut to 40 characters. Lower case, spaces and the dash are read past; a glyph outside the alphabet answers `400` naming it; `401` when nothing is armed or the PIN is wrong, and a wrong one is counted like a wrong key (`429` + `Retry-After` past ten a minute) |
 
-Every other route still needs the key that answer carries. A device that paired is indistinguishable from one
-that was handed the key, which is the whole point: `POST /api/auth/key` issues a new key and un-pairs them all.
+## Paired devices
+
+Every route below needs the owner's own credential - the signed-in cookie or the shared key. A **paired
+device's token** opens the API and the stream like any key, and is refused here with `403`: a television
+that could read the list could un-pair the phone beside it. No answer carries a token.
+
+| Method & path | Notes |
+|---|---|
+| `GET /api/devices` | `{devices: [{id, name, ua, created, first_ip, last_ip, last_seen, last_channel}]}`, newest seen first. `last_seen` and `last_channel` are written at most once a minute on the request path (`src/devices.js`), and `last_channel` is the id the guide and `/api/status` use |
+| `PATCH /api/devices/:id` | `{name}` → `{ok, device}`. One line, 40 characters, control characters dropped; an empty name clears it, and the panel falls back to the user-agent. `404` for an id the table does not hold |
+| `DELETE /api/devices/:id` | `{ok}`. Removes the row, which is the revocation: that device's key matches nothing on its next request, on `/api/` and `/live/` alike, and no other row is touched. `404` for an id the table does not hold |
+
+The shared key stays valid beside the rows, so a player with no pairing screen - IPTV, the tuner - and every
+client paired before this version keeps working. `POST /api/auth/key` is the one press that closes them all.
 
 ## Guide and channels
 

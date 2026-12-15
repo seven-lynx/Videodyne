@@ -89,3 +89,34 @@ export function openDevices(db) {
     },
   };
 }
+
+/**
+ * The three routes Setup > Access reads (`docs/API.md`): list, rename, remove. They sit behind the access
+ * hook like every other `/api/` route, and they refuse a **paired device** by name: a television that could
+ * read the list could remove the phone beside it, so the owner's own cookie or the owner key is what
+ * answers here. Removing a row is the revocation - the token it held matches nothing on the next request.
+ */
+export function initDevices(app, db, devices = openDevices(db)) {
+  const only = (req, reply) => {
+    if (!req.device) return true;
+    reply.code(403).send({ error: "paired devices are the owner's: use the server's own screen, or its access key" });
+    return false;
+  };
+  app.get('/api/devices', async (req, reply) => {
+    if (!only(req, reply)) return reply;
+    return { devices: devices.list() };
+  });
+  app.patch('/api/devices/:id', async (req, reply) => {
+    if (!only(req, reply)) return reply;
+    const row = devices.get(req.params.id);
+    if (!row) return reply.code(404).send({ error: 'no such device' });
+    const name = devices.rename(row.id, req.body?.name); // an empty name clears it, back to what the user-agent says
+    return { ok: true, device: devices.get(row.id) };
+  });
+  app.delete('/api/devices/:id', async (req, reply) => {
+    if (!only(req, reply)) return reply;
+    if (!devices.remove(req.params.id)) return reply.code(404).send({ error: 'no such device' });
+    return { ok: true };
+  });
+  return devices;
+}

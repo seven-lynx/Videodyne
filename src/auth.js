@@ -2,6 +2,7 @@
 //  - browsers log in once and get a signed cookie
 //  - other apps (Android TV app, IPTV players, Plex/Jellyfin) use the API key: header "Authorization: Bearer <key>", "x-videodyne-key", or "?key=<key>"
 import crypto from 'node:crypto';
+import { openDevices } from './devices.js';
 
 // Only the new names are issued, both are read: a viewer's browser still holds the pre-rename cookie,
 // and an Android build in the field still sends the old header (BRAND/B5).
@@ -113,6 +114,10 @@ export function initAuth(app, db, { now = Date.now, sleep = (ms) => new Promise(
     ? db.prepare("INSERT INTO settings(key,value) VALUES('auth',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(JSON.stringify(a))
     : db.prepare("DELETE FROM settings WHERE key='auth'").run());
   let auth = load();
+  // The paired devices (`src/devices.js`): one row per client that redeemed a PIN, and that row is the
+  // credential it keeps. The owner's key stays valid beside them, which is what carries a client paired
+  // before this version through the upgrade.
+  const devices = openDevices(db);
 
   const sign = (exp) => crypto.createHmac('sha256', auth.secret).update(String(exp)).digest('base64url');
   const makeCookie = () => {
@@ -127,10 +132,18 @@ export function initAuth(app, db, { now = Date.now, sleep = (ms) => new Promise(
     }
     return undefined;
   };
+  // The channel a player asked for, so the row can say what a device is watching: only the live route
+  // carries one, and it is the id the guide already holds (`/api/status` names it the same way).
+  const channelOf = (pathname) => { const m = /^\/live\/(\d+)\b/.exec(pathname); return m ? Number(m[1]) : null; };
+  // Whose request this is: the owner's key opens everything, and so does a device's own token while its
+  // row is still in the table - which is exactly why removing the row is the revocation. `req.device` is
+  // what the device routes read to refuse anything but the owner (`src/devices.js`).
   const valid = (req) => {
     if (!auth) return true;
     const key = keyOf(req);
     if (key && same(key, auth.apiKey)) return true;
+    const device = key ? devices.byToken(key) : null;
+    if (device) { req.device = device; return true; }
     const c = cookieOf(req);
     if (c) {
       const [exp, sig] = c.split('.');
@@ -143,7 +156,12 @@ export function initAuth(app, db, { now = Date.now, sleep = (ms) => new Promise(
     if (!auth) return;
     const p = req.url.split('?')[0];
     if (OPEN.has(p) || !PROTECTED.some((x) => p.startsWith(x))) return;
-    if (valid(req)) return;
+    if (valid(req)) {
+      // A device that asked for a channel has just said which one, and a player asks every couple of
+      // seconds: `touch` keeps that in memory and writes the row at most once a minute (`src/devices.js`).
+      if (req.device) devices.touch(req.device.id, { ip: req.ip, channel: channelOf(p), now: now() });
+      return;
+    }
     // a wrong key is a guess and is counted like a wrong password; a cookie that ran out is not one - it
     // cannot be guessed without the secret, and a viewer whose thirty days are up only has to log in again
     if (keyOf(req)) {
@@ -192,6 +210,10 @@ export function initAuth(app, db, { now = Date.now, sleep = (ms) => new Promise(
   app.post('/api/auth/key', async () => {
     if (!auth) return { key: '' };
     auth.apiKey = rand(24); save(auth);
+    // Every paired row holds a token that no longer means anything to a new key, so rotating it is still
+    // the one press that un-pairs them all - which is what this button has always promised.
+    const closed = devices.clear();
+    if (closed) console.log(`[auth] a new access key closed ${closed} paired device(s)`);
     return { key: auth.apiKey };
   });
 
@@ -205,7 +227,7 @@ export function initAuth(app, db, { now = Date.now, sleep = (ms) => new Promise(
   app.post('/api/pair/start', async (req, reply) => {
     // With no password there is no key to hand out and the app needs nothing to connect, so a pairing
     // would give a phone nothing: one sentence beats a button that cannot work.
-    if (!auth) return reply.code(409).send({ error: 'Set a password first: pairing hands out the access key, and with no password there is nothing to hand out.' });
+    if (!auth) return reply.code(409).send({ error: 'Set a password first: pairing hands out a key, and with no password there is nothing to hand out.' });
     // A second press replaces the first PIN rather than leaving two live: the screen shows one.
     pair = { pin: mintPin(), expiresAt: now() + PIN_TTL_MS };
     req.log.info({ expiresAt: pair.expiresAt }, 'pairing armed'); // the PIN itself never reaches a log line
@@ -231,8 +253,12 @@ export function initAuth(app, db, { now = Date.now, sleep = (ms) => new Promise(
     // Spent whatever the device does next: a PIN that outlives its own redemption is a second key.
     pair = null;
     limiter.clear(req.ip); // a correct PIN is not a guess: the count a mistyped one built starts from nothing
-    req.log.info({ peer: req.ip }, 'device paired');
-    return { key: auth.apiKey };
+    // The client becomes a row (`src/devices.js`) and walks away with a token of its own: the row is what
+    // Setup > Access lists, and removing it is what closes that one client and no other. The owner key
+    // still opens everything, so a device paired before this version is unaffected.
+    const device = devices.mint({ name: req.body?.name, ua: req.headers['user-agent'], ip: req.ip, now: now() });
+    req.log.info({ peer: req.ip, device: device.id }, 'device paired'); // the token itself never reaches a log line
+    return { key: device.token };
   });
   // The one question a device holding no credential may ask: is anything armed to pair with? A phone that
   // has not paired has no cookie to send, and a `401` is the answer a wrong PIN gets as well, so it could
@@ -248,5 +274,5 @@ export function initAuth(app, db, { now = Date.now, sleep = (ms) => new Promise(
     return { open: false, expiresAt: null };
   });
 
-  return { getToken: () => auth?.apiKey || '' };
+  return { getToken: () => auth?.apiKey || '', devices };
 }
