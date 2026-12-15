@@ -239,6 +239,15 @@ function guideKey(key as string, press as boolean) as boolean
         return true
     end if
     if key = "back" then
+        ' TvNav.guideBack: a row sends the cursor up to the filters however far down the list it is, because
+        ' climbing to them one row at a time is the long way round. The filters are the top of the guide, so
+        ' Back there leaves it - for the picture when a channel plays, and for the channel itself otherwise.
+        ' A guide with no chips yet (no server, nothing loaded) keeps its old meaning: Back leaves.
+        if not m.stripFocus and guideStripEnter() then
+            render()
+            return true
+        end if
+        m.stripFocus = false
         if m.playingId > 0 or m.playingVod <> invalid then
             m.guideVisible = false
             render()

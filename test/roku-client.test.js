@@ -284,6 +284,60 @@ test('the guide strip ends in On demand and Settings, and a chip changes the row
     'the grid keeps its own highlight while the cursor is in the strip');
 });
 
+test('Back reaches the strip from any row, and the chips keep clear of the two entries', () => {
+  // A beta tester could not find the filters. The strip is reachable by Up from the first channel and by
+  // Rewind/Fast-forward from anywhere, and the TV app's third way - Back from a row sends the focus up to
+  // the chips, "whatever is playing", because climbing to them a row at a time is the long way round
+  // (TvNav.kt:26-29) - was never ported, so Back left the guide or the channel instead. The hint under the
+  // grid never named the filters either, and the strip read as a label rather than as a row that can be
+  // walked. The second half is the strip's own defect: On demand and Settings are painted at a fixed
+  // x + w - 420 while the chips were laid out with no measurement against that edge, so a guide with more
+  // chips than the bar is wide drew them under the two labels and a cursor past the last drawn chip had
+  // no highlight on the screen at all.
+  const keys = read('source/keys.brs').replace(/^\s*'.*$/gm, '');
+  const guide = keys.match(/^function guideKey\([\s\S]*?\nend function/m);
+  assert.ok(guide, 'source/keys.brs has no function guideKey()');
+  const at = guide[0].indexOf('if key = "back" then');
+  assert.ok(at > 0, 'guideKey() does not handle Back, which is the key a Roku remote always carries');
+  const back = guide[0].slice(at);
+  assert.match(back, /if not m\.stripFocus and guideStripEnter\(\) then/,
+    'Back from a row does not put the cursor in the strip (TvNav.guideBack sends it to the chips)');
+  assert.ok(back.indexOf('guideStripEnter()') < back.indexOf('m.guideVisible = false'),
+    'Back inside the strip no longer leaves the guide for the picture');
+  assert.match(back, /m\.stripFocus = false/,
+    'the strip keeps the cursor after the guide is left, so Back returns onto it');
+
+  const draw = read('source/view_guide.brs');
+  const footer = draw.match(/^sub drawGuideFooter\(g as object, t as object\)[\s\S]*?\r?\nend sub/m);
+  assert.ok(footer, 'source/view_guide.brs has no sub drawGuideFooter()');
+  assert.match(footer[0], /hint = "[^"]*Back: the filters/,
+    'the hint under the grid never names the way to the filters, which is the report this build answers');
+  assert.match(footer[0], /hint = "Left \/ Right a filter[^"]*Back leaves the guide/,
+    "the strip's own hint does not say Back leaves the guide");
+
+  // One string behind both numbers: the width the bar measures its room with, and the width it paints.
+  assert.match(draw, /function guideChipWidth\(chip as object\) as integer\s*\r?\n\s*return Len\(guideChipLabel\(chip\)\)/,
+    'the painted chip width and the measured one are two expressions that can drift apart');
+  assert.match(draw, /^function guideChipStart\(room as integer, focus as integer\) as integer/m,
+    'nothing scrolls the bar, so a chip past the edge takes the cursor off the screen with it');
+  const start = draw.match(/^function guideChipStart\([\s\S]*?\r?\nend function/m)[0];
+  assert.match(start, /guideChipWidth\(m\.chips\[j\]\)/,
+    'the scroll measures a chip with something other than the width the paint advances by');
+  assert.match(draw, /i = guideChipStart\(room, focus\)/,
+    'the paint ignores where the scroll said to start');
+  assert.match(draw, /if cursor \+ cw > limit and i <> focus then exit while/,
+    'a chip is painted underneath On demand and Settings');
+  // The room and the entries' place are one number apart: drift between them is the overlap coming back.
+  const room = draw.match(/return guideWidth\(\) - (\d+)/);
+  const entry = draw.match(/entryX = x \+ w - (\d+)/);
+  assert.ok(room && entry, 'the chips\' room or the entries\' place is missing');
+  assert.equal(Number(room[1]), Number(entry[1]) + 16,
+    `the chips own ${room[1]} px and the entries start at ${entry[1]}, which is not the same gap`);
+  // A tester installs a package whose build number has moved, or the Roku declines it in one line.
+  assert.ok(Number(manifest.build_version) >= 27,
+    `build ${manifest.build_version} predates the filters on Back, and a package at that number is declined`);
+});
+
 test('the scene paints before it asks for anything, and a start-up that throws says why', () => {
   // Roku holds the splash screen up until a scene paints its first frame, so anything slow on the way up
   // - a stored address that no longer answers is the one that bites - is a channel that looks like it

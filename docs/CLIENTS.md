@@ -113,7 +113,12 @@ The Roku channel draws the same seven things from the same `/api/epg` answer, wi
 remote forces and one the platform adds. **No digit keys**: a Roku remote has `up down left right OK
 back replay play rewind fast-forward options`, so a channel number is a dialog opened with **Play**, and
 `channelup`/`channeldown` do not exist outside a `TimeGrid` node - which is why the guide is drawn by this
-channel rather than handed to one. **A hold is timed**: `onKeyEvent` reports a press and a release and no
+channel rather than handed to one. **The filters are one press away**: Back sends the cursor up to the
+chips from any row - `TvNav.guideBack`'s rule on the TV app - and one more leaves the guide, for the
+picture when a channel is playing and for the channel itself otherwise; Up from the first channel does
+the same, and Rewind / Fast-forward step the filters from anywhere. A chip can never hide On demand and
+Settings either: the chips take the width that is left of the two, and the bar scrolls to the chip under
+the cursor instead of drawing under them. **A hold is timed**: `onKeyEvent` reports a press and a release and no
 repeat count, so a held OK starts a 0.7 s timer, which is how the program sheet and the Skip Ads cut are
 reached. Everything else is the shape above: the chips with their counts, the header with poster, `S/E`,
 times, year, certificate, genres and cast, the banner with a progress bar and "N min left", number entry,

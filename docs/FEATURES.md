@@ -190,7 +190,8 @@ uploaded with the commands in [CLIENTS.md](CLIENTS.md) and `roku/README.md`. Not
 
 - Draws what the TV app draws, from the same `/api/epg` answer: the guide grid with its filter chips and
   their counts, a header with the poster, `S/E`, times, year, certificate, genres and cast, a now marker,
-  and the nine themes as palettes.
+  and the nine themes as palettes. **Back** sends the cursor up to the filters from any row - the rule the
+  TV app's guide uses - and one more leaves the guide, so the filters are never more than a press away.
 - **A channel plays on the device's own `Video` node** over the server's HLS, with pause, 30-second steps,
   a return to live, channel up and down, the previous channel on **Replay**, and a channel number in a
   dialog - a Roku remote has no digit keys.
