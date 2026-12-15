@@ -11,6 +11,15 @@ here.
 
 ## [Unreleased]
 
+### Added
+
+- **Three playlist rotations join the music-video offer.** *Night Out*, *Tripping* and *Chilling* are
+  offered on Setup > **Channels** beside the curators, each a YouTube playlist read at scan time and played
+  as it airs, so nothing is downloaded and no disk is used. They fill Strobe, Sublevel and Haze from tags
+  those brands already carry - `electro`, `dubstep`, `dream pop` - which is how one genre carries a second
+  row without a second brand or dial, and a playlist row is added under its own name rather than the
+  channel's. The offer is 31 rows over the roster's 28 tags. `src/music.js`. Proved by `test/music.test.js`.
+
 ### Changed
 
 - **Removing an advert no longer leaves its file behind.** The unlink now waits out a spot that is

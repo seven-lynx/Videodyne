@@ -291,7 +291,7 @@ Big playlists (more than 80 streams) start with the first 80 *working* channels 
 
 ### Add music video channels (optional)
 
-Setup > **Channels** offers one optional channel for every genre the guide already names - 28 of them, each naming the curator whose channel it reads (UKF, THE FIRST TAKE, Motown, Nuclear Blast, Blue Note...) - and a channel page or playlist you paste. Adding one files its videos under that genre, so they air on the genre's channel with an Artist - Title lower-third and the pop-up facts. Nothing is downloaded and no disk is used. See [docs/FEATURES.md](docs/FEATURES.md#music-videos).
+Setup > **Channels** offers one optional channel for every genre the guide already names, plus three playlist rotations - 31 of them, each naming the curator whose channel or playlist it reads (UKF, THE FIRST TAKE, Motown, Nuclear Blast, Blue Note, Night Out, Tripping, Chilling) - and a channel page or playlist you paste. Adding one files its videos under that genre, so they air on the genre's channel with an Artist - Title lower-third and the pop-up facts. Nothing is downloaded and no disk is used. See [docs/FEATURES.md](docs/FEATURES.md#music-videos).
 
 ### Tidy your music videos (optional)
 

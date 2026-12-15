@@ -16,6 +16,17 @@
 // an address they chose, read at runtime and never copied - the same thing pasting a YouTube channel into
 // Setup does. It may be a **playlist**, because that is the shape a 24/7-style rotation actually has, and
 // its genre is checked against the roster so the videos still reach the brand's channel.
+//
+// A row may be a playlist for the same reason, and the last three rows are: a rotation that only exists as
+// somebody's queue on YouTube is still an address read at scan time, never a relay and never a copy. What
+// bounds it is what bounds a curator's channel - `verified` is the day the page answered, `node
+// tools/music.mjs` re-reads the listing, and `scanYoutubeLibrary` throws on an empty answer instead of
+// emptying the library, so a deleted or renamed playlist leaves what it already listed still airing.
+//
+// A family carries one station and one music-video channel, so a second row on one family names the
+// **family** its genre airs on (`family`, default `id`) and the label it is offered and added under
+// (`name`, default `brand`) - without the second field a second Strobe row would add a second library
+// called "Strobe" beside the one already there.
 
 import { musicGenres } from './channels.js';
 
@@ -25,8 +36,9 @@ const withStatus = (statusCode, message) => Object.assign(new Error(message), { 
 const tags = (raw) => { try { const v = JSON.parse(raw || '[]'); return Array.isArray(v) ? v.map(String) : []; } catch { return []; } };
 
 /**
- * One offered channel: `{ id, brand, genres, url, curator, note, verified }`.
- * @type {Array<{id: string, brand: string, genres: string[], url: string, curator: string, note: string, verified: string}>}
+ * One offered channel: `{ id, brand, genres, url, curator, note, verified }`, where `url` is a curator's
+ * channel page or a playlist and `family`/`name` are set only by a second row on one family.
+ * @type {Array<{id: string, brand: string, genres: string[], url: string, curator: string, note: string, verified: string, family?: string, name?: string}>}
  */
 export const MUSIC_CHANNELS = [
   {
@@ -281,6 +293,43 @@ export const MUSIC_CHANNELS = [
     note: 'Indian film and pop songs: the label that publishes them, with a video per release.',
     verified: '2026-12-06',
   },
+  // Three rotations that only exist as a playlist, so that is what their row reads: the family says which
+  // channel the genre airs on, the name says what the offer lists and the library is called. Each genre is a
+  // tag its own family already carries and no other row claims, so the videos land on that brand's channel
+  // rather than inventing a brand, a dial or a station for them.
+  {
+    id: 'night-out',
+    family: 'strobe',
+    brand: 'Strobe',
+    name: 'Night Out',
+    genres: ['electro'],
+    url: 'https://www.youtube.com/playlist?list=PL-NaWHOIIVaIdfml2j_kOZp5ll-3xj7wK',
+    curator: 'Ashley Macallister',
+    note: 'A club rotation kept as a playlist: bass house, big-room electro and the remixes that go with them.',
+    verified: '2026-12-15',
+  },
+  {
+    id: 'tripping',
+    family: 'sublevel',
+    brand: 'Sublevel',
+    name: 'Tripping',
+    genres: ['dubstep'],
+    url: 'https://www.youtube.com/playlist?list=PL-NaWHOIIVaIFolP-azQEOwhZJ4dRS_Jg',
+    curator: 'Ashley Macallister',
+    note: 'Bass music kept as a playlist: dubstep, wobble and the future-bass singles around it.',
+    verified: '2026-12-15',
+  },
+  {
+    id: 'chilling',
+    family: 'haze',
+    brand: 'Haze',
+    name: 'Chilling',
+    genres: ['dream pop'],
+    url: 'https://www.youtube.com/playlist?list=PL-NaWHOIIVaLQpB-yJRbROhZNwhAXYQSO',
+    curator: 'Ashley Macallister',
+    note: 'Dream pop and psych soul from the playlist its curator titles "chilling".',
+    verified: '2026-12-15',
+  },
 ];
 
 /** One row, by the id the catalogue and the route both use. */
@@ -289,14 +338,15 @@ export const musicChannel = (id) => MUSIC_CHANNELS.find((c) => c.id === String(i
 /**
  * The offer, with what the owner has already added. `added` is the library id that holds that URL (a
  * channel is one library, because `libraries.path` is unique), so the tab can show Add or on/off rather
- * than offering a second copy of something already airing.
+ * than offering a second copy of something already airing. `name` is the row's own label when it carries
+ * one, which is how a second row on a family is told apart from the first in the table it is listed in.
  */
 export function musicCatalog(db) {
   const have = new Map(db.prepare("SELECT id, path, enabled FROM libraries WHERE type='youtube_music'").all().map((r) => [r.path, r]));
   return MUSIC_CHANNELS.map((c) => {
     const lib = have.get(c.url);
     return {
-      id: c.id, name: c.brand, genres: c.genres, url: c.url, curator: c.curator, note: c.note, verified: c.verified,
+      id: c.id, name: c.name || c.brand, genres: c.genres, url: c.url, curator: c.curator, note: c.note, verified: c.verified,
       added: lib ? lib.id : null, enabled: lib ? !!lib.enabled : false,
     };
   });
@@ -307,7 +357,8 @@ export function musicCatalog(db) {
  * request body can point this at an arbitrary URL or file a channel under a genre the roster never named -
  * the same shape `POST /api/live/antenna` takes (`docs/API.md`). `group_mode` stays `inferred` and there is
  * no channel group: the videos are placed by genre, which is the whole point, rather than becoming a group
- * channel of their own.
+ * channel of their own. The library is called after the row's own label, so a second row on a family is a
+ * row of its own on the Libraries tab rather than a second library with the first one's name.
  */
 export function addMusicChannel(db, id, name) {
   const c = musicChannel(id);
@@ -315,11 +366,11 @@ export function addMusicChannel(db, id, name) {
   const taken = db.prepare('SELECT type FROM libraries WHERE path=?').get(c.url);
   if (taken) {
     throw withStatus(409, taken.type === 'youtube_music'
-      ? `${c.brand} is already added`
-      : `${c.brand} is already a library (${taken.type}) - remove it on the Libraries tab first, then add it again`);
+      ? `${c.name || c.brand} is already added`
+      : `${c.name || c.brand} is already a library (${taken.type}) - remove it on the Libraries tab first, then add it again`);
   }
   const r = db.prepare("INSERT INTO libraries(name,path,type,genres) VALUES(?,?,'youtube_music',?)")
-    .run(String(name || '').trim().slice(0, 60) || c.brand, c.url, JSON.stringify(c.genres));
+    .run(String(name || '').trim().slice(0, 60) || c.name || c.brand, c.url, JSON.stringify(c.genres));
   return db.prepare('SELECT * FROM libraries WHERE id=?').get(Number(r.lastInsertRowid));
 }
 
