@@ -366,10 +366,21 @@ curl.exe --resolve your-name.example:8443:<the relay's address> https://your-nam
 the connection to the house, and the certificate matched the name. A `curl` error names which one did not.
 
 Then add the `A` record, give it a short TTL while you watch it, and leave the `AAAA` record exactly as
-it is. The zone remembers a name that answered *no such record* for its own negative cache - the `SOA`
-default, half an hour on the zone this was written against - so a viewer who tried during the change keeps
-failing for up to that long after the record answers, and a phone's resolver may hold its own copy on top.
-Until then, closing and reopening the app is the fastest way to be sure of what it is asking for.
+it is.
+
+Ask the zone's own nameserver before you ask a resolver, and ask it a second time before you believe a
+refusal:
+
+```powershell
+nslookup -type=A your-name.example <the first nameserver the zone's Overview page shows>
+```
+
+A record saved in a control panel can take a few minutes to appear even there, so one NODATA read is not
+a save that failed - ask twice, minutes apart. The zone also remembers a name that answered *no such
+record* for its own negative cache - the `SOA` default, half an hour on the zone this was written against
+- so a viewer who tried during the change keeps failing for up to that long after the record answers, and
+a phone's resolver may hold its own copy on top. Until then, closing and reopening the app is the fastest
+way to be sure of what it is asking for.
 
 Undoing it is deleting the `A` record. Nothing else in the arrangement has to be taken down, and the
 direct IPv6 path was never part of it.
