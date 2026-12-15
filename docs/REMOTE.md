@@ -201,11 +201,27 @@ home: the same certificate and the same two files answer both paths, the relay c
 holds no key, and a viewer types the name they were already given. A beta build that carries that name
 keeps working, with nothing rebuilt and nothing re-paired.
 
+**Two firewalls stand in front of the relay's ports, and either one alone is a connection that never
+opens:** the provider's security list and the rules the image boots with. `8443` inbound and `51820`
+UDP need a rule in each, and SSH - if it is open at all - belongs on your own address rather than the
+world's. A default cloud image ends its list with a `REJECT`, so an `ACCEPT` appended under it changes
+nothing and the rule has to go at the top. Then reach the port from outside the provider's network: a
+`curl` run on the box itself proves the service and says nothing about the list.
+
 Almost nothing in the server changes, which is the point of the shape: the TLS door is
 `VIDEODYNE_TLS_CERT`, `VIDEODYNE_TLS_KEY` and `VIDEODYNE_TLS_PORT` (`src/config.js:149-151`) and all three
 keep their values, and the playlist advertises its segments by bare file name
 (`src/broadcaster.js:256`), so there is no address in the output for a relay to rewrite. What you add is
 a firewall rule at home that admits `8443` from the tunnel's address and nothing else.
+
+A rule at home is half of that end. Something has to be holding the port, and a rule that admits
+nothing looks exactly like a tunnel that carries nothing until you look. The TLS door listens on the
+same host as the plaintext one (`src/server.js:921`), so a server left on its default `127.0.0.1`
+(`src/config.js:127`) answers no tunnel address at all; `VIDEODYNE_HOST=::` gives one dual-stack
+socket, and `Get-NetTCPConnection -LocalPort 8443 -State Listen` names the address it bound and the
+process holding it. In the container the port is the one published rather than the one inside, and the
+image exposes only `8080` (`Dockerfile:48`), so `8443` has to be published beside `8420` or the relay
+dials a port nothing holds.
 
 The relay's address does not appear on **Setup > Access**, and should not: `GET /api/network` lists the
 addresses the server bound (`src/network.js`), and a relay is a DNS arrangement in front of them rather
