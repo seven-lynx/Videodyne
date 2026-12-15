@@ -127,6 +127,11 @@ The check asks for prereleases as well as releases (`desktop/update.js`), becaus
 behind would report itself up to date forever. The version compared is `desktop/package.json`'s, not the
 server's.
 
+A tag with `-rc` in it - `desktop-v0.6.0-rc1` - publishes a pre-release: a build to try without taking the
+Latest slot from the last whole version, where a plain `desktop-vX.Y.Z` still publishes a full release and
+takes it. An installed copy finds either, so **Videodyne ▸ Check for updates…** offers an rc exactly as it
+offers a release.
+
 The Windows build is not code-signed, and electron-updater only compares a publisher name when the
 package carries one - so the update's integrity rests on the SHA-512 in `latest.yml` (over HTTPS from
 GitHub) and on `SHA256SUMS.txt` beside it, not on the installer's author. Signing is what closes that,

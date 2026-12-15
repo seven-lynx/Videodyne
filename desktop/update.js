@@ -54,8 +54,8 @@ function ability({ packaged = true, platform = process.platform, env = {}, windo
  * Every `desktop-v*` release up to `v0.4.0` was published as a prerelease and never as GitHub's
  * "latest" (.github/workflows/desktop.yml:85,125), so a check that does not allow prereleases finds
  * nothing at all on a copy from that stretch and reports "up to date" forever - the one failure of
- * this feature that looks like success. From `v0.5.0` a tag publishes a full release, and this stays
- * `true` because a copy installed from one of those earlier builds has to find it.
+ * this feature that looks like success. From `v0.5.0` a plain tag publishes a full release and a `-rc`
+ * tag a pre-release, and this stays `true` because a copy installed from either stretch has to find it.
  */
 const feed = () => ({ allowPrerelease: true });
 

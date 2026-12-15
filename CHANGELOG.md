@@ -22,6 +22,11 @@ here.
 
 ### Changed
 
+- **A `-rc` tag publishes a build to try, without claiming the release slot.** `desktop-v0.6.0-rc1` lands as
+  a pre-release and leaves GitHub's Latest slot on the last whole version, while a plain `desktop-vX.Y.Z`
+  still publishes a full release and takes it. An installed copy finds either one, so a build can be tested
+  before it is handed out. `.github/workflows/desktop.yml`, proved by `test/desktop-update.test.js`.
+
 - **Removing an advert no longer leaves its file behind.** The unlink now waits out a spot that is
   still airing and retries, instead of failing in silence on Windows with the row gone and the file
   orphaned. The removal is also written to a new `ad_actions` table that keeps the title and the
