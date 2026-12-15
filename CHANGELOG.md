@@ -13,12 +13,25 @@ here.
 
 ### Added
 
-- **Three playlist rotations join the music-video offer.** *Night Out*, *Tripping* and *Chilling* are
-  offered on Setup > **Channels** beside the curators, each a YouTube playlist read at scan time and played
-  as it airs, so nothing is downloaded and no disk is used. They fill Strobe, Sublevel and Haze from tags
-  those brands already carry - `electro`, `dubstep`, `dream pop` - which is how one genre carries a second
-  row without a second brand or dial, and a playlist row is added under its own name rather than the
-  channel's. The offer is 31 rows over the roster's 28 tags. `src/music.js`. Proved by `test/music.test.js`.
+- **Setup > Access lists the devices that are paired, and un-pairs one at a time.** Each app that redeemed a
+  pairing PIN is a row now: the name it was given (editable), the kind its user-agent names, when it paired,
+  when it last asked for something, the address it asked from and the channel it is watching, with Remove -
+  which closes that device on its next request and touches no other row. The key a pairing hands out is the
+  device's own, never the shared one, and Diagnostics names the device behind a viewer instead of counting
+  one. The shared access key is still issued and still accepted, so IPTV players, the tuner and every app
+  paired before this version keep working, and **Make a new key** still un-pairs them all. A paired device
+  cannot read, rename or remove the list: that is the owner's. `src/devices.js`, `src/auth.js`. Proved by
+  `test/devices-api.test.js` and `test/auth-pair.test.js`.
+
+- **Three playlist rotations join the music-video offer, as channels of their own.** *Night Out*,
+  *Tripping* and *Chilling* are YouTube playlists read at scan time and played as they air, so nothing is
+  downloaded and no disk is used. Each is added as a channel of its own in the 5xx band, under the Music
+  Videos chip and under Custom, rather than as more videos on Strobe, Sublevel and Haze: the row names the
+  channel, its genre still comes from the family those brands carry - `electro`, `dubstep`, `dream pop` -
+  and a channel of that name is what the Add button builds. The three are added once on the upgrade that
+  brings them, so they are in the guide when you open it, and a removed one stays removed; the other 28
+  rows still wait for Add. The offer is 31 rows over the roster's 28 tags. `src/music.js`. Proved by
+  `test/music.test.js`.
 
 ### Changed
 

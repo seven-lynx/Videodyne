@@ -140,7 +140,7 @@ sub settingsReport(what as string, e as dynamic)
     end for
 end sub
 
-' Eight characters off the server's own screen, spent once (src/auth.js:216-241). The key it answers with
+' Eight characters off the server's own screen, spent once (src/auth.js:238-241). The key it answers with
 ' is the thing that gets stored, so a viewer never copies thirty-two characters out of a browser. The
 ' server's own sentence is carried back on a refusal, and the alphabet is checked here first so a typo is
 ' named without a round trip.
@@ -167,7 +167,7 @@ sub settingsPair(pin as string)
         return
     end if
     ' Ask whether a pairing is open before redeeming, so "nothing is armed" is never reported as a spent
-    ' PIN - the two share a 401, and only this open route can tell them apart (src/auth.js:241).
+    ' PIN - the two share a 401, and only this open route can tell them apart (src/auth.js:267).
     netGet("pairStatus", apiPath("pairStatus", 0), "pairStatus", { pin: typed })
 end sub
 

@@ -232,13 +232,18 @@ Playback is the same resolve-as-it-airs path, so nothing is downloaded and no di
 `src/channels.js` files the videos on that genre's brand in the 5xx band by itself (Hallyu, Sublevel,
 Shinkansen...). Three of the 31 rows are a **playlist** rather than a channel page - Night Out, Tripping
 and Chilling - because a rotation that only exists as somebody's queue on YouTube has no handle of its own
-to read. Each one names the genre channel its videos join, so it adds no brand and no dial.
+to read. Each one still names the genre a family's tags carry, so it adds no brand and no dial, and each
+airs as a **channel of its own** (Night Out, Tripping, Chilling) rather than as more videos on Strobe,
+Sublevel and Haze: the row's `channel` is claimed by `addMusicChannel` (`createCustomChannel`), which is
+also why the three are added once on the upgrade that brings them and a removed one stays removed.
 
 That is why the offer is not a pack. A pack pins addresses and the app vouches for them; a music-video
 channel is a curator's own feed read at runtime, which is what the *Add a YouTube channel* form already
 does by hand. The offer only saves the viewer from finding the address, and it names whose channel or
-playlist it is before they add it. Nothing is seeded, nothing is on by default, and no row can file a video
-under a genre the roster never named: the route takes an id, not a URL (`docs/API.md`).
+playlist it is before they add it. Nothing else is seeded, nothing else is on by default, and no row can
+file a video under a genre the roster never named: the route takes an id, not a URL (`docs/API.md`). The
+seed writes rows and fetches nothing, so a first boot still never waits on a request (`src/music.js`,
+`seedPlaylistChannels`).
 
 Two things it does not claim. There is no "highest rated playlist" - YouTube publishes no rating for one -
 and a playlist id is not a handle a person can read: a row points at one only where the rotation has no

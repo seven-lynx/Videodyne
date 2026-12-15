@@ -25,10 +25,12 @@ const legacyCookie = (exp) => cookie(exp).replace(COOKIE, LEGACY_COOKIE);
 const soon = () => Math.floor(Date.now() / 1000) + 3600;
 const past = () => Math.floor(Date.now() / 1000) - 60;
 
-// a fresh app per test: `failures` and its delay are initAuth closure state (src/auth.js:30-50)
+// a fresh app per test: `failures` and its delay are initAuth closure state (src/auth.js:31-50)
 const setup = async ({ password = PASSWORD } = {}) => {
   const db = new DatabaseSync(':memory:');
   db.exec('CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)');
+  // the access hook reads the paired-device table (`src/devices.js`), which every install's schema holds
+  db.exec('CREATE TABLE devices (id TEXT PRIMARY KEY, token TEXT NOT NULL UNIQUE, name TEXT, ua TEXT, created INTEGER NOT NULL, first_ip TEXT, last_ip TEXT, last_seen INTEGER, last_channel INTEGER)');
   if (password) {
     const record = { salt: SALT, hash: hashPw(password, SALT), apiKey: KEY, secret: SECRET };
     db.prepare("INSERT INTO settings(key,value) VALUES('auth',?)").run(JSON.stringify(record));

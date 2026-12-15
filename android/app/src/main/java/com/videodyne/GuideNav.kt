@@ -60,7 +60,7 @@ class GuideNav(private val channels: List<Channel>, private val programmes: Map<
          * The item id this selection may ask for, or null when there is nothing to ask for.
          *
          * A live channel and a closedown slot are rows with no item behind them: the guide sends the sentinel
-         * `item: 0` for both (`src/guide.js:83`, `:92`), and `GET /api/items/0` answers 404 (`src/server.js:598`).
+         * `item: 0` for both (`src/guide.js:83`, `:92`), and `GET /api/items/0` answers 404 (`src/server.js:604`).
          * Asking anyway spends a request and logs a 404 per tap, so the guard lives here where a unit test
          * reaches it without a device.
          */

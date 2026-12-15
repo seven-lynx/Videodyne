@@ -14,7 +14,7 @@
 //     whole file has been lied to, so `parseRange` never returns a range it cannot serve, and the route
 //     answers the honest refusal. Only an absent header means "send it all".
 //  3. **The file resolves inside its own library's root**, not inside the browse roots: a library is the
-//     folder the owner declared, and the test is `safePath`'s (`src/server.js:374`) one level down. That
+//     folder the owner declared, and the test is `safePath`'s (`src/server.js:380`) one level down. That
 //     single test already refuses a `yt:`, `ms://` or `starter://` item, because `path.resolve` cannot
 //     place one under a real root - which is why they answer 404 here rather than 500.
 //  4. **A pipe session is an ffmpeg, so it is counted and it is killed.** The cap is a setting
@@ -262,7 +262,7 @@ export function vodSessions(db) {
  *
  * This is A in D1's "A+B": the browser fetches the file itself and seeks with `Range`, so there is no
  * encoder and no session to count. B is `GET /vod/:id/stream`, below. `/vod/` is in `PROTECTED`
- * (`src/auth.js:13`), so a password protects these bytes the moment it exists; a client that logs in with
+ * (`src/auth.js:14`), so a password protects these bytes the moment it exists; a client that logs in with
  * `?key=` appends it to this URL itself, because unlike a playlist there is nothing here to rewrite.
  */
 export function registerVod(app, db, { probe: pr = probe, spawn: sp = spawn } = {}) {

@@ -14,7 +14,7 @@ program is usually several blocks — the content slices and the adverts between
 | `HORIZON_HOURS` | 14 | how far ahead every channel is planned |
 | `HISTORY_HOURS` | 2 | a channel with no schedule starts no earlier than this, so a fresh install does not backfill yesterday |
 | prune cut-off | 3 h | everything that ended earlier is deleted (`scheduler.js:612-619`) |
-| top-up | every 10 min | `server.js:913`; a broadcaster that finds a hole calls `ensureChannelSchedule` for its own channel |
+| top-up | every 10 min | `server.js:928`; a broadcaster that finds a hole calls `ensureChannelSchedule` for its own channel |
 
 The 14-hour horizon is the reason `iptvout.js` asks for 14 hours of guide (`iptvout.js:43`): asking
 for more leaves an IPTV player's grid blank at the end.
@@ -169,9 +169,9 @@ the broadcaster plays a test card for it.
 
 ## 8. Why a rescan does not reshuffle the guide
 
-`runScan` (`server.js:109-167`) records how many upcoming programs each channel has **before**
+`runScan` (`server.js:115-167`) records how many upcoming programs each channel has **before**
 scanning, then again after, and re-plans only the channels that lost some (their media vanished). A
-scan that found no change does not even rebuild the channel list (`server.js:121`). That is what keeps
+scan that found no change does not even rebuild the channel list (`server.js:127`). That is what keeps
 "what's on at 8" stable across an hourly rescan — the alternative, re-planning everything, would change
 the answer every hour.
 

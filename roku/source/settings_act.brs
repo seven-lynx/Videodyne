@@ -78,7 +78,7 @@ function settingsCycle(key as string, options as object) as dynamic
     return options[0]
 end function
 
-' The one PUT shape: a partial patch of a single key, which is what src/server.js:670 merges.
+' The one PUT shape: a partial patch of a single key, which is what src/server.js:676 merges.
 sub settingsPut(key as string, value as dynamic)
     body = "{"
     body = body + Chr(34) + key + Chr(34) + ":"

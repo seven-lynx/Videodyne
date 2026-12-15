@@ -260,7 +260,7 @@ export function status(o = {}) {
 /**
  * Point `cfg` at whatever an earlier run (or the install just finished) left on disk. This is the
  * whole integration: 16 `cfg.ffmpeg` readers, 9 `cfg.ytdlp` and 21 `cfg.fontFile` already read the
- * object, and `src/server.js:60-64` re-points `cfg.height` the same way. A value that still resolves
+ * object, and `src/server.js:61-64` re-points `cfg.height` the same way. A value that still resolves
  * is never overruled - an owner who set `FFMPEG_PATH` keeps it. Returns the ids it moved.
  */
 export function adopt(o = {}) {
@@ -288,7 +288,7 @@ export function adopt(o = {}) {
  *
  * A route that downloads and then runs a third-party binary is bounded on purpose (the plan's Q1): the
  * four names are an allowlist, neither the URL nor the digest ever comes from the request, the write
- * stays inside the config folder, and `/api/*` is already behind the password/key hook (`src/auth.js:13`).
+ * stays inside the config folder, and `/api/*` is already behind the password/key hook (`src/auth.js:14`).
  *
  * `after` is the seam the server fills in - an ffmpeg install re-probes the filters so the next piece
  * starts on the pair just fetched - and the suite proves the call without a GPU, a network or a shell.

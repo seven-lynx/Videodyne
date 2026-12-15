@@ -19,7 +19,7 @@ All three have to be right, and they fail differently, so it helps to know which
 |---|---|---|
 | **Bind** | whether the server can be reached from another machine at all | `VIDEODYNE_HOST` (`src/config.js:100`), loopback by default |
 | **Reach** | whether that machine is your home network or the internet | your router, a VPN, or a tunnel - nothing in this repository |
-| **Lock** | who may read the guide and watch a channel | Setup > Access (`src/auth.js:123-137`) |
+| **Lock** | who may read the guide and watch a channel | Setup > Access (`src/auth.js:128-137`) |
 
 The first one is a knob, the second is your network, and the third is the only one this program owns.
 A phone that cannot see the server on the same wifi has a bind problem. A phone that sees it on the
@@ -97,7 +97,7 @@ Two things make a tunnel different from a VPN:
   4 is not optional here. If the tunnel provider offers its own access policy (Cloudflare Access is the
   common one), put it in front as well: that gives you a real login page, per person, with no second app
   to install - the closest thing to "just a URL" that is also secure.
-- **`GET /api/*` and `GET /live/*` answer `Access-Control-Allow-Origin: *`** (`src/server.js:64`). That
+- **`GET /api/*` and `GET /live/*` answer `Access-Control-Allow-Origin: *`** (`src/server.js:65`). That
   is deliberate - it lets an IPTV web player on another origin read your guide - and it means a page on
   any website can read the guide and pull a stream if it knows the hostname. Treat the hostname as a
   secret, or put the provider's access policy in front, and do not publish it.
@@ -132,7 +132,7 @@ Two details worth getting right:
 - **Do not log the query string**, or at least not for `/iptv/`: when a password is set, the access key
   travels in `?key=` on those URLs, because that is the only form a player that cannot log in can
   present, and a proxy log is a file that outlives the intent.
-- The session cookie is `HttpOnly; SameSite=Lax` and **not** `Secure` (`src/auth.js:120`), so it will
+- The session cookie is `HttpOnly; SameSite=Lax` and **not** `Secure` (`src/auth.js:125`), so it will
   travel over a plain-http request if one is made. Terminating TLS at the proxy is what keeps it on
   https in practice; do not answer on port 80 as well.
 
@@ -218,7 +218,7 @@ nothing.
 
 A rule at home is half of that end. Something has to be holding the port, and a rule that admits
 nothing looks exactly like a tunnel that carries nothing until you look. The TLS door listens on the
-same host as the plaintext one (`src/server.js:921`), so a server left on its default `127.0.0.1`
+same host as the plaintext one (`src/server.js:936`), so a server left on its default `127.0.0.1`
 (`src/config.js:127`) answers no tunnel address at all; `VIDEODYNE_HOST=::` gives one dual-stack
 socket, and `Get-NetTCPConnection -LocalPort 8443 -State Listen` names the address it bound and the
 process holding it. In the container the port is the one published rather than the one inside, and the
@@ -232,7 +232,7 @@ than a socket. Keep its address somewhere else.
 Two consequences belong to this route rather than to the software:
 
 - **Every relayed viewer arrives from one address.** The login and pairing gates count attempts per peer
-  (`src/auth.js:150`), so people behind the relay share one allowance and the log names the relay for all
+  (`src/auth.js:168`), so people behind the relay share one allowance and the log names the relay for all
   of them. That is left alone on purpose: believing an address a client asserts is how a stranger picks
   their own, and the apps send their key in a header rather than logging in, so a paired device never
   notices.
@@ -396,12 +396,12 @@ page then shows the **access key** an app or a script uses instead of logging in
 | The Android apps | the access key | stored on the device, sent as a header |
 | An IPTV player, a tuner, a script | `?key=`, `x-videodyne-key:`, or `Authorization: Bearer` | `?key=` is the only one a URL can carry |
 
-What the password covers (`src/auth.js:13`): everything under `/api/`, `/live/`, `/iptv/`, `/auto/`,
+What the password covers (`src/auth.js:14`): everything under `/api/`, `/live/`, `/iptv/`, `/auto/`,
 `/lineup*`, `/discover.json` and `/device.xml`. What it does not cover: the web UI's own files, served
-from `public/` at `/` (`src/server.js:588`), and `/healthz`. A stranger who reaches the port therefore
+from `public/` at `/` (`src/server.js:594`), and `/healthz`. A stranger who reaches the port therefore
 gets the shell of the page and a `401` on the data behind it - the password protects the library and the
 streams, not the fact that a server is there. A wrong password costs the next attempt 0.6 s, capped at
-3 s, and the delay decays after a quiet minute (`src/auth.js:23-28`): a speed bump, not a defence, which
+3 s, and the delay decays after a quiet minute (`src/auth.js:24-28`): a speed bump, not a defence, which
 is the practical reason a tunnel wants the provider's access policy in front of it.
 
 Change or withdraw the key on the same page. Withdrawing it is how a lost phone stops watching.
@@ -480,7 +480,7 @@ called "server". Both of these are worth knowing about and **neither gets a phon
 
 | Direction | Set up as | What it actually does |
 |---|---|---|
-| A media server as a **source** | Setup > Libraries > *Read TV, films and music videos from...* | The library lives in Plex / Jellyfin / Emby / Navidrome and the files are read from it over HTTP, at the original quality, only when ffmpeg needs them (`src/mediaserver.js:99-107`, `src/plex.js:75-76`). It changes where a file comes from, not how a phone reaches the server |
+| A media server as a **source** | Setup > Libraries > *Read TV, films and music videos from...* | The library lives in Plex / Jellyfin / Emby / Navidrome and the files are read from it over HTTP, at the original quality, only when ffmpeg needs them (`src/mediaserver.js:105-107`, `src/plex.js:75-76`). It changes where a file comes from, not how a phone reaches the server |
 | Videodyne as a **tuner** | Add an HDHomeRun tuner in Plex, Jellyfin or Emby at `http://<your-server>:8420` | Those apps gain the channels as Live TV. Plex needs Plex Pass for that, and **while a password is set the tuner cannot pair, so the device reports offline** - see [API.md](API.md) section *Tuner*, issue #33 |
 
 So the tuner is a fine way to watch the channels in an app you already own *on the LAN*, and a media

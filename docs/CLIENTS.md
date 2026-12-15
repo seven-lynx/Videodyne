@@ -20,7 +20,10 @@ The web UI is also the setup screen: channels, libraries, presentation, playback
 diagnostics all live in it. Every other client carries a settings screen for the server's switches - a phone,
 a Fire TV box or a Roku can turn the adverts off without a browser. The Roku channel asks once for the
 server address and then joins either with the access key or with the eight characters the server shows in
-**Setup ▸ Access ▸ Pair a device**, and keeps both in its own registry (`roku/source/api.brs`).
+**Setup ▸ Access ▸ Pair a device**, and keeps both in its own registry (`roku/source/api.brs`). A pairing
+hands the client a key of its own and leaves a row in **Setup ▸ Access ▸ Paired devices**; when that row is
+removed, the client's next request is a `401` and it pairs again - nothing else changes for it, because a
+refused key has always meant exactly that.
 
 ## What each client actually calls
 
@@ -70,10 +73,10 @@ Both Android flavors carry the access key as a header (`Authorization: Bearer`, 
 request they make - the JSON API, the HLS playlist and its segments, and each poster - so no URL either
 flavor opens contains the key. A typed cleartext `http://` address on the public internet is refused
 rather than sent, and an address with no scheme is `http://` on the viewer's own network and `https://`
-anywhere else (`Api.kt:201`). `?key=` (`src/auth.js:21`) stays supported, and is the form the Roku
+anywhere else (`Api.kt:201`). `?key=` (`src/auth.js:22`) stays supported, and is the form the Roku
 channel uses on every request it makes, because neither a Roku's `Video` node nor its `Poster` can send a
 header - the server copies the key onto each segment line for a player that arrives that way
-(`src/server.js:813-814`).
+(`src/server.js:819-820`).
 The web UI logs in and holds a cookie, the desktop window carries the key as a header
 (`desktop/main.js:75`), and the Roku concatenates it in one helper (`roku/source/api.brs`) and never
 writes a URL to a log. The Roku's address row reads the scheme in any letter case and fills in the port a
@@ -144,7 +147,7 @@ picture, the library and Skip Ads all drew at channel 0.2.12 build 24, with the 
 ## Where the clients diverge, and why it matters
 
 - **The API is readable across origins**: `GET /api/*` and `GET /live/*` carry
-  `Access-Control-Allow-Origin: *` (`server.js:45-49`), so an IPTV or web player served from another
+  `Access-Control-Allow-Origin: *` (`server.js:46-49`), so an IPTV or web player served from another
   host can read the guide and the streams. Nothing that changes data is opened up.
 - **The TV app starts on the last channel**, like a television, rather than on the guide. **The phone app starts on the list** and tunes only when a channel is tapped, because opening an app is not watching.
 - **The TV app has the library, and the guide is what Back returns to.** The toolbar's **▤ On demand** entry
@@ -218,7 +221,7 @@ picture, the library and Skip Ads all drew at channel 0.2.12 build 24, with the 
   and every encoder it started. Leaving the stream is `/live/:id/stop` for this viewer alone, so a TV
   watching the same channel is untouched. Embedded mode is a flag
   in the profile (`"embedded": true`, or `VIDEODYNE_EMBEDDED=1`) until the first-run wizard offers it.
-  It binds every interface rather than loopback only, because `server.js:535` still hardcodes `0.0.0.0`.
+  It binds every interface rather than loopback only, because `server.js:541` still hardcodes `0.0.0.0`.
   Fullscreen is always escapable: `Esc` leaves it whether the player asked for it or `F11` did, and the
   window comes back with its title bar and resize border (`desktop/session.js`, `escapeAction`).
   **The window also fits the screen it is on.** The guide, the toolbar and the footer are laid out for

@@ -27,8 +27,14 @@
 // **family** its genre airs on (`family`, default `id`) and the label it is offered and added under
 // (`name`, default `brand`) - without the second field a second Strobe row would add a second library
 // called "Strobe" beside the one already there.
+//
+// Three rows are the exception to "nothing is seeded": Night Out, Tripping and Chilling name a `channel`
+// of their own and `seedPlaylistChannels` adds them once, on the boot of the upgrade, because a rotation
+// the owner asked for by name has to be there when they look. Every other row still waits for Add, and a
+// row removed on Setup > Channels stays removed: the marker is written whether or not the seed added
+// anything, exactly as `src/starter.js` keeps a deleted pack deleted.
 
-import { musicGenres } from './channels.js';
+import { createCustomChannel, customChannelFor, musicGenres } from './channels.js';
 
 /** An error the route can answer with: Fastify reads `statusCode` off a thrown error. */
 const withStatus = (statusCode, message) => Object.assign(new Error(message), { statusCode });
@@ -37,8 +43,9 @@ const tags = (raw) => { try { const v = JSON.parse(raw || '[]'); return Array.is
 
 /**
  * One offered channel: `{ id, brand, genres, url, curator, note, verified }`, where `url` is a curator's
- * channel page or a playlist and `family`/`name` are set only by a second row on one family.
- * @type {Array<{id: string, brand: string, genres: string[], url: string, curator: string, note: string, verified: string, family?: string, name?: string}>}
+ * channel page or a playlist, `family`/`name` are set only by a second row on one family, and `channel`
+ * is set only by a row that airs as a channel of its own rather than filling a brand's.
+ * @type {Array<{id: string, brand: string, genres: string[], url: string, curator: string, note: string, verified: string, family?: string, name?: string, channel?: string}>}
  */
 export const MUSIC_CHANNELS = [
   {
@@ -302,6 +309,7 @@ export const MUSIC_CHANNELS = [
     family: 'strobe',
     brand: 'Strobe',
     name: 'Night Out',
+    channel: 'Night Out',
     genres: ['electro'],
     url: 'https://www.youtube.com/playlist?list=PL-NaWHOIIVaIdfml2j_kOZp5ll-3xj7wK',
     curator: 'Ashley Macallister',
@@ -313,6 +321,7 @@ export const MUSIC_CHANNELS = [
     family: 'sublevel',
     brand: 'Sublevel',
     name: 'Tripping',
+    channel: 'Tripping',
     genres: ['dubstep'],
     url: 'https://www.youtube.com/playlist?list=PL-NaWHOIIVaIFolP-azQEOwhZJ4dRS_Jg',
     curator: 'Ashley Macallister',
@@ -324,6 +333,7 @@ export const MUSIC_CHANNELS = [
     family: 'haze',
     brand: 'Haze',
     name: 'Chilling',
+    channel: 'Chilling',
     genres: ['dream pop'],
     url: 'https://www.youtube.com/playlist?list=PL-NaWHOIIVaLQpB-yJRbROhZNwhAXYQSO',
     curator: 'Ashley Macallister',
@@ -339,7 +349,8 @@ export const musicChannel = (id) => MUSIC_CHANNELS.find((c) => c.id === String(i
  * The offer, with what the owner has already added. `added` is the library id that holds that URL (a
  * channel is one library, because `libraries.path` is unique), so the tab can show Add or on/off rather
  * than offering a second copy of something already airing. `name` is the row's own label when it carries
- * one, which is how a second row on a family is told apart from the first in the table it is listed in.
+ * one, which is how a second row on a family is told apart from the first in the table it is listed in,
+ * and `channel` is the channel a row of its own airs on (`null` when it fills a brand's instead).
  */
 export function musicCatalog(db) {
   const have = new Map(db.prepare("SELECT id, path, enabled FROM libraries WHERE type='youtube_music'").all().map((r) => [r.path, r]));
@@ -347,6 +358,7 @@ export function musicCatalog(db) {
     const lib = have.get(c.url);
     return {
       id: c.id, name: c.name || c.brand, genres: c.genres, url: c.url, curator: c.curator, note: c.note, verified: c.verified,
+      channel: c.channel || null,
       added: lib ? lib.id : null, enabled: lib ? !!lib.enabled : false,
     };
   });
@@ -356,9 +368,11 @@ export function musicCatalog(db) {
  * Add one row as a library. The row decides the address and the genre tags, so neither the browser nor a
  * request body can point this at an arbitrary URL or file a channel under a genre the roster never named -
  * the same shape `POST /api/live/antenna` takes (`docs/API.md`). `group_mode` stays `inferred` and there is
- * no channel group: the videos are placed by genre, which is the whole point, rather than becoming a group
- * channel of their own. The library is called after the row's own label, so a second row on a family is a
- * row of its own on the Libraries tab rather than a second library with the first one's name.
+ * no channel group unless the row names a `channel` of its own: then the library is claimed into a custom
+ * music channel of that label instead (`createCustomChannel`), which is what makes Night Out, Tripping and
+ * Chilling channels rather than more videos on Strobe, Sublevel and Haze. The library is called after the
+ * row's own label, so a second row on a family is a row of its own on the Libraries tab rather than a
+ * second library with the first one's name.
  */
 export function addMusicChannel(db, id, name) {
   const c = musicChannel(id);
@@ -369,9 +383,53 @@ export function addMusicChannel(db, id, name) {
       ? `${c.name || c.brand} is already added`
       : `${c.name || c.brand} is already a library (${taken.type}) - remove it on the Libraries tab first, then add it again`);
   }
+  if (c.channel && customChannelFor(db, c.channel)) {
+    throw withStatus(409, `"${c.channel}" is already a channel - remove it on Setup > Channels first, then add it again`);
+  }
   const r = db.prepare("INSERT INTO libraries(name,path,type,genres) VALUES(?,?,'youtube_music',?)")
     .run(String(name || '').trim().slice(0, 60) || c.name || c.brand, c.url, JSON.stringify(c.genres));
-  return db.prepare('SELECT * FROM libraries WHERE id=?').get(Number(r.lastInsertRowid));
+  const lib = db.prepare('SELECT * FROM libraries WHERE id=?').get(Number(r.lastInsertRowid));
+  if (c.channel) createCustomChannel(db, { name: c.channel, kind: 'music', libraryIds: [lib.id] });
+  return db.prepare('SELECT * FROM libraries WHERE id=?').get(lib.id);
+}
+
+/** The settings key that says the three rows with a channel of their own were offered once. Internal on
+ * purpose: it is not in `DEFAULTS`, so the Settings tab never shows it and a saved setting cannot
+ * overwrite it - the same arrangement as `starter_seeded` (`src/starter.js:157`). */
+export const PLAYLIST_SEEDED = 'music_seeded';
+
+/**
+ * Add the rows that name their own channel once: Night Out, Tripping and Chilling are in the guide when
+ * the owner opens it after the upgrade, instead of waiting for three presses of Add. Rows only - nothing
+ * here fetches, so a boot never waits on a request, and the first scan reads each playlist exactly like
+ * an added one.
+ *
+ * The marker is written on both paths, which is what makes the two promises true at once: an install that
+ * already holds a row gains nothing on its next boot, and a row the owner removes stays removed (the
+ * arrangement `ensureStarterPacks` uses for the packs, `src/starter.js:250-255`). A URL that is already a
+ * library - added by hand while the version was being tested - is claimed rather than added twice, and a
+ * channel of that name that already exists is left exactly as it is.
+ */
+export function seedPlaylistChannels(db) {
+  if (db.prepare('SELECT value FROM settings WHERE key=?').get(PLAYLIST_SEEDED)) return { seeded: 0, channels: [] };
+  const added = [];
+  for (const row of MUSIC_CHANNELS.filter((c) => c.channel)) {
+    try {
+      const lib = db.prepare('SELECT id, channel_group FROM libraries WHERE path=?').get(row.url);
+      if (!lib) {
+        addMusicChannel(db, row.id);
+        added.push(row.channel);
+      } else if (!String(lib.channel_group || '').trim()) {
+        createCustomChannel(db, { name: row.channel, kind: 'music', libraryIds: [lib.id] });
+        added.push(row.channel);
+      }
+    } catch (e) {
+      if (e.statusCode !== 409) throw e; // a channel of that name is already there: nothing to add
+    }
+  }
+  db.prepare('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value')
+    .run(PLAYLIST_SEEDED, String(Date.now()));
+  return { seeded: added.length, channels: added };
 }
 
 // ---------------------------------------------------------------- a channel the owner pastes
