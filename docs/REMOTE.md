@@ -211,8 +211,10 @@ nothing and the rule has to go at the top. Then reach the port from outside the 
 Almost nothing in the server changes, which is the point of the shape: the TLS door is
 `VIDEODYNE_TLS_CERT`, `VIDEODYNE_TLS_KEY` and `VIDEODYNE_TLS_PORT` (`src/config.js:149-151`) and all three
 keep their values, and the playlist advertises its segments by bare file name
-(`src/broadcaster.js:256`), so there is no address in the output for a relay to rewrite. What you add is
-a firewall rule at home that admits `8443` from the tunnel's address and nothing else.
+(`src/broadcaster.js:256`), so there is no address in the output for a relay to rewrite. What you add at
+home is a firewall rule that admits `8443` from the tunnel's address - after reading what is already
+admitted, because a rule scoped wider than the tunnel covers it and a narrower one beside it changes
+nothing.
 
 A rule at home is half of that end. Something has to be holding the port, and a rule that admits
 nothing looks exactly like a tunnel that carries nothing until you look. The TLS door listens on the
@@ -262,7 +264,9 @@ Concretely, that was DigitalOcean's bundled Basic tier at $4 and $6, Lightsail's
 CX23 at EUR 5.49 plus the address. Three testers watching two hours a day is 180 viewer-hours, about
 243 GB for the month, which fits inside every row but the last. Divide a plan's included traffic by
 1.35 GB to see the viewer-hours it buys, and remember that only viewers without IPv6 travel this path at
-all. Past the allowance, `streamHeight` 480 halves the cost before a bigger plan does (section 6).
+all. One viewer who never stops watching is about 1,000 GB for the month at that ceiling, which is the
+whole allowance of a $6 droplet and a tenth of a 10 TB free tier. Past the allowance, `streamHeight` 480
+halves the cost before a bigger plan does (section 6).
 
 Two traps, both met while pricing this:
 
@@ -282,8 +286,8 @@ depends on, so check that line too.
 
 #### Putting it together
 
-Two config files, and neither holds anything worth stealing. On the rented server, a WireGuard peer
-that listens:
+Two config files, and neither carries a Videodyne key - the only secrets in them are the tunnel's own
+keypairs, which never leave the two machines. On the rented server, a WireGuard peer that listens:
 
 ```text
 # /etc/wireguard/wg0.conf on the relay
@@ -312,7 +316,13 @@ AllowedIPs = 10.9.0.1/32
 PersistentKeepalive = 25
 ```
 
-and one block on the relay that hands `8443` to the tunnel address:
+That file is not the tunnel. The house needs the client installed and the tunnel activated, and it has to
+come back by itself after a restart - on Windows an activated tunnel is a service the client starts with
+the machine, on Linux it is `wg-quick@wg0` enabled. `10.9.0.2` exists only while that tunnel is up, so with
+it down the relay's `8443` dials a port nothing holds, which from outside looks exactly like a relay that
+is down.
+
+The relay's own block hands `8443` to the tunnel address:
 
 ```text
 # /etc/nginx/nginx.conf, top level - a sibling of http {}, not inside it
@@ -334,8 +344,16 @@ every pause. MTU is the one thing that bites a tunnel - 1420 is right for most c
 the number to try if a large segment starts to stall. A TCP reverse tunnel such as `rathole` does the same
 job as those three files without a kernel module, at the cost of one more program to keep running.
 
-**Prove the path before the record goes in.** From any machine, ask the relay for the name while DNS
-still knows nothing about it:
+**Prove the path before the record goes in, in two halves.** The first needs no relay at all: from the
+machine that serves the stream, ask the name for that machine's own address on the local network, and a
+`200` says the certificate matches the name over IPv4 and the socket answers it. Everything still able to
+fail after that belongs to the relay.
+
+```powershell
+curl.exe --resolve your-name.example:8443:192.168.1.110 https://your-name.example:8443/healthz
+```
+
+Then, from any machine, ask the relay for the name while DNS still knows nothing about it:
 
 ```powershell
 curl.exe --resolve your-name.example:8443:<the relay's address> https://your-name.example:8443/healthz
