@@ -9,8 +9,10 @@ import { MUSIC_CHANNELS, musicChannel, musicCatalog, addMusicChannel, channelUrl
 
 // The offer is a table of curators, and the two things it must not drift on are: a row's genre reaches a
 // channel with that row's brand (`src/channels.js`), and a row is an address the owner adds rather than a
-// pack the app pins. Nothing here reaches the network - what a fixture can prove is the wiring, and
-// `tools/music.mjs --check` is what proves the curator still lists anything.
+// pack the app pins. A row's address is a curator's channel page or a playlist, and a family may carry a
+// second row - which names the family it airs on and the label it is offered under, so the two are one
+// channel and two rows rather than one row overwritten. Nothing here reaches the network - what a fixture
+// can prove is the wiring, and `tools/music.mjs --check` is what proves the source still lists anything.
 
 function fresh() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-music-'));
@@ -27,7 +29,8 @@ test('every row is an address, a brand, a curator and a genre nothing else claim
     ids.add(c.id);
     assert.equal(urls.has(c.url), false, `${c.url} is offered twice - one URL is one library`);
     urls.add(c.url);
-    assert.match(c.url, /^https:\/\/www\.youtube\.com\/@[\w.-]+$/, `${c.id} points at ${c.url}, not a channel`);
+    assert.match(c.url, /^https:\/\/www\.youtube\.com\/(?:@[\w.-]+|playlist\?list=[\w-]{2,64})$/, `${c.id} points at ${c.url}, not a channel page or a playlist`);
+    assert.equal(channelUrl(c.url), c.url, `${c.id} is offered as ${c.url}, which is not the address a paste canonicalizes to`);
     assert.match(c.verified, /^\d{4}-\d{2}-\d{2}$/, `${c.id} has no date its curator last answered`);
     assert.equal(!!c.curator.trim(), true, `${c.id} does not name whose channel it is`);
     assert.equal(!!c.note.trim(), true, `${c.id} does not say what it airs`);
@@ -51,7 +54,7 @@ test('a row genre reaches a channel of that row brand, in the music band', () =>
     for (const c of MUSIC_CHANNELS) {
       const hit = ch.find((x) => x.name === c.brand);
       assert.ok(hit, `${c.genres[0]} did not reach ${c.brand} - the roster and the offer disagree`);
-      assert.equal(hit.network, c.id, `${c.brand} is not the network ${c.id}`);
+      assert.equal(hit.network, c.family || c.id, `${c.brand} is not the network ${c.family || c.id}`);
       assert.equal(hit.kind, 'music');
       assert.equal(hit.number >= 500 && hit.number <= 599, true, `${c.brand} sits outside the 5xx band: ${hit.number}`);
     }
@@ -77,6 +80,29 @@ test('a row becomes one library, and the offer says so afterwards', () => {
     assert.throws(() => addMusicChannel(db, c.id), (e) => e.statusCode === 409, 'a second press added a second library');
     assert.throws(() => addMusicChannel(db, 'no-such-channel'), (e) => e.statusCode === 404);
     assert.equal(musicChannel('no-such-channel'), null);
+  } finally { done(); }
+});
+
+// A family carries one music-video channel, so a second row on it is offered and added as a row of its own:
+// the label is what tells the two apart, and both file onto that one channel rather than a second brand.
+test('a second row on a family is its own library on the same channel', () => {
+  const { db, done } = fresh();
+  try {
+    const second = MUSIC_CHANNELS.find((c) => c.family);
+    assert.ok(second, 'no row names a family, so a second row on one is unpinned');
+    const canon = MUSIC_CHANNELS.find((c) => c.id === second.family);
+    assert.ok(canon, `${second.id} names ${second.family}, which is no row of the offer`);
+    assert.equal(second.brand, canon.brand, 'a second row on a family names a channel of its own');
+
+    const first = addMusicChannel(db, canon.id);
+    const other = addMusicChannel(db, second.id);
+    assert.equal(first.name, canon.brand, "the family's own row is not named after the channel");
+    assert.equal(other.name, second.name, "the second row was added under the first one's name");
+    assert.equal(other.type, 'youtube_music');
+    assert.equal(other.path, second.url);
+    assert.equal(other.genres, JSON.stringify(second.genres), "the second row added the family's tags, not its own");
+    assert.equal(musicCatalog(db).find((r) => r.id === second.id).added, other.id);
+    assert.equal(musicCatalog(db).find((r) => r.id === canon.id).added, first.id);
   } finally { done(); }
 });
 

@@ -166,7 +166,7 @@ existed.
 | Sunbird | afrobeats, afropop, amapiano | COLORS |
 | Brisa | reggaeton, latin trap, cumbia, bachata | — |
 | Shinkansen | j-pop, city pop, j-rock | THE FIRST TAKE |
-| Haze | shoegaze, dream pop, ambient, chillwave | — |
+| Haze | shoegaze, dream pop, ambient, chillwave | Ashley Macallister (Chilling) |
 | Angst | pop punk, emo, post-hardcore | Fueled By Ramen |
 | Chrome | synthwave, retrowave, darksynth, synthpop | NewRetroWave |
 | Cartridge | game music, video game music, chiptune | GameChops |
@@ -176,7 +176,10 @@ existed.
 
 The last column is the curator the Libraries tab offers, not a requirement: the genre channel exists
 whenever an item carries the tag, from a folder or from an added channel. A dash is a genre with no
-curator this repository vouches for yet.
+curator offered yet. A brand can also offer a **second row**, and that row may name a playlist rather than
+a channel: Strobe offers *Night Out* beside Spinnin' Records, Sublevel offers *Tripping* beside UKF, and
+each one's tag (`electro`, `dubstep`) already belonged to that brand, so the two rows air on the one
+channel instead of inventing a second one.
 
 A tag that merely contains another family's key resolves to the *longer* one — `k-pop` reaches Hallyu,
 not Gloss, and `city pop` reaches Shinkansen — because the family is chosen by exact key first and then

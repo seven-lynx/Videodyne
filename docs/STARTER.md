@@ -224,24 +224,29 @@ adds one - that is the whole of the opt-in.
 ## Music video channels, opt-in
 
 The Channels tab offers one music-video channel for every genre the roster names (`src/music.js`),
-each naming the curator whose channel it reads: UKF for drum & bass, NewRetroWave for synthwave, Motown
+each naming the curator it reads: UKF for drum & bass, NewRetroWave for synthwave, Motown
 for R&B, Blue Note for jazz, and so on.
 Press Add and the row becomes a `youtube_music` library - the same listing as a YouTube channel, stored as
 `musicvideo` items under the genres the row carries, with the artist taken out of the upload title.
 Playback is the same resolve-as-it-airs path, so nothing is downloaded and no disk is used, and
 `src/channels.js` files the videos on that genre's brand in the 5xx band by itself (Hallyu, Sublevel,
-Shinkansen...).
+Shinkansen...). Three of the 31 rows are a **playlist** rather than a channel page - Night Out, Tripping
+and Chilling - because a rotation that only exists as somebody's queue on YouTube has no handle of its own
+to read. Each one names the genre channel its videos join, so it adds no brand and no dial.
 
 That is why the offer is not a pack. A pack pins addresses and the app vouches for them; a music-video
 channel is a curator's own feed read at runtime, which is what the *Add a YouTube channel* form already
-does by hand. The offer only saves the viewer from finding the address, and it names whose channel it is
-before they add it. Nothing is seeded, nothing is on by default, and no row can file a video under a genre
-the roster never named: the route takes an id, not a URL (`docs/API.md`).
+does by hand. The offer only saves the viewer from finding the address, and it names whose channel or
+playlist it is before they add it. Nothing is seeded, nothing is on by default, and no row can file a video
+under a genre the roster never named: the route takes an id, not a URL (`docs/API.md`).
 
-Two things it does not claim. There is no "highest rated playlist" - YouTube publishes no rating for one,
-and a pinned playlist id is a 404 and a region lock waiting to happen, so a row is a channel handle that a
-person can read. And no era channel comes out of it: an upload date is not a release year, so `VHS` and
-`Loop` stay the local-library feature they were.
+Two things it does not claim. There is no "highest rated playlist" - YouTube publishes no rating for one -
+and a playlist id is not a handle a person can read: a row points at one only where the rotation has no
+channel of its own, its `verified` date is the day that page last answered, and `node tools/music.mjs`
+re-reads the listing, so a playlist that 404s or goes private is replaced or dropped rather than shipped,
+and a scan that comes back empty leaves the library exactly as it was instead of going dark. And no era
+channel comes out of it: an upload date is not a release year, so `VHS` and `Loop` stay the local-library
+feature they were.
 
 `node tools/music.mjs` is what keeps the offer honest: it reads each listing with the scanner's own parser
 and prints how many videos, how many minutes and how many titles come apart as `Artist - Title`, then
@@ -300,7 +305,7 @@ Every row pins the exact file inside its item, so a first boot seeds the catalog
 | reading an archive.org item into a URL and a duration | `src/archive.js` |
 | a YouTube channel as a library (`type: 'youtube'`), its `yt:` items and their links | `src/youtube.js` (`scanYoutubeLibrary`, `resolveYt`, `playableFor`) |
 | a YouTube channel read as music videos: the artist split, and the genres its source carries | `src/youtube.js` (`artistAndTitle`, `libraryGenres`); `libraries.genres` (`src/db.js`); the `youtube_music` branch of `src/scanner.js` |
-| the music channels offered, one curator per genre | `src/music.js` (`MUSIC_CHANNELS`, `musicCatalog`, `addMusicChannel`), `GET /api/music` + `POST /api/music/channels` in `src/server.js` |
+| the music channels offered, one curator per genre and a playlist where a rotation has no handle of its own | `src/music.js` (`MUSIC_CHANNELS`, `musicCatalog`, `addMusicChannel`), `GET /api/music` + `POST /api/music/channels` in `src/server.js` |
 | the check that keeps that offer honest | `tools/music.mjs` |
 | the link a `yt:` item plays through, warmed before it airs | `src/broadcaster.js` (`warmStreams`, and the plan the loop builds) |
 | the invariants of all of it | `test/youtube.test.js` |
