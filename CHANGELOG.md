@@ -21,6 +21,17 @@ here.
 
 ### Fixed
 
+- **The guide's filters are a Back press away on the Roku.** A beta tester could not reach the chips. The
+  TV app sends the focus from a row up to them (`TvNav.guideBack`, "climbing to them one row at a time is
+  the long way round"), and the channel instead left the guide or the channel - so a cursor restored to the
+  last channel watched could be hundreds of rows from the only arrow route, with nothing under the grid
+  naming the filters. Back now climbs to the strip from any row, and one more leaves the guide: the picture
+  when a channel plays, the channel otherwise. The same pass keeps the chips clear of **On demand** and
+  **Settings** - they take the width that is left of the two and the bar scrolls to the chip under the
+  cursor, where a guide with more chips than the bar was wide drew them under the two labels and walked the
+  highlight off the screen. `roku/source/keys.brs`, `roku/source/view_guide.brs`, `roku/manifest` (build
+  27), `roku/README.md`, `docs/CLIENTS.md`, `docs/FEATURES.md`. Proved by the cases in
+  `test/roku-client.test.js`; the presses themselves are the television's to answer.
 - **A rewind, or a pause, on a live channel stays where it was put.** The live player's latency ceiling was
   hls.js's `liveMaxLatencyDurationCount`, and hls.js enforces that ceiling by moving the playhead: six segments of
   four seconds is 24 s behind the edge, a clean picture plays 12 s behind it, and the check runs on every

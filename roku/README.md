@@ -45,8 +45,9 @@ The address and the key are kept in the channel's own registry. **Forget this se
 Settings clears them, which is the way out of an address that does not work - deleting and reinstalling the
 channel does not clear them, because the registry outlives the package. The guide's strip ends in **On
 demand** and **Settings**: Fast-forward past the last chip lands the cursor on them, OK opens the screen,
-and any arrow brings the cursor back to the filter so OK still tunes. On a channel with no server yet the
-guide says so, and OK opens Settings from that sentence.
+and any arrow brings the cursor back to the filter so OK still tunes. **Back** in the guide puts the cursor
+in the strip from any row - the way the TV app reaches its chips - and one more Back leaves the guide. On a
+channel with no server yet the guide says so, and OK opens Settings from that sentence.
 
 ## Handing a tester a build
 
@@ -171,7 +172,12 @@ Five things cost a build, or an hour, if you meet them first at the television:
   to a tester already holding the address and the key: `source/preset.brs` answers them when the registry
   has never held the name, so the guide opens with nothing typed, a value the viewer typed still wins, and
   **Forget this server and its key** stores an empty value rather than deleting the name - a forgotten
-  server does not come back on the next launch and read as a server that was never forgotten.
+  server does not come back on the next launch and read as a server that was never forgotten. From 0.2.12
+  build 27 the filters are reachable the way the TV app reaches them: Back in the guide puts the cursor in
+  the strip from any row, and one more Back leaves it for the picture, the hint under the grid names it, and
+  the chips take the width that is left of On demand and Settings - they drew under the two before, and a
+  cursor past the last drawn chip had no highlight anywhere - with the bar scrolling to the chip under the
+  cursor. Back on a guide with no server yet still leaves the channel.
 
 ## The remote
 
@@ -187,7 +193,7 @@ Five things cost a build, or an hour, if you meet them first at the television:
 | Guide | play | asks for a channel number |
 | Guide | rewind / fast-forward | steps the strip: the filters, then On demand and Settings |
 | Guide | replay | back to All channels |
-| Guide | back | the picture, when a channel is playing |
+| Guide | back | up to the filters from any row; from the filters, the picture when a channel is playing, or out of the channel |
 | Watching | up / down | channel up / down |
 | Watching | left / right, rewind / fast-forward | 30 seconds back or forward; past the live edge returns to live |
 | Watching | play | pause and resume |

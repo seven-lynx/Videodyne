@@ -39,13 +39,23 @@ sub drawChips(g as object, t as object)
     ' remote is pointing: the panel gets the theme's outline, and the grid drops its row highlight.
     if m.stripFocus then mkBorder(g, x, y, w, 46, t.selLine, 2)
     ' Every stop on the strip is one cursor (m.stripIdx): the chips, then the two entries the TV app keeps
-    ' on the right of them.
+    ' on the right of them. Those two keep their place and the chips take the width that is left of them -
+    ' the web toolbar's rule, where a group chip used to push On demand and Settings off the edge - so a
+    ' chip that would run under them is not drawn at all, and the bar scrolls to the chip under the cursor
+    ' instead (guideChipStart). The old loop stopped on the bar's own edge and painted over the two
+    ' entries, and a cursor past its last drawn chip had no highlight anywhere on the screen.
     cursor = x + 8
-    i = 0
-    while i < chips.Count() and cursor < x + w - 60
+    room = guideChipRoom()
+    limit = cursor + room
+    focus = clampInt(m.stripIdx, 0, chips.Count() - 1)
+    i = guideChipStart(room, focus)
+    while i < chips.Count()
         chip = chips[i]
-        label = chip.label + "  " + guideCount(chip.id).ToStr()
-        cw = Len(label) * 11 + 34
+        label = guideChipLabel(chip)
+        cw = guideChipWidth(chip)
+        ' Off the bar is left to the scroll - except the chip under the cursor, because a bar whose own
+        ' filter is off its edge has stopped saying which filter is showing.
+        if cursor + cw > limit and i <> focus then exit while
         on = i = m.stripIdx
         if on then
             mkRect(g, cursor, y + 6, cw, 34, t.sel)
@@ -75,6 +85,40 @@ sub drawChips(g as object, t as object)
         mkLine(g, entryX + 12, y + 6, 164, 34, "Settings", 20, t.accent)
     end if
 end sub
+
+' What one chip writes on the bar, and the width it draws for that: one string behind any width the bar
+' measures with, so the chip the scroll leaves room for and the chip it paints cannot disagree.
+function guideChipLabel(chip as object) as string
+    return chip.label + "  " + guideCount(chip.id).ToStr()
+end function
+
+function guideChipWidth(chip as object) as integer
+    return Len(guideChipLabel(chip)) * 11 + 34
+end function
+
+' The width the chips own before the two entries: the bar less their 420 - drawChips paints On demand at
+' x + w - 420 - and the 16 that keeps a chip clear of it.
+function guideChipRoom() as integer
+    return guideWidth() - 436
+end function
+
+' The first chip the bar paints. Every chip fits on most guides, so this answers 0; with more chips than
+' the bar is wide the run starts later, by as little as it takes to leave the chip under the cursor on the
+' bar - the TV app scrolls its chip row for exactly that reason (Screens.kt:217, animateScrollToItem). The
+' widths come from guideChipWidth(), the same number the paint advances by, so the two cannot drift.
+function guideChipStart(room as integer, focus as integer) as integer
+    if m.chips.Count() = 0 then return 0
+    start = 0
+    while start < focus
+        used = 0
+        for j = start to focus
+            used = used + guideChipWidth(m.chips[j]) + 8
+        end for
+        if used <= room then exit while
+        start = start + 1
+    end while
+    return start
+end function
 
 sub drawHeader(g as object, t as object, hole as dynamic)
     t2 = t
@@ -350,11 +394,13 @@ end sub
 
 sub drawGuideFooter(g as object, t as object)
     y = 322 + guideRowHeight() * guideRowsVisible()
-    hint = "Up / Down a channel  -  Left / Right a program  -  OK watch  -  Hold OK for the sheet  -  Play a number  -  Back"
-    ' Up from the first channel is the way into the strip, and the strip is the only way to On Demand and
-    ' Settings, so the hint says so where a viewer is looking for it (issue #234).
+    hint = "Up / Down a channel  -  Left / Right a program  -  OK watch  -  Hold OK for the sheet  -  Back: the filters  -  Play a number"
+    ' Up from the first channel is the way into the strip, and Back is the way there from however far down the
+    ' list the cursor is (TvNav.guideBack); the strip is also the only way to On Demand and Settings, so the
+    ' hint says both where a viewer is looking for them (issue #234). A beta tester read the bar as a label
+    ' and nothing on the screen said it could be walked, which is what the old copy left out.
     if m.stripFocus then
-        hint = "Left / Right a filter  -  OK opens On demand and Settings on the last two  -  Down back to the channels"
+        hint = "Left / Right a filter  -  OK opens On demand and Settings on the last two  -  Down back to the channels  -  Back leaves the guide"
     end if
     mkLine(g, guidePadX(), y + 4, guideWidth(), lineFor(16), hint, 16, t.dim)
     if m.canSkip and m.playingId > 0 then mkLine(g, guidePadX(), y + 4 + lineFor(16), guideWidth(), lineFor(16), "An advert break is on air on the channel you are watching - hold OK over the picture to cut it.", 16, t.accent)
