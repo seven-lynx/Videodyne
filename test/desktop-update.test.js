@@ -47,10 +47,13 @@ test('only the installer and the AppImage replace themselves; every other copy i
 test('the check allows prereleases, so a copy from either stretch finds the newest one', () => {
   assert.deepEqual(feed(), { allowPrerelease: true });
   const yml = read('.github/workflows/desktop.yml');
-  // the fact feed() is written around: a tag publishes a full release, and the builds before it were
-  // all prereleases - a check that filtered them out would strand every copy installed from one
-  assert.match(yml, /prerelease: false/, 'the desktop releases are full releases now');
-  assert.match(yml, /make_latest: true/, 'and the newest one takes GitHub\'s latest slot');
+  // the fact feed() is written around: a plain tag publishes a full release, an `-rc` tag publishes a
+  // prerelease beside it, and the builds before 0.5.0 were all prereleases - a check that filtered them
+  // out would strand every copy installed from one, and an rc nobody can find is a build nobody tests
+  const rc = /prerelease: \$\{\{ contains\(github\.ref_name, '-rc'\) \}\}/g;
+  assert.equal((yml.match(rc) || []).length, 2, 'both release steps read the tag, so no leg flips the kind');
+  assert.match(yml, /make_latest: \$\{\{ !contains\(github\.ref_name, '-rc'\) \}\}/,
+    'a plain tag takes the latest slot, and an rc leaves it on the last full release');
 });
 
 test('a note names the newer version first, because that is the number being compared', () => {
