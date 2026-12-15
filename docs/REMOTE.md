@@ -320,7 +320,8 @@ That file is not the tunnel. The house needs the client installed and the tunnel
 come back by itself after a restart - on Windows an activated tunnel is a service the client starts with
 the machine, on Linux it is `wg-quick@wg0` enabled. `10.9.0.2` exists only while that tunnel is up, so with
 it down the relay's `8443` dials a port nothing holds, which from outside looks exactly like a relay that
-is down.
+is down. Installing it on Windows takes an elevated prompt, and the installer reports success even when it
+did nothing at all: check for the tunnel's own service, never the exit code.
 
 The relay's own block hands `8443` to the tunnel address:
 
@@ -341,8 +342,10 @@ Debian and Ubuntu ship the stream module in its own package, `libnginx-mod-strea
 file in `modules-enabled/` that the main config already includes. `proxy_timeout` is raised on purpose: a
 paused player holds its connection open without sending a byte, and a five-second timeout would cut it on
 every pause. MTU is the one thing that bites a tunnel - 1420 is right for most connections, and 1380 is
-the number to try if a large segment starts to stall. A TCP reverse tunnel such as `rathole` does the same
-job as those three files without a kernel module, at the cost of one more program to keep running.
+the number to try if a large segment starts to stall. A machine already on another VPN nests this tunnel
+inside that one, and the smaller number applies from the first byte rather than after something stalls. A
+TCP reverse tunnel such as `rathole` does the same job as those three files without a kernel module, at the
+cost of one more program to keep running.
 
 **Prove the path before the record goes in, in two halves.** The first needs no relay at all: from the
 machine that serves the stream, ask the name for that machine's own address on the local network, and a
