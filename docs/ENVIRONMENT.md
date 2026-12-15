@@ -49,7 +49,7 @@ use local time. `NODE_ENV=production` is set in the image and changes nothing in
 
 Two of these are traps worth knowing:
 
-- **`VIDEODYNE_HEIGHT` is not a live knob.** It seeds `streamHeight` (`db.js:253`), which is then fitted to
+- **`VIDEODYNE_HEIGHT` is not a live knob.** It seeds `streamHeight` (`db.js:297`), which is then fitted to
   `480 | 576 | 720 | 1080`. A value off that ladder (say `VIDEODYNE_HEIGHT=900`) silently becomes 720.
   1080p costs about twice the CPU of 720p, so it is a deliberate choice rather than a default.
 - **`VIDEODYNE_HWACCEL` beats the setting.** `hw.js:132` reads it over the value `server.js:908` passes, so a
@@ -61,7 +61,7 @@ Two facts about the defaults themselves:
   and Linux with the container's paths, because a Windows box has no `/config` to write to and no DejaVu
   font to draw with. Setting the knob still wins on either platform.
 - **The config dir must be local disk.** A `VIDEODYNE_CONFIG` on a UNC share (`\\NAS\media`) is refused
-  at boot (`db.js:149-152`): SQLite corrupts under concurrent writes over SMB. A mapped drive looks
+  at boot (`db.js:186-187`): SQLite corrupts under concurrent writes over SMB. A mapped drive looks
   local and cannot be caught.
 
 ## The container
@@ -177,7 +177,9 @@ wildcard if the DNS host allows it.
 address the internet sees - asked only when you press the button, as one configured echo URL,
 `VIDEODYNE_ECHO_URL`, reports it - whether that address is carrier-grade NAT (`100.64.0.0/10`) or private,
 whether it has changed since the last look, and the TLS state with its days left. A carrier-grade verdict
-settles it on its own: there is no inbound port to validate over, so the tunnel is the only door left.
+settles it on its own: there is no inbound port to validate over, so the door has to be one that dials
+out - a tunnel, or a relay you rent in front of the certificate you already have ([REMOTE.md](REMOTE.md)
+*Route E*).
 [REMOTE.md](REMOTE.md) has the routes themselves, what a tunnel puts in front of the login, and the phone's
 two fields.
 

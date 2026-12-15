@@ -89,7 +89,8 @@ CREATE TABLE IF NOT EXISTS ads (
   id INTEGER PRIMARY KEY, title TEXT, source TEXT UNIQUE, file TEXT,
   duration REAL DEFAULT 0, status TEXT DEFAULT 'pending', error TEXT, kind TEXT NOT NULL DEFAULT 'all',
   library_id INTEGER REFERENCES libraries(id) ON DELETE CASCADE,
-  cuts TEXT -- the adverts a recorded break holds (JSON [{start,len}], from media.js detectCuts); NULL = one spot
+  cuts TEXT, -- the adverts a recorded break holds (JSON [{start,len}], from media.js detectCuts); NULL = one spot
+  gain REAL NOT NULL DEFAULT 0 -- how much quieter this spot airs than its own file, in dB; 0 = the file's own level (ads.js lowerGain sets it)
 );
 -- AD1's rotation window: the break an advert last aired in, per channel, so the window outlives a
 -- schedule pass. A settings key cannot hold it - setSettings drops any key that is not in DEFAULTS,
@@ -101,6 +102,13 @@ CREATE TABLE IF NOT EXISTS ads_shown (
   PRIMARY KEY (ad_id, channel_id)
 );
 CREATE INDEX IF NOT EXISTS idx_ads_shown_ch ON ads_shown(channel_id);
+-- What was done to a spot from Setup > Diagnostics: quieter, or out of the pool for good. No foreign key
+-- on purpose - the point of the record is the spot that is gone, so the title and the source are copied
+-- in and the row outlives the advert it names (src/adreview.js, src/ads.js recordAdAction).
+CREATE TABLE IF NOT EXISTS ad_actions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, action TEXT NOT NULL,
+  ad_id INTEGER, title TEXT, source TEXT, channel_id TEXT, detail TEXT
+);
 CREATE TABLE IF NOT EXISTS programmes (
   id INTEGER PRIMARY KEY, channel_id INTEGER NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
   item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE, start REAL NOT NULL, end REAL NOT NULL
@@ -134,6 +142,16 @@ CREATE TABLE IF NOT EXISTS watch_state (
   position REAL NOT NULL DEFAULT 0, duration REAL, mtime REAL,
   updated INTEGER NOT NULL, done INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (viewer, item_id)
+);
+-- What paired, and what it may do (DEVR): one row per client that redeemed a pairing PIN, and the row *is*
+-- the credential - the token is what that client sends on every request, so deleting the row un-pairs that
+-- device and nothing else. The shared key in the auth setting stays valid beside these rows, because a
+-- client installed before this table existed holds it (src/auth.js). No foreign key and no index of its own:
+-- the primary key and the unique token are the two lookups, and a home's dozen rows never need more. Times
+-- are milliseconds, the address is the socket peer the server saw - no proxy is trusted (src/server.js).
+CREATE TABLE IF NOT EXISTS devices (
+  id TEXT PRIMARY KEY, token TEXT NOT NULL UNIQUE, name TEXT, ua TEXT, created INTEGER NOT NULL,
+  first_ip TEXT, last_ip TEXT, last_seen INTEGER, last_channel INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_popup_expires ON popup_facts(expires);
 CREATE INDEX IF NOT EXISTS idx_blocks ON blocks(channel_id, start);
@@ -251,6 +269,9 @@ export function migrate(db) {
   }
   // older DBs: the adverts a recorded break holds, so one reel can air as its individual spots (media.js detectCuts)
   if (!db.prepare('PRAGMA table_info(ads)').all().some((c) => c.name === 'cuts')) db.exec('ALTER TABLE ads ADD COLUMN cuts TEXT');
+  // older DBs: how much quieter a spot airs than its own file, in dB (Diagnostics, src/adreview.js). The
+  // ALTER leaves it at the end of the table, which is where `SCHEMA` declares it as well.
+  if (!db.prepare('PRAGMA table_info(ads)').all().some((c) => c.name === 'gain')) db.exec('ALTER TABLE ads ADD COLUMN gain REAL NOT NULL DEFAULT 0');
   // a language chosen for a whole show, so its next episode starts on the same track (NULL = the global setting)
   if (!db.prepare('PRAGMA table_info(shows)').all().some((c) => c.name === 'audio_pref')) db.exec('ALTER TABLE shows ADD COLUMN audio_pref TEXT');
 }

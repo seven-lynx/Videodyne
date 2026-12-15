@@ -3,7 +3,7 @@
 This is the short version, written for someone who has never forwarded a port. It ends with your own
 channels playing on a phone that is on mobile data.
 
-[REMOTE.md](REMOTE.md) is the reference behind this page: the four routes, what each one exposes, and how
+[REMOTE.md](REMOTE.md) is the reference behind this page: the five routes, what each one exposes, and how
 to tune a channel for a phone. [ENVIRONMENT.md](ENVIRONMENT.md) section *Exposure* names the free ways to
 get a certificate. Go there when a step here is not enough; nothing is repeated between the two pages.
 
@@ -68,14 +68,15 @@ There is no single way, because homes differ. Two questions decide it:
 | **A - a VPN** (Tailscale, WireGuard) | install the VPN on the machine running the server and on every phone, and sign both in to the same network | everyone watching installs an app | the VPN is down, or someone is not signed in |
 | **B - a tunnel** (Cloudflare Tunnel, ngrok) | run the tunnel with `http://127.0.0.1:8080` as its target on a workstation (`http://127.0.0.1:8420` for the container) - whatever address and port the server bound in step 1 - and take the hostname it hands back | every byte passes through a third party, and the hostname is public to anyone who learns it | a provider outage is your outage |
 | **C - a port forward** | forward one port at the router to this machine, and put a certificate in front of it (step 4) | a port open to the internet, so the password is doing real work | your address changes, or the certificate is not renewed |
+| **E - a relay you rent** | give the name an `A` record beside its `AAAA` one, and forward the relay's `8443` to this machine over a tunnel this machine dials out - [REMOTE.md](REMOTE.md) *Route E* has the two config files | a small monthly bill, one more machine to keep alive, and a client on the machine at home | the relay or its tunnel is down, and every viewer whose network has no IPv6 goes with it |
 
 **A** needs no certificate: the tunnel or the VPN already encrypts the connection, and the app accepts
-plain `http` on an address it recognises as your own network - including a VPN address such as
-`100.x.y.z`. **B** gives you `https` because the provider terminates it. **C** is the only door where you
-own the certificate.
+plain `http` on an address it recognizes as your own network - including a VPN address such as
+`100.x.y.z`. **B** gives you `https` because the provider terminates it. **C** and **E** are the doors
+where you own the certificate, and **E** is the one that leaves the address a tester already holds alone.
 
-Both B and C look "outside your network" to the phone app, so both are `https`, and both need step 8's
-address typed exactly as the provider or your router shows it.
+**B**, **C** and **E** all look "outside your network" to the phone app, so all three are `https`, and
+each needs step 8's address typed exactly as the provider or your router shows it.
 
 ## 4. Get a certificate (door C)
 
@@ -275,16 +276,25 @@ curl.exe -6 -s -I https://ipv6.google.com
 `HTTP/1.1 200 OK` (or `HTTP/2 200`) is a yes. A `(6)` or `(7)` line from `curl` is a no, and `-6` is what
 makes the question about IPv6 rather than about the internet.
 
-**When the answer is no**, the fallback is door B: a tunnel, decided in step 3, where the provider
-terminates TLS and the name the tester types is the provider's. Build again with that name as the address -
-the beta is made per address - and nothing else on this page changes. Nothing in this tree takes the
-server out of the provider's path yet, so for an IPv4-only network a tunnel stays the answer.
+**When the answer is no**, there are two doors, and they differ in what has to be rebuilt.
+
+- **Door B, a tunnel** (step 3): the provider terminates TLS and the name the tester types is the
+  provider's own, so the beta has to be built again with that name, because a beta is made per address.
+  Pick a provider that will carry video - the most common one refuses it, as [REMOTE.md](REMOTE.md)
+  *Route B* says.
+- **Door E, a relay you own** (step 3): the name gains an `A` record beside its `AAAA`, a small rented
+  server forwards `8443` to this machine over a tunnel it dials out, and the certificate stays where it
+  already is. The address in the APK does not change, so the build the tester already holds keeps
+  working.
+
+Door E costs a small monthly bill for a machine that does nothing but forward bytes;
+[REMOTE.md](REMOTE.md) *Route E* has the arithmetic, the two config files, and the one step that undoes it.
 
 ## Where the depth lives
 
 | Want to know | Read |
 |---|---|
-| the four routes, what each exposes, and the Caddy config | [REMOTE.md](REMOTE.md) |
+| the five routes, what each exposes, and the Caddy config | [REMOTE.md](REMOTE.md) |
 | which variables exist, and the three free certificates | [ENVIRONMENT.md](ENVIRONMENT.md) |
 | every setting and its default | [SETTINGS.md](SETTINGS.md) |
 | what each client calls on the server | [CLIENTS.md](CLIENTS.md) |

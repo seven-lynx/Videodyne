@@ -86,6 +86,62 @@ test('items has no channel_id, and no index for one', () => {
   }
 });
 
+test('a spot carries its own level, and the record of what was done to it outlives the spot', () => {
+  // A gain is a column of `ads` (dB, applied by `runContent`), so it needs no second table to survive a
+  // scan or a plan. The record does: a removal deletes the `ads` row, so the only account of the spot is
+  // the `ad_actions` row that names it, which is why that table has no foreign key at all.
+  const db = new DatabaseSync(':memory:');
+  try {
+    db.exec(SCHEMA);
+    // At the end of the block, where the ALTER leaves it on an old database: a fresh install and an
+    // upgraded one describe the same table.
+    assert.deepEqual(columns(db, 'ads').slice(-2), ['cuts', 'gain']);
+    assert.equal(columns(db, 'ad_actions').join(','), 'id,at,action,ad_id,title,source,channel_id,detail');
+    db.prepare("INSERT INTO ads(title,source) VALUES('Spike','https://example.invalid/a')").run();
+    assert.equal(db.prepare("SELECT gain FROM ads WHERE title='Spike'").get().gain, 0, 'a spot airs at its own level until its owner says otherwise');
+    db.prepare("INSERT INTO ad_actions(at,action,ad_id,title) VALUES('2026-12-14T00:00:00Z','removed',999,'Spike')").run();
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM ad_actions').get().n, 1, 'a record may name a spot no row holds');
+    db.exec('DELETE FROM ads');
+    assert.equal(db.prepare('SELECT title FROM ad_actions').get().title, 'Spike', 'and nothing cascades it away');
+  } finally {
+    db.close();
+  }
+});
+
+test('a pairing is a row, and that row is the credential that un-pairs it', () => {
+  // `devices` is what makes a pairing a record: the client's token lives on the row, so `DELETE` is the
+  // revocation and nothing cascades it - the same reason `ad_actions` carries no foreign key. `SCHEMA`
+  // alone builds it, so a fresh install does not depend on `migrate()`.
+  const db = new DatabaseSync(':memory:');
+  try {
+    db.exec(SCHEMA);
+    assert.equal(columns(db, 'devices').join(','), 'id,token,name,ua,created,first_ip,last_ip,last_seen,last_channel');
+    db.prepare("INSERT INTO devices(id,token,name,created,first_ip,last_ip,last_seen) VALUES('abc','t1','Phone',1,'10.0.0.2','10.0.0.2',1)").run();
+    db.prepare("INSERT INTO devices(id,token,created) VALUES('abd','t2',2)").run();
+    assert.throws(() => db.prepare("INSERT INTO devices(id,created) VALUES('abe',3)").run(), 'a row with no token is not a device');
+    assert.throws(() => db.prepare("INSERT INTO devices(id,token,created) VALUES('abf','t1',3)").run(), 'two devices cannot share one credential');
+    db.exec("DELETE FROM devices WHERE id='abc'");
+    assert.deepEqual(db.prepare('SELECT name FROM devices').all().map((r) => r.name), [null], 'one removal leaves the other device alone');
+  } finally {
+    db.close();
+  }
+});
+
+test('migrate() adds ads.gain to a database written before it', () => {
+  const db = new DatabaseSync(':memory:');
+  try {
+    db.exec(SCHEMA);
+    db.exec('ALTER TABLE ads DROP COLUMN gain');
+    assert.equal(columns(db, 'ads').includes('gain'), false, 'the old shape is what the upgrade sees');
+    migrate(db);
+    assert.deepEqual(columns(db, 'ads').slice(-1), ['gain'], 'the ALTER leaves it at the end, where SCHEMA declares it');
+    db.prepare("INSERT INTO ads(title,source) VALUES('Old','https://example.invalid/b')").run();
+    assert.equal(db.prepare("SELECT gain FROM ads WHERE title='Old'").get().gain, 0, 'every spot that was already there airs at its own level');
+  } finally {
+    db.close();
+  }
+});
+
 test('migrate() drops items.channel_id from a database that still has it', () => {
   // SCHEMA alone cannot be the fix: a user's existing `videodyne.db` was built by the old statement and
   // `CREATE TABLE IF NOT EXISTS` leaves it alone. The second half of the rule is the migrate() block, so

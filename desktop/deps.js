@@ -6,7 +6,7 @@
 //
 // Three things are pinned. The encoder pair comes from `desktop/ffmpeg.js` unchanged - one immutable BtbN
 // tag - yt-dlp from one release tag and that tag's own SHA2-256SUMS, and Piper from the release the
-// container installs (Dockerfile:26) with the voice the settings default to (`src/db.js:261`,
+// container installs (Dockerfile:26) with the voice the settings default to (`src/db.js:305`,
 // `promoVoice: 'alan'`). The voice lives on Hugging Face, so its URL carries a commit: a branch name would
 // move the bytes out from under the digest.
 //

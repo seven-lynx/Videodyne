@@ -4,7 +4,7 @@ The server is designed for a home network, and two of its defaults say so: it bi
 it has no login. Both are right for a television in the next room and both are wrong for a phone on a
 train, so getting it out of the house means changing two things and choosing a third.
 
-This page covers the three layers, four routes, and what each route exposes. It is about **reaching**
+This page covers the three layers, five routes, and what each route exposes. It is about **reaching**
 the server; where the media comes from is a different question, answered in
 [FEATURES.md](FEATURES.md) and the README's *Folders or a media server?* section.
 
@@ -52,7 +52,7 @@ Check what actually bound rather than what you meant to bind: `GET /api/status` 
 
 ## 3. Choose a route
 
-Once the server answers on the LAN, the remaining problem is distance. Three routes, and the first
+Once the server answers on the LAN, the remaining problem is distance. Five routes, and the first
 column is the one people under-rate.
 
 | Route | Each viewer installs | Opens a port | TLS | Works behind carrier-grade NAT |
@@ -61,10 +61,13 @@ column is the one people under-rate.
 | **B** Tunnel (Cloudflare Tunnel, ngrok) | nothing | no | at the tunnel | yes |
 | **C** Port forward + reverse proxy | nothing | **yes** | at the proxy | no |
 | **D** Port forward, TLS in Videodyne | nothing | **yes** | in the server | no |
+| **E** A relay you own | nothing | no - the relay's does | in the server, through the relay | yes |
 
 "A" is the one to use if the people watching will install something once. "B" is the one to use if they
 will not, because a tunnel gives them a URL and nothing else. "C" is the traditional answer and the one
-the README's security note describes; "D" is "C" without the second program to run.
+the README's security note describes; "D" is "C" without the second program to run. "E" is "D" with a
+name that also answers on IPv4, and it is the one to pick when a viewer's network carries no IPv6 and the
+address they already typed has to keep working.
 
 ### Route A - a mesh VPN
 
@@ -98,6 +101,13 @@ Two things make a tunnel different from a VPN:
   is deliberate - it lets an IPTV web player on another origin read your guide - and it means a page on
   any website can read the guide and pull a stream if it knows the hostname. Treat the hostname as a
   secret, or put the provider's access policy in front, and do not publish it.
+
+Two arrangements get proposed for this problem and are worth ruling out by name. **Cloudflare Tunnel**
+is above because it is the common one, and it is the wrong tool for a program that sends video: its
+self-serve terms do not allow a video stream through the proxy, so a beta carried that way is a beta the
+provider can switch off. A **public IPv4 from a satellite provider** is the other: it is sold on a
+business plan and the address is dynamic, so it is a plan upgrade rather than a route. Route E below is
+the shape that keeps the bytes on a machine you rent and control.
 
 ### Route C - port forward and a reverse proxy
 
@@ -172,6 +182,208 @@ the switch, the two paths (defaulting to the profile's `tls` folder) and the por
 to that server and restarts it. Nothing has to be quit, and no second process competes for `8420`; the
 container, `npm start` and the packaged server stay the routes for a setup that does not use the desktop app
 ([CONNECT.md](CONNECT.md) step 5 owns the table).
+
+### Route E - a relay you own
+
+The worked example above has a sharp edge worth naming. An `AAAA` record answers only on networks that
+carry IPv6, and a phone whose network does not gets `UnknownHostException` and the words *No address
+associated with hostname*: the name never became an address, so nothing reached the server and nothing in
+its log explains it. The fix is a second record rather than a second certificate.
+
+| Record | Points at | Answers to |
+|---|---|---|
+| `AAAA` | the address at home | networks with IPv6 - the direct door, exactly as it was |
+| `A` | a small server you rent | the IPv4 internet, which is most of it |
+
+That rented server holds `8443` open and forwards it to your house over a tunnel the house **dials out**,
+so nothing is forwarded at the router and carrier-grade NAT stops mattering. TLS still terminates at
+home: the same certificate and the same two files answer both paths, the relay carries ciphertext and
+holds no key, and a viewer types the name they were already given. A beta build that carries that name
+keeps working, with nothing rebuilt and nothing re-paired.
+
+**Two firewalls stand in front of the relay's ports, and either one alone is a connection that never
+opens:** the provider's security list and the rules the image boots with. `8443` inbound and `51820`
+UDP need a rule in each, and SSH - if it is open at all - belongs on your own address rather than the
+world's. A default cloud image ends its list with a `REJECT`, so an `ACCEPT` appended under it changes
+nothing and the rule has to go at the top. Then reach the port from outside the provider's network: a
+`curl` run on the box itself proves the service and says nothing about the list.
+
+Almost nothing in the server changes, which is the point of the shape: the TLS door is
+`VIDEODYNE_TLS_CERT`, `VIDEODYNE_TLS_KEY` and `VIDEODYNE_TLS_PORT` (`src/config.js:149-151`) and all three
+keep their values, and the playlist advertises its segments by bare file name
+(`src/broadcaster.js:256`), so there is no address in the output for a relay to rewrite. What you add at
+home is a firewall rule that admits `8443` from the tunnel's address - after reading what is already
+admitted, because a rule scoped wider than the tunnel covers it and a narrower one beside it changes
+nothing.
+
+A rule at home is half of that end. Something has to be holding the port, and a rule that admits
+nothing looks exactly like a tunnel that carries nothing until you look. The TLS door listens on the
+same host as the plaintext one (`src/server.js:921`), so a server left on its default `127.0.0.1`
+(`src/config.js:127`) answers no tunnel address at all; `VIDEODYNE_HOST=::` gives one dual-stack
+socket, and `Get-NetTCPConnection -LocalPort 8443 -State Listen` names the address it bound and the
+process holding it. In the container the port is the one published rather than the one inside, and the
+image exposes only `8080` (`Dockerfile:48`), so `8443` has to be published beside `8420` or the relay
+dials a port nothing holds.
+
+The relay's address does not appear on **Setup > Access**, and should not: `GET /api/network` lists the
+addresses the server bound (`src/network.js`), and a relay is a DNS arrangement in front of them rather
+than a socket. Keep its address somewhere else.
+
+Two consequences belong to this route rather than to the software:
+
+- **Every relayed viewer arrives from one address.** The login and pairing gates count attempts per peer
+  (`src/auth.js:150`), so people behind the relay share one allowance and the log names the relay for all
+  of them. That is left alone on purpose: believing an address a client asserts is how a stranger picks
+  their own, and the apps send their key in a header rather than logging in, so a paired device never
+  notices.
+- **There is one path and nothing behind it.** When the tunnel drops, IPv6 viewers keep watching and
+  IPv4 viewers get a connection that never opens.
+
+#### What it costs
+
+The relay proxies and never encodes, so one core and half a gigabyte of memory will do. The bill is a
+monthly plan plus the traffic it forwards, and every provider worth using counts **outbound only**, so
+the bytes your house uploads to the relay are free. One number sizes the whole thing:
+
+```text
+GB forwarded a month  =  viewer-hours a month  x  1.35 GB
+```
+
+1.35 GB is an hour at the 720p ceiling of 3000 kbit/s (`src/hw.js:20`), so it is the most an hour can
+cost and a real source usually lands under it; section 6 has the other heights. Four kinds of plan, all
+priced in December 2026:
+
+| Kind of plan | Each month | Included traffic | Beyond it |
+|---|---|---|---|
+| a small instance on a bundled tier | $4 to $7 | 500 GiB to 2 TB | $0.01 to $0.09 per GiB |
+| the cheapest European cloud tier | about EUR 6, plus about EUR 0.50 for the address | 20 TB | billed per 100 MB |
+| a large provider's always-free tier | nothing | 10 TB outbound | nothing at this size |
+| per-resource compute, priced by the vCPU and the GiB | $17 and up for the smallest | varies | varies |
+
+Concretely, that was DigitalOcean's bundled Basic tier at $4 and $6, Lightsail's Nano at $5, and Hetzner's
+CX23 at EUR 5.49 plus the address. Three testers watching two hours a day is 180 viewer-hours, about
+243 GB for the month, which fits inside every row but the last. Divide a plan's included traffic by
+1.35 GB to see the viewer-hours it buys, and remember that only viewers without IPv6 travel this path at
+all. One viewer who never stops watching is about 1,000 GB for the month at that ceiling, which is the
+whole allowance of a $6 droplet and a tenth of a 10 TB free tier. Past the allowance, `streamHeight` 480
+halves the cost before a bigger plan does (section 6).
+
+Two traps, both met while pricing this:
+
+- **"Starting at" is not what the size picker offers.** The bundled tiers are the cheap ones. The same
+  provider's newer per-resource compute prices the vCPU, the memory and the disk separately with no
+  monthly cap, and its smallest configuration lands at roughly three times the bundled price - so read
+  the card you are about to click rather than the headline on the page before it.
+- **A free tier is a proof, not a home.** The allowance is genuinely enough for a beta, and at least one
+  large provider's always-free tier - Oracle's - reclaims instances it judges idle, which is what a relay
+  forwarding 3 Mbit/s looks like on CPU and memory. Confirm that rule on the account you open, build the
+  route on the free instance, measure it, and move to a paid one if it is stopped.
+
+Read the plan's own rate card when you order it, because these figures move - Hetzner repriced twice in
+2026 alone - and the two numbers that decide the bill are the included traffic and the price of a
+gigabyte beyond it. A provider that bills public IPv4 separately charges for the very address this route
+depends on, so check that line too.
+
+#### Putting it together
+
+Two config files, and neither carries a Videodyne key - the only secrets in them are the tunnel's own
+keypairs, which never leave the two machines. On the rented server, a WireGuard peer that listens:
+
+```text
+# /etc/wireguard/wg0.conf on the relay
+[Interface]
+Address = 10.9.0.1/24
+ListenPort = 51820
+PrivateKey = <the relay's private key>
+
+[Peer]
+PublicKey = <the house's public key>
+AllowedIPs = 10.9.0.2/32
+```
+
+On the machine at home, the peer that dials out - which is what makes this work with no port forwarded:
+
+```text
+# the house, added as a tunnel in the WireGuard client
+[Interface]
+Address = 10.9.0.2/24
+PrivateKey = <the house's private key>
+
+[Peer]
+PublicKey = <the relay's public key>
+Endpoint = <the relay's public address>:51820
+AllowedIPs = 10.9.0.1/32
+PersistentKeepalive = 25
+```
+
+That file is not the tunnel. The house needs the client installed and the tunnel activated, and it has to
+come back by itself after a restart - on Windows an activated tunnel is a service the client starts with
+the machine, on Linux it is `wg-quick@wg0` enabled. `10.9.0.2` exists only while that tunnel is up, so with
+it down the relay's `8443` dials a port nothing holds, which from outside looks exactly like a relay that
+is down. Installing it on Windows takes an elevated prompt, and the installer reports success even when it
+did nothing at all: check for the tunnel's own service, never the exit code.
+
+The relay's own block hands `8443` to the tunnel address:
+
+```text
+# /etc/nginx/nginx.conf, top level - a sibling of http {}, not inside it
+stream {
+    server {
+        listen 8443;
+        listen [::]:8443;
+        proxy_pass 10.9.0.2:8443;
+        proxy_connect_timeout 5s;
+        proxy_timeout 1h;
+    }
+}
+```
+
+Debian and Ubuntu ship the stream module in its own package, `libnginx-mod-stream`, and enabling it is a
+file in `modules-enabled/` that the main config already includes. `proxy_timeout` is raised on purpose: a
+paused player holds its connection open without sending a byte, and a five-second timeout would cut it on
+every pause. MTU is the one thing that bites a tunnel - 1420 is right for most connections, and 1380 is
+the number to try if a large segment starts to stall. A machine already on another VPN nests this tunnel
+inside that one, and the smaller number applies from the first byte rather than after something stalls. A
+TCP reverse tunnel such as `rathole` does the same job as those three files without a kernel module, at the
+cost of one more program to keep running.
+
+**Prove the path before the record goes in, in two halves.** The first needs no relay at all: from the
+machine that serves the stream, ask the name for that machine's own address on the local network, and a
+`200` says the certificate matches the name over IPv4 and the socket answers it. Everything still able to
+fail after that belongs to the relay.
+
+```powershell
+curl.exe --resolve your-name.example:8443:192.168.1.110 https://your-name.example:8443/healthz
+```
+
+Then, from any machine, ask the relay for the name while DNS still knows nothing about it:
+
+```powershell
+curl.exe --resolve your-name.example:8443:<the relay's address> https://your-name.example:8443/healthz
+```
+
+`{"ok":true}` means the three things that fail separately all held: the relay answered, the tunnel carried
+the connection to the house, and the certificate matched the name. A `curl` error names which one did not.
+
+Then add the `A` record, give it a short TTL while you watch it, and leave the `AAAA` record exactly as
+it is.
+
+Ask the zone's own nameserver before you ask a resolver, and ask it a second time before you believe a
+refusal:
+
+```powershell
+nslookup -type=A your-name.example <the first nameserver the zone's Overview page shows>
+```
+
+A record saved in a control panel can take a few minutes to appear even there, so one NODATA read is not
+a save that failed - ask twice, minutes apart. The zone also remembers a name that answered *no such
+record* for its own negative cache - the `SOA` default, half an hour on the zone this was written against
+- so a viewer who tried during the change keeps failing for up to that long after the record answers, and
+a phone's resolver may hold its own copy on top. Until then, closing and reopening the app is the fastest
+way to be sure of what it is asking for.
+
+Undoing it is deleting the `A` record. Nothing else in the arrangement has to be taken down, and the
+direct IPv6 path was never part of it.
 
 ## 4. Lock it
 
@@ -287,4 +499,6 @@ own remote access carrying a tuner, once pairing works with a password.
 | `401` only from an IPTV player or a tuner | the key is missing from the URL, or the tuner cannot send one | `?key=`; step 5, and #33 for tuners |
 | the login page appears but the password is rejected, or the app answers `429` | a throttle from earlier wrong attempts, or a stale cookie | wait the seconds `Retry-After` names (a minute at most); clear the site's cookies |
 | a proxy serves `http://` URLs to a remote player | `X-Forwarded-Proto` is not being passed | step 3, Route C |
+| the phone says **No address associated with hostname**, or the app names `UnknownHostException` | the name has an `AAAA` record and no `A`, and this network carries no IPv6 | step 3, Route E; `nslookup -type=A <your-name>` answering nothing is the proof |
+| the name resolves from everywhere and one kind of network still gets nothing | the record for that family points at something that is not listening | step 3, Route E - the relay's `8443`, then its tunnel |
 

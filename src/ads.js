@@ -90,10 +90,68 @@ export async function processAds(db, onDone, { doFetch = fetch, scan = detectCut
   }
 }
 
-export function removeAd(db, id) {
+// ---- screening a spot from Setup > Diagnostics (`src/adreview.js`) ------------------------------
+// Two things a listener can do to a spot the moment it airs and they do not want it: make it quieter,
+// or take it out of the pool for good. Both are recorded in `ad_actions`, because a removal deletes the
+// `ads` row - the record is then the only thing left that says which spot it was.
+
+export const AD_GAIN_STEP = 3;    // one press of Quieter
+export const AD_GAIN_FLOOR = -24; // eight presses down: quiet enough that the spot is effectively gone
+
+/** The gain a press may land on: never louder than the file, never below the floor. */
+export function clampGain(gain) {
+  const g = Number(gain);
+  if (!Number.isFinite(g)) return 0;
+  return Math.max(AD_GAIN_FLOOR, Math.min(0, Math.round(g * 100) / 100));
+}
+
+/**
+ * One row of the screening record. Nothing here is a foreign key: a removed spot leaves the record as
+ * the only account of itself, so the title and the source are copied in, and the channel is the one
+ * the action was taken on (a spot can air on several). `detail` is the one thing a reader would
+ * otherwise have to guess - the level it moved between.
+ */
+export function recordAdAction(db, { action, ad = null, channel = null, detail = null, at = new Date().toISOString() }) {
+  db.prepare('INSERT INTO ad_actions(at, action, ad_id, title, source, channel_id, detail) VALUES(?,?,?,?,?,?,?)')
+    .run(String(at), String(action), ad?.id ?? null, ad?.title ?? null, ad?.source ?? null,
+      channel == null ? null : String(channel), detail == null ? null : String(detail));
+}
+
+/**
+ * Take one step off a spot's level, for every future airing of it, and record the press. The gain is
+ * the pool's - the copy already encoded carries the level it was made with - so nothing is downloaded
+ * again, nothing is re-encoded, and the next break airs it quieter (`runContent`, src/broadcaster.js).
+ * Answers the level it now sits at, or null when the spot is no longer in the pool. A press already at
+ * the floor changes nothing and records nothing: the record is for what changed.
+ */
+export function lowerGain(db, id, { channel = null } = {}) {
+  const ad = db.prepare('SELECT id, title, source, gain FROM ads WHERE id=?').get(id);
+  if (!ad) return null;
+  const was = clampGain(ad.gain);
+  const gain = clampGain(was - AD_GAIN_STEP);
+  if (gain === was) return gain;
+  db.prepare('UPDATE ads SET gain=? WHERE id=?').run(gain, ad.id);
+  recordAdAction(db, { action: 'quieter', ad, channel, detail: `${was} dB -> ${gain} dB` });
+  return gain;
+}
+
+/** The screening record, newest first - what Setup > Diagnostics has done to the pool. */
+export function adActions(db, limit = 50) {
+  const n = Math.max(1, Math.min(500, Math.floor(Number(limit)) || 50));
+  return db.prepare('SELECT * FROM ad_actions ORDER BY id DESC LIMIT ?').all(n);
+}
+
+/**
+ * Take a spot out of the pool for good: the block keeps its slot (the broadcaster fills it with another
+ * advert) and the file goes with the row. The unlink retries instead of vanishing - `fs.rm(file, () => {})`
+ * dropped a removal that failed while the file was on air on Windows, leaving an orphan nobody could see.
+ * `rm` is the seam a test reads the options through; it is `fs.rm` everywhere else.
+ */
+export function removeAd(db, id, { channel = null, rm = fs.rm } = {}) {
   const ad = db.prepare('SELECT * FROM ads WHERE id=?').get(id);
   if (!ad) return;
-  if (!ad.library_id && ad.file && !/^https?:\/\//i.test(ad.file)) fs.rm(ad.file, () => {}); // a streamed ad has no file of ours to remove
+  recordAdAction(db, { action: 'removed', ad, channel });
+  if (!ad.library_id && ad.file && !/^https?:\/\//i.test(ad.file)) rm(ad.file, { maxRetries: 5, retryDelay: 100 }, () => {}); // a streamed ad has no file of ours to remove
   db.prepare('UPDATE blocks SET ad_id=NULL WHERE ad_id=?').run(id); // keep the slot; the broadcaster fills it with another ad
   db.prepare('DELETE FROM ads WHERE id=?').run(id);
 }

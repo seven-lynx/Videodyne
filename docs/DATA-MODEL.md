@@ -1,20 +1,21 @@
 # Data model
 
-One SQLite file, `<config>/videodyne.db`, opened by `src/db.js:95-115` with `journal_mode=WAL`,
+One SQLite file, `<config>/videodyne.db`, opened by `src/db.js:183-207` with `journal_mode=WAL`,
 `synchronous=NORMAL`, `foreign_keys=ON` and `busy_timeout=5000`. `node:sqlite`'s `DatabaseSync` is
 synchronous, so every write is a blocking call on the event loop — which is why transactions are kept
-short and never contain an `await` (`db.js:148-151`).
+short and never contain an `await` (`db.js:279-282`).
 
 ## 1. Rules that outlive any one table
 
-- **A new column is two edits.** It goes into `SCHEMA` (`db.js:14-90`) *and* into a `migrate()` block
-  (`db.js:117-146`). A fresh database gets it from `SCHEMA`; an installed one gets it from the ALTER.
-  Adding only one half is the defect that produced issue #2.
+- **A new column is two edits.** `SCHEMA` (`db.js:14-164`) is the first: a fresh database gets it
+  there. The second is a `migrate()` block (`db.js:209-277`), which is what an installed database
+  takes. Adding only one half is the defect that produced issue #2.
 - **JSON lives in TEXT.** `studios`, `genres`, `actors` on `shows`/`items` and `segments` on
   `promos` are `JSON.stringify`d arrays. Readers parse them directly (`guide.js:30`), so a writer that
   stores a bare string breaks the guide for that row.
 - **Times are Unix seconds**, stored as `REAL`, always UTC. XMLTV formats them back
-  (`iptvout.js:13-16`).
+  (`iptvout.js:13-16`). The ones compared against `Date.now()` are milliseconds instead —
+  `libraries.last_scan` and `devices.created`/`last_seen` — and each says so on its own description.
 - **A path is either a filesystem path or `ms://<sourceId>/<ref>`.** The `ms://` form is how a
   Jellyfin, Emby, Plex or Navidrome item is stored: the reference is resolved to a real URL with the
   credential only at play time (`mediaserver.js`, `plex.js`, `navidrome.js`), so no token is ever in
@@ -32,7 +33,7 @@ short and never contain an `await` (`db.js:148-151`).
 
 ## 2. The tables
 
-Fifteen tables, each owned by one surface. "Writer" is the module that may change rows; anything
+Nineteen tables, each owned by one surface. "Writer" is the module that may change rows; anything
 else reading them is a consumer.
 
 | Table | Holds | Writer | Cascades |
@@ -49,10 +50,12 @@ else reading them is a consumer.
 | `custom_channel_sources` | what one of them airs: a library, a path, and whether that path is a `folder` (matched as a prefix) or one `item` (matched exactly) | `channels.js` (`writePicks`) | cascades from `custom_channels` and `libraries` |
 | `ads` | an advert, ident or bumper: `status` ∈ `pending`, `resolving`, `ready`, `error`; `kind` ∈ `all`, `tv`, `movie`, `ident` | `ads.js`, `scanner.js` (an ads library) | cascades from `libraries` |
 | `ads_shown` | the advert rotation window: the break number each advert last aired in, per channel. A settings key could not hold it — `setSettings` drops a key that is not in `DEFAULTS`, and there is one of these per advert per channel | `scheduler.js:142` | cascades from `ads` and `channels` |
+| `ad_actions` | what Setup > Diagnostics did to a spot: quieter, or out of the pool for good. The title, source and channel are copied in, so the row outlives the spot it names | `ads.js` (`recordAdAction`) | **none** — a removal deletes the `ads` row, and this is the record that is left |
 | `programmes` | what the guide shows: one row per airing, `start`/`end` | `scheduler.js` | cascades from `channels` and `items` |
 | `blocks` | the playable pieces inside an airing: `kind` ∈ `content`, `ad`, `promo`, `ident`, `signoff`; `in_point` is the offset into the file | `scheduler.js` | cascades from channel, program, item and ad |
 | `promos` | a generated announcement: `segments` (JSON) and `est` seconds | `scheduler.js:365` (`insPromo`) | **none** — `blocks.promo_id` is a plain integer, so a deleted promo leaves a dangling id and the block simply has no narration |
 | `popup_facts` | the pop-up facts for a music video: one row per track, keyed by artist, title and year, holding either the facts or a recorded miss with its expiry | `popups.js:61` | — |
+| `devices` | one row per client that redeemed a pairing PIN, holding the credential it keeps: name, user-agent, when it paired, the address it was first and last seen at, and the channel it last asked for. The row is the token's only home, which is what makes removing it the revocation | `devices.js` (`openDevices`) | **none** — a client belongs to no library, and a token must not outlive its row |
 | `watch_state` | a viewer's place in one file: the position, the duration it was measured against, the file's mtime when the row was written, and whether it is finished | `ondemand.js:339` (`recordProgress`) | cascades from `items` |
 
 ## 3. Columns, in full
@@ -71,12 +74,14 @@ Every column below exists in `SCHEMA`; the note is only where the name does not 
 | `channel_items` | `channel_id`, `item_id`, PK on both |
 | `custom_channels` | `key` PK (`group:<slug(name)>`, the identity `inferChannels` builds), `name` (the authored name; renaming is still `name_override` on the channel), `kind` (the medium the owner picked, and what the guide's Movies / TV / Clips / Music Videos chip reads) |
 | `custom_channel_sources` | `channel_key`, `library_id`, `path`, `kind` ∈ `folder`, `item`, PK on `(channel_key, path)` — a folder matches every item path under it, an item matches one file, so a channel can name a film folder inside a 500-film library without touching the library |
-| `ads` | `id`, `title`, `source` UNIQUE (the URL it came from), `file` (a path, or an archive.org URL that is streamed rather than stored), `duration`, `status`, `error`, `kind`, `library_id`, `cuts` (the adverts a recorded break holds, JSON `[{start,len}]` — NULL means the file is one spot) |
+| `ads` | `id`, `title`, `source` UNIQUE (the URL it came from), `file` (a path, or an archive.org URL that is streamed rather than stored), `duration`, `status`, `error`, `kind`, `library_id`, `cuts` (the adverts a recorded break holds, JSON `[{start,len}]` — NULL means the file is one spot), `gain` (dB quieter than its own file, 0 = unchanged, set by the screening helpers in `ads.js`) |
 | `ads_shown` | `ad_id`, `channel_id`, `last_shown` (the break number it last aired in), PK on both |
+| `ad_actions` | `id`, `at` (ISO), `action` ∈ `quieter`, `removed`, `ad_id`, `title`, `source`, `channel_id` (the channel it was screened on), `detail` (the levels it moved between) |
 | `programmes` | `id`, `channel_id`, `item_id`, `start`, `end` — one row per airing; a live channel has none |
 | `blocks` | `id`, `channel_id`, `programme_id`, `kind`, `item_id`, `ad_id`, `in_point` (seconds into the file where the block starts), `start`, `end`, `promo_id` |
 | `promos` | `id`, `segments` (JSON: `[{label, text}]`), `est` (estimated seconds, used to fit the slot before the audio exists) |
 | `popup_facts` | `key` PK (artist, title and year joined), `mb_id`, `payload` (JSON), `status` ∈ `hit`, `miss`, `fetched`, `expires` (seconds) |
+| `devices` | `id` PK (8 characters — what the panel shows), `token` UNIQUE (32 characters, the credential itself, never returned by a read), `name` (what the client or the owner called it, 40 characters at most), `ua` (the user-agent as it arrived: the kind of device the name does not say), `created`, `first_ip`, `last_ip`, `last_seen` (milliseconds, because they are compared against `Date.now()`), `last_channel` (the channel it last asked for; NULL until it plays one) |
 | `watch_state` | `viewer` (a short opaque string the client keeps for itself, 64 characters at most), `item_id`, `position` (seconds), `duration` (seconds; NULL when the client did not say), `mtime` (the file's own when the row was written — the read compares it, so a file that changed since reads back as `0`), `updated` (seconds), `done` (1 once `position` passes 95% of `duration`), PK on `(viewer, item_id)` |
 
 Nothing stores a foreign key to `promos`, and `sources` is linked to `libraries` only by the
@@ -99,6 +104,7 @@ rewriting every path.
 | `idx_ads_shown_ch` | the rotation read per channel (`scheduler.js:142`) |
 | `idx_popup_expires` | the expiry sweep that lets the fact cache fill itself |
 | the `watch_state` primary key (`viewer, item_id`) | the continue route's read — no index of its own is declared, because the key already is one |
+| the `devices` primary key and its UNIQUE `token` | the two lookups that table has: the panel reads one row by id, and the access hook reads one by the token a request carried — no index of its own, for the same reason `watch_state` has none |
 
 ## 5. What grows
 
@@ -109,14 +115,16 @@ rewriting every path.
 | `promos` | one row per generated announcement | the same prune deletes any promo no block refers to |
 | `items` | one row per file | `safeRemovals` on scan, two scans apart |
 | `ads` | one row per URL added | the user; `DELETE /api/ads/:id` also re-plans |
+| `ad_actions` | one row per press in Setup > Diagnostics | nothing — it is the record of what was screened, and trimming it would be a decision to forget |
 | `config/covers` | one image per poster, capped at 300 downloads per scan | nothing |
 | `config/tts` | one audio file per announcement | `pruneCache`, 3 days, every 6 h |
 | `config/live/*` (tmpfs) | 4-second segments | the broadcaster's 25 s reaper and the boot-time wipe (`server.js:548`) |
+| `devices` | one row per client that paired | the owner, by removing one; a new access key clears them all, which is what keeps "un-pairs them all" true |
 | `watch_state` | one row per viewer per unfinished file | nothing yet — the row goes when the file does, and a viewer who never comes back leaves theirs behind |
 
 ## 6. Migrations that exist today
 
-`migrate()` (`db.js:172-238`) repairs what it finds, each repair guarded by a pragma, so it is safe to run
+`migrate()` (`db.js:209-277`) repairs what it finds, each repair guarded by a pragma, so it is safe to run
 on every open:
 
 1. a pre-`music` `libraries` table whose `CHECK` refused every new type is rebuilt without it
@@ -128,7 +136,10 @@ on every open:
    `channels.medium`;
 5. `live_streams.medium`, the medium a live pack declares for its feed;
 6. `libraries.channel_group`, `libraries.group_mode`, `libraries.enabled`, `libraries.live_pick`,
-   `libraries.antenna`, `libraries.genres`, `sources.salt`, `ads.kind`, `ads.cuts`, `shows.audio_pref`.
+   `libraries.antenna`, `libraries.genres`, `sources.salt`, `ads.kind`, `ads.cuts`, `shows.audio_pref`;
+7. `ads.gain`, the level a screened spot airs at. The table the screening is recorded in
+   (`ad_actions`) needs no migration of its own: `openDb` runs `SCHEMA` before `migrate()`, and its
+   `CREATE TABLE IF NOT EXISTS` is what an installed database meets on the next start.
 
 A schema change that drops or renames a populated column is not a migration — it is an owner
 decision, because an installed database is somebody's library.
