@@ -178,6 +178,16 @@ test('forgetYt is what a failed run asks for, and the next answer is held back b
   assert.equal(await resolveYt('yt:kkkkkkkkkkk', { exec: () => { throw new Error('re-resolved the moment a run failed'); } }), null);
 });
 
+test('a retry behind the tuning card asks again instead of reading the failed answer', async () => {
+  let calls = 0;
+  const dead = async () => { calls++; return { code: 1, out: '', err: 'ERROR: Video unavailable' }; };
+  assert.equal(await resolveYt('yt:ooooooooooo', { exec: dead }), null);
+  assert.equal(await resolveYt('yt:ooooooooooo', { exec: dead }), null);
+  assert.equal(calls, 1, 'a second look at a failure did not wait for FAIL_TTL, so a loop can hammer yt-dlp');
+  assert.equal(await resolveYt('yt:ooooooooooo', { exec: dead, fresh: true }), null);
+  assert.equal(calls, 2, 'the broadcaster\'s retry behind a card read the cached failure instead of asking again');
+});
+
 test('a refused video is counted, says why once, and never puts a key in the reason', async () => {
   const { ytResolveStatus } = await import('../src/youtube.js');
   const before = ytResolveStatus().failed;

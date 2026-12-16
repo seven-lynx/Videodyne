@@ -183,5 +183,5 @@ the answer every hour.
   item query is empty (`scheduler.js:347`). A channel in the guide with nothing on it therefore
   means "every item on it is unprobed", which is a scanning problem, not a scheduling one.
 - A hole found at play time → the broadcaster calls `ensureChannelSchedule` for its own channel only
-  (`broadcaster.js:220`, via `ensureChannelSchedule`, `scheduler.js:620-626`).
+  (`broadcaster.js:285`, via `ensureChannelSchedule`, `scheduler.js:620-626`).
 

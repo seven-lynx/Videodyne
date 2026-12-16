@@ -48,6 +48,14 @@ here.
 
 ### Fixed
 
+- **A music channel that is still tuning in shows a tuning card instead of the test card and its tone.** A
+  channel's first `yt:` resolve is cold, and a first piece that produced nothing fell straight through to
+  the SMPTE bars and their 1 kHz tone - which is why the three playlist rotations opened on a test card and
+  started about ten seconds later. A channel that has not put a frame on air yet now shows a dark card with
+  its number and name and "Tuning in…", silent, while the failed address is resolved again behind it; the
+  test card still answers a failure after the channel has aired, and a channel that keeps failing cold. The
+  live path, closedown and every client are unchanged. `src/broadcaster.js`, `src/youtube.js`. Proved by
+  `test/tune-in-card.test.js` and `test/youtube.test.js`.
 - **A music channel plays its videos again instead of airing the test card.** YouTube refused the watch
   page the pinned resolver asked for - `Sign in to confirm you're not a bot` on every video, exit 1 - and a
   `yt:` block that cannot be resolved is a test card, so the three seeded rotations, and every other music

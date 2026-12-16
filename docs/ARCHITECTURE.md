@@ -161,7 +161,7 @@ start two probes of the same file.
 4. Every segment request is `/live/:id/:seg` with a name matched against `^r\d+_\d+\.ts$`
    (`server.js:824-826`) — a name the channel does not have is a 404, never a path traversal.
 5. A viewer leaves by `POST /live/:id/stop` or by the connection closing; the broadcaster's own
-   25-second reaper (`broadcaster.js:147-151`) both deletes segments older than 25 s and stops the
+   25-second reaper (`broadcaster.js:179-183`) both deletes segments older than 25 s and stops the
    encoder when no viewer has been seen for 25 s.
 6. `SIGTERM`/`SIGINT` stops every broadcaster and exits (`server.js:941-943`), so a container restart
    does not leave orphan encoders.
@@ -173,8 +173,8 @@ start two probes of the same file.
 | schedule top-up | 10 min | `server.js:928` → `ensureSchedule` |
 | auto-scan check | 60 s | `server.js:936-940` |
 | TTS cache prune (3 days) | 6 h | `server.js:930` → `tts.js:248` |
-| narration/stream pre-warm | 15 s | `broadcaster.js:146` |
-| segment + viewer reaper | 5 s check, 25 s cutoff | `broadcaster.js:147-151` |
+| narration/stream pre-warm | 15 s | `broadcaster.js:178` |
+| segment + viewer reaper | 5 s check, 25 s cutoff | `broadcaster.js:179-183` |
 | live-stream health check | on demand and after a scan | `server.js:145`, `:568` → `iptv.js` |
 
 Every timer is `setInterval` on the event loop, none is `unref`d — that is why the process stays alive
@@ -184,7 +184,7 @@ between requests, and why a timer that throws is caught at its own call site rat
 
 The rule is that a broken piece degrades and the channel keeps airing:
 
-- no ffmpeg, a bad file or a failed probe → the test card (`broadcaster.js` shows a generated card);
+- no ffmpeg, a bad file or a failed probe → a card (`broadcaster.js` shows the silent tuning card until the channel has put a frame on air, the test card after that);
 - no Piper → the announcement is skipped, the program still plays;
 - no GPU → x264 (`hw.js:67`);
 - no `yt-dlp` → a download fails with its reason in `ads.error`, and a music channel says so on the run;
