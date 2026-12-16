@@ -268,6 +268,12 @@ all. One viewer who never stops watching is about 1,000 GB for the month at that
 whole allowance of a $6 droplet and a tenth of a 10 TB free tier. Past the allowance, `streamHeight` 480
 halves the cost before a bigger plan does (section 6).
 
+Measured 2026-12-16, on the route this section builds: a $6 Basic droplet, 1 GiB of memory and 1,000 GiB
+of traffic included, carried a phone whose network has no IPv6 for fourteen minutes of playback, and the
+tunnel's own meter read 340,248,524 bytes received - 0.34 GB of the allowance, at the 1.35 GB a
+viewer-hour predicted above. Until the allowance is passed the bill is the plan and not the traffic, and
+the one figure that passes it is a single viewer who never stops watching.
+
 Two traps, both met while pricing this:
 
 - **"Starting at" is not what the size picker offers.** The bundled tiers are the cheap ones. The same
