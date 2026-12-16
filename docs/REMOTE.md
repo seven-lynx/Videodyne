@@ -284,6 +284,20 @@ Read the plan's own rate card when you order it, because these figures move - He
 gigabyte beyond it. A provider that bills public IPv4 separately charges for the very address this route
 depends on, so check that line too.
 
+#### Getting the box
+
+The console has one trap worth naming, because it stops a first attempt cold: **the *Assign a public
+IPv4 address* field stays disabled until a public subnet already exists**, and choosing to create one in
+that same form creates nothing until the form is submitted, which is the step after the field. Build
+the network first - Networking, Virtual Cloud Networks, **Start VCN Wizard**, *Create VCN with Internet
+Connectivity* - and then create the instance against the public subnet it made. The field is live.
+
+[`docs/relay/`](relay/README.md) is the same arrangement as a stack rather than a tour. One apply
+creates the network, the two rules that matter, an Ubuntu instance, the tunnel and the forwarder, and
+then prints the address the house's config wants. Resource Manager runs it inside the account, so
+there is no field to leave blank, no rule table to read, and a **Destroy** that removes all of it. What
+it cannot do is carry a certificate: TLS still terminates at home, and the relay holds ciphertext only.
+
 #### Putting it together
 
 Two config files, and neither carries a Videodyne key - the only secrets in them are the tunnel's own

@@ -33,6 +33,14 @@ here.
   rows still wait for Add. The offer is 31 rows over the roster's 28 tags. `src/music.js`. Proved by
   `test/music.test.js`.
 
+- **Route E's relay can be built by an apply instead of a console tour.** [`docs/relay/`](docs/relay/README.md)
+  is an Oracle Cloud stack: one apply creates the virtual cloud network, the internet gateway, a public
+  subnet, the security list that admits `8443` and `51820`, an always-free Ubuntu 24.04 instance, the
+  WireGuard tunnel and the nginx forwarder, and a reserved public IPv4 that does not move when the
+  instance is stopped. The console trap it removes is named in [REMOTE.md](docs/REMOTE.md) *Route E*: the
+  public-IP field stays disabled until a public subnet exists. Nothing in the stack carries a
+  certificate or a Videodyne key - TLS still terminates at home, so the relay holds ciphertext only.
+
 ### Changed
 
 - **An empty channel says why it is empty.** A channel with nothing in it drew a bare `0`, and four different

@@ -1,0 +1,54 @@
+#!/bin/bash
+# Videodyne relay, the whole box in one run: cloud-init user data for Ubuntu 24.04.
+#
+# The relay forwards one port and does nothing else. TLS is never terminated here - nginx hands the
+# ciphertext to the house over the tunnel - so this machine holds no certificate and no Videodyne key.
+set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive
+
+apt-get update
+apt-get install -y wireguard nginx libnginx-mod-stream iptables-persistent
+
+# The tunnel, and the one peer it dials back to. WireGuard's own pair lives here and nowhere else.
+install -d -m 700 /etc/wireguard
+umask 077
+cat > /etc/wireguard/wg0.conf <<'WG0'
+[Interface]
+Address = ${relay_address}
+ListenPort = 51820
+PrivateKey = ${relay_private_key}
+
+[Peer]
+PublicKey = ${house_public_key}
+AllowedIPs = ${house_address}/32
+WG0
+chmod 600 /etc/wireguard/wg0.conf
+systemctl enable --now wg-quick@wg0
+
+# The door. A stream block, a sibling of http {} and not inside it; the stream module is its own
+# package on Debian and Ubuntu. proxy_timeout is raised on purpose: a paused player holds its
+# connection open without sending a byte.
+cat >> /etc/nginx/nginx.conf <<'NGX'
+
+stream {
+    server {
+        listen 8443;
+        listen [::]:8443;
+        proxy_pass ${house_address}:8443;
+        proxy_connect_timeout 5s;
+        proxy_timeout 1h;
+    }
+}
+NGX
+nginx -t
+systemctl enable nginx
+systemctl reload nginx
+
+# The image's own firewall ends in a REJECT, so these are inserted above it. Appending changes nothing.
+iptables -I INPUT 1 -p tcp --dport 8443 -j ACCEPT
+iptables -I INPUT 1 -p udp --dport 51820 -j ACCEPT
+netfilter-persistent save
+
+# Written only if the block above reached its end: a missing line here means it stopped early, and
+# /var/log/cloud-init-output.log says where.
+echo "videodyne-relay ready: $(date -u +%FT%TZ)" >> /var/log/videodyne-relay.log
