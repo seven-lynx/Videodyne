@@ -39,7 +39,10 @@ here.
   WireGuard tunnel and the nginx forwarder, and a reserved public IPv4 that does not move when the
   instance is stopped. The console trap it removes is named in [REMOTE.md](docs/REMOTE.md) *Route E*: the
   public-IP field stays disabled until a public subnet exists. Nothing in the stack carries a
-  certificate or a Videodyne key - TLS still terminates at home, so the relay holds ciphertext only.
+  certificate or a Videodyne key - TLS still terminates at home, so the relay holds ciphertext only. The
+  first bill was read back the way the route was priced: a `$6` Basic droplet and 340,248,524 bytes
+  through the tunnel after fourteen minutes - 0.34 GB of the 1,000 GiB allowance, so the estimate in
+  [REMOTE.md](docs/REMOTE.md) *What it costs* is confirmed rather than corrected.
 
 ### Changed
 
