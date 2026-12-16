@@ -22,6 +22,7 @@ import { registerVod, stopVod, vodSessions } from './vod.js';
 import { registerPopups } from './popups.js';
 import { registerTracks, trackState } from './tracks.js';
 import { registerSkip } from './skip.js';
+import { registerAdReview } from './adreview.js';
 import { scanLibrary } from './scanner.js';
 import { ensureStarterPacks, addStarterPack, removeStarterPack, starterCatalog } from './starter.js';
 import { musicCatalog, addMusicChannel, addMusicLibrary, musicOwned, seedPlaylistChannels } from './music.js';
@@ -731,7 +732,7 @@ app.put('/api/settings', async (req) => {
 // items' pages (`src/adpacks/`), so this is a static lookup and needs no column in `ads`. `file` is
 // selected because it is the only thing that says whether a row streams or plays from disk.
 const packNames = new Map(AD_PACKS.flatMap((p) => packSources(p).map((s) => [s, p.name])));
-app.get('/api/ads', () => db.prepare('SELECT id,title,source,file,duration,status,error,library_id,kind FROM ads ORDER BY id DESC').all()
+app.get('/api/ads', () => db.prepare('SELECT id,title,source,file,duration,status,error,library_id,kind,gain FROM ads ORDER BY id DESC').all()
   .map((a) => ({ ...a, pack: packNames.get(a.source) || null })));
 app.post('/api/ads', async (req) => {
   const urls = String(req.body?.urls || '').split(/\s+/);
@@ -739,7 +740,9 @@ app.post('/api/ads', async (req) => {
   processAds(db, () => { if (getSettings(db).adsEnabled) rescheduleFuture(db).catch(() => {}); });
   return { added };
 });
-app.delete('/api/ads/:id', async (req) => { removeAd(db, req.params.id); await rescheduleFuture(db); return { ok: true }; });
+// `?channel=` rides along so the X on Setup > Ads writes the same `ad_actions` row the Diagnostics press
+// does, with the channel it was taken on (src/ads.js `removeAd`); without it the row still records the spot.
+app.delete('/api/ads/:id', async (req) => { removeAd(db, req.params.id, { channel: req.query.channel ?? null }); await rescheduleFuture(db); return { ok: true }; });
 
 // Ad packs (`src/adpacks/`): a pinned catalog of archive.org commercials, added and taken away whole.
 // Both writes re-plan behind `adsEnabled`, the way the single-URL routes above do, so a break that was
@@ -856,6 +859,9 @@ app.post('/live/:id/stop', async (req) => { live.get(Number(req.params.id))?.lea
 // Skip Ads: whether the break on air may be cut, and cutting it. Registered here rather than with the guide
 // because it is the broadcaster map it needs - one stream per channel, and this is what ends it (src/skip.js)
 registerSkip(app, db, { live });
+// Screening a spot from Setup > Diagnostics needs the same map: the timeline it reads lives on the
+// broadcaster that is encoding the picture (src/adreview.js)
+registerAdReview(app, db, { live });
 
 registerIptvOut(app, db, broadcaster, getToken);
 

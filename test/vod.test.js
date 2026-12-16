@@ -198,7 +198,7 @@ test('only a file inside its own library is served: a sibling folder, a stream a
 test('/vod/ is behind the password: a film is not public because its name is', async () => {
   const { db, root, lib, put, done } = fresh('videodyne-vod-auth-');
   const app = Fastify();
-  // the server initialises auth before any route (src/server.js:62), and the hook only binds the routes
+  // the server initialises auth before any route (src/server.js:63), and the hook only binds the routes
   // registered after it - so the order here is the order there
   const { getToken } = initAuth(app, db);
   registerVod(app, db);

@@ -4,7 +4,7 @@ Terms that mean something specific here, with the file that decides them.
 
 | Term | Meaning | Where |
 |---|---|---|
-| **library** | a scan root: a folder, an IPTV playlist, or one view of a media server. One of 13 types | `server.js:188`, `scanner.js:127-136` |
+| **library** | a scan root: a folder, an IPTV playlist, or one view of a media server. One of 13 types | `server.js:189`, `scanner.js:127-136` |
 | **item** | one playable file: `episode`, `movie`, `track`, `musicvideo`, `clip`, `talk` | `db.js:39-48` |
 | **show** | a series as its `tvshow.nfo` describes it; episodes hang off it | `db.js:33-38` |
 | **channel** | a station: `tv`, `movie`, `music`, `radio`, `clips`, `live`, `talk`. Inferred, never created by hand | `channels.js:inferChannels` |
@@ -12,9 +12,9 @@ Terms that mean something specific here, with the file that decides them.
 | **program** | one entry in the guide: a start, an end, an item | `db.js:85-89` |
 | **block** | one playable piece inside a program. A program is usually several blocks | `db.js:90-96` |
 | **segment** | a 4-second HLS file written by ffmpeg; what a player actually fetches | `broadcaster.js` `SEG_SECONDS` |
-| **run** | one ffmpeg process, one block; `r<n>_<seg>.ts` is its output | `runFfmpeg` `broadcaster.js:721-752` |
+| **run** | one ffmpeg process, one block; `r<n>_<seg>.ts` is its output | `runFfmpeg` `broadcaster.js:741-785` |
 | **reel** | an advert longer than 10 minutes — a recorded ad break, entered at a random offset unless its adverts were cut out at import (`ads.cuts`) | `scheduler.js:125` `REEL`, `adSpots` `scheduler.js:203` |
-| **ident** | a short station identity clip before a program: generated, or one of yours | `IDENT_SECONDS` `scheduler.js:289`, `runIdent` `broadcaster.js:691-711` |
+| **ident** | a short station identity clip before a program: generated, or one of yours | `IDENT_SECONDS` `scheduler.js:289`, `runIdent` `broadcaster.js:711-731` |
 | **promo** | the "coming up next" announcement: a script, then a Piper recording | `promo.js`, `tts.js` |
 | **closedown / sign-off** | the overnight test card | `signOffEnd` `scheduler.js:313-334` |
 | **horizon** | how far ahead the schedule exists: 14 hours | `HORIZON_HOURS` `scheduler.js:17` |

@@ -128,6 +128,11 @@ export class Broadcaster {
     this.rm = (d) => fs.rmSync(d, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
     this.streamTime = 0; this.stopped = false;
     this.skipTo = 0; // set by skipBreak(): the instant the loop should carry on from after a cut break
+    // What the picture was at a media time, one entry per encoded piece and in the same clock the player's
+    // own `currentTime` runs on: `{ from, to, planned, kind, ad }`. `streamTime` is the anchor, so an entry
+    // opens when its PTS does and closes when the encoder says how much it made (runFfmpeg, `pieceAt`).
+    this.timeline = [];
+    this.pendingPiece = null; // set by the loop for the piece the next run encodes: runFfmpeg turns it into that entry
     this.viewers = new Map();
     this.paused = new Map(); // viewer -> the moment its declared pause lapses: see hold()
     this.startedAt = Date.now();
@@ -200,6 +205,7 @@ export class Broadcaster {
     if (this.stopped) return;
     this.dlog('stop', String(new Error().stack).split('\n').slice(2, 4).join(' <- ').replace(/\s+/g, ' '));
     this.stopped = true;
+    this.timeline = []; // a stopped channel is on nothing: `watching` answers no advert rather than a stale one
     clearInterval(this.reaper); clearInterval(this.warmTimer);
     try { this.proc?.kill('SIGKILL'); } catch { /* gone */ }
     // the folder is the backstop for a file no retry could free: it must not throw out of a timer
@@ -275,6 +281,7 @@ export class Broadcaster {
       let dur, produced = 0, ok = false;
       const burst = Math.max(1, LEAD - (cursor - wall));
       let plan = null;
+      this.pendingPiece = null; // whatever runs below says what it is; a run with no piece (live input) records no entry
       this.warmNarration(cursor);
       this.warmStreams(cursor);
       this.warmPopups(cursor);
@@ -289,6 +296,8 @@ export class Broadcaster {
           meta: ['musicvideo', 'track', 'talk'].includes(block.item_kind)
             ? { kind: block.item_kind, stored: block.file, title: block.m_title, artist: block.m_artist, album: block.m_album, year: block.m_year, poster: block.m_poster, runtime: block.m_runtime, label: firstOf(block.m_genres) } : null,
           audioPref: block.show_audio || null, // the show's own language, carried by getBlockAt's join (src/tracks.js writes it)
+          // the spot itself, read off the block by getBlockAt's join: a removal afterwards can still name it
+          ad: block.kind === 'ad' ? { id: block.ad_id, title: block.ad_title, gain: block.ad_gain } : null,
         };
       } else {
         // a hole in the schedule, or an ad that has since been removed: fill with a real ad, not the test card
@@ -302,6 +311,7 @@ export class Broadcaster {
         // generated pieces: the closedown test card, and the short station ident before a programme
         const signoff = block.kind === 'signoff';
         dur = signoff ? Math.min(dur, 300) : dur; // re-check the schedule every few minutes during closedown
+        this.pendingPiece = { kind: block.kind, planned: dur };
         produced = signoff ? await this.runSignoff(dur) : await this.runIdent(dur, cursor - block.start);
         ok = produced > 0.5;
         plan = null;
@@ -313,11 +323,13 @@ export class Broadcaster {
         // which gives ffmpeg nothing to read and the viewer a test card
         if (info && plan.promo && info.duration && plan.offset > info.duration - 3) plan.offset = 0;
         if (info && !this.stopped) {
+          // what the picture is about to be, so `watching` can name it while it airs (`pieceAt` below)
+          this.pendingPiece = { kind: plan.ad ? 'ad' : (block?.kind || 'content'), ad: plan.ad || null, planned: dur };
           produced = plan.promo
             ? await this.runPromo(plan, dur, info.hasAudio, burst)
             : ['track', 'talk'].includes(plan.meta?.kind)
               ? await this.runAudio(plan, dur, burst)
-              : await this.runContent(plan.file, plan.offset, dur, info.hasAudio, burst, plan.meta, plan.content ? selectStreams(plan.file, info, { ...getSettings(this.db), audioPref: plan.audioPref }) : null);
+              : await this.runContent(plan.file, plan.offset, dur, info.hasAudio, burst, plan.meta, plan.content ? selectStreams(plan.file, info, { ...getSettings(this.db), audioPref: plan.audioPref }) : null, plan.ad?.gain || 0);
           ok = produced > 0.5;
         }
       }
@@ -334,6 +346,7 @@ export class Broadcaster {
       } else {
         // missing/broken file or nothing scheduled: show the test card instead of dying
         const slate = Math.min(dur, 10);
+        this.pendingPiece = { kind: 'slate', planned: slate };
         const p = await this.runSlate(slate);
         if (p < 0.5) { await sleep(2000); cursor = Math.max(cursor, Date.now() / 1000); }
         else cursor += slate;
@@ -473,14 +486,16 @@ export class Broadcaster {
     const kind = this.db.prepare('SELECT kind FROM channels WHERE id=?').get(this.id)?.kind;
     // `adPlayable`, not `fs.existsSync`: a streamed ad lives on archive.org and has no file of ours, so
     // a pool of packs would otherwise fill every hole with nothing.
-    const ads = this.db.prepare("SELECT file, duration FROM ads WHERE status='ready' AND file IS NOT NULL AND (kind='all' OR kind=?)").all(kind)
+    const ads = this.db.prepare("SELECT id, title, file, duration, gain FROM ads WHERE status='ready' AND file IS NOT NULL AND (kind='all' OR kind=?)").all(kind)
       .filter((a) => adPlayable(a.file));
     if (!ads.length) return null;
     const ad = ads[Math.floor(Math.random() * ads.length)];
     const dur = Math.min(gap, ad.duration);
     const offset = ad.duration > REEL ? Math.random() * (ad.duration - dur) : 0;
     console.log(`[ch${this.id}] schedule hole of ${gap.toFixed(0)}s filled with ad`);
-    return { file: ad.file, offset, dur };
+    // the id, title and level ride along so the timeline names the spot that covers the hole, exactly as
+    // a scheduled block's do (`src/adreview.js` reads both)
+    return { file: ad.file, offset, dur, ad: { id: ad.id, title: ad.title, gain: ad.gain } };
   }
 
   /**
@@ -532,7 +547,7 @@ export class Broadcaster {
     return stageAsset(dir, file);
   }
 
-  runContent(file, offset, dur, hasAudio, burst, meta, pick = null) {
+  runContent(file, offset, dur, hasAudio, burst, meta, pick = null, gain = 0) {
     const e = this.encodeArgs();
     let vf = e.vf;
     // preferred-language audio track, and subtitles burned in when the file has no audio in that language (see streams.js)
@@ -562,8 +577,13 @@ export class Broadcaster {
     const args = ['-hide_banner', '-loglevel', 'error', '-nostdin',
       '-ss', offset.toFixed(3), '-readrate', '1', '-readrate_initial_burst', burst.toFixed(1), ...net, '-i', file];
     if (!hasAudio) args.push('-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo');
+    // A spot's own level is taken off here, at encode time, so nothing is downloaded or re-encoded when its
+    // owner turns it down (src/adreview.js). At 0 dB - every programme, and every spot nobody touched - the
+    // filter string is byte-identical to what it was before this existed.
+    const quiet = Number(gain) || 0;
+    const af = 'aresample=48000:async=1:first_pts=0,aformat=channel_layouts=stereo';
     args.push('-t', dur.toFixed(3), '-map', '0:v:0', '-map', hasAudio ? `0:a:${pick?.audio || 0}` : '1:a:0',
-      '-vf', this.withBug(vf, e.tail), '-af', 'aresample=48000:async=1:first_pts=0,aformat=channel_layouts=stereo', ...e.codec);
+      '-vf', this.withBug(vf, e.tail), '-af', quiet ? `volume=${quiet}dB,${af}` : af, ...e.codec);
     return this.runFfmpeg(args);
   }
 
@@ -721,6 +741,13 @@ export class Broadcaster {
   runFfmpeg(inputArgs) {
     return new Promise((resolve) => {
       if (this.stopped) return resolve(0); // stopped while deciding what to play next: never start an encoder nobody will stop
+      // One entry per encoded piece, opened at the instant its PTS starts and closed by the same handler that
+      // adds what it produced to `streamTime` - so the timeline and the stream cannot disagree about when a
+      // piece began. A run with no piece (a live input) records nothing.
+      const piece = this.pendingPiece;
+      this.pendingPiece = null;
+      const entry = piece ? { from: this.streamTime, to: null, planned: Number(piece.planned) || 0, kind: piece.kind || 'content', ad: piece.ad || null } : null;
+      if (entry) this.timeline.push(entry);
       const no = ++this.runNo;
       const run = { no, playlist: path.join(this.dir, `r${no}.m3u8`), count: 0, produced: 0, ended: false };
       this.runs.push(run);
@@ -739,6 +766,12 @@ export class Broadcaster {
         run.ended = true;
         this.sync();
         this.streamTime += run.produced;
+        if (entry) {
+          entry.to = this.streamTime;
+          // Anything older than the window a player can still seek back through is dropped: the segments
+          // behind it are gone from the playlist too, so no viewer can ask about that instant again.
+          this.timeline = trimTimeline(this.timeline, this.streamTime - (this.windowSegs * SEG_SECONDS + 60));
+        }
         if (!run.produced) this.dlog(`run ${no} made no segments: ${hideKeys(`${cfg.ffmpeg} ${args.join(' ')}`).slice(0, 1500)}`);
         if (err.trim() && !this.stopped) {
           console.error(`[ch${this.id}] ffmpeg: ${hideKeys(err.trim().split('\n').slice(-3).join(' | '))}`);
@@ -812,4 +845,40 @@ export function tuneIn(live, id, make) {
   b.start();
   live.set(id, b);
   return b;
+}
+
+/**
+ * The piece covering a media instant, out of a broadcaster's timeline: the entry `at` falls in, or `null`.
+ *
+ * `timeline` is what one channel has already encoded, in the clock `streamTime` runs on - which is the
+ * clock the player's own `currentTime` runs on, because every run is offset by it (`-output_ts_offset`).
+ * The open entry - the one being encoded right now - has no `to` yet, so it is read against `planned`:
+ * that is what makes a paused picture answer the spot it stopped on instead of nothing.
+ *
+ * Pure, and it answers the same position twice, because that is the paused case and the poll behind it
+ * asks every three seconds. An instant before the oldest entry, in a gap between two of them, or past the
+ * open entry's plan is `null` - no piece is airing there, and a caller must not name one.
+ */
+export function pieceAt(timeline, at) {
+  const t = Number(at);
+  if (!Array.isArray(timeline) || !Number.isFinite(t)) return null;
+  for (let i = timeline.length - 1; i >= 0; i--) {
+    const e = timeline[i];
+    if (e.from > t) continue; // newer than the instant asked about
+    const end = e.to == null ? e.from + (Number(e.planned) || 0) : e.to;
+    return t < end ? e : null; // the newest entry that starts at or before `t` decides, gap or not
+  }
+  return null;
+}
+
+/**
+ * The timeline with the entries a player can no longer reach taken off - everything that ended before
+ * `keepFrom`. Pure: the caller assigns what it gets back. The open entry always stays, and so does one that
+ * is still within the window, because a rewind lands there.
+ */
+export function trimTimeline(timeline, keepFrom) {
+  const from = Number(keepFrom);
+  if (!Array.isArray(timeline)) return [];
+  if (!Number.isFinite(from)) return timeline.slice();
+  return timeline.filter((e) => e.to == null || e.to >= from);
 }
