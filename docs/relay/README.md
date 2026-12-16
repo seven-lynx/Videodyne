@@ -42,9 +42,12 @@ holds ciphertext. The keys it does hold are WireGuard's own.
 3. **Next**. The compartment dropdown is the only choice that has to be made; every other field has a
    default, and the two keys are described in `variables.tf`.
 
-4. **Create**, then **Apply** on the stack's own page. Two minutes. If the plan or apply says *out of
-   host capacity*, that is the free tier's normal answer rather than a mistake: raise
-   `availability_domain_index`, or set `shape` to `VM.Standard.E2.1.Micro`.
+4. **Create**, then **Apply** - and watch the **job**, not the stack. The job's state is the answer:
+   `Succeeded` means the box exists and cloud-init is running on it; `Failed` means the first error in
+   its **Logs** is the whole story. If it says *out of host capacity*, that is the free tier's normal
+   answer rather than a mistake: raise `availability_domain_index`, or set `shape` to
+   `VM.Standard.E2.1.Micro`. One more constraint that bites later: Always Free resources exist **only
+   in the tenancy's home region**, so the stack has to be created there.
 
 5. Read the address. The stack's outputs are on the **job**, not on the stack page: open the finished
    **Apply** row in the stack's Jobs list and select **Outputs** (`relay_address`, `tunnel_endpoint`,
@@ -67,6 +70,10 @@ holds ciphertext. The keys it does hold are WireGuard's own.
 
 | Symptom | What it is |
 |---|---|
+| the instance list says *No items to display* | there is no instance to show, and the **Jobs** list on the stack's page says whether an apply ever ran and how it ended |
+| the stack itself is not in the list | Resource Manager is per region: the console's region selector, top right, is on a different region from the one the stack was created in |
+| the apply succeeded and the list is still empty | the compartment scope on the Instances page - the instance is in the compartment the stack was created in |
+| the job failed with *out of host capacity* | shape capacity in that availability domain; change `availability_domain_index` or `shape` and apply again |
 | nothing connects on `8443` | the security list - the rule is in this stack, so a hand-edited one elsewhere is the usual cause |
 | nginx answers, nothing behind it | the tunnel: the house peer's `Endpoint`, or UDP `51820` |
 | the tunnel is up, the house is unreachable | from the box, `curl -k https://10.10.0.2:8443/healthz` names it |
