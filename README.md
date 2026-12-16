@@ -22,6 +22,16 @@
   <sub>The guide, browsing and filtering a real library: every channel, then TV, Movies, Radio, Live, Networks and Genres, then the groups you made.</sub>
 </p>
 
+## Status
+
+| What you run | Where it ships |
+|---|---|
+| Desktop app | ![desktop](docs/badges/desktop.svg) |
+| Raspberry Pi | ![pi](docs/badges/pi.svg) |
+| Server on its own | ![server](docs/badges/server.svg) |
+| Container | ![container](docs/badges/container.svg) |
+| Android TV and Fire TV | ![android-tv](docs/badges/android-tv.svg) |
+
 ## Quick start: Windows or Linux
 
 Download the installer from [releases](https://github.com/seven-lynx/Videodyne/releases): `Videodyne-Desktop-<version>-win-setup.exe` (per-user, so no admin prompt) or `-win-portable.exe` on Windows, the `.AppImage`, `.deb` or `.rpm` on Linux. That is the whole install — a window around the server, and no terminal at all.
