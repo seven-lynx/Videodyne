@@ -46,7 +46,11 @@ holds ciphertext. The keys it does hold are WireGuard's own.
    host capacity*, that is the free tier's normal answer rather than a mistake: raise
    `availability_domain_index`, or set `shape` to `VM.Standard.E2.1.Micro`.
 
-5. Read the **Outputs** tab: `relay_address`, and `tunnel_endpoint` which is the line the house needs.
+5. Read the address. The stack's outputs are on the **job**, not on the stack page: open the finished
+   **Apply** row in the stack's Jobs list and select **Outputs** (`relay_address`, `tunnel_endpoint`,
+   `prove_it`). The same value needs none of that - **Compute → Instances**, the *Public IP address*
+   column on the `videodyne-relay` row, or **Networking → IP management → Reserved public IPs**, the
+   `videodyne-relay-ip` row.
 
 6. On the house, add the second `[Peer]` to its tunnel config - `PublicKey` from step 1,
    `Endpoint` from step 5, `AllowedIPs = 10.10.0.1/32`, `PersistentKeepalive = 25` - save it, and
