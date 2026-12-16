@@ -35,6 +35,15 @@ here.
 
 ### Changed
 
+- **An empty channel says why it is empty.** A channel with nothing in it drew a bare `0`, and four different
+  faults produced it: a stream the health pass found dead (`stream down since …`), a source you switched off
+  (`library off`), a source scanned but never probed (`every item unprobed`), and a source with nothing
+  scanned into it (`nothing scanned in its genres`). Setup > Channels now carries the sentence in the Items
+  cell, Diagnostics repeats the last one under Right now, and `GET /api/channels?all=1` publishes it as `why`
+  on the row - computed from what the planner and the health pass already wrote, so no column, no route and
+  no client change is needed for anything that ignores it. `src/channels.js`, `src/server.js`,
+  `public/app.js`. Proved by `test/channel-why.test.js`.
+
 - **A `-rc` tag publishes a build to try, without claiming the release slot.** `desktop-v0.6.0-rc1` lands as
   a pre-release and leaves GitHub's Latest slot on the last whole version, while a plain `desktop-vX.Y.Z`
   still publishes a full release and takes it. An installed copy finds either one, so a build can be tested
