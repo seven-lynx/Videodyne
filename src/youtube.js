@@ -225,11 +225,13 @@ const whyLine = (err) => String(err || '').split('\n').map((s) => s.trim()).filt
  * and reject the whole call over a flag it has never heard of; that one answer is retried once without the
  * flag, because otherwise a single unsupported argument reads as "every YouTube and music video is broken".
  * A failure is logged once per video (not once per segment) and counted, so the reason survives the airing.
+ * `fresh` is the broadcaster asking again behind a card it is already airing: the answer it cached a moment
+ * ago is the one being retried, so the cache must not hand that same answer straight back.
  */
-export async function resolveYt(ref, { exec = run } = {}) {
+export async function resolveYt(ref, { exec = run, fresh = false } = {}) {
   const id = videoId(ref);
   const hit = playCache.get(id);
-  if (hit && Date.now() - hit.at < (hit.url ? PLAY_TTL : FAIL_TTL)) return hit.url;
+  if (!fresh && hit && Date.now() - hit.at < (hit.url ? PLAY_TTL : FAIL_TTL)) return hit.url;
   const watch = `https://www.youtube.com/watch?v=${id}`;
   const args = (js) => ['-g', '--no-warnings', '--no-playlist', ...(js ? ['--js-runtimes', 'node'] : []), '-f', 'b[height<=720]/b', watch];
   let r = await exec(cfg.ytdlp, args(true), { timeout: 45000 });

@@ -211,7 +211,7 @@ nothing and the rule has to go at the top. Then reach the port from outside the 
 Almost nothing in the server changes, which is the point of the shape: the TLS door is
 `VIDEODYNE_TLS_CERT`, `VIDEODYNE_TLS_KEY` and `VIDEODYNE_TLS_PORT` (`src/config.js:149-151`) and all three
 keep their values, and the playlist advertises its segments by bare file name
-(`src/broadcaster.js:262`), so there is no address in the output for a relay to rewrite. What you add at
+(`src/broadcaster.js:276`), so there is no address in the output for a relay to rewrite. What you add at
 home is a firewall rule that admits `8443` from the tunnel's address - after reading what is already
 admitted, because a rule scoped wider than the tunnel covers it and a narrower one beside it changes
 nothing.
@@ -268,6 +268,12 @@ all. One viewer who never stops watching is about 1,000 GB for the month at that
 whole allowance of a $6 droplet and a tenth of a 10 TB free tier. Past the allowance, `streamHeight` 480
 halves the cost before a bigger plan does (section 6).
 
+Measured 2026-12-16, on the route this section builds: a $6 Basic droplet, 1 GiB of memory and 1,000 GiB
+of traffic included, carried a phone whose network has no IPv6 for fourteen minutes of playback, and the
+tunnel's own meter read 340,248,524 bytes received - 0.34 GB of the allowance, at the 1.35 GB a
+viewer-hour predicted above. Until the allowance is passed the bill is the plan and not the traffic, and
+the one figure that passes it is a single viewer who never stops watching.
+
 Two traps, both met while pricing this:
 
 - **"Starting at" is not what the size picker offers.** The bundled tiers are the cheap ones. The same
@@ -283,6 +289,20 @@ Read the plan's own rate card when you order it, because these figures move - He
 2026 alone - and the two numbers that decide the bill are the included traffic and the price of a
 gigabyte beyond it. A provider that bills public IPv4 separately charges for the very address this route
 depends on, so check that line too.
+
+#### Getting the box
+
+The console has one trap worth naming, because it stops a first attempt cold: **the *Assign a public
+IPv4 address* field stays disabled until a public subnet already exists**, and choosing to create one in
+that same form creates nothing until the form is submitted, which is the step after the field. Build
+the network first - Networking, Virtual Cloud Networks, **Start VCN Wizard**, *Create VCN with Internet
+Connectivity* - and then create the instance against the public subnet it made. The field is live.
+
+[`docs/relay/`](relay/README.md) is the same arrangement as a stack rather than a tour. One apply
+creates the network, the two rules that matter, an Ubuntu instance, the tunnel and the forwarder, and
+then prints the address the house's config wants. Resource Manager runs it inside the account, so
+there is no field to leave blank, no rule table to read, and a **Destroy** that removes all of it. What
+it cannot do is carry a certificate: TLS still terminates at home, and the relay holds ciphertext only.
 
 #### Putting it together
 
@@ -467,7 +487,7 @@ the worst case and watch the first hour of a new setup. Four things follow from 
 - **Changing `streamHeight` waits for the channel.** It applies the next time a channel starts, and a
   channel that already has a viewer keeps its encoder until the last one leaves.
 - **Expect to be seconds behind live.** Segments are four seconds and the playlist advertises six
-  (`src/broadcaster.js:25,37`), so a tune-in takes a moment and the picture sits roughly 10-20 seconds
+  (`src/broadcaster.js:29,43`), so a tune-in takes a moment and the picture sits roughly 10-20 seconds
   behind the channel's clock. That is the pause window doing its job, not a fault.
 - **Leaving the app stops your encoder.** The phone calls `/live/:id/stop` on the way out, and the server
   stops encoding 25 s after the last viewer leaves. Closing a browser tab hard may not send it, so a

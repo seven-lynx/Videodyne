@@ -111,6 +111,19 @@ export function createReaper({ rm = (file) => fs.rmSync(file, { force: true }), 
 }
 
 /**
+ * Which card a piece that produced nothing gets. A channel that has not put a frame on air yet is still
+ * tuning in - a music channel's first `yt:` resolve is cold, and one that fails is retried - so it gets the
+ * silent `runTuning` card rather than the test card's bars and tone. `COLD_CARD_TRIES` bounds that: a
+ * channel this cold for this long has something wrong with it, and the test card is the honest answer.
+ * After the first frame, the test card answers every failure. Pure, so a test holds the rule without an
+ * encoder, the way `reapViewers` above it does.
+ */
+export const COLD_CARD_TRIES = 2;
+export function pickCard({ aired = false, coldFails = 0, cap = COLD_CARD_TRIES } = {}) {
+  return !aired && coldFails < cap ? 'tuning' : 'test';
+}
+
+/**
  * One Broadcaster per watched channel. It walks the persisted schedule in real time and
  * pipes each block through ffmpeg into one continuous live HLS stream. Every viewer of a
  * channel shares it, exactly like a real broadcast. It shuts itself down when nobody watches.
@@ -137,6 +150,7 @@ export class Broadcaster {
     this.paused = new Map(); // viewer -> the moment its declared pause lapses: see hold()
     this.startedAt = Date.now();
     this.marks = {}; this.firstKind = '';
+    this.aired = false; this.coldFails = 0; // has a piece put a frame on air, and the cold failures since: see pickCard
     // the live playlist advertises this many segments; the more, the further back viewers can pause/rewind
     const mins = Number(getSettings(db).pauseBufferMinutes) || 0;
     this.windowSegs = Math.max(WINDOW, Math.round((mins * 60) / SEG_SECONDS));
@@ -342,14 +356,22 @@ export class Broadcaster {
       if (ok && produced < Math.min(dur - 1.2, 3)) this.shortRuns = (this.shortRuns || 0) + 1; else this.shortRuns = 0;
       if (this.shortRuns >= 3) { this.shortRuns = 0; ok = false; if (plan && isYtPath(plan.stored)) forgetYt(plan.stored); console.error(`[ch${this.id}] a piece keeps failing, showing the test card instead: ${hideKeys(plan?.file || 'generated')}`); }
       if (ok) {
+        this.aired = true; // a piece has put a frame on air, so a later failure is a failure
         cursor += produced >= dur - 1.2 ? dur : produced;
       } else {
-        // missing/broken file or nothing scheduled: show the test card instead of dying
-        const slate = Math.min(dur, 10);
-        this.pendingPiece = { kind: 'slate', planned: slate };
-        const p = await this.runSlate(slate);
+        // A piece that produced nothing. A channel that has not aired yet is still tuning in - its first
+        // `yt:` resolve is cold, or a file needs one more try - so it gets a silent card; once it has been
+        // on air, or after COLD_CARD_TRIES cold tries, the test card says something is actually wrong.
+        const card = pickCard({ aired: this.aired, coldFails: this.coldFails });
+        if (!this.aired) this.coldFails++;
+        // the card covers the retry: ask YouTube again while it airs rather than after it
+        if (plan && !plan.file && isYtPath(plan.stored)) playableFor(this.db, plan.stored, { fresh: true }).catch(() => {});
+        const span = Math.min(dur, 10);
+        // the timeline names the piece that is on air, and a card is one: `watching` reads it as no advert
+        this.pendingPiece = { kind: card, planned: span };
+        const p = card === 'tuning' ? await this.runTuning(span) : await this.runSlate(span);
         if (p < 0.5) { await sleep(2000); cursor = Math.max(cursor, Date.now() / 1000); }
-        else cursor += slate;
+        else cursor += span;
       }
       // never sprint ahead of the wall clock
       const ahead = cursor - Date.now() / 1000 - LEAD - 2;
@@ -736,6 +758,28 @@ export class Broadcaster {
       '-re', '-f', 'lavfi', '-i', `smptebars=size=${W}x${H}:rate=25`,
       '-re', '-f', 'lavfi', '-i', 'sine=frequency=1000:sample_rate=48000,volume=0.04',
       '-t', dur.toFixed(2), '-map', '0:v', '-map', '1:a', '-vf', 'format=yuv420p' + e.tail, ...e.codec]);
+  }
+
+  /**
+   * A channel that has not put a frame on air yet: its number and name, "Tuning in…", and silence. Never a
+   * tone - the test card's 1 kHz means something failed, and a channel that is still starting has not.
+   */
+  runTuning(dur) {
+    const e = this.encodeArgs();
+    const { width: W, height: H } = cfg;
+    const ch = this.chInfo();
+    let vf = 'format=yuv420p';
+    if (fs.existsSync(cfg.fontFile)) {
+      const n = this.textFile('tu_n', ch.number || '');
+      const t = this.textFile('tu_t', ch.name);
+      const msg = this.textFile('tu_w', 'Tuning in…');
+      const text = (file, y, size, color) => `drawtext=fontfile=${filterPath(this.asset(cfg.fontFile))}:textfile=${file}:expansion=none:x=(w-tw)/2:y=h*${y}:fontsize=${Math.round(H * size)}:fontcolor=${color}`;
+      vf += `,${text(n, 0.30, 0.22, 'white')},${text(t, 0.58, 0.07, '0xffd400')},${text(msg, 0.68, 0.045, 'white@0.8')}`;
+    }
+    return this.runFfmpeg(['-hide_banner', '-loglevel', 'error', '-nostdin',
+      '-re', '-f', 'lavfi', '-i', `color=c=0x0a1030:s=${W}x${H}:r=25`,
+      '-re', '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo',
+      '-t', dur.toFixed(2), '-map', '0:v', '-map', '1:a', '-vf', vf + e.tail, ...e.codec]);
   }
 
   runFfmpeg(inputArgs) {

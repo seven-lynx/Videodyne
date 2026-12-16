@@ -1,0 +1,10 @@
+{
+  "progress": {"closed":0,"total":0},
+  "platforms": [
+    { "id": "desktop", "name": "desktop", "state": "live" },
+    { "id": "pi", "name": "raspberry pi", "state": "live" },
+    { "id": "server", "name": "server", "state": "live" },
+    { "id": "container", "name": "container", "state": "live" },
+    { "id": "android-tv", "name": "android tv", "state": "live" }
+  ]
+}

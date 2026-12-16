@@ -28,7 +28,7 @@ import { ensureStarterPacks, addStarterPack, removeStarterPack, starterCatalog }
 import { musicCatalog, addMusicChannel, addMusicLibrary, musicOwned, seedPlaylistChannels } from './music.js';
 import { initDevices } from './devices.js';
 import { libraryGenres, ytResolveStatus } from './youtube.js';
-import { inferChannels, musicGenres, syncLiveChannels, talkPerTitle, setChannelNumber, renumberBands, setLibraryEnabled, stampChannelSets, channelSources, createCustomChannel, setCustomChannelSources, finishCustomChannel, libraryUnits, CHANNEL_COLUMNS } from './channels.js';
+import { inferChannels, musicGenres, syncLiveChannels, talkPerTitle, setChannelNumber, renumberBands, setLibraryEnabled, stampChannelSets, channelSources, createCustomChannel, setCustomChannelSources, finishCustomChannel, libraryUnits, emptyWhy, CHANNEL_COLUMNS } from './channels.js';
 import { checkStreams, isUrl, isTwitch, previewSource, ensurePickLibrary, parsePick, syncIptvLibrary, installAntenna } from './iptv.js';
 import { loadPlaces, placeByCode } from './places.js';
 import { discover, forgetSource, normalizeUrl, sameServer } from './mediaserver.js';
@@ -409,9 +409,9 @@ app.get('/api/libraries/:id/units', (req, reply) => {
 // ---------------------------------------------------------------- channels / EPG
 
 app.get('/api/channels', (req) => {
-  const all = req.query.all === '1', due = coverageOf(db);
+  const all = req.query.all === '1', due = coverageOf(db), why = all ? emptyWhy(db) : null; // `?all=1` is the one caller that sees an empty channel, so it is the one that asks why
   return db.prepare(`SELECT ${CHANNEL_COLUMNS} FROM channels ${all ? '' : 'WHERE enabled=1 AND item_count>0'} ORDER BY number, id`).all()
-    .map((c) => ({ ...c, ...logoFields(c), ...(due.get(c.id) || {}) }));
+    .map((c) => ({ ...c, ...logoFields(c), ...(due.get(c.id) || {}), ...(why?.has(c.id) ? { why: why.get(c.id) } : {}) }));
 });
 
 app.get('/api/channels/:id/logo', async (req, reply) => {

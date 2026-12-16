@@ -34,7 +34,7 @@ Twenty-three names are read by the server. `Where` is the line that reads it —
 | `VIDEODYNE_ECHO_URL` | `https://api.ipify.org` | `config.js:155` | the one URL Setup > Access may ask what public address the internet sees, and only when the button is pressed; empty disables the call, and the panel then reports the LAN addresses alone |
 | `VIDEODYNE_DDNS_HOST` | unset | `config.js:159` | the DuckDNS name that follows the address - the hostname alone, without `.duckdns.org`; empty leaves the update off |
 | `VIDEODYNE_DDNS_TOKEN` | unset | `config.js:160` | that name's update token, a secret: never logged, and empty leaves the update off the way an empty echo URL does |
-| `VIDEODYNE_DEBUG` | off | `broadcaster.js:130,164` | logs every tune-in with its timing breakdown |
+| `VIDEODYNE_DEBUG` | off | `broadcaster.js:168,216` | logs every tune-in with its timing breakdown |
 | `VIDEODYNE_HWACCEL` | unset | `hw.js:132` | **overrides** the `hwEncoder` setting for the process |
 | `VIDEODYNE_VAAPI_DEVICE` | `/dev/dri/renderD128` | `hw.js:9` | the render node VAAPI uses |
 

@@ -43,7 +43,27 @@ here.
   rows still wait for Add. The offer is 31 rows over the roster's 28 tags. `src/music.js`. Proved by
   `test/music.test.js`.
 
+- **Route E's relay can be built by an apply instead of a console tour.** [`docs/relay/`](docs/relay/README.md)
+  is an Oracle Cloud stack: one apply creates the virtual cloud network, the internet gateway, a public
+  subnet, the security list that admits `8443` and `51820`, an always-free Ubuntu 24.04 instance, the
+  WireGuard tunnel and the nginx forwarder, and a reserved public IPv4 that does not move when the
+  instance is stopped. The console trap it removes is named in [REMOTE.md](docs/REMOTE.md) *Route E*: the
+  public-IP field stays disabled until a public subnet exists. Nothing in the stack carries a
+  certificate or a Videodyne key - TLS still terminates at home, so the relay holds ciphertext only. The
+  first bill was read back the way the route was priced: a `$6` Basic droplet and 340,248,524 bytes
+  through the tunnel after fourteen minutes - 0.34 GB of the 1,000 GiB allowance, so the estimate in
+  [REMOTE.md](docs/REMOTE.md) *What it costs* is confirmed rather than corrected.
+
 ### Changed
+
+- **An empty channel says why it is empty.** A channel with nothing in it drew a bare `0`, and four different
+  faults produced it: a stream the health pass found dead (`stream down since …`), a source you switched off
+  (`library off`), a source scanned but never probed (`every item unprobed`), and a source with nothing
+  scanned into it (`nothing scanned in its genres`). Setup > Channels now carries the sentence in the Items
+  cell, Diagnostics repeats the last one under Right now, and `GET /api/channels?all=1` publishes it as `why`
+  on the row - computed from what the planner and the health pass already wrote, so no column, no route and
+  no client change is needed for anything that ignores it. `src/channels.js`, `src/server.js`,
+  `public/app.js`. Proved by `test/channel-why.test.js`.
 
 - **A `-rc` tag publishes a build to try, without claiming the release slot.** `desktop-v0.6.0-rc1` lands as
   a pre-release and leaves GitHub's Latest slot on the last whole version, while a plain `desktop-vX.Y.Z`
@@ -58,6 +78,14 @@ here.
 
 ### Fixed
 
+- **A music channel that is still tuning in shows a tuning card instead of the test card and its tone.** A
+  channel's first `yt:` resolve is cold, and a first piece that produced nothing fell straight through to
+  the SMPTE bars and their 1 kHz tone - which is why the three playlist rotations opened on a test card and
+  started about ten seconds later. A channel that has not put a frame on air yet now shows a dark card with
+  its number and name and "Tuning in…", silent, while the failed address is resolved again behind it; the
+  test card still answers a failure after the channel has aired, and a channel that keeps failing cold. The
+  live path, closedown and every client are unchanged. `src/broadcaster.js`, `src/youtube.js`. Proved by
+  `test/tune-in-card.test.js` and `test/youtube.test.js`.
 - **A music channel plays its videos again instead of airing the test card.** YouTube refused the watch
   page the pinned resolver asked for - `Sign in to confirm you're not a bot` on every video, exit 1 - and a
   `yt:` block that cannot be resolved is a test card, so the three seeded rotations, and every other music

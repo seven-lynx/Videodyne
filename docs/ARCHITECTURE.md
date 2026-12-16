@@ -129,7 +129,7 @@ growing another responsibility.
 | 2 | `server.js:56-103` | Fastify instance, the CORS, HSTS and gzip `onSend` hooks, the image-body parser |
 | 3 | `server.js:86` | `initAuth` — the gate, then the six `/api/auth/*` routes |
 | 4 | `server.js:168-817` | the library, channel, schedule, settings, ad, promo and live routes |
-| 5 | `server.js:542-551`, `:818`, `:820` | `registerGuide`, `registerOnDemand`, `registerVod`, `registerPopups`, `registerTracks`, `registerLogodl`, `registerNetwork`, `registerSkip` and `registerIptvOut` — the modules that own their routes |
+| 5 | `server.js:542-551`, `server.js:818`, `server.js:820` | `registerGuide`, `registerOnDemand`, `registerVod`, `registerPopups`, `registerTracks`, `registerLogodl`, `registerNetwork`, `registerSkip` and `registerIptvOut` — the modules that own their routes |
 | 6 | `server.js:844-845` | static: `public/` at `/`, `hls.js` at `/vendor/` |
 | 7 | `server.js:873-874` | creates the tmp dir and **deletes `live/` inside it from the previous run** |
 | 8 | `server.js:886` | `ensureStarterPacks` — on a first boot only, the starter packs and their channels, before the bind |
@@ -148,7 +148,7 @@ start two probes of the same file.
 
 ## 5. The lifetime of one channel
 
-1. A viewer asks for `/live/:id/index.m3u8` (`server.js:792`). If no `Broadcaster` exists for that
+1. A viewer asks for `/live/:id/index.m3u8` (`server.js:812`). If no `Broadcaster` exists for that
    channel, the request waits 250 ms and then for a cold-start slot — at most
    `MAX_COLD_STARTS = 3` channels may be spinning up at once (`server.js:809-818`), so surfing does
    not start six encoders.
@@ -159,23 +159,23 @@ start two probes of the same file.
    folder, keeps 10 seconds buffered ahead of wall clock (`LEAD`) and advertises 6 segments
    (`WINDOW`).
 4. Every segment request is `/live/:id/:seg` with a name matched against `^r\d+_\d+\.ts$`
-   (`server.js:827-829`) — a name the channel does not have is a 404, never a path traversal.
+   (`server.js:849-851`) — a name the channel does not have is a 404, never a path traversal.
 5. A viewer leaves by `POST /live/:id/stop` or by the connection closing; the broadcaster's own
-   25-second reaper (`broadcaster.js:152-156`) both deletes segments older than 25 s and stops the
+   25-second reaper (`broadcaster.js:184-188`) both deletes segments older than 25 s and stops the
    encoder when no viewer has been seen for 25 s.
-6. `SIGTERM`/`SIGINT` stops every broadcaster and exits (`server.js:947-949`), so a container restart
+6. `SIGTERM`/`SIGINT` stops every broadcaster and exits (`server.js:970-971`), so a container restart
    does not leave orphan encoders.
 
 ## 6. Timers and background work
 
 | What | Period | Where |
 |---|---|---|
-| schedule top-up | 10 min | `server.js:934` → `ensureSchedule` |
-| auto-scan check | 60 s | `server.js:942-946` |
-| TTS cache prune (3 days) | 6 h | `server.js:936` → `tts.js:248` |
-| narration/stream pre-warm | 15 s | `broadcaster.js:151` |
-| segment + viewer reaper | 5 s check, 25 s cutoff | `broadcaster.js:152-156` |
-| live-stream health check | on demand and after a scan | `server.js:146`, `:568` → `iptv.js` |
+| schedule top-up | 10 min | `server.js:956` → `ensureSchedule` |
+| auto-scan check | 60 s | `server.js:964-968` |
+| TTS cache prune (3 days) | 6 h | `server.js:958` → `tts.js:248` |
+| narration/stream pre-warm | 15 s | `broadcaster.js:183` |
+| segment + viewer reaper | 5 s check, 25 s cutoff | `broadcaster.js:184-188` |
+| live-stream health check | on demand and after a scan | `server.js:147`, `:604` → `iptv.js` |
 
 Every timer is `setInterval` on the event loop, none is `unref`d — that is why the process stays alive
 between requests, and why a timer that throws is caught at its own call site rather than at the top.
@@ -184,7 +184,7 @@ between requests, and why a timer that throws is caught at its own call site rat
 
 The rule is that a broken piece degrades and the channel keeps airing:
 
-- no ffmpeg, a bad file or a failed probe → the test card (`broadcaster.js` shows a generated card);
+- no ffmpeg, a bad file or a failed probe → a card (`broadcaster.js` shows the silent tuning card until the channel has put a frame on air, the test card after that);
 - no Piper → the announcement is skipped, the program still plays;
 - no GPU → x264 (`hw.js:67`);
 - no `yt-dlp` → a download fails with its reason in `ads.error`, and a music channel says so on the run;

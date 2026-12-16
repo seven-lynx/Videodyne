@@ -272,7 +272,8 @@ media is reported `missing` by `GET /api/channels/:id/sources` rather than quiet
 A channel the owner made starts with **advert breaks off** (`channels.ads = 0`): their broadcast, their
 choice. The tick is on the create form and in the **Ads** column, and switching it changes that channel's
 future guide and nothing else. Removing every source empties the channel without deleting it - its name,
-number, logo and picks are kept, so it comes back when a folder does - and `DELETE /api/channels/:id`
+number, logo and picks are kept, so it comes back when a folder does, and Setup > Channels says why it is
+empty meanwhile (`why` on the row, `GET /api/channels?all=1`) - and `DELETE /api/channels/:id`
 removes the record too, or the next plan would build the channel straight back.
 
 Two rules follow from the key being the name. **Renaming is `name_override`**, never the group: a rename
@@ -382,7 +383,7 @@ the next free slot in its own band instead of renumbering every channel below it
 | `600-699` | live channels, one per stream |
 | `800-899` | the radio stations (`Cadence 103.2`) |
 
-`number` is assigned when the channel is created (`src/channels.js:164-181`, used at `:661`), and a
+`number` is assigned when the channel is created (`src/channels.js:164-181`, used at channels.js:661`), and a
 channel that exists keeps the number it has. `PUT /api/channels/:id` (`src/server.js:362-375`) lets the
 owner pin one by hand, and that number is **locked** (`channels.number_locked`): the pass below moves
 every other channel and never that one.
@@ -407,14 +408,14 @@ hundreds of live streams fill `600-799` and then `900` and up, never a number a 
 | the franchise roster, its member patterns and the order it plays in | `src/franchises.js` |
 | the bands, and the number a network reserves | `src/channels.js:146-181` |
 | the one-time pass that lays an existing guide out | `src/channels.js:822` |
-| the music families and the station dial positions | `MUSIC_FAMILIES` (`src/channels.js:195-236`), and the lookup that picks one (`musicFamily`, `:237-251`) |
+| the music families and the station dial positions | `MUSIC_FAMILIES` (`src/channels.js:195-236`), and the lookup that picks one (`musicFamily`, channels.js:237-251`) |
 | the genres that reach a channel but no station | `videoOnly` rows in `src/channels.js:217-227` |
 | the music channels the Channels tab offers, the curator behind each, and the ones the owner pasted | `src/music.js` (the rows, `musicCatalog`, `musicOwned`, `channelUrl`, `addMusicLibrary`, `seedPlaylistChannels` for the three rows that air as a channel of their own, `GET /api/music`, `POST /api/music/channels`), `musicGenres` (`src/channels.js`) for the genres a pasted channel may be filed under, `tools/music.mjs` (the check) |
 | a YouTube channel read as music videos: the artist split, the source's genres, and the Videos tab | `artistAndTitle` + `libraryGenres` + `scanUrl` (`src/youtube.js`), `libraries.genres` (`src/db.js:23`), the `youtube_music` branch of `scanLibrary` (`src/scanner.js:134-137`) |
 | the era table | `src/channels.js:283-293` |
 | the catch-alls | `src/channels.js:303-308` |
 | a starter pack's one channel, and the set chip it is under instead | `channel_group` + `group_mode='single'` on its `libraries` row (`src/starter.js`); `stampChannelSets` (`src/channels.js:485-500`) |
-| the place an antenna source was installed for, and the chip and cap it changes | `libraries.antenna` (`src/db.js:22`), `installAntenna` (`src/iptv.js:176-192`), `ANTENNA_CHIP` + `syncLiveChannels` (`src/channels.js:435`, `:739-801`) |
+| the place an antenna source was installed for, and the chip and cap it changes | `libraries.antenna` (`src/db.js:22`), `installAntenna` (`src/iptv.js:176-192`), `ANTENNA_CHIP` + `syncLiveChannels` (`src/channels.js:435`, channels.js:739-801`) |
 | the countries, broadcast areas and cities a source can be installed for | `src/places.js` (the parse, the cache and the address), `GET /api/live/places`, `POST /api/live/antenna` (`src/server.js:626-633`) |
 | the `network` and `number_locked` columns | `src/db.js:55-62` (fresh), `src/db.js:234-237` (upgrade) |
 | the row the API sends, `network` and `medium` included | `CHANNEL_COLUMNS` (`src/channels.js:182`) |
