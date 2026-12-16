@@ -2309,7 +2309,7 @@ async function tabChannels(body) {
       return h('tr', { class: 'chrow', 'data-n': `${c.name} ${c.number} ${c.key}`.toLowerCase(), 'data-id': c.id, 'data-items': c.item_count, style: c.item_count ? '' : 'opacity:.45' },
         h('td', {}, h('input', { type: 'number', value: c.number ?? '', min: 1, onchange: (e) => patch({ number: Number(e.target.value) }) })),
         h('td', {}, h('input', { type: 'text', value: c.name, style: 'width:100%', onchange: (e) => patch({ name: e.target.value === c.auto_name ? '' : e.target.value }) })),
-        h('td', {}, ({ movie: 'Movies', music: 'Music', clips: 'TV', radio: 'Radio', live: 'Live' }[c.kind] || 'TV')), h('td', { title: c.kind === 'live' ? '' : c.item_count ? (c.waiting ? `${c.waiting} of ${c.shows} shows have no airing in the window yet` : 'Every show in this channel has an airing in the window') : 'Nothing is in this channel: its library was removed or no longer has matching content. It stays here so your name and number come back if it returns.' }, c.kind === 'live' ? (c.item_count ? 'on air' : 'dead') : c.item_count ? `${c.item_count}${c.waiting ? ` · ${c.waiting} waiting` : ''}` : 'empty'),
+        h('td', {}, ({ movie: 'Movies', music: 'Music', clips: 'TV', radio: 'Radio', live: 'Live' }[c.kind] || 'TV')), h('td', { title: c.kind === 'live' ? '' : c.item_count ? (c.waiting ? `${c.waiting} of ${c.shows} shows have no airing in the window yet` : 'Every show in this channel has an airing in the window') : (c.why || 'Nothing is in this channel: its library was removed or no longer has matching content. It stays here so your name and number come back if it returns.') }, c.kind === 'live' ? (c.item_count ? 'on air' : (c.why || 'dead')) : c.item_count ? `${c.item_count}${c.waiting ? ` · ${c.waiting} waiting` : ''}` : (c.why || 'empty')),
         h('td', { class: 'note' }, c.key.replace(/^(tv|movie):/, '')),
         h('td', {}, h('input', { type: 'checkbox', checked: !!c.enabled, onchange: (e) => patch({ enabled: e.target.checked }) })),
         // another channel's breaks are not what this switch changes, so the server re-plans only this one
@@ -2736,7 +2736,7 @@ function binariesRows(bins, shell, served) {
 }
 
 async function tabDiagnostics(body) {
-  const [st, served, devs] = await Promise.all([api('/api/status'), api('/api/tools').catch(() => null), api('/api/devices').catch(() => ({ devices: [] }))]);
+  const [st, served, devs, chans] = await Promise.all([api('/api/status'), api('/api/tools').catch(() => null), api('/api/devices').catch(() => ({ devices: [] })), api('/api/channels?all=1').catch(() => [])]);
   const bins = st.binaries || {};
   // one request to the shell, and only where there is a shell to ask
   const shell = desktopDeps ? await desktopDeps.state().catch(() => null) : null;
@@ -2777,6 +2777,15 @@ async function tabDiagnostics(body) {
     row('YouTube resolves', st.yt && st.yt.failed
       ? `${st.yt.failed} failed since start-up — ${st.yt.reason || 'no reason given'}`
       : 'none have failed', st.yt && st.yt.failed ? 'err' : ''),
+    // A channel with nothing in it read '0' and nothing else, so the four faults behind one - a dead stream, a
+    // switched-off source, a source never probed, a source with nothing scanned - all looked alike. The Channels
+    // tab carries the sentence on the row; this repeats the last of them, where somebody debugging looks first.
+    (() => {
+      const empty = (Array.isArray(chans) ? chans : []).filter((c) => !c.item_count);
+      if (!empty.length) return row('Empty channels', 'none');
+      const last = empty[empty.length - 1];
+      return row('Empty channels', `${empty.length}, the last is ${last.name} — ${last.why || 'no reason recorded'}`, 'note');
+    })(),
     // A bare count says a channel has viewers and nothing about who they are; the paired devices name
     // themselves (`src/devices.js` `last_channel`, written once a minute), so a face is given where the
     // server has one and the count stands where it does not - an IPTV player holds the shared key and is

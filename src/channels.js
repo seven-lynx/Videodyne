@@ -1193,3 +1193,60 @@ export function libraryUnits(db, libraryId, { path: sub = '', q = '', offset = 0
 export function musicGenres() {
   return MUSIC_FAMILIES.map((f) => ({ tag: f.genres[0], brand: f.brand, videoOnly: !!f.videoOnly }));
 }
+
+// ---- why an empty channel is empty ---------------------------------------
+
+// Why a channel has nothing in it, in one sentence, for the row that drew a bare `0`. The faults behind an
+// empty channel are not one: a stream the health pass found dead, a source the owner switched off, a source
+// scanned but never probed, and a source with nothing scanned at all are four different fixes, and until
+// this existed they all read the same. Every fact here is one the planner and the health pass already
+// wrote - no column is added, and a client that ignores `why` parses the row unchanged.
+//
+// It sits at the tail of the module on purpose: a doc that cites `channels.js:<line>` is held to the tree by
+// `test/doc-anchors.test.js`, and an insert above them moves every one of those citations.
+//
+// The last sentence is the honest one: `inferChannels` decides a genre channel's membership through its own
+// unit logic, which a walk of `items` cannot re-derive, so a channel whose library does hold probed items
+// says that nothing in it matches rather than guessing which of the four it was.
+const WHAT_WHEN = (ms) => `${new Date(Number(ms)).toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+
+/** `Map<channel id, why>` for every channel whose `item_count` is 0. */
+export function emptyWhy(db) {
+  const why = new Map();
+  const libs = new Map(db.prepare('SELECT id, enabled, channel_group FROM libraries').all().map((l) => [l.id, l]));
+  const counted = new Map(db.prepare('SELECT library_id, COUNT(*) AS items, SUM(COALESCE(probed, 0)) AS probed FROM items GROUP BY library_id').all()
+    .map((r) => [r.library_id, r]));
+  // a picked channel keeps its sources when it empties - the one record that still names what it asks for
+  const picks = new Map();
+  for (const s of db.prepare('SELECT channel_key, library_id FROM custom_channel_sources').all()) {
+    if (!picks.has(s.channel_key)) picks.set(s.channel_key, new Set());
+    picks.get(s.channel_key).add(s.library_id);
+  }
+  // `group:<slug>` is every library that carries that channel group, which is how inferChannels builds one
+  const groups = new Map();
+  for (const [id, l] of libs) {
+    if (!l.channel_group) continue;
+    const key = `group:${slug(l.channel_group)}`;
+    if (!groups.has(key)) groups.set(key, new Set());
+    groups.get(key).add(id);
+  }
+  const live = new Map(db.prepare('SELECT channel_id AS id, alive, checked, library_id FROM live_streams WHERE channel_id IS NOT NULL').all()
+    .map((r) => [r.id, r]));
+  const ofSources = (ids) => {
+    const all = [...ids];
+    if (all.length && all.every((id) => libs.get(id)?.enabled === 0)) return 'library off';
+    const items = all.reduce((n, id) => n + (counted.get(id)?.items || 0), 0);
+    if (!items) return 'nothing scanned in its genres';
+    const probed = all.reduce((n, id) => n + (counted.get(id)?.probed || 0), 0);
+    return probed ? 'nothing in its library matches it now' : 'every item unprobed';
+  };
+  for (const c of db.prepare('SELECT id, key, kind FROM channels WHERE item_count = 0').all()) {
+    if (c.kind !== 'live') { why.set(c.id, ofSources(picks.get(c.key) || groups.get(c.key) || libs.keys())); continue; }
+    const st = live.get(c.id);
+    if (!st) { why.set(c.id, 'its stream is gone'); continue; }
+    if (libs.get(st.library_id)?.enabled === 0) { why.set(c.id, 'library off'); continue; }
+    if (st.alive === 0) { why.set(c.id, st.checked ? `stream down since ${WHAT_WHEN(st.checked)}` : 'stream down, never checked'); continue; }
+    why.set(c.id, 'not checked yet');
+  }
+  return why;
+}

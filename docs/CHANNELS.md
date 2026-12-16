@@ -272,7 +272,8 @@ media is reported `missing` by `GET /api/channels/:id/sources` rather than quiet
 A channel the owner made starts with **advert breaks off** (`channels.ads = 0`): their broadcast, their
 choice. The tick is on the create form and in the **Ads** column, and switching it changes that channel's
 future guide and nothing else. Removing every source empties the channel without deleting it - its name,
-number, logo and picks are kept, so it comes back when a folder does - and `DELETE /api/channels/:id`
+number, logo and picks are kept, so it comes back when a folder does, and Setup > Channels says why it is
+empty meanwhile (`why` on the row, `GET /api/channels?all=1`) - and `DELETE /api/channels/:id`
 removes the record too, or the next plan would build the channel straight back.
 
 Two rules follow from the key being the name. **Renaming is `name_override`**, never the group: a rename
