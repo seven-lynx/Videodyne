@@ -23,6 +23,7 @@ The complete feature list, by area. For what's new in each version see the [rele
 - **Station logos in one click**: Setup > Channels can fetch US, Canada and UK logos, and the streaming services (Apple TV+, Netflix, Hulu, Max, Prime Video, Paramount+, Peacock), from [tv-logos](https://github.com/tv-logo/tv-logos) for your studio and group TV, movie and clips channels. The download runs in the background (close Setup and keep watching), an existing logo is never replaced, and IPTV, YouTube, starter, live, music, radio and roster channels are left alone.
 - Minimum channel size, genre channels for every show, movie studio/decade channels and the films needed for a studio channel are all adjustable.
 - Channel search box, and *Enable shown* for bulk switching. Empty channels (their library was removed) are marked *empty* and can be removed with one click.
+- **Five sections, one screen's worth at a time**: Setup > **Channels** opens on Signature packs, Music channels, Live, Custom channel and All channels, each a collapsed section carrying how many rows it holds, with a chip row above them that opens the one you name and scrolls to it. The channel table is not drawn until **All channels** is opened, the form for a channel of your own sits behind **New channel**, and the sections you leave open are the ones you find open next time.
 
 ## Music videos
 
