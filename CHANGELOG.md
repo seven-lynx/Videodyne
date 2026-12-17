@@ -93,6 +93,10 @@ here.
 
 ### Fixed
 
+- **Two code spans in the channel reference close where they mean to.** `docs/CHANNELS.md` closed two spans it
+  never opened, so two rows under *Where this lives* drew the sentence around their citation as code. Both now
+  name their function and line range the way the neighboring rows do. `docs/CHANNELS.md`.
+
 - **A music channel that is still tuning in shows a tuning card instead of the test card and its tone.** A
   channel's first `yt:` resolve is cold, and a first piece that produced nothing fell straight through to
   the SMPTE bars and their 1 kHz tone - which is why the three playlist rotations opened on a test card and
