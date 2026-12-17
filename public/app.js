@@ -2735,6 +2735,80 @@ function binariesRows(bins, shell, served) {
   return { rows, status };
 }
 
+// ---- Adverts on air: the spot this window's own picture is on, and the two presses that screen it ----
+/**
+ * What the picture in this window is on, asked of the channel's own encoder
+ * (`GET /api/channels/:id/watching`, `src/adreview.js`): the spot's title, the channel it airs on, how
+ * long it has been running and the level it airs at, with **Quieter** and **Remove from the pool** beside
+ * it. The server owns every answer, and `at` is this player's own `currentTime`, so a pause keeps naming
+ * the spot it stopped on rather than whatever is airing now.
+ *
+ * A press never touches the copy already being encoded: a level applies from the spot's next airing, and a
+ * removal frees the slot for another spot. That is the one sentence under the buttons, because a listener
+ * who expected the picture to go quiet this second would read silence as a press that failed.
+ *
+ * The block keeps the last spot it saw - a break ending while the panel is open is not an error - and it
+ * stops asking the moment the dialog it was drawn in is gone, the way the binary rows do.
+ */
+function adReviewBlock() {
+  const text = h('span', { class: 'note' }, 'nothing is playing in this window');
+  const quieter = h('button', { class: 'sm', disabled: true }, 'Quieter (-3 dB)');
+  const remove = h('button', { class: 'sm', disabled: true }, 'Remove from the pool');
+  const box = h('div', {},
+    h('div', { class: 'row2' }, h('label', { style: 'width:280px' }, 'Adverts on air'), text),
+    h('div', { class: 'row2' }, h('label', { style: 'width:280px' }, ''), quieter, remove),
+    h('p', { class: 'note' }, 'A press applies from this spot\'s next airing: nothing is downloaded and nothing is re-made. Remove takes it off every channel and deletes the file.'));
+  let seen = null;   // the last spot this window was on: kept through the break's end, replaced by the next one
+  let timer = null;
+
+  const setLine = (value, cls = 'note') => { text.className = cls; text.textContent = value; };
+  const draw = () => {
+    quieter.disabled = remove.disabled = !seen || seen.removed || S.playingVod != null;
+    if (S.playingVod != null) return setLine('On demand has no adverts to screen.');
+    if (S.playing == null) return setLine('Nothing is playing in this window.');
+    if (!seen) return setLine('No advert has aired on this window yet.');
+    const level = seen.removed ? 'removed from the pool' : seen.gain ? `${seen.gain} dB` : 'at its own level';
+    const where = seen.onAir ? `${seen.channel} · ${Math.max(0, Math.round(seen.elapsed))}s in` : `last seen on ${seen.channel}, not on air now`;
+    setLine(`${seen.title} · ${where} · ${level}${seen.onAir && video.paused ? ' · paused on this spot' : ''}`, seen.removed ? 'note' : '');
+  };
+
+  const act = async (what) => {
+    const id = seen?.id;
+    if (id == null) return;
+    if (what === 'remove' && !confirm(`Take "${seen.title}" out of the pool for good? It stops airing on every channel and its file is deleted.`)) return;
+    quieter.disabled = remove.disabled = true;
+    try {
+      if (what === 'gain') {
+        const r = await api(`/api/ads/${id}/gain`, { method: 'POST', body: { channel: S.playing } });
+        seen = { ...seen, gain: r.gain };
+        say(`"${seen.title}" airs ${Math.abs(r.gain)} dB quieter from its next airing`);
+      } else {
+        await api(`/api/ads/${id}?channel=${encodeURIComponent(S.playing ?? '')}`, { method: 'DELETE' });
+        seen = { ...seen, removed: true };
+        say(`"${seen.title}" is out of the pool`);
+      }
+    } catch (e) { return setLine(e.message, 'err'); }
+    draw();
+  };
+  quieter.onclick = () => act('gain');
+  remove.onclick = () => act('remove');
+
+  const poll = async () => {
+    if (!box.isConnected || setupTab !== 'diagnostics') { clearInterval(timer); timer = null; return; }
+    const id = S.playing;
+    if (id == null || S.playingVod != null) return draw();
+    try {
+      const w = await api(`/api/channels/${id}/watching?at=${Math.max(0, Number(video.currentTime) || 0).toFixed(2)}`);
+      if (w.ad) seen = { ...w.ad, channel: w.channel?.name || `channel ${id}`, onAir: true, elapsed: w.at - (w.onSince ?? w.at) };
+      else if (seen) seen = { ...seen, onAir: false };
+    } catch { /* the channel went away: what this window last saw still stands */ }
+    if (id === S.playing) draw(); // the channel did not change while the answer was on its way
+  };
+  timer = setInterval(poll, 3000);
+  poll();
+  return box;
+}
+
 async function tabDiagnostics(body) {
   const [st, served, devs, chans] = await Promise.all([api('/api/status'), api('/api/tools').catch(() => null), api('/api/devices').catch(() => ({ devices: [] })), api('/api/channels?all=1').catch(() => [])]);
   const bins = st.binaries || {};
@@ -2805,6 +2879,9 @@ async function tabDiagnostics(body) {
         : 'Install a missing binary, or point FFMPEG_PATH, FFPROBE_PATH or YTDLP_PATH at it and restart: a missing one costs that one feature, never the channel. The encoder is chosen at start-up and proven with a real test encode, so the CPU is used whenever the GPU refuses the job.'),
   );
   if (buf && buf.note) body.append(h('p', { class: 'note' }, buf.note));
+  // The spot the picture is on, and the two presses a listener wants while a break they do not like is
+  // airing: the answer comes from this channel's own encoder (src/adreview.js)
+  body.append(adReviewBlock());
   // The desktop app's own update channel: it lived on Settings while that tab held everything, and it
   // belongs where a person looks when a channel will not play, which is this tab.
   if (desktopUpdates) body.append(desktopUpdatesBlock());

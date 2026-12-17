@@ -97,7 +97,7 @@ Two things make a tunnel different from a VPN:
   4 is not optional here. If the tunnel provider offers its own access policy (Cloudflare Access is the
   common one), put it in front as well: that gives you a real login page, per person, with no second app
   to install - the closest thing to "just a URL" that is also secure.
-- **`GET /api/*` and `GET /live/*` answer `Access-Control-Allow-Origin: *`** (`src/server.js:65`). That
+- **`GET /api/*` and `GET /live/*` answer `Access-Control-Allow-Origin: *`** (`src/server.js:66`). That
   is deliberate - it lets an IPTV web player on another origin read your guide - and it means a page on
   any website can read the guide and pull a stream if it knows the hostname. Treat the hostname as a
   secret, or put the provider's access policy in front, and do not publish it.
@@ -211,14 +211,14 @@ nothing and the rule has to go at the top. Then reach the port from outside the 
 Almost nothing in the server changes, which is the point of the shape: the TLS door is
 `VIDEODYNE_TLS_CERT`, `VIDEODYNE_TLS_KEY` and `VIDEODYNE_TLS_PORT` (`src/config.js:149-151`) and all three
 keep their values, and the playlist advertises its segments by bare file name
-(`src/broadcaster.js:270`), so there is no address in the output for a relay to rewrite. What you add at
+(`src/broadcaster.js:276`), so there is no address in the output for a relay to rewrite. What you add at
 home is a firewall rule that admits `8443` from the tunnel's address - after reading what is already
 admitted, because a rule scoped wider than the tunnel covers it and a narrower one beside it changes
 nothing.
 
 A rule at home is half of that end. Something has to be holding the port, and a rule that admits
 nothing looks exactly like a tunnel that carries nothing until you look. The TLS door listens on the
-same host as the plaintext one (`src/server.js:936`), so a server left on its default `127.0.0.1`
+same host as the plaintext one (`src/server.js:942`), so a server left on its default `127.0.0.1`
 (`src/config.js:127`) answers no tunnel address at all; `VIDEODYNE_HOST=::` gives one dual-stack
 socket, and `Get-NetTCPConnection -LocalPort 8443 -State Listen` names the address it bound and the
 process holding it. In the container the port is the one published rather than the one inside, and the
@@ -418,7 +418,7 @@ page then shows the **access key** an app or a script uses instead of logging in
 
 What the password covers (`src/auth.js:14`): everything under `/api/`, `/live/`, `/iptv/`, `/auto/`,
 `/lineup*`, `/discover.json` and `/device.xml`. What it does not cover: the web UI's own files, served
-from `public/` at `/` (`src/server.js:594`), and `/healthz`. A stranger who reaches the port therefore
+from `public/` at `/` (`src/server.js:595`), and `/healthz`. A stranger who reaches the port therefore
 gets the shell of the page and a `401` on the data behind it - the password protects the library and the
 streams, not the fact that a server is there. A wrong password costs the next attempt 0.6 s, capped at
 3 s, and the delay decays after a quiet minute (`src/auth.js:24-28`): a speed bump, not a defence, which

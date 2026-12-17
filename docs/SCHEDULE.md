@@ -14,7 +14,7 @@ program is usually several blocks — the content slices and the adverts between
 | `HORIZON_HOURS` | 14 | how far ahead every channel is planned |
 | `HISTORY_HOURS` | 2 | a channel with no schedule starts no earlier than this, so a fresh install does not backfill yesterday |
 | prune cut-off | 3 h | everything that ended earlier is deleted (`scheduler.js:612-619`) |
-| top-up | every 10 min | `server.js:928`; a broadcaster that finds a hole calls `ensureChannelSchedule` for its own channel |
+| top-up | every 10 min | `server.js:934`; a broadcaster that finds a hole calls `ensureChannelSchedule` for its own channel |
 
 The 14-hour horizon is the reason `iptvout.js` asks for 14 hours of guide (`iptvout.js:43`): asking
 for more leaves an IPTV player's grid blank at the end.
@@ -47,13 +47,13 @@ aired — which is why a restart continues the series rather than starting it ag
 ### Which show goes next
 
 Every pick starts from what the channel has **not aired in the window**. `dueOrder`
-(`scheduler.js:722`) reads the last airing of each show out of `programmes`, and a show with no row is
+(`scheduler.js:723`) reads the last airing of each show out of `programmes`, and a show with no row is
 due before any show that has one. Nothing is stored to remember a position — a pick writes the row the
 next pick reads — so a cold window works through the channel's shows once each before repeating any,
 and a restart carries on with the cycle rather than starting it again.
 
 Once every show has had its turn the draw is daypart-weighted **inside the oldest band**: `byKey`
-(`scheduler.js:741`) narrows the pool to `max(3, ceil(shows/8))` of the shows that aired longest ago.
+(`scheduler.js:742`) narrows the pool to `max(3, ceil(shows/8))` of the shows that aired longest ago.
 That is what a channel bigger than its window needs — the shows that have waited are the ones on offer,
 and each pick moves one of them to the back.
 
@@ -169,9 +169,9 @@ the broadcaster plays a test card for it.
 
 ## 8. Why a rescan does not reshuffle the guide
 
-`runScan` (`server.js:115-167`) records how many upcoming programs each channel has **before**
+`runScan` (`server.js:116-168`) records how many upcoming programs each channel has **before**
 scanning, then again after, and re-plans only the channels that lost some (their media vanished). A
-scan that found no change does not even rebuild the channel list (`server.js:127`). That is what keeps
+scan that found no change does not even rebuild the channel list (`server.js:128`). That is what keeps
 "what's on at 8" stable across an hourly rescan — the alternative, re-planning everything, would change
 the answer every hour.
 
@@ -183,5 +183,5 @@ the answer every hour.
   item query is empty (`scheduler.js:347`). A channel in the guide with nothing on it therefore
   means "every item on it is unprobed", which is a scanning problem, not a scheduling one.
 - A hole found at play time → the broadcaster calls `ensureChannelSchedule` for its own channel only
-  (`broadcaster.js:285`, via `ensureChannelSchedule`, `scheduler.js:620-626`).
+  (`broadcaster.js:291`, via `ensureChannelSchedule`, `scheduler.js:620-626`).
 

@@ -260,7 +260,7 @@ export function status(o = {}) {
 /**
  * Point `cfg` at whatever an earlier run (or the install just finished) left on disk. This is the
  * whole integration: 16 `cfg.ffmpeg` readers, 9 `cfg.ytdlp` and 21 `cfg.fontFile` already read the
- * object, and `src/server.js:61-64` re-points `cfg.height` the same way. A value that still resolves
+ * object, and `src/server.js:62-65` re-points `cfg.height` the same way. A value that still resolves
  * is never overruled - an owner who set `FFMPEG_PATH` keeps it. Returns the ids it moved.
  */
 export function adopt(o = {}) {

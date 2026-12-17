@@ -101,6 +101,8 @@ The complete feature list, by area. For what's new in each version see the [rele
   - **Long ad-break compilations** supported: each break plays a random chunk, like joining a recorded break in progress.
   - **Era-matched adverts**: the year is read from an ad's title or folder name (`1994`, `1990s`, `80s`) and ads from the program's era are preferred. The preference is a ranking rather than a coin toss, so re-planning the same window plans the same order.
   - No pack is added for you and no advert airs until ad breaks are switched on: the catalog is an offer, not a default, and your own folders and links work the same way.
+- **Screen a spot while it airs**: Setup > Diagnostics names the advert this window's own picture is on — its channel, how long it has been running and the level it airs at — and a pause keeps it on the spot you stopped on. **Quieter** takes 3 dB off that spot for every future airing, down to −24 dB, and **Remove from the pool** takes it off every channel's breaks and deletes the file, behind a confirm. Both apply from the spot's next airing, so nothing is downloaded or re-made, and both are written to a record that outlives the spot: the title, the source and the channel.
+
 - **Channel logos / name bug** on programs: a network or station wears its own mark, you can upload one to replace it, and a channel with neither shows its name.
 - **Station idents**: a short ident before each program: a generated card (big channel number and name), or **your own clips** from a folder added as *Station idents / bumpers* (up to 20 seconds each; the one named for the channel's network plays first, otherwise one at random).
 - **Closedown**: an overnight test card ("Off air") in a time window you choose, shown in the guide too.

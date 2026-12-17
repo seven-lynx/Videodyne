@@ -122,6 +122,30 @@ test('the strip is seven tabs, and each holds what its name says', () => {
     'the theme picker is not the section of Presentation that draws it');
 });
 
+// Screening a spot is a read and two presses, and all three belong to one section of one tab: a bullet
+// that named the spot without reaching the routes would read as a panel that does nothing, and a removal
+// that took a file away on one click would be the one press nobody forgives.
+test('Diagnostics names the advert on air, and says what a press will do', () => {
+  const diagnostics = web.slice(web.indexOf('async function tabDiagnostics(body)'), web.indexOf('async function networkBlock(box)'));
+  assert.ok(diagnostics.includes('adReviewBlock()'), 'the advert on air is drawn nowhere on Diagnostics');
+  const at = web.indexOf('function adReviewBlock()');
+  assert.ok(at > 0, 'the block is dispatched but never defined');
+  const block = web.slice(at, web.indexOf('async function tabDiagnostics(body)'));
+  for (const drawn of ['Adverts on air', 'Quieter (-3 dB)', 'Remove from the pool', 'next airing']) {
+    assert.ok(block.includes(drawn), `the panel never says "${drawn}"`);
+  }
+  // one route for the read and one per press, and the removal is asked about before the file goes
+  for (const route of ['/watching?at=', '/gain', 'method: \'DELETE\'', 'confirm(']) {
+    assert.ok(block.includes(route), `the panel never reaches ${route}`);
+  }
+  // the poll is this player's clock and this dialog's lifetime: a pause must not be read as "no advert"
+  assert.ok(block.includes('video.currentTime') && block.includes('isConnected'),
+    'the poll does not follow the picture, or outlives the dialog it was drawn in');
+  assert.ok(block.includes('video.paused') && block.includes('paused on this spot'),
+    'a pause is not said out loud, so a frozen title looks like a live one');
+});
+
+
 // A tab that moves leaves its name behind in every document that sends a person there, and this plan met
 // that three times: the Music videos tab left and `docs/FEATURES.md` still pasted a playlist on it, the
 // Live TV tab left and four documents still sent a reader to it, and the ten tabs became seven while

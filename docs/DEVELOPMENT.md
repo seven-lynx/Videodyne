@@ -50,11 +50,11 @@ then enforces it in both directions. Inside a protected prefix (`/api/`, `/live/
 `docs/API.md` why it is deliberately open.
 
 **Add a setting.** `DEFAULTS` in `src/db.js` (and `RANGES`/`ENUMS` if it is bounded or enumerated);
-validation in `PUT /api/settings` (`server.js:413-430`) only when `fitSetting` cannot express the rule;
+validation in `PUT /api/settings` (`server.js:709-717`) only when `fitSetting` cannot express the rule;
 `docs/SETTINGS.md` (enforced by the test); and decide its effect — add it to `scanKeys` if it needs no
-re-plan, or to `inferKeys` if it changes which channels exist (`server.js:419-423`).
+re-plan, or to `inferKeys` if it changes which channels exist (`server.js:724-725`).
 
-**Add a library type.** The whitelist in `POST /api/libraries` (`server.js:190`), the dispatch in
+**Add a library type.** The whitelist in `POST /api/libraries` (`server.js:191`), the dispatch in
 `scanLibrary` (`scanner.js:127-136`), the channel inference in `channels.js` (what kind of channel it
 becomes), the type list in `docs/API.md` (enforced by the test), and `docs/FEATURES.md`.
 
@@ -82,7 +82,7 @@ framework, no bundler, ever.
 A `file.js:N` is a citation and the suite checks it: `test/doc-anchors.test.js` holds every one in
 `docs/`, the README and the four code trees to the module it names — the line exists, it is not blank,
 and a sentence that names a symbol may not point outside it. So name the symbol first (`pickFiller`,
-`broadcaster.js:493`) and let the number follow; a bare number with nothing beside it is the one that
+`broadcaster.js:507`) and let the number follow; a bare number with nothing beside it is the one that
 goes stale while every test stays green, which is how eight anchors came to point at blank lines (#36).
 Adding a note to the top of a module moves every anchor below it: the documents move in that commit.
 

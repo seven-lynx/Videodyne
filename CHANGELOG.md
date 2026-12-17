@@ -13,6 +13,16 @@ here.
 
 ### Added
 
+- **The advert on air can be screened from Setup > Diagnostics.** While a channel plays, the tab names the
+  spot this window's own picture is on — its channel, how long it has been running and the level it airs at,
+  with a pause leaving it on the spot you stopped on — and offers two presses. **Quieter** takes 3 dB off that
+  spot for every future airing, down to −24 dB; **Remove from the pool** takes it off every channel's breaks
+  and deletes the file, behind a confirm. Both apply from the spot's next airing, so nothing is downloaded and
+  nothing is re-encoded, and both are written to `ad_actions` with the title, the source and the channel, where
+  the row outlives the spot. The picture is read from the channel's own encoder, so the panel follows what is
+  on screen instead of what the guide says. `src/broadcaster.js`, `src/scheduler.js`, `src/adreview.js`,
+  `public/app.js`. Proved by `test/ad-review.test.js` and `test/setup-dialog.test.js`.
+
 - **Setup > Access lists the devices that are paired, and un-pairs one at a time.** Each app that redeemed a
   pairing PIN is a row now: the name it was given (editable), the kind its user-agent names, when it paired,
   when it last asked for something, the address it asked from and the channel it is watching, with Remove -
