@@ -12,8 +12,11 @@ test('a few seconds without the mouse takes the cursor and the chrome away', () 
   assert.match(web, /const IDLE_MS = 3000;/, 'no idle delay is declared, so nothing re-arms the clock');
   assert.match(web, /addEventListener\('pointermove', wake, \{ passive: true \}\)/, 'a moving pointer never wakes the chrome');
   assert.match(rule('.player:fullscreen.fs-idle'), /cursor: none/, 'the pointer is still drawn while idle');
-  assert.match(css, /\.player:fullscreen\.fs-idle \.osd, \.player:fullscreen\.fs-idle \.transport \{ opacity: 0; pointer-events: none; \}/,
-    'the box and the transport do not leave with the pointer, or they still take clicks with no cursor to aim');
+  // the box, the transport and the card an episode's end draws (N1) are all chrome over the picture: one
+  // rule takes them away together, or the card sits over an idle picture nobody can point at
+  assert.match(rule('.player:fullscreen.fs-idle .osd, .player:fullscreen.fs-idle .transport, .player:fullscreen.fs-idle .nextup'),
+    /opacity: 0; pointer-events: none; /,
+    'the box, the transport and the next-episode card do not leave with the pointer, or they still take clicks with no cursor to aim');
 });
 
 test('a paused picture keeps its controls', () => {

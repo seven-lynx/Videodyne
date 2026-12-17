@@ -120,6 +120,20 @@ button, input, select, textarea { font: inherit; color: inherit; text-transform:
 .skipbtn { position: absolute; right: 16px; bottom: 66px; z-index: 6; padding: 6px 16px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .45); background: rgba(0, 0, 0, .55); color: #fff; font-weight: 700; letter-spacing: .02em; cursor: pointer; opacity: .72; transition: opacity .2s, background .2s; }
 .skipbtn:hover, .skipbtn:focus-visible { opacity: 1; background: rgba(0, 0, 0, .8); }
 .player:fullscreen .skipbtn { bottom: 92px; font-size: 1.4em; padding: 8px 22px; }
+/* Next up (N1): the card an episode draws when it ends, over the bottom-left of the picture - the side Skip
+   Ads does not use, since that one only ever appears on a channel. On the same kind of plate, above the OSD
+   and the CRT texture (2), below the setup dialog (50), and it steps out of the way with the transport: the
+   idle rule further down takes it with the rest of the chrome. */
+.nextup { position: absolute; left: 16px; bottom: 66px; z-index: 6; width: min(420px, 70vw); padding: 12px 16px;
+  border-radius: 12px; border: 1px solid rgba(255, 255, 255, .28); background: rgba(0, 0, 0, .68); color: #fff;
+  transition: opacity .2s; }
+.nextup-sub { font-size: .78em; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+.nextup-title { font-weight: 700; margin: 4px 0 10px; }
+.nextup-btns { display: flex; gap: 8px; }
+.nextup-btns button { padding: 6px 14px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .45);
+  background: rgba(0, 0, 0, .55); color: #fff; font-weight: 700; cursor: pointer; }
+.nextup-btns button:hover, .nextup-btns button:focus-visible { background: rgba(0, 0, 0, .8); }
+.player:fullscreen .nextup { bottom: 92px; font-size: 1.25em; }
 /* TV mode's way out (desktop/main.js, "TV mode"): the shell is on the whole screen, so something on the
    screen has to close it. The footer carries the button while the guide is up (index.html, `#tvExit`), and
    this chip carries it while the picture fills the screen instead - bottom right, on the same kind of plate
@@ -481,4 +495,4 @@ textarea { width: 100%; min-height: 80px; }
    brings all three back - the box's own clock runs on `armOsd`, so it is held up rather than falling away under
    the mouse. A paused picture never gets the class: JavaScript does not set it while `video.paused`. */
 .player:fullscreen.fs-idle { cursor: none; }
-.player:fullscreen.fs-idle .osd, .player:fullscreen.fs-idle .transport { opacity: 0; pointer-events: none; }
+.player:fullscreen.fs-idle .osd, .player:fullscreen.fs-idle .transport, .player:fullscreen.fs-idle .nextup { opacity: 0; pointer-events: none; }
