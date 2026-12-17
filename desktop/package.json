@@ -1,6 +1,6 @@
 {
   "name": "videodyne-desktop",
-  "version": "0.6.2",
+  "version": "0.6.3",
   "description": "Videodyne desktop client: your Videodyne server's channels in a window",
   "main": "main.js",
   "private": true,
