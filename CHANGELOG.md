@@ -99,7 +99,7 @@ here.
   function is declared on, which is the one fact a span cannot change under it. `docs/BROADCAST.md`.
 
 - **The client table and four glossary rows name what the tree holds.** Every figure in `docs/CLIENTS.md` had
-  drifted: `app.js` is 3174 lines rather than 2520, the phone flavor 1129, the shared Android source 3200,
+  drifted: `app.js` is 3231 lines rather than 2520, the phone flavor 1129, the shared Android source 3200,
   Roku 4641 in 27 files, and the desktop shell 964. All of them are the same expression the page already
   names, re-read on 2026-12-17. `docs/GLOSSARY.md` pointed **program** and **block** at the ads table and
   **show** and **item** at the wrong rows; the four now cite the tables they describe. `docs/CLIENTS.md`,

@@ -5,7 +5,7 @@ Five ways to watch, one server. Everything a client needs comes from the HTTP AP
 
 | Client | Where | Language | Lines | Playback |
 |---|---|---|---|---|
-| Web UI | `public/` | vanilla JS, no framework and no bundler | 3174 (`app.js`) + 42.4 KB CSS | `hls.js` from `/vendor/`, or native HLS on Safari |
+| Web UI | `public/` | vanilla JS, no framework and no bundler | 3231 (`app.js`) + 43.0 KB CSS | `hls.js` from `/vendor/`, or native HLS on Safari |
 | Android TV / Fire TV | `android/`, the `tv` flavor | Kotlin, Jetpack Compose, Media3 | 1137 in `src/tv` + 3200 shared | ExoPlayer |
 | Android (phone) | `android/`, the `phone` flavor | Kotlin, Jetpack Compose, Media3 | 1129 in `src/phone` + 3200 shared | ExoPlayer |
 | Desktop | `desktop/`, packaged for Windows, Linux and Raspberry Pi OS | Electron shell + Node supervisor (`embedded.js`, `supervisor.js`) | 964 (818 `main.js`, 65 supervisor, 56 `preload.js`, 25 `connect.html`) | the web UI in a `BrowserWindow` |
