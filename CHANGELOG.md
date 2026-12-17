@@ -63,6 +63,14 @@ here.
 
 ### Changed
 
+- **Setup > Channels opens on five sections, not one long column.** Signature packs, Music channels, Live,
+  Custom channel and All channels are collapsed sections, each carrying the count of what it holds, with a
+  chip row above them that opens the one it names and scrolls to it. The channel table is not drawn at all
+  until **All channels** is opened, the form for a channel of your own sits behind **New channel** with its
+  title list height-capped, and the sections you close are the ones you find closed next time - per browser,
+  since that is where the view is kept. `public/app.js`, `public/style.css`. Proved by
+  `test/setup-dialog.test.js`.
+
 - **An empty channel says why it is empty.** A channel with nothing in it drew a bare `0`, and four different
   faults produced it: a stream the health pass found dead (`stream down since …`), a source you switched off
   (`library off`), a source scanned but never probed (`every item unprobed`), and a source with nothing
@@ -96,6 +104,10 @@ here.
   names, re-read on 2026-12-17. `docs/GLOSSARY.md` pointed **program** and **block** at the ads table and
   **show** and **item** at the wrong rows; the four now cite the tables they describe. `docs/CLIENTS.md`,
   `docs/GLOSSARY.md`.
+
+- **Two code spans in the channel reference close where they mean to.** `docs/CHANNELS.md` closed two spans it
+  never opened, so two rows under *Where this lives* drew the sentence around their citation as code. Both now
+  name their function and line range the way the neighboring rows do. `docs/CHANNELS.md`.
 
 - **A music channel that is still tuning in shows a tuning card instead of the test card and its tone.** A
   channel's first `yt:` resolve is cold, and a first piece that produced nothing fell straight through to
