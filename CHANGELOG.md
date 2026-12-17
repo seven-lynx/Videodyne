@@ -85,6 +85,13 @@ here.
 
 ### Fixed
 
+- **The client table and four glossary rows name what the tree holds.** Every figure in `docs/CLIENTS.md` had
+  drifted: `app.js` is 3174 lines rather than 2520, the phone flavor 1129, the shared Android source 3200,
+  Roku 4641 in 27 files, and the desktop shell 964. All of them are the same expression the page already
+  names, re-read on 2026-12-17. `docs/GLOSSARY.md` pointed **program** and **block** at the ads table and
+  **show** and **item** at the wrong rows; the four now cite the tables they describe. `docs/CLIENTS.md`,
+  `docs/GLOSSARY.md`.
+
 - **A music channel that is still tuning in shows a tuning card instead of the test card and its tone.** A
   channel's first `yt:` resolve is cold, and a first piece that produced nothing fell straight through to
   the SMPTE bars and their 1 kHz tone - which is why the three playlist rotations opened on a test card and
