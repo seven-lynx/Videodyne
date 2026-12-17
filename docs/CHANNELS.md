@@ -383,7 +383,7 @@ the next free slot in its own band instead of renumbering every channel below it
 | `600-699` | live channels, one per stream |
 | `800-899` | the radio stations (`Cadence 103.2`) |
 
-`number` is assigned when the channel is created (`src/channels.js:164-181`, used at channels.js:661`), and a
+`number` is assigned when the channel is created (`src/channels.js:164-181`, used at `channels.js:702`), and a
 channel that exists keeps the number it has. `PUT /api/channels/:id` (`src/server.js:362-375`) lets the
 owner pin one by hand, and that number is **locked** (`channels.number_locked`): the pass below moves
 every other channel and never that one.
