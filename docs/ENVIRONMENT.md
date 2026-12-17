@@ -31,7 +31,7 @@ Twenty-three names are read by the server. `Where` is the line that reads it —
 | `VIDEODYNE_TLS_CERT` | unset | `config.js:149` | the certificate the HTTPS listener serves, as a path; set it with the key or not at all |
 | `VIDEODYNE_TLS_KEY` | unset | `config.js:150` | the private key for that certificate; a pair that does not match stops the boot with both paths |
 | `VIDEODYNE_TLS_PORT` | `8443` | `config.js:151` | the HTTPS listener's port; `PORT` keeps answering plain http beside it (see *Exposure*) |
-| `VIDEODYNE_ECHO_URL` | `https://api.ipify.org` | `config.js:155` | the one URL Setup > Access may ask what public address the internet sees, and only when the button is pressed; empty disables the call, and the panel then reports the LAN addresses alone |
+| `VIDEODYNE_ECHO_URL` | `https://api.ipify.org` | `config.js:155` | the one URL Setup > Access may ask what public address the internet sees, and only when the button is pressed; empty disables the call, and the panel then reports the LAN addresses alone. The default reports a v4 address only, and `https://api64.ipify.org` reports whichever family the call reaches it on - which is the one a server answering on v6 needs, since an address with a colon is written as the name's `AAAA` record |
 | `VIDEODYNE_DDNS_HOST` | unset | `config.js:159` | the DuckDNS name that follows the address - the hostname alone, without `.duckdns.org`; empty leaves the update off |
 | `VIDEODYNE_DDNS_TOKEN` | unset | `config.js:160` | that name's update token, a secret: never logged, and empty leaves the update off the way an empty echo URL does |
 | `VIDEODYNE_DEBUG` | off | `broadcaster.js:168,216` | logs every tune-in with its timing breakdown |
@@ -188,7 +188,8 @@ at the house is the failure the certificate's 90 days hide until they lapse. Set
 and `VIDEODYNE_DDNS_TOKEN` and the server tells DuckDNS the new address once, when a look records that it
 changed - not on a timer, and never for a look that found the same address. The line it logs names the
 provider, the name and the outcome, and never the token or the URL that carried it. It is off until both
-values are set, and an unset one is not an error.
+values are set, and an unset one is not an error. The update names the record its address belongs to - a v6
+address as the name's `AAAA`, a v4 one as its `A` - so a door that answers on IPv6 alone still follows.
 
 **What the door has to carry.** The certificate is the cheap half. One channel at 720p is up to 3000
 kbit/s of upstream and 1080p doubles it (`src/hw.js:20-29`, the ladder `streamHeight` picks from), so the

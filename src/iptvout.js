@@ -103,10 +103,24 @@ export function registerIptvOut(app, db, getBroadcaster, getToken = () => '') {
     if (gone) return reply;
     if (!b.playlist()) { cleanup(); return reply.code(503).send('stream not ready'); }
     const keyArg = getToken() ? `&key=${encodeURIComponent(getToken())}` : '';
-    ff = spawn(cfg.ffmpeg, ['-nostdin', '-v', 'error', '-fflags', '+genpts', '-i', `http://127.0.0.1:${cfg.port}/live/${c.id}/index.m3u8?v=${viewer}${keyArg}`,
+    ff = spawn(cfg.ffmpeg, ['-nostdin', '-v', 'error', '-fflags', '+genpts', '-i', `${selfOrigin(cfg.host, cfg.port)}/live/${c.id}/index.m3u8?v=${viewer}${keyArg}`,
       '-c', 'copy', '-f', 'mpegts', '-mpegts_flags', '+resend_headers', 'pipe:1'], { stdio: ['ignore', 'pipe', 'inherit'] });
     ff.on('error', cleanup);
     ff.on('exit', () => { cleanup(); if (!reply.raw.writableEnded) reply.raw.end(); });
     return reply.header('Cache-Control', 'no-cache').type('video/mp2t').send(ff.stdout);
   });
+}
+
+/**
+ * Where the remux dials this server from inside (`/auto/v`, #293). A wildcard bind answers on loopback and a
+ * specific one does not: `VIDEODYNE_HOST=192.168.1.50` leaves nothing listening on `127.0.0.1`, so the
+ * loopback URL is a refused connection and the client that asked gets an empty stream. A host with a colon
+ * is an IPv6 literal and goes back into the brackets a URL needs. It is deliberately not `baseUrl`, which
+ * dials the request's own `Host`: a request that arrived through a tunnel would make the server hairpin
+ * through its own public name.
+ */
+export function selfOrigin(host, port) {
+  const asked = String(host || '').trim();
+  const bound = !asked || asked === '0.0.0.0' || asked === '::' ? '127.0.0.1' : asked;
+  return `http://${bound.includes(':') && !bound.startsWith('[') ? `[${bound}]` : bound}:${Number(port) || 8080}`;
 }

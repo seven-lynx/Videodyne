@@ -131,7 +131,7 @@ export function readConfig(env = process.env) {
     ffmpegDir: path.join(configDir, 'ffmpeg'),
     fontDir: path.join(configDir, 'fonts'),
     tmpDir: env.VIDEODYNE_TMP || env.WBTV_TMP || d.tmpDir,
-    browseRoots: (env.VIDEODYNE_BROWSE_ROOTS || env.WBTV_BROWSE_ROOTS || d.browseRoots.join(',')).split(',').map((s) => path.resolve(s.trim())).filter(Boolean),
+    browseRoots: (env.VIDEODYNE_BROWSE_ROOTS || env.WBTV_BROWSE_ROOTS || d.browseRoots.join(',')).split(',').map((s) => s.trim()).filter(Boolean).map((s) => path.resolve(s)),
     width: Number(env.VIDEODYNE_WIDTH || env.WBTV_WIDTH || 1280),
     height: Number(env.VIDEODYNE_HEIGHT || env.WBTV_HEIGHT || 720),
     crf: Number(env.VIDEODYNE_CRF || env.WBTV_CRF || 23),

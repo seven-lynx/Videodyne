@@ -43,8 +43,8 @@ export function ipKind(address) {
 const VIRTUAL = /^(vEthernet|Hyper-V|VMware|VirtualBox|vboxnet|tailscale|ZeroTier|zt|wg|tun|tap|utun|ppp|docker|br-|virbr|veth)/i;
 
 /**
- * The whole answer, from what the process can see without asking anyone: `{port, bind, lan, pair, tls,
- * echo, public}`. `pair` is the one row of `lan` a phone should type (`#193`).
+ * The whole answer, from what the process can see without asking anyone: `{port, bind, lan, lan6, pair,
+ * tls, echo, public}`. `pair` is the one row of `lan` a phone should type (`#193`).
  * `interfaces` is injected by the suite (a workstation's real addresses are not a fixture); `tls` is
  * `statusOf(tlsState)` from `src/tls.js`, and `last` is `recall(db)`.
  */
@@ -60,14 +60,22 @@ export function describe(o = {}) {
   const echoUrl = o.echoUrl === undefined ? DEFAULT_ECHO : String(o.echoUrl);
   const last = o.last || null;
   const lan = [];
+  const lan6 = [];
   for (const [iface, addrs] of Object.entries(interfaces || {})) {
     for (const a of addrs || []) {
       // A TV, a phone and a tuner all dial IPv4 here, and a container's loopback is nobody's front door.
-      if (a.internal || (a.family !== 'IPv4' && a.family !== 4)) continue;
-      lan.push({ iface, address: a.address, url: `http://${a.address}:${port}` });
+      if (a.internal) continue;
+      const v6 = a.family === 'IPv6' || a.family === 6;
+      if (!v6 && a.family !== 'IPv4' && a.family !== 4) continue;
+      // A link-local v6 address needs a zone id before anything can dial it, so it is not one to type; a
+      // global or unique-local one is, and on a house that answers on v6 alone it is the only row a phone
+      // can reach this server through (#271). A URL carries a v6 literal in brackets.
+      if (v6 && /^fe[89ab][0-9a-f]:/i.test(a.address)) continue;
+      (v6 ? lan6 : lan).push({ iface, address: a.address, url: v6 ? `http://[${a.address}]:${port}` : `http://${a.address}:${port}` });
     }
   }
   lan.sort((x, y) => x.address.localeCompare(y.address, undefined, { numeric: true }));
+  lan6.sort((x, y) => x.address.localeCompare(y.address, undefined, { numeric: true }));
   // Which of those rows the pairing card hands over. Ranked rather than filtered, because `lan` is the
   // machine's list and the panel should still show what `ipconfig` shows: a private address is what the
   // house's own wifi dials, carrier-grade NAT is next (a phone on mobile data reaches it through the
@@ -86,6 +94,9 @@ export function describe(o = {}) {
     port,
     bind,
     lan,
+    // the same machine's v6 rows: empty on a house with no v6, which is why the panel draws them when they
+    // are there rather than expecting them
+    lan6,
     // the one row a phone should type; null when this machine holds no address to dial at all
     pair: best ? best.row : null,
     tls,
@@ -146,11 +157,13 @@ export async function lookup(o = {}) {
 /**
  * Tell one provider the address a look just recorded (#264).
  *
- * The address is the one the echo lookup already took, passed as `ip`: asking the provider to work it out
- * for itself would be a second measurement of the same fact. DuckDNS answers `OK` or `KO` and nothing
- * else, so that text is the whole answer. A missing hostname or token is the documented way to keep the
- * call off, exactly as an empty `VIDEODYNE_ECHO_URL` keeps the lookup off. Nothing returned here carries
- * the token or the URL that held it, because the one place that prints this is a log.
+ * The address is the one the echo lookup already took, passed in the field its family names: `ip` for a v4
+ * address and `ipv6` for one with a colon in it, because the provider reads each field as the record it
+ * writes and a v6 address posted as `ip` leaves the name on the old v4 row (`#271`). Asking the provider to
+ * work the address out for itself would be a second measurement of the same fact. DuckDNS answers `OK` or
+ * `KO` and nothing else, so that text is the whole answer. A missing hostname or token is the documented way
+ * to keep the call off, exactly as an empty `VIDEODYNE_ECHO_URL` keeps the lookup off. Nothing returned here
+ * carries the token or the URL that held it, because the one place that prints this is a log.
  */
 export async function updateName(o = {}) {
   const host = String(o.host || '').trim();
@@ -159,7 +172,8 @@ export async function updateName(o = {}) {
   if (!host || !token) return { skipped: 'disabled' };
   if (!address) return { skipped: 'no-address' };
   const doFetch = o.doFetch || ((...a) => fetch(...a));
-  const query = `domains=${encodeURIComponent(host)}&token=${encodeURIComponent(token)}&ip=${encodeURIComponent(address)}`;
+  const field = net.isIP(address) === 6 ? 'ipv6' : 'ip';
+  const query = `domains=${encodeURIComponent(host)}&token=${encodeURIComponent(token)}&${field}=${encodeURIComponent(address)}`;
   let r;
   let text = '';
   try {

@@ -39,8 +39,25 @@ test('the LAN rows carry the port, and loopback and IPv6 adapters stay out', () 
   const out = describe({ interfaces: NIC, port: 8420, tls: PLAIN, echoUrl: CFG.echoUrl });
   assert.deepEqual(out.lan.map((r) => r.address), ['10.0.0.7', '192.168.1.110']);
   assert.deepEqual(out.lan[1], { iface: 'eth0', address: '192.168.1.110', url: 'http://192.168.1.110:8420' });
+  assert.deepEqual(out.lan6, [], 'and a link-local v6 address is not one to type, so the v6 list is empty');
   assert.equal(out.port, 8420);
   assert.equal(out.public, null, 'and nothing is claimed about the internet before a look');
+});
+
+// #271: the v6 addresses a machine holds are addresses a phone can type, and they belong beside the v4 rows
+// rather than inside them - `lan` is the list a TV and the pairing card dial, and it stays v4-only.
+test('a v6 address is listed beside the v4 rows, bracketed, and a link-local one is not', () => {
+  const box = {
+    eth0: [{ address: '192.168.1.110', family: 'IPv4', internal: false },
+      { address: 'fe80::1', family: 'IPv6', internal: false },
+      { address: '2606:4700:4700::1111', family: 'IPv6', internal: false }],
+    lo: [{ address: '::1', family: 'IPv6', internal: true }],
+  };
+  const out = describe({ interfaces: box, port: 8420, tls: PLAIN, echoUrl: CFG.echoUrl });
+  assert.deepEqual(out.lan.map((r) => r.address), ['192.168.1.110'], 'the v4 list is what it was');
+  assert.deepEqual(out.lan6, [{ iface: 'eth0', address: '2606:4700:4700::1111', url: 'http://[2606:4700:4700::1111]:8420' }],
+    'the global row, in brackets; the link-local and the loopback are not addresses to type');
+  assert.equal(out.pair.address, '192.168.1.110', 'and the pairing card still hands over the v4 row');
 });
 
 test('the answer says which address the server is bound to, because that is why a phone cannot reach it', () => {
@@ -235,6 +252,28 @@ test('the name is updated once when a look records a change, and never when it d
   await app.inject({ method: 'POST', url: '/api/network/lookup' });
   await app.close();
   assert.equal(calls.filter(isDdns).length, 1, 'the same address again calls nothing');
+});
+
+// #271: an address with a colon is a v6 record, and the provider reads the family from the field name. Posted
+// as `ip` it would leave the name on the old v4 row while the log line said it had pointed it.
+test('a v6 address goes to the provider as ipv6, and nothing is posted as ip', async () => {
+  const calls = [];
+  const seen = ['81.2.3.4', '2606:4700:4700::1111'];
+  let i = 0;
+  const doFetch = async (url) => {
+    calls.push(String(url));
+    if (String(url).startsWith('https://echo.test')) return { ok: true, status: 200, text: async () => seen[Math.min(i++, seen.length - 1)] };
+    return { ok: true, status: 200, text: async () => 'OK' };
+  };
+  const { app } = setup(DDNS_CFG, { tls: TIGHT, doFetch });
+  await app.inject({ method: 'POST', url: '/api/network/lookup' });
+  const second = await app.inject({ method: 'POST', url: '/api/network/lookup' });
+  await app.close();
+  const [ddns] = calls.filter(isDdns);
+  assert.ok(ddns, 'a changed address is one call');
+  assert.ok(ddns.includes('ipv6=2606%3A4700%3A4700%3A%3A1111'), 'the v6 record, in the field its family names');
+  assert.equal(/(^|&)ip=/.test(ddns), false, 'and never the v4 field beside it');
+  assert.equal(second.json().public.address, '2606:4700:4700::1111');
 });
 
 test('an unset token somewhere leaves the call off, and the look still lands', async () => {

@@ -93,6 +93,28 @@ here.
 
 ### Fixed
 
+- **An empty entry in `VIDEODYNE_BROWSE_ROOTS` no longer becomes the folder the server was started in.**
+  The list is trimmed before each entry is resolved, so `/mnt,/media,` names the two roots it names and
+  nothing else, and commas alone name nothing at all; `path.resolve('')` used to turn the hole into the
+  process's own working directory, and the empty check ran after the resolve, too late to drop it.
+  `src/config.js`. Proved by `test/config-platform.test.js`.
+
+- **The tuner plays the channel on the address the server was started on.** `/auto/v<number>` remuxes the
+  channel through an internal dial of its own, and that dial was hardcoded to `127.0.0.1`: with
+  `VIDEODYNE_HOST` set to one interface's address nothing answers on loopback, so the client that asked was
+  handed a refused connection and an empty stream. The dial follows the bind now - loopback for a wildcard,
+  the address itself for a specific bind, bracketed when it is IPv6 - and still not the request's own
+  `Host`, which would send a server behind a tunnel out through its own public name to reach itself.
+  `src/iptvout.js`. Proved by `test/xmltv.test.js`.
+
+- **A name on a server that answers on IPv6 follows the address too.** The provider takes the family from
+  the field name, so an address with a colon is posted as `ipv6` rather than `ip`, where it left the name on
+  the old v4 record while the log line said it had pointed it. `GET /api/network` lists the machine's global
+  and unique-local IPv6 addresses as `lan6`, bracketed in the URL, and Setup > Access draws them under the
+  v4 rows; link-local and loopback rows stay out, because nothing can dial one without a zone id. A house
+  with no v4 address outside itself sets `VIDEODYNE_ECHO_URL=https://api64.ipify.org` to be told its v6 one.
+  `src/network.js`, `public/app.js`. Proved by `test/network.test.js`.
+
 - **A stalled voice download no longer hangs the install, and a downloaded voice is pinned and checked.**
   `installVoice` now fetches each catalog voice from one pinned commit of `rhasspy/piper-voices` instead of
   a floating ref, and checks the model's sha256 before the bytes are renamed into place, so a replaced or
