@@ -63,6 +63,14 @@ here.
 
 ### Changed
 
+- **Setup > Channels opens on five sections, not one long column.** Signature packs, Music channels, Live,
+  Custom channel and All channels are collapsed sections, each carrying the count of what it holds, with a
+  chip row above them that opens the one it names and scrolls to it. The channel table is not drawn at all
+  until **All channels** is opened, the form for a channel of your own sits behind **New channel** with its
+  title list height-capped, and the sections you close are the ones you find closed next time - per browser,
+  since that is where the view is kept. `public/app.js`, `public/style.css`. Proved by
+  `test/setup-dialog.test.js`.
+
 - **An empty channel says why it is empty.** A channel with nothing in it drew a bare `0`, and four different
   faults produced it: a stream the health pass found dead (`stream down since …`), a source you switched off
   (`library off`), a source scanned but never probed (`every item unprobed`), and a source with nothing

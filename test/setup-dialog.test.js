@@ -52,6 +52,26 @@ test('the offers are added from Channels, and no tab draws one twice', () => {
   assert.ok(!/music: tabMusicVideos|\['music', 'Music videos'\]/.test(strip), 'the Music videos tab is still in the strip with nothing left in it');
 });
 
+// The tab was one column: three offer tables, 31 curator rows and then every channel row in the guide, so the
+// last of them cost a scroll past all of it. It is five sections now - a `<details>` closed until it is asked
+// for, its count in the summary - and the channel table is not drawn until its own section is opened. A
+// browser cannot be driven from here, so the markup, the view it remembers and the gate on the table are read
+// as text, the way the case above reads the calls.
+test('the Channels tab is five sections, and its table waits for its own', () => {
+  const channelsTab = web.slice(web.indexOf('async function tabChannels(body)'), web.indexOf('const put = (body) => api'));
+  for (const [key, label] of [['packs', 'Signature packs'], ['music', 'Music channels'], ['live', 'Live'], ['custom', 'Custom channel'], ['channels', 'All channels']]) {
+    assert.ok(channelsTab.includes(`['${key}', '${label}']`), `the ${label} section is gone, so its block is drawn in the open again`);
+  }
+  assert.match(channelsTab, /h\('details', \{ class: 'sect'/, 'a section is not a <details>, so nothing on it can close');
+  assert.ok(channelsTab.includes("remember('setup-sections'") && channelsTab.includes("stored('setup-sections'"),
+    'the view a person leaves is not the view they come back to');
+  // the table is the tab's one long thing: its section counts instead of drawing, until it is opened
+  const draw = channelsTab.slice(channelsTab.indexOf('function drawChannels(chans)'), channelsTab.indexOf('function drawTable(chans)'));
+  assert.ok(draw.includes("sections.get('channels').open"), 'the table is drawn whether or not its section is open');
+  assert.ok(draw.includes('drawTable(chans)'), 'opening the section draws nothing');
+  assert.match(rule('.sect > summary'), /cursor: pointer/, 'a closed section does not read as something to open');
+});
+
 // The playlist link had two doors on the Channels tab - one that installed the whole list as a source, and
 // one that previewed the same list and made a channel per tick - so the same address was asked for twice,
 // with two status lines and no way to tell which one the owner wanted. One block now asks once and offers

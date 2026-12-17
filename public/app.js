@@ -1777,7 +1777,6 @@ function starterPacks(box, reload, poll) {
     api(`/api/starters/${p.id}`, { method: 'DELETE' }).then(() => { reload(); poll(); }).catch((e) => alert(e.message));
   };
   api('/api/starters').then(({ packs }) => box.replaceChildren(
-    h('h3', {}, 'Signature channels'),
     h('p', { class: 'note' }, 'Public-domain and openly licensed programs, one channel per pack, streamed from archive.org: no library of yours, no disk space. A first boot adds the core packs; optional archive packs and live streams are offered here and added only when you ask. A pack you remove stays removed until you add it again. The live packs - NASA TV, FilmRise, The Bill and the music channels the labels run themselves - are streams rather than catalogs of files: they are offered here, never added for you, and they play through yt-dlp like any YouTube live link.'),
     h('table', {}, h('tr', {}, ['Channel', 'Programs', 'Your name', ''].map((t) => h('th', {}, t))),
       packs.map((p) => {
@@ -1834,7 +1833,6 @@ function musicChannels(box, reload, poll) {
       btn.disabled = false;
     };
     box.replaceChildren(
-      h('h3', {}, 'Music video channels'),
       h('p', { class: 'note' }, 'One curator per genre, and a playlist where the rotation only exists as one: a label, a studio or a named curator that publishes its own music videos. Adding one reads its channel with yt-dlp and plays the videos straight from YouTube as they air, so nothing is downloaded and no disk is used - the genre channel fills up on its own and is listed under the Music Videos chip in the guide, with an artist from each title. A row marked as a channel of its own is added as one, under its own name, and the three that carry that mark arrive already added - Remove takes one away for good. Your own music videos are the other road: add the folder as Music videos on the Libraries tab, and its videos land on the same genre channels. Off until you add one, and the rights in what it airs stay the curator\'s: a video being on YouTube is not a license to keep a copy of it. A playlist is a rotation in the shape it usually travels in: paste one below, pick its genre, and its videos air with the same lower-third and pop-up facts - the titles need to read as Artist - Title for either to show anything.'),
       channels.length ? h('table', {}, h('tr', {}, ['Channel', 'Genre', 'Curator', ''].map((t) => h('th', {}, t))),
         channels.map((c) => h('tr', {},
@@ -2064,7 +2062,6 @@ function liveLinkBlock(box, reload, poll) {
           r.kind === 'list' ? h('button', { onclick: () => addWhole(link, name.value.trim()) }, 'Add the whole list as a source') : null));
     };
     box.replaceChildren(
-      h('h3', {}, 'Add a live channel'),
       h('p', { class: 'note' }, 'A playlist of live streams, one HLS link, a YouTube live URL (a news channel\'s live stream) or a Twitch channel: check the link, then take the stations you want as channels of their own, or the whole list as one source numbered from 600, with every stream tested so the dead ones stay hidden. A Twitch channel is a live event, so it stays listed and shows Off air between broadcasts instead of dropping out of the guide. Nothing is downloaded: a stream is re-encoded to match everything else as it airs.'),
       h('div', { class: 'row2' }, name, url, h('button', { onclick: check }, 'Check the link')), out, msg,
       h('h3', {}, 'Suggested live sources'),
@@ -2162,7 +2159,7 @@ const pickKey = (p) => `${p.libraryId}\u0000${p.path}`;
  * either shape it can be stored in, so a pick the server already holds is drawn ticked whoever wrote it.
  */
 function unitPicker(libraries, chosen, onChange) {
-  const list = h('div', {});
+  const list = h('div', { style: 'max-height:320px;overflow:auto' });
   const search = h('input', { type: 'text', placeholder: 'Search titles…', style: 'width:200px' });
   const libSel = h('select', {}, libraries.map((l) => h('option', { value: l.id }, l.name)));
   let data = null;
@@ -2335,13 +2332,50 @@ async function tabChannels(body) {
   const sourcePanel = h('div', {});
   const status = h('div', {});
   // Every Add that produces a channel is on this tab, one screen per subject: the Signature packs, the
-  // music-video curators, a live link, a channel of one's own, and a playlist link. Each offer block draws
-  // its own table and reports into this tab's one status line; `reload` refills them and the channel table
-  // below, which an Add changes.
+  // music-video curators, a live link, a channel of one's own, and the table of the ones built. Each offer
+  // block draws its own table and reports into this tab's one status line; `reload` refills them and the
+  // channel table, which an Add changes.
   const packBox = h('div', {});
   const musicBox = h('div', {});
   const liveBox = h('div', {});
+  const customBox = h('div', {});
   const chansBox = h('div', {});
+  // Five sections, because the tab was one column: three offer tables, 31 curator rows and then every
+  // channel row in the guide, so the last of them cost a scroll past all of it. A section is a `<details>`
+  // closed until it is asked for, carrying the count of what it holds; the index opens the one it names,
+  // and the channel table is not drawn at all until its own section is opened.
+  const SECTIONS = [['packs', 'Signature packs'], ['music', 'Music channels'], ['live', 'Live'], ['custom', 'Custom channel'], ['channels', 'All channels']];
+  const counts = new Map();
+  const sections = new Map();
+  // The open set is this browser's own view, remembered under `videodyne-setup-sections`. Nothing stored
+  // yet (`null`) is not the same as closed them all (`''`): the first is what opens a small library's list.
+  let saved = stored('setup-sections', null);
+  const open = new Set((saved || '').split(',').filter(Boolean));
+  const setCount = (k, n) => { const b = counts.get(k); if (b) b.textContent = n == null ? '' : ` · ${n}`; };
+  const sect = (k, kids) => {
+    const n = h('span', { class: 'note' });
+    counts.set(k, n);
+    const d = h('details', { class: 'sect', id: `sect-${k}`, open: open.has(k) },
+      h('summary', {}, SECTIONS.find(([key]) => key === k)[1], n), kids);
+    d.addEventListener('toggle', () => {
+      if (d.open) open.add(k); else open.delete(k);
+      saved = [...open].join(',');
+      remember('setup-sections', saved);
+      if (k === 'channels') drawChannels(lastChans); // the table is drawn on the open, never before it
+    });
+    sections.set(k, d);
+    return d;
+  };
+  const sectIndex = h('div', { class: 'sectindex' }, SECTIONS.map(([k, label]) => h('button', { class: 'sm', onclick: () => {
+    const d = sections.get(k);
+    d.open = true;
+    d.scrollIntoView({ block: 'start' });
+  } }, label)));
+  // A summary counts the rows its section holds, read off what the block drew: `tally` takes the body rows,
+  // and every offer table's header row is `th`-only, so a heading is never counted as one of them.
+  const tally = (box) => [...box.querySelectorAll('tr')].filter((tr) => tr.querySelector('td')).length;
+  // The table is the tab's one long thing: closed, its section holds a count instead of 1,550 rows.
+  let lastChans = [];
   const poll = () => scanStatus(status, reload);
   async function reload() {
     await Promise.all([
@@ -2350,8 +2384,21 @@ async function tabChannels(body) {
       liveLinkBlock(liveBox, reload, poll),
       api('/api/channels?all=1').then(drawChannels),
     ]);
+    setCount('packs', tally(packBox));
+    setCount('music', tally(musicBox));
+    setCount('live', tally(liveBox));
   }
   function drawChannels(chans) {
+    lastChans = chans;
+    setCount('channels', chans.length);
+    setCount('custom', chans.filter((c) => (c.key || '').startsWith('group:')).length);
+    // Q3's default: a small library opens on its own list, because an index over nine channels is a press
+    // that buys nothing - and a view already stored here always wins over it.
+    if (saved === null && chans.length < 100) sections.get('channels').open = true;
+    chansBox.replaceChildren();
+    if (sections.get('channels').open) drawTable(chans);
+  }
+  function drawTable(chans) {
     const rows = chans.map((c) => {
       const patch = (b) => api(`/api/channels/${c.id}`, { method: 'PATCH', body: b }).catch((e) => alert(e.message));
       return h('tr', { class: 'chrow', 'data-n': `${c.name} ${c.number} ${c.key}`.toLowerCase(), 'data-id': c.id, 'data-items': c.item_count, style: c.item_count ? '' : 'opacity:.45' },
@@ -2390,17 +2437,27 @@ async function tabChannels(body) {
         h('span', { class: 'note' }, `${chans.filter((c) => c.item_count).length} channels. Rebuilt automatically after every scan; your renames and numbers are kept. How many get created is controlled in the Settings tab.`)),
       chans.length ? h('table', {}, h('tr', {}, ['No.', 'Name', 'Type', 'Items', 'Source', 'On', 'Ads', 'Pop-ups', 'Logo'].map((t) => h('th', {}, t))), rows) : h('p', { class: 'note' }, 'No channels yet — add a library first.'));
   }
+  // The form is one channel's worth of picking, so it is not drawn until someone is making one: the tab's
+  // job is the list of what exists, and a form open under it is the last block of a long column again.
+  const newBtn = h('button', { onclick: () => {
+    if (customBox.childElementCount) { customBox.replaceChildren(); newBtn.textContent = 'New channel'; return; }
+    newBtn.textContent = 'Close the form';
+    customBox.replaceChildren(customChannelForm(() => { renderSetup(); loadGuide(true).catch(() => {}); }));
+    customBox.scrollIntoView({ block: 'nearest' });
+  } }, 'New channel');
   body.append(
     logoPanel,
     status,
-    packBox,
-    musicBox,
-    liveBox,
-    h('h3', {}, 'Add a custom channel'),
-    h('p', { class: 'note' }, 'One channel of your own, out of what a library already holds: name it, pick the medium, tick the folders and titles it is made of, and it appears in the guide under the Movies, TV, Clips or Music Videos chip and under Custom - with its own number, name and logo, all editable in the table below. Nothing is added to the library, and a title you pick keeps airing where it already did.'),
-    customChannelForm(() => { renderSetup(); loadGuide(true).catch(() => {}); }),
-    sourcePanel,
-    chansBox);
+    sectIndex,
+    sect('packs', packBox),
+    sect('music', musicBox),
+    sect('live', liveBox),
+    sect('custom', [
+      h('p', { class: 'note' }, 'One channel of your own, out of what a library already holds: name it, pick the medium, tick the folders and titles it is made of, and it appears in the guide under the Movies, TV, Clips or Music Videos chip and under Custom - with its own number, name and logo, all editable in the table below. Nothing is added to the library, and a title you pick keeps airing where it already did.'),
+      h('div', { class: 'row2' }, newBtn),
+      customBox,
+    ]),
+    sect('channels', [sourcePanel, chansBox]));
   reload();
 }
 
