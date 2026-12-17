@@ -5,16 +5,16 @@ Five ways to watch, one server. Everything a client needs comes from the HTTP AP
 
 | Client | Where | Language | Lines | Playback |
 |---|---|---|---|---|
-| Web UI | `public/` | vanilla JS, no framework and no bundler | 2520 (`app.js`) + 41.2 KB CSS | `hls.js` from `/vendor/`, or native HLS on Safari |
-| Android TV / Fire TV | `android/`, the `tv` flavor | Kotlin, Jetpack Compose, Media3 | 1137 in `src/tv` + 3055 shared | ExoPlayer |
-| Android (phone) | `android/`, the `phone` flavor | Kotlin, Jetpack Compose, Media3 | 1116 in `src/phone` + 3055 shared | ExoPlayer |
-| Desktop | `desktop/`, packaged for Windows, Linux and Raspberry Pi OS | Electron shell + Node supervisor (`embedded.js`, `supervisor.js`) | 806 (`main.js`, the supervisor, `preload.js`, `connect.html`) | the web UI in a `BrowserWindow` |
-| Roku | `roku/` | BrightScript + SceneGraph, no build step and no bundler | 4532 in `source/` (26 files) + 215 in `components/`, and a 12-line manifest | the device's own `Video` node, on the broadcaster's HLS and on the library's own files |
+| Web UI | `public/` | vanilla JS, no framework and no bundler | 3231 (`app.js`) + 43.0 KB CSS | `hls.js` from `/vendor/`, or native HLS on Safari |
+| Android TV / Fire TV | `android/`, the `tv` flavor | Kotlin, Jetpack Compose, Media3 | 1137 in `src/tv` + 3200 shared | ExoPlayer |
+| Android (phone) | `android/`, the `phone` flavor | Kotlin, Jetpack Compose, Media3 | 1129 in `src/phone` + 3200 shared | ExoPlayer |
+| Desktop | `desktop/`, packaged for Windows, Linux and Raspberry Pi OS | Electron shell + Node supervisor (`embedded.js`, `supervisor.js`) | 964 (818 `main.js`, 65 supervisor, 56 `preload.js`, 25 `connect.html`) | the web UI in a `BrowserWindow` |
+| Roku | `roku/` | BrightScript + SceneGraph, no build step and no bundler | 4641 in `source/` (27 files) + 217 in `components/`, and a 12-line manifest | the device's own `Video` node, on the broadcaster's HLS and on the library's own files |
 
 The Android figures are `(Get-ChildItem <dir> -Recurse -Filter *.kt | Get-Content | Measure-Object -Line).Lines`
-over `src/tv`, `src/phone` and `src/main`, read on 2026-12-12; `src/test` is 1068 more and is not a client.
+over `src/tv`, `src/phone` and `src/main`, read on 2026-12-17; `src/test` is 1144 more and is not a client.
 The Roku and web figures are the same expression over `roku/source`, `roku/components` and `public/`, read
-on 2026-12-12.
+on 2026-12-17.
 
 The web UI is also the setup screen: channels, libraries, presentation, playback, ads, access and
 diagnostics all live in it. Every other client carries a settings screen for the server's switches - a phone,

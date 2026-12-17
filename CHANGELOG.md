@@ -93,6 +93,18 @@ here.
 
 ### Fixed
 
+- **The broadcast design note cites the lines that carry what it describes.** Twenty of `docs/BROADCAST.md`'s
+  `broadcaster.js` citations had drifted: `runSlate` sat at `:733`, which is `runIdent`; `textFile` at `:535`,
+  inside another function's comment; the tuning card at `runTuning`'s old line. Each now names the line its
+  function is declared on, which is the one fact a span cannot change under it. `docs/BROADCAST.md`.
+
+- **The client table and four glossary rows name what the tree holds.** Every figure in `docs/CLIENTS.md` had
+  drifted: `app.js` is 3231 lines rather than 2520, the phone flavor 1129, the shared Android source 3200,
+  Roku 4641 in 27 files, and the desktop shell 964. All of them are the same expression the page already
+  names, re-read on 2026-12-17. `docs/GLOSSARY.md` pointed **program** and **block** at the ads table and
+  **show** and **item** at the wrong rows; the four now cite the tables they describe. `docs/CLIENTS.md`,
+  `docs/GLOSSARY.md`.
+
 - **Two code spans in the channel reference close where they mean to.** `docs/CHANNELS.md` closed two spans it
   never opened, so two rows under *Where this lives* drew the sentence around their citation as code. Both now
   name their function and line range the way the neighboring rows do. `docs/CHANNELS.md`.
