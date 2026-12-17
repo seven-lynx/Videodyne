@@ -54,7 +54,7 @@ validation in `PUT /api/settings` (`server.js:709-717`) only when `fitSetting` c
 `docs/SETTINGS.md` (enforced by the test); and decide its effect — add it to `scanKeys` if it needs no
 re-plan, or to `inferKeys` if it changes which channels exist (`server.js:724-725`).
 
-**Add a library type.** The whitelist in `POST /api/libraries` (`server.js:191`), the dispatch in
+**Add a library type.** The whitelist in `POST /api/libraries` (`server.js:231`), the dispatch in
 `scanLibrary` (`scanner.js:127-136`), the channel inference in `channels.js` (what kind of channel it
 becomes), the type list in `docs/API.md` (enforced by the test), and `docs/FEATURES.md`.
 

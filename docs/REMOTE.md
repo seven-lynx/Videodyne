@@ -97,7 +97,7 @@ Two things make a tunnel different from a VPN:
   4 is not optional here. If the tunnel provider offers its own access policy (Cloudflare Access is the
   common one), put it in front as well: that gives you a real login page, per person, with no second app
   to install - the closest thing to "just a URL" that is also secure.
-- **`GET /api/*` and `GET /live/*` answer `Access-Control-Allow-Origin: *`** (`src/server.js:66`). That
+- **`GET /api/*` and `GET /live/*` answer `Access-Control-Allow-Origin: *`** (`src/server.js:70`). That
   is deliberate - it lets an IPTV web player on another origin read your guide - and it means a page on
   any website can read the guide and pull a stream if it knows the hostname. Treat the hostname as a
   secret, or put the provider's access policy in front, and do not publish it.
@@ -418,7 +418,7 @@ page then shows the **access key** an app or a script uses instead of logging in
 
 What the password covers (`src/auth.js:14`): everything under `/api/`, `/live/`, `/iptv/`, `/auto/`,
 `/lineup*`, `/discover.json` and `/device.xml`. What it does not cover: the web UI's own files, served
-from `public/` at `/` (`src/server.js:595`), and `/healthz`. A stranger who reaches the port therefore
+from `public/` at `/` (`src/server.js:869`), and `/healthz`. A stranger who reaches the port therefore
 gets the shell of the page and a `401` on the data behind it - the password protects the library and the
 streams, not the fact that a server is there. A wrong password costs the next attempt 0.6 s, capped at
 3 s, and the delay decays after a quiet minute (`src/auth.js:24-28`): a speed bump, not a defence, which

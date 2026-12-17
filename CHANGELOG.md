@@ -93,6 +93,15 @@ here.
 
 ### Fixed
 
+- **The reference pages point at the code that does what they describe.** Twenty-six of the thirty-three
+  `server.js` citations across ten documents had drifted off the line their sentence names: the row a
+  per-library podcast flag writes sat at `:247`, inside the YouTube branch of `POST /api/libraries`;
+  `/api/status` at `:394-413`, the folder browser; the CORS header at `:47-50`, an import. Each now names
+  the line it describes, `docs/CHANNELS.md` calls the channel route by the verb the API answers
+  (`PATCH`, not `PUT`), and the desktop note no longer has the server hardcoding `0.0.0.0`.
+  `docs/CHANNELS.md`, `docs/CLIENTS.md`, `docs/DATA-MODEL.md`, `docs/DEVELOPMENT.md`, `docs/GLOSSARY.md`,
+  `docs/OPERATIONS.md`, `docs/REMOTE.md`, `docs/SCANNING.md`, `docs/SCHEDULE.md`, `docs/SETTINGS.md`.
+
 - **The broadcast design note cites the lines that carry what it describes.** Twenty of `docs/BROADCAST.md`'s
   `broadcaster.js` citations had drifted: `runSlate` sat at `:733`, which is `runIdent`; `textFile` at `:535`,
   inside another function's comment; the tuning card at `runTuning`'s old line. Each now names the line its
