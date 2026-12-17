@@ -85,6 +85,11 @@ here.
 
 ### Fixed
 
+- **The broadcast design note cites the lines that carry what it describes.** Twenty of `docs/BROADCAST.md`'s
+  `broadcaster.js` citations had drifted: `runSlate` sat at `:733`, which is `runIdent`; `textFile` at `:535`,
+  inside another function's comment; the tuning card at `runTuning`'s old line. Each now names the line its
+  function is declared on, which is the one fact a span cannot change under it. `docs/BROADCAST.md`.
+
 - **The client table and four glossary rows name what the tree holds.** Every figure in `docs/CLIENTS.md` had
   drifted: `app.js` is 3174 lines rather than 2520, the phone flavor 1129, the shared Android source 3200,
   Roku 4641 in 27 files, and the desktop shell 964. All of them are the same expression the page already
