@@ -385,6 +385,18 @@ export function flatEpisodes(s) {
 }
 
 /**
+ * The episode that follows `id` in the order the page draws, or `null` -> `[episode]`.
+ *
+ * `null` is the answer for the last episode of the last season, for an id the series does not hold, and
+ * for no series at all - the three cases where the end of one file is the end, not a door to another.
+ */
+export function nextEpisode(s, id) {
+  const flat = flatEpisodes(s);
+  const at = flat.findIndex((e) => e.id === id);
+  return at < 0 ? null : flat[at + 1] || null;
+}
+
+/**
  * One film or one episode, with the buttons `OND` is done when they work.
  *
  * `it` is the host's normalised row: `{id, title, sub, plot, year, mpaa, rating, runtime, cast:[names],

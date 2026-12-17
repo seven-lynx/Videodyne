@@ -13,6 +13,13 @@ here.
 
 ### Added
 
+- **The end of an episode offers the one after it.** When an episode played in the browser reaches its end, a
+  card over the picture names what comes next — `S2E3 · Title` — with **Play**, which starts it at 0:00, and
+  **X**. The next one is the neighbour in the series' own order, so a season boundary is the next season's
+  first episode and the last episode of the last season draws nothing; a film draws nothing either, and
+  nothing plays by itself. `public/ondemand.js`, `public/app.js`, `public/style.css`. Proved by
+  `test/ondemand-view.test.js`.
+
 - **The advert on air can be screened from Setup > Diagnostics.** While a channel plays, the tab names the
   spot this window's own picture is on — its channel, how long it has been running and the level it airs at,
   with a pause leaving it on the spot you stopped on — and offers two presses. **Quieter** takes 3 dB off that

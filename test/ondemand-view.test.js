@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   SORTS, TYPES, SCREENS, PAGE, BACK, newState, listUrl, rowsUrl, railState, clock, resumeLabel, progressFraction,
-  chips, grid, rails, detail, seriesView, flatEpisodes, heroOf, hero, pageHeader, scopeTitle,
+  chips, grid, rails, detail, seriesView, flatEpisodes, nextEpisode, heroOf, hero, pageHeader, scopeTitle,
   fitStrip, railPager, odInfo,
 } from '../public/ondemand.js';
 
@@ -328,6 +328,28 @@ test('the cursor marks one tile, and a series flattens to the order the page dra
 });
 
 // ODPL A1: the scrollbar is gone, so the rail's own arithmetic has to be right - a wrong `per` cuts a
+// N1: the end of an episode offers the one after it, so "the next one" is decided once, in the same order
+// the page draws - a season boundary crosses into the next season, and the end of a series is an end.
+test('the next episode is the neighbour in the order the page draws, and nothing past the last one', () => {
+  const s = {
+    id: 4, seasons: [
+      { season: 1, episodes: [{ id: 11, title: 'Pilot', episode: 1 }, { id: 12, title: 'Second', episode: 2 }] },
+      { season: 2, episodes: [{ id: 13, title: 'Again', episode: 1 }] },
+    ],
+  };
+  assert.equal(nextEpisode(s, 11)?.id, 12, 'mid-season: the next episode of the same season');
+  assert.equal(nextEpisode(s, 12)?.id, 13, 'a season boundary is the next season, not nothing');
+  assert.equal(nextEpisode(s, 11)?.season, 1, 'and the neighbour carries the season it sits in');
+  assert.equal(nextEpisode(s, 12)?.season, 2);
+  assert.equal(nextEpisode(s, 13), null, 'the last episode of the last season offers nothing');
+  assert.equal(nextEpisode(s, 999), null, 'an id the series does not hold offers nothing');
+  assert.equal(nextEpisode(s, null), null, 'and neither does an id that is not there at all');
+  assert.equal(nextEpisode({ id: 7, seasons: [{ season: 1, episodes: [{ id: 70, title: 'Only' }] }] }, 70), null,
+    'a one-episode series is a series with no next');
+  assert.equal(nextEpisode(null, 11), null, 'no series at all is the same end');
+});
+
+
 // poster in half or hides one, and there is no scrollbar left to reach it with.
 test('the fit is arithmetic: a whole number of posters, inside the room the arrows leave', () => {
   const room = (w) => fitStrip(w - 56, 20); // a rail's content box: the guide less its 28px padding a side

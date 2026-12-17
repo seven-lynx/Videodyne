@@ -635,6 +635,9 @@ async function odPlay(it, from) {
   S.playing = null;
   S.playingVod = {
     id: it.id, title: it.title, mode: v.mode, url,
+    // an episode keeps the series it belongs to and where it sits in it, so its end can offer the next one
+    // (N1) - `odItem` already carries all three, and a film carries none of them
+    showId: it.showId ?? null, season: it.season ?? null, episode: it.episode ?? null,
     // a `direct` file keeps its own clock, so its position is `currentTime`; a pipe restarts at 0 every time
     // it is re-spawned, so it counts from the position it was asked for (ODPL D8)
     base: v.mode === 'direct' ? 0 : at,
@@ -673,7 +676,51 @@ video.addEventListener('timeupdate', () => {
   odLastWrite = now; odReport();
 });
 video.addEventListener('pause', () => { if (S.playingVod) odReport(); });
-video.addEventListener('ended', () => { if (S.playingVod) odReport(); });
+video.addEventListener('ended', () => { if (S.playingVod) { odReport(); offerNext(); } });
+
+// ---- Next up: the card an episode draws when it ends (N1). `nextEpisode` (public/ondemand.js) is the only
+// definition of "the one after it", and the series comes from the page the viewer already opened - or from
+// one cached `GET /api/shows/:id` when the episode was opened from a rail instead. Nothing plays by itself:
+// a file is something the viewer asks for, so the end of a film is the end.
+const nextUpEl = h('div', { class: 'nextup hidden' });
+$('#player').append(nextUpEl);
+let nextUpFor = null; // the item whose end already offered its next episode, so a seek back cannot ask twice
+let nextUpSeries = null; // the one answer the route gave for an episode opened off the series page
+/** `S2E3 · Second` - where the episode sits in its season and its own title, never a bare "Untitled". */
+function nextUpName(e) {
+  const where = e.season != null && e.episode != null ? `S${e.season}E${e.episode}` : '';
+  return [where, e.title || 'Untitled'].filter(Boolean).join(' · ');
+}
+function hideNextUp() { nextUpEl.classList.add('hidden'); nextUpEl.replaceChildren(); }
+function paintNextUp(next) {
+  nextUpEl.replaceChildren(
+    h('div', { class: 'nextup-sub' }, 'Up next'),
+    h('div', { class: 'nextup-title' }, nextUpName(next)),
+    h('div', { class: 'nextup-btns' }, [
+      h('button', { class: 'nextup-play', onclick: () => { hideNextUp(); odPlay(next, 0); } }, 'Play'),
+      h('button', { class: 'nextup-x', title: 'Not now', onclick: hideNextUp }, 'X'),
+    ]),
+  );
+  nextUpEl.classList.remove('hidden');
+}
+/** The series behind this stop: `S.ond.series` when the page asked for it, else the one answer held here. */
+async function seriesFor(showId) {
+  if (!showId) return null;
+  if (S.ond.series?.id === showId) return S.ond.series;
+  if (nextUpSeries?.id === showId) return nextUpSeries;
+  try { nextUpSeries = await api(`/api/shows/${showId}`); } catch { return null; }
+  return nextUpSeries?.id === showId ? nextUpSeries : null; // a series deleted since the scan answers nothing
+}
+/** Offer the episode after the one that just ended: once per stop, and only for an episode of a series. */
+async function offerNext() {
+  const p = S.playingVod;
+  if (!p?.showId || nextUpFor === p.id) return; // a film, an episode with no series, or one already offered
+  nextUpFor = p.id;
+  const s = await seriesFor(p.showId);
+  if (S.playingVod?.id !== p.id) return; // the viewer moved on while the answer was on its way
+  const next = od.nextEpisode(s, p.id); // one order, from the module that draws the series page
+  if (next) paintNextUp(next); // a last episode draws nothing: the end of a series is an end too
+}
 
 function subline(p) {
   const bits = [];
@@ -928,6 +975,7 @@ function leave() {
   viewerBehind = false; // a fresh instance tunes in at the edge, with the drift guard armed
   liveUrl = ''; // the channel being left is not the one a pause holds open
   S.hls?.destroy(); S.hls = null;
+  hideNextUp(); nextUpFor = null; // an offer belongs to the stop that ended, not to what plays next (N1)
 }
 /**
  * Stop watching: leave the stream and go back to the "no signal" guide. This is the S key, the player's
