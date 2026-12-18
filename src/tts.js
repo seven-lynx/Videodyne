@@ -11,8 +11,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { cfg } from './config.js';
 import { run, probe } from './media.js';
-import { Readable } from 'node:stream';
+import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+import { verifyHash } from './tools.js';
 import os from 'node:os';
 import { LEAD_IN, SEG_GAP, WORDS_PER_SECOND } from './promo.js';
 import { speakable } from './speech.js';
@@ -25,12 +26,13 @@ import { speakable } from './speech.js';
 export const VOICES = {
   alan: { file: 'en_GB-alan-medium.onnx', label: 'Alan (British, male)' },
   jenny: { file: 'en_GB-jenny_dioco-medium.onnx', label: 'Jenny (British, female)' },
-  // installed on demand from Settings (a one-off download kept in /config/voices); higher quality voices are bigger and a little slower
-  cori: { file: 'en_GB-cori-high.onnx', label: 'Cori (British, female, high quality)', hf: 'en/en_GB/cori/high/en_GB-cori-high', mb: 114 },
-  northern: { file: 'en_GB-northern_english_male-medium.onnx', label: 'Northern English (male)', hf: 'en/en_GB/northern_english_male/medium/en_GB-northern_english_male-medium', mb: 63 },
-  alba: { file: 'en_GB-alba-medium.onnx', label: 'Alba (Scottish, female)', hf: 'en/en_GB/alba/medium/en_GB-alba-medium', mb: 63 },
-  ryan: { file: 'en_US-ryan-high.onnx', label: 'Ryan (American, male, high quality)', hf: 'en/en_US/ryan/high/en_US-ryan-high', mb: 121 },
-  lessac: { file: 'en_US-lessac-high.onnx', label: 'Lessac (American, female, high quality)', hf: 'en/en_US/lessac/high/en_US-lessac-high', mb: 114 },
+  // installed on demand from Settings (a one-off download kept in /config/voices); higher quality voices are bigger and a little slower.
+  // `sha256` is the model's digest at the pinned revision below, checked before the bytes are loaded.
+  cori: { file: 'en_GB-cori-high.onnx', label: 'Cori (British, female, high quality)', hf: 'en/en_GB/cori/high/en_GB-cori-high', mb: 114, sha256: '470b4dd634c98f8a4850d7626ffc3dfc90774628eeef6605a6dd8f88f30a5903' },
+  northern: { file: 'en_GB-northern_english_male-medium.onnx', label: 'Northern English (male)', hf: 'en/en_GB/northern_english_male/medium/en_GB-northern_english_male-medium', mb: 63, sha256: '41199d55776c142c151e018cf77bea80ca5f01b7b834f81cd781df5b751bf2fb' },
+  alba: { file: 'en_GB-alba-medium.onnx', label: 'Alba (Scottish, female)', hf: 'en/en_GB/alba/medium/en_GB-alba-medium', mb: 63, sha256: '1f9da809b6da1ef4190bb5dd6cce4f4af803274539e9cf9e0693085150bac3d7' },
+  ryan: { file: 'en_US-ryan-high.onnx', label: 'Ryan (American, male, high quality)', hf: 'en/en_US/ryan/high/en_US-ryan-high', mb: 121, sha256: 'b3990d7606e183ec8dbfba70a4607074f162de1a0c412e0180d1ff60bb154eca' },
+  lessac: { file: 'en_US-lessac-high.onnx', label: 'Lessac (American, female, high quality)', hf: 'en/en_US/lessac/high/en_US-lessac-high', mb: 114, sha256: '4cabf7c3a638017137f34a1516522032d4fe3f38228a843cc9b764ddcbcd9e09' },
 };
 
 const cacheDir = () => path.join(cfg.configDir, 'tts');
@@ -86,41 +88,79 @@ export function voiceSpeed(id) {
 
 const installing = new Set();
 const installErrors = new Map();
-const HF = 'https://huggingface.co/rhasspy/piper-voices/resolve/main/';
-async function download(url, dest) {
-  const r = await fetch(url, { redirect: 'follow' });
+
+// The catalog voices are fetched from one pinned commit of `rhasspy/piper-voices`, never `main` (a
+// floating ref can point at different bytes tomorrow), and each model carries the sha256 of those bytes
+// so the download is checked before it is loaded - the same rule the optional-binary installer states at
+// `src/tools.js:27-43`: a digest is the only thing that makes a download safe to run. The digests are
+// the LFS `oid` (the file's sha256) at this commit, and the commit is the repo's HEAD at that time.
+export const VOICES_REV = '890beba2eedb4aa016bdea94cd4f8b0b47dfd359';
+const HF = 'https://huggingface.co/rhasspy/piper-voices/resolve/';
+const voiceUrl = (v, ext) => `${HF}${VOICES_REV}/${v.hf}${ext}`;
+
+const DOWNLOAD_TIMEOUT = 15 * 60 * 1000; // 15 minutes: a model runs to 121 MB on a slow line
+const CONFIG_MAX = 1024 * 1024; // the config beside a model is a few KB of JSON, never near a megabyte
+
+/** A stream gate that fails the download once more than `max` bytes have arrived, so a runaway body ends instead of filling the disk. */
+function cap(max, label) {
+  let n = 0;
+  return new Transform({
+    transform(chunk, _enc, cb) {
+      n += chunk.length;
+      if (n > max) { cb(Object.assign(new Error(`${label} is larger than the ${max}-byte cap`), { code: 'VOICE_TOO_LARGE' })); return; }
+      cb(null, chunk);
+    },
+  });
+}
+
+async function download(url, dest, { timeout = DOWNLOAD_TIMEOUT, max = Infinity, want = null, fetchImpl = fetch } = {}) {
+  const r = await fetchImpl(url, { redirect: 'follow', signal: AbortSignal.timeout(timeout) });
   if (!r.ok || !r.body) throw new Error(`download failed (${r.status}) for ${path.basename(url)}`);
   const tmp = dest + '.part';
-  // pipeline passes an error from EITHER end on (a connection dropped half way), where .pipe() left the install hanging for ever
-  try { await pipeline(Readable.fromWeb(r.body), fs.createWriteStream(tmp)); } catch (e) { fs.rmSync(tmp, { force: true }); throw new Error(`download of ${path.basename(url)} was interrupted (${e?.cause?.code || e?.message || e})`); }
+  // pipeline passes an error from EITHER end on (a connection dropped half way, or the size cap above),
+  // where .pipe() left the install hanging for ever; the timeout above ends a stalled connection the same way.
+  try { await pipeline(Readable.fromWeb(r.body), cap(max, path.basename(url)), fs.createWriteStream(tmp)); } catch (e) {
+    fs.rmSync(tmp, { force: true });
+    if (e?.code === 'VOICE_TOO_LARGE') throw e;
+    throw new Error(`download of ${path.basename(url)} was interrupted (${e?.cause?.code || e?.code || e?.message || e})`);
+  }
+  // The digest is checked on the staged bytes before the rename makes them live: a replaced or
+  // intercepted upload cannot become a model this server loads.
+  if (want && !verifyHash(fs.readFileSync(tmp), want)) { fs.rmSync(tmp, { force: true }); throw new Error(`${path.basename(url)} is not the model this app pins (sha256 mismatch), so it was not installed`); }
   fs.renameSync(tmp, dest);
 }
 
 /** Download a catalogue voice (model + config) into /config/voices, then time it so slots are sized right. */
-export async function installVoice(id) {
+export async function installVoice(id, o = {}) {
   const v = VOICES[id];
   if (!v?.hf) throw new Error('unknown voice');
-  if (voiceInstalled(id)) return;
+  const dir = o.voiceDir || userVoiceDir();
+  const fetchImpl = o.fetchImpl || fetch;
+  const piperImpl = o.piper || piper;
+  const probeImpl = o.probe || probe;
+  const want = o.sha256 !== undefined ? o.sha256 : v.sha256;
+  const timeout = o.timeout ?? DOWNLOAD_TIMEOUT;
+  const model = path.join(dir, v.file);
+  if (fs.existsSync(model)) return;
   if (installing.has(id)) throw new Error('already installing');
   installing.add(id); installErrors.delete(id);
   try {
-    fs.mkdirSync(userVoiceDir(), { recursive: true });
-    const model = path.join(userVoiceDir(), v.file);
-    await download(HF + v.hf + '.onnx.json', model + '.json');
+    fs.mkdirSync(dir, { recursive: true });
+    await download(voiceUrl(v, '.onnx.json'), model + '.json', { timeout, max: CONFIG_MAX, fetchImpl });
     // The model behind that config is up to 121 MB and cannot say a word if the engine will not load
     // it, so the config is judged before the download that costs the disk and the wait.
     if (!usableModel(model)) throw new Error('this voice is one the installed speech engine cannot load, so it would say nothing');
-    await download(HF + v.hf + '.onnx', model);
+    await download(voiceUrl(v, '.onnx'), model, { timeout, max: v.mb * 1024 * 1024, want, fetchImpl });
     // measure its pace on a typical announcement
     const sample = 'Up next on this channel is a comedy series about a group of friends, who share a house, and a great many misadventures. After that, it is the evening news.';
-    const tmp = path.join(userVoiceDir(), `speed_${id}.wav`);
-    await piper(speakable(sample), id, tmp);
-    const dur = (await probe(tmp))?.duration || 0;
+    const tmp = path.join(dir, `speed_${id}.wav`);
+    await piperImpl(speakable(sample), id, tmp);
+    const dur = (await probeImpl(tmp))?.duration || 0;
     fs.rmSync(tmp, { force: true });
     const wps = dur > 1 ? (sample.split(/\s+/).length / dur) * 0.9 : WORDS_PER_SECOND;
     fs.writeFileSync(model + '.speed', JSON.stringify({ wps: Number(wps.toFixed(3)), measured: Date.now() }));
   } catch (e) {
-    for (const f of [v.file, v.file + '.json', v.file + '.part', v.file + '.json.part']) fs.rmSync(path.join(userVoiceDir(), f), { force: true });
+    for (const f of [v.file, v.file + '.json', v.file + '.part', v.file + '.json.part', v.file + '.speed']) fs.rmSync(path.join(dir, f), { force: true });
     installErrors.set(id, e.message);
     throw e;
   } finally { installing.delete(id); }

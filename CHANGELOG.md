@@ -93,6 +93,14 @@ here.
 
 ### Fixed
 
+- **A stalled voice download no longer hangs the install, and a downloaded voice is pinned and checked.**
+  `installVoice` now fetches each catalog voice from one pinned commit of `rhasspy/piper-voices` instead of
+  a floating ref, and checks the model's sha256 before the bytes are renamed into place, so a replaced or
+  intercepted upload cannot become a model the server loads. The fetch is bounded like every other outbound
+  request in the tree: a timeout ends a stalled connection, a size cap stops a runaway body, and a failed
+  install clears `installing` and names its reason on the row instead of staying "installing" forever.
+  `src/tts.js`. Proved by `test/tts.test.js`.
+
 - **A citation that names a symbol in parentheses is held to that symbol now.** The suite read one shape,
   the backticked name, so `packaging/prepare.cjs` could write `main.js:565-568 (startEmbedded)` and a
   parenthesis beside the number only had to sit on a line that was not blank - which is how the same
