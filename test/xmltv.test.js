@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import Fastify from 'fastify';
-import { esc, registerIptvOut } from '../src/iptvout.js';
+import { esc, registerIptvOut, selfOrigin } from '../src/iptvout.js';
 import { HORIZON_HOURS } from '../src/scheduler.js';
 
 test('xml escaping handles markup characters', () => {
@@ -70,6 +70,18 @@ test('discovery advertises a lineup URL the gate will accept', async () => {
   assert.match(without.LineupURL, /\/lineup\.json$/);
   // the base a client joins every other path to is the plain address, never one carrying a query
   assert.equal(/[?]/.test(withKey.BaseURL), false);
+});
+
+// #293: the remux dials the address the server is actually bound to. A specific bind leaves nothing on
+// loopback, so a hardcoded `127.0.0.1` there is a refused connection and the client that asked gets an
+// empty stream; a wildcard bind is the one case where loopback is the right answer.
+test('the tuner dials the bind it was started on, and loopback only for a wildcard', () => {
+  assert.equal(selfOrigin('', 8420), 'http://127.0.0.1:8420', 'the default bind is loopback');
+  assert.equal(selfOrigin('127.0.0.1', 8420), 'http://127.0.0.1:8420');
+  assert.equal(selfOrigin('0.0.0.0', 8420), 'http://127.0.0.1:8420', 'a wildcard answers on loopback too');
+  assert.equal(selfOrigin('::', 8420), 'http://127.0.0.1:8420', 'and so does the dual-stack wildcard');
+  assert.equal(selfOrigin('192.168.1.50', 8420), 'http://192.168.1.50:8420', 'a specific bind has nothing on loopback');
+  assert.equal(selfOrigin('fd00::5', 8420), 'http://[fd00::5]:8420', 'a v6 literal goes back in its brackets');
 });
 
 // A player matches a playlist entry to its programmes by the channel id, so the prefix has to be the

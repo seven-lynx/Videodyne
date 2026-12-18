@@ -3284,6 +3284,10 @@ async function networkBlock(box) {
         ? n.lan.map((lan) => h('div', { class: 'row2' },
           h('label', { style: 'width:280px' }, lan.iface), h('span', {}, lan.url), copyButton(lan.url)))
         : [h('p', { class: 'note' }, 'No address on this network: this machine has none outside itself (docs/REMOTE.md).')]),
+      // The same machine's v6 rows, under the v4 ones: on a house with no v4 outside itself these are the
+      // only addresses there are to type, and a server from before the field existed simply sends none.
+      ...(n.lan6 || []).map((lan6) => h('div', { class: 'row2' },
+        h('label', { style: 'width:280px' }, lan6.iface), h('span', {}, lan6.url), copyButton(lan6.url))),
       // The rows above are the machine's addresses; this line is the one that says whether the server answers
       // on them at all, which is the difference between a mistyped address and nothing listening.
       loopbackBind() && h('p', { class: 'note' }, desk && r && r.embedded

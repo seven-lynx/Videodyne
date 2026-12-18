@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import path from 'node:path';
 
 // The defaults a bare `node src/server.js` gets used to be the container's
 // (`/config`, `/tmp/videodyne`, `/mnt,/media`), so a Windows checkout tried to create `C:\config` and
@@ -42,6 +43,16 @@ test('the server listens on loopback unless a host is asked for', () => {
   assert.equal(readConfig({}).host, '127.0.0.1', 'a desktop app must not be reachable from the LAN by default');
   assert.equal(readConfig({ VIDEODYNE_HOST: '0.0.0.0' }).host, '0.0.0.0', 'and the container override is the same read');
   assert.equal(readConfig({ WBTV_CONFIG: 'D:\\profile' }).configDir, 'D:\\profile', 'the pre-rename name is still read behind the new one');
+});
+
+// #292: the comma list is trimmed before it is resolved, because `path.resolve('')` is the process's own
+// working directory - so a trailing comma used to offer the folder the server was started from as a root
+// nobody named, and `filter(Boolean)` could not drop it after the fact.
+test('an empty entry in the browse roots is dropped, never turned into the working directory', () => {
+  const roots = readConfig({ VIDEODYNE_BROWSE_ROOTS: '/mnt, /media ,' }).browseRoots;
+  assert.deepEqual(roots, [path.resolve('/mnt'), path.resolve('/media')], 'both named roots, trimmed and resolved');
+  assert.equal(roots.includes(path.resolve(process.cwd())), false, 'the cwd was never named, so it is not a root');
+  assert.deepEqual(readConfig({ VIDEODYNE_BROWSE_ROOTS: ' , ' }).browseRoots, [], 'commas alone name nothing at all');
 });
 
 test('a UNC share is refused for the database, a drive letter is not', () => {
