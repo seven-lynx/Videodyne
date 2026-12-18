@@ -93,6 +93,17 @@ here.
 
 ### Fixed
 
+- **A citation that names a symbol in parentheses is held to that symbol now.** The suite read one shape,
+  the backticked name, so `packaging/prepare.cjs` could write `main.js:565-568 (startEmbedded)` and a
+  parenthesis beside the number only had to sit on a line that was not blank - which is how the same
+  sentence pointed at that function more than a hundred lines above its declaration and stayed green
+  (#270). A new case plants that citation on today's `desktop/main.js` and expects the refusal, and the
+  scan accepts the line the pre-flight names; remove the parenthesized form and the case fails. The eight
+  `src/db.js` citations #297 lists were read against the file: seven land where they say, and
+  `docs/ARCHITECTURE.md`'s schema range now ends on the schema's own closing line, not two lines past it.
+  `docs/DEVELOPMENT.md` §4 states the second shape. `test/doc-anchors.test.js`, `docs/DEVELOPMENT.md`,
+  `docs/ARCHITECTURE.md`.
+
 - **The reference pages point at the code that does what they describe.** Twenty-six of the thirty-three
   `server.js` citations across ten documents had drifted off the line their sentence names: the row a
   per-library podcast flag writes sat at `:247`, inside the YouTube branch of `POST /api/libraries`;

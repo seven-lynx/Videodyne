@@ -18,6 +18,11 @@ import { fileURLToPath } from 'node:url';
 // lookup that had moved 160 lines down. A module outside `src/` now resolves too, and a sentence that names
 // no symbol is only ever held to the blank-line rule - so the correction carries a name beside its number.
 //
+// A name counts in either of the two shapes the tree writes it: in backticks (`pickFiller`,
+// `broadcaster.js:507`) or in parentheses straight after the number (`main.js:565-568 (startEmbedded)`).
+// Nothing read the second shape until #270, and `packaging/prepare.cjs` cited `startEmbedded` at a line
+// inside another function for as long as that line was not blank.
+//
 // A citation that points at a comment is allowed - `docs/SCHEDULE.md` cites `scheduler.js:9-15`
 // deliberately - but a sentence that names a symbol may not land outside it.
 
@@ -85,54 +90,79 @@ function targets() {
   ];
 }
 
-test('every line a document or a comment cites is the line that carries it', () => {
+/**
+ * Every citation in one file's text that does not land where its sentence puts it. The text is a
+ * parameter rather than a path so the planted case below can run a line the tree does not carry through
+ * this same scan - a case that reads only the tree proves nothing about a rule the tree already obeys.
+ */
+function citationProblems(file, text) {
   const bad = [];
-  for (const file of targets()) {
-    read(file).split('\n').forEach((line, i) => {
-      for (const m of line.matchAll(/([A-Za-z0-9_-]+)\.js:(\d+)(?:-(\d+))?/g)) {
-        const [, name, from, to] = m;
-        const lines = modules.get(name);
-        if (!lines) continue; // a citation of a file outside src/, or of a document
-        const lo = Number(from);
-        const hi = Number(to ?? from);
-        const where = `${file}:${i + 1} cites ${name}.js:${to ? `${lo}-${hi}` : lo}`;
-        if (lo < 1 || lo > hi || hi > lines.length) {
-          bad.push(`${where}: not a range inside a ${lines.length}-line file`);
-          continue;
-        }
-        if (!lines[lo - 1].trim()) {
-          bad.push(`${where}: points at a blank line`);
-          continue;
-        }
-        const named = [...line.matchAll(/`([A-Za-z_$][\w$]*)`/g)]
-          .map((n) => n[1])
-          .filter((n) => spans.get(name).has(n));
-        if (named.length && !named.some((n) => lo >= spans.get(name).get(n)[0] && lo <= spans.get(name).get(n)[1])) {
-          bad.push(`${where}: ${named.map((n) => `${n} sits at ${spans.get(name).get(n).join('-')}`).join(', ')}`);
-        }
+  text.split('\n').forEach((line, i) => {
+    for (const m of line.matchAll(/([A-Za-z0-9_-]+)\.js:(\d+)(?:-(\d+))?/g)) {
+      const [, name, from, to] = m;
+      const lines = modules.get(name);
+      if (!lines) continue; // a citation of a file outside src/, or of a document
+      const lo = Number(from);
+      const hi = Number(to ?? from);
+      const where = `${file}:${i + 1} cites ${name}.js:${to ? `${lo}-${hi}` : lo}`;
+      if (lo < 1 || lo > hi || hi > lines.length) {
+        bad.push(`${where}: not a range inside a ${lines.length}-line file`);
+        continue;
       }
-      for (const m of line.matchAll(/(?:^|[^A-Za-z0-9_./-])Dockerfile:(\d+)(?:-(\d+))?/g)) {
-        const lo = Number(m[1]);
-        const hi = Number(m[2] ?? m[1]);
-        const where = `${file}:${i + 1} cites Dockerfile:${m[2] ? `${lo}-${hi}` : lo}`;
-        if (lo < 1 || lo > hi || hi > dockerfile.length) {
-          bad.push(`${where}: not a range inside a ${dockerfile.length}-line file`);
-          continue;
-        }
-        const said = dockerfile[lo - 1].trim();
-        if (!said || said.startsWith('#')) {
-          bad.push(`${where}: points at a blank line or a comment`);
-          continue;
-        }
-        const named = [...line.matchAll(/`([A-Z]+)`/g)].map((n) => n[1]).filter((n) => INSTRUCTION.test(n));
-        const carries = INSTRUCTION.exec(said)?.[1];
-        if (named.length && !named.some((n) => n === carries)) {
-          bad.push(`${where}: the line starts with ${carries ? `\`${carries}\`` : 'no instruction'}, and the sentence names ${named.map((n) => `\`${n}\``).join(' or ')}`);
-        }
+      if (!lines[lo - 1].trim()) {
+        bad.push(`${where}: points at a blank line`);
+        continue;
       }
-    });
-  }
+      // A name in parentheses straight after the number is the same claim as one in backticks - the
+      // pre-flight writes `main.js:565-568 (startEmbedded)` - and the blank-line rule alone would let
+      // that parenthesis name a symbol a hundred lines away (#270).
+      const beside = /^\s*\(([A-Za-z_$][\w$]*)\)/.exec(line.slice(m.index + m[0].length));
+      const named = [...line.matchAll(/`([A-Za-z_$][\w$]*)`/g)]
+        .map((n) => n[1])
+        .concat(beside ? beside[1] : [])
+        .filter((n) => spans.get(name).has(n));
+      if (named.length && !named.some((n) => lo >= spans.get(name).get(n)[0] && lo <= spans.get(name).get(n)[1])) {
+        bad.push(`${where}: ${named.map((n) => `${n} sits at ${spans.get(name).get(n).join('-')}`).join(', ')}`);
+      }
+    }
+    for (const m of line.matchAll(/(?:^|[^A-Za-z0-9_./-])Dockerfile:(\d+)(?:-(\d+))?/g)) {
+      const lo = Number(m[1]);
+      const hi = Number(m[2] ?? m[1]);
+      const where = `${file}:${i + 1} cites Dockerfile:${m[2] ? `${lo}-${hi}` : lo}`;
+      if (lo < 1 || lo > hi || hi > dockerfile.length) {
+        bad.push(`${where}: not a range inside a ${dockerfile.length}-line file`);
+        continue;
+      }
+      const said = dockerfile[lo - 1].trim();
+      if (!said || said.startsWith('#')) {
+        bad.push(`${where}: points at a blank line or a comment`);
+        continue;
+      }
+      const named = [...line.matchAll(/`([A-Z]+)`/g)].map((n) => n[1]).filter((n) => INSTRUCTION.test(n));
+      const carries = INSTRUCTION.exec(said)?.[1];
+      if (named.length && !named.some((n) => n === carries)) {
+        bad.push(`${where}: the line starts with ${carries ? `\`${carries}\`` : 'no instruction'}, and the sentence names ${named.map((n) => `\`${n}\``).join(' or ')}`);
+      }
+    }
+  });
+  return bad;
+}
+
+test('every line a document or a comment cites is the line that carries it', () => {
+  const bad = targets().flatMap((file) => citationProblems(file, read(file)));
   assert.deepEqual(bad, [], 'a citation names a line of a module that does not carry what its sentence names');
+});
+
+test('a symbol written in parentheses is held to its span like one in backticks', () => {
+  // #270: the pre-flight writes `main.js:565-568 (startEmbedded)`, and the paragraph that sends a reader
+  // there cited that same function more than a hundred lines above its declaration - lines the blank-line
+  // rule alone let pass, so the parenthesis named a symbol elsewhere in the module and nothing read it.
+  // The span's own first line passes the scan; the declaration after its last line does not.
+  const [at, end] = spans.get('main').get('startEmbedded');
+  const after = end + 1;
+  assert.deepEqual(citationProblems('planted.md', `\`main.js:${at}-${end} (startEmbedded)\``), []);
+  assert.deepEqual(citationProblems('planted.md', `\`main.js:${after} (startEmbedded)\``),
+    [`planted.md:1 cites main.js:${after}: startEmbedded sits at ${at}-${end}`]);
 });
 
 test('the nine core modules open with a design note a reader meets before the code', () => {
