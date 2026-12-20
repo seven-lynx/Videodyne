@@ -2910,7 +2910,8 @@ function adReviewBlock() {
     if (id === S.playing) draw(); // the channel did not change while the answer was on its way
   };
   timer = setInterval(poll, 3000);
-  poll();
+  // the block is appended after this function returns: a first poll now would see isConnected false and stop
+  queueMicrotask(poll);
   return box;
 }
 

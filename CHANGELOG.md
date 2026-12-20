@@ -93,6 +93,12 @@ here.
 
 ### Fixed
 
+- **Setup > Diagnostics now names the advert on air.** The Adverts on air block polled before the render
+  attached it, so its first check saw `isConnected` false and cleared the interval it had just started;
+  the section stayed on `nothing is playing in this window` and the two presses never enabled. The first
+  poll now waits for the block to be attached, and the poll still stops when the dialog closes.
+  `public/app.js`. Proved by `test/ad-review-panel.test.js`.
+
 - **An empty entry in `VIDEODYNE_BROWSE_ROOTS` no longer becomes the folder the server was started in.**
   The list is trimmed before each entry is resolved, so `/mnt,/media,` names the two roots it names and
   nothing else, and commas alone name nothing at all; `path.resolve('')` used to turn the hole into the
