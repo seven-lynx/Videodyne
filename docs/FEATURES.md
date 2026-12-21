@@ -165,7 +165,7 @@ The complete feature list, by area. For what's new in each version see the [rele
 
 ## Android apps
 
-Two apps from one module, and they install side by side: the **TV** one for a remote and the **phone** one for a thumb. Both are native **Kotlin / Jetpack Compose / Media3**, need Android 7.1+, and read the same API as the web guide.
+Two apps from one module, and they install side by side: the **TV** one for a remote and the **phone** one for a thumb. Both are native **Kotlin / Jetpack Compose / Media3**, need Android 7.1+, and read the same API as the web guide. Both ask for the server's name again when the device moves to another network, so a phone that has just joined a Wi-Fi network does not keep the answer it got before it did.
 
 **Android TV / Fire TV** — `com.videodyne.tv`, landscape, offered only to leanback devices
 

@@ -2,8 +2,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- No ACCESS_NETWORK_STATE: no Kotlin source reads ConnectivityManager, and the "your network is down"
-         sentence comes from `Api.describe`, not from a system callback. -->
+    <!-- ACCESS_NETWORK_STATE is read, never asked about: `AppVm` watches the default network so a name is looked
+         up again when the device moves from one network to another (#303). A phone that joins a Wi-Fi network
+         keeps the resolver's answer from before, and the zone's own negative cache sits on top of it
+         (`docs/REMOTE.md` section 3) - the callback is what stops that answer outliving the network it came from. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
 
     <!-- What both apps need. The TV and the phone builds declare their own activity, launch

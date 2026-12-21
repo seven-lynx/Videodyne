@@ -399,8 +399,9 @@ A record saved in a control panel can take a few minutes to appear even there, s
 a save that failed - ask twice, minutes apart. The zone also remembers a name that answered *no such
 record* for its own negative cache - the `SOA` default, half an hour on the zone this was written against
 - so a viewer who tried during the change keeps failing for up to that long after the record answers, and
-a phone's resolver may hold its own copy on top. Until then, closing and reopening the app is the fastest
-way to be sure of what it is asking for.
+a phone's resolver may hold its own copy on top. Both Android apps ask for the name again when the device's
+network changes - joining another Wi-Fi network, or moving to mobile data - and **Try again** asks again on
+the network it is on, so a name that has just started answering is picked up without restarting the app.
 
 Undoing it is deleting the `A` record. Nothing else in the arrangement has to be taken down, and the
 direct IPv6 path was never part of it.
