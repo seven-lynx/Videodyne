@@ -150,7 +150,7 @@ Terms, one line each (docs/GLOSSARY.md; the file that decides each):
 - **Authored** (source of truth): src/ (Node server), public/ (vanilla-JS web
   UI), android/, desktop/, roku/, tools/, docs/.
 - **Derived at runtime**, in VIDEODYNE_CONFIG (default /config, or
-  %APPDATA%\Videodyne on Windows; config.js:128): one SQLite file videodyne.db
+  %APPDATA%\Videodyne on Windows; config.js:48): one SQLite file videodyne.db
   (WAL, foreign_keys=ON), plus covers/, ads/, logos/, voices/, tts/
   (OPERATIONS.md "Backup and restore"). Live HLS segments live in VIDEODYNE_TMP
   and are wiped at boot (server.js:874, ENVIRONMENT.md).
@@ -292,7 +292,7 @@ Defaults from config.js:
 |---|---|---|
 | PORT | 8080 | the only listening port (config.js:123) |
 | VIDEODYNE_HOST | 127.0.0.1 | bind address; 0.0.0.0 = LAN (config.js:127) |
-| VIDEODYNE_CONFIG | /config (Win: %APPDATA%\Videodyne) | db, covers, ads, logos, voices, tts (config.js:128) |
+| VIDEODYNE_CONFIG | /config (Win: %APPDATA%\Videodyne) | db, covers, ads, logos, voices, tts (config.js:48) |
 | VIDEODYNE_TMP | /tmp/videodyne | live HLS segments; wiped at boot |
 | VIDEODYNE_BROWSE_ROOTS | /mnt,/media,~/Videos | folder-browser roots, comma-separated |
 | VIDEODYNE_WIDTH / HEIGHT | 1280 / 720 | encode size; HEIGHT seeds streamHeight (fitted to 480/576/720/1080) |
