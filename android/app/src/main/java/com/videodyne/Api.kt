@@ -13,6 +13,7 @@ import kotlinx.serialization.json.put
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.net.UnknownHostException
 import javax.net.ssl.SSLException
 
 /** Where a typed address points: the owner's own network, or the public internet. */
@@ -278,6 +279,7 @@ class Api(rawBase: String, val key: String = "") {
         /** One sentence per way connecting fails, so the server screen can say which one it is. */
         fun describe(t: Throwable, base: String = ""): String {
             val target = base.ifEmpty { "the server" }
+            val name = runCatching { URL(base).host }.getOrNull()?.takeIf { it.isNotBlank() } ?: target
             val chain = generateSequence(t) { it.cause }.take(8).toList()
             val status = chain.filterIsInstance<HttpStatus>().firstOrNull()
             return when {
@@ -286,6 +288,8 @@ class Api(rawBase: String, val key: String = "") {
                     "The certificate at $target isn't one this device trusts — it may be for another name, self-signed, or expired. Use the address it is issued for, or the address it has on your own network."
                 chain.any { it is SerializationException } ->
                     "$target answered, but not with Videodyne's API — a router's login page or another service, not a Videodyne server. Check the address and port."
+                chain.any { it is UnknownHostException } ->
+                    "The name $name couldn't be looked up on this network — it never became an address, so there is no route or port to check. Check the spelling, or use an address this network can resolve, such as the server's IPv4 address."
                 status != null -> "$target answered with HTTP ${status.code}. Check the address and port."
                 else -> "$target didn't answer — no route to it, or nothing is listening there. Check the address and port, and that this device is on the same network or on the VPN." +
                     (t.message?.let { " ($it)" } ?: "")

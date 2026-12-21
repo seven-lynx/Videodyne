@@ -91,6 +91,11 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     var showSettings by mutableStateOf(false)
     /** The server just joined by a PIN or a key. Read by both settings screens, and by the phone to leave. */
     var justConnected by mutableStateOf<String?>(null)
+    /**
+     * The server a request actually reached, cleared when one fails. The connection confirmation reads this
+     * rather than the saved address, so a device that has never reached its server shows no tick.
+     */
+    var connected by mutableStateOf<String?>(null)
     var osdUntil by mutableLongStateOf(0L)
     var osdDigits by mutableStateOf("")
     var status by mutableStateOf<String?>(null)    // loading / error text
@@ -352,7 +357,10 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
                 val keep = programmes[channels.getOrNull(sel.ch)?.id]?.firstOrNull { it.id == sel.prog?.id }
                 setSel(if (keep != null) Sel(sel.ch, keep) else nav.atNow(sel.ch, nowSec), snapView = false)
             }
-        }.onFailure { status = "Can't reach ${api.base.ifEmpty { "a server" }}: ${it.message}" }
+        }.onSuccess { connected = api.base }.onFailure {
+            connected = null
+            status = Api.describe(it, api.base)
+        }
     }
 
     /** Apply the filter chip to the full channel list. */
@@ -413,6 +421,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             http.setDefaultRequestProperties(authHeaders(candidate.key))
         }
         showSettings = false
+        connected = candidate.base
         justConnected = candidate.base // recorded before the caller is told, so the screen can say it worked
         onResult(null)
         refresh(changed)

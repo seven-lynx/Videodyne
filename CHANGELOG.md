@@ -93,6 +93,8 @@ here.
 
 ### Fixed
 
+- **The Android apps say a name lookup failed instead of calling the server unreachable, and the tick only confirms a connection that worked.** `Api.describe` now names an `UnknownHostException` ahead of its catch-all, giving the hostname and saying this network could not look it up; the guide's load error now uses that same sentence rather than building one from the raw throwable. The settings confirmation reads the server a successful request reached, not the saved address, so a device that has never reached its server shows no `✓ Connected to` line. `android/app/src/main/java/com/videodyne/Api.kt`, `AppVm.kt`, `Pairing.kt`, `android/app/src/tv/java/com/videodyne/ui/Screens.kt`, `android/app/src/phone/java/com/videodyne/ui/PhoneScreens.kt`, `docs/CONNECT.md`, `docs/REMOTE.md`. Proved by `ApiTest` and `PairingTest` on the JVM and `test/android-pair-confirm.test.js`.
+
 - **Setup > Diagnostics now names the advert on air.** The Adverts on air block polled before the render
   attached it, so its first check saw `isConnected` false and cleared the interval it had just started;
   the section stayed on `nothing is playing in this window` and the two presses never enabled. The first
