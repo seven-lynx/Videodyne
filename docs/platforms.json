@@ -1,6 +1,5 @@
 {
   "progress": {"closed":0,"total":0},
-  "states": {"desktop":"planned","pi":"planned","server":"planned","container":"planned","android-tv":"planned"},
   "platforms": [
     { "id": "desktop", "name": "desktop", "state": "live" },
     { "id": "pi", "name": "raspberry pi", "state": "live" },
