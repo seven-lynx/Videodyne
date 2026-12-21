@@ -75,6 +75,25 @@ class DownloadStore(context: Context, private val api: () -> Api) {
     }
 
     /**
+     * Write a kept film's place back into the index, so it resumes where it was left (#261).
+     *
+     * Only a row that is already kept moves; a film still arriving keeps the place its transfer started
+     * at. Nothing is written, and nothing is announced, when the place is the one the row already holds.
+     */
+    fun remember(item: Int, seconds: Double) {
+        var moved = false
+        synchronized(lock) {
+            val rows = read()
+            val next = DownloadMath.remember(rows, item, seconds)
+            if (next != rows) {
+                write(next)
+                moved = true
+            }
+        }
+        if (moved) onChange?.invoke()
+    }
+
+    /**
      * Keep one film. The row is on the list before a byte is asked for, so the tab can draw it arriving,
      * and [from] is where the viewer had got to, which is the place the server's own answer named.
      */
