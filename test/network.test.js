@@ -178,6 +178,20 @@ test('GET /api/network answers without dialling out, even once', async () => {
   assert.equal(body.public, null);
 });
 
+// #284: a renewal is served while the server runs, so the panel cannot be handed the block this process read at
+// boot. A function is asked on every request; the panel then reports the pair on disk.
+test('the TLS block the panel reads is asked for each time, not captured when the route was registered', async () => {
+  let now = TIGHT;
+  const { app } = setup(CFG, { tls: () => now, doFetch: mustNotCall });
+  const first = await app.inject({ method: 'GET', url: '/api/network' });
+  assert.equal(first.json().tls.expiresInDays, 87);
+  now = { on: true, subject: 'CN=renewed.videodyne.test', expiresInDays: 90, port: 8443 };
+  const second = await app.inject({ method: 'GET', url: '/api/network' });
+  await app.close();
+  assert.equal(second.json().tls.expiresInDays, 90, 'the count follows the pair on disk, not the boot-time read');
+  assert.equal(second.json().tls.subject, 'CN=renewed.videodyne.test');
+});
+
 test('the look route stores what it saw, and the second look reports the change', async () => {
   const texts = ['81.2.3.4', '81.2.3.9'];
   let i = 0;

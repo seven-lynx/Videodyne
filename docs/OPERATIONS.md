@@ -10,7 +10,7 @@ How to find out what the server is doing, and what to do when a channel misbehav
 | `GET /api/status` | the real answer (below) |
 | `GET /api/scan` | `phase`, `library`, `dirs`, `files`, `changed`, `removed`, `probe`, `started`, `finished`, `error`, `autoScan`, `nextAuto` |
 
-`/api/status` (`server.js:666-705`) returns:
+`/api/status` (`server.js:668-707`) returns:
 
 | Field | Means |
 |---|---|

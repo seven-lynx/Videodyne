@@ -93,6 +93,16 @@ here.
 
 ### Fixed
 
+- **A renewed certificate is served without restarting the server.** The pair was read once at start-up, so a
+  renewal that replaced both files in place left the HTTPS door serving the old certificate - and
+  `GET /api/status` and Setup > Access reported the days counted on the first day - until someone restarted the
+  app by hand. The pair is now read again every minute: a changed pair goes to the listener, and the next
+  connection is served it, while a pair caught half-written (a moment in every renewal) keeps the certificate
+  already serving and says so once in the log instead of taking the door down. The days left are counted from
+  the certificate's own date each time a screen asks, so a server up for a month cannot report the number it
+  read on its first day. `src/tls.js`, `src/server.js`, `src/network.js`. Proved by `test/tls.test.js` and
+  `test/network.test.js`.
+
 - **Setup > Diagnostics now names the advert on air.** The Adverts on air block polled before the render
   attached it, so its first check saw `isConnected` false and cleared the interval it had just started;
   the section stayed on `nothing is playing in this window` and the two presses never enabled. The first

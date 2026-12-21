@@ -11,7 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 
-import { daysLeft, readTls, statusOf } from '../src/tls.js';
+import { daysLeft, readTls, rereadTls, sameMaterial, statusOf } from '../src/tls.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const dir = path.join(here, 'fixtures', 'tls');
@@ -68,4 +68,37 @@ test('the status block publishes the state and the expiry, never the material', 
   assert.match(on.subject, /CN=videodyne-test/);
   assert.ok(Number.isInteger(on.expiresInDays));
   assert.deepEqual(Object.keys(on).sort(), ['expiresInDays', 'on', 'port', 'subject'], 'no key, no certificate, no path');
+});
+
+// #284: the days left are a fact about the certificate and about now, so a server that has been up for a month
+// must not answer with the number it read on its first day.
+test('the days left are counted when they are asked for, not when the pair was read', () => {
+  const t = readTls({ cert: CERT, key: KEY, port: 8443 }, MADE);
+  const boot = statusOf(t, MADE);
+  const later = statusOf(t, MADE + 30 * 86400000);
+  assert.equal(later.expiresInDays, boot.expiresInDays - 30, 'a month of uptime is a month off the count');
+  assert.equal(later.subject, boot.subject, 'and nothing else moved');
+});
+
+test('a second read of the same two files is no change to serve', () => {
+  const t = readTls({ cert: CERT, key: KEY, port: 8443 }, MADE);
+  assert.equal(sameMaterial(t, { ...t }), true, 'the same material is the same pair');
+  assert.equal(sameMaterial(t, { ...t, cert: Buffer.from('other') }), false, 'a renewed certificate is a change');
+  assert.equal(sameMaterial(t, { ...t, key: Buffer.from('other') }), false);
+  assert.equal(sameMaterial(undefined, undefined), true, 'TLS off on both sides is nothing to swap');
+  assert.equal(sameMaterial(undefined, t), false, 'and a pair appearing is a change');
+});
+
+test('a re-read hands over a renewed pair, and keeps the one serving when the read refuses', () => {
+  const t = readTls({ cert: CERT, key: KEY, port: 8443 }, MADE);
+  const same = rereadTls(t, { cert: CERT, key: KEY, port: 8443 }, { read: () => ({ ...t }) });
+  assert.deepEqual([same.changed, same.reason], [false, '']);
+  assert.equal(same.state, t, 'the state in use is handed back untouched');
+  const renewed = rereadTls(t, {}, { read: () => ({ ...t, cert: Buffer.from('a new certificate'), validTo: 'Dec  3 00:00:00 2036 GMT' }) });
+  assert.equal(renewed.changed, true);
+  assert.equal(renewed.state.cert.equals(t.cert), false, 'the pair to serve is the one just read');
+  // A certificate client writes the two files in place, so a half pair has to leave the door it found standing.
+  const broken = rereadTls(t, {}, { read: () => { throw new Error(`VIDEODYNE_TLS_KEY points at ${KEY}, which does not exist`); } });
+  assert.deepEqual([broken.changed, broken.state], [false, t], 'the door keeps the pair it is already serving');
+  assert.match(broken.reason, /which does not exist/, 'and the reason is the read own sentence');
 });
