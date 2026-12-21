@@ -93,6 +93,17 @@ here.
 
 ### Fixed
 
+- **A phone that changes network no longer keeps the answer it got on the old one.** Both Android apps asked
+  for the server's name when a screen loaded and nowhere else, so a phone that joined a Wi-Fi network, landed
+  on mobile data, or came up before a tunnel kept the resolver's answer from before and read it as a server
+  that was down - which is why `docs/REMOTE.md` section 3 ended by telling the reader to close and reopen the
+  app, in a document, because the app could not do it itself. A default-network callback now rebuilds the
+  client when the device moves and the next request resolves the name again; an address that is a literal is
+  left alone, and the network the app started on is not a move. The five hints that still named
+  **Setup > Settings** and **Setup > Network** - the key, address, pairing and `409` sentences, on both
+  flavors - now name **Setup > Access**, the screen they became. `android/`. Proved by
+  `android/app/src/test/java/com/videodyne/NetWatchTest.kt` and `test/setup-dialog.test.js`.
+
 - **Setup > Diagnostics now names the advert on air.** The Adverts on air block polled before the render
   attached it, so its first check saw `isConnected` false and cleared the interval it had just started;
   the section stayed on `nothing is playing in this window` and the two presses never enabled. The first

@@ -1,6 +1,9 @@
 package com.videodyne
 
 import android.app.Application
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
 import android.net.Uri
 import android.view.KeyEvent
 import androidx.annotation.OptIn
@@ -144,12 +147,33 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     // no Android unit test can construct an `AndroidViewModel`.
     private var serverRows: List<Rail> = emptyList()      // the rails the server composed; `libRows` is these behind the kept shelf
 
+    /**
+     * The network this device is on, watched (#303). A name is answered by whichever network the device is on, so
+     * a move to another one rebuilds the client and the next request resolves the name again; a literal cannot
+     * move, so it is left alone. Declared above the `init` block that registers the callback, for the reason in
+     * the comment above it - a field declared below is still null there (#286).
+     */
+    private val connectivity = app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    private val netWatch = NetWatch()
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        // `onAvailable` is the network a request would use from now on. The first notice is the one the app
+        // started on, and `netWatch` spends it before anything is touched - which also keeps this safe if a
+        // framework ever delivers that first one synchronously, while `http` further down is still unset.
+        override fun onAvailable(network: Network) {
+            if (!netWatch.moved() || !api.followsNetwork) return
+            api = Api(prefs.server, prefs.key)
+            http.setDefaultRequestProperties(authHeaders(api.key))
+            viewModelScope.launch { refresh(false) }
+        }
+    }
+
     init {
         store.onChange = { downloads = store.list(); syncRows() } // a kept film joins the shelf the moment its file lands
         store.onProgress = { item, have -> downloadArrived = downloadArrived + (item to have) }
         store.onFail = { d, why -> toast = "${d.title}: $why" }
         downloads = store.list()
         syncRows()
+        connectivity.registerDefaultNetworkCallback(networkCallback)
     }
 
 
@@ -442,7 +466,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             val code = generateSequence(e) { it.cause }.filterIsInstance<HttpStatus>().firstOrNull()?.code
             onResult(
                 when (code) {
-                    409 -> "This server has no password, so there is nothing to pair: set one in Setup ▸ Settings ▸ Security, or enter its access key by hand."
+                    409 -> "This server has no password, so there is nothing to pair: set one in Setup ▸ Access, or enter its access key by hand."
                     401 -> "No pairing is open, or that PIN is not the one on the screen — it may already be spent, or its five minutes may be up. Press \"Pair a device\" on the server again."
                     429 -> "Too many attempts from this device: wait a minute, then try again."
                     else -> Api.describe(e, candidate.base)
@@ -1511,6 +1535,8 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        // The callback sits on the system's own service and would outlive this view model: drop it first.
+        connectivity.unregisterNetworkCallback(networkCallback)
         store.close()
         player.release()
         super.onCleared()
