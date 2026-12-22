@@ -20,6 +20,9 @@ here.
 
 ### Fixed
 
+- **The README's On Demand status row names the phone app.** The phone draws the same
+  `GET /api/ondemand/rows` rails as its Library tab; the poster Home screen remains the web UI's.
+  Proved by `npm test`.
 - **ARCHITECTURE.md and ENVIRONMENT.md point at the lines that carry what their sentences name.**
   The environment table's `VIDEODYNE_CONFIG` row opens `config.js:121`, the height and bitrate rows name
   `db.js:297` beside `streamHeight`, the host rows cite `config.js:127` beside the listen, and the
