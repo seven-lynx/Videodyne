@@ -176,13 +176,14 @@ What can go wrong says which it was:
 | "This server has no password..." | the app read `409`: pairing hands out the access key, and there is none yet - step 2 |
 | "Too many attempts from this device..." | the app read `429`: eleven tries in a minute, so wait one out |
 
-The address is still typed by hand, and the four ways it goes wrong are the same four as before:
+The address is still typed by hand, and the five ways it goes wrong are the same five the app names:
 
 | What the screen says | What it means |
 |---|---|
 | "...won't stream to it unencrypted..." | you typed `http://` in front of an internet address: drop the scheme and let the app choose `https` |
 | "The certificate at ... isn't one this device trusts" | the certificate is for another name, is self-signed, or has expired: step 4 |
 | "...answered, but not with Videodyne's API" | something else answered - a router page, or the wrong port |
+| "The name ... couldn't be looked up on this network" | the name has no address this network can resolve: check the spelling, or step 3, Route E |
 | "...didn't answer" | no route: the bind (step 1), the door (step 6), or a VPN that is not connected |
 
 One more sentence exists for an address that is neither: `ftp://` or `rtsp://` is refused rather than

@@ -555,9 +555,9 @@ private fun SettingsScreen(vm: AppVm, t: WbtvTheme, u: Float) {
             }
 
             Heading(if (first) "Address of your Videodyne server" else "Connection", t, u)
-            // the same line the phone app shows: a PIN that worked says so, instead of the screen closing
-            // in silence and leaving the user unsure whether anything happened
-            Pairing.notice(null, vm.server)?.let { said ->
+            // the same line the phone app shows: a connection that worked says so, and a saved address that
+            // has never answered says nothing
+            Pairing.notice(null, vm.connected)?.let { said ->
                 Text("✓ $said", color = t.sel, fontSize = (13 * u).sp, fontWeight = FontWeight.Bold)
             }
             OutlinedTextField(value = address, onValueChange = { address = it; error = null }, singleLine = true, modifier = Modifier.fillMaxWidth(),

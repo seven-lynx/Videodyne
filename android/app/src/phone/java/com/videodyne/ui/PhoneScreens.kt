@@ -661,8 +661,8 @@ private fun PhoneSettings(vm: PhoneAppVm, t: WbtvTheme, modifier: Modifier) {
         )
         Heading("Connection", t)
         // the one line a first-time user needs: this app now belongs to that server, and nothing was copied
-        // by hand. Silent where the device has never been paired, because there is nothing to confirm.
-        Pairing.notice(null, vm.server)?.let { said ->
+        // by hand. Silent until a request actually reaches the server, because there is nothing to confirm.
+        Pairing.notice(null, vm.connected)?.let { said ->
             Text("✓ $said", color = t.sel, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         }
         OutlinedTextField(

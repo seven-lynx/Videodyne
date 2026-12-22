@@ -41,18 +41,20 @@ class PairingTest {
     }
 
     @Test fun aRefusalIsWhatTheScreenSays() {
-        // the error is the whole message: a refused PIN must never be papered over with a happy sentence
+        // the error is the whole message: a refused connection must never be papered over with a happy sentence
         assertEquals("That PIN has expired.", Pairing.notice("That PIN has expired.", "192.168.8.227:8420"))
+        assertEquals("That PIN has expired.", Pairing.notice("That PIN has expired.", null))
     }
 
-    @Test fun aPairingThatWorkedNamesTheServer() {
+    @Test fun aConnectionThatWorkedNamesTheServer() {
         assertEquals("Connected to 192.168.8.227:8420", Pairing.notice(null, "192.168.8.227:8420"))
         assertEquals("Connected to videodyne.roamtheweb.app:8443",
             Pairing.notice(null, "videodyne.roamtheweb.app:8443"))
     }
 
-    @Test fun aDeviceThatWasNeverPairedConfirmsNothing() {
-        // a fresh install has no server, so there is no pairing to announce and the row stays off the screen
+    @Test fun aDeviceThatHasNotConnectedConfirmsNothing() {
+        // no successful connection, no server to announce: a saved address alone is not a connection
+        assertNull(Pairing.notice(null, null))
         assertNull(Pairing.notice(null, ""))
         assertNull(Pairing.notice(null, "   "))
     }

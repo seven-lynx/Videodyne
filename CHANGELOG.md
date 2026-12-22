@@ -100,6 +100,18 @@ here.
   `node scripts/badges.mjs --check` and `test/badge.test.js` prove the committed entry and its six
   images agree. `scripts/badges.mjs`, `test/badge.test.js`.
 
+- **The Android apps say a name lookup failed instead of calling the server unreachable, and the tick only confirms a connection that worked.** `Api.describe` now names an `UnknownHostException` ahead of its catch-all, giving the hostname and saying this network could not look it up; the guide's load error now uses that same sentence rather than building one from the raw throwable. The settings confirmation reads the server a successful request reached, not the saved address, so a device that has never reached its server shows no `✓ Connected to` line. `android/app/src/main/java/com/videodyne/Api.kt`, `AppVm.kt`, `Pairing.kt`, `android/app/src/tv/java/com/videodyne/ui/Screens.kt`, `android/app/src/phone/java/com/videodyne/ui/PhoneScreens.kt`, `docs/CONNECT.md`, `docs/REMOTE.md`. Proved by `ApiTest` and `PairingTest` on the JVM and `test/android-pair-confirm.test.js`.
+
+- **A renewed certificate is served without restarting the server.** The pair was read once at start-up, so a
+  renewal that replaced both files in place left the HTTPS door serving the old certificate - and
+  `GET /api/status` and Setup > Access reported the days counted on the first day - until someone restarted the
+  app by hand. The pair is now read again every minute: a changed pair goes to the listener, and the next
+  connection is served it, while a pair caught half-written (a moment in every renewal) keeps the certificate
+  already serving and says so once in the log instead of taking the door down. The days left are counted from
+  the certificate's own date each time a screen asks, so a server up for a month cannot report the number it
+  read on its first day. `src/tls.js`, `src/server.js`, `src/network.js`. Proved by `test/tls.test.js` and
+  `test/network.test.js`.
+
 - **A rewound or paused Android channel stays where it was put, and a kept film remembers its place.** The live
   player's speed controller plays a picture behind its 12 s target at up to 1.2x to close the gap, which quietly
   walked a rewind back to live - a 30 s step in about two and a half minutes, and a five-minute pause in about

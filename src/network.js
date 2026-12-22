@@ -193,8 +193,11 @@ export async function updateName(o = {}) {
  * and the unchanged record, so the panel can show both.
  */
 export function registerNetwork(app, { db, cfg = {}, tls = { on: false }, doFetch, interfaces } = {}) {
+  // `tls` may be a function: the certificate's days left move while the server runs, and a block captured
+  // here, at registration, would keep reporting the count this process read at boot (#284).
+  const tlsNow = typeof tls === 'function' ? tls : () => tls;
   const state = () => describe({
-    interfaces: interfaces, port: cfg.port, tlsPort: cfg.tlsPort, echoUrl: cfg.echoUrl, tls: tls, last: recall(db),
+    interfaces: interfaces, port: cfg.port, tlsPort: cfg.tlsPort, echoUrl: cfg.echoUrl, tls: tlsNow(), last: recall(db),
     // the bind comes from the same config the listen call reads (src/config.js:106), so the panel states
     // where this server answers rather than assuming the addresses it holds are the ones it serves
     bind: cfg.host,
