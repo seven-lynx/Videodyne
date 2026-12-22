@@ -13,6 +13,48 @@ here.
 
 ### Added
 
+- **A privacy policy, and the Windows signing status on the download path.** [docs/PRIVACY.md](docs/PRIVACY.md)
+  states what the server, desktop app and clients store locally and which outbound requests the code can
+  make, checked against the source. The README and `desktop/README.md` now state the Windows installer's
+  signing status. Proved by `npm test`.
+
+### Changed
+
+- **Windows installers are unsigned after the SignPath Foundation rejected the application.** The
+  SignPath Foundation application was rejected on 2026-12-22, so Windows installers are unsigned and
+  no SignPath certificate or signing job is used. The README and `desktop/README.md` now state that
+  Windows installers are unsigned and SmartScreen may ask you to click **More info**, **Run anyway**.
+  Proved by `npm test`.
+
+### Fixed
+
+- **The Android TV lint task passes without a lint workflow.** The three `RestrictedApi` errors on
+  `MainActivity.dispatchKeyEvent` are suppressed with the reason written beside the override; the guide,
+  player and sheet still route every remote key through `AppVm.onKey`. Proved by
+  `gradlew :app:lintTvDebug`.
+- **docs/API.md groups the channel routes with the guide and the HDHomeRun XML routes with the tuner.** The
+  two headings that existed for an upstream patch are gone, every tuner row names its method, and
+  `test/api-docs.test.js` no longer treats a bare path as a GET. Proved by `npm test`.
+- **The badge check reads CRLF checkouts as current.** `scripts/badges.mjs` normalizes CRLF before comparing, so a Windows checkout no longer reports every committed SVG stale; the suite now checks a CRLF copy. Proved by `npm test`.
+- **The remaining Setup hints and comments name Access.** Three desktop comments, the Roku pairing note, two
+  server comments, and the broadcaster and streams announcement comments now point at Setup > Access or
+  Setup > Presentation; the Setup dialog gate reads desktop/, roku/source/ and src/ beside Android. Proved
+  by `npm test`.
+- **The guard passes on the test suite's fixtures and case nesting.** The devices API test generates
+  its fixture password at runtime, and the three cases in the desktop release and packaging tests sit
+  at the top level so Node 22 runs them. Proved by `rundown guard` and `npm test`.
+- **The README's On Demand status row names the phone app.** The phone draws the same
+  `GET /api/ondemand/rows` rails as its Library tab; the poster Home screen remains the web UI's.
+  Proved by `npm test`.
+- **ARCHITECTURE.md and ENVIRONMENT.md point at the lines that carry what their sentences name.**
+  The environment table's `VIDEODYNE_CONFIG` row opens `config.js:121`, the height and bitrate rows name
+  `db.js:297` beside `streamHeight`, the host rows cite `config.js:127` beside the listen, and the
+  channel-lifetime section points at `broadcaster.js:131` for `Broadcaster`. Proved by `npm test`.
+
+## [0.6.4] - 2026-12-21
+
+### Added
+
 - **The end of an episode offers the one after it.** When an episode played in the browser reaches its end, a
   card over the picture names what comes next — `S2E3 · Title` — with **Play**, which starts it at 0:00, and
   **X**. The next one is the neighbour in the series' own order, so a season boundary is the next season's
@@ -101,6 +143,25 @@ here.
   font request, so no heading, plot, cast line or hint is clipped; the stacks whose pitch moves with a box moved
   with it (#232). `public/keymap.js`, `public/app.js`, `public/style.css`, `roku/source/`. Proved by
   `test/keymap.test.js` and `test/roku-client.test.js`; the picture on the television is the owner's read.
+
+- **The README badges now follow the derived states the badge writer publishes.** `scripts/badges.mjs`
+  read each platform's hand-written `state` instead of the `states` map `badge update` derives from
+  the slice fold and release tags, so a platform whose derived state moved left its badge on the
+  old color. The renderer now reads `states` first and falls back to the entry's own state;
+  `node scripts/badges.mjs --check` and `test/badge.test.js` prove the committed entry and its six
+  images agree. `scripts/badges.mjs`, `test/badge.test.js`.
+
+- **The Android apps say a name lookup failed instead of calling the server unreachable, and the tick only confirms a connection that worked.** `Api.describe` now names an `UnknownHostException` ahead of its catch-all, giving the hostname and saying this network could not look it up; the guide's load error now uses that same sentence rather than building one from the raw throwable. The settings confirmation reads the server a successful request reached, not the saved address, so a device that has never reached its server shows no `✓ Connected to` line. `android/app/src/main/java/com/videodyne/Api.kt`, `AppVm.kt`, `Pairing.kt`, `android/app/src/tv/java/com/videodyne/ui/Screens.kt`, `android/app/src/phone/java/com/videodyne/ui/PhoneScreens.kt`, `docs/CONNECT.md`, `docs/REMOTE.md`. Proved by `ApiTest` and `PairingTest` on the JVM and `test/android-pair-confirm.test.js`.
+
+- **A renewed certificate is served without restarting the server.** The pair was read once at start-up, so a
+  renewal that replaced both files in place left the HTTPS door serving the old certificate - and
+  `GET /api/status` and Setup > Access reported the days counted on the first day - until someone restarted the
+  app by hand. The pair is now read again every minute: a changed pair goes to the listener, and the next
+  connection is served it, while a pair caught half-written (a moment in every renewal) keeps the certificate
+  already serving and says so once in the log instead of taking the door down. The days left are counted from
+  the certificate's own date each time a screen asks, so a server up for a month cannot report the number it
+  read on its first day. `src/tls.js`, `src/server.js`, `src/network.js`. Proved by `test/tls.test.js` and
+  `test/network.test.js`.
 
 - **A rewound or paused Android channel stays where it was put, and a kept film remembers its place.** The live
   player's speed controller plays a picture behind its 12 s target at up to 1.2x to close the gap, which quietly

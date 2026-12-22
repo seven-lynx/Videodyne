@@ -36,6 +36,8 @@
 
 Download the installer from [releases](https://github.com/seven-lynx/Videodyne/releases): `Videodyne-Desktop-<version>-win-setup.exe` (per-user, so no admin prompt) or `-win-portable.exe` on Windows, the `.AppImage`, `.deb` or `.rpm` on Linux. That is the whole install — a window around the server, and no terminal at all.
 
+The SignPath Foundation application was rejected on 2026-12-22, so the Windows installer is unsigned: no SignPath certificate or signing job is used. SmartScreen may ask you to click **More info**, **Run anyway**. See [docs/PRIVACY.md](docs/PRIVACY.md) for what the app stores locally and which outbound requests it can make.
+
 The first run asks two questions instead of guessing: **run the server on this machine**, or **use one already on the network**, and then which folders hold your videos. Tick **Let the TVs and phones on my network watch too** and the Android TV app, the phones, this app on another PC and any IPTV player can reach it (allow it on private networks if Windows asks about the firewall).
 
 The server it starts finds its own encoder: ffmpeg, yt-dlp and a Piper voice are fetched when it needs them, or later from **Setup > Diagnostics**, one row at a time. [desktop/README.md](desktop/README.md) covers the keys, the updates and the portable install.
@@ -474,7 +476,7 @@ Videodyne is young, maintained by one person, and developed on real hardware (a 
 | Web UI, scheduling, ads, announcements, music/radio/lyrics, live IPTV/YouTube, M3U/XMLTV/HDHomeRun | ✅ In daily use |
 | Android TV / Fire TV app | ✅ Run on a Fire TV (Android 9) and a Fire TV Stick 4K (Android 7.1): the guide, the library, the program sheet and Skip Ads, with the remote in hand |
 | Roku channel | ✅ The guide, live channels, the library, Skip Ads and a settings screen, side-loaded from `roku.zip` as channel 0.2.12 build 24 and run on a Roku: the guide fills the screen, a channel's picture paints, and a film resumes where it was left |
-| On Demand (poster Home screen, film/series pages, resume) | ✅ Web UI, the desktop app, the Android TV app and the Roku channel. Not the phone app yet |
+| On Demand (poster Home screen, film/series pages, resume) | ✅ Web UI, the desktop app, the Android TV app and the phone app (as a Library tab), and the Roku channel. The poster Home screen is the web UI's; the phone reads the same rails as a Library tab |
 | Desktop app (Windows, Linux) | ✅ The installer, its updater and the embedded server; published as `desktop-v*` releases |
 | CPU (x264) encoding, amd64 | ✅ The tested path |
 | Hardware encoding (VAAPI / NVENC) | 🟡 New. Self-test and fallback verified; not yet seen on a real GPU |
@@ -549,13 +551,15 @@ Not able to donate? A star on the repo and telling a friend helps just as much. 
 
 The demo clips in this README use *Big Buck Bunny* (&copy; 2008 Blender Foundation, [bigbuckbunny.org](https://peach.blender.org), licensed [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)). The Android TV and guide recordings were made on a real library.
 
-## This fork
+## This project
 
-Videodyne is a fork of [WB2024's project](https://github.com/WB2024/WBTV), MIT licensed like this one. The name, the wordmark and the artwork are this fork's; there is no connection with any earlier company of the same name. [NOTICE](NOTICE) states the relationship in full, and [docs/UPSTREAM.md](docs/UPSTREAM.md) records what the fork changed and what it offered back.
+Videodyne is a standalone project, forked from [WB2024's project](https://github.com/WB2024/WBTV) and MIT licensed like it. The name, the wordmark and the artwork are its own; there is no connection with any earlier company of the same name. [NOTICE](NOTICE) states the relationship in full, and [docs/UPSTREAM.md](docs/UPSTREAM.md) is the archive of what Videodyne changed against the upstream project and what it offered back before the upstream lane closed in December 2026.
 
 ## License
 
 [MIT](LICENSE), with the fork's attribution in [NOTICE](NOTICE). Piper (speech) and ffmpeg and yt-dlp are separate projects with their own licenses; the container image bundles them.
+
+Privacy: [docs/PRIVACY.md](docs/PRIVACY.md) — what Videodyne stores locally and which outbound requests it makes.
 
 <p align="center">
   <img src="Images/Assets/3.png" alt="Videodyne" width="160">

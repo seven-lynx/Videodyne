@@ -55,7 +55,7 @@ let quitting = false;
 let updater = null;
 let updateState = { mode: OFF, why: '' };
 const pending = { available: null, downloaded: null };
-// What the last check said, for the screen that has no dialog to answer into: Setup ▸ Settings asks the
+// What the last check said, for the screen that has no dialog to answer into: Setup ▸ Access asks the
 // same question the menu does, and reads the outcome rather than dismissing a message box.
 const asked = { checked: false, checking: false, error: '' };
 const showConnect = () => { if (win && !win.isDestroyed()) win.loadFile(path.join(__dirname, 'connect.html')); };

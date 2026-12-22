@@ -186,9 +186,10 @@ container, `npm start` and the packaged server stay the routes for a setup that 
 ### Route E - a relay you own
 
 The worked example above has a sharp edge worth naming. An `AAAA` record answers only on networks that
-carry IPv6, and a phone whose network does not gets `UnknownHostException` and the words *No address
-associated with hostname*: the name never became an address, so nothing reached the server and nothing in
-its log explains it. The fix is a second record rather than a second certificate.
+carry IPv6, and a phone whose network does not gets an `UnknownHostException` (`No address associated with
+hostname`), which the app now reports as a name it could not look up on this network: the name never
+became an address, so nothing reached the server and nothing in its log explains it. The fix is a second
+record rather than a second certificate.
 
 | Record | Points at | Answers to |
 |---|---|---|
@@ -218,7 +219,7 @@ nothing.
 
 A rule at home is half of that end. Something has to be holding the port, and a rule that admits
 nothing looks exactly like a tunnel that carries nothing until you look. The TLS door listens on the
-same host as the plaintext one (`src/server.js:942`), so a server left on its default `127.0.0.1`
+same host as the plaintext one (`src/server.js:944`), so a server left on its default `127.0.0.1`
 (`src/config.js:127`) answers no tunnel address at all; `VIDEODYNE_HOST=::` gives one dual-stack
 socket, and `Get-NetTCPConnection -LocalPort 8443 -State Listen` names the address it bound and the
 process holding it. In the container the port is the one published rather than the one inside, and the
@@ -401,7 +402,8 @@ record* for its own negative cache - the `SOA` default, half an hour on the zone
 - so a viewer who tried during the change keeps failing for up to that long after the record answers, and
 a phone's resolver may hold its own copy on top. Both Android apps ask for the name again when the device's
 network changes - joining another Wi-Fi network, or moving to mobile data - and **Try again** asks again on
-the network it is on, so a name that has just started answering is picked up without restarting the app.
+the network it is on, so a name that has just started answering is picked up without restarting the app. If it
+still cannot be resolved, the app now says which name it could not look up on this network.
 
 Undoing it is deleting the `A` record. Nothing else in the arrangement has to be taken down, and the
 direct IPv6 path was never part of it.
@@ -419,7 +421,7 @@ page then shows the **access key** an app or a script uses instead of logging in
 
 What the password covers (`src/auth.js:14`): everything under `/api/`, `/live/`, `/iptv/`, `/auto/`,
 `/lineup*`, `/discover.json` and `/device.xml`. What it does not cover: the web UI's own files, served
-from `public/` at `/` (`src/server.js:869`), and `/healthz`. A stranger who reaches the port therefore
+from `public/` at `/` (`src/server.js:871`), and `/healthz`. A stranger who reaches the port therefore
 gets the shell of the page and a `401` on the data behind it - the password protects the library and the
 streams, not the fact that a server is there. A wrong password costs the next attempt 0.6 s, capped at
 3 s, and the delay decays after a quiet minute (`src/auth.js:24-28`): a speed bump, not a defence, which
@@ -520,6 +522,6 @@ own remote access carrying a tuner, once pairing works with a password.
 | `401` only from an IPTV player or a tuner | the key is missing from the URL, or the tuner cannot send one | `?key=`; step 5, and #33 for tuners |
 | the login page appears but the password is rejected, or the app answers `429` | a throttle from earlier wrong attempts, or a stale cookie | wait the seconds `Retry-After` names (a minute at most); clear the site's cookies |
 | a proxy serves `http://` URLs to a remote player | `X-Forwarded-Proto` is not being passed | step 3, Route C |
-| the phone says **No address associated with hostname**, or the app names `UnknownHostException` | the name has an `AAAA` record and no `A`, and this network carries no IPv6 | step 3, Route E; `nslookup -type=A <your-name>` answering nothing is the proof |
+| the app says the name could not be looked up on this network | the name has an `AAAA` record and no `A`, and this network carries no IPv6 | step 3, Route E; `nslookup -type=A <your-name>` answering nothing is the proof |
 | the name resolves from everywhere and one kind of network still gets nothing | the record for that family points at something that is not listening | step 3, Route E - the relay's `8443`, then its tunnel |
 

@@ -69,6 +69,8 @@ test('a tag attaches eight names: two Windows, three Linux, the Pi deb, and the 
     .split('\n').filter((l) => /- \w+/.test(l)).length;
   const five = targets('win') + targets('linux');
   assert.equal(five, 5, 'portable + nsis + AppImage + deb + rpm');
+});
+
 test('the setup asks for the optional binaries on its own page, between the location and the install', () => {
   const nsh = read('packaging/installer.nsh');
   const yml = read('packaging/electron-builder.yml');
@@ -100,8 +102,6 @@ test('every line the setup draws names the product with one capital V', () => {
   assert.match(nsh, /!define MUI_FINISHPAGE_RUN_TEXT "Run Videodyne"/);
   assert.match(yml, /^productName: Videodyne$/m);
   assert.doesNotMatch(nsh, /"videodyne|'videodyne|Videodyne-Desktop-client/, 'no lower-case label in the setup');
-});
-
 });
 
 test('a tag also publishes SHA-256 sums, computed from the released bytes after every leg', () => {

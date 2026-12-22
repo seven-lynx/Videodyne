@@ -490,7 +490,7 @@ export class Broadcaster {
     }
     v += e.tail + '[v]';
 
-    // sound: preview clip quietly underneath, announcer on top at the level set in Setup > Announcements
+    // sound: preview clip quietly underneath, announcer on top at the level set in Setup > Presentation
     const fmt = 'aresample=48000,aformat=channel_layouts=stereo';
     const vol = announceVolume(getSettings(this.db).promoVolume);
     let a;

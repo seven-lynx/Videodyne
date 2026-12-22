@@ -1,5 +1,6 @@
 package com.videodyne
 
+import android.annotation.SuppressLint
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.WindowManager
@@ -25,7 +26,12 @@ class MainActivity : ComponentActivity() {
         setContent { WbtvRoot(vm) }
     }
 
-    /** All remote keys go through the ViewModel first: it knows whether we're in the guide or watching TV. */
+    /**
+     * All remote keys go through the ViewModel first: it knows whether we're in the guide or watching TV.
+     * Overriding dispatchKeyEvent is the app's single key seam; lint's RestrictedApi check is about the
+     * androidx package prefix rather than behavior, so it is suppressed here with that reason.
+     */
+    @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN && vm.onKey(event.keyCode, event.repeatCount)) return true
         return super.dispatchKeyEvent(event)

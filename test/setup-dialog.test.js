@@ -177,7 +177,7 @@ test('Diagnostics names the advert on air, and says what a press will do', () =>
 // the pairing note both screens draw - and five of them still named Settings, Network and Security two tab
 // renames later, because this case read documents only (#254). The Android sources are read here for the reason
 // the Compose strings cannot be asserted any other way: no JVM unit test can run one. `desktop/`, `roku/source/`
-// and `src/` carry the same defect and are #344.
+// and `src/` are read here for the same reason (#344).
 test('no document or client hint names a Setup screen the strip has not got', () => {
   const strip = web.slice(web.indexOf('const tabs = ['), web.indexOf("const body = h('div', { class: 'body' })"));
   const labels = [...strip.matchAll(/\['[a-z]+', '([A-Za-z]+)'\]/g)].map((m) => m[1]);
@@ -186,7 +186,10 @@ test('no document or client hint names a Setup screen the strip has not got', ()
   const docs = ['../README.md', '../.env.example', ...fs.readdirSync(new URL('../docs', import.meta.url))
     .filter((f) => f.endsWith('.md')).sort().map((f) => `../docs/${f}`)];
   const sources = [...docs.map((rel) => [rel.replace('../', ''), fs.readFileSync(new URL(rel, import.meta.url), 'utf8')]),
-    ...androidSources()];
+    ...treeSources('android/app/src', ['.kt']),
+    ...treeSources('desktop', ['.js']),
+    ...treeSources('roku/source', ['.brs']),
+    ...treeSources('src', ['.js'])];
   const named = [];
   for (const [rel, text] of sources) {
     text.split('\n').forEach((line, i) => {
@@ -199,13 +202,17 @@ test('no document or client hint names a Setup screen the strip has not got', ()
   assert.deepEqual(named, [], 'a document or a client hint sends a reader to a Setup screen the strip no longer has');
 });
 
-/** Every `.kt` under `android/app/src`, as `[path, text]` - the hints the two apps draw, one seam at a time. */
-function androidSources(rel = '', at = new URL('../android/app/src/', import.meta.url), out = []) {
+/** Every file with one of `exts` under `rel`, as `[path, text]` - the hints the clients draw, one seam at a time. */
+function treeSources(rel, exts, at = new URL(`../${rel}/`, import.meta.url), out = []) {
+  const skipped = new Set(['dist', 'node_modules', 'build', 'out']);
   for (const entry of fs.readdirSync(at, { withFileTypes: true })) {
-    const sub = `${rel}${entry.name}`;
+    const sub = `${rel}/${entry.name}`;
     const full = new URL(`${entry.name}${entry.isDirectory() ? '/' : ''}`, at);
-    if (entry.isDirectory()) androidSources(`${sub}/`, full, out);
-    else if (entry.name.endsWith('.kt')) out.push([`android/app/src/${sub}`, fs.readFileSync(full, 'utf8')]);
+    if (entry.isDirectory()) {
+      if (!skipped.has(entry.name)) treeSources(sub, exts, full, out);
+    } else if (exts.some((ext) => entry.name.endsWith(ext))) {
+      out.push([sub, fs.readFileSync(full, 'utf8')]);
+    }
   }
   return out;
 }

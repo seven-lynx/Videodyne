@@ -39,10 +39,21 @@ test('the view model records the pairing it just made, and offers to clear it', 
   assert.match(vm, /connect\(candidate\.base, key, onResult\)/, 'pairWithPin() does not go through connect() any more');
 });
 
-test('both settings screens say what a pairing did', () => {
+test('both settings screens confirm only a connection that worked', () => {
   for (const file of [PHONE, TV]) {
     const text = read(file);
-    assert.match(text, /Pairing\.notice\(/, `${file} shows no pairing confirmation`);
+    assert.match(text, /Pairing\.notice\(null, vm\.connected\)/, `${file} does not read the connection state`);
+    assert.doesNotMatch(text, /Pairing\.notice\(null, vm\.server\)/, `${file} still confirms the saved address`);
     assert.match(text, /✓ /, `${file} shows the confirmation without its tick`);
   }
+});
+
+test('a successful request writes the connection state, and a failure clears it', () => {
+  const vm = read(VM);
+  assert.match(vm, /var connected by mutableStateOf<String\?>\(null\)/, 'AppVm has no connection state for the tick');
+  const refresh = vm.slice(vm.indexOf('suspend fun refresh('), vm.indexOf('private fun rebuildChannels(', vm.indexOf('suspend fun refresh(')));
+  assert.match(refresh, /onSuccess \{ connected = api\.base \}/, 'a successful guide load does not record the connection');
+  assert.match(refresh, /onFailure \{[\s\S]*connected = null/, 'a failed guide load does not clear the connection');
+  const connect = vm.slice(vm.indexOf('fun connect('), vm.indexOf('fun pairWithPin(', vm.indexOf('fun connect(')));
+  assert.match(connect, /connected = candidate\.base/, 'a successful connect does not record the connection');
 });
