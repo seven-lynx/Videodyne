@@ -104,6 +104,6 @@ spelling, because renaming one is an API change and not a docs edit.
 - A change that alters behavior and is not purely cosmetic gains its line in
   [`CHANGELOG.md`](../CHANGELOG.md) under `[Unreleased]`, in the same commit, under `Added`,
   `Changed`, `Fixed` or `Removed`; cutting a release moves that block under a dated version
-  heading. [UPSTREAM.md](UPSTREAM.md) is the other record - what diverged from upstream and what
-  was offered back - and exists so a rebase never loses a fix. A change can appear in both, for
+  heading. [UPSTREAM.md](UPSTREAM.md) is the archive of what diverged from upstream and what was
+  offered back before the upstream lane closed. A change can appear in both, for
   different reasons.

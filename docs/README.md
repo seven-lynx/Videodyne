@@ -30,7 +30,7 @@ checked rather than believed.
 | be sure what a word means | [GLOSSARY.md](GLOSSARY.md) — program, block, segment, reel, ident, promo, horizon |
 | script it or build a client | [API.md](API.md) — every route, payload and authentication rule |
 | know how it compares with other tools, upstream included | [COMPARISON.md](COMPARISON.md) — six programs, what each is for, and where it is ahead |
-| know what this fork changed, and what it offered back | [UPSTREAM.md](UPSTREAM.md) |
+| know what this fork changed, and what it offered back before the upstream lane closed | [UPSTREAM.md](UPSTREAM.md) |
 | know what is stored locally and which outbound requests the app can make | [PRIVACY.md](PRIVACY.md) |
 | see what changed for me, release by release | [CHANGELOG.md](../CHANGELOG.md) — every notable change, newest first |
 
@@ -40,7 +40,7 @@ checked rather than believed.
   is needed to run it.
 - **Operator** — `FEATURES.md` §Performance and §Reliability, then the README's configuration table.
 - **Contributor** — `API.md` for the contract, `COMPARISON.md` for the shape of the product, and
-  `UPSTREAM.md` before changing anything that upstream also owns.
+  `UPSTREAM.md` for the archive of what diverged from upstream.
 
 ## Conventions
 
