@@ -18,6 +18,13 @@ here.
   make, checked against the source. The README and `desktop/README.md` now name the SignPath Foundation as
   the pending code-signing provider for the Windows installer. Proved by `npm test`.
 
+### Fixed
+
+- **ARCHITECTURE.md and ENVIRONMENT.md point at the lines that carry what their sentences name.**
+  The environment table's `VIDEODYNE_CONFIG` row opens `config.js:121`, the height and bitrate rows name
+  `db.js:297` beside `streamHeight`, the host rows cite `config.js:127` beside the listen, and the
+  channel-lifetime section points at `broadcaster.js:131` for `Broadcaster`. Proved by `npm test`.
+
 ## [0.6.4] - 2026-12-21
 
 ### Added

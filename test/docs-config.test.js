@@ -139,7 +139,7 @@ test('the bind is exclusive, and the anchor docs/ENVIRONMENT.md cites is the bin
   assert.ok(bind, 'could not find the app.listen call in src/server.js');
   assert.match(bind[1], /exclusive:\s*true/, 'the listen call must bind exclusively, or a taken port is a silent success');
 
-  const cited = /The server binds `VIDEODYNE_HOST` \(`server\.js:(\d+)`\)/.exec(read('docs/ENVIRONMENT.md'));
+  const cited = /The server binds `VIDEODYNE_HOST` \(`config\.js:127`\) when it listens \(`server\.js:(\d+)`\)/.exec(read('docs/ENVIRONMENT.md'));
   assert.ok(cited, 'docs/ENVIRONMENT.md no longer states the bind sentence this case reads');
   const line = server.split('\n')[Number(cited[1]) - 1] ?? '';
   assert.match(line, /app\.listen/, `docs/ENVIRONMENT.md cites server.js:${cited[1]}, which is not the bind`);
