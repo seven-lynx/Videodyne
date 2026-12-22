@@ -32,4 +32,12 @@ class LiveRulesTest {
         assertTrue("a window that cannot say its length never hops", !LiveRules.hopReady(0L, cut))
     }
 
+    // #305: the 1.2x band is for drift nobody asked for; a rewind or pause stays where the viewer put it
+    @Test fun aPictureTheViewerPlacedBehindPlaysAtUnitSpeedUntilReturned() {
+        assertEquals("a rewind or a pause is honoured at 1x, not walked back at 1.2x", 1f, LiveRules.speed(held = true, wanted = LiveRules.MAX_SPEED), 0f)
+        assertEquals("drift nobody asked for still closes at the band", 1.2f, LiveRules.speed(held = false, wanted = LiveRules.MAX_SPEED), 0f)
+        assertEquals("the band never exceeds its ceiling", 1.2f, LiveRules.speed(held = false, wanted = 2f), 0f)
+        assertEquals("a picture the viewer placed behind is never slowed below 1x", 1f, LiveRules.speed(held = true, wanted = 0.5f), 0f)
+    }
+
 }
