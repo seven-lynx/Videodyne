@@ -11,6 +11,8 @@ here.
 
 ## [Unreleased]
 
+## [0.6.4] - 2026-12-21
+
 ### Added
 
 - **The end of an episode offers the one after it.** When an episode played in the browser reaches its end, a
