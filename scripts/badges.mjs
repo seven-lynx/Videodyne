@@ -172,12 +172,20 @@ export function endpointOf(badge) {
 }
 
 /** One platform's badge, from its entry: the two halves are copied, never derived. */
-export function platformBadge(platform) {
-  const state = platform?.state;
+export function platformBadge(platform, state = platform?.state) {
   if (colorOf(state) === '') {
     throw new TypeError(`${JSON.stringify(platform?.id)}: not one of the seven states: ${JSON.stringify(state)}`);
   }
   return { label: platform.name, message: state, color: colorOf(state) };
+}
+
+/** The state `badge update` published for a platform, or a hand-written entry's own `state`. */
+function stateFor(data, platform) {
+  const states = data?.states;
+  if (states !== null && typeof states === 'object' && Object.hasOwn(states, platform?.id)) {
+    return states[platform.id];
+  }
+  return platform?.state;
 }
 
 /** The count badge: the word `progress`, the fold, and the one derived color. */
@@ -213,7 +221,7 @@ export function badgesOf(data) {
     }
     if (seen.has(id)) throw new TypeError(`two platforms share the id ${JSON.stringify(id)}`);
     seen.add(id);
-    wanted.push({ id, file: `docs/badges/${id}.svg`, text: svgOf(platformBadge(platform)) });
+    wanted.push({ id, file: `docs/badges/${id}.svg`, text: svgOf(platformBadge(platform, stateFor(data, platform))) });
   }
   wanted.push({ id: PROGRESS_ID, file: `docs/badges/${PROGRESS_ID}.svg`, text: svgOf(progressBadge(progress)) });
   return wanted;
