@@ -1,17 +1,26 @@
 # Upstream divergence
 
-This fork keeps a written record of everything it changes in WBTV, and of what it offered back.
-The point is not bookkeeping. A fork is a diff, every line of that diff is a conflict to resolve on
-the next update, and a change the original author accepts is a conflict that never happens again.
+Videodyne is a standalone project as of 2026-12-21. It began as a fork of WBTV, and this file is the
+archive of what it changed against WBTV and what it offered back while the upstream lane was open.
+
+The upstream lane is closed. The fourteen pull requests already open on WB2024/WBTV (upstream#5
+through upstream#18) are the last offers; their outcomes are recorded here as they are answered, and no
+new improvement is sent upstream. New work is Videodyne's own.
+
+The point of the record is not bookkeeping. A fork is a diff, every line of that diff is a conflict to
+resolve on the next update, and a change the original author accepts is a conflict that never happens
+again.
 
 Two rules make the record worth reading:
 
 - A change that is not in this table is drift. Drift is either an oversight or a bug, and both get
   fixed rather than documented.
-- A row is never deleted. When a change lands upstream the row says `merged`, and this fork's copy
+- A row is never deleted. When a change landed upstream the row says `merged`, and this fork's copy
   of it disappears on the next rebase.
 
 ## The three kinds of change
+
+While the lane was open, a change fell into one of three kinds:
 
 | Kind | Fate | Lives in |
 |---|---|---|
@@ -19,11 +28,12 @@ Two rules make the record worth reading:
 | A capability this fork adds - packaging, installers, extra clients | never sent upstream, by choice | new files, reached from the author's files by a single line |
 | A general improvement - a bug, a slow path, a stale doc | offered upstream, and the debt disappears when it is merged | `src/`, `public/`, `test/`, `docs/` |
 
-Only the third row can shrink, which is why it is the interesting one.
+Only the third row could shrink, which is why it was the interesting one.
 
 ## The ledger
 
-`Upstream` says whether the change belongs in the author's repository at all.
+This is an archive: no row is added for new work.
+`Upstream` says whether the change belonged in the author's repository at all.
 `Status` is one of `candidate` (could be sent), `queued` (a pull request is already open - one at a
 time), `drafted` (text ready, not sent), `open`, `merged`, `declined`, or `not-sent` with the
 reason beside it.
@@ -64,7 +74,9 @@ without merging says `declined` and keeps the number, because the change itself 
 | 2026-11-27 | `e16cb2f` | fork | Stop and exit instead of serving from an undefined state: an uncaught exception or an unrecognised rejection stops every broadcaster and exits `1`, while the five codes a peer produces by hanging up (ECONNRESET, ECONNABORTED, EPIPE, ERR_STREAM_DESTROYED, ERR_STREAM_PREMATURE_CLOSE) are logged and survived, so one viewer closing a tab does not end everyone else's stream; the policy takes its `stop`, `log`, `exit` and `target` injected, so it is tested with no port and no real exit. Landed as the squash of `e015797` (PR #64) | no | not-sent | #5 (whether a process survives an uncaught throw is a deployment decision rather than a defect - stopping every channel is only safe where a supervisor restarts the process, and a user running the server in a terminal would simply find it gone; the fork ruled it for itself on 2026-11-27 and offers it to nobody) |
 | 2026-12-03 | - | fork | Bind the first door exclusively, so a port another process already holds fails the child in one second with `cannot listen on <host>:<port>` instead of leaving the desktop five 30-second health gates to starve (#81); `docs/OPERATIONS.md` gains the symptom row and the line that a copy holding `0.0.0.0` can answer the gate for a window that never bound | no | not-sent | #81 (the listen line carries the fork's own host and its default bind, so a patch of it cannot apply to pristine `main`) |
 
-## How a row is added
+## How a row was added
+
+The upstream lane is closed, so no new row is added. These are the rules the archive was kept by:
 
 1. The lane trailer in the commit is the claim: `brand`, `fork` or `upstream`.
 2. A commit claimed as `upstream` gets its row here in that same commit, with a `Status`.
@@ -72,7 +84,7 @@ without merging says `declined` and keeps the number, because the change itself 
 4. A change that is offered and declined stays in the tree, and its row says so. That is a fork
    change now, not drift.
 
-## What this fork will not send
+## What this fork did not send
 
 - A look, a name or a wordmark. The author's screenshots and his users' tuner names are his.
 - A wire format: `x-wbtv-key`, `wbtv_session`, `tvg-id="wbtv.` and the `WBTV_` environment prefix.
