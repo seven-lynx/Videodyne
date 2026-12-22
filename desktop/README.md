@@ -23,7 +23,7 @@ A window around your Videodyne server's web UI, for a PC. Enter the server addre
 - Links to other sites open in your normal browser.
 - Windows: `Videodyne-Desktop-<version>-win-portable.exe` (one file, run it from anywhere) or `Videodyne-Desktop-<version>-win-setup.exe` (the installer: per-user, no admin prompt). Linux: `Videodyne-Desktop-<version>-linux.AppImage` (`chmod +x` and run) or `Videodyne-Desktop-<version>-linux.deb`, which asks the distribution for `ffmpeg` instead of downloading its own. `Videodyne-Desktop-<version>-linux.rpm` is that same package for Fedora and RHEL, minus the `ffmpeg` dependency - a machine without it downloads its own on the first start.
 
-Download from the [releases](https://github.com/seven-lynx/Videodyne/releases): one `desktop-v*` tag attaches all five files named above, plus `SHA256SUMS.txt` - whose lines cover the five artifacts **and** the `latest.yml` / `latest-linux.yml` the app's updater reads - and `sha256sum -c SHA256SUMS.txt` tells you the bytes arrived intact. `desktop-v` is this app's tag family - the plain `v*` tags on the same repository are the server's, and they build no installer. The Windows build is not code-signed, so SmartScreen may ask you to click "More info, Run anyway".
+Download from the [releases](https://github.com/seven-lynx/Videodyne/releases): one `desktop-v*` tag attaches all five files named above, plus `SHA256SUMS.txt` - whose lines cover the five artifacts **and** the `latest.yml` / `latest-linux.yml` the app's updater reads - and `sha256sum -c SHA256SUMS.txt` tells you the bytes arrived intact. `desktop-v` is this app's tag family - the plain `v*` tags on the same repository are the server's, and they build no installer. Code signing for the Windows installer is provided by the SignPath Foundation (free code signing provided by SignPath.io, certificate by SignPath Foundation); the application is pending as of 2026-12-21, so the Windows build is not yet code-signed and SmartScreen may ask you to click "More info, Run anyway".
 
 This is a separate application from the pre-rename `WBTV` desktop client: installing it does not upgrade that one, which stays where it is until you remove it. Your remembered server address is carried over on the first start, from the old profile directory.
 
@@ -132,7 +132,8 @@ Latest slot from the last whole version, where a plain `desktop-vX.Y.Z` still pu
 takes it. An installed copy finds either, so **Videodyne ▸ Check for updates…** offers an rc exactly as it
 offers a release.
 
-The Windows build is not code-signed, and electron-updater only compares a publisher name when the
+The Windows build is not code-signed while the SignPath Foundation application is pending, and
+electron-updater only compares a publisher name when the
 package carries one - so the update's integrity rests on the SHA-512 in `latest.yml` (over HTTPS from
 GitHub) and on `SHA256SUMS.txt` beside it, not on the installer's author. Signing is what closes that,
 and it is a decision about the release line rather than about this code. A copy installed before this

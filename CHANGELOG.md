@@ -11,6 +11,13 @@ here.
 
 ## [Unreleased]
 
+### Added
+
+- **A privacy policy, and the Windows signing status on the download path.** [docs/PRIVACY.md](docs/PRIVACY.md)
+  states what the server, desktop app and clients store locally and which outbound requests the code can
+  make, checked against the source. The README and `desktop/README.md` now name the SignPath Foundation as
+  the pending code-signing provider for the Windows installer. Proved by `npm test`.
+
 ## [0.6.4] - 2026-12-21
 
 ### Added

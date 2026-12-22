@@ -31,6 +31,7 @@ checked rather than believed.
 | script it or build a client | [API.md](API.md) — every route, payload and authentication rule |
 | know how it compares with other tools, upstream included | [COMPARISON.md](COMPARISON.md) — six programs, what each is for, and where it is ahead |
 | know what this fork changed, and what it offered back | [UPSTREAM.md](UPSTREAM.md) |
+| know what is stored locally and which outbound requests the app can make | [PRIVACY.md](PRIVACY.md) |
 | see what changed for me, release by release | [CHANGELOG.md](../CHANGELOG.md) — every notable change, newest first |
 
 ## Reading orders
