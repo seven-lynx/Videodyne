@@ -20,6 +20,9 @@ here.
 
 ### Fixed
 
+- **The guard passes on the test suite's fixtures and case nesting.** The devices API test generates
+  its fixture password at runtime, and the three cases in the desktop release and packaging tests sit
+  at the top level so Node 22 runs them. Proved by `rundown guard` and `npm test`.
 - **The README's On Demand status row names the phone app.** The phone draws the same
   `GET /api/ondemand/rows` rails as its Library tab; the poster Home screen remains the web UI's.
   Proved by `npm test`.
