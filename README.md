@@ -248,6 +248,8 @@ Rename, renumber or switch off anything in **Setup**. Your edits survive rescans
 
 ## Setup guide
 
+For the complete walkthrough - installing, tuning and troubleshooting - see **[docs/user-guide.md](docs/user-guide.md)**.
+
 <p align="center">
   <img src="Images/Screenshots/web-setup-libraries.jpg" alt="Libraries: point Videodyne at your folders" width="48%">
   <img src="Images/Screenshots/web-setup-channels.jpg" alt="Channels: everything that was built for you, ready to rename" width="48%">

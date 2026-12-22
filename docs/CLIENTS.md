@@ -157,13 +157,16 @@ picture, the library and Skip Ads all drew at channel 0.2.12 build 24, with the 
   with **Play from beginning** / **Resume at mm:ss** and **Go to Series**, and a series page of seasons and
   episodes. A file plays through `GET /vod/:id/file` or the pipe the verdict names, reports its place to
   `POST /api/ondemand/progress` every ten seconds and on leaving, and a channel that was playing is left
-  with `/live/:id/stop` first - so a film watched on the television resumes in the browser. The cursor is a
+  with `/live/:id/stop` first - so a film watched on the television resumes in the browser. A rewind or a pause
+  on a live channel stays where it was put - at 1x, not walked back to live - until the viewer returns to live.
+  The cursor is a
   rail and a tile in it (`OdNav`), no digit is a channel number while the library is up, and **Back** goes
   back one page at a time before it goes back to the guide.
 - **The TV keeps films too, and the library opens on them.** The sheet offers **Download** as it does on a
   phone, and **On this device** stands above the server's own shelves: a kept film draws the poster saved
   beside it and plays off the disk with the server off, out of on-demand sessions or out of reach, its tile
-  saying what it costs and how much of it has been watched. A film still arriving is a tile too, its bar the
+  saying what it costs and how much of it has been watched (its place is written back to the index as it plays,
+  so it resumes where it was left with the server off). A film still arriving is a tile too, its bar the
   bytes that have landed, so a download started on the television is never invisible while it runs. A held
   OK on a kept tile says what a second OK would delete, and the second OK deletes it (`KeptRail`), because
   a box with no phone beside it is still a device whose space fills up.
@@ -179,7 +182,8 @@ picture, the library and Skip Ads all drew at channel 0.2.12 build 24, with the 
   a film's sheet offers **Download** beside its play chips (drawn from the same `GET /vod/:id/verdict` answer
   the play chip rests on), and `GET /vod/:id/file` is written into this app's own storage with the poster
   saved beside it, so the film plays with the server off, out of on-demand sessions or out of reach, through
-  the same pane and the same ten-second place as a fetched one. A row says what it costs and how much has
+  the same pane and the same ten-second place as a fetched one, written back to the index row so it resumes
+  where it was left. A row says what it costs and how much has
   arrived; a file bigger than the free space is refused before a byte is written, a transfer cut off by a
   kill asks for the rest of its part with a `Range` when the tab is opened again, and **Back** leaves the tab
   in one press (`PhoneNav`).

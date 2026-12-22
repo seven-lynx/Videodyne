@@ -173,22 +173,40 @@ test('Diagnostics names the advert on air, and says what a press will do', () =>
 // naming Network, Settings and Announcements. The strip is the one list of screens, so the documents and
 // the sample env a person reads are held against it. `CHANGELOG.md` is excluded on purpose: an old entry
 // describes the strip as it was, and a released note is not a claim about today.
-test('no document names a Setup screen the strip has not got', () => {
+// The client draws hints of its own - `Api`'s key and address sentences, the 409 a pairing refusal answers with,
+// the pairing note both screens draw - and five of them still named Settings, Network and Security two tab
+// renames later, because this case read documents only (#254). The Android sources are read here for the reason
+// the Compose strings cannot be asserted any other way: no JVM unit test can run one. `desktop/`, `roku/source/`
+// and `src/` carry the same defect and are #344.
+test('no document or client hint names a Setup screen the strip has not got', () => {
   const strip = web.slice(web.indexOf('const tabs = ['), web.indexOf("const body = h('div', { class: 'body' })"));
   const labels = [...strip.matchAll(/\['[a-z]+', '([A-Za-z]+)'\]/g)].map((m) => m[1]);
   assert.deepEqual(labels, ['Channels', 'Libraries', 'Presentation', 'Playback', 'Ads', 'Access', 'Diagnostics'],
-    'the strip this case holds the documents to is not the seven screens');
+    'the strip this case holds the documents and the client to is not the seven screens');
   const docs = ['../README.md', '../.env.example', ...fs.readdirSync(new URL('../docs', import.meta.url))
     .filter((f) => f.endsWith('.md')).sort().map((f) => `../docs/${f}`)];
+  const sources = [...docs.map((rel) => [rel.replace('../', ''), fs.readFileSync(new URL(rel, import.meta.url), 'utf8')]),
+    ...androidSources()];
   const named = [];
-  for (const rel of docs) {
-    fs.readFileSync(new URL(rel, import.meta.url), 'utf8').split('\n').forEach((line, i) => {
+  for (const [rel, text] of sources) {
+    text.split('\n').forEach((line, i) => {
       // `Setup > **Channels**` and `Setup ▸ Access ▸ Pair a device` both name their screen first.
       for (const m of line.matchAll(/Setup\s*(?:>|▸)\s*\**`?([A-Za-z]+)/g)) {
-        if (!labels.includes(m[1])) named.push(`${rel.replace('../', '')}:${i + 1} sends a reader to ${m[1]}`);
+        if (!labels.includes(m[1])) named.push(`${rel}:${i + 1} sends a reader to ${m[1]}`);
       }
     });
   }
-  assert.deepEqual(named, [], 'a document sends a reader to a Setup screen the strip no longer has');
+  assert.deepEqual(named, [], 'a document or a client hint sends a reader to a Setup screen the strip no longer has');
 });
+
+/** Every `.kt` under `android/app/src`, as `[path, text]` - the hints the two apps draw, one seam at a time. */
+function androidSources(rel = '', at = new URL('../android/app/src/', import.meta.url), out = []) {
+  for (const entry of fs.readdirSync(at, { withFileTypes: true })) {
+    const sub = `${rel}${entry.name}`;
+    const full = new URL(`${entry.name}${entry.isDirectory() ? '/' : ''}`, at);
+    if (entry.isDirectory()) androidSources(`${sub}/`, full, out);
+    else if (entry.name.endsWith('.kt')) out.push([`android/app/src/${sub}`, fs.readFileSync(full, 'utf8')]);
+  }
+  return out;
+}
 

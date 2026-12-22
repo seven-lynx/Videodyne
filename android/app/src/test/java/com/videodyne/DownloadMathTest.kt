@@ -83,4 +83,17 @@ class DownloadMathTest {
         assertEquals(emptyList<Download>(), DownloadMath.decode(""))
         assertEquals(emptyList<Download>(), DownloadMath.decode("{ half a fi"))   // a write a kill cut short
     }
+
+    // #261: a kept film's place is written back to the index as it plays, so it resumes with the server off
+    @Test
+    fun aKeptFilmsPlaceMovesInTheIndexAndReadsBack() {
+        val kept = Download(item = 7, title = "Heat", total = 1024, bytes = 1024, duration = 7260.0, file = "7.mp4", position = 10.0)
+        val arriving = Download(item = 9, title = "Half Loop", total = 2048, bytes = 1024, position = 4.0)
+        val moved = DownloadMath.remember(listOf(kept, arriving), 7, 842.0)
+        assertEquals(kept.copy(position = 842.0), moved.first { it.item == 7 })
+        assertEquals("a row still arriving does not move", arriving, moved.first { it.item == 9 })
+        assertEquals("the index reads the new place back", moved, DownloadMath.decode(DownloadMath.encode(moved)))
+        assertEquals("the same place twice is one row", moved, DownloadMath.remember(moved, 7, 842.0))
+        assertEquals("an item this device does not keep is not added", moved, DownloadMath.remember(moved, 55, 3.0))
+    }
 }

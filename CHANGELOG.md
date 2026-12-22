@@ -103,6 +103,27 @@ here.
   read on its first day. `src/tls.js`, `src/server.js`, `src/network.js`. Proved by `test/tls.test.js` and
   `test/network.test.js`.
 
+- **A rewound or paused Android channel stays where it was put, and a kept film remembers its place.** The live
+  player's speed controller plays a picture behind its 12 s target at up to 1.2x to close the gap, which quietly
+  walked a rewind back to live - a 30 s step in about two and a half minutes, and a five-minute pause in about
+  twenty-five. Media3 1.4.1 refuses a changed live configuration in place (the item would re-prepare and
+  rebuffer), so the player's speed control is `LiveSpeed`, which closes the band to 1x while the viewer holds the
+  picture behind the edge and arms it again on the return to live (#305). A kept film's place was written to the
+  device index only when its transfer started, so a film played with the server off resumed at the beginning; the
+  index row now moves beside the server report every ten seconds and on leaving, and the kept tile draws the new
+  place (#261). `android/`. Proved by `LiveRulesTest.kt` and `DownloadMathTest.kt` on both flavors.
+
+- **A phone that changes network no longer keeps the answer it got on the old one.** Both Android apps asked
+  for the server's name when a screen loaded and nowhere else, so a phone that joined a Wi-Fi network, landed
+  on mobile data, or came up before a tunnel kept the resolver's answer from before and read it as a server
+  that was down - which is why `docs/REMOTE.md` section 3 ended by telling the reader to close and reopen the
+  app, in a document, because the app could not do it itself. A default-network callback now rebuilds the
+  client when the device moves and the next request resolves the name again; an address that is a literal is
+  left alone, and the network the app started on is not a move. The five hints that still named
+  **Setup > Settings** and **Setup > Network** - the key, address, pairing and `409` sentences, on both
+  flavors - now name **Setup > Access**, the screen they became. `android/`. Proved by
+  `android/app/src/test/java/com/videodyne/NetWatchTest.kt` and `test/setup-dialog.test.js`.
+
 - **Setup > Diagnostics now names the advert on air.** The Adverts on air block polled before the render
   attached it, so its first check saw `isConnected` false and cleared the interval it had just started;
   the section stayed on `nothing is playing in this window` and the two presses never enabled. The first
