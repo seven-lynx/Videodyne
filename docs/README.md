@@ -9,6 +9,7 @@ checked rather than believed.
 | I want to… | Read |
 |---|---|
 | install it, add libraries and watch something | [FEATURES.md](FEATURES.md) — every user-visible feature, by area |
+| read the whole walkthrough, from install to troubleshooting | [user-guide.md](user-guide.md) - the human guide, section by section |
 | watch it when I'm not at home | [REMOTE.md](REMOTE.md) — the bind, five routes, what each one exposes, and the phone |
 | watch it from outside for the first time | [CONNECT.md](CONNECT.md) — the same journey as ten numbered steps, for a reader who has never forwarded a port |
 | understand how the code fits together | [ARCHITECTURE.md](ARCHITECTURE.md) — the process, the module graph, startup, the channel lifecycle |

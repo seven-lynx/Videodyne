@@ -125,6 +125,16 @@ object DownloadMath {
     fun encode(kept: List<Download>): String = json.encodeToString(many, kept)
 
     /**
+     * The index with one kept film's place moved (#261).
+     *
+     * A kept row carries where the viewer got to, so it resumes there with the server off; a row still
+     * arriving or refused is left exactly as it was. The caller decides when a write is due
+     * (`VodRules.periodAt`).
+     */
+    fun remember(rows: List<Download>, item: Int, seconds: Double): List<Download> =
+        rows.map { if (it.item == item && it.kept) it.copy(position = seconds) else it }
+
+    /**
      * The index, or nothing kept at all. A file that is not there, one a kill cut in half and one written
      * by a later version of this app all read as "nothing kept" rather than as a crash on the way in.
      */

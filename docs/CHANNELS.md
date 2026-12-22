@@ -416,7 +416,7 @@ hundreds of live streams fill `600-799` and then `900` and up, never a number a 
 | the catch-alls | `src/channels.js:303-308` |
 | a starter pack's one channel, and the set chip it is under instead | `channel_group` + `group_mode='single'` on its `libraries` row (`src/starter.js`); `stampChannelSets` (`src/channels.js:485-500`) |
 | the place an antenna source was installed for, and the chip and cap it changes | `libraries.antenna` (`src/db.js:22`), `installAntenna` (`src/iptv.js:176-192`), `ANTENNA_CHIP` + `syncLiveChannels` (`src/channels.js:435`, `channels.js:739-801`) |
-| the countries, broadcast areas and cities a source can be installed for | `src/places.js` (the parse, the cache and the address), `GET /api/live/places`, `POST /api/live/antenna` (`src/server.js:626-633`) |
+| the countries, broadcast areas and cities a source can be installed for | `src/places.js` (the parse, the cache and the address), `GET /api/live/places`, `POST /api/live/antenna` (`src/server.js:621-628`) |
 | the `network` and `number_locked` columns | `src/db.js:55-62` (fresh), `src/db.js:234-237` (upgrade) |
 | the row the API sends, `network` and `medium` included | `CHANNEL_COLUMNS` (`src/channels.js:182`) |
 | the guide's Networks and Genres chips, which filter that field for video, and the medium every medium-deciding chip reads | `mediumOf` + `FILTERS` (`public/app.js:52-68`) |

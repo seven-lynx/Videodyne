@@ -564,7 +564,7 @@ private fun SettingsScreen(vm: AppVm, t: WbtvTheme, u: Float) {
                 placeholder = { Text("192.168.1.110:8420") })
             // The PIN is the whole of the setup for anyone who did not build the server: eight characters off
             // its own screen, spent once. The key below is only for a device handed one by hand.
-            Text("PIN from the server's screen (Setup ▸ Network ▸ Pair a device)", color = t.dim, fontSize = (12 * u).sp)
+            Text("PIN from the server's screen (Setup ▸ Access ▸ Pair a device)", color = t.dim, fontSize = (12 * u).sp)
             OutlinedTextField(value = pin, onValueChange = { pin = it; error = null }, singleLine = true, modifier = Modifier.fillMaxWidth())
             error?.let { Text(it, color = Color(0xFFFF8A8A), fontSize = (13 * u).sp) }
             TvButton(if (busy) "Pairing…" else "Pair this device", false, t, u, if (first) Modifier.focusRequester(initialFocus) else Modifier) {

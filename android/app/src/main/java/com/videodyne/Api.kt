@@ -19,8 +19,12 @@ import javax.net.ssl.SSLException
 /** Where a typed address points: the owner's own network, or the public internet. */
 enum class Reach { LAN, PUBLIC }
 
-/** An address read from what a viewer typed: the base to call, how it is reached, and why it is refused. */
-data class Address(val base: String, val reach: Reach, val refusal: String?)
+/**
+ * An address read from what a viewer typed: the base to call, how it is reached, why it is refused, and whether
+ * the host is a name rather than a literal. A name is answered by whichever network the device is on, so the
+ * answer can stop being true when the network changes (`docs/REMOTE.md` section 3); a literal cannot.
+ */
+data class Address(val base: String, val reach: Reach, val refusal: String?, val named: Boolean = false)
 
 /** A non-2xx answer, kept as a type so the connect screen can tell a wrong key from a dead address. */
 class HttpStatus(val code: Int) : Exception("HTTP $code")
@@ -38,6 +42,12 @@ class Api(rawBase: String, val key: String = "") {
 
     /** Non-null when this address cannot carry the key: a cleartext address on the public internet. */
     val refusal: String? = address.refusal
+
+    /**
+     * Whether the server is named rather than reached by a literal. A name is resolved by the network the device
+     * is on, so it is worth asking again when that changes; a literal is the same address on every network (#303).
+     */
+    val followsNetwork: Boolean = address.named
 
     /** What the player and the posters send, so neither has to carry the key in a URL. */
     val headers: Map<String, String> get() = if (key.isEmpty()) emptyMap() else mapOf("Authorization" to "Bearer $key")
@@ -271,10 +281,21 @@ class Api(rawBase: String, val key: String = "") {
                 reach == Reach.LAN -> "http://$s"
                 else -> "https://$s"
             }
-            return Address(base, reach, if (typed == "http" && reach == Reach.PUBLIC) CLEARTEXT else null)
+            return Address(base, reach, if (typed == "http" && reach == Reach.PUBLIC) CLEARTEXT else null, isName(host))
         }
 
         fun normalise(raw: String): String = parse(raw).base
+
+        /**
+         * A host that is not an IP literal: it has to be looked up, so its answer belongs to the network the lookup
+         * happened on. Nothing typed is not a name, and a dotted IPv4 or a host carrying a colon is a literal that
+         * no network change can move (#303).
+         */
+        private fun isName(host: String): Boolean {
+            if (host.isEmpty() || host.contains(':')) return false
+            val octets = host.split('.')
+            return !(octets.size == 4 && octets.all { it.toIntOrNull()?.let { n -> n in 0..255 } == true })
+        }
 
         /** One sentence per way connecting fails, so the server screen can say which one it is. */
         fun describe(t: Throwable, base: String = ""): String {
@@ -321,10 +342,10 @@ class Api(rawBase: String, val key: String = "") {
         }
 
         private const val WRONG_KEY =
-            "This server is password protected. Enter its access key (Videodyne Setup > Settings > Security)."
+            "This server is password protected. Enter its access key (Videodyne Setup > Access)."
 
         private const val NOT_WEB =
-            "That looks like a different kind of address (for example ftp:// or rtsp://). Enter the server's http or https address — the one Setup > Network shows — and leave the scheme off if you are not sure."
+            "That looks like a different kind of address (for example ftp:// or rtsp://). Enter the server's http or https address — the one Setup > Access shows — and leave the scheme off if you are not sure."
 
         private const val CLEARTEXT =
             "That address is on the public internet, so Videodyne won't stream to it unencrypted — the access key would be readable on the way. Use https:// and the address your proxy or tunnel gives you, or the address it has on your own network."

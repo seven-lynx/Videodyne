@@ -46,7 +46,7 @@ import { registerLogodl } from './logodl.js';
 import { hw, detectHw, caps, probeFilters, bufferVerdict } from './hw.js';
 import { registerIptvOut } from './iptvout.js';
 import { ttsStatus, sample, pruneCache, installVoice, speechQueue, VOICES } from './tts.js';
-import { readTls, statusOf } from './tls.js';
+import { readTls, rereadTls, statusOf } from './tls.js';
 import { registerNetwork } from './network.js';
 import { registerTools, adopt } from './tools.js';
 
@@ -583,7 +583,9 @@ registerTracks(app, db);
 registerLogodl(app, db);
 // What this connection actually is: the LAN addresses, the public address on demand and the TLS state above
 // (src/network.js; the Setup > Network panel reads it)
-registerNetwork(app, { db, cfg, tls: statusOf(tlsState) });
+// `tls` is read through a function, not handed over as a block: a renewal is served without a restart, so the
+// panel has to report the pair on disk rather than the one this process read at boot (#284).
+registerNetwork(app, { db, cfg, tls: () => statusOf(tlsState) });
 
 // ---------------------------------------------------------------- live sources (IPTV playlists, streams, YouTube)
 const LIVE_PRESETS = [
@@ -945,7 +947,32 @@ if (tlsState) {
     process.exit(1);
   }
   console.log(`Videodyne listening on https://${cfg.host}:${tlsState.port} (${tlsState.subject}, ${tlsState.expiresInDays} day(s) left)`);
-  if (tlsState.expiresInDays <= 7) console.warn(`[tls] the certificate expires in ${tlsState.expiresInDays} day(s): renew it before it lapses`);
+  const warnLapse = (days) => { if (days <= 7) console.warn(`[tls] the certificate expires in ${days} day(s): renew it before it lapses`); };
+  warnLapse(tlsState.expiresInDays);
+  // The pair is read again while this runs (#284). A renewal replaces the two files in place, and a door that
+  // read them only at boot serves an expired certificate for as long as the process lives - on the tray-resident
+  // app, days after the renewal succeeded, while GET /api/status reports the count from the first read.
+  // `setSecureContext` is the listener's own answer: every connection from here on is served the new pair, and
+  // a viewer already mid-handshake keeps the one it started on. A read that refuses the files - half a pair is
+  // a moment in every renewal - keeps the one already serving and says so once: stopping the door is what the
+  // boot path is for, and the worst answer to a renewal in progress.
+  const TLS_RECHECK_MS = 60 * 1000;
+  let tlsComplaint = '';
+  const applyTls = () => {
+    const { state, changed, reason } = rereadTls(tlsState, { cert: cfg.tlsCert, key: cfg.tlsKey, port: cfg.tlsPort });
+    if (reason) {
+      if (reason !== tlsComplaint) console.error(`[tls] still serving the pair read at boot: ${reason}`);
+      tlsComplaint = reason;
+      return;
+    }
+    tlsComplaint = '';
+    if (!changed) return;
+    secure.setSecureContext({ key: state.key, cert: state.cert });
+    tlsState = state;
+    console.log(`[tls] certificate re-read (${state.subject}, ${state.expiresInDays} day(s) left): the next connection is served the new pair`);
+    warnLapse(state.expiresInDays);
+  };
+  setInterval(applyTls, TLS_RECHECK_MS);
 }
 
 detectHw(getSettings(db).hwEncoder).catch((e) => console.error('hw detect failed', e));

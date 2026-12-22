@@ -682,7 +682,7 @@ private fun PhoneSettings(vm: PhoneAppVm, t: WbtvTheme, modifier: Modifier) {
             colors = ButtonDefaults.buttonColors(containerColor = t.sel),
         ) { Text(if (busy) "Pairing…" else "Pair this device", color = t.selTxt) }
         Text(
-            "On the server, open Setup ▸ Network ▸ Pair a device: it shows eight characters, good once and for five minutes, and the address to put above.",
+            "On the server, open Setup ▸ Access ▸ Pair a device: it shows eight characters, good once and for five minutes, and the address to put above.",
             color = t.dim, fontSize = 11.sp,
         )
         TextButton(onClick = { byHand = !byHand }) {

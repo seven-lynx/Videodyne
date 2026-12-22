@@ -15,7 +15,7 @@ Twenty-three names are read by the server. `Where` is the line that reads it —
 | `PORT` | `8080` | `config.js:123` | the only listening port |
 | `VIDEODYNE_HOST` | `127.0.0.1` | `config.js:127` | the address to bind; `0.0.0.0` puts it on the LAN (see *Exposure*) |
 | `VIDEODYNE_CONFIG` | `/config`, or `%APPDATA%\Videodyne` on Windows | `config.js:128` | database, covers, downloaded ads, logos, TTS cache, installed voices |
-| `VIDEODYNE_TMP` | `/tmp/videodyne`, or `%LOCALAPPDATA%\Videodyne\tmp` | `config.js:133` | live HLS segments; wiped at boot (`server.js:874`) |
+| `VIDEODYNE_TMP` | `/tmp/videodyne`, or `%LOCALAPPDATA%\Videodyne\tmp` | `config.js:133` | live HLS segments; wiped at boot (`server.js:898`) |
 | `VIDEODYNE_BROWSE_ROOTS` | `/mnt,/media,~/Videos`, or `%USERPROFILE%\Videos` plus every drive root | `config.js:134` | comma-separated roots the folder browser and library paths are confined to |
 | `VIDEODYNE_WIDTH` | `1280` | `config.js:135` | encoded width |
 | `VIDEODYNE_HEIGHT` | `720` | `config.js:136` | encoded height, and the default for the `streamHeight` setting |
@@ -52,7 +52,7 @@ Two of these are traps worth knowing:
 - **`VIDEODYNE_HEIGHT` is not a live knob.** It seeds `streamHeight` (`db.js:297`), which is then fitted to
   `480 | 576 | 720 | 1080`. A value off that ladder (say `VIDEODYNE_HEIGHT=900`) silently becomes 720.
   1080p costs about twice the CPU of 720p, so it is a deliberate choice rather than a default.
-- **`VIDEODYNE_HWACCEL` beats the setting.** `hw.js:132` reads it over the value `server.js:929` passes, so a
+- **`VIDEODYNE_HWACCEL` beats the setting.** `hw.js:132` reads it over the value `server.js:978` passes, so a
   container left with `VIDEODYNE_HWACCEL=none` will ignore a user who selects VAAPI in the UI.
 
 Two facts about the defaults themselves:
@@ -133,7 +133,7 @@ what the app fetches lives in the profile, which is where `config.js:52-53,107-1
 
 ## Exposure
 
-The server binds `VIDEODYNE_HOST` (`server.js:933`): `127.0.0.1` on a workstation, `0.0.0.0` in the
+The server binds `VIDEODYNE_HOST` (`server.js:935`): `127.0.0.1` on a workstation, `0.0.0.0` in the
 image (`Dockerfile:42`) so a published port still reaches it. That port is plain http, which is right for
 the LAN: the TVs, the desktop window and the web UI dial it and never meet a certificate.
 
@@ -153,7 +153,11 @@ covers the name or address the internet dials, and a LAN address is not that nam
 `Strict-Transport-Security` (`server.js:75`), so a browser that has seen this door is not talked back down
 to cleartext. `GET /api/status` publishes whether TLS is on, the certificate's subject and the days it has
 left, and a pair that is missing, unreadable or mismatched stops the boot with the path in the message
-rather than leaving the server quietly on cleartext.
+rather than leaving the server quietly on cleartext. The pair is also read again while the server runs: a
+renewal that replaces the two files in place is served on the next connection, with no restart, and the days
+left are counted from the certificate each time a screen asks for them rather than at the boot. A pair caught
+half-written - which is a moment in every renewal - keeps the certificate already being served and says so
+once in the log.
 
 ### Three free front doors
 

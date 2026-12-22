@@ -1,6 +1,9 @@
 package com.videodyne
 
 import android.app.Application
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
 import android.net.Uri
 import android.view.KeyEvent
 import androidx.annotation.OptIn
@@ -149,12 +152,33 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     // no Android unit test can construct an `AndroidViewModel`.
     private var serverRows: List<Rail> = emptyList()      // the rails the server composed; `libRows` is these behind the kept shelf
 
+    /**
+     * The network this device is on, watched (#303). A name is answered by whichever network the device is on, so
+     * a move to another one rebuilds the client and the next request resolves the name again; a literal cannot
+     * move, so it is left alone. Declared above the `init` block that registers the callback, for the reason in
+     * the comment above it - a field declared below is still null there (#286).
+     */
+    private val connectivity = app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    private val netWatch = NetWatch()
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        // `onAvailable` is the network a request would use from now on. The first notice is the one the app
+        // started on, and `netWatch` spends it before anything is touched - which also keeps this safe if a
+        // framework ever delivers that first one synchronously, while `http` further down is still unset.
+        override fun onAvailable(network: Network) {
+            if (!netWatch.moved() || !api.followsNetwork) return
+            api = Api(prefs.server, prefs.key)
+            http.setDefaultRequestProperties(authHeaders(api.key))
+            viewModelScope.launch { refresh(false) }
+        }
+    }
+
     init {
         store.onChange = { downloads = store.list(); syncRows() } // a kept film joins the shelf the moment its file lands
         store.onProgress = { item, have -> downloadArrived = downloadArrived + (item to have) }
         store.onFail = { d, why -> toast = "${d.title}: $why" }
         downloads = store.list()
         syncRows()
+        connectivity.registerDefaultNetworkCallback(networkCallback)
     }
 
 
@@ -198,6 +222,10 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
 
     private val http = createHttpDataSource(api.key)
 
+    // The live speed control: closes the 1.2x catch-up band for a picture the viewer placed behind the
+    // edge, and reads its flag on the playback thread while AppVm sets it on the main one (#305).
+    private val liveSpeed = LiveSpeed()
+
     // Media audio, and focus is taken: a call or a navigation prompt ducks the channel instead of playing over
     // it, and unplugging the headphones pauses rather than moving the sound to the speaker.
     // `DefaultDataSource` wraps the HTTP factory rather than replacing it: a channel and a stream are still
@@ -205,6 +233,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     // only the file half of that resolver can open (`58-anod/a6`).
     val player: ExoPlayer = ExoPlayer.Builder(app)
         .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(app, http)))
+        .setLivePlaybackSpeedControl(liveSpeed)
         .setAudioAttributes(
             AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true,
         )
@@ -224,7 +253,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
                 val id = playingId ?: return
                 if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
                     // paused / rewound for longer than the server buffer: jump back to live
-                    seekToDefaultPosition(); prepare(); baselineOffsetMs = null; return
+                    seekToDefaultPosition(); prepare(); baselineOffsetMs = null; liveSpeed.held = false; return
                 }
                 // live HLS: the server may still be spinning the channel up, or have hiccupped. Keep trying (a little slower each
                 // time, at most every 9 s) for as long as this channel is selected, so a blip in the night never leaves an error screen.
@@ -235,7 +264,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
                 // ...except a segment, which 404s when the rolling window moved on under a pause, a rewind or a
                 // picture that had drifted: the channel is still on air, so go back to the edge and keep it
                 if (Retry.behindLive(invalid?.dataSpec?.uri?.toString(), http)) {
-                    seekToDefaultPosition(); prepare(); baselineOffsetMs = null; return
+                    seekToDefaultPosition(); prepare(); baselineOffsetMs = null; liveSpeed.held = false; return
                 }
                 if (http != null && !Retry.worthRetrying(http)) {
                     stopStream(); playingId = null; buffering = false
@@ -258,7 +287,10 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
 
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                 paused = !playWhenReady
-                if (paused && playingId != null) holdChannel() // a paused picture asks the server to keep the channel
+                if (paused && playingId != null) {
+                    holdChannel() // a paused picture asks the server to keep the channel
+                    liveSpeed.held = true // a resumed picture plays at 1x from where it paused, not 1.2x (#305)
+                }
                 // the info banner stays up while paused
                 osdUntil = if (paused) Long.MAX_VALUE else System.currentTimeMillis() + 4500
             }
@@ -281,6 +313,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
                     player.seekTo(cut)
                     baselineOffsetMs = null
                     behindSec = 0.0
+                    liveSpeed.held = false // the hop lands at the new run's edge: the band is armed again
                 }
             }
         }
@@ -451,7 +484,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             val code = generateSequence(e) { it.cause }.filterIsInstance<HttpStatus>().firstOrNull()?.code
             onResult(
                 when (code) {
-                    409 -> "This server has no password, so there is nothing to pair: set one in Setup ▸ Settings ▸ Security, or enter its access key by hand."
+                    409 -> "This server has no password, so there is nothing to pair: set one in Setup ▸ Access, or enter its access key by hand."
                     401 -> "No pairing is open, or that PIN is not the one on the screen — it may already be spent, or its five minutes may be up. Press \"Pair a device\" on the server again."
                     429 -> "Too many attempts from this device: wait a minute, then try again."
                     else -> Api.describe(e, candidate.base)
@@ -536,6 +569,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         skipResumeAtMs = 0
         baselineOffsetMs = null
         paused = false; behindSec = 0.0
+        liveSpeed.held = false
         player.setMediaItem(LiveRules.liveItem(api.liveUrl(channelId, viewer)))
         player.prepare()
         player.playWhenReady = true
@@ -558,6 +592,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         player.stop(); player.clearMediaItems()
         paused = false; behindSec = 0.0
         skipResumeAtMs = 0
+        liveSpeed.held = false
         playingId?.let { id -> viewModelScope.launch { api.leave(id, viewer) } }
     }
 
@@ -593,6 +628,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         player.seekToDefaultPosition(); player.playWhenReady = true
         skipResumeAtMs = 0
         behindSec = 0.0
+        liveSpeed.held = false // the viewer returned it to live: the 1.2x band may close drift again
         osdUntil = System.currentTimeMillis() + 4500
     }
 
@@ -606,6 +642,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         if (playingId == null) return
         if (seconds > 0 && behindSec <= seconds + 3) { goLive(); return } // skipping past the live edge = back to live
         player.seekTo((player.currentPosition + seconds * 1000L).coerceAtLeast(0))
+        liveSpeed.held = true // the seek is honoured at 1x until the viewer returns to live (#305)
         osdUntil = if (paused) Long.MAX_VALUE else System.currentTimeMillis() + 4500
     }
 
@@ -1305,6 +1342,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     /** Write the place. A place belongs to a viewer and to a file, and the viewer is this install's own id. */
     private fun reportVod(v: Vod, position: Double) {
         lastVodReport = position
+        store.remember(v.item, position) // a kept film resumes here with the server off (#261)
         if (api.base.isEmpty()) return
         val duration = if (v.duration > 0) v.duration else player.duration.takeIf { it != C.TIME_UNSET }?.div(1000.0) ?: 0.0
         val viewer = prefs.viewer
@@ -1520,6 +1558,8 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        // The callback sits on the system's own service and would outlive this view model: drop it first.
+        connectivity.unregisterNetworkCallback(networkCallback)
         store.close()
         player.release()
         super.onCleared()
