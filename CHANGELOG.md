@@ -20,6 +20,9 @@ here.
 
 ### Fixed
 
+- **docs/API.md groups the channel routes with the guide and the HDHomeRun XML routes with the tuner.** The
+  two headings that existed for an upstream patch are gone, every tuner row names its method, and
+  `test/api-docs.test.js` no longer treats a bare path as a GET. Proved by `npm test`.
 - **The badge check reads CRLF checkouts as current.** `scripts/badges.mjs` normalizes CRLF before comparing, so a Windows checkout no longer reports every committed SVG stale; the suite now checks a CRLF copy. Proved by `npm test`.
 - **The remaining Setup hints and comments name Access.** Three desktop comments, the Roku pairing note, two
   server comments, and the broadcaster and streams announcement comments now point at Setup > Access or
