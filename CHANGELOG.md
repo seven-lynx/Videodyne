@@ -15,8 +15,16 @@ here.
 
 - **A privacy policy, and the Windows signing status on the download path.** [docs/PRIVACY.md](docs/PRIVACY.md)
   states what the server, desktop app and clients store locally and which outbound requests the code can
-  make, checked against the source. The README and `desktop/README.md` now name the SignPath Foundation as
-  the pending code-signing provider for the Windows installer. Proved by `npm test`.
+  make, checked against the source. The README and `desktop/README.md` now state the Windows installer's
+  signing status. Proved by `npm test`.
+
+### Changed
+
+- **Windows installers are unsigned after the SignPath Foundation rejected the application.** The
+  SignPath Foundation application was rejected on 2026-12-22, so Windows installers are unsigned and
+  no SignPath certificate or signing job is used. The README and `desktop/README.md` now state that
+  Windows installers are unsigned and SmartScreen may ask you to click **More info**, **Run anyway**.
+  Proved by `npm test`.
 
 ## [0.6.4] - 2026-12-21
 

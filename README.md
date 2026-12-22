@@ -36,7 +36,7 @@
 
 Download the installer from [releases](https://github.com/seven-lynx/Videodyne/releases): `Videodyne-Desktop-<version>-win-setup.exe` (per-user, so no admin prompt) or `-win-portable.exe` on Windows, the `.AppImage`, `.deb` or `.rpm` on Linux. That is the whole install — a window around the server, and no terminal at all.
 
-Code signing for the Windows installer is provided by the SignPath Foundation (free code signing provided by SignPath.io, certificate by SignPath Foundation); the application is pending as of 2026-12-21, so the Windows build is not yet code-signed and SmartScreen may ask you to click **More info**, **Run anyway**. See [docs/PRIVACY.md](docs/PRIVACY.md) for what the app stores locally and which outbound requests it can make.
+The SignPath Foundation application was rejected on 2026-12-22, so the Windows installer is unsigned: no SignPath certificate or signing job is used. SmartScreen may ask you to click **More info**, **Run anyway**. See [docs/PRIVACY.md](docs/PRIVACY.md) for what the app stores locally and which outbound requests it can make.
 
 The first run asks two questions instead of guessing: **run the server on this machine**, or **use one already on the network**, and then which folders hold your videos. Tick **Let the TVs and phones on my network watch too** and the Android TV app, the phones, this app on another PC and any IPTV player can reach it (allow it on private networks if Windows asks about the firewall).
 
