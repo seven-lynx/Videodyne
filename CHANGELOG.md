@@ -20,6 +20,10 @@ here.
 
 ### Fixed
 
+- **The Android TV lint task passes without a lint workflow.** The three `RestrictedApi` errors on
+  `MainActivity.dispatchKeyEvent` are suppressed with the reason written beside the override; the guide,
+  player and sheet still route every remote key through `AppVm.onKey`. Proved by
+  `gradlew :app:lintTvDebug`.
 - **docs/API.md groups the channel routes with the guide and the HDHomeRun XML routes with the tuner.** The
   two headings that existed for an upstream patch are gone, every tuner row names its method, and
   `test/api-docs.test.js` no longer treats a bare path as a GET. Proved by `npm test`.
