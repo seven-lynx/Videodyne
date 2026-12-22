@@ -1,7 +1,7 @@
 {
-  "version": "0.6.3",
-  "server": "0.6.3",
-  "desktop": "0.6.3",
+  "version": "0.6.4",
+  "server": "0.6.4",
+  "desktop": "0.6.4",
   "pinned": {
     "package.json": "0.9.3",
     "android/app/build.gradle.kts": "0.10.0"
