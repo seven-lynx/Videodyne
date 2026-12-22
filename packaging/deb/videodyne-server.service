@@ -8,7 +8,7 @@
 # an address a TV is given.
 [Unit]
 Description=Videodyne - the channels, the guide and the web UI
-Documentation=https://github.com/seven-lynx/Videodyne/blob/dev/docs/OPERATIONS.md
+Documentation=https://github.com/seven-lynx/Videodyne/blob/main/docs/OPERATIONS.md
 After=network-online.target
 Wants=network-online.target
 
