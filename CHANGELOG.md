@@ -20,6 +20,7 @@ here.
 
 ### Fixed
 
+- **The badge check reads CRLF checkouts as current.** `scripts/badges.mjs` normalizes CRLF before comparing, so a Windows checkout no longer reports every committed SVG stale; the suite now checks a CRLF copy. Proved by `npm test`.
 - **The remaining Setup hints and comments name Access.** Three desktop comments, the Roku pairing note, two
   server comments, and the broadcaster and streams announcement comments now point at Setup > Access or
   Setup > Presentation; the Setup dialog gate reads desktop/, roku/source/ and src/ beside Android. Proved

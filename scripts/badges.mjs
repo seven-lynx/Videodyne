@@ -253,18 +253,19 @@ export function render(root, { check = false } = {}) {
   const findings = [];
   for (const item of wanted) {
     const full = path.join(root, ...item.file.split('/'));
-    const before = existsSync(full) ? readFileSync(full, 'utf8') : '';
+    const present = existsSync(full);
+    const before = (present ? readFileSync(full, 'utf8') : '').replace(/\r\n/g, '\n');
     if (before === item.text) {
       lines.push(`keep  ${item.file}`);
       continue;
     }
     if (check) {
-      findings.push(`${before === '' ? 'missing' : 'stale'} ${item.file}`);
+      findings.push(`${present ? 'stale' : 'missing'} ${item.file}`);
       continue;
     }
     mkdirSync(path.dirname(full), { recursive: true });
     writeFileSync(full, item.text, 'utf8');
-    lines.push(`${before === '' ? 'write' : 'update'} ${item.file}`);
+    lines.push(`${present ? 'update' : 'write'} ${item.file}`);
   }
 
   if (check) {
