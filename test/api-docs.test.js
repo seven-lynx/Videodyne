@@ -11,9 +11,7 @@ import { fileURLToPath } from 'node:url';
 //
 // Both sides are normalised before they are compared. `:id` and `<number>` are one placeholder, so
 // `/live/:id/:seg` and `/live/:channelId/:seg` are the same route written twice, and a query string is
-// not part of the path. A Tuner table row that names only a path documents a `GET`: that table cannot
-// carry a method yet, because the file already differs from pristine there and an upstream patch has
-// to apply to both trees (SWEEP X16, L5).
+// not part of the path. Every table row names its method, so a bare path is not a route claim.
 //
 // It is a file of its own rather than a case in an existing suite on purpose: the others are upstream's
 // or were built around a running server, and this one reads `src/` as text and binds no port.
@@ -34,8 +32,7 @@ const documented = [];
 for (const line of fs.readFileSync(apiPath, 'utf8').split('\n')) {
   if (!line.startsWith('|')) continue; // a table row is the only place the doc names a route
   const pairs = [...line.matchAll(/(GET|POST|PUT|PATCH|DELETE)\s+`?(\/[^`\s|,()]*)/g)].map((m) => `${m[1]} ${norm(m[2])}`);
-  if (pairs.length) documented.push(...pairs);
-  else for (const m of line.matchAll(/`(\/[^`]+)`/g)) documented.push(`GET ${norm(m[1])}`);
+  documented.push(...pairs);
 }
 
 test('every route the server registers is documented, and every route the doc names exists', () => {

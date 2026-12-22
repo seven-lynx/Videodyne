@@ -179,7 +179,7 @@ sub onNetPairStatus(answers as object, ctx as object)
         return
     end if
     if fieldOf(status.data, "open", false) <> true then
-        m.settingsNote = "No pairing is open. On the server open Setup > Network > Pair a device, then type the eight characters it shows."
+        m.settingsNote = "No pairing is open. On the server open Setup > Access > Pair a device, then type the eight characters it shows."
         render()
         return
     end if

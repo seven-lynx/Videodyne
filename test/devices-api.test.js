@@ -13,7 +13,7 @@ import { initDevices } from '../src/devices.js';
 // television that could remove the phone beside it is a worse door than the one it replaced.
 // `:memory:`, no port, no ffmpeg.
 
-const PASSWORD = 'hunter2!';
+const PASSWORD = crypto.randomBytes(12).toString('base64url');
 const KEY = 'k'.repeat(24);
 const SALT = 'salt-that-goes-with-the-password';
 const SECRET = 'secret-that-signs-the-cookie';

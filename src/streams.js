@@ -172,8 +172,8 @@ export function subtitleFilter(assFile, offset, { stage = (f) => f, fontFile = c
 }
 
 // ---- the announcer's level -------------------------------------------------------------------------------------------------
-// The voice-over is the piece a viewer notices first, so how loud it sits is a setting (`promoVolume`, 10-100 in Setup >
-// Announcements) rather than a literal in the filter graph. ffmpeg's `volume` filter and an <audio> element both take a
+// The voice-over is the piece a viewer notices first, so how loud it sits is a setting (`promoVolume`, 10-100 in
+// Setup > Presentation) rather than a literal in the filter graph. ffmpeg's `volume` filter and an <audio> element both take a
 // linear factor, so a percentage is the only conversion either surface needs.
 const VOICE_PERCENT = 70; // the `promoVolume` default in db.js, for a caller that hands over something unusable
 

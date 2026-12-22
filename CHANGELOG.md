@@ -26,6 +26,31 @@ here.
   Windows installers are unsigned and SmartScreen may ask you to click **More info**, **Run anyway**.
   Proved by `npm test`.
 
+### Fixed
+
+- **The Android TV lint task passes without a lint workflow.** The three `RestrictedApi` errors on
+  `MainActivity.dispatchKeyEvent` are suppressed with the reason written beside the override; the guide,
+  player and sheet still route every remote key through `AppVm.onKey`. Proved by
+  `gradlew :app:lintTvDebug`.
+- **docs/API.md groups the channel routes with the guide and the HDHomeRun XML routes with the tuner.** The
+  two headings that existed for an upstream patch are gone, every tuner row names its method, and
+  `test/api-docs.test.js` no longer treats a bare path as a GET. Proved by `npm test`.
+- **The badge check reads CRLF checkouts as current.** `scripts/badges.mjs` normalizes CRLF before comparing, so a Windows checkout no longer reports every committed SVG stale; the suite now checks a CRLF copy. Proved by `npm test`.
+- **The remaining Setup hints and comments name Access.** Three desktop comments, the Roku pairing note, two
+  server comments, and the broadcaster and streams announcement comments now point at Setup > Access or
+  Setup > Presentation; the Setup dialog gate reads desktop/, roku/source/ and src/ beside Android. Proved
+  by `npm test`.
+- **The guard passes on the test suite's fixtures and case nesting.** The devices API test generates
+  its fixture password at runtime, and the three cases in the desktop release and packaging tests sit
+  at the top level so Node 22 runs them. Proved by `rundown guard` and `npm test`.
+- **The README's On Demand status row names the phone app.** The phone draws the same
+  `GET /api/ondemand/rows` rails as its Library tab; the poster Home screen remains the web UI's.
+  Proved by `npm test`.
+- **ARCHITECTURE.md and ENVIRONMENT.md point at the lines that carry what their sentences name.**
+  The environment table's `VIDEODYNE_CONFIG` row opens `config.js:121`, the height and bitrate rows name
+  `db.js:297` beside `streamHeight`, the host rows cite `config.js:127` beside the listen, and the
+  channel-lifetime section points at `broadcaster.js:131` for `Broadcaster`. Proved by `npm test`.
+
 ## [0.6.4] - 2026-12-21
 
 ### Added

@@ -133,7 +133,7 @@ growing another responsibility.
 | 6 | `server.js:871-872` | static: `public/` at `/`, `hls.js` at `/vendor/` |
 | 7 | `server.js:897-898` | creates the tmp dir and **deletes `live/` inside it from the previous run** |
 | 8 | `server.js:910` | `ensureStarterPacks` — on a first boot only, the starter packs and their channels, before the bind |
-| 9 | `server.js:935` | listens on `cfg.host:PORT` — `127.0.0.1` unless `VIDEODYNE_HOST` says otherwise; a bind failure is the one fatal error |
+| 9 | `server.js:935` | listens on `cfg.host:PORT` — `127.0.0.1` unless `VIDEODYNE_HOST` (`config.js:127`) says otherwise; a bind failure is the one fatal error |
 | 10 | `server.js:978-985` | `detectHw`, `probeFilters`, first `ensureSchedule`, resume `processAds`, prune the TTS cache |
 | 11 | `server.js:990` | a scan 20 s after boot when `scanOnStartup` is on and a library exists |
 
@@ -148,7 +148,7 @@ start two probes of the same file.
 
 ## 5. The lifetime of one channel
 
-1. A viewer asks for `/live/:id/index.m3u8` (`server.js:814`). If no `Broadcaster` exists for that
+1. A viewer asks for `/live/:id/index.m3u8` (`server.js:814`). If no `Broadcaster` (`broadcaster.js:131`) exists for that
    channel, the request waits 250 ms and then for a cold-start slot — at most
    `MAX_COLD_STARTS = 3` channels may be spinning up at once (`server.js:811-820`), so surfing does
    not start six encoders.
