@@ -3,9 +3,11 @@ package com.videodyne
 import java.io.IOException
 import java.net.ConnectException
 import java.net.URL
+import java.net.UnknownHostException
 import javax.net.ssl.SSLHandshakeException
 import kotlinx.serialization.SerializationException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -159,19 +161,32 @@ class ApiTest {
         val certificate = Api.describe(SSLHandshakeException("not trusted"), base)
         val noRoute = Api.describe(ConnectException("Connection refused"), base)
         val notVideodyne = Api.describe(SerializationException("Unexpected JSON token"), base)
+        val unknownHost = Api.describe(UnknownHostException("No address associated with hostname"), base)
         val other = Api.describe(HttpStatus(500), base)
-        val all = listOf(wrongKey, certificate, noRoute, notVideodyne, other)
+        val all = listOf(wrongKey, certificate, noRoute, notVideodyne, unknownHost, other)
         assertEquals(all.size, all.toSet().size) // no two failures read the same
         assertTrue(wrongKey, wrongKey.contains("access key"))
         assertTrue(certificate, certificate.contains("certificate"))
         assertTrue(noRoute, noRoute.contains("didn't answer"))
         assertTrue(notVideodyne, notVideodyne.contains("Videodyne's API"))
+        assertTrue(unknownHost, unknownHost.contains("couldn't be looked up"))
+    }
+
+    @Test fun aNameThatNeverBecameAnAddressNamesTheLookup() {
+        // A name that never resolved is not a route or a port: it has no address to reach, so the sentence
+        // must name the hostname and the lookup rather than send the reader to check reachability.
+        val unknown = Api.describe(UnknownHostException("No address associated with hostname"), "https://dvr.example.com:8420")
+        assertTrue(unknown, unknown.contains("The name dvr.example.com couldn't be looked up on this network"))
+        assertFalse(unknown, unknown.contains("didn't answer"))
+        assertTrue(Api.describe(UnknownHostException("No address")).contains("The name the server couldn't be looked up on this network"))
     }
 
     @Test fun aWrappedCauseStillNamesIt() {
         // the platform often nests the real reason, so the whole chain is read, not just the outer exception
         val wrapped = IOException("failed", SSLHandshakeException("bad certificate"))
         assertTrue(Api.describe(wrapped).contains("certificate"))
+        val noName = IOException("failed", UnknownHostException("No address associated with hostname"))
+        assertTrue(Api.describe(noName, "https://dvr.example.com:8420").contains("dvr.example.com couldn't be looked up"))
     }
 
     @Test fun theSentenceNamesTheAddress() {

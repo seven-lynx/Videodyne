@@ -36,14 +36,13 @@ object Pairing {
     fun complete(typed: String): Boolean = problem(typed) == null
 
     /**
-     * What the screen says about a pairing: the refusal when there was one, the confirmation when there
-     * was not, and nothing at all when this device has never been paired. A PIN that worked used to close
-     * Settings in silence, which reads exactly like the button having done nothing - and the PIN is the
-     * whole of the setup for anyone who did not build the server.
+     * What the screen says about a connection: the refusal when there was one, the confirmation for the
+     * server a successful connection wrote, and nothing at all when nothing has connected. The caller passes
+     * the connected server, never the saved address - a device that has never reached its server shows no tick.
      */
-    fun notice(error: String?, server: String): String? = when {
+    fun notice(error: String?, connected: String?): String? = when {
         error != null -> error
-        server.isBlank() -> null
-        else -> "Connected to $server"
+        connected.isNullOrBlank() -> null
+        else -> "Connected to $connected"
     }
 }
