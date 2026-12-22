@@ -93,6 +93,13 @@ here.
 
 ### Fixed
 
+- **The README badges now follow the derived states the badge writer publishes.** `scripts/badges.mjs`
+  read each platform's hand-written `state` instead of the `states` map `badge update` derives from
+  the slice fold and release tags, so a platform whose derived state moved left its badge on the
+  old color. The renderer now reads `states` first and falls back to the entry's own state;
+  `node scripts/badges.mjs --check` and `test/badge.test.js` prove the committed entry and its six
+  images agree. `scripts/badges.mjs`, `test/badge.test.js`.
+
 - **The Android apps say a name lookup failed instead of calling the server unreachable, and the tick only confirms a connection that worked.** `Api.describe` now names an `UnknownHostException` ahead of its catch-all, giving the hostname and saying this network could not look it up; the guide's load error now uses that same sentence rather than building one from the raw throwable. The settings confirmation reads the server a successful request reached, not the saved address, so a device that has never reached its server shows no `✓ Connected to` line. `android/app/src/main/java/com/videodyne/Api.kt`, `AppVm.kt`, `Pairing.kt`, `android/app/src/tv/java/com/videodyne/ui/Screens.kt`, `android/app/src/phone/java/com/videodyne/ui/PhoneScreens.kt`, `docs/CONNECT.md`, `docs/REMOTE.md`. Proved by `ApiTest` and `PairingTest` on the JVM and `test/android-pair-confirm.test.js`.
 
 - **A renewed certificate is served without restarting the server.** The pair was read once at start-up, so a
