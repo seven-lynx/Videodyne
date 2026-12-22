@@ -260,11 +260,11 @@ For the complete walkthrough - installing, tuning and troubleshooting - see **[d
   <img src="Images/Screenshots/web-setup-ads.jpg" alt="Ads: break timing, ad packs from archive.org added a whole pack at a time, folders and links" width="48%">
 </p>
 <p align="center">
-  <img src="Images/Screenshots/web-setup-announcements.jpg" alt="Announcements: voices and what gets read out" width="48%">
-  <img src="Images/Screenshots/web-setup-settings.jpg" alt="Settings: scanning, smart scheduling and presentation" width="48%">
+  <img src="Images/Screenshots/web-setup-presentation.jpg" alt="Presentation: the channel bug, idents, lyrics, subtitles, radio look and theme" width="48%">
+  <img src="Images/Screenshots/web-setup-playback.jpg" alt="Playback: the pause and rewind buffer, smart scheduling, video encoding and channel sizes" width="48%">
 </p>
 <p align="center">
-  <img src="Images/Screenshots/web-setup-appearance.jpg" alt="Appearance: nine themes" width="48%">
+  <img src="Images/Screenshots/web-setup-themes.jpg" alt="Presentation: the nine themes, and the announcer voices" width="48%">
 </p>
 
 1. **Channels**: everything that makes a channel of its own is added here - a Signature pack, a music-video curator, a live link (a playlist, one stream, a broadcast area), and a channel of your own out of folders and titles you pick inside a library - and here you check what was built (there is a search box), rename or renumber things, switch channels on and off, upload a logo, and re-point what a channel you made is made of.
