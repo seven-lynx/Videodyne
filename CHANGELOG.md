@@ -20,6 +20,10 @@ here.
 
 ### Fixed
 
+- **The remaining Setup hints and comments name Access.** Three desktop comments, the Roku pairing note, two
+  server comments, and the broadcaster and streams announcement comments now point at Setup > Access or
+  Setup > Presentation; the Setup dialog gate reads desktop/, roku/source/ and src/ beside Android. Proved
+  by `npm test`.
 - **The guard passes on the test suite's fixtures and case nesting.** The devices API test generates
   its fixture password at runtime, and the three cases in the desktop release and packaging tests sit
   at the top level so Node 22 runs them. Proved by `rundown guard` and `npm test`.

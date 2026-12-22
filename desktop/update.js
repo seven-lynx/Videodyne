@@ -68,7 +68,7 @@ function versionNote(current, next) {
 }
 
 /**
- * The one line Setup ▸ Settings shows, and the one button beside it.
+ * The one line Setup ▸ Access shows, and the one button beside it.
  *
  * The window is the guide, which cannot read this file: `public/` is served without a bundler and never
  * sees `desktop/`. So `main.js` sends the answer of this function along with the state, and the page only

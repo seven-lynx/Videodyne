@@ -582,7 +582,7 @@ registerTracks(app, db);
 // Station logos from tv-logos, fetched in the background (src/logodl.js)
 registerLogodl(app, db);
 // What this connection actually is: the LAN addresses, the public address on demand and the TLS state above
-// (src/network.js; the Setup > Network panel reads it)
+// (src/network.js; the Setup > Access panel reads it)
 // `tls` is read through a function, not handed over as a block: a renewal is served without a restart, so the
 // panel has to report the pair on disk rather than the one this process read at boot (#284).
 registerNetwork(app, { db, cfg, tls: () => statusOf(tlsState) });
