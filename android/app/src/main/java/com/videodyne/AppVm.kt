@@ -44,7 +44,7 @@ enum class Zone { GRID, TOOLBAR }
 
 /**
  * What the screen is showing: the guide, or the library. A mode rather than a page, because the guide is
- * what Back always returns to and the picture keeps playing across the switch (`public/app.js:236-242`).
+ * what Back always returns to and the picture keeps playing across the switch (`public/app.js:241-247`).
  */
 enum class Mode { GUIDE, ONDEMAND }
 
@@ -315,7 +315,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { while (true) { delay(5000); nowSec = serverClock.now() } }
         viewModelScope.launch { while (true) { delay(5 * 60_000L); if (api.base.isNotEmpty()) refresh(false) } }
         // a file reports its place every ten seconds, so a title watched here resumes in the browser too -
-        // the cadence the web client keeps (`public/app.js:655-663`)
+        // the cadence the web client keeps (`public/app.js:660-668`)
         viewModelScope.launch {
             while (true) {
                 delay(1000)
@@ -953,7 +953,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
 
     /**
      * Enter the library, or come back to the page it was left on: leaving keeps the screen and its cursor,
-     * so coming back is not starting over (`public/app.js:236-242`).
+     * so coming back is not starting over (`public/app.js:241-247`).
      */
     fun openLibrary() {
         mode = Mode.ONDEMAND

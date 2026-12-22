@@ -8,7 +8,7 @@ package com.videodyne
  * shut an encoder down (`POST /live/:id/stop`). A file has a length, is served either straight off the disk
  * (`GET /vod/:id/file`, which seeks with `Range`) or by a pipe that restarts at zero every time it is
  * re-spawned (`GET /vod/:id/stream?pos=`), and it reports its place to `POST /api/ondemand/progress` every
- * ten seconds so the same title resumes in the browser as well as here (`public/app.js:645-663`).
+ * ten seconds so the same title resumes in the browser as well as here (`public/app.js:650-668`).
  *
  * So `base` is what separates the two rungs: a `direct` file plays from 00:00 and its own position is the
  * film's, while a `remux`/`transcode` pipe is asked to start at `pos` and then counts from zero - the film's
