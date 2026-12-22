@@ -212,7 +212,7 @@ nothing and the rule has to go at the top. Then reach the port from outside the 
 Almost nothing in the server changes, which is the point of the shape: the TLS door is
 `VIDEODYNE_TLS_CERT`, `VIDEODYNE_TLS_KEY` and `VIDEODYNE_TLS_PORT` (`src/config.js:149-151`) and all three
 keep their values, and the playlist advertises its segments by bare file name
-(`src/broadcaster.js:276`), so there is no address in the output for a relay to rewrite. What you add at
+(`src/broadcaster.js:289`), so there is no address in the output for a relay to rewrite. What you add at
 home is a firewall rule that admits `8443` from the tunnel's address - after reading what is already
 admitted, because a rule scoped wider than the tunnel covers it and a narrower one beside it changes
 nothing.
@@ -490,7 +490,7 @@ the worst case and watch the first hour of a new setup. Four things follow from 
 - **Changing `streamHeight` waits for the channel.** It applies the next time a channel starts, and a
   channel that already has a viewer keeps its encoder until the last one leaves.
 - **Expect to be seconds behind live.** Segments are four seconds and the playlist advertises six
-  (`src/broadcaster.js:29,43`), so a tune-in takes a moment and the picture sits roughly 10-20 seconds
+  (`src/broadcaster.js:29,56`), so a tune-in takes a moment and the picture sits roughly 10-20 seconds
   behind the channel's clock. That is the pause window doing its job, not a fault.
 - **Leaving the app stops your encoder.** The phone calls `/live/:id/stop` on the way out, and the server
   stops encoding 25 s after the last viewer leaves. Closing a browser tab hard may not send it, so a
@@ -503,7 +503,7 @@ called "server". Both of these are worth knowing about and **neither gets a phon
 
 | Direction | Set up as | What it actually does |
 |---|---|---|
-| A media server as a **source** | Setup > Libraries > *Read TV, films and music videos from...* | The library lives in Plex / Jellyfin / Emby / Navidrome and the files are read from it over HTTP, at the original quality, only when ffmpeg needs them (`src/mediaserver.js:105-107`, `src/plex.js:75-76`). It changes where a file comes from, not how a phone reaches the server |
+| A media server as a **source** | Setup > Libraries > *Read TV, films and music videos from...* | The library lives in Plex / Jellyfin / Emby / Navidrome and the files are read from it over HTTP, at the original quality, only when ffmpeg needs them (`src/mediaserver.js:81-89`, `src/plex.js:75-76`). It changes where a file comes from, not how a phone reaches the server |
 | Videodyne as a **tuner** | Add an HDHomeRun tuner in Plex, Jellyfin or Emby at `http://<your-server>:8420` | Those apps gain the channels as Live TV. Plex needs Plex Pass for that, and **while a password is set the tuner cannot pair, so the device reports offline** - see [API.md](API.md) section *Tuner*, issue #33 |
 
 So the tuner is a fine way to watch the channels in an app you already own *on the LAN*, and a media

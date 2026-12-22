@@ -48,7 +48,7 @@ the module's own:
 
 `WBTV_DEBUG=1` adds a tune-in timing line for every channel, and a line per ffmpeg run.
 
-Nothing redacts itself: `hideKeys` (`broadcaster.js:54`) must be applied to anything derived from a
+Nothing redacts itself: `hideKeys` (`broadcaster.js:67`) must be applied to anything derived from a
 source URL, and the modules that log a path already do.
 
 ## 3. Symptom → cause → action

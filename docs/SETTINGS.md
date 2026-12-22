@@ -1,12 +1,12 @@
 # Settings
 
 Everything a user toggles lives in the `settings` table, one row per key, and every read goes through
-`getSettings(db)` (`db.js:353-360`). Deploy-time facts are environment variables and are documented in
+`getSettings(db)` (`db.js:356-363`). Deploy-time facts are environment variables and are documented in
 [ENVIRONMENT.md](ENVIRONMENT.md) — a restart applies those, not a click.
 
 ## How a value is stored, validated and read
 
-`fitSetting` (`db.js:334-352`) is the single gate, applied on the way in *and* on the way out:
+`fitSetting` (`db.js:337-355`) is the single gate, applied on the way in *and* on the way out:
 
 | Declared type | Accepted | Rejected |
 |---|---|---|
@@ -14,7 +14,7 @@ Everything a user toggles lives in the `settings` table, one row per key, and ev
 | number | finite, coerced; clamped to `RANGES`, or restricted to `ENUMS` when the key has one | `null`, `''`, a boolean, `NaN` |
 | string | a member of `ENUMS` when the key has one; `HH:MM` for the two times | anything else |
 
-`setSettings` ignores a value it cannot use rather than writing a default over it (`db.js:361-369`),
+`setSettings` ignores a value it cannot use rather than writing a default over it (`db.js:364-373`),
 and `getSettings` re-fits each stored row, so a hand-edited bad value cannot reach the scheduler. A key
 that is not in `DEFAULTS` is not a setting: it is ignored on write and on read.
 

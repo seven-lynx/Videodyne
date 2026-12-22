@@ -89,7 +89,7 @@ export function resolveMedia(db, p) {
 }
 
 // ---- scanning -----------------------------------------------------------------------------------------------------------------
-const FIELDS = 'Overview,Genres,Studios,People,OfficialRating,CommunityRating,ProductionYear,PremiereDate,RunTimeTicks,DateLastSaved,SeriesId,SeriesName,ParentIndexNumber,IndexNumber,Artists,AlbumArtist,Album';
+const FIELDS = 'Overview,Genres,Studios,People,OfficialRating,CommunityRating,ProductionYear,PremiereDate,RunTimeTicks,DateLastSaved,SeriesId,SeriesName,ParentIndexNumber,IndexNumber,Artists,AlbumArtist,Album,MediaSources';
 const covers = () => path.join(cfg.configDir, 'covers');
 // A cover is named by its source and its bare id, which is what every file already in covers/ is called; only an id the
 // server hands out in both namespaces gets the namespace in the name, because `~` cannot survive the sanitiser and so a
@@ -98,6 +98,45 @@ const coverFile = (srcId, id, ns) => path.join(covers(), ns ? `ms_${srcId}_${ns}
 const jsonArr = (a) => JSON.stringify(a || []);
 const secs = (ticks) => (Number(ticks) > 0 ? Number(ticks) / 1e7 : 0);
 const hash = (o) => parseInt(crypto.createHash('md5').update(JSON.stringify(o)).digest('hex').slice(0, 7), 16);
+
+/** Jellyfin/Emby `MediaStreams` -> the facts `media.probe` answers, stored on `items.streams`; null when absent. */
+function jellyStreams(it) {
+  const source = (it.MediaSources || [])[0] || {};
+  const streams = source.MediaStreams || it.MediaStreams || [];
+  if (!streams.length) return null;
+  const type = (s) => String(s.Type || '').toLowerCase();
+  const pick = (t) => streams.filter((s) => type(s) === t).map((s) => ({
+    lang: s.Language || '', title: s.Title || '', default: !!s.IsDefault, forced: !!s.IsForced, codec: s.Codec || '',
+  }));
+  const audio = pick('audio');
+  const video = streams.find((s) => type(s) === 'video');
+  const facts = { audio, subs: pick('subtitle'), hasAudio: audio.length > 0, hasVideo: !!video,
+    vcodec: video?.Codec || '', acodec: audio[0]?.codec || '' };
+  const bitrate = Number(source.Bitrate ?? it.Bitrate) || 0;
+  if (bitrate) facts.bitrate = bitrate;
+  if (video?.Height) facts.videoResolution = `${video.Height}p`;
+  return JSON.stringify(facts);
+}
+
+/** The facts a scan stored for an `ms://` item, shaped like `media.probe`; null when the row has none. */
+export function storedStreamInfo(db, stored) {
+  let row;
+  try { row = db.prepare('SELECT streams, runtime FROM items WHERE path=?').get(stored); } catch { return null; }
+  if (!row?.streams) return null;
+  try {
+    const f = JSON.parse(row.streams);
+    if (!f || !Array.isArray(f.audio)) return null;
+    const info = {
+      duration: Number(row.runtime) || 0, size: 0,
+      hasVideo: f.hasVideo ?? true, hasAudio: f.hasAudio ?? f.audio.length > 0,
+      vcodec: f.vcodec || '', acodec: f.acodec || '',
+      audio: f.audio, subs: Array.isArray(f.subs) ? f.subs : [],
+    };
+    if (f.bitrate) info.bitrate = f.bitrate;
+    if (f.videoResolution) info.videoResolution = f.videoResolution;
+    return info;
+  } catch { return null; }
+}
 
 async function pages(src, query) {
   const out = [];
@@ -153,11 +192,11 @@ export async function scanMediaServer(db, lib, progress, { safeRemovals }) {
 
   const seen = new Set();
   const upsert = db.prepare(`INSERT INTO items
-    (library_id,show_id,kind,path,title,plot,year,season,episode,aired,rating,mpaa,runtime,probed,studios,genres,actors,poster,mtime,size,nfo_mtime,artist,album)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,?,?,?,?,NULL,?,?)
+    (library_id,show_id,kind,path,title,plot,year,season,episode,aired,rating,mpaa,runtime,probed,studios,genres,actors,poster,mtime,size,nfo_mtime,artist,album,streams)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,?,?,?,?,NULL,?,?,?)
     ON CONFLICT(path) DO UPDATE SET show_id=excluded.show_id,kind=excluded.kind,title=excluded.title,plot=excluded.plot,year=excluded.year,season=excluded.season,
       episode=excluded.episode,aired=excluded.aired,rating=excluded.rating,mpaa=excluded.mpaa,runtime=excluded.runtime,probed=1,studios=excluded.studios,
-      genres=excluded.genres,actors=excluded.actors,poster=excluded.poster,mtime=excluded.mtime,size=excluded.size,artist=excluded.artist,album=excluded.album`);
+      genres=excluded.genres,actors=excluded.actors,poster=excluded.poster,mtime=excluded.mtime,size=excluded.size,artist=excluded.artist,album=excluded.album,streams=excluded.streams`);
   const setPoster = db.prepare('UPDATE items SET poster=? WHERE path=?');
   tx(db, () => {
     for (const it of items) {
@@ -173,7 +212,8 @@ export async function scanMediaServer(db, lib, progress, { safeRemovals }) {
         actors: (it.People || []).filter((x) => !x.Type || x.Type === 'Actor').slice(0, 15).map((x) => ({ name: x.Name, role: x.Role || '' })),
       };
       const artist = mv ? (it.Artists?.[0] || it.AlbumArtist || '') : null, album = mv ? it.Album || '' : null;
-      const sig = hash([meta, runtime, artist, album]);
+      const streams = jellyStreams(it);
+      const sig = hash([meta, runtime, artist, album, streams]);
       const mtime = Date.parse(it.DateLastSaved || '') || 0;
       const ex = existing.get(p);
       const art = poster('item', it.Id);
@@ -181,7 +221,7 @@ export async function scanMediaServer(db, lib, progress, { safeRemovals }) {
       if (ex && ex.mtime === mtime && ex.size === sig) { if (art) setPoster.run(art, p); continue; }
       progress.changed++;
       upsert.run(lib.id, show, tv ? 'episode' : mv ? 'musicvideo' : 'movie', p, meta.title, meta.plot, meta.year, meta.season, meta.episode, meta.aired, meta.rating, meta.mpaa, runtime,
-        jsonArr(meta.studios), jsonArr(meta.genres), JSON.stringify(meta.actors), art, mtime, sig, artist, album);
+        jsonArr(meta.studios), jsonArr(meta.genres), JSON.stringify(meta.actors), art, mtime, sig, artist, album, streams);
     }
   });
 

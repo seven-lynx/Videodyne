@@ -125,7 +125,7 @@ growing another responsibility.
 
 | Step | Where | What it does |
 |---|---|---|
-| 1 | `server.js:54` → `db.js:183-207` | refuses a config dir on a network share, moves an older database file to `videodyne.db` and opens or creates it, sets `WAL`, `foreign_keys`, `busy_timeout`, runs the schema (`db.js:14-162`), then `migrate()` (`db.js:209`) |
+| 1 | `server.js:54` → `db.js:184-207` | refuses a config dir on a network share, moves an older database file to `videodyne.db` and opens or creates it, sets `WAL`, `foreign_keys`, `busy_timeout`, runs the schema (`db.js:14-163`), then `migrate()` (`db.js:210`) |
 | 2 | `server.js:56-103` | Fastify instance, the CORS, HSTS and gzip `onSend` hooks, the image-body parser |
 | 3 | `server.js:87` | `initAuth` — the gate, then the six `/api/auth/*` routes |
 | 4 | `server.js:168-869` | the library, channel, schedule, settings, ad, promo and live routes |
@@ -138,7 +138,7 @@ growing another responsibility.
 | 11 | `server.js:990` | a scan 20 s after boot when `scanOnStartup` is on and a library exists |
 
 Two self-tests run before the bind and report through `GET /api/status`: `sqliteProbe` opens a
-throw-away database (`server.js:878`, `db.js:174-181`) and exits 1 if the runtime cannot, and
+throw-away database (`server.js:878`, `db.js:175-182`) and exits 1 if the runtime cannot, and
 `binFound` stats `ffmpeg`, `ffprobe`, `yt-dlp` and Piper on PATH (`server.js:891`) so a missing
 binary is a line on the Diagnostics tab rather than a silent skip.
 
@@ -148,7 +148,7 @@ start two probes of the same file.
 
 ## 5. The lifetime of one channel
 
-1. A viewer asks for `/live/:id/index.m3u8` (`server.js:814`). If no `Broadcaster` (`broadcaster.js:131`) exists for that
+1. A viewer asks for `/live/:id/index.m3u8` (`server.js:814`). If no `Broadcaster` (`broadcaster.js:144`) exists for that
    channel, the request waits 250 ms and then for a cold-start slot — at most
    `MAX_COLD_STARTS = 3` channels may be spinning up at once (`server.js:811-820`), so surfing does
    not start six encoders.
@@ -161,7 +161,7 @@ start two probes of the same file.
 4. Every segment request is `/live/:id/:seg` with a name matched against `^r\d+_\d+\.ts$`
    (`server.js:851-853`) — a name the channel does not have is a 404, never a path traversal.
 5. A viewer leaves by `POST /live/:id/stop` or by the connection closing; the broadcaster's own
-   25-second reaper (`broadcaster.js:184-188`) both deletes segments older than 25 s and stops the
+   25-second reaper (`broadcaster.js:197-201`) both deletes segments older than 25 s and stops the
    encoder when no viewer has been seen for 25 s.
 6. `SIGTERM`/`SIGINT` stops every broadcaster and exits (`server.js:997-998`), so a container restart
    does not leave orphan encoders.
@@ -174,8 +174,8 @@ start two probes of the same file.
 | auto-scan check | 60 s | `server.js:991-995` |
 | TTS cache prune (3 days) | 6 h | `server.js:985` → `tts.js:248` |
 | certificate re-read | 60 s | `server.js:975` → `tls.js rereadTls`, so a renewal needs no restart |
-| narration/stream pre-warm | 15 s | `broadcaster.js:183` |
-| segment + viewer reaper | 5 s check, 25 s cutoff | `broadcaster.js:184-188` |
+| narration/stream pre-warm | 15 s | `broadcaster.js:196` |
+| segment + viewer reaper | 5 s check, 25 s cutoff | `broadcaster.js:197-201` |
 | live-stream health check | on demand and after a scan | `server.js:147`, `:606` → `iptv.js` |
 
 Every timer is `setInterval` on the event loop, none is `unref`d — that is why the process stays alive

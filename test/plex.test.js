@@ -19,7 +19,12 @@ const { resolveMedia, getSource, forgetSource } = await import('../src/mediaserv
 const PLEX = 'http://plex.test:32400';
 
 const EPISODES = [
-  { ratingKey: '2001', type: 'episode', title: 'Pilot', summary: 'First.', duration: 1800000, grandparentRatingKey: '1001', grandparentTitle: 'Great Show', grandparentYear: 2010, grandparentThumb: '/library/metadata/1001/thumb/1', parentIndex: 1, index: 1, thumb: '/library/metadata/2001/thumb/1', updatedAt: 111, originallyAvailableAt: '2010-01-01T00:00:00Z', audienceRating: 7.5, contentRating: 'TV-14', Genre: [{ tag: 'Drama' }], Director: [{ tag: 'Director' }], Role: [{ tag: 'Actor', role: 'Hero' }], Media: [{ Part: [{ key: '/library/parts/301/1700000000/pilot.mkv' }] }] },
+  { ratingKey: '2001', type: 'episode', title: 'Pilot', summary: 'First.', duration: 1800000, grandparentRatingKey: '1001', grandparentTitle: 'Great Show', grandparentYear: 2010, grandparentThumb: '/library/metadata/1001/thumb/1', parentIndex: 1, index: 1, thumb: '/library/metadata/2001/thumb/1', updatedAt: 111, originallyAvailableAt: '2010-01-01T00:00:00Z', audienceRating: 7.5, contentRating: 'TV-14', Genre: [{ tag: 'Drama' }], Director: [{ tag: 'Director' }], Role: [{ tag: 'Actor', role: 'Hero' }], Media: [{ bitrate: 8000, videoResolution: '1080', Part: [{ key: '/library/parts/301/1700000000/pilot.mkv', Stream: [
+    { streamType: 1, codec: 'h264', index: 0 },
+    { streamType: 2, codec: 'aac', language: 'eng', title: 'English', default: true, forced: false, index: 1 },
+    { streamType: 2, codec: 'aac', language: 'jpn', title: 'Japanese', default: false, forced: false, index: 2 },
+    { streamType: 3, codec: 'subrip', language: 'eng', title: 'English', default: false, forced: false, index: 3, key: '/library/streams/9' },
+  ] }] }] },
   { ratingKey: '2002', type: 'episode', title: 'Second', duration: 1800123, grandparentRatingKey: '1001', grandparentTitle: 'Great Show', parentIndex: 1, index: 2, updatedAt: 112, Media: [{ Part: [{ key: '/library/parts/302/1700000001/second.mkv' }] }] },
   { ratingKey: '2003', type: 'episode', title: 'No part', duration: 1800000, grandparentRatingKey: '1001' }, // nothing to play: skipped
 ];
@@ -109,6 +114,14 @@ test('a TV section becomes a show and its episodes, and a second scan changes no
   assert.equal(eps[0].episode, 1);
   assert.equal(eps[0].aired, '2010-01-01');
   assert.equal(eps[0].probed, 1, 'the API duration is trusted: no ffprobe over the network, ever');
+  const facts = JSON.parse(eps[0].streams);
+  assert.equal(facts.hasAudio, true);
+  assert.equal(facts.hasVideo, true);
+  assert.deepEqual(facts.audio.map((a) => [a.lang, a.codec, a.default]), [['eng', 'aac', true], ['jpn', 'aac', false]]);
+  assert.deepEqual(facts.subs.map((s) => [s.lang, s.codec]), [['eng', 'subrip']]);
+  assert.equal(facts.bitrate, 8000);
+  assert.equal(facts.videoResolution, '1080');
+  assert.equal(eps[1].streams, null, 'a part with no Stream list stores no facts, so the broadcaster still probes');
   assert.deepEqual(JSON.parse(eps[0].actors), [{ name: 'Actor', role: 'Hero' }]);
   assert.ok(fs.existsSync(path.join(dir, 'covers', 'plex_1_2001.jpg')), 'the poster was downloaded');
   assert.ok(eps[0].poster.endsWith('plex_1_2001.jpg'));

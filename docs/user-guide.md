@@ -127,13 +127,13 @@ Terms, one line each (docs/GLOSSARY.md; the file that decides each):
 - **library** - a scan root: a folder, an IPTV playlist, or one media-server
   view; 13 types (server.js:215, scanner.js:127-136).
 - **item** - one playable file; kind in episode, movie, track, musicvideo, clip,
-  talk (db.js:35-44).
+  talk (db.js:35-45).
 - **show** - a series as its tvshow.nfo describes it (db.js:29-34).
 - **channel** - a station (tv, movie, music, radio, clips, live, talk), inferred
   never hand-made (channels.js:inferChannels).
 - **program** - one guide entry with a start, an end, and an item
-  (db.js:112-115).
-- **block** - one playable piece inside a program (db.js:117-123).
+  (db.js:113-116).
+- **block** - one playable piece inside a program (db.js:118-124).
 - **segment** - a 4-second HLS file ffmpeg writes (broadcaster.js:29,
   SEG_SECONDS = 4).
 - **run** - one ffmpeg process, one block; output named r<n>_<seg>.ts
