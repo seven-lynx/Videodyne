@@ -28,6 +28,10 @@ here.
 
 ### Fixed
 
+- **A media-server program keeps its sound when the server's stream probe fails.** Scans store Plex and
+  Jellyfin/Emby stream facts (audio tracks, subtitles, codecs) on each item, and the broadcaster uses them for
+  `ms://` airings instead of probing the part URL over HTTP; a row with no stored facts still probes, and local
+  files are unchanged. Proved by `npm test`.
 - **The Android TV lint task passes without a lint workflow.** The three `RestrictedApi` errors on
   `MainActivity.dispatchKeyEvent` are suppressed with the reason written beside the override; the guide,
   player and sheet still route every remote key through `AppVm.onKey`. Proved by

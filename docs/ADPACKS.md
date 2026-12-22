@@ -61,7 +61,7 @@ they belong against. The reason is recorded at `src/adpacks/index.js:22`.
   in `ads.cuts`, `docs/SCHEDULE.md` §4), but a pack's rows are streamed and never downloaded, so nothing is
   scanned for them and every `ads-reels` row keeps the random chunk. Two channels airing reels at once is
   two range requests to archive.org, not two copies on disk.
-- **A hole in the schedule can be filled from a pack.** `pickFiller` (`src/broadcaster.js:507`) asks
+- **A hole in the schedule can be filled from a pack.** `pickFiller` (`src/broadcaster.js:520`) asks
   `adPlayable` (`src/ads.js:233`) rather than checking for a local file, which is what lets a streamed
   spot cover a gap.
 - **A spot made for television is television wherever it airs.** A pack declares `kind` (`tv`), and
@@ -86,7 +86,7 @@ they belong against. The reason is recorded at `src/adpacks/index.js:22`.
 | `DELETE /api/adpacks/:id` | removes that pack's rows and nothing else |
 
 Nothing stores which pack a row belongs to. A pack owns the rows whose `source` is one of its items'
-pages, and `ads.source` is `UNIQUE` (`src/db.js:89`), so the set is exact — which is why the catalog
+pages, and `ads.source` is `UNIQUE` (`src/db.js:90`), so the set is exact — which is why the catalog
 needs no table, no column and no migration, and why one spot must never appear in two packs.
 
 Removing a pack **leaves the airtime in place**: `blocks.ad_id` cascades on delete, so

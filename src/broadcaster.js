@@ -18,7 +18,7 @@ import { adPlayable } from './ads.js';
 import { logoFor } from './logos.js';
 import { prepare as prepareNarration, cached as cachedNarration } from './tts.js';
 import { findLyrics, buildAss, fontFamily, parseLyrics } from './lyrics.js';
-import { resolveMedia, isRemote, remoteLyrics } from './mediaserver.js';
+import { resolveMedia, isRemote, remoteLyrics, storedStreamInfo } from './mediaserver.js';
 import { popupSubtitle } from './popups.js';
 import { warmFacts } from './popup-sources.js';
 import { select as selectStreams, subtitleFilter, filterPath, stageAsset, announceVolume } from './streams.js';
@@ -34,6 +34,19 @@ async function probeFile(file) {
   const info = await probe(file);
   if (info) { probeMemo.set(file, { at: Date.now(), info }); if (probeMemo.size > 2000) probeMemo.delete(probeMemo.keys().next().value); }
   return info;
+}
+
+/**
+ * What ffmpeg will find in a piece: the stream facts a media-server scan stored for an `ms://` item, or an
+ * ffprobe of the resolved path. Trusting the stored facts keeps a relay hiccup from making `hasAudio` false and
+ * airing a program silent (#30); a row with no facts still probes, and a local file always does.
+ */
+export async function contentInfo(db, stored, file, probeFn = probeFile) {
+  if (isRemote(stored)) {
+    const info = storedStreamInfo(db, stored);
+    if (info) return info;
+  }
+  return probeFn(file);
 }
 const firstOf = (json) => { try { return JSON.parse(json || '[]')[0] || ''; } catch { return ''; } };
 let instances = 0; // every broadcaster gets its own folder, so a stopping one can never delete the files of its successor
@@ -331,7 +344,7 @@ export class Broadcaster {
         plan = null;
       }
       if (plan && plan.file) {
-        const info = await probeFile(plan.file);
+        const info = await contentInfo(this.db, plan.stored, plan.file);
         this.mark('probe');
         // an announcement clip can be shorter than its slot (a very short programme): start it over instead of seeking past its end,
         // which gives ffmpeg nothing to read and the viewer a test card
@@ -390,16 +403,16 @@ export class Broadcaster {
         LEFT JOIN shows s ON s.id=i.show_id
         WHERE b.channel_id=? AND b.kind='content' AND i.kind IN ('episode','movie') AND b.end>? AND b.start<? ORDER BY b.start LIMIT 3`).all(this.id, cursor, cursor + 600);
       this.warmedFiles ||= new Set();
-      const warm = (file, pref) => {
+      const warm = (stored, file, pref) => {
         if (!file || this.stopped || this.warmedFiles.has(file)) return;
         this.warmedFiles.add(file);
-        probeFile(file).then((info) => { if (info && !this.stopped) selectStreams(file, info, { ...getSettings(this.db), audioPref: pref }); }).catch(() => {});
+        contentInfo(this.db, stored, file).then((info) => { if (info && !this.stopped) selectStreams(file, info, { ...getSettings(this.db), audioPref: pref }); }).catch(() => {});
       };
       for (const { path: stored, show_audio } of rows) {
         // a `yt:` item has no file until YouTube's link is resolved, so it warms the URL the loop will
         // await (src/youtube.js) rather than resolving it twice
-        if (isYtPath(stored)) playableFor(this.db, stored).then((f) => warm(f, show_audio)).catch(() => {});
-        else warm(resolveMedia(this.db, stored), show_audio);
+        if (isYtPath(stored)) playableFor(this.db, stored).then((f) => warm(stored, f, show_audio)).catch(() => {});
+        else warm(stored, resolveMedia(this.db, stored), show_audio);
       }
     } catch { /* best effort */ }
   }

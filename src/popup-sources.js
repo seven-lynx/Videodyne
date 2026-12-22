@@ -97,7 +97,7 @@ function pick(recordings, artist, want) {
 
 /**
  * The MusicBrainz recording for one track, or null. `meta` is the broadcaster's `{ artist, title, year }`
- * (`broadcaster.js:248-251`). Everything that reaches outside the process is injectable, so the tests
+ * (`broadcaster.js:261-264`). Everything that reaches outside the process is injectable, so the tests
  * can give every answer their mock knows without a network, a real wait or a real abort.
  */
 export async function mbSearch(meta = {}, { fetchImpl = fetch, base = MB, gapMs = GAP, timeoutMs = TIMEOUT, failures = null } = {}) {

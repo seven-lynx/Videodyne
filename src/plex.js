@@ -150,6 +150,23 @@ const genresOf = (it) => arr(it.Genre).map((g) => g.tag).filter(Boolean);
 const rolesOf = (it) => arr(it.Role).map((r) => ({ name: r.tag || '', role: r.role || '' })).filter((r) => r.name).slice(0, 15);
 const jsonArr = (a) => JSON.stringify(a || []);
 
+/** Plex `Media[].Part[].Stream[]` -> the facts `media.probe` answers, stored on `items.streams`; null when absent. */
+function plexStreams(media, part) {
+  const streams = arr(part?.Stream);
+  if (!streams.length) return null;
+  const kind = (s) => Number(s.streamType) || ({ video: 1, audio: 2, subtitle: 3 }[String(s.streamType || s.type || '').toLowerCase()] || 0);
+  const pick = (t) => streams.filter((s) => kind(s) === t).map((s) => ({
+    lang: s.language || '', title: s.title || '', default: !!s.default, forced: !!s.forced, codec: s.codec || '',
+  }));
+  const audio = pick(2), video = streams.find((s) => kind(s) === 1);
+  const facts = { audio, subs: pick(3), hasAudio: audio.length > 0, hasVideo: !!video,
+    vcodec: video?.codec || media?.videoCodec || '', acodec: audio[0]?.codec || media?.audioCodec || '' };
+  const bitrate = Number(media?.bitrate) || 0;
+  if (bitrate) facts.bitrate = bitrate;
+  if (media?.videoResolution) facts.videoResolution = String(media.videoResolution);
+  return JSON.stringify(facts);
+}
+
 /**
  * Scan one Plex section into shows and items. Throws — leaving everything exactly as it was — when the server cannot
  * be read, so a server that is switched off never looks like a library that was emptied.
@@ -189,16 +206,18 @@ export async function scanPlex(db, lib, src, sectionKey, progress = {}, { safeRe
 
   const seen = new Set();
   const upsert = db.prepare(`INSERT INTO items
-    (library_id,show_id,kind,path,title,plot,year,season,episode,aired,rating,mpaa,runtime,probed,studios,genres,actors,poster,mtime,size,nfo_mtime,artist,album)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,?,?,?,?,NULL,?,?)
+    (library_id,show_id,kind,path,title,plot,year,season,episode,aired,rating,mpaa,runtime,probed,studios,genres,actors,poster,mtime,size,nfo_mtime,artist,album,streams)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,?,?,?,?,NULL,?,?,?)
     ON CONFLICT(path) DO UPDATE SET show_id=excluded.show_id,kind=excluded.kind,title=excluded.title,plot=excluded.plot,year=excluded.year,
       season=excluded.season,episode=excluded.episode,aired=excluded.aired,rating=excluded.rating,mpaa=excluded.mpaa,runtime=excluded.runtime,
-      probed=1,studios=excluded.studios,genres=excluded.genres,actors=excluded.actors,poster=excluded.poster,mtime=excluded.mtime,size=excluded.size`);
+      probed=1,studios=excluded.studios,genres=excluded.genres,actors=excluded.actors,poster=excluded.poster,mtime=excluded.mtime,size=excluded.size,streams=excluded.streams`);
   const setPoster = db.prepare('UPDATE items SET poster=? WHERE path=?');
 
   tx(db, () => {
     for (const it of items) {
-      const ref = partRef(arr(arr(it.Media)[0]?.Part)[0]);
+      const media = arr(it.Media)[0];
+      const part = arr(media?.Part)[0];
+      const ref = partRef(part);
       const runtime = Math.round(Number(it.duration) / 1000) || 0;
       if (!ref || !(runtime > 0)) continue; // nothing to play, or nothing to schedule
       const p = `ms://${src.id}/${ref}`;
@@ -212,7 +231,8 @@ export async function scanPlex(db, lib, src, sectionKey, progress = {}, { safeRe
         rating: it.audienceRating ?? it.rating ?? null, mpaa: it.contentRating || '',
         studios: it.studio ? [it.studio] : [], genres: genresOf(it), actors: rolesOf(it),
       };
-      const size = sig([meta, runtime]);
+      const streams = plexStreams(media, part);
+      const size = sig([meta, runtime, streams]);
       const mtime = Number(it.updatedAt) || Number(it.addedAt) || 0;
       const ex = existing.get(p);
       const art = coverFile(src.id, it.ratingKey);
@@ -221,7 +241,7 @@ export async function scanPlex(db, lib, src, sectionKey, progress = {}, { safeRe
       if (ex && ex.mtime === mtime && ex.size === size) { if (hasArt) setPoster.run(art, p); continue; } // unchanged since the last scan
       progress.changed = (progress.changed || 0) + 1;
       upsert.run(lib.id, show, tv ? 'episode' : 'movie', p, meta.title, meta.plot, meta.year, meta.season, meta.episode, meta.aired,
-        meta.rating, meta.mpaa, runtime, jsonArr(meta.studios), jsonArr(meta.genres), JSON.stringify(meta.actors), hasArt ? art : null, mtime, size, null, null);
+        meta.rating, meta.mpaa, runtime, jsonArr(meta.studios), jsonArr(meta.genres), JSON.stringify(meta.actors), hasArt ? art : null, mtime, size, null, null, streams);
     }
   });
 

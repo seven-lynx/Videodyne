@@ -29,7 +29,11 @@ const server = http.createServer((req, res) => {
     const parent = u.searchParams.get('ParentId');
     let Items = [];
     if (parent === 'tvview' && types === 'Series') Items = [{ Id: 's1', Name: 'Great Show', Overview: 'A show.', ProductionYear: 2010, OfficialRating: 'TV-14', Genres: ['Drama'], Studios: [{ Name: 'BBC One' }] }];
-    if (parent === 'tvview' && types === 'Episode') Items = [1, 2, 3].map((n) => ({ Id: `e${n}`, Name: `Ep ${n}`, SeriesId: 's1', ParentIndexNumber: 1, IndexNumber: n, RunTimeTicks: 1800 * TICKS, PremiereDate: `2010-01-0${n}T00:00:00Z`, DateLastSaved: '2024-01-01T00:00:00Z', People: [{ Name: 'Actor', Role: 'Hero', Type: 'Actor' }, { Name: 'Dir', Type: 'Director' }] }));
+    if (parent === 'tvview' && types === 'Episode') Items = [1, 2, 3].map((n) => ({ Id: `e${n}`, Name: `Ep ${n}`, SeriesId: 's1', ParentIndexNumber: 1, IndexNumber: n, RunTimeTicks: 1800 * TICKS, PremiereDate: `2010-01-0${n}T00:00:00Z`, DateLastSaved: '2024-01-01T00:00:00Z', People: [{ Name: 'Actor', Role: 'Hero', Type: 'Actor' }, { Name: 'Dir', Type: 'Director' }], ...(n === 1 ? { MediaSources: [{ Bitrate: 5000000, MediaStreams: [
+      { Type: 'Video', Codec: 'h264', Index: 0, Height: 1080 },
+      { Type: 'Audio', Codec: 'aac', Language: 'eng', Title: 'English', IsDefault: true, IsForced: false, Index: 1 },
+      { Type: 'Subtitle', Codec: 'subrip', Language: 'eng', IsDefault: false, IsForced: false, Index: 2 },
+    ] }] } : {}) }));
     if (parent === 'mview' && types === 'Movie') Items = [{ Id: 'm1', Name: 'A Film', ProductionYear: 1999, RunTimeTicks: 5400 * TICKS, Genres: ['Horror'], Studios: [{ Name: 'Warner Bros.' }], OfficialRating: 'R', DateLastSaved: '2024-01-01T00:00:00Z' }, { Id: 'm2', Name: 'No runtime' }];
     if (parent === 'mvview' && types === 'MusicVideo') Items = [{ Id: 'v1', Name: 'Boxers', Artists: ['Morrissey'], Album: 'Your Arsenal', ProductionYear: 1995, RunTimeTicks: 240 * TICKS, DateLastSaved: '2024-01-01T00:00:00Z' }, { Id: 'v2', Name: 'No length' }];
     return json({ Items, TotalRecordCount: Items.length });
@@ -82,6 +86,13 @@ test('a TV view becomes shows and episodes, with the studio on the show', async 
   assert.equal(eps[0].season, 1);
   assert.equal(eps[0].aired, '2010-01-01');
   assert.deepEqual(JSON.parse(eps[0].actors), [{ name: 'Actor', role: 'Hero' }]); // the director is not an actor
+  const facts = JSON.parse(eps[0].streams);
+  assert.equal(facts.hasAudio, true);
+  assert.deepEqual(facts.audio.map((a) => [a.lang, a.codec, a.default]), [['eng', 'aac', true]]);
+  assert.deepEqual(facts.subs.map((s) => [s.lang, s.codec]), [['eng', 'subrip']]);
+  assert.equal(facts.bitrate, 5000000);
+  assert.equal(facts.videoResolution, '1080p');
+  assert.equal(eps[1].streams, null, 'an item with no MediaStreams stores no facts');
   assert.ok(fs.existsSync(path.join(dir, 'covers', 'ms_1_s1.jpg')), 'the series picture was downloaded');
   assert.ok(db.prepare('SELECT poster FROM shows').get().poster.endsWith('ms_1_s1.jpg'));
   // a second scan of an unchanged server changes nothing
@@ -116,6 +127,29 @@ test('item paths never contain the key; it is added only when a stream URL is ne
   assert.equal(resolveMedia(db, '/mnt/tv/a.mkv'), '/mnt/tv/a.mkv'); // plain files pass through
 });
 
+// #30: a remote item's stream facts come from the scan, so a failed probe over HTTP can no longer make
+// `hasAudio` false and air the program silent. The fallback stays for rows scanned before the column existed.
+test('#30: stored stream facts answer an ms:// airing without probing, and absent facts still probe', async () => {
+  const { db } = setup();
+  const facts = JSON.stringify({ audio: [{ lang: 'eng', title: 'English', default: true, forced: false, codec: 'aac' }], subs: [], hasAudio: true, hasVideo: true, vcodec: 'h264', acodec: 'aac' });
+  db.prepare('INSERT INTO items(library_id,kind,path,title,runtime,probed,streams) VALUES(?,?,?,?,?,1,?)')
+    .run(1, 'episode', 'ms://1/e1', 'Ep 1', 1800, facts);
+  const { contentInfo } = await import('../src/broadcaster.js');
+  let probed = 0;
+  const probeFn = async () => { probed += 1; return { duration: 1, hasAudio: false, audio: [], subs: [] }; };
+  const info = await contentInfo(db, 'ms://1/e1', 'http://127.0.0.1:1/Videos/e1/stream', probeFn);
+  assert.equal(probed, 0, 'the stored facts are used: ffprobe is not run over HTTP');
+  assert.equal(info.hasAudio, true);
+  assert.equal(info.audio[0].lang, 'eng');
+  assert.equal(info.duration, 1800, 'the duration comes from the stored runtime');
+  const fallback = await contentInfo(db, 'ms://1/e2', 'http://127.0.0.1:1/Videos/e2/stream', probeFn);
+  assert.equal(probed, 1, 'a remote item with no stored facts still probes');
+  assert.equal(fallback.hasAudio, false);
+  const local = await contentInfo(db, '/media/tv/local.mkv', '/media/tv/local.mkv', probeFn);
+  assert.equal(probed, 2, 'a local file still probes exactly as before');
+  assert.equal(local.hasAudio, false);
+});
+
 test('log lines never carry a media server key, in either spelling', async () => {
   const { hideKeys } = await import('../src/broadcaster.js');
   const out = hideKeys('ffmpeg -i http://h/Videos/1/stream?static=true&ApiKey=SECRET1&api_key=SECRET2 -f x');
@@ -123,7 +157,7 @@ test('log lines never carry a media server key, in either spelling', async () =>
 });
 
 // Plex puts the whole account token in the URL, and ffmpeg repeats its input line in every error tail
-// (broadcaster.js:627-630): without this rule the token is in the log the first time a piece fails.
+// (broadcaster.js:640-643): without this rule the token is in the log the first time a piece fails.
 test('a Plex part URL is redacted, and the rest of the line survives', async () => {
   const { hideKeys } = await import('../src/broadcaster.js');
   const out = hideKeys('ffmpeg -i http://h:32400/library/parts/141/1699999999/file.mkv?X-Plex-Token=SECRET3 -f hls');
