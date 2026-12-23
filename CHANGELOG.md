@@ -13,6 +13,11 @@ here.
 
 ### Added
 
+- **A Music band under the guide's grid draws a track list per song for music and radio channels.**
+  The band sits below the grid on its own 24 px per minute scale with 15-minute ticks and a nowline,
+  one box per song from the guide API's `trk` list, falling back to the half-hour entry when a
+  channel has no track list in the window. A box opens the card for the half hour that holds the song,
+  and the grid above keeps its 5 px per minute scale and 30-minute ticks. Proved by `npm test`.
 - **A privacy policy, and the Windows signing status on the download path.** [docs/PRIVACY.md](docs/PRIVACY.md)
   states what the server, desktop app and clients store locally and which outbound requests the code can
   make, checked against the source. The README and `desktop/README.md` now state the Windows installer's
