@@ -33,6 +33,7 @@ checked rather than believed.
 | know how it compares with other tools, upstream included | [COMPARISON.md](COMPARISON.md) — six programs, what each is for, and where it is ahead |
 | know what this fork changed, and what it offered back before the upstream lane closed | [UPSTREAM.md](UPSTREAM.md) |
 | know what is stored locally and which outbound requests the app can make | [PRIVACY.md](PRIVACY.md) |
+| know which third-party packages ship and under which license | [THIRD-PARTY.md](../THIRD-PARTY.md) - the generated dependency list |
 | see what changed for me, release by release | [CHANGELOG.md](../CHANGELOG.md) — every notable change, newest first |
 
 ## Reading orders

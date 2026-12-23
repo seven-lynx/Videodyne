@@ -118,6 +118,9 @@ export function payload(r, o = {}) {
     { what: 'tools', from: path.join(root, 'tools'), to: to('tools'), hint: 'the mvtool / mvdl utilities the docs describe' },
     { what: 'node_modules', from: path.join(root, 'node_modules'), to: to('node_modules'), hint: 'run `npm ci` at the repository root first' },
     { what: 'package.json', from: path.join(root, 'package.json'), to: to('package.json') },
+    { what: 'LICENSE', from: path.join(root, 'LICENSE'), to: to('LICENSE') },
+    { what: 'NOTICE', from: path.join(root, 'NOTICE'), to: to('NOTICE') },
+    { what: 'THIRD-PARTY.md', from: path.join(root, 'THIRD-PARTY.md'), to: to('THIRD-PARTY.md') },
   ];
 }
 
