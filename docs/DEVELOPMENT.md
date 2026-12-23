@@ -55,7 +55,7 @@ validation in `PUT /api/settings` (`server.js:711-719`) only when `fitSetting` c
 re-plan, or to `inferKeys` if it changes which channels exist (`server.js:726-727`).
 
 **Add a library type.** The whitelist in `POST /api/libraries` (`server.js:231`), the dispatch in
-`scanLibrary` (`scanner.js:156-165`), the channel inference in `channels.js` (what kind of channel it
+`scanLibrary` (`scanner.js:179-188`), the channel inference in `channels.js` (what kind of channel it
 becomes), the type list in `docs/API.md` (enforced by the test), and `docs/FEATURES.md`.
 
 **Add a module.** A design note at the top saying *why* it exists (`src/plex.js:1` and

@@ -34,11 +34,13 @@ test('SCHEMA builds the columns that used to live only in migrate()', () => {
     assert.deepEqual(columns(db, 'channels').slice(-6), ['grp', 'network', 'number_locked', 'ads', 'popups', 'medium']);
     assert.deepEqual(columns(db, 'live_streams').slice(-1), ['medium'], 'a live stream keeps the medium its pack declares, at the end of the block like the ALTER leaves it');
     assert.deepEqual(columns(db, 'shows').slice(-1), ['audio_pref'], 'a show keeps the track the viewer chose, at the end of the block like the ALTER leaves it');
-    assert.deepEqual(columns(db, 'items').slice(-2), ['streams', 'provider_ids'], 'the stream facts and provider ids sit at the end, like the ALTER leaves them');
-    db.exec('ALTER TABLE items DROP COLUMN provider_ids; ALTER TABLE items DROP COLUMN streams');
+    assert.deepEqual(columns(db, 'items').slice(-4), ['streams', 'provider_ids', 'content_hash', 'missing_since'], 'the stream facts, provider ids, fingerprint and missing marker sit at the end, like the ALTER leaves them');
+    db.exec('ALTER TABLE items DROP COLUMN missing_since; ALTER TABLE items DROP COLUMN content_hash');
     migrate(db);
     assert.ok(columns(db, 'items').includes('streams'), 'migrate() adds items.streams to an older database');
     assert.ok(columns(db, 'items').includes('provider_ids'), 'and items.provider_ids beside it');
+    assert.ok(columns(db, 'items').includes('content_hash'), 'and the fingerprint for move recovery');
+    assert.ok(columns(db, 'items').includes('missing_since'), 'and the missing marker');
     db.prepare("INSERT INTO libraries(id,name,path,type) VALUES(1,'Films','/media/films','movies')").run();
     assert.equal(db.prepare('SELECT group_mode FROM libraries WHERE id=1').get().group_mode, 'inferred', 'the NOT NULL default is half the fix');
     assert.equal(db.prepare('SELECT enabled FROM libraries WHERE id=1').get().enabled, 1, 'a new source is on');

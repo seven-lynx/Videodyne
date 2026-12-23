@@ -42,7 +42,9 @@ CREATE TABLE IF NOT EXISTS items (
   poster TEXT, mtime REAL, size REAL, nfo_mtime REAL, artist TEXT, album TEXT,
   probe_attempts INTEGER DEFAULT 0, probe_checked REAL, -- how many ffprobes failed on this file and when the last one ran
   streams TEXT, -- the media server's stream facts, stored at scan time; NULL means probe when it airs
-  provider_ids TEXT -- tmdb/imdb/tvdb ids from the NFO or a Plex/Jellyfin name; NULL means none carried
+  provider_ids TEXT, -- tmdb/imdb/tvdb ids from the NFO or a Plex/Jellyfin name; NULL means none carried
+  content_hash TEXT, -- cheap head/tail fingerprint for move recovery; NULL until a new or touched file is hashed
+  missing_since REAL -- epoch ms the path vanished; NULL while the file is present or was relinked
 );
 CREATE TABLE IF NOT EXISTS live_streams (
   id INTEGER PRIMARY KEY, library_id INTEGER NOT NULL REFERENCES libraries(id) ON DELETE CASCADE,
@@ -232,6 +234,13 @@ export function migrate(db) {
     // existing rows get one re-read so a provider id already in their name is not lost
     db.exec("UPDATE items SET mtime=0 WHERE kind IN ('movie','episode','clip','musicvideo')");
   }
+  // a cheap head/tail fingerprint, computed for a new or touched-same-size video, and the missing marker
+  if (!icols.includes('content_hash')) {
+    db.exec('ALTER TABLE items ADD COLUMN content_hash TEXT');
+    // one re-read fills the fingerprint for rows scanned before the column existed
+    db.exec("UPDATE items SET mtime=0 WHERE kind IN ('movie','episode','clip','musicvideo')");
+  }
+  if (!icols.includes('missing_since')) db.exec('ALTER TABLE items ADD COLUMN missing_since REAL');
   // older DBs: items.channel_id was written by nothing - membership is `channel_items` - and it carried
   // an index on the largest table. The index goes first, because SQLite refuses to drop an indexed column.
   if (icols.includes('channel_id')) {

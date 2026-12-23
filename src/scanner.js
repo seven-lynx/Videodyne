@@ -142,6 +142,29 @@ export function nfoProviderIds(text) {
   for (const m of hay.matchAll(/<(tmdbid|imdbid|tvdbid)\b[^>]*>([^<]+)<\/\1>/gi)) put(m[1], m[2]);
   return out;
 }
+
+/**
+ * Cheap identity fingerprint: size plus the first and last 64 KiB, never the whole video.
+ * Unchanged files never reach this read; a new path or a touched file of the same size does.
+ */
+export async function contentHash(file, size) {
+  const total = Number(size) || 0;
+  const len = Math.min(total, 64 * 1024);
+  const head = Buffer.alloc(len), tail = Buffer.alloc(len);
+  try {
+    const fh = await fs.open(file, 'r');
+    try {
+      if (len) {
+        await fh.read(head, 0, len, 0);
+        await fh.read(tail, 0, len, Math.max(0, total - len));
+      }
+    } finally {
+      await fh.close();
+    }
+    return crypto.createHash('sha1').update(String(total)).update(head).update(tail).digest('hex');
+  } catch { return null; }
+}
+
 const j = (v) => JSON.stringify(v || []);
 
 function pickArt(names, base, kind) {
@@ -174,17 +197,19 @@ export async function scanLibrary(db, lib, progress) {
   const dirs = { readdir, stat, realpath: (p) => io.run(() => fs.realpath(p)).catch(() => p) }; // the walk's filesystem, under the same pool
 
   const existing = new Map();
-  for (const r of db.prepare('SELECT path,mtime,size,nfo_mtime FROM items WHERE library_id=?').all(lib.id)) existing.set(r.path, r);
+  for (const r of db.prepare('SELECT path,mtime,size,nfo_mtime,content_hash,missing_since FROM items WHERE library_id=?').all(lib.id)) existing.set(r.path, r);
   const seen = new Set();
   let batch = [];
+  const pendingNew = [];
 
   const upsertItem = db.prepare(`INSERT INTO items
-    (library_id,show_id,kind,path,title,plot,year,season,episode,aired,rating,mpaa,runtime,probed,studios,genres,actors,poster,mtime,size,nfo_mtime,artist,album,provider_ids)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+    (library_id,show_id,kind,path,title,plot,year,season,episode,aired,rating,mpaa,runtime,probed,studios,genres,actors,poster,mtime,size,nfo_mtime,artist,album,provider_ids,content_hash,missing_since)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
     ON CONFLICT(path) DO UPDATE SET show_id=excluded.show_id,kind=excluded.kind,title=excluded.title,plot=excluded.plot,year=excluded.year,
       season=excluded.season,episode=excluded.episode,aired=excluded.aired,rating=excluded.rating,mpaa=excluded.mpaa,
       runtime=excluded.runtime,probed=excluded.probed,studios=excluded.studios,genres=excluded.genres,actors=excluded.actors,
-      poster=excluded.poster,mtime=excluded.mtime,size=excluded.size,nfo_mtime=excluded.nfo_mtime,artist=excluded.artist,album=excluded.album,provider_ids=excluded.provider_ids`);
+      poster=excluded.poster,mtime=excluded.mtime,size=excluded.size,nfo_mtime=excluded.nfo_mtime,artist=excluded.artist,album=excluded.album,provider_ids=excluded.provider_ids,
+      content_hash=excluded.content_hash,missing_since=excluded.missing_since`);
   const flush = () => {
     if (!batch.length) return;
     const b = batch; batch = [];
@@ -229,7 +254,7 @@ export async function scanLibrary(db, lib, progress) {
     const [st, nst] = await Promise.all([stat(full), nfoName ? stat(path.join(dir, nfoName)) : null]);
     if (!st) return;
     const ex = existing.get(full);
-    if (ex && ex.mtime === st.mtimeMs && ex.size === st.size && (ex.nfo_mtime || null) === (nst ? nst.mtimeMs : null)) return;
+    if (ex && !ex.missing_since && ex.mtime === st.mtimeMs && ex.size === st.size && (ex.nfo_mtime || null) === (nst ? nst.mtimeMs : null)) return;
 
     const nfoText = nfoName ? (await read(path.join(dir, nfoName))) || '' : '';
     const nfo = nfoText ? parseNfo(nfoText) : null;
@@ -240,6 +265,16 @@ export async function scanLibrary(db, lib, progress) {
       ...nfoProviderIds(nfoText),
     };
     const providerIdsJson = Object.keys(providerIds).length ? JSON.stringify(providerIds) : null;
+    const hash = !ex
+      ? await contentHash(full, st.size)
+      : ex.mtime !== st.mtimeMs && ex.size === st.size
+        ? await contentHash(full, st.size)
+        : ex.size === st.size ? (ex.content_hash ?? null) : null;
+    const emit = (row) => {
+      const fullRow = [...row, hash, null];
+      if (ex) queue(fullRow);
+      else pendingNew.push(fullRow);
+    };
     const art = pickArt(names, base, lib.type === 'tv' ? 'episode' : 'movie');
     const poster = art ? path.join(dir, art) : null;
     let runtime = nfo?.durationSec || 0, probed = runtime ? 1 : 0;
@@ -247,18 +282,18 @@ export async function scanLibrary(db, lib, progress) {
 
     if (lib.type === 'clips') {
       // clips and interviews: short videos of every kind, one channel, shuffled; the file name is the title
-      queue([lib.id, null, 'clip', full, nfo?.title || cleanName(base), nfo?.plot || '', nfo?.year, null, null, nfo?.aired || '', null, '',
+      emit([lib.id, null, 'clip', full, nfo?.title || cleanName(base), nfo?.plot || '', nfo?.year, null, null, nfo?.aired || '', null, '',
         runtime, probed, j([]), j(nfo?.genres), j([]), poster, st.mtimeMs, st.size, nst ? nst.mtimeMs : null, '', '', providerIdsJson]);
     } else if (lib.type === 'music') {
       // music video: NFO first, else "Artist - Title" from the file name
       const m = base.match(/^(.+?)\s+-\s+(.+)$/);
       const artist = nfo?.artist || (m ? m[1].trim() : path.basename(dir));
       const title = nfo?.title || (m ? m[2].trim() : cleanName(base));
-      queue([lib.id, null, 'musicvideo', full, title, nfo?.plot || '', nfo?.year, null, null, nfo?.aired || '', nfo?.rating ?? null, nfo?.mpaa || '',
+      emit([lib.id, null, 'musicvideo', full, title, nfo?.plot || '', nfo?.year, null, null, nfo?.aired || '', nfo?.rating ?? null, nfo?.mpaa || '',
         runtime, probed, j(nfo?.studios), j(nfo?.genres), j([]), poster, st.mtimeMs, st.size, nst ? nst.mtimeMs : null, artist, nfo?.album || '', providerIdsJson]);
     } else if (lib.type === 'movies') {
       const folder = ctx.videoCount === 1 ? path.basename(dir) : base;
-      queue([lib.id, null, 'movie', full, nfo?.title || cleanName(folder), nfo?.plot || '', nfo?.year ?? yearOf(folder), null, null,
+      emit([lib.id, null, 'movie', full, nfo?.title || cleanName(folder), nfo?.plot || '', nfo?.year ?? yearOf(folder), null, null,
         nfo?.aired || '', nfo?.rating ?? null, nfo?.mpaa || '', runtime, probed, j(nfo?.studios), j(nfo?.genres), j(nfo?.actors),
         poster, st.mtimeMs, st.size, nst ? nst.mtimeMs : null, null, null, providerIdsJson]);
     } else {
@@ -267,7 +302,7 @@ export async function scanLibrary(db, lib, progress) {
       if (m && (season == null || season < 0)) { season = Number(m[1]); episode = Number(m[2]); }
       let title = nfo?.title;
       if (!title) title = base.replace(/^.*?S\d+\s*E\d+\s*[-. ]*/i, '').replace(/\[.*?\]|\(.*?\)/g, '').replace(/[._]+/g, ' ').trim() || base;
-      queue([lib.id, ctx.show.id, 'episode', full, title, nfo?.plot || '', nfo?.year, season ?? null, episode ?? null,
+      emit([lib.id, ctx.show.id, 'episode', full, title, nfo?.plot || '', nfo?.year, season ?? null, episode ?? null,
         nfo?.aired || '', nfo?.rating ?? null, nfo?.mpaa || '', runtime, probed, j(nfo?.studios), j(nfo?.genres), j(nfo?.actors),
         poster, st.mtimeMs, st.size, nst ? nst.mtimeMs : null, null, null, providerIdsJson]);
     }
@@ -296,12 +331,39 @@ export async function scanLibrary(db, lib, progress) {
   });
   flush();
 
-  // remove vanished files (only reached if the walk completed)
+  // mark vanished rows missing before reconciling a move or confirming a deletion
+  const now = Date.now();
   const gone = safeRemovals(db, lib, [...existing.keys()].filter((p) => !seen.has(p)), existing.size, seen.size, unreadable);
-  progress.removed = (progress.removed || 0) + gone.length;
   if (gone.length) {
-    const del = db.prepare('DELETE FROM items WHERE path=?');
-    tx(db, () => { for (const p of gone) del.run(p); });
+    const mark = db.prepare('UPDATE items SET missing_since=? WHERE path=? AND missing_since IS NULL');
+    tx(db, () => { for (const p of gone) mark.run(now, p); });
+  }
+
+  // a new path with the same cheap hash as a missing row is that row moved, not a new item
+  const findMissing = db.prepare('SELECT id FROM items WHERE library_id=? AND content_hash=? AND size=? AND missing_since IS NOT NULL ORDER BY missing_since LIMIT 1');
+  const relink = db.prepare(`UPDATE items SET library_id=?,show_id=?,kind=?,path=?,title=?,plot=?,year=?,season=?,episode=?,aired=?,rating=?,mpaa=?,runtime=?,probed=?,studios=?,genres=?,actors=?,poster=?,mtime=?,size=?,nfo_mtime=?,artist=?,album=?,provider_ids=?,content_hash=?,missing_since=NULL WHERE id=?`);
+  const used = new Set();
+  const relinks = [];
+  for (const r of pendingNew) {
+    const row = r.map((v) => (v === undefined ? null : v));
+    const hash = row[24];
+    const match = hash ? findMissing.get(row[0], hash, row[19]) : null;
+    if (match && !used.has(match.id)) {
+      used.add(match.id);
+      relinks.push([...row.slice(0, 25), match.id]);
+      progress.changed++;
+      progress.moved = (progress.moved || 0) + 1;
+    } else queue(row);
+  }
+  if (relinks.length) tx(db, () => { for (const r of relinks) relink.run(...r); });
+  flush();
+
+  // a row missing since an earlier scan is confirmed gone only after reconciliation
+  if (gone.length) {
+    const confirm = db.prepare('DELETE FROM items WHERE path=? AND missing_since IS NOT NULL AND missing_since < ?');
+    let removed = 0;
+    tx(db, () => { for (const p of gone) removed += confirm.run(p, now).changes; });
+    progress.removed = (progress.removed || 0) + removed;
   }
   db.prepare('DELETE FROM shows WHERE library_id=? AND id NOT IN (SELECT DISTINCT show_id FROM items WHERE show_id IS NOT NULL)').run(lib.id);
   db.prepare('UPDATE libraries SET last_scan=? WHERE id=?').run(Date.now(), lib.id);

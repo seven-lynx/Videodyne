@@ -13,6 +13,10 @@ here.
 
 ### Added
 
+- **A moved file keeps its item id, channel membership and watch state.** The scanner stores a cheap
+  `content_hash` (size plus the first and last 64 KiB) for new or touched same-size files and marks
+  vanished rows `missing_since`; a rename relinks the missing row by hash, and a deleted file is
+  removed only when a later scan confirms it is still missing. Proved by `npm test`.
 - **A Plex/Jellyfin provider id in a film or show name is read without a remote lookup.** The scanner
   stores `tmdb`, `imdb` and `tvdb` ids in `items.provider_ids`, taking them from the `.nfo` first and
   from `Film (2020) {tmdb-123}`-style folder and file names as the fallback, then strips the tag before
