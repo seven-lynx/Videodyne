@@ -88,6 +88,9 @@ test('the payload installs under /usr/lib/videodyne, with the tools/ the utiliti
   for (const row of installed) assert.ok(row.startsWith('/usr/lib/videodyne/'), `${row} installs outside the prefix`);
   assert.ok(installed.includes('/usr/lib/videodyne/tools'), 'mvtool and mvdl are documented utilities, so tools/ ships');
   assert.ok(installed.includes('/usr/lib/videodyne/bin/node'), 'D3: Node is bundled, not taken from the distro');
+  for (const name of ['LICENSE', 'NOTICE', 'THIRD-PARTY.md']) {
+    assert.ok(installed.includes(`/usr/lib/videodyne/${name}`), `${name} ships in the headless deb`);
+  }
   assert.equal(new Set(installed).size, installed.length, 'no row installs to the same place twice');
 });
 
@@ -116,6 +119,16 @@ test('the skeleton adds no dependency: it imports Node and nothing else', () => 
   }
   assert.deepEqual(Object.keys(JSON.parse(read('package.json')).dependencies).sort(),
     ['@fastify/static', 'fast-xml-parser', 'fastify', 'hls.js'], 'packaging added a runtime dependency');
+});
+
+test('the headless payload carries the license, attribution and dependency notices', () => {
+  const server = payload(resolve('server', { arch: 'arm64' }));
+  for (const file of ['LICENSE', 'NOTICE', 'THIRD-PARTY.md']) {
+    const row = server.find((item) => item.what === file);
+    assert.ok(row, `the payload has no ${file}`);
+    assert.equal(row.from, path.join(root, file), `${file} comes from the repository root`);
+    assert.equal(row.to, `/usr/lib/videodyne/${file}`, `${file} lands under the prefix`);
+  }
 });
 
 // The Pi's package is not built by the scripts above: it is the desktop app's own `deb` target, and these

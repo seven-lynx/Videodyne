@@ -45,6 +45,14 @@ here.
   states what the server, desktop app and clients store locally and which outbound requests the code can
   make, checked against the source. The README and `desktop/README.md` now state the Windows installer's
   signing status. Proved by `npm test`.
+- **The dependencies shipped in the server payload and desktop app are listed with their licenses.**
+  [THIRD-PARTY.md](THIRD-PARTY.md) is generated from both lockfiles by `node scripts/notices.mjs`, and
+  `node scripts/notices.mjs --check` fails when the page is stale or a package names no license.
+  Proved by `node --test test/notices.test.js`.
+- **The Windows installer and the headless deb ship `LICENSE`, `NOTICE` and `THIRD-PARTY.md`.**
+  `packaging/prepare.cjs` stages the three into the desktop payload, `packaging/build.mjs` adds them to
+  the headless deb under `/usr/lib/videodyne/`, and a missing one is named before the build proceeds.
+  Proved by `npm test`.
 
 ### Changed
 
