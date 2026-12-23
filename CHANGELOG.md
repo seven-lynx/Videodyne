@@ -20,6 +20,9 @@ here.
 
 ### Changed
 
+- **The guide API carries track times for music and radio programs across the music band's window.**
+  `/api/epg` includes `trk` for music and radio programs overlapping one hour before to three
+  hours after now, capped at 64 tracks per entry. Proved by `node --test test/guide-shape.test.js`.
 - **The Android apps build against and target Android 16 (API 36).** `compileSdk` and `targetSdk` move
   from 34 to 36 to meet the Play Store's target requirement, while `minSdk` stays 25 so the Fire TV
   Stick 4K on Android 7.1 still installs (#173). Proved by `gradlew :app:assembleTvDebug
