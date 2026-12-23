@@ -61,6 +61,25 @@ test('the phone layout pads safe areas with 100dvh and has no hover-only control
   }
 });
 
+test('the Safari path prefers native HLS, falls back to webkit fullscreen and allows AirPlay', () => {
+  const web = read('public/app.js');
+  const html = read('public/index.html');
+  assert.match(html, /<video id="video" playsinline x-webkit-airplay="allow"><\/video>/);
+  assert.match(web, /video\.canPlayType\('application\/vnd\.apple\.mpegurl'\)/);
+  assert.match(web, /if \(!nativeHls\(\) && window\.Hls\?\.isSupported\(\)\)/, 'hls.js is not built when the element plays HLS');
+  assert.match(web, /video\.webkitEnterFullscreen/, 'iPhone Safari has no element fullscreen');
+  assert.match(web, /video\.webkitDisplayingFullscreen/);
+  assert.match(web, /'remote' in video/, 'the Remote Playback API is checked for AirPlay');
+});
+
+test('the Safari checks name what passed here and what is owed on a phone', () => {
+  const doc = read('docs/CLIENTS.md');
+  assert.match(doc, /## Safari on a phone/);
+  assert.match(doc, /Verified here:/);
+  assert.match(doc, /Not verified on\s+hardware/);
+  assert.match(doc, /pairing PIN is for the native clients/);
+});
+
 test('the server serves the manifest as application/manifest+json', async () => {
   const app = Fastify();
   app.register(fastifyStatic, { root: path.join(root, 'public'), prefix: '/' });
