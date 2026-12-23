@@ -13,6 +13,10 @@ here.
 
 ### Added
 
+- **The phone steps channels with a swipe in fullscreen.** An up swipe tunes the next channel and a down
+  swipe the previous one, wrapping at both ends and leaving the channel alone for a drag shorter than 48
+  dp; the step is the TV's up/down rule over the filtered channel list, and a film playing ignores the
+  gesture. Proved by `gradlew :app:testPhoneDebugUnitTest :app:assemblePhoneDebug`.
 - **A privacy policy, and the Windows signing status on the download path.** [docs/PRIVACY.md](docs/PRIVACY.md)
   states what the server, desktop app and clients store locally and which outbound requests the code can
   make, checked against the source. The README and `desktop/README.md` now state the Windows installer's
@@ -20,6 +24,11 @@ here.
 
 ### Changed
 
+- **The phone's player carries one bar.** The transport a tap draws is the only bar over the picture,
+  in the windowed pane and in fullscreen alike; the always-on strip under the faded transport is gone,
+  and a channel step re-arms the transport for its four seconds so the number and name are read on the
+  change and the picture is bare again after it fades. Proved by
+  `gradlew :app:testPhoneDebugUnitTest :app:assemblePhoneDebug`.
 - **The Android apps build against and target Android 16 (API 36).** `compileSdk` and `targetSdk` move
   from 34 to 36 to meet the Play Store's target requirement, while `minSdk` stays 25 so the Fire TV
   Stick 4K on Android 7.1 still installs (#173). Proved by `gradlew :app:assembleTvDebug

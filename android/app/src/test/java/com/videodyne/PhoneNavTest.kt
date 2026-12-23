@@ -54,4 +54,40 @@ class PhoneNavTest {
         assertEquals(PhoneNav.Back.STOP, PhoneNav.back(playing = true, expanded = false, landscape = false, downloads = true))
         assertEquals(PhoneNav.Back.COLLAPSE, PhoneNav.back(playing = true, expanded = true, landscape = false, downloads = true))
     }
+
+    // A fullscreen player answers a vertical swipe: up is the next channel, down the previous one, and
+    // a drag shorter than the threshold changes nothing (`108-swch`).
+    @Test fun anUpwardSwipeStepsToTheNextChannel() {
+        assertEquals(PhoneNav.Flip.NEXT, PhoneNav.flip(-80f, 48f))
+    }
+
+    @Test fun aDownwardSwipeStepsToThePreviousChannel() {
+        assertEquals(PhoneNav.Flip.PREV, PhoneNav.flip(80f, 48f))
+    }
+
+    @Test fun aSwipeUnderTheThresholdChangesNothing() {
+        assertEquals(PhoneNav.Flip.NONE, PhoneNav.flip(-20f, 48f))
+        assertEquals(PhoneNav.Flip.NONE, PhoneNav.flip(20f, 48f))
+    }
+
+    // The step is the TV's own wrap, so both clients reach the same channel from the same index.
+    @Test fun aStepUpFromTheLastChannelWrapsToTheFirst() {
+        assertEquals(0, PhoneNav.step(4, 5, 1))
+    }
+
+    @Test fun aStepDownFromTheFirstChannelWrapsToTheLast() {
+        assertEquals(4, PhoneNav.step(0, 5, -1))
+    }
+
+    @Test fun anEmptyListStepsNowhere() {
+        assertEquals(0, PhoneNav.step(2, 0, 1))
+        assertEquals(0, PhoneNav.step(2, 0, -1))
+    }
+
+    // A channel tuned before a chip change is no longer in the filtered list, so the index is -1:
+    // up lands on the first channel and down on the last.
+    @Test fun aChannelOutsideTheFilteredListLandsOnFirstOrLast() {
+        assertEquals(0, PhoneNav.step(-1, 5, 1))
+        assertEquals(4, PhoneNav.step(-1, 5, -1))
+    }
 }
