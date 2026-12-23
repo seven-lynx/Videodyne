@@ -13,6 +13,11 @@ here.
 
 ### Added
 
+- **Paid-plan pricing, relay cost and licensing options are recorded in one page.**
+  [docs/PAID-PLANS.md](docs/PAID-PLANS.md) summarizes Plex, Emby and Jellyfin pricing, Paddle and
+  Stripe Managed Payments as merchant of record, relay egress at about 1.35 GB per viewer-hour, and
+  the Ed25519 key design, with the 2026-12-21 brief as its source. Proved by
+  `dir /b docs\PAID-PLANS.md | findstr . >nul` and `npm test`.
 - **Remote on-demand playback negotiates an HLS ladder under the upload budget, while LAN keeps the
   original.** The verdict names `network`, `uploadCapKbps` and the chosen `rung`; a remote answer uses
   80% of the `uploadMbps` setting (10 by default) as its budget and serves `/vod/:id/hls/master.m3u8`
