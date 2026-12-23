@@ -8,7 +8,7 @@ import { Readable } from 'node:stream';
 import Fastify from 'fastify';
 import { openDb, setSettings } from '../src/db.js';
 import { initAuth } from '../src/auth.js';
-import { clampPos, parseRange, pipeArgs, probeItem, registerVod, start, stopVod, verdict, vodSessions } from '../src/vod.js';
+import { clampPos, parseRange, pipeArgs, probeItem, registerVod, shiftVtt, sidecarsFor, srtToVtt, start, stopVod, tracksFor, verdict, vodSessions } from '../src/vod.js';
 
 // A file served straight off the owner's disk needs three things to be true at once, and each of them is a
 // case here: the bytes a range names are the bytes that leave (so the fixture writes a real ten-byte file
@@ -322,6 +322,136 @@ test('a file is probed once, and a file replaced under its name is probed again'
   assert.equal(calls, 1, 'the same path|mtime|size is measured once');
   await probeItem({ ...item, mtime: 2000 }, pr);
   assert.equal(calls, 2, 'a new modification time is a new file');
+});
+
+// ---------------------------------------------------------------- tracks and subtitles (S4)
+
+/** what ffprobe reports for a file with two audio streams and one text plus one bitmap subtitle */
+const TRACKED = (over = {}) => INFO({
+  audio: [
+    { lang: 'eng', title: '', default: true, forced: false, codec: 'aac' },
+    { lang: 'jpn', title: 'Japanese', default: false, forced: false, codec: 'aac' },
+  ],
+  subs: [
+    { lang: 'eng', title: 'English', codec: 'subrip', forced: false, default: true },
+    { lang: 'eng', title: 'PGS', codec: 'hdmv_pgs_subtitle', forced: false, default: false },
+  ],
+  ...over,
+});
+
+/** a child that hands its stdout back and then exits, for the embedded-subtitle extraction */
+function vttChild(body) {
+  const c = new EventEmitter();
+  c.stdout = Readable.from([Buffer.from(body)]);
+  c.stderr = Readable.from([]);
+  c.kill = () => {};
+  setTimeout(() => c.emit('exit', 0), 10);
+  return c;
+}
+
+test('a subtitle file converts to WebVTT and a pipe offset shifts its cues', () => {
+  const srt = '\uFEFF1\r\n00:00:01,000 --> 00:00:02,500\r\nHello\r\n';
+  const vtt = srtToVtt(srt);
+  assert.match(vtt, /^WEBVTT\n\n/, 'the header a browser track requires');
+  assert.match(vtt, /00:00:01\.000 --> 00:00:02\.500/, 'SubRip commas become WebVTT dots');
+  assert.equal(srtToVtt(vtt), vtt, 'a file that is already WebVTT is passed through');
+  assert.match(shiftVtt(vtt, 0.5), /00:00:00\.500 --> 00:00:02\.000/, 'a pipe starting at 0.5 moves the cue back');
+  assert.equal(shiftVtt(vtt, 0), vtt, 'no offset is the same text');
+  assert.match(shiftVtt(vtt, 10), /00:00:00\.000 --> 00:00:00\.000/, 'a cue before the offset clamps at zero');
+});
+
+test('a file lists its audio and subtitle tracks, sidecars first and embedded text streams after', async () => {
+  const { db, root, lib, put, done } = fresh('videodyne-vod-tracks-');
+  const app = Fastify();
+  registerVod(app, db, { probe: async () => TRACKED() });
+  try {
+    const id = put(lib('Films'), path.join(root, 'film.mkv'));
+    fs.writeFileSync(path.join(root, 'film.en.srt'), '1\n00:00:01,000 --> 00:00:02,500\nHello\n');
+    fs.writeFileSync(path.join(root, 'film.vtt'), 'WEBVTT\n\n00:00:03.000 --> 00:00:04.000\nHi\n');
+    setSettings(db, { subtitleMode: 'always' }); // so a spoken film still offers its preferred subtitle
+    assert.deepEqual(sidecarsFor(path.join(root, 'film.mkv')).map((s) => [s.name, s.lang]), [['film.en.srt', 'eng'], ['film.vtt', '']]);
+
+    const r = await app.inject({ method: 'GET', url: `/vod/${id}/tracks` });
+    assert.equal(r.statusCode, 200);
+    const t = r.json();
+    assert.deepEqual(t.audio.map((a) => [a.index, a.lang, a.codec]), [[0, 'eng', 'aac'], [1, 'jpn', 'aac']]);
+    assert.deepEqual(t.subs.map((s) => [s.source, s.index, s.title]),
+      [['sidecar', 0, 'film.en.srt'], ['sidecar', 1, 'film.vtt'], ['embedded', 0, 'English']],
+      'sidecar files first, the bitmap subtitle stream left out');
+    assert.equal(t.subs[0].url, `/vod/${id}/subtitles/sidecar/0.vtt`);
+    assert.equal(t.subs[2].url, `/vod/${id}/subtitles/embedded/0.vtt`);
+    assert.deepEqual(t.defaults, { audio: 0, sub: 0 }, 'the preferred audio and the matching sidecar');
+    assert.equal((await app.inject({ method: 'GET', url: '/vod/987654/tracks' })).statusCode, 404);
+  } finally { await app.close(); done(); }
+});
+
+test('a sidecar subtitle is served as WebVTT, and a bad or missing one is 404', async () => {
+  const { db, root, lib, put, done } = fresh('videodyne-vod-subs-');
+  const app = Fastify();
+  registerVod(app, db, { probe: async () => TRACKED() });
+  try {
+    const id = put(lib('Films'), path.join(root, 'film.mkv'));
+    fs.writeFileSync(path.join(root, 'film.en.srt'), '1\n00:00:01,000 --> 00:00:02,500\nHello\n');
+    const r = await app.inject({ method: 'GET', url: `/vod/${id}/subtitles/sidecar/0.vtt` });
+    assert.equal(r.statusCode, 200);
+    assert.match(r.headers['content-type'], /^text\/vtt/);
+    assert.match(r.body, /^WEBVTT/);
+    assert.match(r.body, /00:00:01\.000 --> 00:00:02\.500/);
+    const shifted = await app.inject({ method: 'GET', url: `/vod/${id}/subtitles/sidecar/0.vtt?pos=0.5` });
+    assert.match(shifted.body, /00:00:00\.500 --> 00:00:02\.000/, 'a pipe resume point shifts the cue');
+    assert.equal((await app.inject({ method: 'GET', url: `/vod/${id}/subtitles/sidecar/9.vtt` })).statusCode, 404);
+    assert.equal((await app.inject({ method: 'GET', url: `/vod/${id}/subtitles/sidecar/soon.vtt` })).statusCode, 404);
+    assert.equal((await app.inject({ method: 'GET', url: `/vod/${id}/subtitles/elsewhere/0.vtt` })).statusCode, 404);
+  } finally { await app.close(); done(); }
+});
+
+test('an embedded subtitle stream is extracted to WebVTT through ffmpeg, and a bitmap stream is refused', async () => {
+  const { db, root, lib, put, done } = fresh('videodyne-vod-embed-');
+  const app = Fastify();
+  const sp = recorder(vttChild('WEBVTT\n\n00:00:05.000 --> 00:00:06.000\nEmbedded\n'));
+  registerVod(app, db, { probe: async () => TRACKED(), spawn: sp });
+  try {
+    const id = put(lib('Films'), path.join(root, 'film.mkv'));
+    const r = await app.inject({ method: 'GET', url: `/vod/${id}/subtitles/embedded/0.vtt` });
+    assert.equal(r.statusCode, 200);
+    assert.match(r.headers['content-type'], /^text\/vtt/);
+    assert.match(r.body, /Embedded/);
+    const args = sp.calls[0].args;
+    assert.deepEqual(args.slice(args.indexOf('-map'), args.indexOf('-map') + 2), ['-map', '0:s:0'], 'the subtitle stream the client asked for');
+    assert.deepEqual(args.slice(-3), ['-f', 'webvtt', 'pipe:1'], 'WebVTT out of the pipe');
+    assert.equal((await app.inject({ method: 'GET', url: `/vod/${id}/subtitles/embedded/1.vtt` })).statusCode, 404,
+      'a bitmap subtitle is not a text track a browser can draw');
+  } finally { await app.close(); done(); }
+});
+
+test('a pipe takes the chosen audio track and does not burn subtitles when the client draws the track itself', async () => {
+  const { root, db, done } = fresh('videodyne-vod-pipe-audio-');
+  stopVod();
+  const item = { real: path.join(root, 'film.mkv'), size: 10, mtime: 1, container: 'mkv' };
+  try {
+    const sp1 = recorder(fakeChild());
+    const a = await start({ db, item, spawn: sp1, probe: async () => TRACKED(), audio: 1, subs: 'off' });
+    assert.ok(a.id, 'the pipe started');
+    const args = sp1.calls[0].args;
+    assert.deepEqual(args.slice(args.indexOf('-map'), args.indexOf('-map') + 4), ['-map', '0:v:0', '-map', '0:a:1'], 'the audio track the menu chose');
+    stopVod();
+
+    // a transcode with a subtitle stream present still burns none when the client says `subs=off`
+    setSettings(db, { subtitleMode: 'always' });
+    const sp2 = recorder(fakeChild());
+    await start({ db, item, spawn: sp2, probe: async () => TRACKED({ vcodec: 'hevc' }), audio: 0, subs: 'off' });
+    const t = sp2.calls[0].args;
+    assert.deepEqual(t.slice(t.indexOf('-map'), t.indexOf('-map') + 4), ['-map', '0:v:0', '-map', '0:a:0']);
+    assert.equal(/subtitles=/.test(t[t.indexOf('-vf') + 1] || ''), false, 'the client draws the subtitle, so nothing is burned');
+    stopVod();
+
+    // an audio index past the file falls back to the language choice rather than mapping a stream that is not there
+    const sp3 = recorder(fakeChild());
+    await start({ db, item, spawn: sp3, probe: async () => TRACKED(), audio: 9 });
+    const fallback = sp3.calls[0].args;
+    assert.ok(fallback.includes('-map') && !fallback.some((x) => x.startsWith('0:a:9')), 'an unusable index is not mapped');
+    stopVod();
+  } finally { stopVod(); done(); }
 });
 
 test('the pipe route serves the bytes, refuses a direct file, and says why when the cap is full', async () => {

@@ -683,6 +683,75 @@ function odEnter() {
   if (it) odOpen(it);
 }
 
+// ---- the Subtitles/Audio menu (S4): one `<track>` child the client draws, and the pipe told `subs=off`
+let odTrackEl = null, tracksOpen = false, trackMenuEl = null;
+
+/** The pipe URL: the position, the audio track the menu chose, and `subs=off` because the client draws. */
+function odStreamUrl(p, at) {
+  const q = new URLSearchParams({ pos: String(Math.round(at)) });
+  if (p.tracks) { q.set('audio', String(p.sel.audio ?? 0)); q.set('subs', 'off'); }
+  return `/vod/${p.id}/stream?${q}`;
+}
+
+/** Attach the selected subtitle as one `<track>` on the video; Off removes it. A pipe's cue clock starts at 0. */
+function applySubTrack() {
+  const p = S.playingVod;
+  if (odTrackEl) { odTrackEl.remove(); odTrackEl = null; }
+  const t = p?.sel?.sub != null ? p.tracks?.subs?.[p.sel.sub] : null;
+  if (!t) return;
+  const url = p.mode === 'direct' ? t.url : `${t.url}${t.url.includes('?') ? '&' : '?'}pos=${Math.round(p.base)}`;
+  odTrackEl = h('track', { kind: 'subtitles', src: url, srclang: t.lang || '', label: t.title || 'Subtitles', default: true });
+  video.appendChild(odTrackEl);
+  const tt = video.textTracks?.[video.textTracks.length - 1];
+  if (tt) tt.mode = 'showing'; // a dynamically added track's starting mode is the browser's to guess
+}
+
+/** Re-spawn a pipe at the same place with the menu's audio track and the client-drawn subtitle. */
+function odRespawn() {
+  const p = S.playingVod;
+  if (!p || p.mode === 'direct') return;
+  const at = vodPos();
+  p.base = at;
+  p.url = odStreamUrl(p, at);
+  video.src = p.url;
+  applySubTrack();
+  wantPlay();
+  paintTransport();
+}
+
+function trackMenu() {
+  if (trackMenuEl) return trackMenuEl;
+  trackMenuEl = h('div', { class: 'trkmenuwrap', id: 'trackmenu' });
+  $('#player').append(trackMenuEl);
+  return trackMenuEl;
+}
+
+/** The menu's two callbacks: a subtitle index (null for Off) and an audio index. */
+function odPickSub(i) {
+  const p = S.playingVod;
+  if (!p) return;
+  p.sel.sub = i;
+  applySubTrack();
+  paintTransport();
+}
+function odPickAudio(i) {
+  const p = S.playingVod;
+  if (!p) return;
+  p.sel.audio = i;
+  if (p.mode === 'direct') {
+    const list = video.audioTracks;
+    if (list) for (let k = 0; k < list.length; k++) list[k].enabled = k === i;
+    else say('This file plays directly; its audio track is the browser\'s.');
+  } else odRespawn();
+  paintTransport();
+}
+function toggleTracksMenu() {
+  if (!S.playingVod) return;
+  tracksOpen = !tracksOpen;
+  paintTransport();
+}
+const odTracksFx = () => ({ sub: odPickSub, audio: odPickAudio });
+
 /**
  * Play one file. The server decides the rung of the ladder (`GET /vod/:id/verdict`, answered from the
  * same cached probe the pipe uses): `direct` is the file itself, so the browser seeks with `Range` and no
@@ -694,16 +763,19 @@ async function odPlay(it, from) {
   // shelf, a file deleted since the scan - so the verdict for it is a 404 and this is the round trip the
   // stamp exists to save (#198). A server that sends no stamp answers exactly as it did.
   if (it.file === false) { say('Cannot play that: there is no file for it.'); return; }
-  let v;
-  try { v = await api(`/vod/${it.id}/verdict`); }
-  catch (e) { say(`Cannot play that: ${e.message}`); return; }
+  let v, tracks = null;
+  try {
+    [v, tracks] = await Promise.all([
+      api(`/vod/${it.id}/verdict`),
+      api(`/vod/${it.id}/tracks`).catch(() => null),
+    ]);
+  } catch (e) { say(`Cannot play that: ${e.message}`); return; }
   const at = Math.max(0, Math.round(Number(from) || 0));
-  const url = v.mode === 'direct' ? `/vod/${it.id}/file` : `/vod/${it.id}/stream?pos=${at}`;
   if (autoFullscreen()) goFullscreen(); // before any await: this needs the click it came from
   leave(); // the guide's channel, if one was playing: this file is its own source
   S.playing = null;
-  S.playingVod = {
-    id: it.id, title: it.title, mode: v.mode, url,
+  const p = {
+    id: it.id, title: it.title, mode: v.mode, url: '',
     // an episode keeps the series it belongs to and where it sits in it, so its end can offer the next one
     // (N1) - `odItem` already carries all three, and a film carries none of them
     showId: it.showId ?? null, season: it.season ?? null, episode: it.episode ?? null,
@@ -711,11 +783,20 @@ async function odPlay(it, from) {
     // it is re-spawned, so it counts from the position it was asked for (ODPL D8)
     base: v.mode === 'direct' ? 0 : at,
     dur: Number(v.duration) || 0, // the probe's, from the verdict: the pipe itself reports `Infinity`
+    tracks,
+    sel: {
+      audio: Number.isInteger(tracks?.defaults?.audio) ? tracks.defaults.audio : 0,
+      sub: tracks?.defaults?.sub ?? null,
+    },
   };
+  p.url = v.mode === 'direct' ? `/vod/${it.id}/file` : odStreamUrl(p, at);
+  S.playingVod = p;
   document.querySelectorAll('.chan').forEach((e) => e.classList.remove('playing'));
   $('#nosignal').classList.add('hidden');
   S.hls?.destroy(); S.hls = null; // hls.js is the live guide's, never a file's
-  video.src = url;
+  video.src = p.url;
+  applySubTrack();
+  paintTransport();
   if (at > 0 && v.mode === 'direct') video.addEventListener('loadedmetadata', () => { video.currentTime = at; }, { once: true });
   wantPlay();
   showOsd();
@@ -1044,6 +1125,9 @@ function leave() {
   viewerBehind = false; // a fresh instance tunes in at the edge, with the drift guard armed
   liveUrl = ''; // the channel being left is not the one a pause holds open
   S.hls?.destroy(); S.hls = null;
+  if (odTrackEl) { odTrackEl.remove(); odTrackEl = null; }
+  tracksOpen = false;
+  trackMenuEl?.classList.remove('show');
   hideNextUp(); nextUpFor = null; // an offer belongs to the stop that ended, not to what plays next (N1)
 }
 /**
@@ -1474,8 +1558,9 @@ function odSeek(sec) {
     showOsd(1500);
   } else {
     p.base = at;
-    p.url = `/vod/${p.id}/stream?pos=${Math.round(at)}`;
+    p.url = odStreamUrl(p, at);
     video.src = p.url;
+    applySubTrack();
     wantPlay();
     say(`Starting at ${od.clock(at)}…`, 2500);
   }
@@ -1500,11 +1585,13 @@ function transportBar() {
   transportEls.time = h('span', { class: 'ttime' });
   transportEls.left = h('span', { class: 'ttime' });
   transportEls.fill = h('i');
+  transportEls.tracks = btn('CC', 'Subtitles and audio', () => toggleTracksMenu());
   transportEls.el = h('div', { class: 'transport', id: 'transport' },
     btn('⏪', 'Back 10 seconds (,)', () => seekBy(-10)),
     transportEls.play,
     btn('⏩', 'Forward 10 seconds (.)', () => seekBy(10)),
     btn('✕', 'Stop watching (S)', () => stopPlaying()),
+    transportEls.tracks,
     h('div', { class: 'ttrack' }, transportEls.fill),
     transportEls.time,
     transportEls.left);
@@ -1541,6 +1628,11 @@ function transportPlace() {
 function paintTransport() {
   const el = transportBar(), film = !!S.playingVod, live = S.playing != null;
   el.classList.toggle('show', (film || live) && (!!document.fullscreenElement || film));
+  const menu = trackMenu();
+  const showMenu = tracksOpen && film && !!S.playingVod?.tracks;
+  if (!film) tracksOpen = false;
+  if (showMenu) menu.replaceChildren(od.tracksMenu(h, S.playingVod.tracks, S.playingVod.sel, odTracksFx()));
+  menu.classList.toggle('show', showMenu);
   if (!film && !live) return;
   transportEls.play.textContent = video.paused ? '▶' : '⏸';
   transportEls.play.title = video.paused ? 'Play (Space)' : 'Pause (Space)';

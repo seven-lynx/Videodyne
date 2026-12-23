@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import {
   SORTS, TYPES, SCREENS, PAGE, BACK, newState, listUrl, rowsUrl, railState, clock, resumeLabel, progressFraction,
   chips, grid, rails, detail, seriesView, flatEpisodes, nextEpisode, heroOf, hero, pageHeader, scopeTitle,
-  fitStrip, railPager, odInfo,
+  fitStrip, railPager, odInfo, tracksMenu,
 } from '../public/ondemand.js';
 
 // The library view is drawn by a module no browser test can reach - there is no browser here - so it is
@@ -299,6 +299,38 @@ test('a title the catalogue says has no file offers no play and no download', ()
   // a server that sends no stamp answers as it always did: the page keeps the buttons rather than hiding them
   const unstamped = detail(h, art, { ...sig, file: undefined }, { position: 0, duration: null }, handlers());
   assert.deepEqual(labels(unstamped, 'odacts'), ['Play from beginning', 'Download', 'Add to Watchlist']);
+});
+
+test('the player tracks menu lists subtitles (Off first) and audio, and asks for a pick', () => {
+  const picked = [];
+  const tracks = {
+    audio: [{ index: 0, title: '', lang: 'eng' }, { index: 1, title: 'Japanese', lang: 'jpn' }],
+    subs: [
+      { index: 0, source: 'sidecar', title: 'film.en.srt', lang: 'eng' },
+      { index: 0, source: 'embedded', title: 'English', lang: 'eng' },
+    ],
+  };
+  const on = { sub: (v) => picked.push(['sub', v]), audio: (v) => picked.push(['audio', v]) };
+  const m = tracksMenu(h, tracks, { audio: 1, sub: null }, on);
+  const rows = nodes(m, 'trk');
+  assert.deepEqual(rows.map((b) => (b.kids ?? []).join('')),
+    ['Off', 'film.en.srt · eng', 'English · eng', 'eng', 'Japanese · jpn'], 'Off first, then every track');
+  assert.deepEqual(rows.filter((b) => String(b.props.class).includes('on')).map((b) => (b.kids ?? []).join('')),
+    ['Off', 'Japanese · jpn'], 'Off is lit when no subtitle is chosen, and the chosen audio is lit');
+  rows[1].props.onclick();
+  rows[4].props.onclick();
+  assert.deepEqual(picked, [['sub', 0], ['audio', 1]], 'the menu asks the host to make the pick');
+  assert.match(text(m), /Subtitles/);
+  assert.match(text(m), /Audio/);
+  assert.match(text(m), /Off/);
+});
+
+test('the player asks for the file tracks, attaches a track, and tells the pipe subs=off', () => {
+  const app = fs.readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  assert.match(app, /\/vod\/\$\{it\.id\}\/tracks/);
+  assert.match(app, /q\.set\('subs', 'off'\)/, 'the client draws the subtitle, so the server burns none');
+  assert.match(app, /h\('track', \{ kind: 'subtitles'/);
+  assert.match(app, /od\.tracksMenu\(h, S\.playingVod\.tracks/);
 });
 
 test('the item page draws the watchlist button in both states, and the rail is hidden from See all', () => {

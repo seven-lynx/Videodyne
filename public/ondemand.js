@@ -399,6 +399,27 @@ export function nextEpisode(s, id) {
 }
 
 /**
+ * The player's Subtitles/Audio menu (S4): the file's subtitle tracks (Off first) and its audio tracks, as
+ * one panel the transport can show over the picture. `tracks` is the answer from `GET /vod/:id/tracks`,
+ * `sel` is `{audio, sub}` (a 0-based audio index and a 0-based index into `subs`, null for Off), and `on`
+ * carries `sub(index|null)` and `audio(index)`. Nothing here plays anything: the host re-spawns the pipe
+ * or attaches the `<track>`, which is what makes the panel drawable from a stub with no player.
+ */
+export function tracksMenu(h, tracks, sel, on) {
+  const audio = tracks?.audio || [], subs = tracks?.subs || [];
+  const row = (label, active, click) => h('button', { class: `trk ${active ? 'on' : ''}`, onclick: click }, label);
+  const label = (t) => [t.title, t.lang].filter(Boolean).join(' · ') || `Track ${Number(t.index) + 1}`;
+  return h('div', { class: 'trkmenu' },
+    h('div', { class: 'trkcol' },
+      h('h4', {}, 'Subtitles'),
+      row('Off', sel?.sub == null, () => on.sub(null)),
+      ...subs.map((t, i) => row(label(t), sel?.sub === i, () => on.sub(i)))),
+    h('div', { class: 'trkcol' },
+      h('h4', {}, 'Audio'),
+      ...audio.map((t, i) => row(label(t), sel?.audio === i, () => on.audio(i)))));
+}
+
+/**
  * One film or one episode, with the buttons `OND` is done when they work.
  *
  * `it` is the host's normalised row: `{id, title, sub, plot, year, mpaa, rating, runtime, cast:[names],

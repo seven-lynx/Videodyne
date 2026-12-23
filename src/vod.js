@@ -31,7 +31,7 @@ import { cfg } from './config.js';
 import { getSettings } from './db.js';
 import { probe } from './media.js';
 import { globalArgs, heightFor, videoCodec, videoTail } from './hw.js';
-import { filterPath, select } from './streams.js';
+import { choose, filterPath, normLang, select } from './streams.js';
 
 // What a browser decodes with no help. Deliberately short: `hevc` and `av1` play in some clients and not
 // in others, and a format that plays in half the browsers is the `transcode` case, not the `direct` one.
@@ -192,10 +192,12 @@ export function clampPos(pos, duration) {
  * `-ss` comes before `-i` (D5): fast and keyframe-accurate on a copy, frame-accurate when transcoding, which
  * is why a resumed copy can come back a few seconds early. `remux` copies both streams and only rewraps them;
  * anything else re-encodes at the ladder's height (`hw.videoCodec`, so the GPU is used when one was proven)
- * with `streams.select`'s audio track, and burns in the subtitles that module chose - a pipe has no subtitle
- * menu, exactly as a live stream has none.
+ * with the chosen audio track (`audio`), and burns in the subtitle file (`subs`) when there is one - a live
+ * stream has no subtitle menu, while the on-demand client draws its own `<track>` and passes `subs=off`.
  */
 export function pipeArgs({ real, pos = 0, mode, info, audio = 0, subs = null }) {
+  // `subs` is the ASS file to burn in: a client that draws the subtitle itself passes `subs=off` to
+  // `/vod/:id/stream`, and then `select()` is not asked to burn the default one.
   const maps = ['-map', '0:v:0', ...(info?.hasAudio ? ['-map', `0:a:${audio}`] : []), '-sn'];
   const args = ['-nostdin', '-v', 'error', ...globalArgs()];
   if (pos > 0) args.push('-ss', pos.toFixed(3));
@@ -219,7 +221,7 @@ let nextSession = 1;
  * it, and the route turns it into a status code. `spawn`/`probe`/`onEnd` are injected so a test drives the
  * whole ladder on a fake child, and `onEnd` is the route's way to close a response whose encoder stopped.
  */
-export async function start({ db, item, pos = 0, spawn: sp = spawn, probe: pr = probe, onEnd } = {}) {
+export async function start({ db, item, pos = 0, spawn: sp = spawn, probe: pr = probe, onEnd, audio, subs } = {}) {
   if (!item?.real) return { refused: 'no such file' };
   const info = await probeItem(item, pr);
   const mode = verdict({ container: item.container, vcodec: info?.vcodec, acodec: info?.acodec });
@@ -231,8 +233,17 @@ export async function start({ db, item, pos = 0, spawn: sp = spawn, probe: pr = 
     return { refused: `at most ${cap} on-demand stream${cap === 1 ? '' : 's'} can play at once (the "simultaneous on-demand streams" setting): stop one and try again` };
   }
   const at = clampPos(pos, info?.duration);
-  const choice = info ? select(item.real, info, settings) : { audio: 0, subs: null };
-  const args = pipeArgs({ real: item.real, pos: at, mode, info, audio: choice.audio, subs: choice.subs });
+  // `subs=off` says the client is drawing the subtitle track itself (the tracks menu attaches a
+  // `<track>`), so the default one is not burned into the picture; `audio` is the 0-based audio stream
+  // the viewer picked, falling back to the language the settings choose when it names nothing usable.
+  const noBurn = String(subs ?? '').toLowerCase() === 'off';
+  const choice = info
+    ? (noBurn ? { audio: choose(info, settings).audio, subs: null } : select(item.real, info, settings))
+    : { audio: 0, subs: null };
+  const asked = Number(audio);
+  const audioIndex = Number.isInteger(asked) && asked >= 0 && (!info?.audio?.length || asked < info.audio.length)
+    ? asked : choice.audio;
+  const args = pipeArgs({ real: item.real, pos: at, mode, info, audio: audioIndex, subs: choice.subs });
   // stderr is dropped rather than piped: nobody reads it on a per-viewer encode, and an unread pipe fills.
   const child = sp(cfg.ffmpeg, args, { stdio: ['ignore', 'pipe', 'ignore'] });
   const id = nextSession++;
@@ -255,6 +266,122 @@ export function vodSessions(db) {
     cap: Number(getSettings(db).vodSessions) || 2,
     sessions: [...sessions.values()].map((s) => ({ mode: s.mode, pos: Math.round(s.pos), ageSeconds: Math.round((Date.now() - s.startedAt) / 1000) })),
   };
+}
+
+// ---------------------------------------------------------------- subtitle and audio tracks (S4)
+//
+// A file's sidecars sit beside it (`Movie.en.srt`, `Movie.vtt`), and embedded streams are what the same
+// ffprobe already sees. Both are offered as WebVTT so a browser can draw them in a `<track>`, and the
+// pipe hands the selected audio track to ffmpeg while `subs=off` stops it burning the default one.
+
+const TEXT_SUBS = new Set(['subrip', 'srt', 'ass', 'ssa', 'mov_text', 'webvtt', 'text']);
+
+/** Sidecar subtitle files beside a video -> [{name, file, lang, codec, forced}], sorted by name. */
+export function sidecarsFor(real) {
+  try {
+    const d = path.dirname(real), base = path.parse(real).name.toLowerCase();
+    return fs.readdirSync(d)
+      .filter((n) => /\.(srt|vtt)$/i.test(n) && n.toLowerCase().startsWith(base))
+      .map((n) => {
+        const mid = n.slice(base.length, n.length - path.extname(n).length).toLowerCase().split('.').filter(Boolean);
+        return {
+          name: n, file: path.join(d, n), codec: path.extname(n).slice(1).toLowerCase(),
+          lang: mid.map(normLang).find(Boolean) || '', forced: mid.includes('forced'),
+        };
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
+  } catch { return []; }
+}
+
+/** A SubRip file as WebVTT: the cue stamps take dots and the header is the one a track requires. */
+export function srtToVtt(text) {
+  const body = String(text ?? '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+  if (/^WEBVTT/.test(body)) return body;
+  return `WEBVTT\n\n${body.replace(/(\d{2}:\d{2}:\d{2})[,.](\d{3})/g, '$1.$2')}`;
+}
+
+/** Shift every cue in a WebVTT file earlier by `seconds`: a pipe restarts its clock at the resume point. */
+export function shiftVtt(vtt, seconds) {
+  const off = Number(seconds) || 0;
+  if (!off) return String(vtt ?? '');
+  const fix = (m) => {
+    const [, h, min, sec, ms] = m.match(/^(\d{2}):(\d{2}):(\d{2})\.(\d{3})$/);
+    let t = Number(h) * 3600 + Number(min) * 60 + Number(sec) + Number(ms) / 1000 - off;
+    if (t < 0) t = 0;
+    const hh = Math.floor(t / 3600), mm = Math.floor((t % 3600) / 60), ss = Math.floor(t % 60);
+    const msPart = Math.round((t - Math.floor(t)) * 1000);
+    return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}.${String(msPart).padStart(3, '0')}`;
+  };
+  return String(vtt ?? '').replace(/\d{2}:\d{2}:\d{2}\.\d{3}/g, fix);
+}
+
+/**
+ * One file's audio and subtitle tracks, for the player's Subtitles/Audio menu -> {id, audio, subs, defaults}.
+ *
+ * `audio` is the probe's audio streams (0-based, the same index ffmpeg maps as `0:a:<n>`). `subs` puts the
+ * sidecar files first (each served as WebVTT at `url`), then the embedded text streams the probe already
+ * sees (converted to WebVTT on demand); a bitmap subtitle a browser could not draw is not offered.
+ * `defaults` is what `streams.select` would have chosen on its own: the preferred audio index, and the index
+ * into `subs` of the default subtitle (null when the settings would burn none).
+ */
+export async function tracksFor(db, id, f, pr = probe) {
+  const n = Number(id);
+  const info = await probeItem(f, pr);
+  const audio = (info?.audio || []).map((a, i) => ({
+    index: i, lang: a.lang || '', title: a.title || '', codec: a.codec || '', default: !!a.default, forced: !!a.forced,
+  }));
+  const sidecars = sidecarsFor(f.real);
+  const embedded = (info?.subs || []).map((s, i) => ({
+    index: i, source: 'embedded', lang: s.lang || '', title: s.title || '', codec: s.codec || '',
+    forced: !!s.forced, default: !!s.default, url: `/vod/${n}/subtitles/embedded/${i}.vtt`,
+  })).filter((s) => TEXT_SUBS.has(low(s.codec)));
+  const subs = [
+    ...sidecars.map((s, i) => ({
+      index: i, source: 'sidecar', lang: s.lang, title: s.name, codec: s.codec, forced: s.forced,
+      default: false, url: `/vod/${n}/subtitles/sidecar/${i}.vtt`,
+    })),
+    ...embedded,
+  ];
+  const settings = getSettings(db);
+  const c = info ? choose(info, settings) : { audio: 0, sub: null, pref: 'eng', spoken: true };
+  const mode = settings.subtitleMode || 'foreign';
+  const want = mode !== 'off' && (c.sub != null || !c.spoken || mode === 'always');
+  let sub = null;
+  if (want) {
+    const pref = c.pref || 'eng';
+    let hit = sidecars.findIndex((s) => s.lang === pref && !s.forced);
+    if (hit < 0) hit = sidecars.findIndex((s) => s.lang === pref);
+    if (hit < 0) hit = sidecars.findIndex((s) => !s.lang);
+    if (hit >= 0) sub = hit;
+    else if (c.sub != null) {
+      const at = subs.findIndex((s) => s.source === 'embedded' && s.index === c.sub);
+      if (at >= 0) sub = at;
+    }
+  }
+  return { id: n, audio, subs, defaults: { audio: c.audio ?? 0, sub } };
+}
+
+/** Extract one embedded subtitle stream as WebVTT through ffmpeg; `sp` is injected so a test needs none. */
+function extractVtt(file, index, sp) {
+  return new Promise((resolve) => {
+    let out = '', done = false, timer = null;
+    const finish = (v) => {
+      if (done) return;
+      done = true;
+      if (timer) clearTimeout(timer);
+      resolve(v);
+    };
+    let child;
+    try {
+      child = sp(cfg.ffmpeg, ['-nostdin', '-v', 'error', '-i', file, '-map', `0:s:${index}`, '-c:s', 'webvtt', '-f', 'webvtt', 'pipe:1'],
+        { stdio: ['ignore', 'pipe', 'pipe'] });
+    } catch { finish(null); return; }
+    timer = setTimeout(() => { try { child.kill?.(); } catch { /* gone */ } finish(null); }, 30000);
+    child.stdout?.on('data', (d) => { out += d; });
+    child.stderr?.on('data', () => {});
+    child.on('error', () => finish(null));
+    child.on('exit', (code) => finish(code === 0 && out ? out : null));
+  });
 }
 
 /**
@@ -314,6 +441,46 @@ export function registerVod(app, db, { probe: pr = probe, spawn: sp = spawn } = 
   });
 
   /**
+   * `GET /vod/:id/tracks` - the file's audio and subtitle tracks, for the player's Subtitles/Audio menu.
+   * The same cached probe the verdict and the pipe use, so asking costs no second ffprobe.
+   */
+  app.get('/vod/:id/tracks', async (req, reply) => {
+    const f = fileFor(db, req.params.id);
+    if (!f) return reply.code(404).send({ error: 'no such file' });
+    return tracksFor(db, req.params.id, f, pr);
+  });
+
+  /**
+   * `GET /vod/:id/subtitles/:source/:index.vtt` - one subtitle track as WebVTT. `source` is `sidecar` (a
+   * `.srt`/`.vtt` file beside the video, converted when it is SubRip) or `embedded` (a text stream out of
+   * the file, extracted through ffmpeg). `?pos=` shifts the cues back to a pipe's zero-based clock.
+   */
+  app.get('/vod/:id/subtitles/:source/:index', async (req, reply) => {
+    const f = fileFor(db, req.params.id);
+    if (!f) return reply.code(404).send({ error: 'no such file' });
+    const source = String(req.params.source || '');
+    const index = Number(String(req.params.index || '').replace(/\.vtt$/i, ''));
+    if (!Number.isInteger(index) || index < 0) return reply.code(404).send({ error: 'no such subtitle' });
+    const shift = Number(req.query?.pos) || 0;
+    if (source === 'sidecar') {
+      const s = sidecarsFor(f.real)[index];
+      if (!s) return reply.code(404).send({ error: 'no such subtitle' });
+      let text;
+      try { text = fs.readFileSync(s.file, 'utf8'); } catch { return reply.code(404).send({ error: 'no such subtitle' }); }
+      return reply.header('content-type', 'text/vtt; charset=utf-8').send(shiftVtt(srtToVtt(text), shift));
+    }
+    if (source === 'embedded') {
+      const info = await probeItem(f, pr);
+      const sub = info?.subs?.[index];
+      if (!sub || !TEXT_SUBS.has(low(sub.codec))) return reply.code(404).send({ error: 'no such subtitle' });
+      const out = await extractVtt(f.real, index, sp);
+      if (!out) return reply.code(502).send({ error: 'could not read that subtitle track' });
+      return reply.header('content-type', 'text/vtt; charset=utf-8').send(shiftVtt(srtToVtt(out), shift));
+    }
+    return reply.code(404).send({ error: 'no such subtitle' });
+  });
+
+  /**
    * `GET /vod/:id/stream?pos=` - one forward-only fragmented-MP4 pipe for one viewer (D4: a seek tears it
    * down and asks again at the new position). `pos` is seconds, clamped into the file.
    *
@@ -328,6 +495,7 @@ export function registerVod(app, db, { probe: pr = probe, spawn: sp = spawn } = 
     reply.raw.on('close', () => { gone = true; if (kill) kill(); });
     const s = await start({
       db, item: f, pos: req.query.pos, probe: pr, spawn: sp,
+      audio: req.query.audio, subs: req.query.subs,
       onEnd: () => { if (!reply.raw.writableEnded) reply.raw.end(); },
     });
     if (s.refused) {

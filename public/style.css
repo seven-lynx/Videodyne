@@ -501,7 +501,16 @@ textarea { width: 100%; min-height: 80px; }
 .ttrack { flex: 1 1 60px; min-width: 28px; height: 5px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, var(--txt) 22%, transparent); }
 .ttrack i { display: block; height: 100%; width: 0; background: var(--sel); }
 .ttime { flex: 0 0 auto; font-size: .76em; color: var(--dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* the Subtitles/Audio menu (S4): one panel over the picture, opened by the CC button on the transport */
+.trkmenuwrap { position: absolute; right: 14px; bottom: 58px; z-index: 7; display: none; max-height: 60%; overflow: auto; padding: 10px; border-radius: 12px; background: color-mix(in srgb, var(--cell2) 96%, transparent); border: 1px solid var(--frame); }
+.trkmenuwrap.show { display: block; }
+.trkmenu { display: flex; gap: 18px; align-items: flex-start; }
+.trkcol { display: flex; flex-direction: column; gap: 4px; min-width: 140px; }
+.trkcol h4 { margin: 0 0 4px; font-size: .78em; letter-spacing: .04em; text-transform: uppercase; color: var(--dim); }
+.trk { text-align: left; padding: 5px 8px; border-radius: 8px; font-size: .88em; white-space: nowrap; }
+.trk.on { border-color: var(--accent); color: var(--sel); }
 .player:fullscreen .transport { bottom: 18px; padding: 8px 14px; gap: 10px; }
+.player:fullscreen .trkmenuwrap { right: 24px; bottom: 72px; }
 .player:fullscreen .tbtn { width: 38px; height: 38px; font-size: 1.1em; }
 .player:fullscreen .ttime { font-size: .95em; }
 /* PLYR C2: the pointer rests. One class takes the cursor, the info box and the transport together, and a move
@@ -509,3 +518,4 @@ textarea { width: 100%; min-height: 80px; }
    the mouse. A paused picture never gets the class: JavaScript does not set it while `video.paused`. */
 .player:fullscreen.fs-idle { cursor: none; }
 .player:fullscreen.fs-idle .osd, .player:fullscreen.fs-idle .transport, .player:fullscreen.fs-idle .nextup { opacity: 0; pointer-events: none; }
+.player:fullscreen.fs-idle .trkmenuwrap { opacity: 0; pointer-events: none; }
