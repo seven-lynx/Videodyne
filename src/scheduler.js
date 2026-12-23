@@ -723,6 +723,32 @@ export function skipBreak(db, channelId, t = Date.now() / 1000) {
 }
 
 /**
+ * Cut a rotation channel to its next track (src/skip.js's Next song button).
+ *
+ * The track on air is shortened to `t`, and everything the channel airs from its old end onwards moves
+ * back by the seconds saved - the same shift `skipBreak` performs. It refuses on a channel that is not
+ * a music or radio rotation, when no content is on air, and when under two seconds of the track are
+ * left, so a press at the very end cannot skip a track nobody saw.
+ */
+export function nextTrack(db, channelId, t = Date.now() / 1000) {
+  const ch = db.prepare('SELECT kind FROM channels WHERE id=?').get(channelId);
+  if (!ch) return { skipped: false, why: 'no such channel' };
+  if (ch.kind !== 'music' && ch.kind !== 'radio') return { skipped: false, why: 'not a rotation channel' };
+  const block = db.prepare("SELECT id, start, end FROM blocks WHERE channel_id=? AND kind='content' AND start<=? AND end>? ORDER BY start DESC LIMIT 1")
+    .get(channelId, t, t);
+  if (!block) return { skipped: false, why: 'no content on air' };
+  const seconds = block.end - t;
+  if (seconds < 2) return { skipped: false, why: 'this track is already ending' };
+  tx(db, () => {
+    db.prepare('UPDATE blocks SET end=? WHERE id=?').run(t, block.id);
+    db.prepare('UPDATE blocks SET start=start-?, end=end-? WHERE channel_id=? AND start>=?').run(seconds, seconds, channelId, block.end);
+    db.prepare('UPDATE programmes SET end=end-? WHERE channel_id=? AND start<=? AND end>?').run(seconds, channelId, t, t);
+    db.prepare('UPDATE programmes SET start=start-?, end=end-? WHERE channel_id=? AND start>=?').run(seconds, seconds, channelId, block.end);
+  });
+  return { skipped: true, seconds };
+}
+
+/**
  * When each show on a channel last aired - the whole of the fairness rule, read out of the schedule
  * rather than kept beside it.
  *
