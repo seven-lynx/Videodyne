@@ -69,14 +69,19 @@ here.
 
 ### Fixed
 
+- **The Setup screens answer a remote's D-pad.** Up and Down move between the dialog's rows, Left and Right
+  move inside one row, Return or Enter activate the focused control, and Escape closes the dialog; the
+  focused control draws a visible ring, and a text field keeps the machine's keyboard and says so in the
+  dialog instead of swallowing the press (#220). Proved by `test/keymap.test.js` and `npm test`.
 - **A media-server program keeps its sound when the server's stream probe fails.** Scans store Plex and
   Jellyfin/Emby stream facts (audio tracks, subtitles, codecs) on each item, and the broadcaster uses them for
   `ms://` airings instead of probing the part URL over HTTP; a row with no stored facts still probes, and local
   files are unchanged. Proved by `npm test`.
-- **The Android TV lint task passes without a lint workflow.** The three `RestrictedApi` errors on
+- **The Android lint tasks pass without a lint workflow.** The three `RestrictedApi` errors on
   `MainActivity.dispatchKeyEvent` are suppressed with the reason written beside the override; the guide,
-  player and sheet still route every remote key through `AppVm.onKey`. Proved by
-  `gradlew :app:lintTvDebug`.
+  player and sheet still route every remote key through `AppVm.onKey`. The touch-first phone build
+  declares no leanback feature, so lint no longer reads it as a TV app and demands a
+  `LEANBACK_LAUNCHER`. Proved by `gradlew :app:lintTvDebug :app:lintPhoneDebug`.
 - **docs/API.md groups the channel routes with the guide and the HDHomeRun XML routes with the tuner.** The
   two headings that existed for an upstream patch are gone, every tuner row names its method, and
   `test/api-docs.test.js` no longer treats a bare path as a GET. Proved by `npm test`.
