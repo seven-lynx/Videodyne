@@ -13,6 +13,7 @@ here.
 
 ### Added
 
+- **Next song cuts a music or radio rotation channel to its next track.** The player offers **Next song** beside Skip Ads while a rotation track airs with at least two seconds left, `GET /api/channels/:id/airing` gains `canNext`, and `POST /api/channels/:id/next` cuts the channel for every viewer while the guide refreshes after the cut. Proved by `npm test`.
 - **Twelve more marathon brands join the franchise channels.** *Tradecraft*, *Precinct*, *Vault*,
   *Behemoth*, *Paradox*, *Apex*, *Hive*, *Castle Rock*, *Treasure*, *Outbreak*, *Machine* and *Pixar*
   are inferred from the same anchored title patterns - and, for Pixar, a studio credit - with their
