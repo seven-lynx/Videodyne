@@ -7,8 +7,8 @@ sub renderSettings()
     clearGroup(g)
     t = m.theme
     mkRect(g, 0, 0, 1920, 1080, t.bg)
-    mkLine(g, 96, 28, 900, 48, "Settings", 34, t.txt)
-    mkLine(g, 96, 76, 1728, 28, "These sit beside the videodyne web UI: the server's own switches are the same ones, for every screen.", 18, t.dim)
+    mkLine(g, 96, 24, 900, 52, "Settings", 34, t.txt)
+    mkLine(g, 96, 80, 1728, 34, "These sit beside the videodyne web UI: the server's own switches are the same ones, for every screen.", 18, t.dim)
     rows = settingsRows()
     if rows.Count() = 0 then return
     visible = 11
@@ -22,7 +22,7 @@ sub renderSettings()
         row = rows[idx]
         rowY = y + i * 66
         if row.kind = "heading" then
-            mkLine(g, 96, rowY + 10, 1728, 34, row.label, 22, t.accent)
+            mkLine(g, 96, rowY + 10, 1728, 42, row.label, 22, t.accent)
         else
             on = idx = m.setIdx
             if on then
@@ -41,6 +41,6 @@ sub renderSettings()
     end for
     hint = "Up / Down a row  -  OK changes it  -  Back leaves"
     if m.settingsNote <> "" then hint = m.settingsNote
-    mkLine(g, 96, 930, 1728, 30, hint, 18, t.dim)
-    mkLine(g, 96, 966, 1728, 30, "Theme, fullscreen, the server's switches, a rescan, the address, the key and a PIN all live here.", 18, t.dim)
+    mkLine(g, 96, 930, 1728, 34, hint, 18, t.dim)
+    mkLine(g, 96, 966, 1728, 34, "Theme, fullscreen, the server's switches, a rescan, the address, the key and a PIN all live here.", 18, t.dim)
 end sub
