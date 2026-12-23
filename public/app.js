@@ -1672,6 +1672,7 @@ setInterval(() => loadGuide(true).catch(() => {}), 5 * 60 * 1000);
 // ------------------------------------------------------------------ setup dialog
 $('#settingsBtn').addEventListener('click', openSetup);
 let setupTab = 'libraries';
+let chanDrawn = 100; // how many rows Setup > Channels draws: 100 at a time, Show more adds another
 let pollTimer;
 
 // One announcer sample at a time, and none left playing behind a closed dialog or a switched tab: a
@@ -2506,7 +2507,9 @@ async function tabChannels(body) {
     if (sections.get('channels').open) drawTable(chans);
   }
   function drawTable(chans) {
-    const rows = chans.map((c) => {
+    const KINDS = [['all', 'All'], ['movie', 'Movies'], ['tv', 'TV'], ['music', 'Music'], ['radio', 'Radio'], ['live', 'Live']];
+    const kindOf = (c) => ({ movie: 'movie', music: 'music', clips: 'tv', radio: 'radio', live: 'live' }[c.kind] || 'tv');
+    const rowFor = (c) => {
       const patch = (b) => api(`/api/channels/${c.id}`, { method: 'PATCH', body: b }).catch((e) => alert(e.message));
       return h('tr', { class: 'chrow', 'data-n': `${c.name} ${c.number} ${c.key}`.toLowerCase(), 'data-id': c.id, 'data-items': c.item_count, style: c.item_count ? '' : 'opacity:.45' },
         h('td', {}, h('input', { type: 'number', value: c.number ?? '', min: 1, onchange: (e) => patch({ number: Number(e.target.value) }) })),
@@ -2527,22 +2530,55 @@ async function tabChannels(body) {
           // a group channel is the one whose folders can be re-pointed: that is what a custom channel is
           (c.key || '').startsWith('group:') ? h('button', { class: 'sm', title: 'Choose the folders this channel is made of', onclick: () => sourcesPanel(sourcePanel, c, renderSetup) }, 'Sources') : '',
           !c.item_count && c.kind !== 'live' ? h('button', { class: 'sm danger', title: 'Remove this empty channel', onclick: async () => { await api(`/api/channels/${c.id}`, { method: 'DELETE' }).catch((e) => alert(e.message)); renderSetup(); } }, '✕') : ''));
-    });
+    };
     const q = h('input', { type: 'text', placeholder: 'Search channels…', style: 'min-width:220px' });
-    const apply = () => { const t = q.value.toLowerCase(); for (const r of document.querySelectorAll('.chrow')) r.style.display = !t || r.dataset.n.includes(t) ? '' : 'none'; };
-    q.addEventListener('input', apply);
+    let kind = 'all';
+    const kinds = KINDS.map(([id, label]) => h('button', {
+      class: `chip${id === kind ? ' on' : ''}`, 'data-kind': id,
+      onclick: () => {
+        kind = id;
+        for (const b of kinds) b.classList.toggle('on', b.dataset.kind === id);
+        chanDrawn = 100;
+        paint();
+      },
+    }, label));
+    const emptyOnly = h('input', { type: 'checkbox', onchange: () => { chanDrawn = 100; paint(); } });
+    const disabledOnly = h('input', { type: 'checkbox', onchange: () => { chanDrawn = 100; paint(); } });
+    const tbody = h('tbody', {});
+    const more = h('button', { onclick: () => { chanDrawn += 100; paint(); } }, 'Show more');
+    const matched = () => {
+      const t = q.value.trim().toLowerCase();
+      return chans.filter((c) => {
+        if (t && !`${c.name} ${c.number} ${c.key}`.toLowerCase().includes(t)) return false;
+        if (kind !== 'all' && kindOf(c) !== kind) return false;
+        if (emptyOnly.checked && c.item_count) return false;
+        if (disabledOnly.checked && c.enabled) return false;
+        return true;
+      });
+    };
+    const paint = () => {
+      const list = matched();
+      const drawn = list.slice(0, chanDrawn);
+      tbody.replaceChildren(...drawn.map(rowFor));
+      more.style.display = list.length > drawn.length ? '' : 'none';
+    };
+    q.addEventListener('input', () => { chanDrawn = 100; paint(); });
     const bulk = (on) => async () => {
-      const shown = [...document.querySelectorAll('.chrow')].filter((r) => r.style.display !== 'none' && r.dataset.items !== '0');
+      const shown = [...tbody.querySelectorAll('.chrow')];
       if (shown.length > 60 && !confirm(`Switch ${on ? 'on' : 'off'} ${shown.length} channels?`)) return;
       for (const r of shown) await api(`/api/channels/${r.dataset.id}`, { method: 'PATCH', body: { enabled: on } }).catch(() => {});
       renderSetup();
     };
     chansBox.replaceChildren(
-      h('div', { class: 'row2' }, q, h('button', { onclick: bulk(true) }, 'Enable shown'), h('button', { onclick: bulk(false) }, 'Disable shown')),
+      h('div', { class: 'chfilters' }, q, h('span', { class: 'note' }, 'Kind:'), ...kinds,
+        h('label', {}, emptyOnly, ' Empty only'), h('label', {}, disabledOnly, ' Disabled only'),
+        h('button', { class: 'sm', onclick: bulk(true) }, 'Enable shown'), h('button', { class: 'sm', onclick: bulk(false) }, 'Disable shown')),
       h('div', { class: 'row2' }, h('button', { onclick: async () => { await api('/api/channels/rebuild', { method: 'POST', body: {} }); renderSetup(); } }, 'Re-infer channels'),
         chans.some((c) => !c.item_count && c.kind !== 'live') ? h('button', { class: 'danger', title: 'Delete every channel that has nothing in it', onclick: async () => { if (confirm(`Remove ${chans.filter((c) => !c.item_count && c.kind !== 'live').length} empty channels?`)) { await api('/api/channels', { method: 'DELETE' }); renderSetup(); } } }, 'Remove empty channels') : null,
         h('span', { class: 'note' }, `${chans.filter((c) => c.item_count).length} channels. Rebuilt automatically after every scan; your renames and numbers are kept. How many get created is controlled in the Settings tab.`)),
-      chans.length ? h('table', {}, h('tr', {}, ['No.', 'Name', 'Type', 'Items', 'Source', 'On', 'Ads', 'Pop-ups', 'Logo'].map((t) => h('th', {}, t))), rows) : h('p', { class: 'note' }, 'No channels yet — add a library first.'));
+      chans.length ? h('table', {}, h('tr', {}, ['No.', 'Name', 'Type', 'Items', 'Source', 'On', 'Ads', 'Pop-ups', 'Logo'].map((t) => h('th', {}, t))), tbody) : h('p', { class: 'note' }, 'No channels yet — add a library first.'),
+      more);
+    paint();
   }
   // The form is one channel's worth of picking, so it is not drawn until someone is making one: the tab's
   // job is the list of what exists, and a form open under it is the last block of a long column again.
