@@ -13,6 +13,11 @@ here.
 
 ### Added
 
+- **Twelve more marathon brands join the franchise channels.** *Tradecraft*, *Precinct*, *Vault*,
+  *Behemoth*, *Paradox*, *Apex*, *Hive*, *Castle Rock*, *Treasure*, *Outbreak*, *Machine* and *Pixar*
+  are inferred from the same anchored title patterns - and, for Pixar, a studio credit - with their
+  numbers reserved at 206/409 through 239/442; the first four brands keep the numbers they had.
+  Proved by `npm test`.
 - **Paid-plan pricing, relay cost and licensing options are recorded in one page.**
   [docs/PAID-PLANS.md](docs/PAID-PLANS.md) summarizes Plex, Emby and Jellyfin pricing, Paddle and
   Stripe Managed Payments as merchant of record, relay egress at about 1.35 GB per viewer-hour, and
@@ -170,6 +175,15 @@ here.
   `src/ads.js`, `src/db.js`. Proved by `test/ad-review.test.js` and `test/db-schema.test.js`.
 
 ### Fixed
+
+- **The Setup screens answer a remote, and the Roku's labels sit in boxes that hold their font.** The Setup
+  dialog now walks from the D-pad: Up and Down move between its declared rows, Left and Right move inside one,
+  Return or Enter presses what is focused and Esc closes it, and the focused control carries a visible ring. A
+  text field keeps the machine's keyboard and says so in the dialog instead of swallowing the press (#220). On
+  the Roku, every label box in the library, settings and sheet screens now takes `lineFor()`'s height for its
+  font request, so no heading, plot, cast line or hint is clipped; the stacks whose pitch moves with a box moved
+  with it (#232). `public/keymap.js`, `public/app.js`, `public/style.css`, `roku/source/`. Proved by
+  `test/keymap.test.js` and `test/roku-client.test.js`; the picture on the television is the owner's read.
 
 - **The README badges now follow the derived states the badge writer publishes.** `scripts/badges.mjs`
   read each platform's hand-written `state` instead of the `states` map `badge update` derives from

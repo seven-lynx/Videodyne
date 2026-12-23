@@ -115,6 +115,80 @@ const BOND_FILMS = [
   /^tomorrow never dies\b/, /^the world is not enough\b/, /^die another day\b/,
   /^casino royale\b/, /^quantum of solace\b/, /^skyfall\b/, /^spectre\b/, /^no time to die\b/,
 ];
+
+// The second wave: marathon brands the library can fill. Each set of patterns is anchored the same
+// way as the first four, so a brand's word inside a longer title leaves the film off the marathon.
+
+const TRADECRAFT_FILMS = [/^mission:? impossible\b/];
+const TRADECRAFT_SHOWS = [/^mission:? impossible\b/];
+
+const PRECINCT_FILMS = [/^lethal weapon\b/];
+const PRECINCT_SHOWS = [/^lethal weapon\b/];
+
+const VAULT_FILMS = [/^ocean'?s\b/];
+const VAULT_SHOWS = [/^ocean'?s\b/];
+
+const BEHEMOTH_FILMS = [/^jurassic park\b/, /^the lost world:? jurassic park\b/, /^jurassic world\b/];
+const BEHEMOTH_SHOWS = [/^jurassic world\b/];
+
+const PARADOX_FILMS = [/^back to the future\b/];
+const PARADOX_SHOWS = [/^back to the future\b/];
+const PARADOX_ORDER = [
+  /^back to the future\b(?!.*(?:part|ii|iii))/,
+  /^back to the future\b.*part ii\b/,
+  /^back to the future\b.*part iii\b/,
+];
+
+const APEX_FILMS = [
+  /^planet of the apes\b/, /^beneath the planet of the apes\b/,
+  /^escape from the planet of the apes\b/, /^conquest of the planet of the apes\b/,
+  /^battle for the planet of the apes\b/, /^rise of the planet of the apes\b/,
+  /^dawn of the planet of the apes\b/, /^war for the planet of the apes\b/,
+  /^kingdom of the planet of the apes\b/,
+];
+const APEX_SHOWS = [/^planet of the apes\b/];
+
+const HIVE_FILMS = [/^alien\b/, /^aliens\b/, /^prometheus\b/];
+const HIVE_SHOWS = [/^alien\b/];
+
+const CASTLE_ROCK_FILMS = [
+  /^carrie\b/, /^the shining\b/, /^salem'?s lot\b/, /^the dead zone\b/, /^cujo\b/,
+  /^christine\b/, /^children of the corn\b/, /^firestarter\b/, /^cat'?s eye\b/,
+  /^silver bullet\b/, /^stand by me\b/, /^maximum overdrive\b/, /^creepshow\b/,
+  /^pet sematary\b/, /^it$/, /^it chapter (?:one|two)\b/, /^misery\b/,
+  /^needful things\b/, /^the dark half\b/, /^the shawshank redemption\b/,
+  /^the green mile\b/, /^dolores claiborne\b/, /^apt pupil\b/, /^the mist\b/,
+  /^1408\b/, /^the dark tower\b/, /^doctor sleep\b/, /^in the tall grass\b/,
+  /^the boogeyman\b/,
+];
+const CASTLE_ROCK_SHOWS = [
+  /^castle rock\b/, /^the stand\b/, /^salem'?s lot\b/, /^the shining\b/,
+  /^the dead zone\b/, /^under the dome\b/, /^the outsider\b/, /^mr\.? mercedes\b/,
+  /^11\.?22\.?63\b/, /^lisey'?s story\b/, /^the mist\b/, /^the tommyknockers\b/,
+  /^nightmares? & dreamscapes\b/, /^golden years\b/, /^storm of the century\b/,
+  /^it$/,
+];
+
+const TREASURE_FILMS = [/^indiana jones\b/, /^raiders of the lost ark\b/];
+const TREASURE_SHOWS = [/^indiana jones\b/, /^the young indiana jones\b/];
+
+const OUTBREAK_FILMS = [/^resident evil\b/];
+const OUTBREAK_SHOWS = [/^resident evil\b/];
+
+const MACHINE_FILMS = [/^the terminator\b/, /^terminator\b/];
+const MACHINE_SHOWS = [/^terminator\b/];
+
+const PIXAR_FILMS = [
+  /^toy story\b/, /^a bug'?s life\b/, /^monsters,? inc\b/, /^monsters university\b/,
+  /^finding nemo\b/, /^finding dory\b/, /^the incredibles\b/, /^cars\b/,
+  /^ratatouille\b/, /^wall-?e\b/, /^up$/, /^brave$/, /^inside out\b/,
+  /^the good dinosaur\b/, /^coco$/, /^onward$/, /^soul$/, /^luca$/, /^turning red$/,
+  /^lightyear$/, /^elemental$/, /^elio$/,
+];
+const PIXAR_SHOWS = [
+  /^dug days\b/, /^cars on the road\b/, /^monsters at work\b/, /^win or lose\b/,
+  /^toy story treats\b/, /^pixar in real life\b/,
+];
 export const FRANCHISES = [
   {
     id: 'marvel', brand: 'Marvel', tv: 197, film: 397,
@@ -140,6 +214,68 @@ export const FRANCHISES = [
     films: BOND_FILMS, studios: ['eon productions'],
     // the 1967 spoof shares the title and belongs to no Bond series
     exclude: [{ re: /^casino royale\b/, year: 1967 }],
+  },
+  {
+    id: 'tradecraft', brand: 'Tradecraft', tv: 206, film: 409,
+    channels: [{ kind: 'tv', name: 'Tradecraft' }, { kind: 'movie', name: 'Tradecraft Ops' }],
+    films: TRADECRAFT_FILMS, shows: TRADECRAFT_SHOWS,
+  },
+  {
+    id: 'precinct', brand: 'Precinct', tv: 209, film: 412,
+    channels: [{ kind: 'tv', name: 'Precinct' }, { kind: 'movie', name: 'Precinct Lineup' }],
+    films: PRECINCT_FILMS, shows: PRECINCT_SHOWS,
+  },
+  {
+    id: 'vault', brand: 'Vault', tv: 212, film: 415,
+    channels: [{ kind: 'tv', name: 'Vault' }, { kind: 'movie', name: 'Vault Heist' }],
+    films: VAULT_FILMS, shows: VAULT_SHOWS,
+  },
+  {
+    id: 'behemoth', brand: 'Behemoth', tv: 215, film: 418,
+    channels: [{ kind: 'tv', name: 'Behemoth' }, { kind: 'movie', name: 'Behemoth Colossus' }],
+    films: BEHEMOTH_FILMS, shows: BEHEMOTH_SHOWS,
+  },
+  {
+    id: 'paradox', brand: 'Paradox', tv: 218, film: 421,
+    channels: [{ kind: 'tv', name: 'Paradox' }, { kind: 'movie', name: 'Paradox Loop' }],
+    films: PARADOX_FILMS, shows: PARADOX_SHOWS, order: PARADOX_ORDER,
+  },
+  {
+    id: 'apex', brand: 'Apex', tv: 221, film: 424,
+    channels: [{ kind: 'tv', name: 'Apex' }, { kind: 'movie', name: 'Apex Dominion' }],
+    films: APEX_FILMS, shows: APEX_SHOWS,
+  },
+  {
+    id: 'hive', brand: 'Hive', tv: 224, film: 427,
+    channels: [{ kind: 'tv', name: 'Hive' }, { kind: 'movie', name: 'Hive Brood' }],
+    films: HIVE_FILMS, shows: HIVE_SHOWS,
+    // `Alien Nation` has the word and belongs to no Alien film
+    exclude: [/^alien nation\b/, /^alien autopsy\b/],
+  },
+  {
+    id: 'castle-rock', brand: 'Castle Rock', tv: 227, film: 430,
+    channels: [{ kind: 'tv', name: 'Castle Rock' }, { kind: 'movie', name: 'Castle Rock Night' }],
+    films: CASTLE_ROCK_FILMS, shows: CASTLE_ROCK_SHOWS,
+  },
+  {
+    id: 'treasure', brand: 'Treasure', tv: 230, film: 433,
+    channels: [{ kind: 'tv', name: 'Treasure' }, { kind: 'movie', name: 'Treasure Quest' }],
+    films: TREASURE_FILMS, shows: TREASURE_SHOWS,
+  },
+  {
+    id: 'outbreak', brand: 'Outbreak', tv: 233, film: 436,
+    channels: [{ kind: 'tv', name: 'Outbreak' }, { kind: 'movie', name: 'Outbreak Isolation' }],
+    films: OUTBREAK_FILMS, shows: OUTBREAK_SHOWS,
+  },
+  {
+    id: 'machine', brand: 'Machine', tv: 236, film: 439,
+    channels: [{ kind: 'tv', name: 'Machine' }, { kind: 'movie', name: 'Machine Uprising' }],
+    films: MACHINE_FILMS, shows: MACHINE_SHOWS,
+  },
+  {
+    id: 'pixar', brand: 'Pixar', tv: 239, film: 442,
+    channels: [{ kind: 'tv', name: 'Pixar' }, { kind: 'movie', name: 'Pixar Films' }],
+    films: PIXAR_FILMS, shows: PIXAR_SHOWS, studios: ['pixar animation studios', 'pixar'],
   },
 ];
 const byId = new Map(FRANCHISES.map((f) => [f.id, f]));
