@@ -17,7 +17,8 @@ checked rather than believed.
 | know what a channel is called, and why | [CHANNELS.md](CHANNELS.md) — the roster: every network, its channels, the eras and the catch-alls |
 | know what a first run airs, and on what license | [STARTER.md](STARTER.md) — the starter packs, their bases, and the tool that proves each row |
 | know what the advert packs hold, and what each one rests on | [ADPACKS.md](ADPACKS.md) — the decade packs, their bases, how a spot streams, and the tool that keeps them real |
-| change a switch in the UI, or find out what it does | [SETTINGS.md](SETTINGS.md) — all 34 settings, their ranges and their effect |
+| change a switch in the UI, or find out what it does | [SETTINGS.md](SETTINGS.md) — all 36 settings, their ranges and their effect |
+| know what a paid plan could charge for, and how licensing could work | [PAID-PLANS.md](PAID-PLANS.md) — pricing, merchant-of-record, relay egress and signed-key options |
 | know why a particular program is on now | [SCHEDULE.md](SCHEDULE.md) — the horizon, the picking rules, ad breaks, dayparting, closedown |
 | set a deploy-time option or size the container | [ENVIRONMENT.md](ENVIRONMENT.md) — every environment variable and the container's facts |
 | see what ffmpeg is told to do, and what a failure looks like | [BROADCAST.md](BROADCAST.md) — segments, filtergraphs, the pause window, the log lines |

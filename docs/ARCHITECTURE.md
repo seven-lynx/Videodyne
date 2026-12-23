@@ -125,7 +125,7 @@ growing another responsibility.
 
 | Step | Where | What it does |
 |---|---|---|
-| 1 | `server.js:54` → `db.js:184-207` | refuses a config dir on a network share, moves an older database file to `videodyne.db` and opens or creates it, sets `WAL`, `foreign_keys`, `busy_timeout`, runs the schema (`db.js:14-163`), then `migrate()` (`db.js:210`) |
+| 1 | `server.js:54` → `db.js:187-210` | refuses a config dir on a network share, moves an older database file to `videodyne.db` and opens or creates it, sets `WAL`, `foreign_keys`, `busy_timeout`, runs the schema (`db.js:14-166`), then `migrate()` (`db.js:213`) |
 | 2 | `server.js:56-103` | Fastify instance, the CORS, HSTS and gzip `onSend` hooks, the image-body parser |
 | 3 | `server.js:87` | `initAuth` — the gate, then the six `/api/auth/*` routes |
 | 4 | `server.js:168-869` | the library, channel, schedule, settings, ad, promo and live routes |
@@ -138,7 +138,7 @@ growing another responsibility.
 | 11 | `server.js:990` | a scan 20 s after boot when `scanOnStartup` is on and a library exists |
 
 Two self-tests run before the bind and report through `GET /api/status`: `sqliteProbe` opens a
-throw-away database (`server.js:878`, `db.js:175-182`) and exits 1 if the runtime cannot, and
+throw-away database (`server.js:878`, `db.js:177-184`) and exits 1 if the runtime cannot, and
 `binFound` stats `ffmpeg`, `ffprobe`, `yt-dlp` and Piper on PATH (`server.js:891`) so a missing
 binary is a line on the Diagnostics tab rather than a silent skip.
 
