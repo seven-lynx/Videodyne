@@ -337,8 +337,8 @@ export function rails(h, art, st, on) {
     return h('section', { class: `odrail ${ri === row ? 'on' : ''}`, 'data-rail': rail.id },
       h('div', { class: 'odrailhead' },
         h('h3', {}, rail.title),
-        // a continue rail is all of itself, so there is nothing beyond it to open
-        rail.kind === 'continue' ? null : h('button', { class: 'odsee', onclick: () => on.rail(rail) }, 'See all ›')),
+        // a continue rail and the watchlist are all of themselves, so there is nothing beyond them to open
+        rail.kind === 'continue' || rail.kind === 'watchlist' ? null : h('button', { class: 'odsee', onclick: () => on.rail(rail) }, 'See all ›')),
       h('div', { class: 'odrailbody' },
         h('div', { class: `odstrip ${fit.pages > 1 ? 'paged' : ''}`, style: `--od-tile:${fit.tile}px` },
           ...shown.map((it, i) => tile(h, art, it, ri === row && from + i === sel, on))),
@@ -444,14 +444,17 @@ export function detail(h, art, it, place, on) {
       it.cast?.length ? h('div', { class: 'cast' }, 'Starring: ' + it.cast.slice(0, 6).join(', ')) : null,
       it.studios?.length ? h('div', { class: 'cast' }, 'Studio: ' + it.studios.join(', ')) : null,
       it.genres?.length ? h('div', { class: 'cast' }, 'Genres: ' + it.genres.join(', ')) : null,
-      h('div', { class: 'odacts' }, serve
-        ? [
-          h('button', { class: 'sm on', onclick: () => on.play(it, 0) }, 'Play from beginning'),
-          at >= BACK ? h('button', { class: 'sm', onclick: () => on.play(it, at) }, resumeLabel(at, dur)) : null,
-          h('a', { class: 'sm', href: `/vod/${it.id}/file?download=1` }, 'Download'),
-          it.showId ? h('button', { class: 'sm', onclick: () => on.series(it.showId) }, 'Go to Series') : null,
-        ]
-        : h('div', { class: 'note' }, 'A channel airs this one - watch it there.')),
+      h('div', { class: 'odacts' },
+        serve
+          ? [
+            h('button', { class: 'sm on', onclick: () => on.play(it, 0) }, 'Play from beginning'),
+            at >= BACK ? h('button', { class: 'sm', onclick: () => on.play(it, at) }, resumeLabel(at, dur)) : null,
+            h('a', { class: 'sm', href: `/vod/${it.id}/file?download=1` }, 'Download'),
+            it.showId ? h('button', { class: 'sm', onclick: () => on.series(it.showId) }, 'Go to Series') : null,
+          ]
+          : h('div', { class: 'note' }, 'A channel airs this one - watch it there.'),
+        h('button', { class: `sm ${it.watchlisted ? 'on' : ''}`, onclick: () => on.watchlist(it) },
+          it.watchlisted ? 'Remove from Watchlist' : 'Add to Watchlist')),
       relatedRail(h, art, it.related, on, it.genres?.[0])));
 }
 

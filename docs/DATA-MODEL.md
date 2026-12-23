@@ -56,7 +56,8 @@ else reading them is a consumer.
 | `promos` | a generated announcement: `segments` (JSON) and `est` seconds | `scheduler.js:365` (`insPromo`) | **none** — `blocks.promo_id` is a plain integer, so a deleted promo leaves a dangling id and the block simply has no narration |
 | `popup_facts` | the pop-up facts for a music video: one row per track, keyed by artist, title and year, holding either the facts or a recorded miss with its expiry | `popups.js:61` | — |
 | `devices` | one row per client that redeemed a pairing PIN, holding the credential it keeps: name, user-agent, when it paired, the address it was first and last seen at, and the channel it last asked for. The row is the token's only home, which is what makes removing it the revocation | `devices.js` (`openDevices`) | **none** — a client belongs to no library, and a token must not outlive its row |
-| `watch_state` | a viewer's place in one file: the position, the duration it was measured against, the file's mtime when the row was written, and whether it is finished | `ondemand.js:369` (`recordProgress`) | cascades from `items` |
+| `watch_state` | a viewer's place in one file: the position, the duration it was measured against, the file's mtime when the row was written, and whether it is finished | `ondemand.js:376` (`recordProgress`) | cascades from `items` |
+| `watchlist` | a viewer's saved titles: the household's list by default (`viewer` = `house` when the request names none), and one row per saved item, ordered by when it was saved | `ondemand.js` (`addToWatchlist`) | cascades from `items` |
 
 ## 3. Columns, in full
 
@@ -83,6 +84,7 @@ Every column below exists in `SCHEMA`; the note is only where the name does not 
 | `popup_facts` | `key` PK (artist, title and year joined), `mb_id`, `payload` (JSON), `status` ∈ `hit`, `miss`, `fetched`, `expires` (seconds) |
 | `devices` | `id` PK (8 characters — what the panel shows), `token` UNIQUE (32 characters, the credential itself, never returned by a read), `name` (what the client or the owner called it, 40 characters at most), `ua` (the user-agent as it arrived: the kind of device the name does not say), `created`, `first_ip`, `last_ip`, `last_seen` (milliseconds, because they are compared against `Date.now()`), `last_channel` (the channel it last asked for; NULL until it plays one) |
 | `watch_state` | `viewer` (a short opaque string the client keeps for itself, 64 characters at most), `item_id`, `position` (seconds), `duration` (seconds; NULL when the client did not say), `mtime` (the file's own when the row was written — the read compares it, so a file that changed since reads back as `0`), `updated` (seconds), `done` (1 once `position` passes 95% of `duration`), PK on `(viewer, item_id)` |
+| `watchlist` | `viewer` (the household `house` by default, or an explicit id 64 characters at most), `item_id`, `added` (seconds since the epoch — the first save is kept, and the rail orders newest first), PK on `(viewer, item_id)` |
 
 Nothing stores a foreign key to `promos`, and `sources` is linked to `libraries` only by the
 `ms://` prefix. Both are deliberate: a promo can be regenerated, and a source can be re-added without
@@ -104,6 +106,7 @@ rewriting every path.
 | `idx_ads_shown_ch` | the rotation read per channel (`scheduler.js:142`) |
 | `idx_popup_expires` | the expiry sweep that lets the fact cache fill itself |
 | the `watch_state` primary key (`viewer, item_id`) | the continue route's read — no index of its own is declared, because the key already is one |
+| the `watchlist` primary key (`viewer, item_id`) | the watchlist routes' read — no index of its own is declared, for the same reason |
 | the `devices` primary key and its UNIQUE `token` | the two lookups that table has: the panel reads one row by id, and the access hook reads one by the token a request carried — no index of its own, for the same reason `watch_state` has none |
 
 ## 5. What grows
@@ -121,6 +124,7 @@ rewriting every path.
 | `config/live/*` (tmpfs) | 4-second segments | the broadcaster's 25 s reaper and the boot-time wipe (`server.js:898`) |
 | `devices` | one row per client that paired | the owner, by removing one; a new access key clears them all, which is what keeps "un-pairs them all" true |
 | `watch_state` | one row per viewer per unfinished file | nothing yet — the row goes when the file does, and a viewer who never comes back leaves theirs behind |
+| `watchlist` | one row per viewer per saved title | the viewer, by removing a title; the row goes when the item does (foreign key cascade) |
 
 ## 6. Migrations that exist today
 

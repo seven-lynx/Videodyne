@@ -144,6 +144,15 @@ CREATE TABLE IF NOT EXISTS watch_state (
   updated INTEGER NOT NULL, done INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (viewer, item_id)
 );
+-- a viewer's saved titles (OND S3). Household-scoped by default: a request that names no viewer saves to
+-- house, and an explicit viewer id keeps a separate list beside it. added is when the title was saved
+-- (seconds), which is the rail's own newest-first order; a second save keeps the first. The primary
+-- key is the read the watchlist routes make, so no index is declared for it.
+CREATE TABLE IF NOT EXISTS watchlist (
+  viewer TEXT NOT NULL, item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+  added INTEGER NOT NULL,
+  PRIMARY KEY (viewer, item_id)
+);
 -- What paired, and what it may do (DEVR): one row per client that redeemed a pairing PIN, and the row *is*
 -- the credential - the token is what that client sends on every request, so deleting the row un-pairs that
 -- device and nothing else. The shared key in the auth setting stays valid beside these rows, because a

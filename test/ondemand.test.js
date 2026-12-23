@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import Fastify from 'fastify';
 import { openDb } from '../src/db.js';
-import { browse, rows, series, continueWatching, positionOf, recordProgress, registerOnDemand, dayOf, shuffled } from '../src/ondemand.js';
+import { browse, rows, series, continueWatching, positionOf, recordProgress, registerOnDemand, dayOf, shuffled, watchlistOf, addToWatchlist, removeFromWatchlist } from '../src/ondemand.js';
 
 // The On Demand view reads the same two tables the guide does, but nothing it shows ever went through
 // `programmes`: a film is a row in `items`, and a series is the `shows` row its episodes hang from.
@@ -565,6 +565,93 @@ test('the rails route answers a screen, and a continue rail holds only what that
 
 
 
+
+// S3: the watchlist is the household's by default and a named viewer keeps its own list beside it. It is
+// keyed by the same opaque viewer id as watch_state, but the server defaults a missing viewer to `house`
+// (the owner's ruling, 2026-12-23) so the On Demand client reaches one shared list without accounts.
+test('a watchlist title round-trips, stays on a fresh server, and follows its viewer', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'videodyne-ond-watch-'));
+  let db = openDb(dir);
+  try {
+    const movies = Number(db.prepare('INSERT INTO libraries(name,path,type) VALUES (?,?,?)')
+      .run('Films', '/films-watch', 'movies').lastInsertRowid);
+    const film = (title) => Number(db.prepare(`INSERT INTO items(library_id,kind,path,title,probed)
+      VALUES (?,'movie',?,?,1)`).run(movies, `/film/${title}.mkv`, title).lastInsertRowid);
+    const a = film('Arrival'), b = film('Heat');
+
+    assert.deepEqual(watchlistOf(db), { items: [], total: 0 }, 'nothing saved yet');
+    assert.deepEqual(addToWatchlist(db, { item: a }), { item: a, watchlisted: true });
+    assert.deepEqual(addToWatchlist(db, { item: a }), { item: a, watchlisted: true }, 'adding twice is one save');
+    assert.deepEqual(watchlistOf(db).items.map((r) => r.title), ['Arrival'], 'the default list is the household');
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM watchlist').get().n, 1, 'a second add is not a second row');
+
+    addToWatchlist(db, { viewer: 'ana', item: b });
+    assert.deepEqual(watchlistOf(db, 'ana').items.map((r) => r.title), ['Heat'], 'a second viewer has a separate list');
+    assert.deepEqual(watchlistOf(db).items.map((r) => r.title), ['Arrival'], 'and the household list is untouched');
+
+    db.close();
+    db = openDb(dir);
+    assert.deepEqual(watchlistOf(db).items.map((r) => r.title), ['Arrival'], 'the save survives a fresh server');
+    assert.deepEqual(watchlistOf(db, 'ana').items.map((r) => r.title), ['Heat']);
+
+    assert.deepEqual(removeFromWatchlist(db, { item: a }), { item: a, watchlisted: false });
+    assert.deepEqual(watchlistOf(db).items, [], 'removing takes it out');
+    assert.deepEqual(removeFromWatchlist(db, { item: a }), { item: a, watchlisted: false }, 'a second remove is not an error');
+  } finally {
+    try { db.close(); } catch { /* closed before the reopen when the test ran through */ }
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the watchlist routes add, list and remove, and the Watchlist rail folds into the screens', async () => {
+  const { db, lib, film, show, done } = fresh('videodyne-ond-watch-route-');
+  const app = Fastify();
+  registerOnDemand(app, db);
+  try {
+    const movies = lib('Films', 'movies'), tv = lib('Shows', 'tv');
+    const a = film(movies, 'Arrival', { runtime: 6000 });
+    const b = film(movies, 'Heat', { runtime: 6000 });
+    const ep = show(tv, 'Nightshade').episode('Pilot', 1, 1);
+    const add = (payload) => app.inject({ method: 'POST', url: '/api/ondemand/watchlist', payload });
+    const list = (q) => app.inject({ method: 'GET', url: `/api/ondemand/watchlist${q}` });
+    const del = (q) => app.inject({ method: 'DELETE', url: `/api/ondemand/watchlist${q}` });
+
+    assert.deepEqual((await list('')).json().items, [], 'the household list starts empty');
+    const ok = await add({ item: a });
+    assert.equal(ok.statusCode, 200);
+    assert.deepEqual(ok.json(), { ok: true, item: a, watchlisted: true });
+    await add({ item: ep });
+    assert.deepEqual((await list('')).json().items.map((r) => r.title), ['Pilot', 'Arrival'], 'newest save first');
+
+    assert.equal((await add({ viewer: 'ana', item: b })).statusCode, 200);
+    assert.deepEqual((await list('?viewer=ana')).json().items.map((r) => r.title), ['Heat'],
+      'an explicit viewer gets a separate list');
+    assert.deepEqual((await list('')).json().items.map((r) => r.title), ['Pilot', 'Arrival'],
+      'and the household list stays its own');
+
+    assert.equal((await add({ item: 'arrival' })).statusCode, 400, 'item must be an id');
+    assert.equal((await add({ item: 987654 })).statusCode, 404, 'an item the library does not hold');
+    assert.equal((await add({ viewer: 'x'.repeat(65), item: a })).statusCode, 400, 'a viewer id is 64 characters at most');
+
+    const home = (await app.inject({ method: 'GET', url: '/api/ondemand/rows?screen=home' })).json();
+    assert.deepEqual(railOf(home, 'watchlist').items.map((r) => r.title), ['Pilot', 'Arrival'],
+      'the household watchlist is a rail on Home');
+    const films = (await app.inject({ method: 'GET', url: '/api/ondemand/rows?screen=movies' })).json();
+    assert.deepEqual(railOf(films, 'watchlist').items.map((r) => r.title), ['Arrival'],
+      'the films screen keeps only its films');
+    const anaHome = (await app.inject({ method: 'GET', url: '/api/ondemand/rows?screen=home&watchviewer=ana' })).json();
+    assert.deepEqual(railOf(anaHome, 'watchlist').items.map((r) => r.title), ['Heat'],
+      'an explicit watchviewer gets its own rail');
+    const anaTv = (await app.inject({ method: 'GET', url: '/api/ondemand/rows?screen=tv&watchviewer=ana' })).json();
+    assert.equal(anaTv.rows.some((r) => r.id === 'watchlist'), false, 'ana saved a film, so the TV screen has no watchlist rail');
+
+    const rm = await del(`?item=${a}`);
+    assert.equal(rm.statusCode, 200);
+    assert.deepEqual(rm.json(), { ok: true, item: a, watchlisted: false });
+    assert.deepEqual((await list('')).json().items.map((r) => r.title), ['Pilot'], 'removing takes it out');
+    assert.equal((await del('?item=soon')).statusCode, 400, 'a removal names an item id');
+  } finally { await app.close(); done(); }
+});
 
 test('the catalogue says whether each row has a file, by the rule the vod routes serve by', () => {
   // #198: a row whose file is gone, whose path is a stream address, or who never had one used to look

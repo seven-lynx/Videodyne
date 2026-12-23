@@ -275,6 +275,13 @@ export function rows(db, q = {}) {
     .map((r) => ({ ...r, key: `c${r.id}`, episodes: 0, newest: 0 }));
   if (place.length) out.push(rail('continue', 'Continue watching', 'continue', { type }, place));
 
+  // Watchlist is the household's shelf by default, folded into every screen the way Continue watching
+  // is: an explicit `watchviewer` names another viewer's list, and the screen's medium decides what
+  // the rail can hold (films on Movies, episodes on TV, both on Home).
+  const saved = watchlistOf(db, watchViewerOf(q.watchviewer) || HOUSE_VIEWER).items
+    .filter((r) => (type === 'movie' ? r.kind === 'movie' : type === 'series' ? r.kind === 'episode' : true));
+  if (saved.length) out.push(rail('watchlist', 'Watchlist', 'watchlist', { type }, saved.slice(0, RAIL)));
+
   // Recently added: the scan's insert order, so the file it has just found leads the rail (D2, D6).
   const added = shelf.slice().sort(SORTS.added);
   if (added.length >= MIN_RAIL) out.push(rail('added', 'Recently added', 'added', { type, sort: 'added' }, added.slice(0, RAIL)));
@@ -440,6 +447,83 @@ export function positionOf(db, viewer, item) {
   };
 }
 
+/** The viewer a watchlist belongs to when the request names none: one household, one list. */
+export const HOUSE_VIEWER = 'house';
+
+/**
+ * The watchlist viewer id: the explicit one when the request names one, `house` when it names none.
+ * A blank value is "none" (an untouched form field), and an id the progress routes would refuse is
+ * refused here too - null, which the route answers as 400.
+ */
+function watchViewerOf(v) {
+  const s = typeof v === 'string' ? v.trim() : '';
+  if (!s) return HOUSE_VIEWER;
+  return viewerOf(s);
+}
+
+/** How many saved titles one watchlist read answers; the rail draws its own cap on top. */
+const WATCHLIST_LIMIT = 200;
+
+/**
+ * One viewer's saved titles, newest save first -> { items, total }.
+ *
+ * A saved thing is a catalogue title: a film is its own item, and an episode is listed as itself with
+ * its series beside it - the two kinds the On Demand catalogue draws. The `file` stamp is the rule
+ * `/vod/` serves by (`fileAt`), so a saved title whose file is gone still draws as a tile that will
+ * not play rather than as a button that 404s.
+ */
+export function watchlistOf(db, viewer) {
+  const who = watchViewerOf(viewer);
+  if (!who) return { items: [], total: 0 };
+  const rows = db.prepare(`SELECT w.item_id AS id, w.added,
+      i.kind, i.title, i.year, i.genres, i.runtime, i.poster, i.path, i.season, i.episode,
+      l.path AS lib_root, s.title AS show_title, s.poster AS show_poster
+    FROM watchlist w
+    JOIN items i ON i.id=w.item_id
+    LEFT JOIN shows s ON s.id=i.show_id
+    LEFT JOIN libraries l ON l.id=i.library_id
+    WHERE w.viewer=? AND i.kind IN ('movie','episode')
+    ORDER BY w.added DESC, w.item_id DESC`).all(who);
+  const items = rows.map((r) => ({
+    key: `w${r.id}`, kind: r.kind, id: r.id, title: r.title || r.show_title || 'Untitled',
+    showTitle: r.kind === 'episode' ? r.show_title || null : null,
+    season: r.season ?? null, episode: r.episode ?? null, year: r.year ?? null,
+    genres: listOf(r.genres), runtime: r.runtime || 0, episodes: 0, newest: 0,
+    posterId: r.poster || r.show_poster ? r.id : null,
+    file: !!fileAt(r.path, r.lib_root),
+    added: r.added,
+  }));
+  return { items: items.slice(0, WATCHLIST_LIMIT), total: items.length };
+}
+
+/**
+ * Add one title to a viewer's watchlist -> { item, watchlisted: true }, or null when the library
+ * does not hold a film or episode with that id. The write is idempotent: saving a title twice keeps
+ * the first save, because `added` is what the rail orders by.
+ */
+export function addToWatchlist(db, { viewer, item } = {}) {
+  const who = watchViewerOf(viewer);
+  const id = Number(item);
+  if (!who || !Number.isInteger(id)) return null;
+  const row = db.prepare('SELECT kind FROM items WHERE id=?').get(id);
+  if (!row || !['movie', 'episode'].includes(row.kind)) return null;
+  db.prepare(`INSERT INTO watchlist (viewer, item_id, added) VALUES (?,?,?)
+    ON CONFLICT(viewer, item_id) DO NOTHING`).run(who, id, Math.floor(Date.now() / 1000));
+  return { item: id, watchlisted: true };
+}
+
+/**
+ * Remove one title from a viewer's watchlist -> { item, watchlisted: false }. Idempotent: removing a
+ * title nobody saved is not an error, so a second click answers the same thing as the first.
+ */
+export function removeFromWatchlist(db, { viewer, item } = {}) {
+  const who = watchViewerOf(viewer);
+  const id = Number(item);
+  if (!who || !Number.isInteger(id)) return null;
+  db.prepare('DELETE FROM watchlist WHERE viewer=? AND item_id=?').run(who, id);
+  return { item: id, watchlisted: false };
+}
+
 /**
  * The read routes, plus the position pair. `/api/items/:id` and `/api/art/:id` already answer the
  * detail page's metadata and picture, so only what they cannot express is here: a list, a series with
@@ -455,7 +539,7 @@ export function registerOnDemand(app, db) {
   // the query - a shelf's order belongs to the server's calendar, not to a client's (ODPL A2).
   app.get('/api/ondemand/rows', (req) => {
     const q = req.query || {};
-    return rows(db, { screen: q.screen, viewer: q.viewer });
+    return rows(db, { screen: q.screen, viewer: q.viewer, watchviewer: q.watchviewer });
   });
   app.get('/api/shows/:id', (req, reply) => {
     const s = series(db, req.params.id);
@@ -492,6 +576,34 @@ export function registerOnDemand(app, db) {
     if (!viewer) return reply.code(400).send({ error: 'a viewer id is required' });
     if (!Number.isInteger(item)) return reply.code(400).send({ error: 'item must be an item id' });
     return { item, ...positionOf(db, viewer, item) };
+  });
+
+  // The watchlist is the household's by default: a request that names no viewer reads and writes the
+  // `house` list, and an explicit `viewer=` keeps a list of its own beside it.
+  app.get('/api/ondemand/watchlist', (req, reply) => {
+    const who = watchViewerOf(req.query?.viewer);
+    if (!who) return reply.code(400).send({ error: 'a viewer id is 64 characters at most' });
+    return watchlistOf(db, who);
+  });
+
+  app.post('/api/ondemand/watchlist', (req, reply) => {
+    const b = req.body || {};
+    const who = watchViewerOf(b.viewer);
+    const item = Number(b.item);
+    if (!who) return reply.code(400).send({ error: 'a viewer id is 64 characters at most' });
+    if (!Number.isInteger(item)) return reply.code(400).send({ error: 'item must be an item id' });
+    const r = addToWatchlist(db, { viewer: who, item });
+    if (!r) return reply.code(404).send({ error: 'no such film or episode' });
+    return { ok: true, ...r };
+  });
+
+  app.delete('/api/ondemand/watchlist', (req, reply) => {
+    const q = req.query || {}, b = req.body || {};
+    const who = watchViewerOf(q.viewer ?? b.viewer);
+    const item = Number(q.item ?? b.item);
+    if (!who) return reply.code(400).send({ error: 'a viewer id is 64 characters at most' });
+    if (!Number.isInteger(item)) return reply.code(400).send({ error: 'item must be an item id' });
+    return { ok: true, ...removeFromWatchlist(db, { viewer: who, item }) };
   });
 }
 

@@ -378,7 +378,7 @@ function renderOnDemand() {
 const odHeadFx = () => ({ screen: odScreen, back: odBack });
 
 /** What a tile, a button or an episode row does. Built per render, so a stale closure cannot survive. */
-const odViewFx = () => ({ open: odOpen, play: odPlay, series: odOpenSeries, episode: odOpenEpisode, back: odBack, rail: odOpenRail, page: odPage });
+const odViewFx = () => ({ open: odOpen, play: odPlay, series: odOpenSeries, episode: odOpenEpisode, back: odBack, rail: odOpenRail, page: odPage, watchlist: odWatchlistToggle });
 
 /**
  * One screen of the library: Home, the films or the series. The cursor goes back to the first tile of
@@ -438,6 +438,10 @@ function odItem(it, meta) {
 /** One viewer's place in one file, or zeroes. Nothing stored is an ordinary answer, not an error. */
 const odPlace = (id) => api(`/api/ondemand/progress?viewer=${encodeURIComponent(viewer)}&item=${id}`).catch(() => null);
 
+/** The household's watchlist (the routes default `viewer` to `house`), and whether one title is on it. */
+const odWatchlist = () => api('/api/ondemand/watchlist').catch(() => null);
+const odIsSaved = (saved, id) => !!(saved?.items || []).some((r) => r.id === id);
+
 /** The rail under a title page: other catalogue rows sharing its first genre, the page itself left out. */
 async function odRelated(genre, self) {
   if (!genre) return [];
@@ -448,9 +452,12 @@ async function odRelated(genre, self) {
 /** A tile: a series opens its own page, a film (or an episode row) its detail page. */
 async function odOpen(it) {
   if (it.kind === 'series') return odOpenSeries(it.id);
-  const [meta, place] = await Promise.all([api(`/api/items/${it.id}`).catch(() => null), odPlace(it.id)]);
+  const [meta, place, saved] = await Promise.all([
+    api(`/api/items/${it.id}`).catch(() => null), odPlace(it.id), odWatchlist(),
+  ]);
   S.ond.from = S.ond.view === 'rails' ? 'rails' : 'grid'; // where Back returns to
   S.ond.item = odItem(it, meta);
+  S.ond.item.watchlisted = odIsSaved(saved, it.id);
   S.ond.place = place || { position: 0, duration: null };
   S.ond.item.related = await odRelated(S.ond.item.genres?.[0], { kind: S.ond.item.kind, id: S.ond.item.id });
   S.ond.view = 'detail';
@@ -473,11 +480,24 @@ async function odShowItem(id) {
   setMode('ondemand');
   if (meta.kind === 'series') return odOpenSeries(item);
   S.ond.from = S.ond.view === 'rails' ? 'rails' : 'grid'; // where Back returns to
+  const [place, saved] = await Promise.all([odPlace(item), odWatchlist()]);
   S.ond.item = odItem({ id: item, kind: meta.kind, posterId: item }, meta);
-  S.ond.place = await odPlace(item) || { position: 0, duration: null };
+  S.ond.item.watchlisted = odIsSaved(saved, item);
+  S.ond.place = place || { position: 0, duration: null };
   S.ond.item.related = await odRelated(S.ond.item.genres?.[0], { kind: S.ond.item.kind, id: S.ond.item.id });
   S.ond.view = 'detail';
   renderGuide();
+}
+
+/** Add or remove one title on the household watchlist, then redraw; the rails behind refresh too. */
+async function odWatchlistToggle(it) {
+  const want = !it.watchlisted;
+  try {
+    if (want) await api('/api/ondemand/watchlist', { method: 'POST', body: { item: it.id } });
+    else await api(`/api/ondemand/watchlist?item=${it.id}`, { method: 'DELETE' });
+    it.watchlisted = want;
+    odLoad(); // redraws this page and refreshes the screen behind it, so Back is not stale
+  } catch (e) { say(`Cannot update the watchlist: ${e.message}`); }
 }
 
 /** Go to Series: its own page, with the seasons and episodes the route returned. */
@@ -494,8 +514,11 @@ async function odOpenSeries(showId) {
 
 /** One episode from the series page: its own detail, with the way back to its series (`showId`). */
 async function odOpenEpisode(e, showId) {
-  const [meta, place] = await Promise.all([api(`/api/items/${e.id}`).catch(() => null), odPlace(e.id)]);
+  const [meta, place, saved] = await Promise.all([
+    api(`/api/items/${e.id}`).catch(() => null), odPlace(e.id), odWatchlist(),
+  ]);
   S.ond.item = odItem({ ...e, kind: 'episode', posterId: S.ond.series?.posterId ?? null, showId }, meta);
+  S.ond.item.watchlisted = odIsSaved(saved, e.id);
   S.ond.place = place || { position: 0, duration: null };
   S.ond.item.related = await odRelated(S.ond.item.genres?.[0], { kind: S.ond.item.kind, id: S.ond.item.id });
   S.ond.view = 'detail';

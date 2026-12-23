@@ -13,6 +13,7 @@ here.
 
 ### Added
 
+- **A household watchlist on the On Demand screen.** `GET /api/ondemand/watchlist?viewer=`, `POST` and `DELETE` save and remove titles, the list is folded into `/api/ondemand/rows` as a **Watchlist** rail on Home, Movies and TV Shows, and a film or episode page has an Add/Remove Watchlist button. A request that names no viewer saves to the household (`house`) list, while an explicit `viewer=` keeps a separate list; the `watchlist` table persists it across restarts. Proved by `npm test`.
 - **A film, series and episode page shows the metadata the scanner stores.** The title pages draw
   rating, certification, runtime, genres, studios and cast, a rail of titles sharing the first genre,
   and each episode row its plot and rating; `GET /api/shows/:id` now names `cast` and `runtime` and
