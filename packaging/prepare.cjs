@@ -24,6 +24,9 @@ const PINS = path.join(ROOT, 'desktop', 'build', 'dep-pins.nsh');
 const NODE_NAME = process.platform === 'win32' ? 'node.exe' : 'node';
 // main.js:565-568 (startEmbedded) looks for this exact name, so a machine that has the font elsewhere can point at it.
 const FONT_NAME = 'DejaVuSans-Bold.ttf';
+// The three root files every installer and package carries (RR-30): the license, the notice, and the
+// third-party list the build ships beside them.
+const NOTICES = ['LICENSE', 'NOTICE', 'THIRD-PARTY.md'];
 const FONT_SOURCES = [
   '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
   '/usr/share/fonts/TTF/DejaVuSans-Bold.ttf',
@@ -44,6 +47,9 @@ function plan(o = {}) {
     steps.push({ what: dir, from: path.join(root, dir), to: path.join(out, dir) });
   }
   steps.push({ what: 'package.json', from: path.join(root, 'package.json'), to: path.join(out, 'package.json') });
+  for (const name of NOTICES) {
+    steps.push({ what: name, from: path.join(root, name), to: path.join(out, name) });
+  }
   const font = [o.fontSource, process.env.VIDEODYNE_FONT_SOURCE, ...FONT_SOURCES].filter(Boolean).find((f) => exists(f));
   steps.push(font
     ? { what: 'font', from: font, to: path.join(out, 'fonts', FONT_NAME) }
@@ -53,7 +59,7 @@ function plan(o = {}) {
 
 /** What the caller got wrong, in the words of the command that fixes it. */
 function missing(steps, exists) {
-  const needed = steps.filter((s) => s.from && ['src', 'public', 'tools', 'package.json', 'node_modules'].includes(s.what));
+  const needed = steps.filter((s) => s.from && ['src', 'public', 'tools', 'package.json', 'node_modules', ...NOTICES].includes(s.what));
   return needed.filter((s) => !exists(s.from)).map((s) => `${s.what}: ${s.from} is not there`
     + (s.what === 'node_modules' ? ' - run `npm ci` at the repository root first' : ''));
 }
@@ -115,6 +121,7 @@ module.exports.writePins = writePins;
 module.exports.OUT = OUT;
 module.exports.PINS = PINS;
 module.exports.FONT_NAME = FONT_NAME;
+module.exports.NOTICES = NOTICES;
 
 if (require.main === module) {
   const check = process.argv.includes('--check');
