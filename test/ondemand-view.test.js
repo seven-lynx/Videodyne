@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import {
   SORTS, TYPES, SCREENS, PAGE, BACK, newState, listUrl, rowsUrl, railState, clock, resumeLabel, progressFraction,
   chips, grid, rails, detail, seriesView, flatEpisodes, nextEpisode, heroOf, hero, pageHeader, scopeTitle,
-  fitStrip, railPager, odInfo, tracksMenu,
+  fitStrip, railPager, odInfo, tracksMenu, SPEEDS, speedStep, speedLabel, resumePrompt, nextUpCard, carryTracks,
 } from '../public/ondemand.js';
 
 // The library view is drawn by a module no browser test can reach - there is no browser here - so it is
@@ -331,6 +331,75 @@ test('the player asks for the file tracks, attaches a track, and tells the pipe 
   assert.match(app, /q\.set\('subs', 'off'\)/, 'the client draws the subtitle, so the server burns none');
   assert.match(app, /h\('track', \{ kind: 'subtitles'/);
   assert.match(app, /od\.tracksMenu\(h, S\.playingVod\.tracks/);
+});
+
+test('the player steps its speed through the five settings and says which one it is on', () => {
+  assert.deepEqual(SPEEDS, [0.5, 1, 1.25, 1.5, 2]);
+  assert.equal(speedStep(1, 1), 1.25);
+  assert.equal(speedStep(1.25, 1), 1.5);
+  assert.equal(speedStep(2, 1), 2, 'the top does not wrap to the bottom');
+  assert.equal(speedStep(0.5, -1), 0.5);
+  assert.equal(speedStep(1, -1), 0.5);
+  assert.equal(speedStep('nonsense', 1), 1.25, 'an unknown speed starts from 1x');
+  assert.equal(speedLabel(1), '1x');
+  assert.equal(speedLabel(0.5), '0.5x');
+  assert.equal(speedLabel(1.25), '1.25x');
+});
+
+test('the resume prompt offers Resume or Play from beginning, and the countdown card offers Play now or Cancel', () => {
+  const picked = [];
+  const rp = resumePrompt(h, { title: 'Arrival', runtime: 6900 }, { position: 1200, duration: 6900 },
+    { resume: () => picked.push('resume'), restart: () => picked.push('restart') });
+  assert.match(text(rp), /Arrival/);
+  assert.match(text(rp), /Resume at 20:00/);
+  assert.match(text(rp), /Play from beginning/);
+  nodes(rp, 'rp-resume')[0].props.onclick();
+  nodes(rp, 'rp-restart')[0].props.onclick();
+  assert.deepEqual(picked, ['resume', 'restart']);
+
+  const next = { season: 2, episode: 3, title: 'The Garden' };
+  const card = nextUpCard(h, next, 7, { play: () => picked.push('play'), cancel: () => picked.push('cancel') });
+  assert.match(text(card), /Up next in 7s/);
+  assert.match(text(card), /S2E3 · The Garden/);
+  assert.match(text(card), /Play now/);
+  assert.match(text(card), /Cancel/);
+  nodes(card, 'nextup-play')[0].props.onclick();
+  nodes(card, 'nextup-x')[0].props.onclick();
+  assert.deepEqual(picked.slice(2), ['play', 'cancel']);
+  assert.match(text(nextUpCard(h, next, 0, { play() {}, cancel() {} })), /Up next/);
+});
+
+test('the chosen audio and subtitle track carries into the next episode', () => {
+  const prev = {
+    tracks: {
+      audio: [{ index: 0, lang: 'eng', title: '' }, { index: 1, lang: 'jpn', title: 'Japanese' }],
+      subs: [{ index: 0, source: 'sidecar', lang: 'eng', title: 'film.en.srt' }],
+    },
+    sel: { audio: 1, sub: 0 },
+  };
+  const same = carryTracks(prev, {
+    audio: [{ index: 0, lang: 'eng', title: '' }, { index: 1, lang: 'jpn', title: 'Japanese' }],
+    subs: [
+      { index: 0, source: 'sidecar', lang: 'eng', title: 'next.en.srt' },
+      { index: 1, source: 'sidecar', lang: 'eng', title: 'film.en.srt' },
+    ],
+  });
+  assert.deepEqual(same, { audio: 1, sub: 1 }, 'matched by language and title, not index alone');
+  assert.deepEqual(carryTracks(prev, {
+    audio: [{ index: 0, lang: 'jpn', title: 'Japanese' }, { index: 1, lang: 'eng', title: '' }],
+    subs: [],
+  }), { audio: 0, sub: null }, 'a subtitle the next episode does not carry reads as Off');
+  assert.deepEqual(carryTracks(prev, { audio: [{ index: 0, lang: 'eng', title: '' }], subs: [] }),
+    { audio: 0, sub: null }, 'a missing audio label falls back to the same index, clamped');
+});
+
+test('the player wires the speed button, the countdown and the resume prompt (S5)', () => {
+  const app = fs.readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  assert.match(app, /transportEls\.speed = btn\('1x', 'Playback speed'/);
+  assert.match(app, /od\.nextUpCard\(h, next, left/);
+  assert.match(app, /od\.resumePrompt\(h, r\.it, r\.place/);
+  assert.match(app, /od\.carryTracks\(carried, tracks\)/);
+  assert.match(app, /applySpeed\(\)/);
 });
 
 test('the item page draws the watchlist button in both states, and the rail is hidden from See all', () => {

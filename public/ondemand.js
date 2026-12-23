@@ -398,6 +398,77 @@ export function nextEpisode(s, id) {
   return at < 0 ? null : flat[at + 1] || null;
 }
 
+/** Playback speeds the film and episode player steps through (S5). */
+export const SPEEDS = [0.5, 1, 1.25, 1.5, 2];
+
+/** The next speed in `dir` (+1 faster, -1 slower), clamped at the ends rather than wrapping past 2x to 0.5x. */
+export function speedStep(current, dir = 1) {
+  const now = Number(current) || 1;
+  let at = 1;
+  SPEEDS.forEach((s, i) => { if (Math.abs(s - now) < Math.abs(SPEEDS[at] - now)) at = i; });
+  const next = Math.max(0, Math.min(SPEEDS.length - 1, at + (dir < 0 ? -1 : 1)));
+  return SPEEDS[next];
+}
+
+/** What the transport's speed button says: `1x`, `1.25x`, `0.5x`. */
+export const speedLabel = (s) => `${Number(s) || 1}x`;
+
+/**
+ * The resume prompt (S5): a partly-watched title opened at the start offers **Resume** at its saved place
+ * or **Play from beginning**. The host decides when it is shown and what the two buttons do.
+ */
+export function resumePrompt(h, it, place, on) {
+  const at = Number(place?.position) || 0;
+  const dur = Number(place?.duration) || Number(it?.runtime) || 0;
+  return h('div', { class: 'resumeprompt' },
+    h('div', { class: 'rptitle' }, it?.title || 'Untitled'),
+    h('div', { class: 'rpsub' }, `You stopped at ${clock(at)}`),
+    h('div', { class: 'rpbtns' },
+      h('button', { class: 'rp-resume', onclick: () => on.resume() }, resumeLabel(at, dur)),
+      h('button', { class: 'rp-restart', onclick: () => on.restart() }, 'Play from beginning')));
+}
+
+/**
+ * The next-episode countdown card (S5): the episode that follows, how many seconds until it plays, and
+ * **Play now** / **Cancel** (Cancel keeps the stopped picture). The host owns the clock and the play.
+ */
+export function nextUpCard(h, next, left, on) {
+  const where = next?.season != null && next?.episode != null ? `S${next.season}E${next.episode}` : '';
+  const n = Math.max(0, Math.ceil(Number(left) || 0));
+  return h('div', { class: 'nextup-card' },
+    h('div', { class: 'nextup-sub' }, n > 0 ? `Up next in ${n}s` : 'Up next'),
+    h('div', { class: 'nextup-title' }, [where, next?.title || 'Untitled'].filter(Boolean).join(' · ')),
+    h('div', { class: 'nextup-btns' },
+      h('button', { class: 'nextup-play', onclick: () => on.play() }, 'Play now'),
+      h('button', { class: 'nextup-x', title: 'Not now', onclick: () => on.cancel() }, 'Cancel')));
+}
+
+/**
+ * The audio and subtitle choice carried from one episode to the next (S5): matched by language and title
+ * first, so a re-encode that reorders streams keeps the same track, and the same index when the next
+ * file has no matching label. A chosen subtitle the next episode does not carry reads as Off.
+ */
+export function carryTracks(prev, nextTracks) {
+  const sel = prev?.sel || {};
+  const pick = (wasList, now, at) => {
+    if (!now?.length) return 0;
+    const was = wasList?.[at];
+    if (was) {
+      const hit = now.findIndex((t) => (t.lang || '') === (was.lang || '') && (t.title || '') === (was.title || ''));
+      if (hit >= 0) return hit;
+    }
+    return Math.max(0, Math.min(now.length - 1, Number(at) || 0));
+  };
+  const audio = pick(prev?.tracks?.audio, nextTracks?.audio, sel.audio ?? 0);
+  let sub = null;
+  const wasSub = sel.sub != null ? prev?.tracks?.subs?.[sel.sub] : null;
+  if (wasSub) {
+    const hit = (nextTracks?.subs || []).findIndex((t) => t.source === wasSub.source && (t.lang || '') === (wasSub.lang || '') && (t.title || '') === (wasSub.title || ''));
+    if (hit >= 0) sub = hit;
+  }
+  return { audio, sub };
+}
+
 /**
  * The player's Subtitles/Audio menu (S4): the file's subtitle tracks (Off first) and its audio tracks, as
  * one panel the transport can show over the picture. `tracks` is the answer from `GET /vod/:id/tracks`,
@@ -468,7 +539,7 @@ export function detail(h, art, it, place, on) {
       h('div', { class: 'odacts' },
         serve
           ? [
-            h('button', { class: 'sm on', onclick: () => on.play(it, 0) }, 'Play from beginning'),
+            h('button', { class: 'sm on', onclick: () => on.play(it, 0, { choice: true }) }, 'Play from beginning'),
             at >= BACK ? h('button', { class: 'sm', onclick: () => on.play(it, at) }, resumeLabel(at, dur)) : null,
             h('a', { class: 'sm', href: `/vod/${it.id}/file?download=1` }, 'Download'),
             it.showId ? h('button', { class: 'sm', onclick: () => on.series(it.showId) }, 'Go to Series') : null,

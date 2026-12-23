@@ -134,6 +134,16 @@ button, input, select, textarea { font: inherit; color: inherit; text-transform:
   background: rgba(0, 0, 0, .55); color: #fff; font-weight: 700; cursor: pointer; }
 .nextup-btns button:hover, .nextup-btns button:focus-visible { background: rgba(0, 0, 0, .8); }
 .player:fullscreen .nextup { bottom: 92px; font-size: 1.25em; }
+/* The resume prompt (S5): a partly-watched title opened at the start asks Resume or Play from beginning. */
+.resumepromptwrap { position: absolute; inset: 0; z-index: 8; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+.resumepromptwrap.hidden { display: none; }
+.resumeprompt { pointer-events: auto; width: min(420px, 82vw); padding: 16px 20px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, .28); background: rgba(0, 0, 0, .78); color: #fff; text-align: center; }
+.rptitle { font-weight: 700; font-size: 1.05em; }
+.rpsub { color: var(--dim); margin: 4px 0 12px; }
+.rpbtns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.rpbtns button { padding: 7px 16px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .45); background: rgba(0, 0, 0, .55); color: #fff; font-weight: 700; cursor: pointer; }
+.rpbtns button:hover, .rpbtns button:focus-visible { background: rgba(0, 0, 0, .85); }
+.rp-resume { border-color: var(--accent) !important; }
 /* TV mode's way out (desktop/main.js, "TV mode"): the shell is on the whole screen, so something on the
    screen has to close it. The footer carries the button while the guide is up (index.html, `#tvExit`), and
    this chip carries it while the picture fills the screen instead - bottom right, on the same kind of plate
@@ -519,3 +529,4 @@ textarea { width: 100%; min-height: 80px; }
 .player:fullscreen.fs-idle { cursor: none; }
 .player:fullscreen.fs-idle .osd, .player:fullscreen.fs-idle .transport, .player:fullscreen.fs-idle .nextup { opacity: 0; pointer-events: none; }
 .player:fullscreen.fs-idle .trkmenuwrap { opacity: 0; pointer-events: none; }
+.player:fullscreen.fs-idle .nextup-card { opacity: 0; pointer-events: none; }

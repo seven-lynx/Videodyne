@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveKey, PLAYER, GUIDE, SHARED, CARD, ONDEMAND, FILM, VOLUME_STEP, SEEK_STEP } from '../public/keymap.js';
+import { resolveKey, PLAYER, GUIDE, SHARED, CARD, ONDEMAND, FILM, RESUME, NEXTUP, VOLUME_STEP, SEEK_STEP } from '../public/keymap.js';
 
 // The web player's key map is one exported table (`public/keymap.js`, D4) so this file can prove every
 // key resolves to its action. The listener itself cannot be tested - `public/app.js` reads the document
@@ -11,7 +11,7 @@ import { resolveKey, PLAYER, GUIDE, SHARED, CARD, ONDEMAND, FILM, VOLUME_STEP, S
 const press = (key, ctx = {}) => resolveKey(key, ctx);
 
 test('every key in the table resolves to the action the table gives it', () => {
-  const cases = [[PLAYER, { fullscreen: true }], [GUIDE, {}], [SHARED, { fullscreen: true }], [SHARED, {}], [CARD, { card: true }], [ONDEMAND, { ondemand: true }], [FILM, { film: true }]];
+  const cases = [[PLAYER, { fullscreen: true }], [GUIDE, {}], [SHARED, { fullscreen: true }], [SHARED, {}], [CARD, { card: true }], [ONDEMAND, { ondemand: true }], [FILM, { film: true }], [RESUME, { prompt: true }], [NEXTUP, { nextup: true }]];
   for (const [table, ctx] of cases) {
     for (const [key, [action, step]] of Object.entries(table)) {
       assert.deepEqual(press(key, ctx), { action, step }, `${key} does not resolve to ${action} with ${JSON.stringify(ctx)}`);
@@ -146,4 +146,23 @@ test('with a film playing the arrows scrub it, and OK is play/pause', () => {
     'Up and Down still browse the library while a film plays in the window');
   assert.equal(resolveKey('ArrowLeft', {}).action, 'browse-programme', 'and with no film the guide is untouched');
   assert.equal(FILM.Escape, undefined, 'Esc is the browser leaving fullscreen, never a stop');
+});
+
+// S5: playback is first class. The film table gains the speed steps and the next-episode keys, and the
+// resume prompt and the countdown each claim Enter and Escape while they are up.
+test('a film answers the speed and next-episode keys, and a prompt or countdown claims Enter and Escape', () => {
+  assert.deepEqual(press('>', { film: true }), { action: 'speed', step: 1 }, 'faster');
+  assert.deepEqual(press('<', { film: true }), { action: 'speed', step: -1 }, 'slower');
+  assert.deepEqual(press('n', { film: true }), { action: 'next-episode', step: 0 });
+  assert.deepEqual(press('x', { film: true }), { action: 'cancel-next', step: 0 });
+  assert.deepEqual(press('>', { film: true, fullscreen: true }), { action: 'speed', step: 1 });
+  assert.equal(press('>', {}), null, 'the speed keys are the film\'s, not the guide\'s');
+  assert.equal(press('n', {}), null);
+
+  assert.deepEqual(press('Enter', { film: true, prompt: true }), { action: 'resume', step: 0 }, 'the resume prompt');
+  assert.deepEqual(press('Escape', { film: true, prompt: true }), { action: 'restart', step: 0 });
+
+  assert.deepEqual(press('Enter', { film: true, nextup: true }), { action: 'next-episode', step: 0 }, 'the countdown');
+  assert.deepEqual(press('Escape', { film: true, nextup: true }), { action: 'cancel-next', step: 0 });
+  assert.deepEqual(press('x', { film: true, nextup: true }), { action: 'cancel-next', step: 0 });
 });

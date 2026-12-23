@@ -752,17 +752,64 @@ function toggleTracksMenu() {
 }
 const odTracksFx = () => ({ sub: odPickSub, audio: odPickAudio });
 
+/** Apply the chosen playback speed to the element; called at every start and resume, so a pause keeps it (S5). */
+function applySpeed() {
+  if (S.playingVod) video.playbackRate = Number(S.playingVod.speed) || 1;
+}
+/** Step the film's speed through SPEEDS (+1 faster, -1 slower) and say where it landed. */
+function odSetSpeed(dir) {
+  const p = S.playingVod;
+  if (!p) return;
+  p.speed = od.speedStep(p.speed || 1, dir);
+  applySpeed();
+  say(`Speed ${od.speedLabel(p.speed)}`, 1500);
+  paintTransport();
+}
+
+// ---- the resume prompt (S5): a partly-watched title opened at the start asks first
+let resumePrompt = null;
+const resumePromptEl = h('div', { class: 'resumepromptwrap hidden' });
+$('#player').append(resumePromptEl);
+function paintResumePrompt() {
+  if (!resumePrompt) { resumePromptEl.classList.add('hidden'); resumePromptEl.replaceChildren(); return; }
+  const r = resumePrompt;
+  resumePromptEl.replaceChildren(od.resumePrompt(h, r.it, r.place, {
+    resume: () => chooseResume(true),
+    restart: () => chooseResume(false),
+  }));
+  resumePromptEl.classList.remove('hidden');
+}
+function chooseResume(usePlace) {
+  const r = resumePrompt;
+  if (!r) return;
+  resumePrompt = null;
+  paintResumePrompt();
+  odPlay(r.it, usePlace ? Number(r.place.position) || 0 : 0, { ...r.opts, choice: true });
+}
+
 /**
  * Play one file. The server decides the rung of the ladder (`GET /vod/:id/verdict`, answered from the
  * same cached probe the pipe uses): `direct` is the file itself, so the browser seeks with `Range` and no
  * encoder ever starts; `remux`/`transcode` is the pipe, which begins where it is told. A refusal - the
  * cap, or a file that went away - is said out loud rather than shown as a black picture.
  */
-async function odPlay(it, from) {
+async function odPlay(it, from, opts = {}) {
   // A row the catalogue stamped `file: false` has nothing to serve - a stream address, a path outside its
   // shelf, a file deleted since the scan - so the verdict for it is a 404 and this is the round trip the
   // stamp exists to save (#198). A server that sends no stamp answers exactly as it did.
   if (it.file === false) { say('Cannot play that: there is no file for it.'); return; }
+  const startAt = Math.max(0, Math.round(Number(from) || 0));
+  // Opened at the start with a saved place, the player asks first: **Resume** or **Play from beginning**
+  // (S5). A carried episode, a chosen start or an explicit from-beginning skips the prompt.
+  if (!opts.choice && !opts.carry && startAt === 0) {
+    const place = await odPlace(it.id);
+    if (place && (Number(place.position) || 0) >= od.BACK && !place.done) {
+      resumePrompt = { it, place, opts };
+      paintResumePrompt();
+      showOsd();
+      return;
+    }
+  }
   let v, tracks = null;
   try {
     [v, tracks] = await Promise.all([
@@ -770,10 +817,11 @@ async function odPlay(it, from) {
       api(`/vod/${it.id}/tracks`).catch(() => null),
     ]);
   } catch (e) { say(`Cannot play that: ${e.message}`); return; }
-  const at = Math.max(0, Math.round(Number(from) || 0));
+  const at = startAt;
   if (autoFullscreen()) goFullscreen(); // before any await: this needs the click it came from
   leave(); // the guide's channel, if one was playing: this file is its own source
   S.playing = null;
+  const carried = opts.carry;
   const p = {
     id: it.id, title: it.title, mode: v.mode, url: '',
     // an episode keeps the series it belongs to and where it sits in it, so its end can offer the next one
@@ -784,18 +832,22 @@ async function odPlay(it, from) {
     base: v.mode === 'direct' ? 0 : at,
     dur: Number(v.duration) || 0, // the probe's, from the verdict: the pipe itself reports `Infinity`
     tracks,
-    sel: {
+    sel: carried ? od.carryTracks(carried, tracks) : {
       audio: Number.isInteger(tracks?.defaults?.audio) ? tracks.defaults.audio : 0,
       sub: tracks?.defaults?.sub ?? null,
     },
+    speed: Number(carried?.speed) || 1, // S5: the speed carries into the next episode too
   };
   p.url = v.mode === 'direct' ? `/vod/${it.id}/file` : odStreamUrl(p, at);
   S.playingVod = p;
+  resumePrompt = null;
+  paintResumePrompt();
   document.querySelectorAll('.chan').forEach((e) => e.classList.remove('playing'));
   $('#nosignal').classList.add('hidden');
   S.hls?.destroy(); S.hls = null; // hls.js is the live guide's, never a file's
   video.src = p.url;
   applySubTrack();
+  applySpeed();
   paintTransport();
   if (at > 0 && v.mode === 'direct') video.addEventListener('loadedmetadata', () => { video.currentTime = at; }, { once: true });
   wantPlay();
@@ -841,17 +893,34 @@ function nextUpName(e) {
   const where = e.season != null && e.episode != null ? `S${e.season}E${e.episode}` : '';
   return [where, e.title || 'Untitled'].filter(Boolean).join(' · ');
 }
-function hideNextUp() { nextUpEl.classList.add('hidden'); nextUpEl.replaceChildren(); }
+// The countdown (S5): the card counts down `NEXTUP_SECONDS`, starts the next episode at zero, and Cancel
+// keeps the stopped picture - the end card stays hidden because `nextUpFor` already remembers this stop.
+const NEXTUP_SECONDS = 10;
+let nextUpTimer = null, nextUpOpen = false, nextUpNext = null;
+function clearNextUpTimer() { clearInterval(nextUpTimer); nextUpTimer = null; }
+function hideNextUp() { clearNextUpTimer(); nextUpOpen = false; nextUpNext = null; nextUpEl.classList.add('hidden'); nextUpEl.replaceChildren(); }
+function cancelNextUp() { hideNextUp(); } // Cancel keeps the stopped picture and the end card hidden
+function startNextEpisode() {
+  const p = S.playingVod, next = nextUpNext;
+  clearNextUpTimer();
+  nextUpEl.classList.add('hidden'); nextUpEl.replaceChildren(); nextUpOpen = false; nextUpNext = null;
+  if (!p || !next) return;
+  odPlay(next, 0, { carry: p }); // the chosen audio, subtitle and speed carry into the next episode (S5)
+}
 function paintNextUp(next) {
-  nextUpEl.replaceChildren(
-    h('div', { class: 'nextup-sub' }, 'Up next'),
-    h('div', { class: 'nextup-title' }, nextUpName(next)),
-    h('div', { class: 'nextup-btns' }, [
-      h('button', { class: 'nextup-play', onclick: () => { hideNextUp(); odPlay(next, 0); } }, 'Play'),
-      h('button', { class: 'nextup-x', title: 'Not now', onclick: hideNextUp }, 'X'),
-    ]),
-  );
-  nextUpEl.classList.remove('hidden');
+  nextUpOpen = true; nextUpNext = next;
+  let left = NEXTUP_SECONDS;
+  const draw = () => {
+    nextUpEl.replaceChildren(od.nextUpCard(h, next, left, { play: startNextEpisode, cancel: cancelNextUp }));
+    nextUpEl.classList.remove('hidden');
+  };
+  draw();
+  clearNextUpTimer();
+  nextUpTimer = setInterval(() => {
+    left -= 1;
+    if (left <= 0) { clearNextUpTimer(); startNextEpisode(); return; }
+    draw();
+  }, 1000);
 }
 /** The series behind this stop: `S.ond.series` when the page asked for it, else the one answer held here. */
 async function seriesFor(showId) {
@@ -999,6 +1068,7 @@ function soundBack() {
 
 async function tryPlay() {
   if (!wantFrame || !video.paused) return;
+  applySpeed(); // a pause or a source change never resets the chosen speed (S5)
   try {
     await video.play();
   } catch (e) {
@@ -1128,6 +1198,7 @@ function leave() {
   if (odTrackEl) { odTrackEl.remove(); odTrackEl = null; }
   tracksOpen = false;
   trackMenuEl?.classList.remove('show');
+  resumePrompt = null; paintResumePrompt();
   hideNextUp(); nextUpFor = null; // an offer belongs to the stop that ended, not to what plays next (N1)
 }
 /**
@@ -1561,6 +1632,7 @@ function odSeek(sec) {
     p.url = odStreamUrl(p, at);
     video.src = p.url;
     applySubTrack();
+    applySpeed();
     wantPlay();
     say(`Starting at ${od.clock(at)}…`, 2500);
   }
@@ -1586,11 +1658,13 @@ function transportBar() {
   transportEls.left = h('span', { class: 'ttime' });
   transportEls.fill = h('i');
   transportEls.tracks = btn('CC', 'Subtitles and audio', () => toggleTracksMenu());
+  transportEls.speed = btn('1x', 'Playback speed', () => odSetSpeed(1));
   transportEls.el = h('div', { class: 'transport', id: 'transport' },
     btn('⏪', 'Back 10 seconds (,)', () => seekBy(-10)),
     transportEls.play,
     btn('⏩', 'Forward 10 seconds (.)', () => seekBy(10)),
     btn('✕', 'Stop watching (S)', () => stopPlaying()),
+    transportEls.speed,
     transportEls.tracks,
     h('div', { class: 'ttrack' }, transportEls.fill),
     transportEls.time,
@@ -1636,6 +1710,7 @@ function paintTransport() {
   if (!film && !live) return;
   transportEls.play.textContent = video.paused ? '▶' : '⏸';
   transportEls.play.title = video.paused ? 'Play (Space)' : 'Pause (Space)';
+  if (film && S.playingVod) transportEls.speed.textContent = od.speedLabel(S.playingVod.speed || 1);
   const p = transportPlace() || { at: 0, dur: 0 };
   transportEls.fill.style.width = `${p.dur > 0 ? Math.min(100, Math.max(0, (p.at / p.dur) * 100)) : 0}%`;
   transportEls.time.textContent = `${od.clock(p.at)} / ${p.dur > 0 ? od.clock(p.dur) : '—'}`;
@@ -1733,6 +1808,8 @@ addEventListener('keydown', (e) => {
     typing: /INPUT|TEXTAREA|SELECT/.test(e.target.tagName),
     modal: !$('#modal').classList.contains('hidden'),
     card: S.card,
+    prompt: !!resumePrompt, // the resume prompt answers Enter/Escape (S5)
+    nextup: nextUpOpen, // the next-episode countdown answers Enter/x/Escape (S5)
     ondemand: S.mode === 'ondemand', // the grid, its detail pages and the series page (OND O6)
     film: !!S.playingVod, // a file is playing: the arrows are its transport, not the library's (ODPL A4)
   });
@@ -1766,6 +1843,11 @@ addEventListener('keydown', (e) => {
     case 'guide': if (S.mode === 'ondemand') setMode('guide'); else exitFullscreen(); break;
     case 'stop': stopPlaying(); break;
     case 'subtitles': toggleSubtitles(); break;
+    case 'speed': odSetSpeed(act.step); break;
+    case 'next-episode': if (nextUpOpen) startNextEpisode(); break;
+    case 'cancel-next': cancelNextUp(); break;
+    case 'resume': if (resumePrompt) chooseResume(true); break;
+    case 'restart': if (resumePrompt) chooseResume(false); break;
     case 'mute': video.muted = !video.muted; soundBlocked = false; break; // the viewer's own answer ends the block
     case 'info': if (S.playing != null) toggleInfo(); break;
     case 'digit':
