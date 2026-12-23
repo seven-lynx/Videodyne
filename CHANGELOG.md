@@ -36,6 +36,9 @@ here.
   and `/vod/:id/stream`; the answer carries `transcodeReason` (`container`, `codec`, `resolution`,
   `bitrate` or `subtitle`) for a non-direct play and `null` for direct, and the same reason reaches
   the server log. Proved by `npm test`.
+- **The web UI installs on a phone as a standalone PWA.** A web app manifest served as
+  `application/manifest+json`, 180/192/512 px icons, a theme-color meta and an Apple touch icon let
+  Safari's Add to Home Screen open Videodyne in its own window with the icon and title. Proved by `npm test`.
 - **A privacy policy, and the Windows signing status on the download path.** [docs/PRIVACY.md](docs/PRIVACY.md)
   states what the server, desktop app and clients store locally and which outbound requests the code can
   make, checked against the source. The README and `desktop/README.md` now state the Windows installer's

@@ -144,6 +144,15 @@ picture, the library and Skip Ads all drew at channel 0.2.12 build 24, with the 
 | Desktop | `cd desktop; npm install; npm start` — see `desktop/README.md` |
 | Roku | side-load it: `cd roku; tar -a -c -f ..\roku.zip manifest source components images` (Roku wants `/` in the entry paths, so not `Compress-Archive`), then upload that zip at `http://<roku-ip>` with developer mode on — see `roku/README.md` |
 
+## Installing the web UI on a phone
+
+The web UI is also an installable PWA. `public/manifest.webmanifest` is served from
+`/manifest.webmanifest` as `application/manifest+json`, declares `display: standalone`, and points at
+the 192 px and 512 px icons beside the 180 px `apple-touch-icon` linked from `public/index.html`; the
+theme color is `#0a1030`. On iOS Safari, Share > Add to Home Screen opens the guide in its own window
+without browser chrome, with the Videodyne icon and title. The manifest and icons live in `public/`,
+and the packaging payload stages the same folder for the installers.
+
 ## Where the clients diverge, and why it matters
 
 - **The API is readable across origins**: `GET /api/*` and `GET /live/*` carry

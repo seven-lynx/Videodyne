@@ -29,8 +29,8 @@ test('no copy on disk differs from the master the manifest gives it', () => {
 test('a copy without a width is its master byte for byte, and one with a width is scaled from it', () => {
   const { jobs } = plan(brand);
   const scaled = jobs.filter((j) => j.width !== null).map((j) => `${j.to}@${j.width}`).sort();
-  assert.deepEqual(scaled, ['public/img/icon.png@256', 'public/img/logo.png@400'],
-    'the favicon and the header are the two copies a client draws smaller than the master');
+  assert.deepEqual(scaled, ['public/img/icon-180.png@180', 'public/img/icon-192.png@192', 'public/img/icon-512.png@512', 'public/img/icon.png@256', 'public/img/logo.png@400'],
+    'the favicon, the PWA icons and the header are the copies a client draws smaller than the master');
   for (const j of jobs.filter((j) => j.width === null)) {
     assert.ok(read(j.to).equals(read(j.from)), `${j.to} is a straight copy of ${j.from}`);
   }
