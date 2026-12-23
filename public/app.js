@@ -1073,12 +1073,13 @@ if (shellWindow) {
   document.addEventListener('fullscreenchange', paintTvExit);
 }
 
-// ---- Skip Ads: the pill over the picture while an advert break is on air.
+// ---- Skip Ads and Next song: the pill over the picture while a break or a rotation track is on air.
 // The server owns the verdict (src/skip.js): a break has to be airing, the master switch on, the channel's
 // own Ads switch on and at least two seconds left - so no client clock can put this over a programme. A
 // channel is one stream that every viewer shares, so a press cuts the break for everyone watching it.
+const nextBtn = h('button', { class: 'skipbtn hidden', id: 'nextBtn', onclick: () => nextSong() }, 'Next song');
 const skipBtn = h('button', { class: 'skipbtn hidden', id: 'skipBtn', onclick: () => skipAds() }, 'Skip Ads');
-$('#player').append(skipBtn);
+$('#player').append(h('div', { class: 'skipbar' }, nextBtn, skipBtn));
 let airing = null, airTimer = null;
 /**
  * Where a skip tells this picture to carry on from, in playlist time - the edge the encoder had reached when
@@ -1093,7 +1094,9 @@ let airing = null, airTimer = null;
 let resumeAt = 0;
 /** Draw the pill, or take it away. Hidden for a file playing here (on demand) as well as for a programme. */
 function paintSkip() {
-  skipBtn.classList.toggle('hidden', !(airing?.canSkip && S.playing != null && !S.playingVod));
+  const live = S.playing != null && !S.playingVod;
+  skipBtn.classList.toggle('hidden', !(airing?.canSkip && live));
+  nextBtn.classList.toggle('hidden', !(airing?.canNext && live));
 }
 /**
  * Hop over what is left of the break, once, when the live sync position has moved past `resumeAt` - not when
@@ -1134,6 +1137,18 @@ async function skipAds() {
     const r = await api(`/api/channels/${id}/skip`, { method: 'POST' });
     say(r.seconds ? `Skipped ${r.seconds}s of ads` : 'The break is over');
     resumeAt = edge; hopPastBreak(); // and again from LEVEL_UPDATED, once the resumed programme reaches the manifest
+    loadGuide(true).catch(() => {}); // the rest of this channel's evening moved back with the cut
+  } catch (e) { say(e.message); }
+}
+async function nextSong() {
+  const id = S.playing;
+  if (id == null) return;
+  const edge = S.hls?.levels?.[S.hls.currentLevel]?.details?.edge || 0; // the cut instant, read before the request
+  airing = null; paintSkip(); // the pill goes before the request, so a slow answer cannot leave it over the programme
+  try {
+    const r = await api(`/api/channels/${id}/next`, { method: 'POST' });
+    say(r.seconds ? `Next song: cut ${r.seconds}s` : 'Next song');
+    resumeAt = edge; hopPastBreak(); // and again from LEVEL_UPDATED, once the next track reaches the manifest
     loadGuide(true).catch(() => {}); // the rest of this channel's evening moved back with the cut
   } catch (e) { say(e.message); }
 }

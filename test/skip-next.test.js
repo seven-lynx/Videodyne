@@ -157,6 +157,15 @@ test('the next route refuses a non-rotation, a channel nobody watches and a trac
   } finally { music.close(); }
 });
 
+test('the player draws Next song beside Skip Ads from canNext', () => {
+  const web = fs.readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../public/style.css', import.meta.url), 'utf8');
+  assert.match(web, /const nextBtn = h\('button', \{ class: 'skipbtn hidden', id: 'nextBtn', onclick: \(\) => nextSong\(\) \}, 'Next song'\)/);
+  assert.match(web, /nextBtn\.classList\.toggle\('hidden', !\(airing\?\.canNext && live\)\)/);
+  assert.match(web, /api\(`\/api\/channels\/\$\{id\}\/next`, \{ method: 'POST' \}\)/);
+  assert.match(css, /\.skipbar \{[^\n]*display: flex/);
+});
+
 test('a next-track press kills the piece on air once and tells the loop where to carry on', () => {
   const t = Date.now() / 1000;
   const { db, close } = setup({ t });

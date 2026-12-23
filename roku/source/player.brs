@@ -406,7 +406,7 @@ sub playerGoLive()
 end sub
 
 ' Is an advert break on air on the channel this viewer is watching, and may it be cut? The server answers
-' both every three seconds, and the pill is drawn from `canSkip` and nothing else (src/skip.js:19-33).
+' both every three seconds, and the pill is drawn from `canSkip` and nothing else (src/skip.js:20-34).
 sub onAiring()
     if m.playingId = 0 or m.playingVod <> invalid or apiBase() = "" then
         if m.canSkip then

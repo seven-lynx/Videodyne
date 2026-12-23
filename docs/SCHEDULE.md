@@ -47,13 +47,13 @@ aired — which is why a restart continues the series rather than starting it ag
 ### Which show goes next
 
 Every pick starts from what the channel has **not aired in the window**. `dueOrder`
-(`scheduler.js:723`) reads the last airing of each show out of `programmes`, and a show with no row is
+(`scheduler.js:769`) reads the last airing of each show out of `programmes`, and a show with no row is
 due before any show that has one. Nothing is stored to remember a position — a pick writes the row the
 next pick reads — so a cold window works through the channel's shows once each before repeating any,
 and a restart carries on with the cycle rather than starting it again.
 
 Once every show has had its turn the draw is daypart-weighted **inside the oldest band**: `byKey`
-(`scheduler.js:742`) narrows the pool to `max(3, ceil(shows/8))` of the shows that aired longest ago.
+(`scheduler.js:788`) narrows the pool to `max(3, ceil(shows/8))` of the shows that aired longest ago.
 That is what a channel bigger than its window needs — the shows that have waited are the ones on offer,
 and each pick moves one of them to the back.
 
