@@ -213,6 +213,7 @@ a.sm:hover { background: var(--btn-h); }
 .sect > summary { cursor: pointer; padding: 8px 10px; }
 .sect > summary:hover { background: var(--btn); }
 .sectindex { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 2px; }
+.chfilters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0 2px; }
 table { width: 100%; border-collapse: collapse; }
 td, th { padding: 5px 8px; border-bottom: 1px solid var(--panel-line); text-align: left; vertical-align: middle; }
 th { color: var(--dim); font-weight: 400; }

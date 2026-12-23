@@ -113,6 +113,11 @@ here.
 
 ### Changed
 
+- **The channel table pages and filters instead of drawing every row.** Setup > Channels draws the channel list
+  100 rows at a time behind **Show more**, filters by kind (All, Movies, TV, Music, Radio, Live), *Empty only* and
+  *Disabled only* beside the search, and its **Enable shown** and **Disable shown** buttons act on the rows drawn.
+  `public/app.js`, `public/style.css`. Proved by `test/setup-dialog.test.js`.
+
 - **Setup > Channels opens on five sections, not one long column.** Signature packs, Music channels, Live,
   Custom channel and All channels are collapsed sections, each carrying the count of what it holds, with a
   chip row above them that opens the one it names and scrolls to it. The channel table is not drawn at all
