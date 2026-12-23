@@ -55,7 +55,8 @@ these for the child instead:
 | `YTDLP_PATH`, `PIPER_BIN`, `PIPER_VOICES` | an absolute path where the installer or a Diagnostics install put one, else the server's own defaults (`<config>\piper`, `<config>\voices`) |
 
 The installer ships no encoder - it is the one thing it downloads, and downloading is a choice it offers.
-Between the folder chooser and the copy it asks **Full**, **Lite** or **Custom** (`packaging/installer.nsh`):
+Between the folder chooser and the copy the standard components page asks **Full**, **Lite** or **Custom**
+(`packaging/installer.nsh`), with a description box for each optional piece:
 Full fetches the pinned `ffmpeg`/`ffprobe` pair, `yt-dlp` and Piper with one voice (about 300 MB); Lite
 fetches nothing and the server degrades exactly as it does on a machine without these binaries, with the
 Diagnostics tab naming each one; Custom ticks the three by hand. Every fetch is pinned to one immutable

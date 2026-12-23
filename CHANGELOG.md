@@ -20,6 +20,9 @@ here.
 
 ### Changed
 
+- **The Windows setup's install options are the standard components page.** Full still pre-selects all
+  three optional pieces, Lite none, and Custom opens the module list with a description box, matching the
+  wizard's own header, font and spacing; the picks install the same files as before. Proved by `npm test`.
 - **The Android apps build against and target Android 16 (API 36).** `compileSdk` and `targetSdk` move
   from 34 to 36 to meet the Play Store's target requirement, while `minSdk` stays 25 so the Fire TV
   Stick 4K on Android 7.1 still installs (#173). Proved by `gradlew :app:assembleTvDebug
