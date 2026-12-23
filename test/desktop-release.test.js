@@ -90,6 +90,17 @@ test('the setup asks for the optional binaries on its own page, between the loca
     'Lite is defined by not fetching anything');
   assert.match(nsh, /inetc::get/, 'the download the toolchain already ships');
   assert.match(nsh, /StdUtils\.HashFile\} \$R5 "SHA2-256"/, 'and the digest, checked before anything is copied');
+  // A download has to end in a reason a person can read: real timeouts so a stalled connection fails
+  // instead of hanging, an automatic retry before the prompt, every failure kept for the summary, and
+  // a Cancel that skips the piece and points at the Diagnostics tab it can be finished from.
+  assert.match(nsh, /!define DEP_CONNECT_TIMEOUT \d+/, 'a real connect timeout, never the IE default');
+  assert.match(nsh, /!define DEP_RECEIVE_TIMEOUT \d+/, 'and a real receive timeout for a large archive');
+  assert.match(nsh, /\/CONNECTTIMEOUT \$\{DEP_CONNECT_TIMEOUT\} \/RECEIVETIMEOUT \$\{DEP_RECEIVE_TIMEOUT\}/,
+    'both are passed to every inetc::get');
+  assert.match(nsh, /\$R7 < \$\{DEP_FETCH_TRIES\}[\s\S]{0,80}Goto depFetchRetry/, 'a transient failure retries automatically');
+  assert.match(nsh, /Call DepFail/, 'each failed piece appends its reason to the one visible summary');
+  assert.match(nsh, /Cancel to skip it for now and install it later from Setup > Diagnostics/,
+    'the skip path is named in the prompt, not a silent failure');
 });
 
 test('every line the setup draws names the product with one capital V', () => {

@@ -124,7 +124,9 @@ instead.
 The Windows desktop app installs three of these for you. Its setup offers **Full**, **Lite** or **Custom**
 on a page of its own, between the folder chooser and the copy (`packaging/installer.nsh`), and **Setup ▸
 Diagnostics** has an Install button on whichever row is missing. Every fetch is pinned to one immutable
-release and the digest is checked before the binary is unpacked or run (`desktop/deps.js`); Full is the
+release and the digest is checked before the binary is unpacked or run (`desktop/deps.js`); a failed fetch is
+retried and reports its reason, and nothing is placed until every piece of a component is downloaded and
+verified. Full is the
 encoder pair, `yt-dlp`, and Piper with the `en_GB-alan-medium` voice - the same stack the container
 carries. A silent install fetches nothing, and a failed download never fails the install: the server
 degrades as this table says and the Diagnostics tab can finish the job. What setup fetches lives in

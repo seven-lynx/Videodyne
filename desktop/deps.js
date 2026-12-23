@@ -132,11 +132,12 @@ function files(name, o = {}) {
   return [];
 }
 
-/** The first `.onnx` in a voice directory: one voice is enough for an announcement. */
+/** A complete voice: the `.onnx` model and the `.onnx.json` config Piper needs beside it. One pair is enough. */
 function hasVoice(dir, o = {}) {
   if (!dir) return false;
   const readdir = o.readdir || ((p) => { try { return fs.readdirSync(p); } catch { return []; } });
-  return readdir(dir).some((f) => f.endsWith('.onnx'));
+  const names = readdir(dir);
+  return names.some((f) => f.endsWith('.onnx') && names.includes(`${f}.json`));
 }
 
 /**
@@ -233,30 +234,61 @@ async function install(names, o = {}) {
   return done;
 }
 
+/** How many retries one component gets after a failed attempt, so a transient drop or a truncated body
+ *  does not leave Diagnostics asking a person to press Install again. */
+const RETRIES = 2;
+
+const attemptsFor = (o) => 1 + (Number.isInteger(o.retries) && o.retries >= 0 ? o.retries : RETRIES);
+
+/**
+ * One component, tried again after a failed attempt. Every byte is downloaded and verified before
+ * anything is placed, so an attempt that fails part-way through (a Piper voice without its json) leaves
+ * no half-installed piece behind; the final error names the reason and the count of attempts.
+ */
 async function installOne(name, o) {
   if (!COMPONENTS.some((c) => c.name === name)) throw new Error(`unknown component ${name}`);
   const found = locate(name, o);
   if (found.where !== 'missing' && o.force !== true) return { name, ok: true, skipped: true, where: found.where };
-  // The pair has its own tested downloader - one immutable tag, the digest checked before `tar` touches
-  // it - so this file reuses it instead of carrying a second copy of that logic.
-  if (name === 'ffmpeg') return { name, ok: true, ...(await encoders.ensure(o)) };
-  const items = files(name, o);
-  if (!items.length) {
+  const items = name === 'ffmpeg' ? [] : files(name, o);
+  if (name !== 'ffmpeg' && !items.length) {
     throw new Error(`no ${name} build is pinned for ${o.platform || process.platform}-${o.arch || process.arch}`);
   }
   const io = ioFor(o);
-  for (const item of items) {
-    const answered = await io.fetchImpl(item.url, {
-      redirect: 'follow', signal: AbortSignal.timeout(o.timeout ?? DOWNLOAD_TIMEOUT),
-    });
-    if (!answered.ok) throw new Error(`${item.name} answered HTTP ${answered.status}`);
-    const buf = Buffer.from(await answered.arrayBuffer());
-    if (!io.verify(buf, item.sha256)) {
-      throw new Error(`${item.name} is not the build this app pins (sha256 mismatch), so it was not unpacked`);
+  const tries = attemptsFor(o);
+  let last;
+  for (let attempt = 1; attempt <= tries; attempt += 1) {
+    try {
+      // The pair has its own tested downloader - one immutable tag, the digest checked before `tar` touches
+      // it - so this file reuses it instead of carrying a second copy of that logic.
+      if (name === 'ffmpeg') {
+        const done = await encoders.ensure(o);
+        return { name, ok: true, ...done, ...(attempt > 1 ? { attempts: attempt } : {}) };
+      }
+      const got = [];
+      for (const item of items) {
+        const answered = await io.fetchImpl(item.url, {
+          redirect: 'follow', signal: AbortSignal.timeout(o.timeout ?? DOWNLOAD_TIMEOUT),
+        });
+        if (!answered.ok) throw new Error(`${item.name} answered HTTP ${answered.status}`);
+        const buf = Buffer.from(await answered.arrayBuffer());
+        if (!io.verify(buf, item.sha256)) {
+          throw new Error(`${item.name} is not the build this app pins (sha256 mismatch), so it was not unpacked`);
+        }
+        got.push([item, buf]);
+      }
+      const placed = [];
+      try {
+        for (const [item, buf] of got) placed.push(await place(item, buf, { ...io, ...o }));
+      } catch (e) {
+        for (const p of placed) io.rm(p);
+        throw e;
+      }
+      return { name, ok: true, where: locate(name, o).where, ...(attempt > 1 ? { attempts: attempt } : {}) };
+    } catch (e) {
+      last = e;
     }
-    await place(item, buf, { ...io, ...o });
   }
-  return { name, ok: true, where: locate(name, o).where };
+  throw new Error(`${(last && last.message) || last} (after ${tries} attempts)`);
 }
 
 /**

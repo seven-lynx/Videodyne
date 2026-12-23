@@ -32,6 +32,13 @@ here.
 
 ### Fixed
 
+- **The Windows setup's optional downloads retry, time out, and explain a failure instead of leaving
+  half an install.** FFmpeg-Builds pruned the 2026-11-28 daily tag (it answered 404), so the encoder pair
+  is pinned to the retained month-end `autobuild-2026-11-30-12-45` build in `desktop/ffmpeg.js` and
+  `src/tools.js`; INetC now has connect and receive timeouts, retries once automatically, keeps every
+  failure reason for the summary, and copies a Piper voice only after both halves verify. A Diagnostics
+  install retries a failed fetch and places nothing until every piece is downloaded and verified. Proved
+  by `npm test`.
 - **A media-server program keeps its sound when the server's stream probe fails.** Scans store Plex and
   Jellyfin/Emby stream facts (audio tracks, subtitles, codecs) on each item, and the broadcaster uses them for
   `ms://` airings instead of probing the part URL over HTTP; a row with no stored facts still probes, and local
