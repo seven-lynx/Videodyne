@@ -107,6 +107,81 @@ export function verdict(item = {}, profile = CLIENT_PROFILE) {
   return decision(item, profile).mode;
 }
 
+/** H.264/fMP4 rungs, using the heights `hw.js` already encodes and Plex/Apple bitrate ceilings. */
+export const HLS_LADDER = Object.freeze([
+  { height: 1080, bitrate: 6000 },
+  { height: 720, bitrate: 3000 },
+  { height: 576, bitrate: 2000 },
+  { height: 480, bitrate: 1500 },
+]);
+
+/** 80% of the configured upload in kbit/s, capped at the 20 Mbps top rung; 0 leaves no cap. */
+export function uploadCapKbps(uploadMbps) {
+  const n = Number(uploadMbps);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return Math.min(20000, Math.max(1500, Math.round(n * 800)));
+}
+
+/** The highest ladder rung at or below the source, the client's height and the budget. */
+export function ladderRung({ height = 0, maxHeight = 0, capKbps = 20000 } = {}) {
+  const maxH = Math.min(Number(height) || 1080, Number(maxHeight) || 1080) || 1080;
+  const cap = Number(capKbps) || 20000;
+  return HLS_LADDER.find((r) => r.height <= maxH && r.bitrate <= cap)
+    || [...HLS_LADDER].reverse().find((r) => r.height <= maxH)
+    || HLS_LADDER[HLS_LADDER.length - 1];
+}
+
+/** A numeric IP in a loopback, private or link-local range (IPv4, IPv6 or an IPv4-mapped address). */
+export function isLanAddress(ip) {
+  let a = String(ip || '').trim().toLowerCase();
+  if (!a) return false;
+  if (a.startsWith('::ffff:')) a = a.slice(7);
+  if (a === '::1' || a === 'localhost' || a.startsWith('fe80:') || a.startsWith('fc') || a.startsWith('fd')) return true;
+  return /^127\./.test(a) || /^10\./.test(a) || /^192\.168\./.test(a)
+    || /^172\.(1[6-9]|2\d|3[01])\./.test(a) || /^169\.254\./.test(a);
+}
+
+/** A request's remote override (`?remote=1` / `?remote=0`), else the peer address's network. */
+export function requestRemote(req) {
+  const q = req?.query?.remote;
+  if (q !== undefined) return !/^(0|false|no|lan|local)$/i.test(String(q));
+  return !isLanAddress(req?.ip || req?.socket?.remoteAddress || '127.0.0.1');
+}
+
+/**
+ * The network-aware decision: LAN uses the raw profile; remote applies 80% of the configured upload
+ * (and the client's own bitrate cap), and a non-direct answer becomes the HLS ladder at a named rung.
+ * A direct answer still names no reason.
+ */
+export function negotiate(item = {}, info = null, profile = CLIENT_PROFILE, { remote = false, uploadMbps = 0, hls = false } = {}) {
+  const p = normalizeProfile(profile);
+  const cap = remote ? uploadCapKbps(uploadMbps) : 0;
+  const clientMax = p.maxBitrate || 0;
+  const capBps = cap ? cap * 1000 : 0;
+  const budget = capBps ? Math.min(capBps, clientMax || capBps) : clientMax;
+  const facts = {
+    container: item.container,
+    vcodec: info?.vcodec ?? item.vcodec,
+    acodec: info?.acodec ?? item.acodec,
+    height: info?.height ?? item.height,
+    bitrate: info?.bitrate ?? item.bitrate,
+    subtitle: item.subtitle,
+  };
+  const d = decision(facts, { ...p, maxBitrate: budget });
+  const network = remote ? 'remote' : 'lan';
+  if (d.mode === 'direct') return { mode: 'direct', transcodeReason: null, network, uploadCapKbps: cap, rung: null };
+  if (!remote && !hls) return { ...d, network, uploadCapKbps: 0, rung: null };
+  const sourceHeight = Number(facts.height) || 0;
+  const sourceBitrate = Number(facts.bitrate) || 0;
+  if (d.mode === 'remux') {
+    return { mode: 'hls', transcodeReason: 'container', network, uploadCapKbps: cap, encode: 'remux',
+      rung: { height: sourceHeight || p.maxHeight || 720, bitrate: Math.max(1, Math.round(sourceBitrate / 1000)) || 3000 } };
+  }
+  const maxRungKbps = Math.min(cap || 20000, Math.round(clientMax / 1000) || 20000);
+  return { mode: 'hls', transcodeReason: d.transcodeReason, network, uploadCapKbps: cap, encode: 'transcode',
+    rung: ladderRung({ height: sourceHeight, maxHeight: p.maxHeight, capKbps: maxRungKbps }) };
+}
+
 /**
  * A `Range` header against a file's size -> { start, end }, or null for a range that cannot be served.
  *
@@ -246,22 +321,39 @@ export function clampPos(pos, duration) {
  * with `streams.select`'s audio track, and burns in the subtitles that module chose - a pipe has no subtitle
  * menu, exactly as a live stream has none.
  */
-export function pipeArgs({ real, pos = 0, mode, info, audio = 0, subs = null }) {
+function mediaArgs({ real, pos = 0, mode, info, audio = 0, subs = null, height = 0 }) {
   const maps = ['-map', '0:v:0', ...(info?.hasAudio ? ['-map', `0:a:${audio}`] : []), '-sn'];
   const args = ['-nostdin', '-v', 'error', ...globalArgs()];
   if (pos > 0) args.push('-ss', pos.toFixed(3));
   args.push('-i', real, ...maps);
-  if (mode === 'remux') return [...args, '-c', 'copy', '-movflags', 'frag_keyframe+empty_moov', '-f', 'mp4', 'pipe:1'];
+  if (mode === 'remux') return [...args, '-c', 'copy'];
   const fonts = cfg.fontFile ? `:fontsdir=${filterPath(path.dirname(cfg.fontFile))}` : '';
-  const vf = `${subs ? `subtitles=filename=${filterPath(subs)}${fonts},` : ''}scale=-2:${heightFor()},format=yuv420p${videoTail()}`;
-  return [...args, '-vf', vf, ...videoCodec(4), '-c:a', 'aac', '-b:a', '128k', '-ac', '2', '-ar', '48000',
-    '-movflags', 'frag_keyframe+empty_moov', '-f', 'mp4', 'pipe:1'];
+  const h = height ? heightFor(height) : heightFor();
+  const vf = `${subs ? `subtitles=filename=${filterPath(subs)}${fonts},` : ''}scale=-2:${h},format=yuv420p${videoTail()}`;
+  return [...args, '-vf', vf, ...videoCodec(4, undefined, h), '-c:a', 'aac', '-b:a', '128k', '-ac', '2', '-ar', '48000'];
+}
+
+export function pipeArgs(opts) {
+  const args = mediaArgs(opts);
+  return [...args, '-movflags', 'frag_keyframe+empty_moov', '-f', 'mp4', 'pipe:1'];
+}
+
+/** One HLS/fMP4 output at the chosen rung: 6 s segments, an event playlist, and the fMP4 init map. */
+export function hlsArgs({ dir, ...opts }) {
+  const args = mediaArgs(opts);
+  return [...args, '-movflags', 'frag_keyframe+empty_moov', '-f', 'hls', '-hls_time', '6',
+    '-hls_playlist_type', 'event', '-hls_flags', 'independent_segments', '-hls_segment_type', 'fmp4',
+    '-hls_fmp4_init_filename', 'init.mp4', '-hls_segment_filename', path.join(dir, 'seg%06d.m4s'),
+    path.join(dir, 'index.m3u8')];
 }
 
 // One registry for the process, because `stopAll()` and `/api/status` both speak for the whole box rather
 // than for one Fastify instance; a test closes its sessions with `stopVod()` in `finally`.
 const sessions = new Map();
+const hlsSessions = new Map();
 let nextSession = 1;
+const HLS_KEEP_MS = 30 * 60 * 1000;
+const activeHls = () => [...hlsSessions.values()].filter((h) => !h.finished).length;
 
 /** Does the caller need a subtitle track, which the pipe can only supply by burning it in? */
 function subtitleWanted(info, settings) {
@@ -269,20 +361,18 @@ function subtitleWanted(info, settings) {
 }
 
 /** One place turns a probed file and the caller's profile into the rung and its stated reason. */
-function decisionFor(item, info, profile, settings) {
-  return decision({
+function decisionFor(item, info, profile, settings, opts = {}) {
+  return negotiate({
     container: item.container,
-    vcodec: info?.vcodec,
-    acodec: info?.acodec,
-    height: info?.height,
-    bitrate: info?.bitrate,
     subtitle: subtitleWanted(info, settings),
-  }, profile);
+  }, info, profile, opts);
 }
 
 /** The log line for a non-direct decision: its rung and its one concrete reason. */
 function logDecision(log, id, d) {
-  if (d.transcodeReason) log(`[vod] item ${id ?? '?'} ${d.mode}: ${d.transcodeReason}`);
+  if (!d.transcodeReason) return;
+  const rung = d.rung ? ` rung ${d.rung.height}p@${d.rung.bitrate}k` : '';
+  log(`[vod] item ${id ?? '?'} ${d.mode}: ${d.transcodeReason}${rung}`);
 }
 
 /**
@@ -302,7 +392,7 @@ export async function start({ db, item, pos = 0, profile = CLIENT_PROFILE, spawn
   // The ladder's first half is the cheaper answer, so say so rather than spend an encoder on it.
   if (mode === 'direct') return { direct: true, transcodeReason: null, refused: 'this file plays directly: fetch /vod/:id/file instead' };
   const cap = Number(settings.vodSessions) || 2;
-  if (sessions.size >= cap) {
+  if (sessions.size + activeHls() >= cap) {
     return { transcodeReason: d.transcodeReason, refused: `at most ${cap} on-demand stream${cap === 1 ? '' : 's'} can play at once (the "simultaneous on-demand streams" setting): stop one and try again` };
   }
   const at = clampPos(pos, info?.duration);
@@ -321,14 +411,72 @@ export async function start({ db, item, pos = 0, profile = CLIENT_PROFILE, spawn
   return { id, child, mode, pos: at, transcodeReason: d.transcodeReason, kill: s.kill };
 }
 
-/** Stop every on-demand pipe: `stopAll()` at a fatal error must not leave an encoder behind. */
-export function stopVod() { for (const s of [...sessions.values()]) s.kill(); }
+/**
+ * One HLS/fMP4 session at the negotiated rung for a remote viewer. The pieces stay until the child
+ * finishes and the keep window expires, because a VOD transcode often ends before the last segment
+ * has been fetched; `stopVod()` removes them on a fatal shutdown.
+ */
+export async function startHls({ db, item, pos = 0, profile = CLIENT_PROFILE, remote = true, uploadMbps = 0,
+  spawn: sp = spawn, probe: pr = probe, hlsRoot = path.join(cfg.tmpDir, 'vod-hls'), log = console.log } = {}) {
+  if (!item?.real) return { refused: 'no such file' };
+  const info = await probeItem(item, pr);
+  const settings = getSettings(db);
+  const d = decisionFor(item, info, profile, settings, { remote, uploadMbps, hls: true });
+  logDecision(log, item.id, d);
+  if (d.mode === 'direct') return { ...d, direct: true, refused: 'this file plays directly: fetch /vod/:id/file instead' };
+  const cap = Number(settings.vodSessions) || 2;
+  if (sessions.size + activeHls() >= cap) {
+    return { ...d, refused: `at most ${cap} on-demand stream${cap === 1 ? '' : 's'} can play at once (the "simultaneous on-demand streams" setting): stop one and try again` };
+  }
+  const at = clampPos(pos, info?.duration);
+  const choice = info ? select(item.real, info, settings) : { audio: 0, subs: null };
+  const sid = nextSession++;
+  const dir = path.join(hlsRoot, `${item.id ?? 'item'}_${sid}`);
+  fs.mkdirSync(dir, { recursive: true });
+  const args = hlsArgs({ real: item.real, pos: at, mode: d.encode === 'remux' ? 'remux' : 'transcode', info,
+    audio: choice.audio, subs: choice.subs, height: d.rung?.height, dir });
+  let child;
+  try { child = sp(cfg.ffmpeg, args, { stdio: ['ignore', 'ignore', 'ignore'] }); } catch (e) {
+    fs.rmSync(dir, { recursive: true, force: true });
+    return { ...d, refused: `could not start the HLS stream: ${e.message}` };
+  }
+  const h = { sid, itemId: item.id, dir, child, finished: false, startedAt: Date.now(), pos: at,
+    mode: 'hls', transcodeReason: d.transcodeReason, rung: d.rung, uploadCapKbps: d.uploadCapKbps, timer: null };
+  hlsSessions.set(sid, h);
+  const done = () => {
+    if (h.finished) return;
+    h.finished = true; h.child = null;
+    h.timer = setTimeout(() => {
+      if (hlsSessions.get(sid) === h) hlsSessions.delete(sid);
+      try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* already gone */ }
+    }, HLS_KEEP_MS);
+    h.timer.unref?.();
+  };
+  child.on('error', done);
+  child.on('exit', done);
+  return { ...d, id: sid, dir, pos: at };
+}
+
+/** Stop every on-demand pipe and HLS session: `stopAll()` at a fatal error must not leave one behind. */
+export function stopVod() {
+  for (const s of [...sessions.values()]) s.kill();
+  for (const h of [...hlsSessions.values()]) {
+    if (h.timer) clearTimeout(h.timer);
+    if (h.child) { try { h.child.kill('SIGKILL'); } catch { /* already gone */ } }
+    try { fs.rmSync(h.dir, { recursive: true, force: true }); } catch { /* already gone */ }
+  }
+  hlsSessions.clear();
+}
 
 /** What `/api/status` counts beside `broadcasters`: the live pipes, and the cap they are counted against. */
 export function vodSessions(db) {
   return {
     cap: Number(getSettings(db).vodSessions) || 2,
-    sessions: [...sessions.values()].map((s) => ({ mode: s.mode, ...(s.transcodeReason ? { transcodeReason: s.transcodeReason } : {}), pos: Math.round(s.pos), ageSeconds: Math.round((Date.now() - s.startedAt) / 1000) })),
+    sessions: [
+      ...[...sessions.values()].map((s) => ({ mode: s.mode, ...(s.transcodeReason ? { transcodeReason: s.transcodeReason } : {}), pos: Math.round(s.pos), ageSeconds: Math.round((Date.now() - s.startedAt) / 1000) })),
+      ...[...hlsSessions.values()].filter((h) => !h.finished).map((h) => ({ mode: 'hls', transcodeReason: h.transcodeReason,
+        rung: h.rung, pos: Math.round(h.pos), ageSeconds: Math.round((Date.now() - h.startedAt) / 1000) })),
+    ],
   };
 }
 
@@ -340,7 +488,7 @@ export function vodSessions(db) {
  * (`src/auth.js:14`), so a password protects these bytes the moment it exists; a client that logs in with
  * `?key=` appends it to this URL itself, because unlike a playlist there is nothing here to rewrite.
  */
-export function registerVod(app, db, { probe: pr = probe, spawn: sp = spawn, log = console.log } = {}) {
+export function registerVod(app, db, { probe: pr = probe, spawn: sp = spawn, log = console.log, hlsRoot = path.join(cfg.tmpDir, 'vod-hls') } = {}) {
   app.get('/vod/:id/file', (req, reply) => {
     const f = fileFor(db, req.params.id);
     if (!f) return reply.code(404).send({ error: 'no such file' });
@@ -380,12 +528,17 @@ export function registerVod(app, db, { probe: pr = probe, spawn: sp = spawn, log
     const f = fileFor(db, req.params.id);
     if (!f) return reply.code(404).send({ error: 'no such file' });
     const info = await probeItem(f, pr);
-    const d = decisionFor(f, info, normalizeProfile(req.query?.profile), getSettings(db));
+    const settings = getSettings(db);
+    const d = decisionFor(f, info, normalizeProfile(req.query?.profile), settings,
+      { remote: requestRemote(req), uploadMbps: settings.uploadMbps });
     logDecision(log, f.id, d);
     return {
       id: Number(req.params.id),
       mode: d.mode,
       transcodeReason: d.transcodeReason,
+      network: d.network,
+      uploadCapKbps: d.uploadCapKbps,
+      rung: d.rung,
       container: f.container,
       duration: info?.duration ?? null,
     };
@@ -416,5 +569,50 @@ export function registerVod(app, db, { probe: pr = probe, spawn: sp = spawn, log
     if (gone) s.kill(); // the viewer left during the probe
     if (s.transcodeReason) reply.header('x-videodyne-transcode-reason', s.transcodeReason);
     return reply.header('cache-control', 'no-store').type('video/mp4').send(s.child.stdout);
+  });
+
+  /**
+   * `GET /vod/:id/hls/master.m3u8?pos=` - the remote half of the ladder: an HLS/fMP4 stream at the
+   * highest rung under the configured upload budget (80% of `uploadMbps`), with the chosen rung
+   * named in the master playlist and the log. A direct answer still points at `/file`.
+   */
+  app.get('/vod/:id/hls/master.m3u8', async (req, reply) => {
+    const f = fileFor(db, req.params.id);
+    if (!f) return reply.code(404).send({ error: 'no such file' });
+    const settings = getSettings(db);
+    const s = await startHls({
+      db, item: f, pos: req.query.pos, profile: normalizeProfile(req.query?.profile),
+      remote: requestRemote(req), uploadMbps: settings.uploadMbps, probe: pr, spawn: sp, hlsRoot, log,
+    });
+    if (s.refused) {
+      const body = { error: s.refused, ...(s.transcodeReason ? { transcodeReason: s.transcodeReason } : {}),
+        ...(s.rung ? { rung: s.rung } : {}), ...(s.direct ? { file: `/vod/${req.params.id}/file` } : {}) };
+      return reply.code(s.direct ? 409 : 503).send(body);
+    }
+    const r = s.rung;
+    const width = Math.max(2, Math.round((r.height * 16 / 9) / 2) * 2);
+    const manifest = `#EXTM3U
+#EXT-X-VERSION:7
+#EXT-X-INDEPENDENT-SEGMENTS
+#EXT-X-STREAM-INF:BANDWIDTH=${r.bitrate * 1000},RESOLUTION=${width}x${r.height},NAME="${r.height}p"
+/vod/${req.params.id}/hls/${s.id}/index.m3u8
+`;
+    return reply.type('application/vnd.apple.mpegurl').header('cache-control', 'no-store').send(manifest);
+  });
+
+  /** One HLS media playlist, init segment or fragment for the session the master named. */
+  app.get('/vod/:id/hls/:sid/:file', (req, reply) => {
+    const h = hlsSessions.get(Number(req.params.sid));
+    if (!h || h.itemId !== Number(req.params.id)) return reply.code(404).send({ error: 'no such HLS stream' });
+    const name = String(req.params.file || '');
+    if (!/^(?:index\.m3u8|init\.mp4|seg\d+\.m4s)$/.test(name)) return reply.code(404).send({ error: 'no such HLS file' });
+    const file = path.join(h.dir, name);
+    if (!fs.existsSync(file)) {
+      return name === 'index.m3u8'
+        ? reply.code(503).header('retry-after', '1').send({ error: 'the HLS stream is still starting' })
+        : reply.code(404).send({ error: 'no such HLS file' });
+    }
+    return reply.type(name.endsWith('.m3u8') ? 'application/vnd.apple.mpegurl' : 'video/mp4')
+      .header('cache-control', 'no-store').send(fs.createReadStream(file));
   });
 }

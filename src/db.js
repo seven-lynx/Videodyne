@@ -317,6 +317,7 @@ const DEFAULTS = {
   hwEncoder: 'auto',       // auto | none | vaapi | nvenc | qsv | amf (verified with a test encode, falls back to the CPU)
   pauseBufferMinutes: 10,  // how far back you can rewind / how long you can pause live TV (0 = off)
   vodSessions: 2,          // how many on-demand plays may encode at once; each is one ffmpeg on this box (a file a browser plays directly never counts)
+  uploadMbps: 10,          // this server's upload speed; remote on-demand uses 80% as the ladder budget
   autoScan: true,          // rescan libraries periodically
   scanIntervalMinutes: 60,
   scanOnStartup: true,
@@ -343,7 +344,7 @@ const DEFAULTS = {
 const RANGES = {
   pauseBufferMinutes: [0, 30], scanIntervalMinutes: [5, 1440], promoCount: [1, 4], promoMaxSeconds: [15, 120], alignMinutes: [1, 60],
   promoVolume: [10, 100],
-  vodSessions: [1, 8],
+  vodSessions: [1, 8], uploadMbps: [2, 1000],
   breakEveryMinutes: [5, 180], breakLengthMinutes: [0.5, 15], minChannelMinutes: [0, 1000], movieStudioMinFilms: [1, 1000],
   minTrackSeconds: [0, 3600], maxTrackSeconds: [1, 86400],
 };

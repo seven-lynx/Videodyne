@@ -1,12 +1,12 @@
 # Settings
 
 Everything a user toggles lives in the `settings` table, one row per key, and every read goes through
-`getSettings(db)` (`db.js:365-372`). Deploy-time facts are environment variables and are documented in
+`getSettings(db)` (`db.js:373-380`). Deploy-time facts are environment variables and are documented in
 [ENVIRONMENT.md](ENVIRONMENT.md) — a restart applies those, not a click.
 
 ## How a value is stored, validated and read
 
-`fitSetting` (`db.js:353-371`) is the single gate, applied on the way in *and* on the way out:
+`fitSetting` (`db.js:354-372`) is the single gate, applied on the way in *and* on the way out:
 
 | Declared type | Accepted | Rejected |
 |---|---|---|
@@ -14,11 +14,11 @@ Everything a user toggles lives in the `settings` table, one row per key, and ev
 | number | finite, coerced; clamped to `RANGES`, or restricted to `ENUMS` when the key has one | `null`, `''`, a boolean, `NaN` |
 | string | a member of `ENUMS` when the key has one; `HH:MM` for the two times | anything else |
 
-`setSettings` ignores a value it cannot use rather than writing a default over it (`db.js:380-389`),
+`setSettings` ignores a value it cannot use rather than writing a default over it (`db.js:381-390`),
 and `getSettings` re-fits each stored row, so a hand-edited bad value cannot reach the scheduler. A key
 that is not in `DEFAULTS` is not a setting: it is ignored on write and on read.
 
-## The 35 keys
+## The 36 keys
 
 `Accepted` shows the clamp or the enum. `Read by` is the module that acts on the value.
 
@@ -40,6 +40,7 @@ that is not in `DEFAULTS` is not a setting: it is ignored on write and on read.
 | `hwEncoder` | `auto` | `auto` `none` `vaapi` `nvenc` `qsv` `amf` | which encoder to try; a candidate is proven by a real test encode or the CPU is used. `auto` tries what the platform has: NVENC, QSV then AMF on Windows, VAAPI then NVENC elsewhere | `hw.js` via `server.js` |
 | `pauseBufferMinutes` | `10` | 0–30 | how far back a viewer may rewind, and how long a pause survives; `0` turns the window off | `broadcaster.js` |
 | `vodSessions` | `2` | 1–8 | how many on-demand plays may encode at the same time. Each one is an ffmpeg on the server, counted beside the channels in `/api/status`; a file a browser plays directly never uses one | `vod.js` |
+| `uploadMbps` | `10` | 2-1000 | the server's upload speed; remote on-demand playback uses 80% of it as its bitrate budget and picks the highest HLS rung under that, while LAN playback keeps the original file | `vod.js` |
 | `autoScan` | `true` | bool | rescan libraries on a timer | `server.js` |
 | `scanIntervalMinutes` | `60` | 5–1440 | how often | `server.js` |
 | `scanOnStartup` | `true` | bool | one scan 20 s after boot | `server.js` |

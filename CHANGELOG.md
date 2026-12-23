@@ -13,6 +13,11 @@ here.
 
 ### Added
 
+- **Remote on-demand playback negotiates an HLS ladder under the upload budget, while LAN keeps the
+  original.** The verdict names `network`, `uploadCapKbps` and the chosen `rung`; a remote answer uses
+  80% of the `uploadMbps` setting (10 by default) as its budget and serves `/vod/:id/hls/master.m3u8`
+  with 6-second fMP4 segments at a rung from 1080p/6 Mbps down to 480p/1.5 Mbps, while a LAN client
+  still fetches `/vod/:id/file`. Proved by `npm test`.
 - **A moved file keeps its item id, channel membership and watch state.** The scanner stores a cheap
   `content_hash` (size plus the first and last 64 KiB) for new or touched same-size files and marks
   vanished rows `missing_since`; a rename relinks the missing row by hash, and a deleted file is

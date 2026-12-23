@@ -3,12 +3,12 @@
 One SQLite file, `<config>/videodyne.db`, opened by `src/db.js:187-210` with `journal_mode=WAL`,
 `synchronous=NORMAL`, `foreign_keys=ON` and `busy_timeout=5000`. `node:sqlite`'s `DatabaseSync` is
 synchronous, so every write is a blocking call on the event loop — which is why transactions are kept
-short and never contain an `await` (`db.js:291-294`).
+  short and never contain an `await` (`db.js:298-302`).
 
 ## 1. Rules that outlive any one table
 
 - **A new column is two edits.** `SCHEMA` (`db.js:14-166`) is the first: a fresh database gets it
-  there. The second is a `migrate()` block (`db.js:211-287`), which is what an installed database
+  there. The second is a `migrate()` block (`db.js:213-296`), which is what an installed database
   takes. Adding only one half is the defect that produced issue #2.
 - **JSON lives in TEXT.** `studios`, `genres`, `actors` on `shows`/`items` and `segments` on
   `promos` are `JSON.stringify`d arrays. Readers parse them directly (`guide.js:30`), so a writer that
@@ -124,7 +124,7 @@ rewriting every path.
 
 ## 6. Migrations that exist today
 
-`migrate()` (`db.js:211-287`) repairs what it finds, each repair guarded by a pragma, so it is safe to run
+`migrate()` (`db.js:213-296`) repairs what it finds, each repair guarded by a pragma, so it is safe to run
 on every open:
 
 1. a pre-`music` `libraries` table whose `CHECK` refused every new type is rebuilt without it

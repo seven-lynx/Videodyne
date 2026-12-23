@@ -1376,7 +1376,7 @@ function togglePause() {
 /**
  * Where the film is, in the file's own seconds.
  *
- * A remuxed or transcoded file is one forward-only fragmented pipe (`src/vod.js:162-172`), so every seek
+ * A remuxed or transcoded file is one forward-only fragmented pipe (`src/vod.js:324-340`), so every seek
  * re-spawns it at a new `?pos=` and the element's own clock starts again at zero. The position is therefore
  * the base the pipe was asked for plus what has played since - the one number neither the element nor the
  * file knows on its own (ODPL D8).
@@ -2726,6 +2726,7 @@ async function tabPlayback(body) {
     h('h3', { style: 'margin-top:0' }, 'Playback'),
     numField(s, 'pauseBufferMinutes', 'Pause / rewind buffer (minutes)', 'How far back you can pause or rewind live TV (0 = off, max 30). Kept in RAM on the server (about 20 MB per minute per watched channel).', { min: 0 }),
     numField(s, 'vodSessions', 'On-demand plays at once', 'How many on-demand plays this server may encode together, 1 to 8. Each one is an ffmpeg process here, like a watched channel; a film a browser can play directly never counts.', { min: 1 }),
+    numField(s, 'uploadMbps', 'Upload speed (Mbps)', 'Remote on-demand playback uses 80% of this as its bitrate budget and picks the highest HLS ladder rung under it, 2 to 1000. LAN playback keeps the original file.', { min: 2 }),
     h('h3', {}, 'Smart scheduling'),
     boolField(s, 'autoDaypart', 'Schedule to suit the time of day', 'Uses your genres and age ratings: cartoons and family shows after school and on Saturday mornings, mature and horror late at night, factual by day. Soft preferences, so channels never run dry. Re-plans the schedule.'),
     boolField(s, 'eraAds', 'Match adverts to the era', 'A 1990s program gets 1990s adverts more often. Videodyne reads the year from the ad title or folder name ("1994", "1990s", "80s"). Ads with no year are unaffected.'),
