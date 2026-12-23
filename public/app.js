@@ -12,7 +12,12 @@ const viewer = Math.random().toString(36).slice(2);
 function h(tag, props = {}, ...kids) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(props || {})) {
-    if (k === 'class') el.className = v;
+    if (k === 'class') {
+      el.className = v;
+      // A declared focus row for the Setup dialog's remote walk (#220): the controls in one of these
+      // rows are walked left/right, and the rows themselves up/down.
+      if (/\b(row2|tabs|themes|sectindex)\b/.test(v)) el.setAttribute('data-focus-row', '');
+    }
     else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
     else if (k === 'style') el.style.cssText = v;
     else if (v !== false && v != null) { if (k in el) el[k] = v; else el.setAttribute(k, v); }
@@ -620,16 +625,36 @@ function odEnter() {
  * encoder ever starts; `remux`/`transcode` is the pipe, which begins where it is told. A refusal - the
  * cap, or a file that went away - is said out loud rather than shown as a black picture.
  */
+function vodProfile() {
+  const probe = document.createElement('video');
+  const can = (type) => !!probe.canPlayType(type);
+  const p = { containers: ['mp4', 'm4v', 'mov'], vcodecs: ['h264'], acodecs: ['aac', 'mp3'],
+    maxHeight: 0, maxBitrate: 0, subtitles: 'embed' };
+  if (can('video/webm')) p.containers.push('webm');
+  if (can('video/x-matroska')) p.containers.push('mkv');
+  if (can('video/mp4; codecs="hev1.1.6.L93.B0"')) p.vcodecs.push('hevc');
+  if (can('video/webm; codecs="vp9"')) p.vcodecs.push('vp9');
+  if (can('video/mp4; codecs="av01.0.05M.08"')) p.vcodecs.push('av1');
+  if (can('audio/mp4; codecs="ac-3"')) p.acodecs.push('ac3');
+  if (can('audio/mp4; codecs="ec-3"')) p.acodecs.push('eac3');
+  if (can('audio/webm; codecs="opus"')) p.acodecs.push('opus');
+  if (can('audio/flac')) p.acodecs.push('flac');
+  return p;
+}
+
+const vodProfileQuery = () => `profile=${encodeURIComponent(JSON.stringify(vodProfile()))}`;
+
 async function odPlay(it, from) {
   // A row the catalogue stamped `file: false` has nothing to serve - a stream address, a path outside its
   // shelf, a file deleted since the scan - so the verdict for it is a 404 and this is the round trip the
   // stamp exists to save (#198). A server that sends no stamp answers exactly as it did.
   if (it.file === false) { say('Cannot play that: there is no file for it.'); return; }
+  const profile = vodProfileQuery();
   let v;
-  try { v = await api(`/vod/${it.id}/verdict`); }
+  try { v = await api(`/vod/${it.id}/verdict?${profile}`); }
   catch (e) { say(`Cannot play that: ${e.message}`); return; }
   const at = Math.max(0, Math.round(Number(from) || 0));
-  const url = v.mode === 'direct' ? `/vod/${it.id}/file` : `/vod/${it.id}/stream?pos=${at}`;
+  const url = v.mode === 'direct' ? `/vod/${it.id}/file` : `/vod/${it.id}/stream?pos=${at}&${profile}`;
   if (autoFullscreen()) goFullscreen(); // before any await: this needs the click it came from
   leave(); // the guide's channel, if one was playing: this file is its own source
   S.playing = null;
@@ -1356,7 +1381,7 @@ function togglePause() {
 /**
  * Where the film is, in the file's own seconds.
  *
- * A remuxed or transcoded file is one forward-only fragmented pipe (`src/vod.js:162-172`), so every seek
+ * A remuxed or transcoded file is one forward-only fragmented pipe (`src/vod.js:324-340`), so every seek
  * re-spawns it at a new `?pos=` and the element's own clock starts again at zero. The position is therefore
  * the base the pipe was asked for plus what has played since - the one number neither the element nor the
  * file knows on its own (ODPL D8).
@@ -1405,7 +1430,7 @@ function odSeek(sec) {
     showOsd(1500);
   } else {
     p.base = at;
-    p.url = `/vod/${p.id}/stream?pos=${Math.round(at)}`;
+    p.url = `/vod/${p.id}/stream?pos=${Math.round(at)}&${vodProfileQuery()}`;
     video.src = p.url;
     wantPlay();
     say(`Starting at ${od.clock(at)}…`, 2500);
@@ -1565,12 +1590,17 @@ function setVolume(dir) {
 
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return; // browser shortcuts (Ctrl+F find, Ctrl+L address bar, Ctrl+K, Alt+Left...) are not ours
-  if (!S.channels.length && S.mode !== 'ondemand') return; // the library browses with no channels at all
+  const modalOpen = !$('#modal').classList.contains('hidden');
+  const setupOpen = modalOpen && !!$('#modal .dlg .body'); // the login gate is a dialog too, but has no walk
+  if (!modalOpen && !S.channels.length && S.mode !== 'ondemand') return; // the library browses with no channels at all
+  const typing = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName);
+  if (setupOpen && typing) paintFocusHint(); // a text field keeps its keys and the line says why
   // Which keys mean what, and nothing fires inside an input or behind the setup dialog: `keymap.js`.
   const act = resolveKey(e.key, {
     fullscreen: !!document.fullscreenElement, // the guide is behind the picture, so the arrows are the player's
-    typing: /INPUT|TEXTAREA|SELECT/.test(e.target.tagName),
-    modal: !$('#modal').classList.contains('hidden'),
+    typing,
+    modal: modalOpen,
+    focus: setupOpen, // the Setup dialog's rows walk from the arrows (#220)
     card: S.card,
     ondemand: S.mode === 'ondemand', // the grid, its detail pages and the series page (OND O6)
     film: !!S.playingVod, // a file is playing: the arrows are its transport, not the library's (ODPL A4)
@@ -1580,6 +1610,10 @@ addEventListener('keydown', (e) => {
   // mute key, which is the viewer's own answer and toggles for itself.
   if (soundBlocked && act.action !== 'mute') soundBack();
   switch (act.action) {
+    case 'focus-row': moveDialogFocus(act.step, false); break;
+    case 'focus-item': moveDialogFocus(act.step, true); break;
+    case 'activate': activateDialogFocus(); break;
+    case 'close-dialog': closeModal(); break;
     case 'volume': setVolume(act.step); break;
     case 'move': odMove(act.step); break;                       // the library's cursor (OND O6)
     case 'move-row': odMove(act.step, true); break;
@@ -1656,11 +1690,15 @@ function closeModal() { clearInterval(pollTimer); stopAnnouncerSample(); $('#mod
 
 async function openSetup() {
   $('#modal').classList.remove('hidden');
+  focusCol = 0;
   renderSetup();
+  $('#modal .dlg [data-focus-id="tab:' + setupTab + '"]')?.focus();
 }
 function renderSetup() {
   stopAnnouncerSample(); // a tab switch or a re-render ends the sample it was auditioning
   const m = $('#modal');
+  const active = document.activeElement;
+  const restore = active && active.closest && active.closest('#modal') ? (active.dataset.focusId || null) : null;
   // Seven screens, each one subject, in the order a person uses them: a channel, the sources behind it,
   // how it looks and sounds, how it is built, its adverts, who can reach it, and what the machine is doing.
   const tabs = [['channels', 'Channels'], ['libraries', 'Libraries'], ['presentation', 'Presentation'], ['playback', 'Playback'], ['ads', 'Ads'], ['access', 'Access'], ['diagnostics', 'Diagnostics']];
@@ -1668,11 +1706,80 @@ function renderSetup() {
   m.replaceChildren(h('div', { class: 'dlg' },
     h('header', {}, h('img', { src: '/img/logo.png', alt: 'Videodyne', style: 'height:30px;margin-right:10px' }), h('b', { style: 'margin-right:12px' }, 'Setup'),
       // the seven tabs live in their own strip: it wraps inside the header instead of pushing Close past the panel's edge
-      h('div', { class: 'tabs' }, tabs.map(([k, l]) => h('button', { class: `tab ${k === setupTab ? 'on' : ''}`, onclick: () => { setupTab = k; renderSetup(); } }, l))),
-      h('button', { class: 'x', onclick: closeModal }, 'Close ✕')), body));
+      h('div', { class: 'tabs' }, tabs.map(([k, l]) => h('button', { class: `tab ${k === setupTab ? 'on' : ''}`, 'data-focus-id': `tab:${k}`, onclick: () => { setupTab = k; renderSetup(); } }, l))),
+      h('button', { class: 'x', 'data-focus-id': 'close', onclick: closeModal }, 'Close ✕')),
+    h('div', { class: 'focushint note hidden' }, "This field needs the machine's own keyboard - a remote cannot type in it."),
+    body));
   clearInterval(pollTimer);
   ({ channels: tabChannels, libraries: tabLibraries, presentation: tabPresentation, playback: tabPlayback, ads: tabAds, access: tabAccess, diagnostics: tabDiagnostics })[setupTab](body);
+  // A re-render replaces the tab that had focus, so the one that was focused (or the current tab) gets it back.
+  const target = restore ? m.querySelector(`[data-focus-id="${restore}"]`) : null;
+  if (target) target.focus();
+  else if (active && active.closest && active.closest('#modal')) m.querySelector(`[data-focus-id="tab:${setupTab}"]`)?.focus();
+  paintFocusHint();
 }
+
+// The Setup dialog under a remote (#220): rows walk up/down, the controls inside one row walk left/right,
+// Return presses what is focused, and Escape closes the dialog. `h()` declares the row containers, a table
+// row is one, and a details summary is one of its own; the rest falls back to its parent. Text fields keep
+// the machine's keyboard and say so in the dialog instead of swallowing the press.
+let focusCol = 0;
+function focusableInDialog() {
+  const dlg = $('#modal .dlg');
+  if (!dlg) return [];
+  return [...dlg.querySelectorAll('button, input, select, textarea, summary, a[href]')].filter((el) => {
+    if (el.disabled) return false;
+    if (el.tagName === 'INPUT' && el.type === 'hidden') return false;
+    if (el.closest('.hidden, [hidden]')) return false;
+    const closed = el.closest('details:not([open])');
+    if (closed && el.tagName !== 'SUMMARY') return false;
+    return el.getClientRects().length > 0;
+  });
+}
+function focusRows() {
+  const rows = new Map();
+  for (const el of focusableInDialog()) {
+    const row = el.tagName === 'SUMMARY' ? el
+      : el.closest('[data-focus-row], tr, .row2, .tabs, .themes, .sectindex') || el.parentElement;
+    if (!rows.has(row)) rows.set(row, []);
+    rows.get(row).push(el);
+  }
+  return [...rows.values()];
+}
+function moveDialogFocus(step, horizontal) {
+  const rows = focusRows();
+  if (!rows.length) return;
+  const active = document.activeElement;
+  const ri = rows.findIndex((row) => row.includes(active));
+  if (horizontal) {
+    const row = rows[ri < 0 ? 0 : ri];
+    const ci = row.indexOf(active);
+    const next = ci < 0 ? 0 : (ci + step + row.length) % row.length;
+    focusCol = next;
+    row[next].focus();
+    return;
+  }
+  const target = ri < 0 ? (step < 0 ? rows.length - 1 : 0) : Math.max(0, Math.min(rows.length - 1, ri + step));
+  const row = rows[target];
+  const ci = Math.min(focusCol, row.length - 1);
+  focusCol = ci;
+  row[ci].focus();
+}
+function activateDialogFocus() {
+  const active = document.activeElement;
+  if (active && active.closest && active.closest('#modal .dlg') && typeof active.click === 'function') active.click();
+}
+function isTextField(el) {
+  if (!el || !el.tagName) return false;
+  if (el.tagName === 'TEXTAREA') return true;
+  if (el.tagName !== 'INPUT') return false;
+  return !['checkbox', 'radio', 'range', 'file', 'button', 'submit', 'reset', 'hidden'].includes((el.type || 'text').toLowerCase());
+}
+function paintFocusHint() {
+  const hint = document.querySelector('#modal .focushint');
+  if (hint) hint.classList.toggle('hidden', !isTextField(document.activeElement));
+}
+$('#modal').addEventListener('focusin', paintFocusHint);
 
 const LIB_TYPES = {
   tv: 'TV Shows', movies: 'Movies', music: 'Music videos', radio: 'Radio (music files)', talk_interviews: 'Radio: interviews', talk_podcasts: 'Radio: podcasts', talk_audiobooks: 'Radio: audiobooks', iptv: 'Live TV / IPTV',
@@ -2742,6 +2849,7 @@ async function tabPlayback(body) {
     h('h3', { style: 'margin-top:0' }, 'Playback'),
     numField(s, 'pauseBufferMinutes', 'Pause / rewind buffer (minutes)', 'How far back you can pause or rewind live TV (0 = off, max 30). Kept in RAM on the server (about 20 MB per minute per watched channel).', { min: 0 }),
     numField(s, 'vodSessions', 'On-demand plays at once', 'How many on-demand plays this server may encode together, 1 to 8. Each one is an ffmpeg process here, like a watched channel; a film a browser can play directly never counts.', { min: 1 }),
+    numField(s, 'uploadMbps', 'Upload speed (Mbps)', 'Remote on-demand playback uses 80% of this as its bitrate budget and picks the highest HLS ladder rung under it, 2 to 1000. LAN playback keeps the original file.', { min: 2 }),
     h('h3', {}, 'Smart scheduling'),
     boolField(s, 'autoDaypart', 'Schedule to suit the time of day', 'Uses your genres and age ratings: cartoons and family shows after school and on Saturday mornings, mature and horror late at night, factual by day. Soft preferences, so channels never run dry. Re-plans the schedule.'),
     boolField(s, 'eraAds', 'Match adverts to the era', 'A 1990s program gets 1990s adverts more often. Videodyne reads the year from the ad title or folder name ("1994", "1990s", "80s"). Ads with no year are unaffected.'),

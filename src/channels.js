@@ -426,7 +426,7 @@ const dirOf = (p) => {
  * The chip labels the guide filters on: the Signature shelf (the channels that come with Videodyne), a
  * channel the owner made, and the local channels of a place they installed - a country, a broadcast area
  * or a city (`src/places.js`). `channels.grp` carries them, which is why no client needed a new field: both
- * guides already build one chip per distinct `grp` and drop a chip with nothing in it (`public/app.js:58`,
+ * guides already build one chip per distinct `grp` and drop a chip with nothing in it (`public/app.js:63`,
  * `android/app/src/main/java/com/videodyne/AppVm.kt:75-76`). All three are reserved names -
  * `createCustomChannel` refuses them as a channel, because two channels one name would merge on the next scan.
  */
@@ -828,7 +828,7 @@ export function setLibraryEnabled(db, libraryId, on) {
  * logged: a guide that reorders is something the owner should be able to see, not discover.
  *
  * The marker is written straight into `settings` because `setSettings` skips a key that is not in
- * `DEFAULTS` (`db.js:287,364`), which also keeps it out of `/api/settings` - the `starter_seeded`
+ * `DEFAULTS` (`db.js:303,364`), which also keeps it out of `/api/settings` - the `starter_seeded`
  * precedent in `src/starter.js`.
  */
 export function renumberBands(db) {
