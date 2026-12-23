@@ -55,6 +55,10 @@ here.
 
 ### Fixed
 
+- **The Setup screens answer a remote's D-pad.** Up and Down move between the dialog's rows, Left and Right
+  move inside one row, Return or Enter activate the focused control, and Escape closes the dialog; the
+  focused control draws a visible ring, and a text field keeps the machine's keyboard and says so in the
+  dialog instead of swallowing the press (#220). Proved by `test/keymap.test.js` and `npm test`.
 - **A media-server program keeps its sound when the server's stream probe fails.** Scans store Plex and
   Jellyfin/Emby stream facts (audio tracks, subtitles, codecs) on each item, and the broadcaster uses them for
   `ms://` airings instead of probing the part URL over HTTP; a row with no stored facts still probes, and local
