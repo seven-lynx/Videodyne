@@ -26,6 +26,19 @@ const DEFAULT_LIMIT = 200;
 // is a library that wants an index and SQL facets; until then one pass is the cheaper thing to keep
 // correct.
 const listOf = (s) => { try { const a = JSON.parse(s || '[]'); return Array.isArray(a) ? a.filter((x) => typeof x === 'string' && x) : []; } catch { return []; } };
+// `actors` is `{name, role}` on a scanned row and a bare name on a hand-written one (src/nfo.js, src/scanner.js).
+const namesOf = (s) => { try { const a = JSON.parse(s || '[]'); return Array.isArray(a) ? a.map((x) => (typeof x === 'string' ? x : x?.name)).filter((x) => typeof x === 'string' && x) : []; } catch { return []; } };
+
+/**
+ * The words a catalogue row answers a search with. Kept out of the row's own keys so the JSON the
+ * routes answer is unchanged: an entry still parses to the same shape a client already reads.
+ */
+const searchable = (row, parts) => {
+  const text = parts.flat(Infinity).filter((x) => x != null && x !== '').join(' ').toLowerCase();
+  Object.defineProperty(row, '_search', { value: text, enumerable: false });
+  return row;
+};
+
 
 /**
  * Every film and every series the catalogue holds, ungrouped by channel.
@@ -36,18 +49,19 @@ function catalogue(db) {
   // `l.path` comes along with every row so the catalogue can answer "is there a file behind this?" with the
   // rule `/vod/` serves by (`fileAt`, src/vod.js) rather than a second copy of it (#198). It costs one
   // `statSync` per row, on a join the row already had.
-  const movies = db.prepare(`SELECT i.id, i.title, i.year, i.genres, i.runtime, i.poster, i.path, l.path AS lib_root,
-      s.title AS show_title, s.poster AS show_poster
+  const movies = db.prepare(`SELECT i.id, i.title, i.year, i.genres, i.runtime, i.poster, i.path, i.plot, i.actors,
+      l.path AS lib_root, s.title AS show_title, s.poster AS show_poster
     FROM items i LEFT JOIN shows s ON s.id=i.show_id LEFT JOIN libraries l ON l.id=i.library_id
     WHERE i.kind='movie'`).all();
 
-  const episodes = db.prepare(`SELECT i.id, i.title, i.year, i.genres, i.runtime, i.poster, i.path, l.path AS lib_root,
-      s.id AS show_id, s.title AS show_title, s.year AS show_year, s.genres AS show_genres, s.poster AS show_poster
+  const episodes = db.prepare(`SELECT i.id, i.title, i.year, i.genres, i.runtime, i.poster, i.path, i.plot, i.actors,
+      l.path AS lib_root, s.id AS show_id, s.title AS show_title, s.year AS show_year, s.genres AS show_genres,
+      s.plot AS show_plot, s.poster AS show_poster
     FROM items i JOIN shows s ON s.id=i.show_id LEFT JOIN libraries l ON l.id=i.library_id
     WHERE i.kind='episode'
     ORDER BY s.title COLLATE NOCASE, i.season, i.episode, i.id`).all();
 
-  const rows = movies.map((r) => ({
+  const rows = movies.map((r) => searchable({
     key: `m${r.id}`, kind: 'movie', id: r.id, title: r.title || r.show_title || 'Untitled',
     year: r.year, genres: listOf(r.genres), runtime: r.runtime || 0, episodes: 0,
     // the row's own id is the scan's insert order - `items` is an INTEGER PRIMARY KEY - so it is what
@@ -58,9 +72,12 @@ function catalogue(db) {
     // what `/vod/:id/verdict` would say, answered before a client asks: a row with nothing to serve is a
     // 404 the client need not spend a round trip on (D6 - additive, so a reader that ignores it is unaffected)
     file: !!fileAt(r.path, r.lib_root),
-  }));
+  }, [r.title, r.show_title, listOf(r.genres), namesOf(r.actors), r.plot, r.year]));
 
   const byShow = new Map();
+  // A series' row has no cast column of its own: the cast and the plot it searches come from its
+  // episodes, folded in below. The show's own plot wins when the scanner stored one.
+  const casts = new Map(), plots = new Map();
   for (const e of episodes) {
     let s = byShow.get(e.show_id);
     if (!s) {
@@ -74,6 +91,8 @@ function catalogue(db) {
       byShow.set(e.show_id, s);
     }
     s.episodes++;
+    { const seen = casts.get(e.show_id) || new Set(); for (const n of namesOf(e.actors)) seen.add(n); casts.set(e.show_id, seen); }
+    if (!plots.has(e.show_id) && (e.show_plot || e.plot)) plots.set(e.show_id, e.show_plot || e.plot);
     // whole seconds, one episode at a time: the probe stores what ffprobe measured (`6087.518`), and a sum of
     // those drifts (`60870.21000000001`), which a client reading an integer refuses outright
     s.runtime += Math.round(e.runtime || 0);
@@ -85,7 +104,10 @@ function catalogue(db) {
     if (!s.genres.length) s.genres = listOf(e.genres);
     if (s.posterId == null && (e.poster || e.show_poster)) s.posterId = e.id;
   }
-  for (const s of byShow.values()) { s.posterId ??= s._first; delete s._first; }
+  for (const s of byShow.values()) {
+    s.posterId ??= s._first; delete s._first;
+    searchable(s, [s.title, s.genres, [...(casts.get(s.id) || [])], plots.get(s.id), s.year]);
+  }
   rows.push(...byShow.values());
   return rows;
 }
@@ -132,15 +154,18 @@ const decadeOf = (year) => (year ? Math.floor(year / 10) * 10 : null);
 
 /**
  * The catalogue as the client asks for it.
- * `q`: { sort: title|year|genre|added, type: movie|series, genre, year, decade, offset, limit }
+ * `q`: { sort: title|year|genre|added, type: movie|series, genre, year, decade, q: term, offset, limit }
  * -> { items, total, sort, type, offset, limit, facets: { genre, year, type } }
  *
- * The facets describe the **type-scoped** set, before the genre and year narrowing (see `facetsOf`).
+ * `q.q` is a case-insensitive substring match over a row's title, show title, genres, cast, plot and
+ * year. The facets describe the **type- and search-scoped** set, before the genre and year narrowing
+ * (see `facetsOf`).
  */
 export function browse(db, q = {}) {
   const type = q.type === 'series' ? 'series' : q.type === 'movie' ? 'movie' : null;
   const sort = SORTS[q.sort] ? q.sort : 'title';
-  const scoped = catalogue(db).filter((r) => !type || r.kind === type);
+  const term = typeof q.q === 'string' ? q.q.trim().toLowerCase() : '';
+  const scoped = catalogue(db).filter((r) => (!type || r.kind === type) && (!term || r._search.includes(term)));
 
   let rows = scoped;
   if (q.genre) rows = rows.filter((r) => (q.genre === UNTAGGED ? !r.genres.length : r.genres.includes(q.genre)));

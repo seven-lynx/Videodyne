@@ -56,7 +56,7 @@ else reading them is a consumer.
 | `promos` | a generated announcement: `segments` (JSON) and `est` seconds | `scheduler.js:365` (`insPromo`) | **none** — `blocks.promo_id` is a plain integer, so a deleted promo leaves a dangling id and the block simply has no narration |
 | `popup_facts` | the pop-up facts for a music video: one row per track, keyed by artist, title and year, holding either the facts or a recorded miss with its expiry | `popups.js:61` | — |
 | `devices` | one row per client that redeemed a pairing PIN, holding the credential it keeps: name, user-agent, when it paired, the address it was first and last seen at, and the channel it last asked for. The row is the token's only home, which is what makes removing it the revocation | `devices.js` (`openDevices`) | **none** — a client belongs to no library, and a token must not outlive its row |
-| `watch_state` | a viewer's place in one file: the position, the duration it was measured against, the file's mtime when the row was written, and whether it is finished | `ondemand.js:339` (`recordProgress`) | cascades from `items` |
+| `watch_state` | a viewer's place in one file: the position, the duration it was measured against, the file's mtime when the row was written, and whether it is finished | `ondemand.js:364` (`recordProgress`) | cascades from `items` |
 
 ## 3. Columns, in full
 

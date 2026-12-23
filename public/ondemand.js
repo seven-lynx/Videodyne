@@ -28,7 +28,7 @@ export const BACK = 5;
 /** A fresh view: Home, its rails empty and not drawn yet, cursor on the first tile of the first rail. */
 export function newState() {
   return {
-    sort: 'title', type: '', genre: '', year: '', decade: '', offset: 0, items: [], total: 0,
+    sort: 'title', type: '', genre: '', year: '', decade: '', q: '', offset: 0, items: [], total: 0,
     view: 'rails', screen: 'home', rows: [], row: 0, from: 'rails',
     item: null, showId: null, loading: true, error: '', sel: 0, epSel: 0,
     hero: null, heroPlot: '', hbtn: 0, filters: false,
@@ -41,6 +41,7 @@ export function newState() {
 export function listUrl(st) {
   const q = new URLSearchParams();
   q.set('sort', st.sort || 'title');
+  if (st.q) q.set('q', st.q);
   if (st.type) q.set('type', st.type);
   if (st.genre) q.set('genre', st.genre);
   if (st.year) q.set('year', st.year);
@@ -283,6 +284,7 @@ export function grid(h, art, st, on) {
   if (st.error) return h('div', { class: 'odmsg' }, `Could not read the library: ${st.error}`);
   if (!st.items.length) {
     return h('div', { class: 'odmsg' }, st.loading ? 'Reading the library…'
+      : st.q ? `Nothing matches "${st.q}".`
       : 'Nothing to show: add a library in Setup, or clear a chip.');
   }
   const sel = st.sel ?? 0;

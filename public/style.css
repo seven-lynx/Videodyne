@@ -216,7 +216,7 @@ a.sm:hover { background: var(--btn-h); }
 table { width: 100%; border-collapse: collapse; }
 td, th { padding: 5px 8px; border-bottom: 1px solid var(--panel-line); text-align: left; vertical-align: middle; }
 th { color: var(--dim); font-weight: 400; }
-input[type=text], input[type=number], select, textarea { background: var(--input); border: 1px solid var(--tick); border-radius: var(--radius); padding: 5px 8px; }
+input[type=text], input[type=number], input[type=search], select, textarea { background: var(--input); border: 1px solid var(--tick); border-radius: var(--radius); padding: 5px 8px; }
 input[type=number] { width: 5em; }
 textarea { width: 100%; min-height: 80px; }
 .row2 { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
@@ -317,6 +317,7 @@ textarea { width: 100%; min-height: 80px; }
    on (lift + ring). Nothing here invents a colour; every value is mixed out of a variable a theme already
    sets, so all twelve themes answer to it. */
 .odentry { margin-right: 4px; }
+.toolbar .odsearch { flex: 0 1 280px; min-width: 160px; }
 .odhead, .odhero, .odtools, .odrails, .odgrid, .oddetail {
   --od-r: calc(var(--radius) + 7px);
   --od-edge: color-mix(in srgb, var(--txt) 16%, transparent);

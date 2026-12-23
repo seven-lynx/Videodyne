@@ -92,12 +92,20 @@ function renderToolbar() {
     S.mode === 'ondemand' ? '← Guide' : 'On Demand');
   if (S.mode === 'ondemand') {
     // The library's chrome is the page's, not the channel toolbar's (ODUI D1/D2): the entry chip and
-    // nothing else. The three screens are tabs inside the page, and no chip in the library carries a
-    // count - a total of a shelf nobody has opened yet is a number nobody asked for.
-    $('#toolbar').replaceChildren(entry);
+    // the search box. The three screens are tabs inside the page, and no chip in the library carries a
+    // count - a total of a shelf nobody has opened yet is a number nobody asked for. The search box is
+    // kept in place across the loads a query triggers, so typing does not lose focus mid-term.
+    const bar = $('#toolbar');
+    if (bar.dataset.mode !== 'ondemand') {
+      bar.dataset.mode = 'ondemand';
+      bar.replaceChildren(entry, odSearchBox());
+    } else {
+      bar.querySelector('.odentry')?.replaceWith(entry);
+    }
     $('#gname').textContent = (od.SCREENS.find(([id]) => id === S.ond.screen) || od.SCREENS[0])[1].toUpperCase();
     return;
   }
+  $('#toolbar').dataset.mode = 'guide';
   $('#toolbar').replaceChildren(
     entry,
     filters().filter(([id, , fn]) => id === 'all' || id === S.filter || S.allChannels.some(fn)).map(([id, label, fn]) => h('button', { class: `chip ${id === S.filter ? 'on' : ''}`, onclick: () => setFilter(id) }, label, h('small', {}, String(S.allChannels.filter(fn).length)))),
@@ -249,6 +257,32 @@ function setMode(mode) {
   S.mode = next;
   if (next === 'ondemand') { S.ond.view = 'rails'; S.ond.screen = S.ond.screen || 'home'; renderToolbar(); odLoad(); }
   else { renderToolbar(); renderGuide(); selectNow(S.selCh, false); }
+}
+
+/** The library's search box: one term, kept in the state and asked for with the next page. */
+let odSearchInput = null;
+let odSearchTimer = null;
+function odSearchBox() {
+  if (!odSearchInput) {
+    odSearchInput = h('input', {
+      type: 'search', class: 'odsearch', placeholder: 'Search titles, genres, cast',
+      'aria-label': 'Search the library',
+      oninput: () => {
+        S.ond.q = odSearchInput.value;
+        clearTimeout(odSearchTimer);
+        odSearchTimer = setTimeout(odSearch, 250);
+      },
+      onkeydown: (e) => { if (e.key === 'Enter') { clearTimeout(odSearchTimer); odSearch(); } e.stopPropagation(); },
+    });
+  }
+  if (odSearchInput.value !== (S.ond.q || '')) odSearchInput.value = S.ond.q || '';
+  return odSearchInput;
+}
+
+/** A search narrows the catalogue page: the term stays in the state, and the grid asks for it. */
+function odSearch() {
+  S.ond = { ...S.ond, q: S.ond.q || '', offset: 0, view: 'grid', from: 'grid', sel: 0, epSel: 0 };
+  renderToolbar(); odLoad();
 }
 
 /** A chip was clicked: back to the first page under the new order or scope, and ask again. */

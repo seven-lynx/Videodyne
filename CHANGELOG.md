@@ -13,6 +13,9 @@ here.
 
 ### Added
 
+- **The On Demand library has a search box.** `GET /api/ondemand?q=` matches a title, show title,
+  genre, cast name, plot or year case-insensitively, a term survives a sort or page change, and an
+  empty answer says **Nothing matches**. Proved by `npm test`.
 - **A privacy policy, and the Windows signing status on the download path.** [docs/PRIVACY.md](docs/PRIVACY.md)
   states what the server, desktop app and clients store locally and which outbound requests the code can
   make, checked against the source. The README and `desktop/README.md` now state the Windows installer's

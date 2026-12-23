@@ -53,6 +53,23 @@ test('a click builds the query the route reads', () => {
   assert.deepEqual(SCREENS.map(([id]) => id), ['home', 'movies', 'tv'], 'the three screens, in the order the toolbar draws them');
 });
 
+test('a search term stays in the state and the catalogue URL, across a sort or a page', () => {
+  assert.equal(newState().q, '');
+  assert.equal(listUrl({ ...newState(), q: 'horror' }), '/api/ondemand?sort=title&q=horror&offset=0&limit=200');
+  const sorted = { ...newState(), q: 'horror', sort: 'year', offset: 200 };
+  assert.equal(listUrl(sorted), '/api/ondemand?sort=year&q=horror&offset=200&limit=200');
+  const seeAll = railState({ ...newState(), q: 'horror' }, { scope: { type: 'movie', decade: 1990 } });
+  assert.equal(listUrl(seeAll), '/api/ondemand?sort=title&q=horror&type=movie&decade=1990&offset=0&limit=200', 'a rail keeps the term');
+});
+
+test('the On Demand screen draws a search box that asks for the narrowed page', () => {
+  const app = fs.readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  assert.match(app, /type: 'search', class: 'odsearch'/);
+  assert.match(app, /S\.ond\.q = odSearchInput\.value/);
+  assert.match(app, /setTimeout\(odSearch, 250\)/);
+  assert.match(app, /S\.ond = \{ \.\.\.S\.ond, q: S\.ond\.q \|\| '', offset: 0, view: 'grid'/);
+});
+
 // ODHM: a screen is rails, so what a viewer notices is what is on which rail, which rail is lit, and
 // where See all goes. The rails themselves arrive from `/api/ondemand/rows`; nothing here re-orders them.
 const railSt = (over = {}) => ({
@@ -242,6 +259,12 @@ test('an empty grid, a loading grid and a failed one each say which they are', (
   assert.match(text(grid(h, art, { ...newState(), loading: false, items: [] }, handlers())), /Nothing to show/);
   assert.match(text(grid(h, art, newState(), handlers())), /Reading the library/);
   assert.match(text(grid(h, art, { ...newState(), error: 'boom', items: [] }, handlers())), /Could not read the library: boom/);
+});
+
+test('an empty search says Nothing matches', () => {
+  const msg = text(grid(h, art, { ...newState(), loading: false, q: 'zzz', items: [] }, handlers()));
+  assert.match(msg, /Nothing matches/);
+  assert.match(msg, /zzz/);
 });
 
 test('a film with no poster, no plot and no runtime still renders, with the buttons that apply', () => {

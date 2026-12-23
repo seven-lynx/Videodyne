@@ -19,14 +19,14 @@ function fresh(prefix) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   const db = openDb(dir);
   const lib = (name, type) => Number(db.prepare('INSERT INTO libraries(name,path,type) VALUES(?,?,?)').run(name, `/${type}-${name}`, type).lastInsertRowid);
-  const film = (library, title, o = {}) => Number(db.prepare(`INSERT INTO items(library_id,kind,path,title,year,runtime,probed,genres,poster,mtime)
-    VALUES (?,'movie',?,?,?,?,1,?,?,?)`).run(library, `/film/${library}-${title}.mkv`, title, o.year ?? null, o.runtime ?? 5400, JSON.stringify(o.genres || []), o.poster ?? null, o.mtime ?? null).lastInsertRowid);
-  // a series with its episodes; `o.genres` is the show's own tags, `o.poster` the show's art
+  const film = (library, title, o = {}) => Number(db.prepare(`INSERT INTO items(library_id,kind,path,title,year,runtime,probed,genres,actors,plot,poster,mtime)
+    VALUES (?,'movie',?,?,?,?,1,?,?,?,?,?)`).run(library, `/film/${library}-${title}.mkv`, title, o.year ?? null, o.runtime ?? 5400, JSON.stringify(o.genres || []), JSON.stringify(o.actors || []), o.plot ?? null, o.poster ?? null, o.mtime ?? null).lastInsertRowid);
+  // a series with its episodes; `o.genres` is the show's own tags, `o.plot` its plot, `o.poster` its art
   const show = (library, name, o = {}) => {
-    const id = Number(db.prepare("INSERT INTO shows(library_id,path,title,year,genres,poster) VALUES(?,?,?,?,?,?)")
-      .run(library, `/${name}`, name, o.year ?? null, JSON.stringify(o.genres || []), o.poster ?? null).lastInsertRowid);
-    const episode = (title, season, episode, e = {}) => Number(db.prepare(`INSERT INTO items(library_id,show_id,kind,path,title,season,episode,runtime,probed,genres,poster,mtime)
-      VALUES (?,?,'episode',?,?,?,?,?,1,?,?,?)`).run(library, id, `/${name}/${title}.mkv`, title, season, episode, e.runtime ?? 1800, JSON.stringify(e.genres || []), e.poster ?? null, e.mtime ?? null).lastInsertRowid);
+    const id = Number(db.prepare("INSERT INTO shows(library_id,path,title,year,genres,plot,poster) VALUES(?,?,?,?,?,?,?)")
+      .run(library, `/${name}`, name, o.year ?? null, JSON.stringify(o.genres || []), o.plot ?? null, o.poster ?? null).lastInsertRowid);
+    const episode = (title, season, episode, e = {}) => Number(db.prepare(`INSERT INTO items(library_id,show_id,kind,path,title,season,episode,runtime,probed,genres,actors,plot,poster,mtime)
+      VALUES (?,?,'episode',?,?,?,?,?,1,?,?,?,?,?)`).run(library, id, `/${name}/${title}.mkv`, title, season, episode, e.runtime ?? 1800, JSON.stringify(e.genres || []), JSON.stringify(e.actors || []), e.plot ?? null, e.poster ?? null, e.mtime ?? null).lastInsertRowid);
     return { id, episode };
   };
   const done = () => { db.close?.(); fs.rmSync(dir, { recursive: true, force: true }); };
@@ -34,6 +34,47 @@ function fresh(prefix) {
 }
 
 const titles = (q) => q.items.map((r) => r.title);
+
+// S1: the catalogue is searchable from the server. A term is matched case-insensitively against a
+// row's title, show title, genres, cast, plot and year, and it narrows the same type-scoped shelf the
+// facets count - so a genre chip cannot empty the row while a search is up.
+test('a search matches title, genre, cast, plot, year and show name, case-insensitively', () => {
+  const { db, lib, film, show, done } = fresh('videodyne-ond-search-');
+  try {
+    const movies = lib('Films', 'movies'), tv = lib('Shows', 'tv');
+    film(movies, 'Arrival', { year: 2016, genres: ['Sci-Fi'], actors: [{ name: 'Amy Adams', role: 'Louise' }], plot: 'A linguist meets a heptapod.' });
+    film(movies, 'Nightshade', { year: 2021, genres: ['Horror'], actors: [{ name: 'Mara Voss' }], plot: 'A garden that remembers.' });
+    const s = show(tv, 'Harbor Lights', { year: 2020, genres: ['Drama'], plot: 'A town keeps its lighthouse.' });
+    s.episode('Pilot', 1, 1, { actors: [{ name: 'Theo Grant' }] });
+
+    assert.deepEqual(titles(browse(db, { q: 'arriv' })), ['Arrival'], 'a film title, case-insensitively');
+    assert.deepEqual(titles(browse(db, { q: 'sci-fi' })), ['Arrival'], 'a genre');
+    assert.deepEqual(titles(browse(db, { q: 'mara' })), ['Nightshade'], 'a cast name');
+    assert.deepEqual(titles(browse(db, { q: 'heptapod' })), ['Arrival'], 'a plot');
+    assert.deepEqual(titles(browse(db, { q: '2016' })), ['Arrival'], 'a year');
+    assert.deepEqual(titles(browse(db, { q: 'harbor' })), ['Harbor Lights'], 'a show title');
+    assert.deepEqual(titles(browse(db, { q: 'theo' })), ['Harbor Lights'], 'an episode cast on its series row');
+    assert.deepEqual(titles(browse(db, { q: 'lighthouse' })), ['Harbor Lights'], 'the show plot');
+    assert.equal(browse(db, { q: 'zzz' }).total, 0, 'nothing matches');
+    assert.deepEqual(titles(browse(db, { q: 'arriv', sort: 'year' })), ['Arrival'], 'a term survives a sort');
+    assert.deepEqual(titles(browse(db, { q: 'a', offset: 1, limit: 1 })), ['Harbor Lights'], 'and is paged like any other shelf');
+    assert.equal(browse(db, { q: 'horror' }).facets.genre.some((g) => g.name === 'Horror'), true, 'the facets describe the searched shelf');
+    assert.equal(browse(db, { q: '' }).total, 3, 'an empty term is no narrowing at all');
+  } finally { done(); }
+});
+
+test('the catalogue route carries a search term', async () => {
+  const { db, lib, film, done } = fresh('videodyne-ond-search-route-');
+  const app = Fastify();
+  registerOnDemand(app, db);
+  try {
+    film(lib('Films', 'movies'), 'Arrival', { year: 2016 });
+    const found = await app.inject({ method: 'GET', url: '/api/ondemand?q=arriv' });
+    assert.equal(found.statusCode, 200);
+    assert.deepEqual(found.json().items.map((r) => r.title), ['Arrival']);
+    assert.equal((await app.inject({ method: 'GET', url: '/api/ondemand?q=nomatch' })).json().total, 0);
+  } finally { await app.close(); done(); }
+});
 
 test('a film is one row and its episodes fold into the series they belong to', () => {
   const { db, lib, film, show, done } = fresh('videodyne-ond-');
