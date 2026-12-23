@@ -620,16 +620,36 @@ function odEnter() {
  * encoder ever starts; `remux`/`transcode` is the pipe, which begins where it is told. A refusal - the
  * cap, or a file that went away - is said out loud rather than shown as a black picture.
  */
+function vodProfile() {
+  const probe = document.createElement('video');
+  const can = (type) => !!probe.canPlayType(type);
+  const p = { containers: ['mp4', 'm4v', 'mov'], vcodecs: ['h264'], acodecs: ['aac', 'mp3'],
+    maxHeight: 0, maxBitrate: 0, subtitles: 'embed' };
+  if (can('video/webm')) p.containers.push('webm');
+  if (can('video/x-matroska')) p.containers.push('mkv');
+  if (can('video/mp4; codecs="hev1.1.6.L93.B0"')) p.vcodecs.push('hevc');
+  if (can('video/webm; codecs="vp9"')) p.vcodecs.push('vp9');
+  if (can('video/mp4; codecs="av01.0.05M.08"')) p.vcodecs.push('av1');
+  if (can('audio/mp4; codecs="ac-3"')) p.acodecs.push('ac3');
+  if (can('audio/mp4; codecs="ec-3"')) p.acodecs.push('eac3');
+  if (can('audio/webm; codecs="opus"')) p.acodecs.push('opus');
+  if (can('audio/flac')) p.acodecs.push('flac');
+  return p;
+}
+
+const vodProfileQuery = () => `profile=${encodeURIComponent(JSON.stringify(vodProfile()))}`;
+
 async function odPlay(it, from) {
   // A row the catalogue stamped `file: false` has nothing to serve - a stream address, a path outside its
   // shelf, a file deleted since the scan - so the verdict for it is a 404 and this is the round trip the
   // stamp exists to save (#198). A server that sends no stamp answers exactly as it did.
   if (it.file === false) { say('Cannot play that: there is no file for it.'); return; }
+  const profile = vodProfileQuery();
   let v;
-  try { v = await api(`/vod/${it.id}/verdict`); }
+  try { v = await api(`/vod/${it.id}/verdict?${profile}`); }
   catch (e) { say(`Cannot play that: ${e.message}`); return; }
   const at = Math.max(0, Math.round(Number(from) || 0));
-  const url = v.mode === 'direct' ? `/vod/${it.id}/file` : `/vod/${it.id}/stream?pos=${at}`;
+  const url = v.mode === 'direct' ? `/vod/${it.id}/file` : `/vod/${it.id}/stream?pos=${at}&${profile}`;
   if (autoFullscreen()) goFullscreen(); // before any await: this needs the click it came from
   leave(); // the guide's channel, if one was playing: this file is its own source
   S.playing = null;
@@ -1356,7 +1376,7 @@ function togglePause() {
 /**
  * Where the film is, in the file's own seconds.
  *
- * A remuxed or transcoded file is one forward-only fragmented pipe (`src/vod.js:162-172`), so every seek
+ * A remuxed or transcoded file is one forward-only fragmented pipe (`src/vod.js:324-340`), so every seek
  * re-spawns it at a new `?pos=` and the element's own clock starts again at zero. The position is therefore
  * the base the pipe was asked for plus what has played since - the one number neither the element nor the
  * file knows on its own (ODPL D8).
@@ -1405,7 +1425,7 @@ function odSeek(sec) {
     showOsd(1500);
   } else {
     p.base = at;
-    p.url = `/vod/${p.id}/stream?pos=${Math.round(at)}`;
+    p.url = `/vod/${p.id}/stream?pos=${Math.round(at)}&${vodProfileQuery()}`;
     video.src = p.url;
     wantPlay();
     say(`Starting at ${od.clock(at)}…`, 2500);
@@ -2706,6 +2726,7 @@ async function tabPlayback(body) {
     h('h3', { style: 'margin-top:0' }, 'Playback'),
     numField(s, 'pauseBufferMinutes', 'Pause / rewind buffer (minutes)', 'How far back you can pause or rewind live TV (0 = off, max 30). Kept in RAM on the server (about 20 MB per minute per watched channel).', { min: 0 }),
     numField(s, 'vodSessions', 'On-demand plays at once', 'How many on-demand plays this server may encode together, 1 to 8. Each one is an ffmpeg process here, like a watched channel; a film a browser can play directly never counts.', { min: 1 }),
+    numField(s, 'uploadMbps', 'Upload speed (Mbps)', 'Remote on-demand playback uses 80% of this as its bitrate budget and picks the highest HLS ladder rung under it, 2 to 1000. LAN playback keeps the original file.', { min: 2 }),
     h('h3', {}, 'Smart scheduling'),
     boolField(s, 'autoDaypart', 'Schedule to suit the time of day', 'Uses your genres and age ratings: cartoons and family shows after school and on Saturday mornings, mature and horror late at night, factual by day. Soft preferences, so channels never run dry. Re-plans the schedule.'),
     boolField(s, 'eraAds', 'Match adverts to the era', 'A 1990s program gets 1990s adverts more often. Videodyne reads the year from the ad title or folder name ("1994", "1990s", "80s"). Ads with no year are unaffected.'),

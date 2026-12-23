@@ -13,6 +13,29 @@ here.
 
 ### Added
 
+- **Paid-plan pricing, relay cost and licensing options are recorded in one page.**
+  [docs/PAID-PLANS.md](docs/PAID-PLANS.md) summarizes Plex, Emby and Jellyfin pricing, Paddle and
+  Stripe Managed Payments as merchant of record, relay egress at about 1.35 GB per viewer-hour, and
+  the Ed25519 key design, with the 2026-12-21 brief as its source. Proved by
+  `dir /b docs\PAID-PLANS.md | findstr . >nul` and `npm test`.
+- **Remote on-demand playback negotiates an HLS ladder under the upload budget, while LAN keeps the
+  original.** The verdict names `network`, `uploadCapKbps` and the chosen `rung`; a remote answer uses
+  80% of the `uploadMbps` setting (10 by default) as its budget and serves `/vod/:id/hls/master.m3u8`
+  with 6-second fMP4 segments at a rung from 1080p/6 Mbps down to 480p/1.5 Mbps, while a LAN client
+  still fetches `/vod/:id/file`. Proved by `npm test`.
+- **A moved file keeps its item id, channel membership and watch state.** The scanner stores a cheap
+  `content_hash` (size plus the first and last 64 KiB) for new or touched same-size files and marks
+  vanished rows `missing_since`; a rename relinks the missing row by hash, and a deleted file is
+  removed only when a later scan confirms it is still missing. Proved by `npm test`.
+- **A Plex/Jellyfin provider id in a film or show name is read without a remote lookup.** The scanner
+  stores `tmdb`, `imdb` and `tvdb` ids in `items.provider_ids`, taking them from the `.nfo` first and
+  from `Film (2020) {tmdb-123}`-style folder and file names as the fallback, then strips the tag before
+  deriving the title and year. Proved by `npm test`.
+- **On-demand playback names why a file is transcoded, and follows the client's own profile.** The
+  browser sends its container, codec, height, bitrate and subtitle capabilities to `/vod/:id/verdict`
+  and `/vod/:id/stream`; the answer carries `transcodeReason` (`container`, `codec`, `resolution`,
+  `bitrate` or `subtitle`) for a non-direct play and `null` for direct, and the same reason reaches
+  the server log. Proved by `npm test`.
 - **A privacy policy, and the Windows signing status on the download path.** [docs/PRIVACY.md](docs/PRIVACY.md)
   states what the server, desktop app and clients store locally and which outbound requests the code can
   make, checked against the source. The README and `desktop/README.md` now state the Windows installer's
