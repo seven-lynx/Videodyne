@@ -63,10 +63,11 @@ here.
   Jellyfin/Emby stream facts (audio tracks, subtitles, codecs) on each item, and the broadcaster uses them for
   `ms://` airings instead of probing the part URL over HTTP; a row with no stored facts still probes, and local
   files are unchanged. Proved by `npm test`.
-- **The Android TV lint task passes without a lint workflow.** The three `RestrictedApi` errors on
+- **The Android lint tasks pass without a lint workflow.** The three `RestrictedApi` errors on
   `MainActivity.dispatchKeyEvent` are suppressed with the reason written beside the override; the guide,
-  player and sheet still route every remote key through `AppVm.onKey`. Proved by
-  `gradlew :app:lintTvDebug`.
+  player and sheet still route every remote key through `AppVm.onKey`. The touch-first phone build
+  declares no leanback feature, so lint no longer reads it as a TV app and demands a
+  `LEANBACK_LAUNCHER`. Proved by `gradlew :app:lintTvDebug :app:lintPhoneDebug`.
 - **docs/API.md groups the channel routes with the guide and the HDHomeRun XML routes with the tuner.** The
   two headings that existed for an upstream patch are gone, every tuner row names its method, and
   `test/api-docs.test.js` no longer treats a bare path as a GET. Proved by `npm test`.
