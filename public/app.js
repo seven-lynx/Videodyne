@@ -426,6 +426,7 @@ function odItem(it, meta) {
     plot: meta?.plot || '',
     cast: (meta?.actors || []).map((a) => (typeof a === 'string' ? a : a.name)).filter(Boolean),
     studios: meta?.studios || [],
+    genres: meta?.genres || [],
     sub: it.kind === 'episode' ? meta?.showTitle || it.showTitle || '' : '',
     showId: it.showId || null,
     // the catalogue's stamp for "there is a file behind this": `false` is a starter-pack item, a stream
@@ -437,6 +438,13 @@ function odItem(it, meta) {
 /** One viewer's place in one file, or zeroes. Nothing stored is an ordinary answer, not an error. */
 const odPlace = (id) => api(`/api/ondemand/progress?viewer=${encodeURIComponent(viewer)}&item=${id}`).catch(() => null);
 
+/** The rail under a title page: other catalogue rows sharing its first genre, the page itself left out. */
+async function odRelated(genre, self) {
+  if (!genre) return [];
+  const page = await api(`/api/ondemand?genre=${encodeURIComponent(genre)}&limit=12`).catch(() => null);
+  return (page?.items || []).filter((r) => !(r.kind === self?.kind && r.id === self?.id));
+}
+
 /** A tile: a series opens its own page, a film (or an episode row) its detail page. */
 async function odOpen(it) {
   if (it.kind === 'series') return odOpenSeries(it.id);
@@ -444,6 +452,7 @@ async function odOpen(it) {
   S.ond.from = S.ond.view === 'rails' ? 'rails' : 'grid'; // where Back returns to
   S.ond.item = odItem(it, meta);
   S.ond.place = place || { position: 0, duration: null };
+  S.ond.item.related = await odRelated(S.ond.item.genres?.[0], { kind: S.ond.item.kind, id: S.ond.item.id });
   S.ond.view = 'detail';
   renderGuide();
 }
@@ -466,6 +475,7 @@ async function odShowItem(id) {
   S.ond.from = S.ond.view === 'rails' ? 'rails' : 'grid'; // where Back returns to
   S.ond.item = odItem({ id: item, kind: meta.kind, posterId: item }, meta);
   S.ond.place = await odPlace(item) || { position: 0, duration: null };
+  S.ond.item.related = await odRelated(S.ond.item.genres?.[0], { kind: S.ond.item.kind, id: S.ond.item.id });
   S.ond.view = 'detail';
   renderGuide();
 }
@@ -476,6 +486,7 @@ async function odOpenSeries(showId) {
   try { s = await api(`/api/shows/${showId}`); } catch (e) { say(`Cannot open that series: ${e.message}`); return; }
   S.ond.from = S.ond.view === 'series' ? S.ond.from : (S.ond.view === 'rails' ? 'rails' : 'grid');
   S.ond.series = s;
+  S.ond.series.related = await odRelated(s.genres?.[0], { kind: 'series', id: s.id });
   S.ond.view = 'series';
   S.ond.epSel = 0;
   renderGuide();
@@ -486,6 +497,7 @@ async function odOpenEpisode(e, showId) {
   const [meta, place] = await Promise.all([api(`/api/items/${e.id}`).catch(() => null), odPlace(e.id)]);
   S.ond.item = odItem({ ...e, kind: 'episode', posterId: S.ond.series?.posterId ?? null, showId }, meta);
   S.ond.place = place || { position: 0, duration: null };
+  S.ond.item.related = await odRelated(S.ond.item.genres?.[0], { kind: S.ond.item.kind, id: S.ond.item.id });
   S.ond.view = 'detail';
   renderGuide();
 }

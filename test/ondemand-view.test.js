@@ -317,6 +317,53 @@ test('the series page lists its seasons and every episode, in the order the rout
   assert.match(seen, /3 episodes/);
 });
 
+test('a title page draws the full metadata the scanner holds and a rail of its first genre', () => {
+  const opened = [];
+  const on = { ...handlers(), open: (it) => opened.push(it.id) };
+  const film = {
+    id: 1, kind: 'movie', title: 'Arrival', posterId: 1, year: 2016, mpaa: 'PG-13', rating: 7.9, runtime: 6960,
+    plot: 'A linguist meets a heptapod.', cast: ['Amy Adams', 'Jeremy Renner'], studios: ['Paramount'], genres: ['Sci-Fi', 'Drama'],
+    sub: '', showId: null, related: [{ id: 2, kind: 'movie', title: 'Interstellar', posterId: 2 }],
+  };
+  const d = detail(h, art, film, { position: 0, duration: null }, on);
+  const seen = text(d);
+  assert.match(seen, /7\.9/, 'rating');
+  assert.match(seen, /PG-13/, 'certification');
+  assert.match(seen, /116 min/, 'runtime');
+  assert.match(seen, /Sci-Fi, Drama/, 'genres');
+  assert.match(seen, /Paramount/, 'studio');
+  assert.match(seen, /Amy Adams/, 'cast');
+  assert.match(seen, /More in Sci-Fi/, 'the related rail names the first genre');
+  assert.equal(nodes(d, 'odtile').length, 1);
+  nodes(d, 'odtile')[0].props.onclick();
+  assert.deepEqual(opened, [2], 'the related tile opens a title that exists');
+});
+
+test('a series page draws its metadata, episode plot and rating, and the genre rail', () => {
+  const s = {
+    id: 4, title: 'Nightshade', episodes: 2, posterId: 7, year: 2021, mpaa: 'TV-MA', rating: 8.4, runtime: 3600,
+    plot: 'A garden that remembers.', genres: ['Horror'], studios: ['A24'], cast: ['Theo Grant', 'Mara Voss'],
+    seasons: [{ season: 1, episodes: [
+      { id: 11, title: 'Pilot', episode: 1, runtime: 1800, plot: 'The first night.', rating: 8.1 },
+      { id: 12, title: 'Second', episode: 2, runtime: 1800 },
+    ] }],
+    related: [{ id: 9, kind: 'series', title: 'Harbor Lights', posterId: 9 }],
+  };
+  const v = seriesView(h, art, s, handlers());
+  const seen = text(v);
+  assert.match(seen, /8\.4/, 'series rating');
+  assert.match(seen, /TV-MA/, 'series certification');
+  assert.match(seen, /60 min/, 'series runtime');
+  assert.match(seen, /Horror/, 'genres');
+  assert.match(seen, /A24/, 'studio');
+  assert.match(seen, /Theo Grant/, 'cast');
+  assert.match(seen, /The first night\./, 'episode plot');
+  assert.match(seen, /8\.1/, 'episode rating');
+  assert.match(seen, /More in Horror/);
+  assert.equal(nodes(v, 'odtile').length, 1, 'the related rail draws a tile');
+  assert.equal(nodes(v, 'odep').length, 2);
+});
+
 // OND O6: the cursor is one index into one list, so the grid and the series page mark the row the arrows
 // are on - and the flattening the series page draws in is exported, so the host cannot derive a second order.
 test('the cursor marks one tile, and a series flattens to the order the page draws', () => {

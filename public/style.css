@@ -410,6 +410,8 @@ textarea { width: 100%; min-height: 80px; }
 .odmeta .pill { border: 1px solid var(--od-edge); border-radius: 999px; padding: 2px 12px; color: var(--dim); font-size: .82em; }
 .odbody .plot { max-width: 74ch; line-height: 1.5; }
 .odbody .cast { color: var(--dim); font-size: .85em; margin-top: 8px; }
+.odrelated { margin-top: 26px; border-top: 1px solid var(--od-edge); padding-top: 12px; }
+.odrelated h3 { margin: 0 0 10px; }
 .odback { margin-bottom: 10px; }
 .odacts { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 20px; }
 .odsea { border-top: 1px solid var(--od-edge); margin-top: 18px; }
@@ -422,7 +424,9 @@ textarea { width: 100%; min-height: 80px; }
 .odep .n { display: grid; place-items: center; width: 34px; height: 34px; flex: 0 0 34px; border-radius: 50%;
   border: 1px solid var(--od-edge); font-weight: 700; font-size: .9em; }
 .odep.sel .n { border-color: color-mix(in srgb, var(--sel-txt) 45%, transparent); }
-.odep .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.odep .t { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.odep .et { flex: 1; min-width: 0; }
+.odep .eplot { color: var(--dim); font-size: .82em; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .odep .s { color: var(--dim); font-size: .85em; }
 
 /* ---------- on demand: the screens (ODHM X3, ODUI U3) ----------

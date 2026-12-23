@@ -322,19 +322,24 @@ export function rows(db, q = {}) {
 export function series(db, id) {
   const s = db.prepare('SELECT * FROM shows WHERE id=?').get(id);
   if (!s) return null;
-  const eps = db.prepare(`SELECT id, title, plot, year, rating, mpaa, runtime, season, episode, aired, poster
+  const eps = db.prepare(`SELECT id, title, plot, year, rating, mpaa, runtime, season, episode, aired, poster, actors
     FROM items WHERE show_id=? AND kind='episode' ORDER BY season, episode, id`).all(s.id);
   const seasons = [];
+  let runtime = 0;
+  const cast = new Set();
   for (const e of eps) {
     const n = e.season ?? 0;
+    const names = namesOf(e.actors);
+    for (const name of names) cast.add(name);
+    runtime += Math.round(e.runtime || 0);
     let bucket = seasons.find((x) => x.season === n);
     if (!bucket) seasons.push(bucket = { season: n, episodes: [] });
-    bucket.episodes.push({ id: e.id, title: e.title || 'Untitled', plot: e.plot || '', year: e.year, rating: e.rating, mpaa: e.mpaa, runtime: e.runtime || 0, season: e.season, episode: e.episode, aired: e.aired || '' });
+    bucket.episodes.push({ id: e.id, title: e.title || 'Untitled', plot: e.plot || '', year: e.year, rating: e.rating, mpaa: e.mpaa, runtime: e.runtime || 0, season: e.season, episode: e.episode, aired: e.aired || '', cast: names });
   }
   const firstWithArt = eps.find((e) => e.poster) || eps[0];
   return {
     id: s.id, title: s.title || 'Untitled', plot: s.plot || '', year: s.year, rating: s.rating, mpaa: s.mpaa,
-    genres: listOf(s.genres), studios: listOf(s.studios), episodes: eps.length,
+    genres: listOf(s.genres), studios: listOf(s.studios), cast: [...cast], runtime, episodes: eps.length,
     // `/api/art/:id` is item-keyed, so the page asks for an episode that carries art; when none does it
     // asks for the first one and the route falls back to the show poster
     posterId: firstWithArt?.id ?? null,

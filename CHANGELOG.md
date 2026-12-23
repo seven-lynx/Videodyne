@@ -13,6 +13,10 @@ here.
 
 ### Added
 
+- **A film, series and episode page shows the metadata the scanner stores.** The title pages draw
+  rating, certification, runtime, genres, studios and cast, a rail of titles sharing the first genre,
+  and each episode row its plot and rating; `GET /api/shows/:id` now names `cast` and `runtime` and
+  carries each episode's `cast`. Proved by `npm test`.
 - **The On Demand library has a search box.** `GET /api/ondemand?q=` matches a title, show title,
   genre, cast name, plot or year case-insensitively, a term survives a sort or page change, and an
   empty answer says **Nothing matches**. Proved by `npm test`.

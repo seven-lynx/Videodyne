@@ -414,6 +414,14 @@ export function nextEpisode(s, id) {
  * `content-disposition: attachment` with the name the library holds it under, and the session cookie the
  * page already has is what authorizes the read, so no key rides in the link.
  */
+/** The rail of titles sharing a page's first genre, drawn as tiles under its metadata. */
+function relatedRail(h, art, items, on, genre) {
+  if (!items || !items.length) return null;
+  return h('section', { class: 'odrelated' },
+    h('h3', {}, genre ? `More in ${genre}` : 'More like this'),
+    h('div', { class: 'odgrid' }, ...items.map((it) => tile(h, art, it, false, on))));
+}
+
 export function detail(h, art, it, place, on) {
   const sub = it.kind === 'series' ? 'Series' : it.season != null
     ? `Season ${it.season}${it.episode != null ? ` · Episode ${it.episode}` : ''}` : 'Film';
@@ -435,6 +443,7 @@ export function detail(h, art, it, place, on) {
       h('div', { class: 'plot' }, it.plot || 'No description for this one.'),
       it.cast?.length ? h('div', { class: 'cast' }, 'Starring: ' + it.cast.slice(0, 6).join(', ')) : null,
       it.studios?.length ? h('div', { class: 'cast' }, 'Studio: ' + it.studios.join(', ')) : null,
+      it.genres?.length ? h('div', { class: 'cast' }, 'Genres: ' + it.genres.join(', ')) : null,
       h('div', { class: 'odacts' }, serve
         ? [
           h('button', { class: 'sm on', onclick: () => on.play(it, 0) }, 'Play from beginning'),
@@ -442,7 +451,8 @@ export function detail(h, art, it, place, on) {
           h('a', { class: 'sm', href: `/vod/${it.id}/file?download=1` }, 'Download'),
           it.showId ? h('button', { class: 'sm', onclick: () => on.series(it.showId) }, 'Go to Series') : null,
         ]
-        : h('div', { class: 'note' }, 'A channel airs this one - watch it there.'))));
+        : h('div', { class: 'note' }, 'A channel airs this one - watch it there.')),
+      relatedRail(h, art, it.related, on, it.genres?.[0])));
 }
 
 /**
@@ -451,7 +461,8 @@ export function detail(h, art, it, place, on) {
  */
 export function seriesView(h, art, s, on, sel = 0) {
   const bits = [s.year ? String(s.year) : '', s.mpaa || '',
-    s.rating ? `★ ${Number(s.rating).toFixed(1)}` : '', `${s.episodes} episode${s.episodes === 1 ? '' : 's'}`]
+    s.rating ? `★ ${Number(s.rating).toFixed(1)}` : '', s.runtime ? `${Math.round(s.runtime / 60)} min` : '',
+    `${s.episodes} episode${s.episodes === 1 ? '' : 's'}`]
     .filter(Boolean);
   let i = -1;
   return h('div', { class: 'oddetail wide' },
@@ -463,15 +474,23 @@ export function seriesView(h, art, s, on, sel = 0) {
       h('h2', {}, s.title),
       h('div', { class: 'odmeta' }, ...bits.map((b) => h('span', { class: 'pill' }, b))),
       h('div', { class: 'plot' }, s.plot || ''),
+      s.cast?.length ? h('div', { class: 'cast' }, 'Starring: ' + s.cast.slice(0, 6).join(', ')) : null,
+      s.studios?.length ? h('div', { class: 'cast' }, 'Studio: ' + s.studios.join(', ')) : null,
+      s.genres?.length ? h('div', { class: 'cast' }, 'Genres: ' + s.genres.join(', ')) : null,
       ...s.seasons.map((sea) => h('div', { class: 'odsea' },
         h('h3', {}, sea.season ? `Season ${sea.season}` : 'Episodes'),
         ...sea.episodes.map((e) => {
           i += 1;
+          const meta = [e.rating ? `★ ${Number(e.rating).toFixed(1)}` : '', e.runtime ? `${Math.round(e.runtime / 60)} min` : '']
+            .filter(Boolean).join(' · ');
           return h('div', { class: `odep ${i === sel ? 'sel' : ''}`, tabindex: '0', onclick: () => on.episode(e, s.id) },
             h('span', { class: 'n' }, e.episode != null ? String(e.episode).padStart(2, '0') : '—'),
-            h('span', { class: 't' }, e.title),
-            h('span', { class: 's' }, e.runtime ? `${Math.round(e.runtime / 60)} min` : ''));
-        })))));
+            h('div', { class: 'et' },
+              h('span', { class: 't' }, e.title),
+              e.plot ? h('div', { class: 'eplot' }, e.plot) : null),
+            h('span', { class: 's' }, meta));
+        }))),
+      relatedRail(h, art, s.related, on, s.genres?.[0])));
 }
 
 

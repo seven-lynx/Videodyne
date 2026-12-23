@@ -23,10 +23,10 @@ function fresh(prefix) {
     VALUES (?,'movie',?,?,?,?,1,?,?,?,?,?)`).run(library, `/film/${library}-${title}.mkv`, title, o.year ?? null, o.runtime ?? 5400, JSON.stringify(o.genres || []), JSON.stringify(o.actors || []), o.plot ?? null, o.poster ?? null, o.mtime ?? null).lastInsertRowid);
   // a series with its episodes; `o.genres` is the show's own tags, `o.plot` its plot, `o.poster` its art
   const show = (library, name, o = {}) => {
-    const id = Number(db.prepare("INSERT INTO shows(library_id,path,title,year,genres,plot,poster) VALUES(?,?,?,?,?,?,?)")
-      .run(library, `/${name}`, name, o.year ?? null, JSON.stringify(o.genres || []), o.plot ?? null, o.poster ?? null).lastInsertRowid);
-    const episode = (title, season, episode, e = {}) => Number(db.prepare(`INSERT INTO items(library_id,show_id,kind,path,title,season,episode,runtime,probed,genres,actors,plot,poster,mtime)
-      VALUES (?,?,'episode',?,?,?,?,?,1,?,?,?,?,?)`).run(library, id, `/${name}/${title}.mkv`, title, season, episode, e.runtime ?? 1800, JSON.stringify(e.genres || []), JSON.stringify(e.actors || []), e.plot ?? null, e.poster ?? null, e.mtime ?? null).lastInsertRowid);
+    const id = Number(db.prepare("INSERT INTO shows(library_id,path,title,year,genres,studios,plot,poster) VALUES(?,?,?,?,?,?,?,?)")
+      .run(library, `/${name}`, name, o.year ?? null, JSON.stringify(o.genres || []), JSON.stringify(o.studios || []), o.plot ?? null, o.poster ?? null).lastInsertRowid);
+    const episode = (title, season, episode, e = {}) => Number(db.prepare(`INSERT INTO items(library_id,show_id,kind,path,title,season,episode,runtime,probed,genres,actors,plot,rating,mpaa,poster,mtime)
+      VALUES (?,?,'episode',?,?,?,?,?,1,?,?,?,?,?,?,?)`).run(library, id, `/${name}/${title}.mkv`, title, season, episode, e.runtime ?? 1800, JSON.stringify(e.genres || []), JSON.stringify(e.actors || []), e.plot ?? null, e.rating ?? null, e.mpaa ?? null, e.poster ?? null, e.mtime ?? null).lastInsertRowid);
     return { id, episode };
   };
   const done = () => { db.close?.(); fs.rmSync(dir, { recursive: true, force: true }); };
@@ -186,9 +186,9 @@ test('a series page lists its seasons in order, and names an episode for the art
   const { db, lib, show, done } = fresh('videodyne-ond-');
   try {
     const tv = lib('Shows', 'tv');
-    const s = show(tv, 'Nightshade', { genres: ['Horror'], poster: '/covers/show.jpg' });
-    const late = s.episode('Late', 2, 1);
-    const pilot = s.episode('Pilot', 1, 1, { poster: '/covers/pilot.jpg' });
+    const s = show(tv, 'Nightshade', { genres: ['Horror'], studios: ['A24'], plot: 'A garden that remembers.', poster: '/covers/show.jpg' });
+    const late = s.episode('Late', 2, 1, { actors: [{ name: 'Mara Voss' }] });
+    const pilot = s.episode('Pilot', 1, 1, { poster: '/covers/pilot.jpg', plot: 'The first night.', rating: 8.1, mpaa: 'TV-MA', actors: [{ name: 'Theo Grant' }] });
     s.episode('Second', 1, 2);
 
     const page = series(db, s.id);
@@ -196,6 +196,13 @@ test('a series page lists its seasons in order, and names an episode for the art
     assert.deepEqual(page.seasons[0].episodes.map((e) => e.title), ['Pilot', 'Second']);
     assert.equal(page.episodes, 3);
     assert.deepEqual(page.genres, ['Horror']);
+    assert.deepEqual(page.studios, ['A24'], 'the series page shows the studio the scanner stored');
+    assert.deepEqual(page.cast, ['Theo Grant', 'Mara Voss'], 'the cast is folded from the episodes, in season order');
+    assert.equal(page.runtime, 5400, 'the series runtime is its episodes summed in whole seconds');
+    assert.equal(page.seasons[0].episodes[0].plot, 'The first night.');
+    assert.equal(page.seasons[0].episodes[0].rating, 8.1);
+    assert.equal(page.seasons[0].episodes[0].mpaa, 'TV-MA');
+    assert.deepEqual(page.seasons[0].episodes[0].cast, ['Theo Grant']);
 
     // `/api/art/:id` looks the id up in `items`, so a show id here would name an unrelated film and
     // show the wrong picture - the one collision this page can cause by accident
@@ -204,6 +211,25 @@ test('a series page lists its seasons in order, and names an episode for the art
     assert.deepEqual(page.seasons[1].episodes.map((e) => e.title), ['Late'], 'season 2 keeps its own episode');
     assert.equal(series(db, 99999), null, 'a show that is not there is null, which the route answers as 404');
   } finally { done(); }
+});
+
+test('the shows route answers the series metadata and every episode field', async () => {
+  const { db, lib, show, done } = fresh('videodyne-ond-shows-route-');
+  const app = Fastify();
+  registerOnDemand(app, db);
+  try {
+    const s = show(lib('Shows', 'tv'), 'Nightshade', { genres: ['Horror'], studios: ['A24'], year: 2021 });
+    s.episode('Pilot', 1, 1, { plot: 'The first night.', rating: 8.1, mpaa: 'TV-MA', actors: [{ name: 'Theo Grant' }] });
+    const r = await app.inject({ method: 'GET', url: `/api/shows/${s.id}` });
+    assert.equal(r.statusCode, 200);
+    const body = r.json();
+    assert.deepEqual(body.studios, ['A24']);
+    assert.deepEqual(body.cast, ['Theo Grant']);
+    assert.equal(body.runtime, 1800);
+    assert.equal(body.seasons[0].episodes[0].plot, 'The first night.');
+    assert.equal(body.seasons[0].episodes[0].rating, 8.1);
+    assert.equal((await app.inject({ method: 'GET', url: '/api/shows/99999' })).statusCode, 404);
+  } finally { await app.close(); done(); }
 });
 
 test('only films and episodes are in the catalogue: a track, clip, music video or talk slot is not a film', () => {
