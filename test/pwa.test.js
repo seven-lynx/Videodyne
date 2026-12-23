@@ -39,6 +39,28 @@ test('index.html links the manifest, theme color and touch icon', () => {
   assert.equal(`${width}x${height}`, '180x180');
 });
 
+test('index.html carries the standalone iOS metas and a covered viewport', () => {
+  const html = read('public/index.html');
+  assert.match(html, /<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">/);
+  assert.match(html, /<meta name="apple-mobile-web-app-title" content="Videodyne">/);
+  assert.match(html, /<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">/);
+});
+
+test('the phone layout pads safe areas with 100dvh and has no hover-only controls', () => {
+  const css = read('public/style.css');
+  assert.match(css, /height:\s*100vh;\s*height:\s*100dvh;/, '100dvh wins over the 100vh fallback');
+  assert.match(css, /\.top\s*\{[^}]*env\(safe-area-inset-top/, 'the header clears the notch');
+  assert.match(css, /\.keys\s*\{[^}]*env\(safe-area-inset-bottom/, 'the bottom bar clears the home bar');
+  assert.match(css, /\.toolbar\s*\{[^}]*env\(safe-area-inset-left/, 'the toolbar keeps its side insets');
+  const phone = css.slice(css.indexOf('@media (max-width: 480px)'));
+  assert.ok(phone.startsWith('@media (max-width: 480px)'), 'a phone rule covers 375 and 390 pt widths');
+  assert.match(phone, /\.player\s*\{\s*width:\s*100%/);
+  assert.match(phone, /\.keys span\s*\{\s*display:\s*none/);
+  for (const rule of css.matchAll(/([^{}]*:hover[^{}]*)\{([^}]*)\}/g)) {
+    assert.doesNotMatch(rule[2], /display\s*:|visibility\s*:/, `hover must not toggle a control: ${rule[1].trim()}`);
+  }
+});
+
 test('the server serves the manifest as application/manifest+json', async () => {
   const app = Fastify();
   app.register(fastifyStatic, { root: path.join(root, 'public'), prefix: '/' });

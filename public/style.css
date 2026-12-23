@@ -62,14 +62,15 @@
 
 :root { --pxmin: 5px; --rowh: 58px; --chw: 224px; }
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; background: var(--bg); color: var(--txt); font: 15px/1.35 var(--font); overflow: hidden; }
-body { display: flex; flex-direction: column; text-transform: var(--upper); }
+html { height: 100%; }
+html, body { margin: 0; background: var(--bg); color: var(--txt); font: 15px/1.35 var(--font); overflow: hidden; }
+body { display: flex; flex-direction: column; text-transform: var(--upper); height: 100vh; height: 100dvh; }
 button, input, select, textarea { font: inherit; color: inherit; text-transform: none; }
 .hidden { display: none; }
 
-.top { display: flex; gap: 16px; padding: 12px 16px; background: var(--top); flex: 0 0 auto; position: relative; }
+.top { display: flex; gap: 16px; padding: calc(12px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-right, 0px)) 12px calc(16px + env(safe-area-inset-left, 0px)); background: var(--top); flex: 0 0 auto; position: relative; }
 .player { position: relative; width: 400px; aspect-ratio: 16/9; background: #000; border: 3px solid var(--frame); border-radius: var(--radius); flex: 0 0 auto; overflow: hidden; }
-.player:fullscreen { width: 100vw; height: 100vh; aspect-ratio: auto; border: 0; border-radius: 0; }
+.player:fullscreen { width: 100vw; height: 100vh; height: 100dvh; aspect-ratio: auto; border: 0; border-radius: 0; }
 .player video { width: 100%; height: 100%; display: block; background: #000; }
 .nosignal { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: var(--dim); text-align: center; padding: 12px; background: radial-gradient(#16224a, #05081c); font-size: .8em; }
 .nosignal img { height: 52%; max-width: 70%; object-fit: contain; }
@@ -79,7 +80,7 @@ button, input, select, textarea { font: inherit; color: inherit; text-transform:
 .osd .n { font-size: 1.6em; font-weight: 700; color: var(--sel); margin-right: 10px; }
 .osd .nm { font-weight: 700; }
 .osd .l { color: var(--dim); font-size: .9em; margin-top: 2px; }
-.player:fullscreen .osd { font-size: 1.4em; top: 4%; bottom: auto; }
+.player:fullscreen .osd { font-size: 1.4em; top: 4%; top: calc(4% + env(safe-area-inset-top, 0px)); bottom: auto; }
 /* the I key in fullscreen folds the guide header's reading into the banner: poster, title, plot, cast. One
    box, at the bottom of the picture - nothing sits over the video it describes. */
 .osd .det { display: flex; gap: 14px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--frame); }
@@ -179,7 +180,7 @@ button, input, select, textarea { font: inherit; color: inherit; text-transform:
 .loading { height: 100%; display: grid; place-items: center; }
 .loading img { width: min(460px, 60%); }
 .brand { height: 26px; margin-right: 8px; }
-.keys { flex: 0 0 auto; display: flex; gap: 18px; align-items: center; padding: 6px 16px; background: var(--footer); color: var(--dim); font-size: .85em; }
+.keys { flex: 0 0 auto; display: flex; gap: 18px; align-items: center; padding: 6px calc(16px + env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) calc(16px + env(safe-area-inset-left, 0px)); background: var(--footer); color: var(--dim); font-size: .85em; }
 .keys b { color: var(--txt); }
 .keys button { margin-left: auto; }
 .keys button + button { margin-left: .4rem; }
@@ -241,7 +242,7 @@ textarea { width: 100%; min-height: 80px; }
   background: repeating-linear-gradient(0deg, rgba(0,0,0,.14) 0 1px, transparent 1px 3px); }
 
 /* ---------- filter chips ---------- */
-.toolbar { flex: 0 0 auto; display: flex; gap: 8px; align-items: center; padding: 6px 16px; background: var(--footer); border-top: 2px solid var(--frame); }
+.toolbar { flex: 0 0 auto; display: flex; gap: 8px; align-items: center; padding: 6px calc(16px + env(safe-area-inset-right, 0px)) 6px calc(16px + env(safe-area-inset-left, 0px)); background: var(--footer); border-top: 2px solid var(--frame); }
 .chip { padding: 3px 14px; border-radius: 16px; background: transparent; border: 1px solid var(--tick); color: var(--dim); }
 .chip:hover { background: var(--btn-h); color: var(--txt); }
 .chip.on { background: var(--sel); color: var(--sel-txt); border-color: var(--sel); font-weight: 700; }
@@ -287,7 +288,8 @@ textarea { width: 100%; min-height: 80px; }
   --panel: #0f326f; --panel-line: #3a64b8; --input: #081c4a; --btn: #2a63b6; --btn-h: #3d84d8; --footer: #081c4a;
   --font: "Segoe UI", Arial, sans-serif; --radius: 4px; --cell-border: 2px;
 }
-[data-theme^="satellite"] .gbar { display: flex; align-items: center; gap: 22px; padding: 6px 18px; background: #141c66; color: #fff; flex: 0 0 auto; }
+[data-theme^="satellite"] .gbar { display: flex; align-items: center; gap: 22px; padding: calc(6px + env(safe-area-inset-top, 0px)) calc(18px + env(safe-area-inset-right, 0px)) 6px calc(18px + env(safe-area-inset-left, 0px)); background: #141c66; color: #fff; flex: 0 0 auto; }
+[data-theme^="satellite"] .top { padding-top: 12px; }
 [data-theme^="satellite"] .gbar img { height: 30px; }
 [data-theme^="satellite"] .gbar .gdate { font-size: 1.05em; }
 [data-theme^="satellite"] .gbar .gname { font-size: 1.5em; letter-spacing: .04em; }
@@ -504,3 +506,28 @@ textarea { width: 100%; min-height: 80px; }
    the mouse. A paused picture never gets the class: JavaScript does not set it while `video.paused`. */
 .player:fullscreen.fs-idle { cursor: none; }
 .player:fullscreen.fs-idle .osd, .player:fullscreen.fs-idle .transport, .player:fullscreen.fs-idle .nextup { opacity: 0; pointer-events: none; }
+
+/* ---------- iPhone standalone: safe areas and the phone layout ---------- */
+.player:fullscreen .transport { bottom: calc(18px + env(safe-area-inset-bottom, 0px)); }
+.player:fullscreen .skipbtn, .player:fullscreen .nextup { bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
+.modal { padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+.dlg { max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
+@media (max-width: 480px) {
+  .top { flex-wrap: wrap; gap: 8px; padding: calc(8px + env(safe-area-inset-top, 0px)) calc(10px + env(safe-area-inset-right, 0px)) 8px calc(10px + env(safe-area-inset-left, 0px)); }
+  [data-theme^="satellite"] .top { padding-top: 8px; }
+  .player { width: 100%; }
+  .info { flex: 1 1 100%; }
+  .info img { display: none; }
+  .clock { display: none; }
+  .toolbar { flex-wrap: nowrap; overflow-x: auto; padding: 6px calc(10px + env(safe-area-inset-right, 0px)) 6px calc(10px + env(safe-area-inset-left, 0px)); }
+  .toolbar .hint { display: none; }
+  .keys { gap: 8px; padding: 6px calc(10px + env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) calc(10px + env(safe-area-inset-left, 0px)); }
+  .keys span { display: none; }
+  .keys .brand { height: 22px; margin-right: auto; }
+  .keys button { margin-left: 0; }
+  .dlg { width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; }
+  .dlg header { padding: 8px calc(10px + env(safe-area-inset-right, 0px)) 8px calc(10px + env(safe-area-inset-left, 0px)); }
+  .dlg .body { padding: 10px calc(10px + env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) calc(10px + env(safe-area-inset-left, 0px)); }
+  .chip { padding: 6px 12px; }
+  button { min-height: 36px; }
+}
