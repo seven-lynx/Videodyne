@@ -207,6 +207,13 @@ a.sm:hover { background: var(--btn-h); }
 .dlg header .x { margin-left: auto; flex: 0 0 auto; }
 .dlg .body { padding: 14px; overflow: auto; flex: 1 1 auto; min-height: 0; min-width: 0; overflow-wrap: anywhere; }
 .dlg h3 { margin: 14px 0 6px; }
+/* The Setup dialog under a remote (#220): the control the arrows stand on carries a ring, and a text
+   field says it needs the machine's keyboard instead of leaving a viewer pressing OK at it forever. */
+.dlg button:focus, .dlg input:focus, .dlg select:focus, .dlg textarea:focus, .dlg summary:focus, .dlg a:focus {
+  outline: 3px solid var(--sel);
+  outline-offset: 2px;
+}
+.dlg .focushint { padding: 6px 14px; border-bottom: 1px solid var(--panel-line); }
 /* The Channels tab is five sections of one screen, not one column: a `<details>` closed until it is asked
    for, its count in the summary, and a chip row above them that opens the one it names. The channel table
    is the tab's one long thing, and 1,550 rows drawn into a closed section is the DOM the sections exist to

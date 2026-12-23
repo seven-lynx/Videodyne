@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveKey, PLAYER, GUIDE, SHARED, CARD, ONDEMAND, FILM, VOLUME_STEP, SEEK_STEP } from '../public/keymap.js';
+import { resolveKey, PLAYER, GUIDE, SHARED, CARD, FOCUS, ONDEMAND, FILM, VOLUME_STEP, SEEK_STEP } from '../public/keymap.js';
 
 // The web player's key map is one exported table (`public/keymap.js`, D4) so this file can prove every
 // key resolves to its action. The listener itself cannot be tested - `public/app.js` reads the document
@@ -11,7 +11,7 @@ import { resolveKey, PLAYER, GUIDE, SHARED, CARD, ONDEMAND, FILM, VOLUME_STEP, S
 const press = (key, ctx = {}) => resolveKey(key, ctx);
 
 test('every key in the table resolves to the action the table gives it', () => {
-  const cases = [[PLAYER, { fullscreen: true }], [GUIDE, {}], [SHARED, { fullscreen: true }], [SHARED, {}], [CARD, { card: true }], [ONDEMAND, { ondemand: true }], [FILM, { film: true }]];
+  const cases = [[PLAYER, { fullscreen: true }], [GUIDE, {}], [SHARED, { fullscreen: true }], [SHARED, {}], [CARD, { card: true }], [FOCUS, { focus: true }], [ONDEMAND, { ondemand: true }], [FILM, { film: true }]];
   for (const [table, ctx] of cases) {
     for (const [key, [action, step]] of Object.entries(table)) {
       assert.deepEqual(press(key, ctx), { action, step }, `${key} does not resolve to ${action} with ${JSON.stringify(ctx)}`);
@@ -75,6 +75,26 @@ test('no key fires inside an input or behind the setup dialog', () => {
     assert.equal(press(key, { typing: true, fullscreen: true }), null, `${key} was taken from a text field`);
     assert.equal(press(key, { modal: true, fullscreen: true }), null, `${key} was taken from the dialog`);
   }
+});
+
+// #220: a television's remote has no Tab key, so the Setup dialog gets a declared walk - Up/Down between
+// rows, Left/Right inside one, Return activates and Escape closes - and a text field still keeps its keys
+// instead of having them swallowed by the walk.
+test('the Setup dialog walks its rows from the arrows, Return activates and Escape closes', () => {
+  assert.deepEqual(press('ArrowDown', { focus: true }), { action: 'focus-row', step: 1 }, 'Down is the next row');
+  assert.deepEqual(press('ArrowUp', { focus: true }), { action: 'focus-row', step: -1 }, 'Up is the row before it');
+  assert.deepEqual(press('ArrowRight', { focus: true }), { action: 'focus-item', step: 1 }, 'Right is the next control in the row');
+  assert.deepEqual(press('ArrowLeft', { focus: true }), { action: 'focus-item', step: -1 }, 'Left is the control before it');
+  assert.deepEqual(press('Return', { focus: true }), { action: 'activate', step: 0 }, 'a remote select presses what is focused');
+  assert.deepEqual(press('Enter', { focus: true }), { action: 'activate', step: 0 }, 'Enter is the same press on a keyboard');
+  assert.deepEqual(press('Escape', { focus: true }), { action: 'close-dialog', step: 0 }, 'Escape closes the dialog');
+  for (const key of ['ArrowDown', 'ArrowRight', 'Return', 'Enter', 'Escape']) {
+    assert.equal(press(key, { focus: true, typing: true }), null, `${key} was taken from a text field`);
+  }
+  assert.equal(press(' ', { focus: true }), null, 'the player transport does not leak into the dialog');
+  assert.equal(press('5', { focus: true }), null, 'nor does a channel digit');
+  assert.deepEqual(press('ArrowDown', { focus: true, fullscreen: true }), { action: 'focus-row', step: 1 },
+    'the dialog owns the arrows even over a fullscreen picture');
 });
 
 // K2: the guide's row opens a card instead of changing the channel, so Enter has to mean two things and the
