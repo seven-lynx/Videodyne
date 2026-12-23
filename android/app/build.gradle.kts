@@ -8,11 +8,12 @@ plugins {
 
 configure<com.android.build.api.dsl.ApplicationExtension> {
     namespace = "com.videodyne"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
+        // Fire TV Stick 4K (2018) runs Fire OS 6 on Android 7.1 (API 25); the floor stays here.
         minSdk = 25
-        targetSdk = 34
+        targetSdk = 36
         versionCode = 13
         versionName = "0.10.0"
 

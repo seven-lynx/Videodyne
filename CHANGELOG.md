@@ -20,6 +20,10 @@ here.
 
 ### Changed
 
+- **The Android apps build against and target Android 16 (API 36).** `compileSdk` and `targetSdk` move
+  from 34 to 36 to meet the Play Store's target requirement, while `minSdk` stays 25 so the Fire TV
+  Stick 4K on Android 7.1 still installs (#173). Proved by `gradlew :app:assembleTvDebug
+  :app:assemblePhoneDebug :app:testTvDebugUnitTest :app:testPhoneDebugUnitTest`.
 - **Windows installers are unsigned after the SignPath Foundation rejected the application.** The
   SignPath Foundation application was rejected on 2026-12-22, so Windows installers are unsigned and
   no SignPath certificate or signing job is used. The README and `desktop/README.md` now state that
