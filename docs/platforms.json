@@ -1,5 +1,6 @@
 {
   "progress": {"closed":1,"total":2},
+  "states": {"desktop":"live","pi":"live","server":"live","container":"live","android-tv":"live"},
   "platforms": [
     { "id": "desktop", "name": "desktop", "state": "live" },
     { "id": "pi", "name": "raspberry pi", "state": "live" },
