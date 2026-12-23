@@ -40,3 +40,23 @@ Artists come from Navidrome, video lists from MusicBrainz, files from yt-dlp. Ly
 
 **List files:** `python tools/mvdl.py top 20 --lists lists` writes an empty `Artist.txt` per top artist. Paste YouTube links in (one per line, optionally `link | Song title`; `#` lines are ignored), then
 `python tools/mvdl.py batch lists` (or a single file; `-n` for a dry run) downloads them all into `Artist/Artist - Title.mp4` with poster and nfo. Links you choose yourself skip the official-upload checks.
+
+## ad-listen: a disposable demo of screening an advert
+
+Stages the Diagnostics advert-screening panel with one command and your own ears as the judge. A quiet
+200 Hz programme and a loud 1000 Hz spot are generated with ffmpeg into an OS temp config, one
+`Listen fixture` channel plays them back to back (15 s programme, 12 s spot, repeating for two hours),
+and a local server listens on `http://127.0.0.1:8399`. Your own config, library and ad pool are never
+read or written.
+
+```bash
+node tools/ad-listen.mjs              # stage and serve; Ctrl+C stops it
+node tools/ad-listen.mjs --port 8400  # when 8399 is taken
+node tools/ad-listen.mjs --self-test  # offline check of the fixture, no port bound
+```
+
+Open the URL and play the **Listen fixture** channel. While the spot is on, open Setup > Diagnostics:
+the panel names the spot, its channel and 0 dB. Press **Quieter (-3 dB)** and hear the next spot 3 dB
+lower; on that next spot press **Remove from the pool** and hear it gone. `GET /api/ad-actions` returns
+the two rows (quieter, removed). Each run replaces the temp config, so a removed spot comes back for
+the next demo.
