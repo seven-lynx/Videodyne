@@ -86,7 +86,7 @@ they belong against. The reason is recorded at `src/adpacks/index.js:22`.
 | `DELETE /api/adpacks/:id` | removes that pack's rows and nothing else |
 
 Nothing stores which pack a row belongs to. A pack owns the rows whose `source` is one of its items'
-pages, and `ads.source` is `UNIQUE` (`src/db.js:90`), so the set is exact — which is why the catalog
+pages, and `ads.source` is `UNIQUE` (`src/db.js:91`), so the set is exact — which is why the catalog
 needs no table, no column and no migration, and why one spot must never appear in two packs.
 
 Removing a pack **leaves the airtime in place**: `blocks.ad_id` cascades on delete, so

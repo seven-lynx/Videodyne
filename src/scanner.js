@@ -111,8 +111,37 @@ export async function walkDirs(root, { io = DIR_IO, skip = () => false, onDir = 
   return unreadable;
 }
 
-const cleanName = (s) => s.replace(/\s*[[(]\d{4}[\])]\s*$/, '').replace(/[._]+/g, ' ').trim();
-const yearOf = (s) => { const m = s.match(/[[(](\d{4})[\])]\s*$/); return m ? Number(m[1]) : null; };
+const PROVIDER_TAG = /\s*[\[({]\s*(?:tmdb(?:id)?|imdb(?:id)?|tvdb(?:id)?)\s*[-_:=\s]\s*(?:tt\d+|\d+)\s*[\]})]/gi;
+const PROVIDER_ID = /\b(tmdbid|tmdb|imdbid|imdb|tvdbid|tvdb)\s*[-_:=\s]\s*(tt\d+|\d+)\b/gi;
+const stripProviderIds = (s) => String(s || '').replace(PROVIDER_TAG, '').trim();
+const cleanName = (s) => stripProviderIds(s).replace(/\s*[[(]\d{4}[\])]\s*$/, '').replace(/[._]+/g, ' ').trim();
+const yearOf = (s) => { const m = stripProviderIds(s).match(/[[(](\d{4})[\])]\s*$/); return m ? Number(m[1]) : null; };
+
+/** Plex/Jellyfin provider tags in a file or folder name -> `{tmdb, imdb, tvdb}` ids, lower-cased. */
+export function parseProviderIds(name) {
+  const out = {};
+  for (const m of String(name || '').matchAll(PROVIDER_ID)) {
+    const key = m[1].toLowerCase().replace(/id$/, '');
+    const id = m[2].toLowerCase();
+    if (key === 'imdb' ? /^tt\d+$/.test(id) : /^\d+$/.test(id)) out[key] = id;
+  }
+  return out;
+}
+
+/** The same ids as an NFO carries them: `<uniqueid type="...">` and `<tmdbid>`-style elements. */
+export function nfoProviderIds(text) {
+  const out = {};
+  const hay = String(text || '');
+  const put = (key, id) => {
+    key = String(key || '').toLowerCase().replace(/id$/, '');
+    id = String(id || '').trim().toLowerCase();
+    if (!['tmdb', 'imdb', 'tvdb'].includes(key)) return;
+    if (key === 'imdb' ? /^tt\d+$/.test(id) : /^\d+$/.test(id)) out[key] = id;
+  };
+  for (const m of hay.matchAll(/<uniqueid\b[^>]*\btype\s*=\s*["']([^"']+)["'][^>]*>([^<]+)<\/uniqueid>/gi)) put(m[1], m[2]);
+  for (const m of hay.matchAll(/<(tmdbid|imdbid|tvdbid)\b[^>]*>([^<]+)<\/\1>/gi)) put(m[1], m[2]);
+  return out;
+}
 const j = (v) => JSON.stringify(v || []);
 
 function pickArt(names, base, kind) {
@@ -150,12 +179,12 @@ export async function scanLibrary(db, lib, progress) {
   let batch = [];
 
   const upsertItem = db.prepare(`INSERT INTO items
-    (library_id,show_id,kind,path,title,plot,year,season,episode,aired,rating,mpaa,runtime,probed,studios,genres,actors,poster,mtime,size,nfo_mtime,artist,album)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+    (library_id,show_id,kind,path,title,plot,year,season,episode,aired,rating,mpaa,runtime,probed,studios,genres,actors,poster,mtime,size,nfo_mtime,artist,album,provider_ids)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
     ON CONFLICT(path) DO UPDATE SET show_id=excluded.show_id,kind=excluded.kind,title=excluded.title,plot=excluded.plot,year=excluded.year,
       season=excluded.season,episode=excluded.episode,aired=excluded.aired,rating=excluded.rating,mpaa=excluded.mpaa,
       runtime=excluded.runtime,probed=excluded.probed,studios=excluded.studios,genres=excluded.genres,actors=excluded.actors,
-      poster=excluded.poster,mtime=excluded.mtime,size=excluded.size,nfo_mtime=excluded.nfo_mtime,artist=excluded.artist,album=excluded.album`);
+      poster=excluded.poster,mtime=excluded.mtime,size=excluded.size,nfo_mtime=excluded.nfo_mtime,artist=excluded.artist,album=excluded.album,provider_ids=excluded.provider_ids`);
   const flush = () => {
     if (!batch.length) return;
     const b = batch; batch = [];
@@ -169,7 +198,9 @@ export async function scanLibrary(db, lib, progress) {
 
   async function loadShow(dir, names) {
     const nfoName = names.get('tvshow.nfo');
-    const nfo = nfoName ? parseNfo((await read(path.join(dir, nfoName))) || '') : null;
+    const nfoText = nfoName ? (await read(path.join(dir, nfoName))) || '' : '';
+    const nfo = nfoText ? parseNfo(nfoText) : null;
+    const providerIds = { ...parseProviderIds(path.basename(dir)), ...nfoProviderIds(nfoText) };
     const poster = pickArt(names, 'poster', 'show');
     const row = [
       nfo?.title || cleanName(path.basename(dir)), nfo?.plot || '', nfo?.year ?? yearOf(path.basename(dir)),
@@ -181,11 +212,11 @@ export async function scanLibrary(db, lib, progress) {
       const now = [ex.title, ex.plot, ex.year, ex.rating, ex.mpaa, ex.studios, ex.genres, ex.poster];
       if (row.some((v, i) => (v ?? null) !== (now[i] ?? null))) progress.changed++;
       updShow.run(...row, ex.id);
-      return { id: ex.id, nfo };
+      return { id: ex.id, nfo, providerIds };
     }
     progress.changed++;
     const r = insShow.run(lib.id, dir, ...row);
-    return { id: Number(r.lastInsertRowid), nfo };
+    return { id: Number(r.lastInsertRowid), nfo, providerIds };
   }
 
   async function handleVideo(dir, file, names, ctx) {
@@ -200,7 +231,15 @@ export async function scanLibrary(db, lib, progress) {
     const ex = existing.get(full);
     if (ex && ex.mtime === st.mtimeMs && ex.size === st.size && (ex.nfo_mtime || null) === (nst ? nst.mtimeMs : null)) return;
 
-    const nfo = nfoName ? parseNfo((await read(path.join(dir, nfoName))) || '') : null;
+    const nfoText = nfoName ? (await read(path.join(dir, nfoName))) || '' : '';
+    const nfo = nfoText ? parseNfo(nfoText) : null;
+    const providerIds = {
+      ...parseProviderIds(path.basename(dir)),
+      ...parseProviderIds(base),
+      ...(ctx.show?.providerIds || {}),
+      ...nfoProviderIds(nfoText),
+    };
+    const providerIdsJson = Object.keys(providerIds).length ? JSON.stringify(providerIds) : null;
     const art = pickArt(names, base, lib.type === 'tv' ? 'episode' : 'movie');
     const poster = art ? path.join(dir, art) : null;
     let runtime = nfo?.durationSec || 0, probed = runtime ? 1 : 0;
@@ -209,19 +248,19 @@ export async function scanLibrary(db, lib, progress) {
     if (lib.type === 'clips') {
       // clips and interviews: short videos of every kind, one channel, shuffled; the file name is the title
       queue([lib.id, null, 'clip', full, nfo?.title || cleanName(base), nfo?.plot || '', nfo?.year, null, null, nfo?.aired || '', null, '',
-        runtime, probed, j([]), j(nfo?.genres), j([]), poster, st.mtimeMs, st.size, nst ? nst.mtimeMs : null, '', '']);
+        runtime, probed, j([]), j(nfo?.genres), j([]), poster, st.mtimeMs, st.size, nst ? nst.mtimeMs : null, '', '', providerIdsJson]);
     } else if (lib.type === 'music') {
       // music video: NFO first, else "Artist - Title" from the file name
       const m = base.match(/^(.+?)\s+-\s+(.+)$/);
       const artist = nfo?.artist || (m ? m[1].trim() : path.basename(dir));
       const title = nfo?.title || (m ? m[2].trim() : cleanName(base));
       queue([lib.id, null, 'musicvideo', full, title, nfo?.plot || '', nfo?.year, null, null, nfo?.aired || '', nfo?.rating ?? null, nfo?.mpaa || '',
-        runtime, probed, j(nfo?.studios), j(nfo?.genres), j([]), poster, st.mtimeMs, st.size, nst ? nst.mtimeMs : null, artist, nfo?.album || '']);
+        runtime, probed, j(nfo?.studios), j(nfo?.genres), j([]), poster, st.mtimeMs, st.size, nst ? nst.mtimeMs : null, artist, nfo?.album || '', providerIdsJson]);
     } else if (lib.type === 'movies') {
       const folder = ctx.videoCount === 1 ? path.basename(dir) : base;
       queue([lib.id, null, 'movie', full, nfo?.title || cleanName(folder), nfo?.plot || '', nfo?.year ?? yearOf(folder), null, null,
         nfo?.aired || '', nfo?.rating ?? null, nfo?.mpaa || '', runtime, probed, j(nfo?.studios), j(nfo?.genres), j(nfo?.actors),
-        poster, st.mtimeMs, st.size, nst ? nst.mtimeMs : null, null, null]);
+        poster, st.mtimeMs, st.size, nst ? nst.mtimeMs : null, null, null, providerIdsJson]);
     } else {
       let season = nfo?.season, episode = nfo?.episode;
       const m = base.match(/S(\d{1,3})\s*E(\d{1,3})/i) || base.match(/\b(\d{1,2})x(\d{2,3})\b/i);
@@ -230,7 +269,7 @@ export async function scanLibrary(db, lib, progress) {
       if (!title) title = base.replace(/^.*?S\d+\s*E\d+\s*[-. ]*/i, '').replace(/\[.*?\]|\(.*?\)/g, '').replace(/[._]+/g, ' ').trim() || base;
       queue([lib.id, ctx.show.id, 'episode', full, title, nfo?.plot || '', nfo?.year, season ?? null, episode ?? null,
         nfo?.aired || '', nfo?.rating ?? null, nfo?.mpaa || '', runtime, probed, j(nfo?.studios), j(nfo?.genres), j(nfo?.actors),
-        poster, st.mtimeMs, st.size, nst ? nst.mtimeMs : null, null, null]);
+        poster, st.mtimeMs, st.size, nst ? nst.mtimeMs : null, null, null, providerIdsJson]);
     }
   }
 

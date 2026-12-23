@@ -25,7 +25,7 @@ request is queued and runs afterwards:
 ## 2. Which scanner handles which library type
 
 All fifteen types are accepted by `POST /api/libraries` (`server.js:231`); the dispatch is `scanLibrary`
-(`scanner.js:127-136`). `starter` is the one type no folder creates: `POST /api/starters` (or the first
+(`scanner.js:156-165`). `starter` is the one type no folder creates: `POST /api/starters` (or the first
 boot, `src/starter.js`) writes the row, and its `path` is `starter://<id>`. `youtube` is a channel URL
 and nothing else: the route refuses a path, and the scan hands the URL to yt-dlp.
 
@@ -36,7 +36,7 @@ and nothing else: the route refuses a path, and the scan hands the URL to yt-dlp
 | `music` (music videos) | the video walk | `musicvideo` items |
 | `clips` | the video walk, title from the file name | `clip` items |
 | `radio` | the audio walk | `track` items |
-| `talk_interviews`, `talk_podcasts`, `talk_audiobooks` | the audio walk with `TALK` (`scanner.js:275-281`) | `talk` items |
+| `talk_interviews`, `talk_podcasts`, `talk_audiobooks` | the audio walk with `TALK` (`scanner.js:314-320`) | `talk` items |
 | `ads`, `ads_tv`, `ads_movies`, `ads_idents` | `scanAdsLibrary` | `ads` rows, `kind` from the library type |
 | `iptv` | `syncIptvLibrary` (`iptv.js`) | `live_streams` rows |
 | `starter` | `syncStarterLibrary` (`src/starter.js`) | `episode` / `movie` / `clip` / `talk` items from the pack's manifest: no filesystem walk, no `ffprobe`, no network. A `live` pack has no manifest, so it writes one `live_streams` row instead (a `youtube` or `hls` single URL) |
@@ -62,43 +62,49 @@ pointing back up ends the walk instead of running for ever (`walkDirs`, `scanner
 library walks and the ad scan share those two functions, so the rule is one rule. A broken link is
 skipped exactly as before.
 
-**Change detection** is `mtime` + `size` + the NFO's own `mtime` (`scanner.js:197`). A file whose
+**Change detection** is `mtime` + `size` + the NFO's own `mtime` (`scanner.js:232`). A file whose
 sidecar NFO changed is re-read even when the video did not, because a changed `tvshow.nfo` alters which
-channels exist (`scanner.js:180`).
+channels exist (`scanner.js:211`).
 
 **Where the metadata comes from**, in order: the sidecar `<name>.nfo`, then the folder name, then the
 file name. For TV, `tvshow.nfo` is looked for in the episode's folder and, failing that, in its parent
-when the folder is named like a season (`scanner.js:239-247`). Season and episode come from the NFO,
-or from `S01E02` / `1x02` in the file name (`scanner.js:222-226`).
+when the folder is named like a season (`scanner.js:282-290`). Season and episode come from the NFO,
+or from `S01E02` / `1x02` in the file name (`scanner.js:265-267`).
+
+**Provider ids** (`tmdb`, `imdb`, `tvdb`) come from the NFO's `<uniqueid type="...">` or
+`<tmdbid>`/`<imdbid>`/`<tvdbid>` first; when the NFO carries none, the same ids are read from the folder
+and file name in Plex/Jellyfin style (`Film (2020) {tmdb-123}`, `[imdbid-tt0133093]`, `[tvdbid-81189]`).
+They are stored as JSON in `items.provider_ids`, the id tag is stripped before the title and year are
+read, and no remote lookup is made; a name without a tag stores `NULL` as before.
 
 **Posters** are found by name: for an episode `*-thumb.jpg` then `<base>.jpg`; otherwise `-poster`,
-`poster`, `folder`, `<base>`, `cover` with `.jpg/.jpeg/.png/.webp` (`scanner.js:118-125`). A poster is a
+`poster`, `folder`, `<base>`, `cover` with `.jpg/.jpeg/.png/.webp` (`scanner.js:147-154`). A poster is a
 path, not a copy.
 
 **After the walk**: vanished files are removed through `safeRemovals` (section 5), shows with no
-episodes left are deleted, and `libraries.last_scan` is updated (`scanner.js:257-264`).
+episodes left are deleted, and `libraries.last_scan` is updated (`scanner.js:299-307`).
 
 ## 4. The audio walk
 
-`scanRadio` (`scanner.js:310-385`) reads tags with ffprobe, eight files at a time, and only for new or
+`scanRadio` (`scanner.js:349-424`) reads tags with ffprobe, eight files at a time, and only for new or
 changed files.
 
-- **Extensions**: `.mp3 .flac .m4a .aac .ogg .opus .wav .wma .m4b` (`scanner.js:267`).
+- **Extensions**: `.mp3 .flac .m4a .aac .ogg .opus .wav .wma .m4b` (`scanner.js:310`).
 - **Title**: the tag, else `01 - Artist - Title` parsed from the name, else the cleaned file name.
 - **Artist**: `artist`, else `album_artist`, else the leading part of the file name — but a leading
   number is a track number, not an artist, and a library scanned before that rule existed is healed once
-  by setting `mtime=0` on the affected rows (`scanner.js:309-313`).
+  by setting `mtime=0` on the affected rows (`scanner.js:350-355`).
 - **Year**: the first tag that yields 1900–2100, else a `[1985] Album` folder name
-  (`yearFromTags`, `scanner.js:293-301`). A junk date such as `0001-01-01` is zeroed so it is re-read
-  (`scanner.js:314`).
+  (`yearFromTags`, `scanner.js:332-340`). A junk date such as `0001-01-01` is zeroed so it is re-read
+  (`scanner.js:357`).
 - **Cover art**: `cover/folder/front/album/albumart` + an image extension in the folder; failing that,
   the picture embedded in the file, extracted once per album folder into `config/covers` and shared by
-  its tracks (`scanner.js:278-286,349-350`). Tracks scanned before this existed are backfilled at up to
-  25 seconds per scan, four folders at a time (`backfillCovers`, `:386`).
+  its tracks (`scanner.js:320-329,390-393`). Tracks scanned before this existed are backfilled at up to
+  25 seconds per scan, four folders at a time (`backfillCovers`, `:425`).
 - **Spoken word**: for `talk_*` libraries the *album* is the show or book, the *artist* is the host or
   author (falling back to the folder names), `disc` and `track` keep chapters in order, `aired` is the
   date from the tags or a `YYYY-MM-DD` file name, and the description becomes the plot
-  (`scanner.js:356-365`).
+  (`scanner.js:399-408`).
 
 ## 5. Removing what vanished — `safeRemovals`
 

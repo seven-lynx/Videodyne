@@ -125,7 +125,7 @@ and --version probes.
 Terms, one line each (docs/GLOSSARY.md; the file that decides each):
 
 - **library** - a scan root: a folder, an IPTV playlist, or one media-server
-  view; 13 types (server.js:215, scanner.js:127-136).
+  view; 13 types (server.js:215, scanner.js:156-165).
 - **item** - one playable file; kind in episode, movie, track, musicvideo, clip,
   talk (db.js:35-45).
 - **show** - a series as its tvshow.nfo describes it (db.js:29-34).

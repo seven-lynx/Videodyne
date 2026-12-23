@@ -13,6 +13,10 @@ here.
 
 ### Added
 
+- **A Plex/Jellyfin provider id in a film or show name is read without a remote lookup.** The scanner
+  stores `tmdb`, `imdb` and `tvdb` ids in `items.provider_ids`, taking them from the `.nfo` first and
+  from `Film (2020) {tmdb-123}`-style folder and file names as the fallback, then strips the tag before
+  deriving the title and year. Proved by `npm test`.
 - **On-demand playback names why a file is transcoded, and follows the client's own profile.** The
   browser sends its container, codec, height, bitrate and subtitle capabilities to `/vod/:id/verdict`
   and `/vod/:id/stream`; the answer carries `transcodeReason` (`container`, `codec`, `resolution`,
