@@ -11,7 +11,7 @@ request is queued and runs afterwards:
 
 1. **Per library**, dispatch to the right scanner (section 2). A library that cannot be read is
    recorded in `scan.error` and skipped; the others still run (`server.js:128-139`).
-2. **Read durations** — `probePending` (`media.js:118-140`) fills in the runtime for every item whose NFO
+2. **Read durations** — `probePending` (`media.js:120-142`) fills in the runtime for every item whose NFO
    had none, four probes at a time, retrying on the ladder 0 / 1 h / 6 h / 24 h.
 3. **Rebuild channels** — `inferChannels` runs only if the scan found something new or gone, or if
    there are no channels yet (`server.js:143-145`). An unchanged library therefore costs nothing.

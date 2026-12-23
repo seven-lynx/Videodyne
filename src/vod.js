@@ -31,29 +31,80 @@ import { cfg } from './config.js';
 import { getSettings } from './db.js';
 import { probe } from './media.js';
 import { globalArgs, heightFor, videoCodec, videoTail } from './hw.js';
-import { filterPath, select } from './streams.js';
-
-// What a browser decodes with no help. Deliberately short: `hevc` and `av1` play in some clients and not
-// in others, and a format that plays in half the browsers is the `transcode` case, not the `direct` one.
-const BROWSER_CONTAINERS = new Set(['mp4', 'm4v', 'mov']);
-const BROWSER_VIDEO = new Set(['h264']);
-const BROWSER_AUDIO = new Set(['aac', 'mp3']);
+import { choose, filterPath, select } from './streams.js';
 
 const low = (s) => (typeof s === 'string' ? s.trim().toLowerCase() : '');
 
+/** What a calling client says it can play, and what it cannot. */
+export const CLIENT_PROFILE = Object.freeze({
+  containers: ['mp4', 'm4v', 'mov'],
+  vcodecs: ['h264'],
+  acodecs: ['aac', 'mp3'],
+  maxHeight: 0,
+  maxBitrate: 0,
+  subtitles: 'embed',
+});
+
 /**
- * What the ladder should do with a file -> 'direct' | 'remux' | 'transcode'.
+ * The profile a client sent, or its defaults where a field is absent. A profile may arrive as the
+ * query's JSON text, as an object, or with singular `container`/`vcodec`/`acodec` names; a value the
+ * server cannot read is the default, never a failed playback.
+ */
+export function normalizeProfile(raw = {}) {
+  let p = raw;
+  if (typeof p === 'string') {
+    try { p = JSON.parse(p); } catch { p = {}; }
+  }
+  if (!p || typeof p !== 'object' || Array.isArray(p)) p = {};
+  const list = (v, fallback) => {
+    if (v == null) return [...fallback];
+    const a = Array.isArray(v) ? v : [v];
+    return a.map((x) => low(String(x))).filter(Boolean);
+  };
+  const num = (v) => {
+    const n = Number(v);
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  };
+  const sub = low(p.subtitles);
+  return {
+    containers: list(p.containers ?? p.container, CLIENT_PROFILE.containers),
+    vcodecs: list(p.vcodecs ?? p.videoCodecs ?? p.vcodec, CLIENT_PROFILE.vcodecs),
+    acodecs: list(p.acodecs ?? p.audioCodecs ?? p.acodec, CLIENT_PROFILE.acodecs),
+    maxHeight: num(p.maxHeight ?? p.maxResolution),
+    maxBitrate: num(p.maxBitrate),
+    subtitles: ['embed', 'burn', 'none'].includes(sub) ? sub : CLIENT_PROFILE.subtitles,
+  };
+}
+
+/**
+ * What the ladder should do with a file and the client asking -> `{ mode, transcodeReason }`.
+ *
+ * A direct answer has no reason. A remux names its container; a transcode names the first concrete
+ * mismatch in the profile: an unknown codec, a picture over the client's height, bytes over its
+ * bitrate, or a subtitle that must be burned in. The short-circuit order is the ladder's: a bad
+ * codec cannot be fixed by a remux, and a height or bitrate cap still forces a real encode.
+ */
+export function decision(item = {}, profile = CLIENT_PROFILE) {
+  const p = normalizeProfile(profile);
+  const c = low(item.container), v = low(item.vcodec), a = low(item.acodec);
+  if (!p.vcodecs.includes(v) || (a && !p.acodecs.includes(a))) return { mode: 'transcode', transcodeReason: 'codec' };
+  if (p.maxHeight && Number(item.height) > p.maxHeight) return { mode: 'transcode', transcodeReason: 'resolution' };
+  if (p.maxBitrate && Number(item.bitrate) > p.maxBitrate) return { mode: 'transcode', transcodeReason: 'bitrate' };
+  if (p.subtitles === 'burn' && item.subtitle) return { mode: 'transcode', transcodeReason: 'subtitle' };
+  if (!p.containers.includes(c)) return { mode: 'remux', transcodeReason: 'container' };
+  return { mode: 'direct', transcodeReason: null };
+}
+
+/**
+ * What the ladder should do with a file and its profile -> 'direct' | 'remux' | 'transcode'.
  *
  * `remux` is the middle case the whole ladder exists for: the streams are ones a browser plays and only
  * the container is wrong, so the bytes are copied into fragmented MP4 with no re-encode. A file with no
  * audio track at all is still decodable, so a missing `acodec` is not a reason to transcode; a missing
  * `vcodec` is, because nothing can play what it cannot name.
  */
-export function verdict({ container, vcodec, acodec } = {}) {
-  const v = low(vcodec), a = low(acodec), c = low(container);
-  if (!BROWSER_VIDEO.has(v)) return 'transcode';
-  if (a && !BROWSER_AUDIO.has(a)) return 'transcode';
-  return BROWSER_CONTAINERS.has(c) ? 'direct' : 'remux';
+export function verdict(item = {}, profile = CLIENT_PROFILE) {
+  return decision(item, profile).mode;
 }
 
 /**
@@ -144,7 +195,7 @@ function fileFor(db, id) {
   const at = fileAt(row?.path, row?.root);
   if (!at) return null;
   const container = path.extname(at.real).slice(1).toLowerCase();
-  return { real: at.real, size: at.st.size, mtime: at.st.mtimeMs, container, type: TYPES[container] || 'application/octet-stream' };
+  return { id: n, real: at.real, size: at.st.size, mtime: at.st.mtimeMs, container, type: TYPES[container] || 'application/octet-stream' };
 }
 
 /**
@@ -212,6 +263,28 @@ export function pipeArgs({ real, pos = 0, mode, info, audio = 0, subs = null }) 
 const sessions = new Map();
 let nextSession = 1;
 
+/** Does the caller need a subtitle track, which the pipe can only supply by burning it in? */
+function subtitleWanted(info, settings) {
+  return !!info && settings.subtitleMode !== 'off' && choose(info, settings).sub != null;
+}
+
+/** One place turns a probed file and the caller's profile into the rung and its stated reason. */
+function decisionFor(item, info, profile, settings) {
+  return decision({
+    container: item.container,
+    vcodec: info?.vcodec,
+    acodec: info?.acodec,
+    height: info?.height,
+    bitrate: info?.bitrate,
+    subtitle: subtitleWanted(info, settings),
+  }, profile);
+}
+
+/** The log line for a non-direct decision: its rung and its one concrete reason. */
+function logDecision(log, id, d) {
+  if (d.transcodeReason) log(`[vod] item ${id ?? '?'} ${d.mode}: ${d.transcodeReason}`);
+}
+
 /**
  * Start one pipe for one file -> { id, child, mode, pos, kill } or { refused, direct? }.
  *
@@ -219,16 +292,18 @@ let nextSession = 1;
  * it, and the route turns it into a status code. `spawn`/`probe`/`onEnd` are injected so a test drives the
  * whole ladder on a fake child, and `onEnd` is the route's way to close a response whose encoder stopped.
  */
-export async function start({ db, item, pos = 0, spawn: sp = spawn, probe: pr = probe, onEnd } = {}) {
+export async function start({ db, item, pos = 0, profile = CLIENT_PROFILE, spawn: sp = spawn, probe: pr = probe, onEnd, log = console.log } = {}) {
   if (!item?.real) return { refused: 'no such file' };
   const info = await probeItem(item, pr);
-  const mode = verdict({ container: item.container, vcodec: info?.vcodec, acodec: info?.acodec });
-  // The ladder's first half is the cheaper answer, so say so rather than spend an encoder on it.
-  if (mode === 'direct') return { direct: true, refused: 'this file plays directly: fetch /vod/:id/file instead' };
   const settings = getSettings(db);
+  const d = decisionFor(item, info, profile, settings);
+  const mode = d.mode;
+  logDecision(log, item.id, d);
+  // The ladder's first half is the cheaper answer, so say so rather than spend an encoder on it.
+  if (mode === 'direct') return { direct: true, transcodeReason: null, refused: 'this file plays directly: fetch /vod/:id/file instead' };
   const cap = Number(settings.vodSessions) || 2;
   if (sessions.size >= cap) {
-    return { refused: `at most ${cap} on-demand stream${cap === 1 ? '' : 's'} can play at once (the "simultaneous on-demand streams" setting): stop one and try again` };
+    return { transcodeReason: d.transcodeReason, refused: `at most ${cap} on-demand stream${cap === 1 ? '' : 's'} can play at once (the "simultaneous on-demand streams" setting): stop one and try again` };
   }
   const at = clampPos(pos, info?.duration);
   const choice = info ? select(item.real, info, settings) : { audio: 0, subs: null };
@@ -236,14 +311,14 @@ export async function start({ db, item, pos = 0, spawn: sp = spawn, probe: pr = 
   // stderr is dropped rather than piped: nobody reads it on a per-viewer encode, and an unread pipe fills.
   const child = sp(cfg.ffmpeg, args, { stdio: ['ignore', 'pipe', 'ignore'] });
   const id = nextSession++;
-  const s = { id, file: item.real, mode, pos: at, startedAt: Date.now(), child };
+  const s = { id, file: item.real, mode, transcodeReason: d.transcodeReason, pos: at, startedAt: Date.now(), child };
   s.kill = () => { if (!sessions.delete(id)) return; try { child.kill('SIGKILL'); } catch { /* already gone */ } };
   sessions.set(id, s);
   let finished = false;
   const done = () => { if (finished) return; finished = true; s.kill(); if (onEnd) onEnd(); };
   child.on('error', done);
   child.on('exit', done);
-  return { id, child, mode, pos: at, kill: s.kill };
+  return { id, child, mode, pos: at, transcodeReason: d.transcodeReason, kill: s.kill };
 }
 
 /** Stop every on-demand pipe: `stopAll()` at a fatal error must not leave an encoder behind. */
@@ -253,7 +328,7 @@ export function stopVod() { for (const s of [...sessions.values()]) s.kill(); }
 export function vodSessions(db) {
   return {
     cap: Number(getSettings(db).vodSessions) || 2,
-    sessions: [...sessions.values()].map((s) => ({ mode: s.mode, pos: Math.round(s.pos), ageSeconds: Math.round((Date.now() - s.startedAt) / 1000) })),
+    sessions: [...sessions.values()].map((s) => ({ mode: s.mode, ...(s.transcodeReason ? { transcodeReason: s.transcodeReason } : {}), pos: Math.round(s.pos), ageSeconds: Math.round((Date.now() - s.startedAt) / 1000) })),
   };
 }
 
@@ -265,7 +340,7 @@ export function vodSessions(db) {
  * (`src/auth.js:14`), so a password protects these bytes the moment it exists; a client that logs in with
  * `?key=` appends it to this URL itself, because unlike a playlist there is nothing here to rewrite.
  */
-export function registerVod(app, db, { probe: pr = probe, spawn: sp = spawn } = {}) {
+export function registerVod(app, db, { probe: pr = probe, spawn: sp = spawn, log = console.log } = {}) {
   app.get('/vod/:id/file', (req, reply) => {
     const f = fileFor(db, req.params.id);
     if (!f) return reply.code(404).send({ error: 'no such file' });
@@ -305,9 +380,12 @@ export function registerVod(app, db, { probe: pr = probe, spawn: sp = spawn } = 
     const f = fileFor(db, req.params.id);
     if (!f) return reply.code(404).send({ error: 'no such file' });
     const info = await probeItem(f, pr);
+    const d = decisionFor(f, info, normalizeProfile(req.query?.profile), getSettings(db));
+    logDecision(log, f.id, d);
     return {
       id: Number(req.params.id),
-      mode: verdict({ container: f.container, vcodec: info?.vcodec, acodec: info?.acodec }),
+      mode: d.mode,
+      transcodeReason: d.transcodeReason,
       container: f.container,
       duration: info?.duration ?? null,
     };
@@ -327,15 +405,16 @@ export function registerVod(app, db, { probe: pr = probe, spawn: sp = spawn } = 
     let gone = false, kill = null;
     reply.raw.on('close', () => { gone = true; if (kill) kill(); });
     const s = await start({
-      db, item: f, pos: req.query.pos, probe: pr, spawn: sp,
+      db, item: f, pos: req.query.pos, profile: normalizeProfile(req.query?.profile), probe: pr, spawn: sp, log,
       onEnd: () => { if (!reply.raw.writableEnded) reply.raw.end(); },
     });
     if (s.refused) {
-      const body = { error: s.refused, ...(s.direct ? { file: `/vod/${req.params.id}/file` } : {}) };
+      const body = { error: s.refused, ...(s.transcodeReason ? { transcodeReason: s.transcodeReason } : {}), ...(s.direct ? { file: `/vod/${req.params.id}/file` } : {}) };
       return reply.code(s.direct ? 409 : 503).send(body);
     }
     kill = s.kill;
     if (gone) s.kill(); // the viewer left during the probe
+    if (s.transcodeReason) reply.header('x-videodyne-transcode-reason', s.transcodeReason);
     return reply.header('cache-control', 'no-store').type('video/mp4').send(s.child.stdout);
   });
 }

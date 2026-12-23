@@ -8,7 +8,7 @@ import { Readable } from 'node:stream';
 import Fastify from 'fastify';
 import { openDb, setSettings } from '../src/db.js';
 import { initAuth } from '../src/auth.js';
-import { clampPos, parseRange, pipeArgs, probeItem, registerVod, start, stopVod, verdict, vodSessions } from '../src/vod.js';
+import { CLIENT_PROFILE, clampPos, decision, normalizeProfile, parseRange, pipeArgs, probeItem, registerVod, start, stopVod, verdict, vodSessions } from '../src/vod.js';
 
 // A file served straight off the owner's disk needs three things to be true at once, and each of them is a
 // case here: the bytes a range names are the bytes that leave (so the fixture writes a real ten-byte file
@@ -81,14 +81,35 @@ test('the ladder plays what a browser plays, remuxes a container it does not, an
   assert.equal(verdict({ container: 'mp4', vcodec: null, acodec: null }), 'transcode');
 });
 
+test('a profile decision names its one reason, and a direct answer names none', () => {
+  assert.deepEqual(decision({ container: 'mp4', vcodec: 'h264', acodec: 'aac' }), { mode: 'direct', transcodeReason: null });
+  assert.deepEqual(decision({ container: 'mp4', vcodec: 'hevc', acodec: 'aac' }), { mode: 'transcode', transcodeReason: 'codec' });
+  assert.deepEqual(decision({ container: 'mp4', vcodec: 'h264', acodec: 'aac', height: 1080 }, { ...CLIENT_PROFILE, maxHeight: 720 }),
+    { mode: 'transcode', transcodeReason: 'resolution' });
+  assert.deepEqual(decision({ container: 'mp4', vcodec: 'h264', acodec: 'aac', bitrate: 9000000 }, { ...CLIENT_PROFILE, maxBitrate: 5000000 }),
+    { mode: 'transcode', transcodeReason: 'bitrate' });
+  assert.deepEqual(decision({ container: 'mkv', vcodec: 'h264', acodec: 'aac' }), { mode: 'remux', transcodeReason: 'container' });
+  assert.deepEqual(decision({ container: 'mp4', vcodec: 'h264', acodec: 'aac', subtitle: true }, { ...CLIENT_PROFILE, subtitles: 'burn' }),
+    { mode: 'transcode', transcodeReason: 'subtitle' });
+});
+
+test('a client profile defaults what it omits and accepts singular codec names', () => {
+  assert.deepEqual(normalizeProfile('not json'), CLIENT_PROFILE);
+  assert.deepEqual(normalizeProfile({ container: 'MKV', vcodec: 'H264', acodec: 'AAC', maxHeight: '720', maxBitrate: '5e6' }), {
+    containers: ['mkv'], vcodecs: ['h264'], acodecs: ['aac'], maxHeight: 720, maxBitrate: 5000000, subtitles: 'embed',
+  });
+});
+
 test('the verdict route answers the rung a client must choose, and starts nothing', async () => {
   const { db, root, lib, put, done } = fresh('videodyne-vod-verdict-');
   const app = Fastify();
   let probes = 0;
+  const logs = [];
   // a probe that counts, and a spawn that would fail the case: choosing a rung must not spend an encoder
   registerVod(app, db, {
     probe: async () => { probes++; return { container: 'mkv', vcodec: 'hevc', acodec: 'aac', duration: 90 }; },
     spawn: () => { throw new Error('a verdict must not start a child'); },
+    log: (line) => logs.push(line),
   });
   try {
     const mkv = put(lib('Films'), path.join(root, 'film.mkv'));
@@ -96,7 +117,8 @@ test('the verdict route answers the rung a client must choose, and starts nothin
     assert.equal(r.statusCode, 200);
     // `container` rides along because a client that opens the file itself has to name what it is to its
     // own player before anything plays - a Roku sets `streamFormat` from it and sniffs nothing.
-    assert.deepEqual(r.json(), { id: mkv, mode: 'transcode', container: 'mkv', duration: 90 });
+    assert.deepEqual(r.json(), { id: mkv, mode: 'transcode', transcodeReason: 'codec', container: 'mkv', duration: 90 });
+    assert.match(logs[0], /item \d+ transcode: codec/, 'the log line names the decision and its reason');
     assert.equal(probes, 1, 'one probe answered it');
     const again = await app.inject({ method: 'GET', url: `/vod/${mkv}/verdict` });
     assert.equal(again.json().mode, 'transcode');
@@ -104,6 +126,40 @@ test('the verdict route answers the rung a client must choose, and starts nothin
     const gone = await app.inject({ method: 'GET', url: '/vod/999999/verdict' });
     assert.equal(gone.statusCode, 404, 'a file that is not there is a 404, not an empty verdict');
   } finally { await app.close(); done(); }
+});
+
+test('the verdict follows the client profile, answers its reason, and logs each non-direct decision', async () => {
+  const { db, root, lib, put, done } = fresh('videodyne-vod-profile-');
+  const app = Fastify();
+  const logs = [];
+  registerVod(app, db, {
+    probe: async () => ({ ...INFO(), height: 1080, bitrate: 9000000 }),
+    spawn: () => { throw new Error('a verdict must not start a child'); },
+    log: (line) => logs.push(line),
+  });
+  const ask = async (url) => (await app.inject({ method: 'GET', url })).json();
+  const profile = (p) => `profile=${encodeURIComponent(JSON.stringify(p))}`;
+  try {
+    const id = put(lib('Films'), path.join(root, 'film.mp4'));
+    const direct = await ask(`/vod/${id}/verdict?${profile({ maxHeight: 1080, maxBitrate: 9000000 })}`);
+    assert.equal(direct.mode, 'direct');
+    assert.equal(direct.transcodeReason, null, 'a direct answer names no reason');
+
+    const resolution = await ask(`/vod/${id}/verdict?${profile({ maxHeight: 720 })}`);
+    assert.deepEqual([resolution.mode, resolution.transcodeReason], ['transcode', 'resolution']);
+    const bitrate = await ask(`/vod/${id}/verdict?${profile({ maxBitrate: 5000000 })}`);
+    assert.deepEqual([bitrate.mode, bitrate.transcodeReason], ['transcode', 'bitrate']);
+    const container = await ask(`/vod/${id}/verdict?${profile({ containers: ['mkv'] })}`);
+    assert.deepEqual([container.mode, container.transcodeReason], ['remux', 'container']);
+    assert.deepEqual(logs.map((l) => l.match(/ (resolution|bitrate|container)$/)?.[1]), ['resolution', 'bitrate', 'container']);
+  } finally { await app.close(); done(); }
+});
+
+test('the browser sends its capability profile with the verdict and stream requests', () => {
+  const src = fs.readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  assert.ok(src.includes('function vodProfile()'));
+  assert.ok(src.includes('/vod/${it.id}/verdict?${profile}'));
+  assert.ok(src.includes('/vod/${it.id}/stream?pos=${at}&${profile}'));
 });
 
 test('a play with no range is the whole file, and it says so', async () => {

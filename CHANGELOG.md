@@ -13,6 +13,11 @@ here.
 
 ### Added
 
+- **On-demand playback names why a file is transcoded, and follows the client's own profile.** The
+  browser sends its container, codec, height, bitrate and subtitle capabilities to `/vod/:id/verdict`
+  and `/vod/:id/stream`; the answer carries `transcodeReason` (`container`, `codec`, `resolution`,
+  `bitrate` or `subtitle`) for a non-direct play and `null` for direct, and the same reason reaches
+  the server log. Proved by `npm test`.
 - **A privacy policy, and the Windows signing status on the download path.** [docs/PRIVACY.md](docs/PRIVACY.md)
   states what the server, desktop app and clients store locally and which outbound requests the code can
   make, checked against the source. The README and `desktop/README.md` now state the Windows installer's
