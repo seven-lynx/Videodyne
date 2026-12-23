@@ -13,6 +13,10 @@ here.
 
 ### Added
 
+- **The ad-listen fixture proves the owner's listen from the record.** `node tools/ad-listen.mjs --verify`
+  reads the fixture database after the listen and exits 0 only when `ad_actions` holds the two rows
+  (quieter `0 dB -> -3 dB` and removed) and the spot is out of the pool, printing the note line to
+  record. Proved by `node --test test/ad-listen.test.js`.
 - **Next song cuts a music or radio rotation channel to its next track.** The player offers **Next song** beside Skip Ads while a rotation track airs with at least two seconds left, `GET /api/channels/:id/airing` gains `canNext`, and `POST /api/channels/:id/next` cuts the channel for every viewer while the guide refreshes after the cut. Proved by `npm test`.
 - **Twelve more marathon brands join the franchise channels.** *Tradecraft*, *Precinct*, *Vault*,
   *Behemoth*, *Paradox*, *Apex*, *Hive*, *Castle Rock*, *Treasure*, *Outbreak*, *Machine* and *Pixar*

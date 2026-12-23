@@ -44,19 +44,22 @@ Artists come from Navidrome, video lists from MusicBrainz, files from yt-dlp. Ly
 ## ad-listen: a disposable demo of screening an advert
 
 Stages the Diagnostics advert-screening panel with one command and your own ears as the judge. A quiet
-200 Hz programme and a loud 1000 Hz spot are generated with ffmpeg into an OS temp config, one
-`Listen fixture` channel plays them back to back (15 s programme, 12 s spot, repeating for two hours),
+200 Hz program and a loud 1000 Hz spot are generated with ffmpeg into an OS temp config, one
+`Listen fixture` channel plays them back to back (15 s program, 12 s spot, repeating for two hours),
 and a local server listens on `http://127.0.0.1:8399`. Your own config, library and ad pool are never
 read or written.
 
 ```bash
 node tools/ad-listen.mjs              # stage and serve; Ctrl+C stops it
 node tools/ad-listen.mjs --port 8400  # when 8399 is taken
+node tools/ad-listen.mjs --verify     # after the listen: check the two rows and the removal
 node tools/ad-listen.mjs --self-test  # offline check of the fixture, no port bound
 ```
 
 Open the URL and play the **Listen fixture** channel. While the spot is on, open Setup > Diagnostics:
 the panel names the spot, its channel and 0 dB. Press **Quieter (-3 dB)** and hear the next spot 3 dB
 lower; on that next spot press **Remove from the pool** and hear it gone. `GET /api/ad-actions` returns
-the two rows (quieter, removed). Each run replaces the temp config, so a removed spot comes back for
-the next demo.
+the two rows (quieter, removed). After the listen, `node tools/ad-listen.mjs --verify` reads the same
+temp config and exits 0 only when the spot moved 0 dB to -3 dB, is gone from the pool and `ad_actions`
+holds those two rows; it prints the note line to record, binds no port and runs no ffmpeg. Each run
+replaces the temp config, so a removed spot comes back for the next demo.

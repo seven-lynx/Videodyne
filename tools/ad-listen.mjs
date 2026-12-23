@@ -18,6 +18,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getSettings, openDb, setSettings, tx } from '../src/db.js';
 import { getBlockAt } from '../src/scheduler.js';
+import { AD_GAIN_STEP } from '../src/ads.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FIXTURE = path.join(os.tmpdir(), 'videodyne-ad-listen');
@@ -29,6 +30,8 @@ const SPAN_SECONDS = 2 * 60 * 60;
 const LEAD_SECONDS = 10;
 const CHANNEL_NAME = 'Listen fixture';
 const SPOT_TITLE = 'Listen spot';
+const SPOT_SOURCE = 'fixture://listen-spot';
+const CHANNEL_ID = 1;
 
 function ffmpegMake(ffmpeg, file, args) {
   const r = spawnSync(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-y', ...args, file], { encoding: 'utf8' });
@@ -79,7 +82,7 @@ export function stage(dir = FIXTURE, { now = Math.floor(Date.now() / 1000), ffmp
         VALUES (1, 'listen-fixture', 'tv', '${CHANNEL_NAME}', 1, 1, 1, 1, 0);
       INSERT INTO channel_items(channel_id, item_id) VALUES (1, 1);
       INSERT INTO ads(id, title, source, file, duration, status, kind, gain)
-        VALUES (1, '${SPOT_TITLE}', 'fixture://listen-spot', '${spot.replace(/'/g, "''")}', ${SPOT_SECONDS}, 'ready', 'all', 0);
+        VALUES (1, '${SPOT_TITLE}', '${SPOT_SOURCE}', '${spot.replace(/'/g, "''")}', ${SPOT_SECONDS}, 'ready', 'all', 0);
     `);
     setSettings(db, {
       adsEnabled: true, promosEnabled: false, identsEnabled: false, fillGaps: false,
@@ -143,6 +146,48 @@ async function waitFor(url, ms = 20000) {
   throw new Error(`the fixture server did not answer ${url}`);
 }
 
+/**
+ * Read the fixture the owner listened to and prove the record S5 asks for: `ad_actions` holds
+ * exactly the two rows - the spot lowered from 0 dB to -3 dB and the spot removed - both naming
+ * "Listen spot" on channel 1, and the spot is gone from the pool. No port and no ffmpeg: the
+ * fixture DB is the record. Returns the note line and the facts it names.
+ */
+export function verifyListen(dir = FIXTURE) {
+  const dbFile = path.join(dir, 'videodyne.db');
+  if (!fs.existsSync(dbFile)) {
+    throw new Error(`no listen fixture at ${dbFile}: run \`node tools/ad-listen.mjs\`, do the listen, then run --verify`);
+  }
+  const db = openDb(dir);
+  try {
+    const rows = db.prepare('SELECT action, ad_id, title, source, channel_id, detail FROM ad_actions ORDER BY id').all();
+    if (rows.length !== 2) {
+      throw new Error(`expected two ad_actions rows (quieter, removed), found ${rows.length}: do the listen first`);
+    }
+    const quieter = rows.find((r) => r.action === 'quieter');
+    const removed = rows.find((r) => r.action === 'removed');
+    if (!quieter || !removed) {
+      throw new Error(`the two ad_actions rows must be quieter and removed, found ${rows.map((r) => r.action).join(', ')}`);
+    }
+    for (const [name, row] of [['quieter', quieter], ['removed', removed]]) {
+      if (row.title !== SPOT_TITLE || row.source !== SPOT_SOURCE || String(row.channel_id) !== String(CHANNEL_ID)) {
+        throw new Error(`the ${name} row does not name "${SPOT_TITLE}" (${SPOT_SOURCE}) on channel ${CHANNEL_ID}: ${JSON.stringify({ title: row.title, source: row.source, channel_id: row.channel_id })}`);
+      }
+    }
+    const expectedDetail = `0 dB -> -${AD_GAIN_STEP} dB`;
+    if (quieter.detail !== expectedDetail) {
+      throw new Error(`the quieter row must move 0 dB -> -${AD_GAIN_STEP} dB, found ${quieter.detail ?? '(none)'}`);
+    }
+    const left = db.prepare('SELECT COUNT(*) AS n FROM ads WHERE id=1 OR title=?').get(SPOT_TITLE).n;
+    if (left !== 0) {
+      throw new Error(`the spot is still in the pool (${left} row(s) for "${SPOT_TITLE}")`);
+    }
+    const line = `listen verified: "${SPOT_TITLE}" quieter -${AD_GAIN_STEP} dB, removed, ${rows.length} ad_actions rows`;
+    return { spot: SPOT_TITLE, gain: -AD_GAIN_STEP, rows: rows.length, line };
+  } finally {
+    db.close();
+  }
+}
+
 function walkthrough(port, staged) {
   const base = `http://127.0.0.1:${port}`;
   const lines = [
@@ -156,6 +201,8 @@ function walkthrough(port, staged) {
     '3. Press Quieter (-3 dB). Wait for the next spot (within ' + staged.cycle + ' s) and hear it 3 dB lower.',
     '4. On that next spot press Remove from the pool. The spot is deleted and the following breaks no longer play it.',
     '5. Read the screening record at ' + base + '/api/ad-actions (two rows: quieter -3 dB, removed).',
+    '6. To prove the same record from a second terminal, run `node tools/ad-listen.mjs --verify`',
+    '   (no port is bound and no ffmpeg runs: it reads this fixture\'s DB).',
     '',
     'Press Ctrl+C here to stop the fixture server.',
     '',
@@ -166,9 +213,15 @@ function walkthrough(port, staged) {
 async function main() {
   const argv = process.argv.slice(2);
   const selfTest = argv.includes('--self-test');
+  const verify = argv.includes('--verify');
   const pi = argv.indexOf('--port');
   const port = pi >= 0 ? Number(argv[pi + 1]) : 8399;
   if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('--port needs an integer between 1024 and 65535');
+
+  if (verify) {
+    console.log(verifyListen().line);
+    return;
+  }
 
   if (selfTest) {
     const staged = stage();
