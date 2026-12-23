@@ -752,7 +752,7 @@ test('every label in the guide and the banner sits in a box that holds its font'
   assert.deepEqual(answers, LINE_FOR, 'lineFor() answers heights this suite does not know, so its mirror is stale');
 
   const offenders = [];
-  for (const file of ['source/view_guide.brs', 'source/view_osd.brs']) {
+  for (const file of ['source/view_guide.brs', 'source/view_osd.brs', 'source/view_library.brs', 'source/view_settings.brs', 'source/view_sheet.brs']) {
     const src = read(file);
     for (const hit of src.matchAll(/\b(mkLine|mkLabel)\s*\(/g)) {
       const [, , , , height, , px] = callArgs(src, hit.index + hit[0].length - 1); // parent, x, y, w, h, text, px, colour

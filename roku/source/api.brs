@@ -291,7 +291,7 @@ end function
 ' carries an empty JSON object. The URL is built by api.brs, so no caller can post to a URL without the key.
 
 ' A place in one file, and the write that moves it: the same two routes the browser and the TV app
-' use, so a film started here resumes in the browser (public/app.js:645-663).
+' use, so a film started here resumes in the browser (public/app.js:650-668).
 function apiPlaceUrl(viewer as string, itemId as dynamic) as string
     return apiPath("place", 0) + "?viewer=" + viewer + "&item=" + Int(itemId).ToStr()
 end function

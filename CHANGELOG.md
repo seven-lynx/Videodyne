@@ -171,6 +171,15 @@ here.
 
 ### Fixed
 
+- **The Setup screens answer a remote, and the Roku's labels sit in boxes that hold their font.** The Setup
+  dialog now walks from the D-pad: Up and Down move between its declared rows, Left and Right move inside one,
+  Return or Enter presses what is focused and Esc closes it, and the focused control carries a visible ring. A
+  text field keeps the machine's keyboard and says so in the dialog instead of swallowing the press (#220). On
+  the Roku, every label box in the library, settings and sheet screens now takes `lineFor()`'s height for its
+  font request, so no heading, plot, cast line or hint is clipped; the stacks whose pitch moves with a box moved
+  with it (#232). `public/keymap.js`, `public/app.js`, `public/style.css`, `roku/source/`. Proved by
+  `test/keymap.test.js` and `test/roku-client.test.js`; the picture on the television is the owner's read.
+
 - **The README badges now follow the derived states the badge writer publishes.** `scripts/badges.mjs`
   read each platform's hand-written `state` instead of the `states` map `badge update` derives from
   the slice fold and release tags, so a platform whose derived state moved left its badge on the
