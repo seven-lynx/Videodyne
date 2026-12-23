@@ -13,6 +13,11 @@ here.
 
 ### Added
 
+- **Twelve more marathon brands join the franchise channels.** *Tradecraft*, *Precinct*, *Vault*,
+  *Behemoth*, *Paradox*, *Apex*, *Hive*, *Castle Rock*, *Treasure*, *Outbreak*, *Machine* and *Pixar*
+  are inferred from the same anchored title patterns - and, for Pixar, a studio credit - with their
+  numbers reserved at 206/409 through 239/442; the first four brands keep the numbers they had.
+  Proved by `npm test`.
 - **Paid-plan pricing, relay cost and licensing options are recorded in one page.**
   [docs/PAID-PLANS.md](docs/PAID-PLANS.md) summarizes Plex, Emby and Jellyfin pricing, Paddle and
   Stripe Managed Payments as merchant of record, relay egress at about 1.35 GB per viewer-hour, and
