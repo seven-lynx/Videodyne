@@ -73,7 +73,7 @@ export function writeFacts(db, key, { status, mbId = null, facts = null, now = D
 
 // ---- rendering (POP/P4) ---------------------------------------------------------------------------
 // A pop-up is drawn where nothing else is: a music video's own lower third owns the bottom band for its
-// first 8 s (broadcaster.js:475-482) and the channel bug owns the top-right corner (broadcaster.js:599-603),
+// first 8 s (broadcaster.js:475-482) and the channel bug owns the top-right corner (broadcaster.js:615-619),
 // so the fact sits top-left, in an opaque box.
 
 /** At most this many in one track: more than this is a documentary, not a pop-up. */

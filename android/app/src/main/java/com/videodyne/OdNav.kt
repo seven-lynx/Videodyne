@@ -11,7 +11,7 @@ data class LibCursor(val row: Int = 0, val tile: Int = 0)
  *
  * The catalogue carries what a tile needs and `/api/items/:id` carries what a page needs, and neither
  * carries all of it, so both are folded into this one shape and the views read one thing
- * (`public/app.js:376-388` does the same in the browser).
+ * (`public/app.js:381-393` does the same in the browser).
  */
 data class LibItem(
     val id: Int,
@@ -105,7 +105,7 @@ data class LibChip(val label: String, val kind: String, val value: String = "", 
 /**
  * The library's cursor and its labels, as rules with no screen in them.
  *
- * The TV's answer to the web's `odMove`/`odBack`/`odPage` (`public/app.js:450-541`): a screen is rails, so
+ * The TV's answer to the web's `odMove`/`odBack`/`odPage` (`public/app.js:455-546`): a screen is rails, so
  * the cursor is a pair - the rail and the tile in it - and a rail's length is its own list. Pure, so a test
  * walks the D-pad without a device, the seam [GuideNav] and [VodRules] sit on.
  */

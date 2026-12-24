@@ -3,7 +3,7 @@
 ' A channel and a file keep two different clocks: a channel is live and stopping it asks the server to
 ' shut an encoder down, while a file has a length and is served straight off the disk, so the node's own
 ' position is the film's. The place is written every ten seconds and on leaving, which is what lets a film
-' started here resume in the browser (public/app.js:645-663).
+' started here resume in the browser (public/app.js:650-668).
 '
 ' The file is the one route this channel plays: /vod/:id/file answers a content-length and a Range, and
 ' the node opens it at an offset and seeks with them. The pipe the verdict's other two rungs name is not

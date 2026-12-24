@@ -14,21 +14,24 @@ import { breakAt, getBlockAt, skipBreak } from './scheduler.js';
  * per-channel switch and wins over the global one, which is how a channel they made starts silent.
  */
 const MIN_LEFT = 2; // seconds: the clients poll, so a break this close to its end cannot be pressed in time
+const ROTATIONS = new Set(['music', 'radio']);
 
 /** What this channel is airing, and whether its break may be skipped. `null` for a channel that is not there. */
 export function airingNow(db, channelId, t = Date.now() / 1000) {
-  const ch = db.prepare('SELECT id, ads FROM channels WHERE id=?').get(channelId);
+  const ch = db.prepare('SELECT id, ads, kind FROM channels WHERE id=?').get(channelId);
   if (!ch) return null;
   const adsOn = !!getSettings(db).adsEnabled && !!ch.ads;
   // read at request time, never cached: a switch turned off mid-break must take the button with it
   const br = adsOn ? breakAt(db, channelId, t) : null;
   const endsIn = br ? Math.max(0, br.end - t) : 0;
+  const cur = getBlockAt(db, channelId, t);
   return {
     now: t,
-    kind: getBlockAt(db, channelId, t)?.kind ?? null,
+    kind: cur?.kind ?? null,
     adsOn,
     break: br ? { start: br.start, end: br.end, endsIn } : null,
     canSkip: !!br && endsIn >= MIN_LEFT,
+    canNext: !!cur && cur.kind === 'content' && ROTATIONS.has(ch.kind) && cur.end - t >= MIN_LEFT,
   };
 }
 
@@ -39,7 +42,7 @@ export function airingNow(db, channelId, t = Date.now() / 1000) {
  */
 export function registerSkip(app, db, o = {}) {
   const live = o.live instanceof Map ? o.live : new Map();
-  const known = db.prepare('SELECT id FROM channels WHERE id=?');
+  const known = db.prepare('SELECT id, kind FROM channels WHERE id=?');
 
   app.get('/api/channels/:id/airing', (req, reply) => {
     const airing = airingNow(db, Number(req.params.id));
@@ -59,6 +62,21 @@ export function registerSkip(app, db, o = {}) {
     if (!airing.canSkip) return reply.code(409).send({ error: 'this break is already ending' });
     const cut = b.skipBreak();
     if (!cut.skipped) return reply.code(409).send({ error: 'no advert break is on air' });
+    return { ok: true, seconds: Math.round(cut.seconds) };
+  });
+
+  app.post('/api/channels/:id/next', (req, reply) => {
+    const id = Number(req.params.id);
+    const ch = known.get(id);
+    if (!ch) return reply.code(404).send({ error: 'no such channel' });
+    const b = live.get(id);
+    if (!b || b.stopped) return reply.code(409).send({ error: 'this channel is not on air' });
+    if (!ROTATIONS.has(ch.kind)) return reply.code(409).send({ error: 'this channel is not a rotation' });
+    const airing = airingNow(db, id);
+    if (airing.kind !== 'content') return reply.code(409).send({ error: 'no track is on air' });
+    if (!airing.canNext) return reply.code(409).send({ error: 'this track is already ending' });
+    const cut = b.nextTrack();
+    if (!cut.skipped) return reply.code(409).send({ error: cut.why || 'no track is on air' });
     return { ok: true, seconds: Math.round(cut.seconds) };
   });
 }

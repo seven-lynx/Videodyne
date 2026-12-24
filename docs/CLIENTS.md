@@ -62,7 +62,7 @@ are one settings screen on one surface, and a phone or TV copy would be a second
 The phone's library dashes are the two reads a screen of rails does not need: `/api/ondemand`'s grid is the
 TV's, because a phone holds a column of rows and not the grid behind a rail's **See all**, and **a shelf does
 not open `/api/ondemand/continue`** - its Continue rail arrives inside `/api/ondemand/rows`, which is why
-every client that draws a shelf leaves that read to the browser (`public/app.js:285`). The library itself is
+every client that draws a shelf leaves that read to the browser (`public/app.js:290`). The library itself is
 on three clients - the phone's **Library** tab (`phone/ui/PhoneLibrary.kt`, plan `58-anod/a5`), the TV app in
 the guide (`tv/ui/Library.kt`, `OdNav`) and the Roku channel (`roku/source/library.brs`).
 A `-` without a reason

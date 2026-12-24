@@ -24,7 +24,7 @@ import { warmFacts } from './popup-sources.js';
 import { select as selectStreams, subtitleFilter, filterPath, stageAsset, announceVolume } from './streams.js';
 import { openLive, forgetLive, isUrl } from './iptv.js';
 import { isYtPath, playableFor, forgetYt } from './youtube.js';
-import { getBlockAt, ensureChannelSchedule, skipBreak as cutBreak } from './scheduler.js';
+import { getBlockAt, ensureChannelSchedule, skipBreak as cutBreak, nextTrack as cutNext } from './scheduler.js';
 
 const SEG_SECONDS = 4;
 const probeMemo = new Map(); // file -> { at, info }: remembering what a file contains saves a slow network-share round trip on every tune-in
@@ -548,6 +548,22 @@ export class Broadcaster {
     this.skipTo = Math.max(this.skipTo || 0, t);
     try { this.proc?.kill('SIGKILL'); } catch { /* already gone */ }
     console.log(`[ch${this.id}] advert break skipped: ${cut.seconds.toFixed(0)}s of it never aired`);
+    return cut;
+  }
+
+  /**
+   * A viewer pressed Next song: cut a rotation channel to its next track (src/skip.js).
+   *
+   * The schedule is cut first, so the next block already starts where the old track ended; then the
+   * piece being encoded is killed, which makes the cut immediate rather than at the end of the track.
+   * `skipTo` teaches the loop that the short run was deliberate, exactly as `skipBreak` does.
+   */
+  nextTrack(t = Date.now() / 1000) {
+    const cut = cutNext(this.db, this.id, t);
+    if (!cut.skipped) return cut;
+    this.skipTo = Math.max(this.skipTo || 0, t);
+    try { this.proc?.kill('SIGKILL'); } catch { /* already gone */ }
+    console.log(`[ch${this.id}] track cut to the next song: ${cut.seconds.toFixed(0)}s left on the old one`);
     return cut;
   }
 

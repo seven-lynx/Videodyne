@@ -49,8 +49,8 @@ export const bufferVerdict = (bytes, { height = cfg.height, minutes = 10 } = {})
 /** The candidates `auto` tries, in the order most likely to work on this platform. */
 export const encodersFor = (platform = process.platform) => (platform === 'win32' ? ['nvenc', 'qsv', 'amf'] : ['vaapi', 'nvenc']);
 
-export function videoCodec(seg, preset = cfg.preset) {
-  const { rate, buf } = bitrateFor();
+export function videoCodec(seg, preset = cfg.preset, height = cfg.height) {
+  const { rate, buf } = bitrateFor(height);
   switch (hw.active) {
     case 'vaapi':
       return ['-c:v', 'h264_vaapi', '-b:v', rate, '-maxrate', rate, '-bufsize', buf, '-profile:v', 'main', '-g', '100', ...KEYFRAMES];

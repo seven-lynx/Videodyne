@@ -18,7 +18,7 @@ Twenty-three names are read by the server. `Where` is the line that reads it —
 | `VIDEODYNE_TMP` | `/tmp/videodyne`, or `%LOCALAPPDATA%\Videodyne\tmp` | `config.js:133` | live HLS segments; wiped at boot (`server.js:898`) |
 | `VIDEODYNE_BROWSE_ROOTS` | `/mnt,/media,~/Videos`, or `%USERPROFILE%\Videos` plus every drive root | `config.js:134` | comma-separated roots the folder browser and library paths are confined to |
 | `VIDEODYNE_WIDTH` | `1280` | `config.js:135` | encoded width |
-| `VIDEODYNE_HEIGHT` | `720` | `config.js:136` | encoded height, and the default for the `streamHeight` setting (`db.js:300`) |
+| `VIDEODYNE_HEIGHT` | `720` | `config.js:136` | encoded height, and the default for the `streamHeight` setting (`db.js:316`) |
 | `VIDEODYNE_CRF` | `23` | `config.js:137` | x264 quality; lower is better and bigger |
 | `VIDEODYNE_PRESET` | `veryfast` | `config.js:138` | x264 preset |
 | `FFMPEG_PATH` | `ffmpeg` | `config.js:139` | the encoder binary; the desktop app exports the pair it resolved (what you exported, else its downloaded copy, else `PATH`) |
@@ -49,7 +49,7 @@ use local time. `NODE_ENV=production` is set in the image and changes nothing in
 
 Two of these are traps worth knowing:
 
-- **`VIDEODYNE_HEIGHT` (`config.js:136`) is not a live knob.** It seeds `streamHeight` (`db.js:300`), which is then fitted to
+- **`VIDEODYNE_HEIGHT` (`config.js:136`) is not a live knob.** It seeds `streamHeight` (`db.js:316`), which is then fitted to
   `480 | 576 | 720 | 1080`. A value off that ladder (say `VIDEODYNE_HEIGHT=900`) silently becomes 720.
   1080p costs about twice the CPU of 720p, so it is a deliberate choice rather than a default.
 - **`VIDEODYNE_HWACCEL` beats the setting.** `hw.js:132` reads it over the value `server.js:978` passes, so a
@@ -61,7 +61,7 @@ Two facts about the defaults themselves:
   and Linux with the container's paths, because a Windows box has no `/config` to write to and no DejaVu
   font to draw with. Setting the knob still wins on either platform.
 - **The config dir must be local disk.** A `VIDEODYNE_CONFIG` on a UNC share (`\\NAS\media`) is refused
-  at boot (`db.js:187-188`): SQLite corrupts under concurrent writes over SMB. A mapped drive looks
+  at boot (`db.js:190-191`): SQLite corrupts under concurrent writes over SMB. A mapped drive looks
   local and cannot be caught.
 
 ## The container
@@ -196,7 +196,7 @@ values are set, and an unset one is not an error. The update names the record it
 address as the name's `AAAA`, a v4 one as its `A` - so a door that answers on IPv6 alone still follows.
 
 **What the door has to carry.** The certificate is the cheap half. One channel at 720p is up to 3000
-kbit/s of upstream and 1080p doubles it (`src/hw.js:20-29`, the ladder `streamHeight` (`db.js:300`) picks from), so the
+kbit/s of upstream and 1080p doubles it (`src/hw.js:20-29`, the ladder `streamHeight` (`db.js:316`) picks from), so the
 question is not whether a port can be forwarded but whether the upload holds a channel while the house
 uses the internet. A 10 Mbit/s upstream carries two channels at 720p or one at 1080p; when that is not
 enough, lower `streamHeight` before paying for more of it.

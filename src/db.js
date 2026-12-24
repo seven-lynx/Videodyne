@@ -41,7 +41,10 @@ CREATE TABLE IF NOT EXISTS items (
   studios TEXT DEFAULT '[]', genres TEXT DEFAULT '[]', actors TEXT DEFAULT '[]',
   poster TEXT, mtime REAL, size REAL, nfo_mtime REAL, artist TEXT, album TEXT,
   probe_attempts INTEGER DEFAULT 0, probe_checked REAL, -- how many ffprobes failed on this file and when the last one ran
-  streams TEXT -- the media server's stream facts, stored at scan time; NULL means probe when it airs
+  streams TEXT, -- the media server's stream facts, stored at scan time; NULL means probe when it airs
+  provider_ids TEXT, -- tmdb/imdb/tvdb ids from the NFO or a Plex/Jellyfin name; NULL means none carried
+  content_hash TEXT, -- cheap head/tail fingerprint for move recovery; NULL until a new or touched file is hashed
+  missing_since REAL -- epoch ms the path vanished; NULL while the file is present or was relinked
 );
 CREATE TABLE IF NOT EXISTS live_streams (
   id INTEGER PRIMARY KEY, library_id INTEGER NOT NULL REFERENCES libraries(id) ON DELETE CASCADE,
@@ -225,6 +228,19 @@ export function migrate(db) {
   if (!icols.includes('probe_checked')) db.exec('ALTER TABLE items ADD COLUMN probe_checked REAL');
   // the stream facts a media-server scan stores, so an `ms://` airing is not probed over HTTP (#30)
   if (!icols.includes('streams')) db.exec('ALTER TABLE items ADD COLUMN streams TEXT');
+  // provider ids from an NFO or a Plex/Jellyfin name, for matching without a remote lookup
+  if (!icols.includes('provider_ids')) {
+    db.exec('ALTER TABLE items ADD COLUMN provider_ids TEXT');
+    // existing rows get one re-read so a provider id already in their name is not lost
+    db.exec("UPDATE items SET mtime=0 WHERE kind IN ('movie','episode','clip','musicvideo')");
+  }
+  // a cheap head/tail fingerprint, computed for a new or touched-same-size video, and the missing marker
+  if (!icols.includes('content_hash')) {
+    db.exec('ALTER TABLE items ADD COLUMN content_hash TEXT');
+    // one re-read fills the fingerprint for rows scanned before the column existed
+    db.exec("UPDATE items SET mtime=0 WHERE kind IN ('movie','episode','clip','musicvideo')");
+  }
+  if (!icols.includes('missing_since')) db.exec('ALTER TABLE items ADD COLUMN missing_since REAL');
   // older DBs: items.channel_id was written by nothing - membership is `channel_items` - and it carried
   // an index on the largest table. The index goes first, because SQLite refuses to drop an indexed column.
   if (icols.includes('channel_id')) {
@@ -301,6 +317,7 @@ const DEFAULTS = {
   hwEncoder: 'auto',       // auto | none | vaapi | nvenc | qsv | amf (verified with a test encode, falls back to the CPU)
   pauseBufferMinutes: 10,  // how far back you can rewind / how long you can pause live TV (0 = off)
   vodSessions: 2,          // how many on-demand plays may encode at once; each is one ffmpeg on this box (a file a browser plays directly never counts)
+  uploadMbps: 10,          // this server's upload speed; remote on-demand uses 80% as the ladder budget
   autoScan: true,          // rescan libraries periodically
   scanIntervalMinutes: 60,
   scanOnStartup: true,
@@ -327,7 +344,7 @@ const DEFAULTS = {
 const RANGES = {
   pauseBufferMinutes: [0, 30], scanIntervalMinutes: [5, 1440], promoCount: [1, 4], promoMaxSeconds: [15, 120], alignMinutes: [1, 60],
   promoVolume: [10, 100],
-  vodSessions: [1, 8],
+  vodSessions: [1, 8], uploadMbps: [2, 1000],
   breakEveryMinutes: [5, 180], breakLengthMinutes: [0.5, 15], minChannelMinutes: [0, 1000], movieStudioMinFilms: [1, 1000],
   minTrackSeconds: [0, 3600], maxTrackSeconds: [1, 86400],
 };
