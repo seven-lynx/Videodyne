@@ -34,6 +34,7 @@ checked rather than believed.
 | know what this fork changed, and what it offered back before the upstream lane closed | [UPSTREAM.md](UPSTREAM.md) |
 | know what is stored locally and which outbound requests the app can make | [PRIVACY.md](PRIVACY.md) |
 | know which third-party packages ship and under which license | [THIRD-PARTY.md](../THIRD-PARTY.md) - the generated dependency list |
+| know what a release includes and what it leaves out | [RELEASE.md](RELEASE.md) - the release scope and non-goals |
 | see what changed for me, release by release | [CHANGELOG.md](../CHANGELOG.md) — every notable change, newest first |
 
 ## Reading orders
