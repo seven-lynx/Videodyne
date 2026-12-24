@@ -136,6 +136,16 @@ button, input, select, textarea { font: inherit; color: inherit; text-transform:
   background: rgba(0, 0, 0, .55); color: #fff; font-weight: 700; cursor: pointer; }
 .nextup-btns button:hover, .nextup-btns button:focus-visible { background: rgba(0, 0, 0, .8); }
 .player:fullscreen .nextup { bottom: 92px; font-size: 1.25em; }
+/* The resume prompt (S5): a partly-watched title opened at the start asks Resume or Play from beginning. */
+.resumepromptwrap { position: absolute; inset: 0; z-index: 8; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+.resumepromptwrap.hidden { display: none; }
+.resumeprompt { pointer-events: auto; width: min(420px, 82vw); padding: 16px 20px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, .28); background: rgba(0, 0, 0, .78); color: #fff; text-align: center; }
+.rptitle { font-weight: 700; font-size: 1.05em; }
+.rpsub { color: var(--dim); margin: 4px 0 12px; }
+.rpbtns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.rpbtns button { padding: 7px 16px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .45); background: rgba(0, 0, 0, .55); color: #fff; font-weight: 700; cursor: pointer; }
+.rpbtns button:hover, .rpbtns button:focus-visible { background: rgba(0, 0, 0, .85); }
+.rp-resume { border-color: var(--accent) !important; }
 /* TV mode's way out (desktop/main.js, "TV mode"): the shell is on the whole screen, so something on the
    screen has to close it. The footer carries the button while the guide is up (index.html, `#tvExit`), and
    this chip carries it while the picture fills the screen instead - bottom right, on the same kind of plate
@@ -238,7 +248,7 @@ a.sm:hover { background: var(--btn-h); }
 table { width: 100%; border-collapse: collapse; }
 td, th { padding: 5px 8px; border-bottom: 1px solid var(--panel-line); text-align: left; vertical-align: middle; }
 th { color: var(--dim); font-weight: 400; }
-input[type=text], input[type=number], select, textarea { background: var(--input); border: 1px solid var(--tick); border-radius: var(--radius); padding: 5px 8px; }
+input[type=text], input[type=number], input[type=search], select, textarea { background: var(--input); border: 1px solid var(--tick); border-radius: var(--radius); padding: 5px 8px; }
 input[type=number] { width: 5em; }
 textarea { width: 100%; min-height: 80px; }
 .row2 { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
@@ -339,6 +349,7 @@ textarea { width: 100%; min-height: 80px; }
    on (lift + ring). Nothing here invents a colour; every value is mixed out of a variable a theme already
    sets, so all twelve themes answer to it. */
 .odentry { margin-right: 4px; }
+.toolbar .odsearch { flex: 0 1 280px; min-width: 160px; }
 .odhead, .odhero, .odtools, .odrails, .odgrid, .oddetail {
   --od-r: calc(var(--radius) + 7px);
   --od-edge: color-mix(in srgb, var(--txt) 16%, transparent);
@@ -431,6 +442,8 @@ textarea { width: 100%; min-height: 80px; }
 .odmeta .pill { border: 1px solid var(--od-edge); border-radius: 999px; padding: 2px 12px; color: var(--dim); font-size: .82em; }
 .odbody .plot { max-width: 74ch; line-height: 1.5; }
 .odbody .cast { color: var(--dim); font-size: .85em; margin-top: 8px; }
+.odrelated { margin-top: 26px; border-top: 1px solid var(--od-edge); padding-top: 12px; }
+.odrelated h3 { margin: 0 0 10px; }
 .odback { margin-bottom: 10px; }
 .odacts { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 20px; }
 .odsea { border-top: 1px solid var(--od-edge); margin-top: 18px; }
@@ -443,7 +456,9 @@ textarea { width: 100%; min-height: 80px; }
 .odep .n { display: grid; place-items: center; width: 34px; height: 34px; flex: 0 0 34px; border-radius: 50%;
   border: 1px solid var(--od-edge); font-weight: 700; font-size: .9em; }
 .odep.sel .n { border-color: color-mix(in srgb, var(--sel-txt) 45%, transparent); }
-.odep .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.odep .t { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.odep .et { flex: 1; min-width: 0; }
+.odep .eplot { color: var(--dim); font-size: .82em; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .odep .s { color: var(--dim); font-size: .85em; }
 
 /* ---------- on demand: the screens (ODHM X3, ODUI U3) ----------
@@ -518,7 +533,16 @@ textarea { width: 100%; min-height: 80px; }
 .ttrack { flex: 1 1 60px; min-width: 28px; height: 5px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, var(--txt) 22%, transparent); }
 .ttrack i { display: block; height: 100%; width: 0; background: var(--sel); }
 .ttime { flex: 0 0 auto; font-size: .76em; color: var(--dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* the Subtitles/Audio menu (S4): one panel over the picture, opened by the CC button on the transport */
+.trkmenuwrap { position: absolute; right: 14px; bottom: 58px; z-index: 7; display: none; max-height: 60%; overflow: auto; padding: 10px; border-radius: 12px; background: color-mix(in srgb, var(--cell2) 96%, transparent); border: 1px solid var(--frame); }
+.trkmenuwrap.show { display: block; }
+.trkmenu { display: flex; gap: 18px; align-items: flex-start; }
+.trkcol { display: flex; flex-direction: column; gap: 4px; min-width: 140px; }
+.trkcol h4 { margin: 0 0 4px; font-size: .78em; letter-spacing: .04em; text-transform: uppercase; color: var(--dim); }
+.trk { text-align: left; padding: 5px 8px; border-radius: 8px; font-size: .88em; white-space: nowrap; }
+.trk.on { border-color: var(--accent); color: var(--sel); }
 .player:fullscreen .transport { bottom: 18px; padding: 8px 14px; gap: 10px; }
+.player:fullscreen .trkmenuwrap { right: 24px; bottom: 72px; }
 .player:fullscreen .tbtn { width: 38px; height: 38px; font-size: 1.1em; }
 .player:fullscreen .ttime { font-size: .95em; }
 /* PLYR C2: the pointer rests. One class takes the cursor, the info box and the transport together, and a move
@@ -526,3 +550,5 @@ textarea { width: 100%; min-height: 80px; }
    the mouse. A paused picture never gets the class: JavaScript does not set it while `video.paused`. */
 .player:fullscreen.fs-idle { cursor: none; }
 .player:fullscreen.fs-idle .osd, .player:fullscreen.fs-idle .transport, .player:fullscreen.fs-idle .nextup { opacity: 0; pointer-events: none; }
+.player:fullscreen.fs-idle .trkmenuwrap { opacity: 0; pointer-events: none; }
+.player:fullscreen.fs-idle .nextup-card { opacity: 0; pointer-events: none; }

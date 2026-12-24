@@ -28,7 +28,7 @@ export const BACK = 5;
 /** A fresh view: Home, its rails empty and not drawn yet, cursor on the first tile of the first rail. */
 export function newState() {
   return {
-    sort: 'title', type: '', genre: '', year: '', decade: '', offset: 0, items: [], total: 0,
+    sort: 'title', type: '', genre: '', year: '', decade: '', q: '', offset: 0, items: [], total: 0,
     view: 'rails', screen: 'home', rows: [], row: 0, from: 'rails',
     item: null, showId: null, loading: true, error: '', sel: 0, epSel: 0,
     hero: null, heroPlot: '', hbtn: 0, filters: false,
@@ -41,6 +41,7 @@ export function newState() {
 export function listUrl(st) {
   const q = new URLSearchParams();
   q.set('sort', st.sort || 'title');
+  if (st.q) q.set('q', st.q);
   if (st.type) q.set('type', st.type);
   if (st.genre) q.set('genre', st.genre);
   if (st.year) q.set('year', st.year);
@@ -283,6 +284,7 @@ export function grid(h, art, st, on) {
   if (st.error) return h('div', { class: 'odmsg' }, `Could not read the library: ${st.error}`);
   if (!st.items.length) {
     return h('div', { class: 'odmsg' }, st.loading ? 'Reading the library…'
+      : st.q ? `Nothing matches "${st.q}".`
       : 'Nothing to show: add a library in Setup, or clear a chip.');
   }
   const sel = st.sel ?? 0;
@@ -335,8 +337,8 @@ export function rails(h, art, st, on) {
     return h('section', { class: `odrail ${ri === row ? 'on' : ''}`, 'data-rail': rail.id },
       h('div', { class: 'odrailhead' },
         h('h3', {}, rail.title),
-        // a continue rail is all of itself, so there is nothing beyond it to open
-        rail.kind === 'continue' ? null : h('button', { class: 'odsee', onclick: () => on.rail(rail) }, 'See all ›')),
+        // a continue rail and the watchlist are all of themselves, so there is nothing beyond them to open
+        rail.kind === 'continue' || rail.kind === 'watchlist' ? null : h('button', { class: 'odsee', onclick: () => on.rail(rail) }, 'See all ›')),
       h('div', { class: 'odrailbody' },
         h('div', { class: `odstrip ${fit.pages > 1 ? 'paged' : ''}`, style: `--od-tile:${fit.tile}px` },
           ...shown.map((it, i) => tile(h, art, it, ri === row && from + i === sel, on))),
@@ -396,6 +398,98 @@ export function nextEpisode(s, id) {
   return at < 0 ? null : flat[at + 1] || null;
 }
 
+/** Playback speeds the film and episode player steps through (S5). */
+export const SPEEDS = [0.5, 1, 1.25, 1.5, 2];
+
+/** The next speed in `dir` (+1 faster, -1 slower), clamped at the ends rather than wrapping past 2x to 0.5x. */
+export function speedStep(current, dir = 1) {
+  const now = Number(current) || 1;
+  let at = 1;
+  SPEEDS.forEach((s, i) => { if (Math.abs(s - now) < Math.abs(SPEEDS[at] - now)) at = i; });
+  const next = Math.max(0, Math.min(SPEEDS.length - 1, at + (dir < 0 ? -1 : 1)));
+  return SPEEDS[next];
+}
+
+/** What the transport's speed button says: `1x`, `1.25x`, `0.5x`. */
+export const speedLabel = (s) => `${Number(s) || 1}x`;
+
+/**
+ * The resume prompt (S5): a partly-watched title opened at the start offers **Resume** at its saved place
+ * or **Play from beginning**. The host decides when it is shown and what the two buttons do.
+ */
+export function resumePrompt(h, it, place, on) {
+  const at = Number(place?.position) || 0;
+  const dur = Number(place?.duration) || Number(it?.runtime) || 0;
+  return h('div', { class: 'resumeprompt' },
+    h('div', { class: 'rptitle' }, it?.title || 'Untitled'),
+    h('div', { class: 'rpsub' }, `You stopped at ${clock(at)}`),
+    h('div', { class: 'rpbtns' },
+      h('button', { class: 'rp-resume', onclick: () => on.resume() }, resumeLabel(at, dur)),
+      h('button', { class: 'rp-restart', onclick: () => on.restart() }, 'Play from beginning')));
+}
+
+/**
+ * The next-episode countdown card (S5): the episode that follows, how many seconds until it plays, and
+ * **Play now** / **Cancel** (Cancel keeps the stopped picture). The host owns the clock and the play.
+ */
+export function nextUpCard(h, next, left, on) {
+  const where = next?.season != null && next?.episode != null ? `S${next.season}E${next.episode}` : '';
+  const n = Math.max(0, Math.ceil(Number(left) || 0));
+  return h('div', { class: 'nextup-card' },
+    h('div', { class: 'nextup-sub' }, n > 0 ? `Up next in ${n}s` : 'Up next'),
+    h('div', { class: 'nextup-title' }, [where, next?.title || 'Untitled'].filter(Boolean).join(' · ')),
+    h('div', { class: 'nextup-btns' },
+      h('button', { class: 'nextup-play', onclick: () => on.play() }, 'Play now'),
+      h('button', { class: 'nextup-x', title: 'Not now', onclick: () => on.cancel() }, 'Cancel')));
+}
+
+/**
+ * The audio and subtitle choice carried from one episode to the next (S5): matched by language and title
+ * first, so a re-encode that reorders streams keeps the same track, and the same index when the next
+ * file has no matching label. A chosen subtitle the next episode does not carry reads as Off.
+ */
+export function carryTracks(prev, nextTracks) {
+  const sel = prev?.sel || {};
+  const pick = (wasList, now, at) => {
+    if (!now?.length) return 0;
+    const was = wasList?.[at];
+    if (was) {
+      const hit = now.findIndex((t) => (t.lang || '') === (was.lang || '') && (t.title || '') === (was.title || ''));
+      if (hit >= 0) return hit;
+    }
+    return Math.max(0, Math.min(now.length - 1, Number(at) || 0));
+  };
+  const audio = pick(prev?.tracks?.audio, nextTracks?.audio, sel.audio ?? 0);
+  let sub = null;
+  const wasSub = sel.sub != null ? prev?.tracks?.subs?.[sel.sub] : null;
+  if (wasSub) {
+    const hit = (nextTracks?.subs || []).findIndex((t) => t.source === wasSub.source && (t.lang || '') === (wasSub.lang || '') && (t.title || '') === (wasSub.title || ''));
+    if (hit >= 0) sub = hit;
+  }
+  return { audio, sub };
+}
+
+/**
+ * The player's Subtitles/Audio menu (S4): the file's subtitle tracks (Off first) and its audio tracks, as
+ * one panel the transport can show over the picture. `tracks` is the answer from `GET /vod/:id/tracks`,
+ * `sel` is `{audio, sub}` (a 0-based audio index and a 0-based index into `subs`, null for Off), and `on`
+ * carries `sub(index|null)` and `audio(index)`. Nothing here plays anything: the host re-spawns the pipe
+ * or attaches the `<track>`, which is what makes the panel drawable from a stub with no player.
+ */
+export function tracksMenu(h, tracks, sel, on) {
+  const audio = tracks?.audio || [], subs = tracks?.subs || [];
+  const row = (label, active, click) => h('button', { class: `trk ${active ? 'on' : ''}`, onclick: click }, label);
+  const label = (t) => [t.title, t.lang].filter(Boolean).join(' · ') || `Track ${Number(t.index) + 1}`;
+  return h('div', { class: 'trkmenu' },
+    h('div', { class: 'trkcol' },
+      h('h4', {}, 'Subtitles'),
+      row('Off', sel?.sub == null, () => on.sub(null)),
+      ...subs.map((t, i) => row(label(t), sel?.sub === i, () => on.sub(i)))),
+    h('div', { class: 'trkcol' },
+      h('h4', {}, 'Audio'),
+      ...audio.map((t, i) => row(label(t), sel?.audio === i, () => on.audio(i)))));
+}
+
 /**
  * One film or one episode, with the buttons `OND` is done when they work.
  *
@@ -412,6 +506,14 @@ export function nextEpisode(s, id) {
  * `content-disposition: attachment` with the name the library holds it under, and the session cookie the
  * page already has is what authorizes the read, so no key rides in the link.
  */
+/** The rail of titles sharing a page's first genre, drawn as tiles under its metadata. */
+function relatedRail(h, art, items, on, genre) {
+  if (!items || !items.length) return null;
+  return h('section', { class: 'odrelated' },
+    h('h3', {}, genre ? `More in ${genre}` : 'More like this'),
+    h('div', { class: 'odgrid' }, ...items.map((it) => tile(h, art, it, false, on))));
+}
+
 export function detail(h, art, it, place, on) {
   const sub = it.kind === 'series' ? 'Series' : it.season != null
     ? `Season ${it.season}${it.episode != null ? ` · Episode ${it.episode}` : ''}` : 'Film';
@@ -433,14 +535,19 @@ export function detail(h, art, it, place, on) {
       h('div', { class: 'plot' }, it.plot || 'No description for this one.'),
       it.cast?.length ? h('div', { class: 'cast' }, 'Starring: ' + it.cast.slice(0, 6).join(', ')) : null,
       it.studios?.length ? h('div', { class: 'cast' }, 'Studio: ' + it.studios.join(', ')) : null,
-      h('div', { class: 'odacts' }, serve
-        ? [
-          h('button', { class: 'sm on', onclick: () => on.play(it, 0) }, 'Play from beginning'),
-          at >= BACK ? h('button', { class: 'sm', onclick: () => on.play(it, at) }, resumeLabel(at, dur)) : null,
-          h('a', { class: 'sm', href: `/vod/${it.id}/file?download=1` }, 'Download'),
-          it.showId ? h('button', { class: 'sm', onclick: () => on.series(it.showId) }, 'Go to Series') : null,
-        ]
-        : h('div', { class: 'note' }, 'A channel airs this one - watch it there.'))));
+      it.genres?.length ? h('div', { class: 'cast' }, 'Genres: ' + it.genres.join(', ')) : null,
+      h('div', { class: 'odacts' },
+        serve
+          ? [
+            h('button', { class: 'sm on', onclick: () => on.play(it, 0, { choice: true }) }, 'Play from beginning'),
+            at >= BACK ? h('button', { class: 'sm', onclick: () => on.play(it, at) }, resumeLabel(at, dur)) : null,
+            h('a', { class: 'sm', href: `/vod/${it.id}/file?download=1` }, 'Download'),
+            it.showId ? h('button', { class: 'sm', onclick: () => on.series(it.showId) }, 'Go to Series') : null,
+          ]
+          : h('div', { class: 'note' }, 'A channel airs this one - watch it there.'),
+        h('button', { class: `sm ${it.watchlisted ? 'on' : ''}`, onclick: () => on.watchlist(it) },
+          it.watchlisted ? 'Remove from Watchlist' : 'Add to Watchlist')),
+      relatedRail(h, art, it.related, on, it.genres?.[0])));
 }
 
 /**
@@ -449,7 +556,8 @@ export function detail(h, art, it, place, on) {
  */
 export function seriesView(h, art, s, on, sel = 0) {
   const bits = [s.year ? String(s.year) : '', s.mpaa || '',
-    s.rating ? `★ ${Number(s.rating).toFixed(1)}` : '', `${s.episodes} episode${s.episodes === 1 ? '' : 's'}`]
+    s.rating ? `★ ${Number(s.rating).toFixed(1)}` : '', s.runtime ? `${Math.round(s.runtime / 60)} min` : '',
+    `${s.episodes} episode${s.episodes === 1 ? '' : 's'}`]
     .filter(Boolean);
   let i = -1;
   return h('div', { class: 'oddetail wide' },
@@ -461,15 +569,23 @@ export function seriesView(h, art, s, on, sel = 0) {
       h('h2', {}, s.title),
       h('div', { class: 'odmeta' }, ...bits.map((b) => h('span', { class: 'pill' }, b))),
       h('div', { class: 'plot' }, s.plot || ''),
+      s.cast?.length ? h('div', { class: 'cast' }, 'Starring: ' + s.cast.slice(0, 6).join(', ')) : null,
+      s.studios?.length ? h('div', { class: 'cast' }, 'Studio: ' + s.studios.join(', ')) : null,
+      s.genres?.length ? h('div', { class: 'cast' }, 'Genres: ' + s.genres.join(', ')) : null,
       ...s.seasons.map((sea) => h('div', { class: 'odsea' },
         h('h3', {}, sea.season ? `Season ${sea.season}` : 'Episodes'),
         ...sea.episodes.map((e) => {
           i += 1;
+          const meta = [e.rating ? `★ ${Number(e.rating).toFixed(1)}` : '', e.runtime ? `${Math.round(e.runtime / 60)} min` : '']
+            .filter(Boolean).join(' · ');
           return h('div', { class: `odep ${i === sel ? 'sel' : ''}`, tabindex: '0', onclick: () => on.episode(e, s.id) },
             h('span', { class: 'n' }, e.episode != null ? String(e.episode).padStart(2, '0') : '—'),
-            h('span', { class: 't' }, e.title),
-            h('span', { class: 's' }, e.runtime ? `${Math.round(e.runtime / 60)} min` : ''));
-        })))));
+            h('div', { class: 'et' },
+              h('span', { class: 't' }, e.title),
+              e.plot ? h('div', { class: 'eplot' }, e.plot) : null),
+            h('span', { class: 's' }, meta));
+        }))),
+      relatedRail(h, art, s.related, on, s.genres?.[0])));
 }
 
 

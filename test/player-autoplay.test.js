@@ -15,12 +15,12 @@ test('nothing asks for a frame and then forgets the answer', () => {
 });
 
 test('every way a source starts goes through the rule', () => {
-  assert.match(web, /video\.src = url;\n\s+if \(at > 0 && v\.mode === 'direct'\)/, 'a file play still plays by itself');
+  assert.match(web, /video\.src = p\.url;\n\s+applySubTrack\(\);\n\s+applySpeed\(\);\n\s+paintTransport\(\);\n\s+if \(at > 0 && v\.mode === 'direct'\)/, 'a file play still plays by itself');
   assert.match(web, /wantPlay\(\);\n\s+showOsd\(\);/, 'a file play (or goLive) no longer asks through the rule');
   assert.match(web, /hls\.on\(Hls\.Events\.MANIFEST_PARSED, \(\) => wantPlay\(\)\)/, 'the manifest no longer asks through the rule');
   assert.match(web, /\} else \{ video\.src = url; wantPlay\(\); \}/, 'a native-HLS source no longer asks through the rule');
   assert.match(web, /if \(S\.playing === ch\.id\) \{ goFullscreen\(\); if \(video\.paused\) wantPlay\(\);/, 'an OK on the tuned channel no longer un-pauses through the rule');
-  assert.match(web, /p\.url = `\/vod\/\$?\{?p\.id\}?\/stream\?pos=\$\{Math\.round\(at\)\}&[^`]+`;\n\s+video\.src = p\.url;\n\s+wantPlay\(\);/, 'a seek no longer asks through the rule');
+  assert.match(web, /p\.url = odStreamUrl\(p, at\);\n\s+video\.src = p\.url;\n\s+applySubTrack\(\);\n\s+applySpeed\(\);\n\s+wantPlay\(\);/, 'a seek no longer asks through the rule');
 });
 
 test('the want survives a source that arrives long after the keypress', () => {

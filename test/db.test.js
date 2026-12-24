@@ -125,6 +125,31 @@ test('a libraries table carrying the old CHECK is rebuilt, and the constraint is
   }
 });
 
+test('an old database gains the watchlist table, and a second save is one row', () => {
+  const dir = writeOldDb(fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-watchlist-')));
+  let first = openDb(dir);
+  let second = null;
+  try {
+    assert.deepEqual(columns(first, 'watchlist').sort(), ['added', 'item_id', 'viewer'],
+      'the schema creates the table on a file written before it existed');
+    const save = first.prepare(`INSERT INTO watchlist(viewer,item_id,added) VALUES (?,?,?)
+      ON CONFLICT(viewer,item_id) DO NOTHING`);
+    save.run('house', 1, 100);
+    save.run('house', 1, 200);
+    assert.equal(first.prepare('SELECT COUNT(*) AS n FROM watchlist').get().n, 1, 'a second save is the same row');
+    assert.equal(first.prepare('SELECT added FROM watchlist').get().added, 100, 'and keeps the first save');
+    first.close();
+    second = openDb(dir);
+    assert.equal(second.prepare('SELECT COUNT(*) AS n FROM watchlist').get().n, 1, 'a fresh server keeps the save');
+    assert.deepEqual(columns(second, 'watchlist').sort(), ['added', 'item_id', 'viewer'],
+      'and opening the file again keeps the table and its shape');
+  } finally {
+    try { first.close(); } catch { /* already closed before the reopen */ }
+    try { second?.close(); } catch { /* ignore */ }
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('opening an already migrated database again changes nothing', () => {
   const dir = writeOldDb(fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-again-')));
   const counts = (db) => db.prepare('SELECT (SELECT COUNT(*) FROM libraries) AS libraries, (SELECT COUNT(*) FROM channels) AS channels, (SELECT COUNT(*) FROM items) AS items').get();
