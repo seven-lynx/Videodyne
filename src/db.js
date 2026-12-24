@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS libraries (
 );
 -- media servers (Jellyfin / Emby) whose libraries are read through their API; the key stays on the server
 CREATE TABLE IF NOT EXISTS sources (
-  id INTEGER PRIMARY KEY, kind TEXT NOT NULL DEFAULT 'jellyfin', name TEXT, url TEXT NOT NULL UNIQUE, token TEXT, user_id TEXT, salt TEXT
+  id INTEGER PRIMARY KEY, kind TEXT NOT NULL DEFAULT 'jellyfin', name TEXT, url TEXT NOT NULL UNIQUE, token TEXT, user_id TEXT, salt TEXT, conns TEXT -- Plex sign-in connections, JSON [{uri, local, relay}]
 );
 CREATE TABLE IF NOT EXISTS shows (
   id INTEGER PRIMARY KEY, library_id INTEGER NOT NULL REFERENCES libraries(id) ON DELETE CASCADE,
@@ -290,7 +290,7 @@ export function migrate(db) {
   // the genre tags a YouTube music channel files its videos under (`src/youtube.js`): the catalogue offers
   // a genre, the owner adds it, and every video that source lists is placed on that genre's channel
   if (!lcols.includes('genres')) db.exec('ALTER TABLE libraries ADD COLUMN genres TEXT');
-  if (!db.prepare('PRAGMA table_info(sources)').all().some((c) => c.name === 'salt')) db.exec('ALTER TABLE sources ADD COLUMN salt TEXT');
+  if (!db.prepare('PRAGMA table_info(sources)').all().some((c) => c.name === 'salt')) db.exec('ALTER TABLE sources ADD COLUMN salt TEXT'); if (!db.prepare('PRAGMA table_info(sources)').all().some((c) => c.name === 'conns')) db.exec('ALTER TABLE sources ADD COLUMN conns TEXT'); // conns: Plex sign-in connections (PLEX2/P2), additive
   // older DBs: ads.kind
   if (!db.prepare('PRAGMA table_info(ads)').all().some((c) => c.name === 'kind')) {
     db.exec("ALTER TABLE ads ADD COLUMN kind TEXT NOT NULL DEFAULT 'all'");

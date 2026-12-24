@@ -133,7 +133,7 @@ are kept, and the next scan reconciles them through the same rule.
 | Source | Stored path | Metadata from | Notes |
 |---|---|---|---|
 | Jellyfin / Emby | `ms://<sourceId>/<itemId>` | the server's API, mapped onto the same columns as an NFO | one API for both; a Plex music library is refused, a Navidrome one is not. Stream facts (`MediaStreams`) are stored at scan time and used for `ms://` airings, so an airing does not probe over HTTP; a row with no facts still probes |
-| Plex | `ms://<sourceId>/<partKey>` | the server's JSON API | durations are milliseconds, the token travels as `X-Plex-Token`, and every call is signed with this install's own client identifier - two boxes on one Plex account are two devices. Stream facts (`Media[].Part[].Stream[]`) are stored at scan time and used for `ms://` airings instead of probing the part URL |
+| Plex | `ms://<sourceId>/<partKey>` | the server's JSON API | durations are milliseconds, the token travels as `X-Plex-Token`, and every call is signed with this install's own client identifier - two boxes on one Plex account are two devices. Stream facts (`Media[].Part[].Stream[]`) are stored at scan time and used for `ms://` airings instead of probing the part URL. Sign-in (`/api/sources/plex/pin`) keeps the account's connections from `plex.tv/api/v2/resources` in `sources.conns` (`[{uri, local, relay}]`, local first) |
 | Navidrome / Subsonic | `ms://<sourceId>/<songId>` | the server's API | stores a token + salt, never the password; cover art and lyrics come from the server |
 | IPTV playlist | a URL in `live_streams` | the playlist itself | not an `items` row at all |
 

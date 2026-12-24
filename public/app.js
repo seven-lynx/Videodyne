@@ -2169,9 +2169,46 @@ function addMediaServerForm(onAdded) {
   const user = h('input', { type: 'text', placeholder: 'Navidrome username', style: 'width:170px', autocomplete: 'off' });
   const pass = h('input', { type: 'password', placeholder: 'Password', style: 'width:150px', autocomplete: 'off' });
   const out = h('div', {});
+  const showConnected = (d) => {
+    const label = (v) => (v.type === 'tv' ? 'TV shows' : v.type === 'radio' ? 'Music, as radio stations' : v.type === 'music' ? 'Music videos' : 'Movies');
+    out.replaceChildren(h('div', { class: 'note' }, `Connected to ${d.name} (${d.product} ${d.version}). Add the libraries you want:`),
+      d.views.length ? d.views.map((v) => h('div', { class: 'row2' }, h('span', { style: 'width:300px' }, `${v.name} (${label(v)})`),
+        h('button', { onclick: async (e) => {
+          try { await api('/api/libraries', { method: 'POST', body: { sourceId: d.id, viewId: v.id, type: v.type, name: `${d.name}: ${v.name}` } }); e.target.disabled = true; e.target.textContent = 'Added'; onAdded(); }
+          catch (err) { e.target.textContent = err.message; }
+        } }, 'Add'))) : h('div', { class: 'note' }, 'That server has no libraries Videodyne can use.'));
+  };
+  const signIn = h('button', { onclick: async () => {
+    out.replaceChildren(h('div', { class: 'note' }, 'Asking plex.tv for a sign-in code...'));
+    try {
+      const pin = await api('/api/sources/plex/pin', { method: 'POST', body: {} });
+      try { window.open(pin.authUrl, '_blank', 'noopener'); } catch { /* a blocked pop-up leaves the link below */ }
+      out.replaceChildren(h('div', { class: 'note' }, 'Sign in to Plex and enter the code ', h('b', {}, pin.code), ' at ',
+        h('a', { href: pin.authUrl, target: '_blank', rel: 'noopener' }, 'app.plex.tv/auth'), '. Waiting for the sign-in...'));
+      const started = Date.now();
+      const timer = setInterval(async () => {
+        try {
+          if (Date.now() - started > 30 * 60 * 1000) {
+            clearInterval(timer);
+            out.replaceChildren(h('div', { class: 'err' }, 'The Plex sign-in timed out after 30 minutes. Ask for a new code, or paste a token instead.'));
+            return;
+          }
+          const st = await api(`/api/sources/plex/pin/${encodeURIComponent(pin.id)}`);
+          if (!st.authorized) return;
+          clearInterval(timer);
+          const d = await api('/api/sources/plex/claim', { method: 'POST', body: { id: pin.id } });
+          showConnected(d);
+        } catch (e) { clearInterval(timer); out.replaceChildren(h('div', { class: 'err' }, e.message)); }
+      }, 2000);
+    } catch (e) {
+      // plex.tv unreachable: the token box beside Connect remains the way to add the server
+      out.replaceChildren(h('div', { class: 'err' }, `${e.message} - paste a Plex token (X-Plex-Token from any media URL) in the box beside Connect instead.`));
+    }
+  } }, 'Sign in to Plex');
   const show = () => {
     const nav = kind.value === 'navidrome';
     key.style.display = nav ? 'none' : ''; user.style.display = pass.style.display = nav ? '' : 'none';
+    signIn.style.display = kind.value === 'plex' ? '' : 'none';
     url.placeholder = nav ? 'Server address, e.g. 192.168.1.110:4534' : kind.value === 'plex' ? 'Server address, e.g. 192.168.1.111:32400' : 'Server address, e.g. 192.168.1.111:8096';
   };
   kind.onchange = show; show();
@@ -2181,16 +2218,10 @@ function addMediaServerForm(onAdded) {
       const nav = kind.value === 'navidrome';
       const d = await api('/api/sources', { method: 'POST', body: nav ? { kind: 'navidrome', url: url.value, username: user.value, password: pass.value } : { kind: kind.value, url: url.value, token: key.value } });
       key.value = ''; pass.value = ''; // the password is only used to log in once; Videodyne keeps a token, not the password
-      const label = (v) => (v.type === 'tv' ? 'TV shows' : v.type === 'radio' ? 'Music, as radio stations' : v.type === 'music' ? 'Music videos' : 'Movies');
-      out.replaceChildren(h('div', { class: 'note' }, `Connected to ${d.name} (${d.product} ${d.version}). Add the libraries you want:`),
-        d.views.length ? d.views.map((v) => h('div', { class: 'row2' }, h('span', { style: 'width:300px' }, `${v.name} (${label(v)})`),
-          h('button', { onclick: async (e) => {
-            try { await api('/api/libraries', { method: 'POST', body: { sourceId: d.id, viewId: v.id, type: v.type, name: `${d.name}: ${v.name}` } }); e.target.disabled = true; e.target.textContent = 'Added'; onAdded(); }
-            catch (err) { e.target.textContent = err.message; }
-          } }, 'Add'))) : h('div', { class: 'note' }, 'That server has no libraries Videodyne can use.'));
+      showConnected(d);
     } catch (e) { out.replaceChildren(h('div', { class: 'err' }, e.message)); }
   } }, 'Connect');
-  return h('div', {}, h('div', { class: 'row2' }, kind, url, key, user, pass, connect), out);
+  return h('div', {}, h('div', { class: 'row2' }, kind, url, key, user, pass, connect, signIn), out);
 }
 
 /** The starter catalog (`src/starters/index.js`): one row per pack, added or not. A first boot seeds the core packs (`src/starter.js`); an optional pack or a removed pack can be added back here. */
