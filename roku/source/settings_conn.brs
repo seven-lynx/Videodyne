@@ -184,7 +184,9 @@ sub onNetPairStatus(answers as object, ctx as object)
         return
     end if
     typed = textOf(fieldOf(ctx, "pin", ""))
-    body = "{" + Chr(34) + "pin" + Chr(34) + ":" + Chr(34) + typed + Chr(34) + "}"
+    model = CreateObject("roDeviceInfo").GetModel()
+    if model = invalid then model = ""
+    body = "{" + Chr(34) + "pin" + Chr(34) + ":" + Chr(34) + typed + Chr(34) + "," + Chr(34) + "name" + Chr(34) + ":" + Chr(34) + model.Replace(Chr(34), "") + Chr(34) + "}"
     netPost("pair", apiPath("pair", 0), body, "pair", { pin: typed })
 end sub
 
