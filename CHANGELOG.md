@@ -11,6 +11,11 @@ here.
 
 ## [Unreleased]
 
+- **The Windows installer check is one command.** `node tools/installer-check.mjs` rebuilds
+  `desktop/dist/Videodyne-Desktop-<version>-win-setup.exe`, records its sha256 and the two install
+  folders in `desktop/dist/installer-check.json`, and prints the Full and Lite walkthrough for the
+  owner; `--self-test` proves the staged record and fixture trees without electron-builder. Proved
+  by `node tools/installer-check.mjs --self-test`.
 - **Five Signature packs leave the shelf instead of airing as stubs.** `roy-rogers`, `cisco-kid`,
   `annie-oakley`, `one-step-beyond` and `open-movies` cannot reach 15 programmes and 8 hours from the
   public-domain and Creative Commons material the archive holds; their modules, ids and rows stay on
