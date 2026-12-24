@@ -121,7 +121,7 @@ test('a Lite tree that still carries an optional file fails', () => {
   try {
     fs.writeFileSync(path.join(f.liteDir, 'resources', 'bin', 'yt-dlp.exe'), YT);
     assert.throws(() => verify({ recordFile: f.recordFile, pins: PINS }),
-      /the Lite tree carries optional files: resources\\bin\\yt-dlp\.exe/);
+      /the Lite tree carries optional files: resources[\\/]bin[\\/]yt-dlp\.exe/);
   } finally { clean(f.dir); }
 });
 
