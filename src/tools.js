@@ -55,11 +55,11 @@ export const PINS = {
     },
   },
   ffmpeg: {
-    tag: 'autobuild-2026-11-28-13-45',
-    base: 'https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-11-28-13-45',
+    tag: 'autobuild-2026-11-30-12-45',
+    base: 'https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45',
     targets: {
-      'win32-x64': { archive: 'ffmpeg-n8.1.3-1004-g8524289d26-win64-gpl-8.1.zip', sha256: '0e0d8bf362390c7cb997979d8826131abc9b6f98bb7cf4ae579db417fa074139', mb: 188 },
-      'linux-x64': { archive: 'ffmpeg-n8.1.3-1004-g8524289d26-linux64-gpl-8.1.tar.xz', sha256: '5c97758c6de152d80615d47410c8d785f0a0e4f7b7bca8b994d71e471cd14666', mb: 60 },
+      'win32-x64': { archive: 'ffmpeg-n8.1.3-1018-g945159fc5b-win64-gpl-8.1.zip', sha256: '69f58130894c67902d03a475cc3faec8ed621118f803b32a954d430035762264', mb: 188 },
+      'linux-x64': { archive: 'ffmpeg-n8.1.3-1018-g945159fc5b-linux64-gpl-8.1.tar.xz', sha256: '3bd3f0fbc19de29dc1ab395ca8539cd4f202d6a95be6a7ff7a8e2ddb966f92da', mb: 60 },
     },
   },
   font: {

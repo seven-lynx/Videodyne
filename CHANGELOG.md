@@ -83,6 +83,9 @@ here.
 
 ### Changed
 
+- **The Windows setup's install options are the standard components page.** Full still pre-selects all
+  three optional pieces, Lite none, and Custom opens the module list with a description box, matching the
+  wizard's own header, font and spacing; the picks install the same files as before. Proved by `npm test`.
 - **The guide API carries track times for music and radio programs across the music band's window.**
   `/api/epg` includes `trk` for music and radio programs overlapping one hour before to three
   hours after now, capped at 64 tracks per entry. Proved by `node --test test/guide-shape.test.js`.
@@ -98,6 +101,13 @@ here.
 
 ### Fixed
 
+- **The Windows setup's optional downloads retry, time out, and explain a failure instead of leaving
+  half an install.** FFmpeg-Builds pruned the 2026-11-28 daily tag (it answered 404), so the encoder pair
+  is pinned to the retained month-end `autobuild-2026-11-30-12-45` build in `desktop/ffmpeg.js` and
+  `src/tools.js`; INetC now has connect and receive timeouts, retries once automatically, keeps every
+  failure reason for the summary, and copies a Piper voice only after both halves verify. A Diagnostics
+  install retries a failed fetch and places nothing until every piece is downloaded and verified. Proved
+  by `npm test`.
 - **The Setup screens answer a remote's D-pad.** Up and Down move between the dialog's rows, Left and Right
   move inside one row, Return or Enter activate the focused control, and Escape closes the dialog; the
   focused control draws a visible ring, and a text field keeps the machine's keyboard and says so in the
