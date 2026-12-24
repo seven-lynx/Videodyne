@@ -402,7 +402,7 @@ owner pin one by hand, and that number is **locked** (`channels.number_locked`):
 every other channel and never that one.
 
 An install that predates the bands is laid out once, at boot and before the port opens (`renumberBands`,
-`src/channels.js:792`): every unlocked channel moves to the number the roster reserves for it or to
+`src/channels.js:834`): every unlocked channel moves to the number the roster reserves for it or to
 the first free slot in its band, each move is logged as `[numbers] <name>: <old> -> <new>`, and
 `settings.numbers = 'bands2'` keeps it to one run. A guide that reorders is something the owner can read
 in the log rather than discover.
@@ -420,12 +420,12 @@ hundreds of live streams fill `600-799` and then `900` and up, never a number a 
 | the roster, and which genre reaches which channel | `src/channels.js:25-134` |
 | the franchise roster, its member patterns and the order it plays in | `src/franchises.js` |
 | the bands, and the number a network reserves | `src/channels.js:146-181` |
-| the one-time pass that lays an existing guide out | `src/channels.js:822` |
-| the music families and the station dial positions | `MUSIC_FAMILIES` (`src/channels.js:195-236`), and the lookup that picks one (`musicFamily`, `channels.js:237-251`) |
+| the one-time pass that lays an existing guide out | `src/channels.js:834` |
+| the music families and the station dial positions | `MUSIC_FAMILIES` (`src/channels.js:195-228`), and the lookup that picks one (`musicFamily`, `channels.js:237-248`) |
 | the genres that reach a channel but no station | `videoOnly` rows in `src/channels.js:217-227` |
 | the music channels the Channels tab offers, the curator behind each, and the ones the owner pasted | `src/music.js` (the rows, `musicCatalog`, `musicOwned`, `channelUrl`, `addMusicLibrary`, `seedPlaylistChannels` for the three rows that air as a channel of their own, `GET /api/music`, `POST /api/music/channels`), `musicGenres` (`src/channels.js`) for the genres a pasted channel may be filed under, `tools/music.mjs` (the check) |
 | a YouTube channel read as music videos: the artist split, the source's genres, and the Videos tab | `artistAndTitle` + `libraryGenres` + `scanUrl` (`src/youtube.js`), `libraries.genres` (`src/db.js:23`), the `youtube_music` branch of `scanLibrary` (`src/scanner.js:186-189`) |
-| the era table | `src/channels.js:283-293` |
+| the era table | `src/channels.js:283-292` |
 | the catch-alls | `src/channels.js:303-308` |
 | a starter pack's one channel, and the set chip it is under instead | `channel_group` + `group_mode='single'` on its `libraries` row (`src/starter.js`); `stampChannelSets` (`src/channels.js:485-500`) |
 | the place an antenna source was installed for, and the chip and cap it changes | `libraries.antenna` (`src/db.js:22`), `installAntenna` (`src/iptv.js:176-192`), `ANTENNA_CHIP` + `syncLiveChannels` (`src/channels.js:435`, `channels.js:739-801`) |

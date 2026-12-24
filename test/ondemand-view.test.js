@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import {
   SORTS, TYPES, SCREENS, PAGE, BACK, newState, listUrl, rowsUrl, railState, clock, resumeLabel, progressFraction,
   chips, grid, rails, detail, seriesView, flatEpisodes, nextEpisode, heroOf, hero, pageHeader, scopeTitle,
-  fitStrip, railPager, odInfo,
+  fitStrip, railPager, odInfo, tracksMenu, SPEEDS, speedStep, speedLabel, resumePrompt, nextUpCard, carryTracks,
 } from '../public/ondemand.js';
 
 // The library view is drawn by a module no browser test can reach - there is no browser here - so it is
@@ -35,6 +35,7 @@ const tagged = (n, tag) => [
 const handlers = () => ({
   sort: () => {}, type: () => {}, genre: () => {}, year: () => {}, filters: () => {}, screen: () => {},
   open: () => {}, play: () => {}, series: () => {}, episode: () => {}, back: () => {}, rail: () => {}, page: () => {},
+  watchlist: () => {},
 });
 
 test('the module imports nothing, and touches no document it was not given', () => {
@@ -51,6 +52,23 @@ test('a click builds the query the route reads', () => {
   assert.deepEqual(SORTS.map(([id]) => id), ['title', 'year', 'genre', 'added'], 'the grid can order by what the scan found last');
   assert.deepEqual(TYPES.map(([id]) => id), ['', 'movie', 'series']);
   assert.deepEqual(SCREENS.map(([id]) => id), ['home', 'movies', 'tv'], 'the three screens, in the order the toolbar draws them');
+});
+
+test('a search term stays in the state and the catalogue URL, across a sort or a page', () => {
+  assert.equal(newState().q, '');
+  assert.equal(listUrl({ ...newState(), q: 'horror' }), '/api/ondemand?sort=title&q=horror&offset=0&limit=200');
+  const sorted = { ...newState(), q: 'horror', sort: 'year', offset: 200 };
+  assert.equal(listUrl(sorted), '/api/ondemand?sort=year&q=horror&offset=200&limit=200');
+  const seeAll = railState({ ...newState(), q: 'horror' }, { scope: { type: 'movie', decade: 1990 } });
+  assert.equal(listUrl(seeAll), '/api/ondemand?sort=title&q=horror&type=movie&decade=1990&offset=0&limit=200', 'a rail keeps the term');
+});
+
+test('the On Demand screen draws a search box that asks for the narrowed page', () => {
+  const app = fs.readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  assert.match(app, /type: 'search', class: 'odsearch'/);
+  assert.match(app, /S\.ond\.q = odSearchInput\.value/);
+  assert.match(app, /setTimeout\(odSearch, 250\)/);
+  assert.match(app, /S\.ond = \{ \.\.\.S\.ond, q: S\.ond\.q \|\| '', offset: 0, view: 'grid'/);
 });
 
 // ODHM: a screen is rails, so what a viewer notices is what is on which rail, which rail is lit, and
@@ -244,16 +262,22 @@ test('an empty grid, a loading grid and a failed one each say which they are', (
   assert.match(text(grid(h, art, { ...newState(), error: 'boom', items: [] }, handlers())), /Could not read the library: boom/);
 });
 
+test('an empty search says Nothing matches', () => {
+  const msg = text(grid(h, art, { ...newState(), loading: false, q: 'zzz', items: [] }, handlers()));
+  assert.match(msg, /Nothing matches/);
+  assert.match(msg, /zzz/);
+});
+
 test('a film with no poster, no plot and no runtime still renders, with the buttons that apply', () => {
   const bare = { id: 9, kind: 'movie', title: 'Untitled', posterId: null, plot: '', runtime: 0, cast: [], studios: [], sub: '', showId: null };
   const d = detail(h, art, bare, { position: 0, duration: null }, handlers());
-  assert.deepEqual(labels(d, 'odacts'), ['Play from beginning', 'Download'], 'nothing to resume, nothing to go to');
+  assert.deepEqual(labels(d, 'odacts'), ['Play from beginning', 'Download', 'Add to Watchlist'], 'nothing to resume, nothing to go to');
   assert.match(text(d), /No description for this one\./);
   assert.match(text(d), /Film/);
   assert.equal(/NaN|undefined/.test(text(d)), false);
 
   const resumed = detail(h, art, { ...bare, id: 10, title: 'Arrival', runtime: 6000 }, { position: 1200, duration: 6000 }, handlers());
-  assert.deepEqual(labels(resumed, 'odacts'), ['Play from beginning', 'Resume at 20:00', 'Download']);
+  assert.deepEqual(labels(resumed, 'odacts'), ['Play from beginning', 'Resume at 20:00', 'Download', 'Add to Watchlist']);
 
   const ep = detail(h, art, { ...bare, kind: 'episode', season: 1, episode: 2, sub: 'Nightshade', showId: 4 }, { position: 0, duration: null }, handlers());
   const seen = text(ep);
@@ -269,12 +293,136 @@ test('a title the catalogue says has no file offers no play and no download', ()
   const d = detail(h, art, sig, { position: 1200, duration: 6000 }, handlers());
   assert.equal(tagged(d, 'a').length, 0, 'no Download link: there is nothing to save');
   assert.equal(/Play from beginning|Resume at/.test(text(d)), false, 'and no play button to 404');
-  assert.deepEqual(labels(d, 'odacts'), ['A channel airs this one - watch it there.'], 'one sentence in their place');
+  assert.deepEqual(labels(d, 'odacts'), ['A channel airs this one - watch it there.', 'Add to Watchlist'], 'one sentence in their place');
   assert.equal(/NaN|undefined/.test(text(d)), false);
 
   // a server that sends no stamp answers as it always did: the page keeps the buttons rather than hiding them
   const unstamped = detail(h, art, { ...sig, file: undefined }, { position: 0, duration: null }, handlers());
-  assert.deepEqual(labels(unstamped, 'odacts'), ['Play from beginning', 'Download']);
+  assert.deepEqual(labels(unstamped, 'odacts'), ['Play from beginning', 'Download', 'Add to Watchlist']);
+});
+
+test('the player tracks menu lists subtitles (Off first) and audio, and asks for a pick', () => {
+  const picked = [];
+  const tracks = {
+    audio: [{ index: 0, title: '', lang: 'eng' }, { index: 1, title: 'Japanese', lang: 'jpn' }],
+    subs: [
+      { index: 0, source: 'sidecar', title: 'film.en.srt', lang: 'eng' },
+      { index: 0, source: 'embedded', title: 'English', lang: 'eng' },
+    ],
+  };
+  const on = { sub: (v) => picked.push(['sub', v]), audio: (v) => picked.push(['audio', v]) };
+  const m = tracksMenu(h, tracks, { audio: 1, sub: null }, on);
+  const rows = nodes(m, 'trk');
+  assert.deepEqual(rows.map((b) => (b.kids ?? []).join('')),
+    ['Off', 'film.en.srt · eng', 'English · eng', 'eng', 'Japanese · jpn'], 'Off first, then every track');
+  assert.deepEqual(rows.filter((b) => String(b.props.class).includes('on')).map((b) => (b.kids ?? []).join('')),
+    ['Off', 'Japanese · jpn'], 'Off is lit when no subtitle is chosen, and the chosen audio is lit');
+  rows[1].props.onclick();
+  rows[4].props.onclick();
+  assert.deepEqual(picked, [['sub', 0], ['audio', 1]], 'the menu asks the host to make the pick');
+  assert.match(text(m), /Subtitles/);
+  assert.match(text(m), /Audio/);
+  assert.match(text(m), /Off/);
+});
+
+test('the player asks for the file tracks, attaches a track, and tells the pipe subs=off', () => {
+  const app = fs.readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  assert.match(app, /\/vod\/\$\{it\.id\}\/tracks/);
+  assert.match(app, /q\.set\('subs', 'off'\)/, 'the client draws the subtitle, so the server burns none');
+  assert.match(app, /h\('track', \{ kind: 'subtitles'/);
+  assert.match(app, /od\.tracksMenu\(h, S\.playingVod\.tracks/);
+});
+
+test('the player steps its speed through the five settings and says which one it is on', () => {
+  assert.deepEqual(SPEEDS, [0.5, 1, 1.25, 1.5, 2]);
+  assert.equal(speedStep(1, 1), 1.25);
+  assert.equal(speedStep(1.25, 1), 1.5);
+  assert.equal(speedStep(2, 1), 2, 'the top does not wrap to the bottom');
+  assert.equal(speedStep(0.5, -1), 0.5);
+  assert.equal(speedStep(1, -1), 0.5);
+  assert.equal(speedStep('nonsense', 1), 1.25, 'an unknown speed starts from 1x');
+  assert.equal(speedLabel(1), '1x');
+  assert.equal(speedLabel(0.5), '0.5x');
+  assert.equal(speedLabel(1.25), '1.25x');
+});
+
+test('the resume prompt offers Resume or Play from beginning, and the countdown card offers Play now or Cancel', () => {
+  const picked = [];
+  const rp = resumePrompt(h, { title: 'Arrival', runtime: 6900 }, { position: 1200, duration: 6900 },
+    { resume: () => picked.push('resume'), restart: () => picked.push('restart') });
+  assert.match(text(rp), /Arrival/);
+  assert.match(text(rp), /Resume at 20:00/);
+  assert.match(text(rp), /Play from beginning/);
+  nodes(rp, 'rp-resume')[0].props.onclick();
+  nodes(rp, 'rp-restart')[0].props.onclick();
+  assert.deepEqual(picked, ['resume', 'restart']);
+
+  const next = { season: 2, episode: 3, title: 'The Garden' };
+  const card = nextUpCard(h, next, 7, { play: () => picked.push('play'), cancel: () => picked.push('cancel') });
+  assert.match(text(card), /Up next in 7s/);
+  assert.match(text(card), /S2E3 · The Garden/);
+  assert.match(text(card), /Play now/);
+  assert.match(text(card), /Cancel/);
+  nodes(card, 'nextup-play')[0].props.onclick();
+  nodes(card, 'nextup-x')[0].props.onclick();
+  assert.deepEqual(picked.slice(2), ['play', 'cancel']);
+  assert.match(text(nextUpCard(h, next, 0, { play() {}, cancel() {} })), /Up next/);
+});
+
+test('the chosen audio and subtitle track carries into the next episode', () => {
+  const prev = {
+    tracks: {
+      audio: [{ index: 0, lang: 'eng', title: '' }, { index: 1, lang: 'jpn', title: 'Japanese' }],
+      subs: [{ index: 0, source: 'sidecar', lang: 'eng', title: 'film.en.srt' }],
+    },
+    sel: { audio: 1, sub: 0 },
+  };
+  const same = carryTracks(prev, {
+    audio: [{ index: 0, lang: 'eng', title: '' }, { index: 1, lang: 'jpn', title: 'Japanese' }],
+    subs: [
+      { index: 0, source: 'sidecar', lang: 'eng', title: 'next.en.srt' },
+      { index: 1, source: 'sidecar', lang: 'eng', title: 'film.en.srt' },
+    ],
+  });
+  assert.deepEqual(same, { audio: 1, sub: 1 }, 'matched by language and title, not index alone');
+  assert.deepEqual(carryTracks(prev, {
+    audio: [{ index: 0, lang: 'jpn', title: 'Japanese' }, { index: 1, lang: 'eng', title: '' }],
+    subs: [],
+  }), { audio: 0, sub: null }, 'a subtitle the next episode does not carry reads as Off');
+  assert.deepEqual(carryTracks(prev, { audio: [{ index: 0, lang: 'eng', title: '' }], subs: [] }),
+    { audio: 0, sub: null }, 'a missing audio label falls back to the same index, clamped');
+});
+
+test('the player wires the speed button, the countdown and the resume prompt (S5)', () => {
+  const app = fs.readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  assert.match(app, /transportEls\.speed = btn\('1x', 'Playback speed'/);
+  assert.match(app, /od\.nextUpCard\(h, next, left/);
+  assert.match(app, /od\.resumePrompt\(h, r\.it, r\.place/);
+  assert.match(app, /od\.carryTracks\(carried, tracks\)/);
+  assert.match(app, /applySpeed\(\)/);
+});
+
+test('the item page draws the watchlist button in both states, and the rail is hidden from See all', () => {
+  const toggled = [];
+  const on = { ...handlers(), watchlist: (it) => toggled.push(it.id) };
+  const bare = { id: 9, kind: 'movie', title: 'Untitled', posterId: null, plot: '', runtime: 0, cast: [], studios: [], sub: '', showId: null };
+
+  const off = detail(h, art, { ...bare, watchlisted: false }, { position: 0, duration: null }, on);
+  assert.deepEqual(labels(off, 'odacts'), ['Play from beginning', 'Download', 'Add to Watchlist']);
+  nodes(off, 'odacts')[0].kids.find((b) => (b.kids ?? []).join('') === 'Add to Watchlist').props.onclick();
+  assert.deepEqual(toggled, [9], 'the button asks the host to toggle the title');
+
+  const on2 = detail(h, art, { ...bare, watchlisted: true }, { position: 0, duration: null }, on);
+  assert.deepEqual(labels(on2, 'odacts'), ['Play from beginning', 'Download', 'Remove from Watchlist']);
+
+  const st = railSt({ rows: [
+    { id: 'watchlist', title: 'Watchlist', kind: 'watchlist', scope: { type: null }, total: 1,
+      items: [{ id: 1, kind: 'movie', title: 'Arrival', posterId: 1 }] },
+    railSt().rows[0],
+  ] });
+  const view = rails(h, art, st, handlers());
+  assert.deepEqual(tagged(view, 'h3').map((n) => (n.kids ?? []).join('')), ['Watchlist', 'Continue watching']);
+  assert.deepEqual(nodes(view, 'odsee'), [], 'the watchlist is all of itself, so it has no See all');
 });
 
 test('the series page lists its seasons and every episode, in the order the route gave', () => {
@@ -292,6 +440,53 @@ test('the series page lists its seasons and every episode, in the order the rout
   assert.match(seen, /Pilot/);
   assert.match(seen, /Again/);
   assert.match(seen, /3 episodes/);
+});
+
+test('a title page draws the full metadata the scanner holds and a rail of its first genre', () => {
+  const opened = [];
+  const on = { ...handlers(), open: (it) => opened.push(it.id) };
+  const film = {
+    id: 1, kind: 'movie', title: 'Arrival', posterId: 1, year: 2016, mpaa: 'PG-13', rating: 7.9, runtime: 6960,
+    plot: 'A linguist meets a heptapod.', cast: ['Amy Adams', 'Jeremy Renner'], studios: ['Paramount'], genres: ['Sci-Fi', 'Drama'],
+    sub: '', showId: null, related: [{ id: 2, kind: 'movie', title: 'Interstellar', posterId: 2 }],
+  };
+  const d = detail(h, art, film, { position: 0, duration: null }, on);
+  const seen = text(d);
+  assert.match(seen, /7\.9/, 'rating');
+  assert.match(seen, /PG-13/, 'certification');
+  assert.match(seen, /116 min/, 'runtime');
+  assert.match(seen, /Sci-Fi, Drama/, 'genres');
+  assert.match(seen, /Paramount/, 'studio');
+  assert.match(seen, /Amy Adams/, 'cast');
+  assert.match(seen, /More in Sci-Fi/, 'the related rail names the first genre');
+  assert.equal(nodes(d, 'odtile').length, 1);
+  nodes(d, 'odtile')[0].props.onclick();
+  assert.deepEqual(opened, [2], 'the related tile opens a title that exists');
+});
+
+test('a series page draws its metadata, episode plot and rating, and the genre rail', () => {
+  const s = {
+    id: 4, title: 'Nightshade', episodes: 2, posterId: 7, year: 2021, mpaa: 'TV-MA', rating: 8.4, runtime: 3600,
+    plot: 'A garden that remembers.', genres: ['Horror'], studios: ['A24'], cast: ['Theo Grant', 'Mara Voss'],
+    seasons: [{ season: 1, episodes: [
+      { id: 11, title: 'Pilot', episode: 1, runtime: 1800, plot: 'The first night.', rating: 8.1 },
+      { id: 12, title: 'Second', episode: 2, runtime: 1800 },
+    ] }],
+    related: [{ id: 9, kind: 'series', title: 'Harbor Lights', posterId: 9 }],
+  };
+  const v = seriesView(h, art, s, handlers());
+  const seen = text(v);
+  assert.match(seen, /8\.4/, 'series rating');
+  assert.match(seen, /TV-MA/, 'series certification');
+  assert.match(seen, /60 min/, 'series runtime');
+  assert.match(seen, /Horror/, 'genres');
+  assert.match(seen, /A24/, 'studio');
+  assert.match(seen, /Theo Grant/, 'cast');
+  assert.match(seen, /The first night\./, 'episode plot');
+  assert.match(seen, /8\.1/, 'episode rating');
+  assert.match(seen, /More in Horror/);
+  assert.equal(nodes(v, 'odtile').length, 1, 'the related rail draws a tile');
+  assert.equal(nodes(v, 'odep').length, 2);
 });
 
 // OND O6: the cursor is one index into one list, so the grid and the series page mark the row the arrows

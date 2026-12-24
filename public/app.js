@@ -103,12 +103,20 @@ function renderToolbar() {
     S.mode === 'ondemand' ? '← Guide' : 'On Demand');
   if (S.mode === 'ondemand') {
     // The library's chrome is the page's, not the channel toolbar's (ODUI D1/D2): the entry chip and
-    // nothing else. The three screens are tabs inside the page, and no chip in the library carries a
-    // count - a total of a shelf nobody has opened yet is a number nobody asked for.
-    $('#toolbar').replaceChildren(entry);
+    // the search box. The three screens are tabs inside the page, and no chip in the library carries a
+    // count - a total of a shelf nobody has opened yet is a number nobody asked for. The search box is
+    // kept in place across the loads a query triggers, so typing does not lose focus mid-term.
+    const bar = $('#toolbar');
+    if (bar.dataset.mode !== 'ondemand') {
+      bar.dataset.mode = 'ondemand';
+      bar.replaceChildren(entry, odSearchBox());
+    } else {
+      bar.querySelector('.odentry')?.replaceWith(entry);
+    }
     $('#gname').textContent = (od.SCREENS.find(([id]) => id === S.ond.screen) || od.SCREENS[0])[1].toUpperCase();
     return;
   }
+  $('#toolbar').dataset.mode = 'guide';
   $('#toolbar').replaceChildren(
     entry,
     filters().filter(([id, , fn]) => id === 'all' || id === S.filter || S.allChannels.some(fn)).map(([id, label, fn]) => h('button', { class: `chip ${id === S.filter ? 'on' : ''}`, onclick: () => setFilter(id) }, label, h('small', {}, String(S.allChannels.filter(fn).length)))),
@@ -294,6 +302,32 @@ function setMode(mode) {
   else { renderToolbar(); renderGuide(); selectNow(S.selCh, false); }
 }
 
+/** The library's search box: one term, kept in the state and asked for with the next page. */
+let odSearchInput = null;
+let odSearchTimer = null;
+function odSearchBox() {
+  if (!odSearchInput) {
+    odSearchInput = h('input', {
+      type: 'search', class: 'odsearch', placeholder: 'Search titles, genres, cast',
+      'aria-label': 'Search the library',
+      oninput: () => {
+        S.ond.q = odSearchInput.value;
+        clearTimeout(odSearchTimer);
+        odSearchTimer = setTimeout(odSearch, 250);
+      },
+      onkeydown: (e) => { if (e.key === 'Enter') { clearTimeout(odSearchTimer); odSearch(); } e.stopPropagation(); },
+    });
+  }
+  if (odSearchInput.value !== (S.ond.q || '')) odSearchInput.value = S.ond.q || '';
+  return odSearchInput;
+}
+
+/** A search narrows the catalogue page: the term stays in the state, and the grid asks for it. */
+function odSearch() {
+  S.ond = { ...S.ond, q: S.ond.q || '', offset: 0, view: 'grid', from: 'grid', sel: 0, epSel: 0 };
+  renderToolbar(); odLoad();
+}
+
 /** A chip was clicked: back to the first page under the new order or scope, and ask again. */
 const odChipFx = () => ({
   sort: (v) => odReset({ sort: v || 'title' }),
@@ -387,7 +421,7 @@ function renderOnDemand() {
 const odHeadFx = () => ({ screen: odScreen, back: odBack });
 
 /** What a tile, a button or an episode row does. Built per render, so a stale closure cannot survive. */
-const odViewFx = () => ({ open: odOpen, play: odPlay, series: odOpenSeries, episode: odOpenEpisode, back: odBack, rail: odOpenRail, page: odPage });
+const odViewFx = () => ({ open: odOpen, play: odPlay, series: odOpenSeries, episode: odOpenEpisode, back: odBack, rail: odOpenRail, page: odPage, watchlist: odWatchlistToggle });
 
 /**
  * One screen of the library: Home, the films or the series. The cursor goes back to the first tile of
@@ -435,6 +469,7 @@ function odItem(it, meta) {
     plot: meta?.plot || '',
     cast: (meta?.actors || []).map((a) => (typeof a === 'string' ? a : a.name)).filter(Boolean),
     studios: meta?.studios || [],
+    genres: meta?.genres || [],
     sub: it.kind === 'episode' ? meta?.showTitle || it.showTitle || '' : '',
     showId: it.showId || null,
     // the catalogue's stamp for "there is a file behind this": `false` is a starter-pack item, a stream
@@ -446,13 +481,28 @@ function odItem(it, meta) {
 /** One viewer's place in one file, or zeroes. Nothing stored is an ordinary answer, not an error. */
 const odPlace = (id) => api(`/api/ondemand/progress?viewer=${encodeURIComponent(viewer)}&item=${id}`).catch(() => null);
 
+/** The household's watchlist (the routes default `viewer` to `house`), and whether one title is on it. */
+const odWatchlist = () => api('/api/ondemand/watchlist').catch(() => null);
+const odIsSaved = (saved, id) => !!(saved?.items || []).some((r) => r.id === id);
+
+/** The rail under a title page: other catalogue rows sharing its first genre, the page itself left out. */
+async function odRelated(genre, self) {
+  if (!genre) return [];
+  const page = await api(`/api/ondemand?genre=${encodeURIComponent(genre)}&limit=12`).catch(() => null);
+  return (page?.items || []).filter((r) => !(r.kind === self?.kind && r.id === self?.id));
+}
+
 /** A tile: a series opens its own page, a film (or an episode row) its detail page. */
 async function odOpen(it) {
   if (it.kind === 'series') return odOpenSeries(it.id);
-  const [meta, place] = await Promise.all([api(`/api/items/${it.id}`).catch(() => null), odPlace(it.id)]);
+  const [meta, place, saved] = await Promise.all([
+    api(`/api/items/${it.id}`).catch(() => null), odPlace(it.id), odWatchlist(),
+  ]);
   S.ond.from = S.ond.view === 'rails' ? 'rails' : 'grid'; // where Back returns to
   S.ond.item = odItem(it, meta);
+  S.ond.item.watchlisted = odIsSaved(saved, it.id);
   S.ond.place = place || { position: 0, duration: null };
+  S.ond.item.related = await odRelated(S.ond.item.genres?.[0], { kind: S.ond.item.kind, id: S.ond.item.id });
   S.ond.view = 'detail';
   renderGuide();
 }
@@ -473,10 +523,24 @@ async function odShowItem(id) {
   setMode('ondemand');
   if (meta.kind === 'series') return odOpenSeries(item);
   S.ond.from = S.ond.view === 'rails' ? 'rails' : 'grid'; // where Back returns to
+  const [place, saved] = await Promise.all([odPlace(item), odWatchlist()]);
   S.ond.item = odItem({ id: item, kind: meta.kind, posterId: item }, meta);
-  S.ond.place = await odPlace(item) || { position: 0, duration: null };
+  S.ond.item.watchlisted = odIsSaved(saved, item);
+  S.ond.place = place || { position: 0, duration: null };
+  S.ond.item.related = await odRelated(S.ond.item.genres?.[0], { kind: S.ond.item.kind, id: S.ond.item.id });
   S.ond.view = 'detail';
   renderGuide();
+}
+
+/** Add or remove one title on the household watchlist, then redraw; the rails behind refresh too. */
+async function odWatchlistToggle(it) {
+  const want = !it.watchlisted;
+  try {
+    if (want) await api('/api/ondemand/watchlist', { method: 'POST', body: { item: it.id } });
+    else await api(`/api/ondemand/watchlist?item=${it.id}`, { method: 'DELETE' });
+    it.watchlisted = want;
+    odLoad(); // redraws this page and refreshes the screen behind it, so Back is not stale
+  } catch (e) { say(`Cannot update the watchlist: ${e.message}`); }
 }
 
 /** Go to Series: its own page, with the seasons and episodes the route returned. */
@@ -485,6 +549,7 @@ async function odOpenSeries(showId) {
   try { s = await api(`/api/shows/${showId}`); } catch (e) { say(`Cannot open that series: ${e.message}`); return; }
   S.ond.from = S.ond.view === 'series' ? S.ond.from : (S.ond.view === 'rails' ? 'rails' : 'grid');
   S.ond.series = s;
+  S.ond.series.related = await odRelated(s.genres?.[0], { kind: 'series', id: s.id });
   S.ond.view = 'series';
   S.ond.epSel = 0;
   renderGuide();
@@ -492,9 +557,13 @@ async function odOpenSeries(showId) {
 
 /** One episode from the series page: its own detail, with the way back to its series (`showId`). */
 async function odOpenEpisode(e, showId) {
-  const [meta, place] = await Promise.all([api(`/api/items/${e.id}`).catch(() => null), odPlace(e.id)]);
+  const [meta, place, saved] = await Promise.all([
+    api(`/api/items/${e.id}`).catch(() => null), odPlace(e.id), odWatchlist(),
+  ]);
   S.ond.item = odItem({ ...e, kind: 'episode', posterId: S.ond.series?.posterId ?? null, showId }, meta);
+  S.ond.item.watchlisted = odIsSaved(saved, e.id);
   S.ond.place = place || { position: 0, duration: null };
+  S.ond.item.related = await odRelated(S.ond.item.genres?.[0], { kind: S.ond.item.kind, id: S.ond.item.id });
   S.ond.view = 'detail';
   renderGuide();
 }
@@ -657,6 +726,110 @@ function odEnter() {
   if (it) odOpen(it);
 }
 
+// ---- the Subtitles/Audio menu (S4): one `<track>` child the client draws, and the pipe told `subs=off`
+let odTrackEl = null, tracksOpen = false, trackMenuEl = null;
+
+/** The pipe URL: the position, the audio track the menu chose, and `subs=off` because the client draws. */
+function odStreamUrl(p, at) {
+  const q = new URLSearchParams({ pos: String(Math.round(at)), profile: JSON.stringify(vodProfile()) });
+  if (p.tracks) { q.set('audio', String(p.sel.audio ?? 0)); q.set('subs', 'off'); }
+  return `/vod/${p.id}/stream?${q}`;
+}
+
+/** Attach the selected subtitle as one `<track>` on the video; Off removes it. A pipe's cue clock starts at 0. */
+function applySubTrack() {
+  const p = S.playingVod;
+  if (odTrackEl) { odTrackEl.remove(); odTrackEl = null; }
+  const t = p?.sel?.sub != null ? p.tracks?.subs?.[p.sel.sub] : null;
+  if (!t) return;
+  const url = p.mode === 'direct' ? t.url : `${t.url}${t.url.includes('?') ? '&' : '?'}pos=${Math.round(p.base)}`;
+  odTrackEl = h('track', { kind: 'subtitles', src: url, srclang: t.lang || '', label: t.title || 'Subtitles', default: true });
+  video.appendChild(odTrackEl);
+  const tt = video.textTracks?.[video.textTracks.length - 1];
+  if (tt) tt.mode = 'showing'; // a dynamically added track's starting mode is the browser's to guess
+}
+
+/** Re-spawn a pipe at the same place with the menu's audio track and the client-drawn subtitle. */
+function odRespawn() {
+  const p = S.playingVod;
+  if (!p || p.mode === 'direct') return;
+  const at = vodPos();
+  p.base = at;
+  p.url = odStreamUrl(p, at);
+  video.src = p.url;
+  applySubTrack();
+  wantPlay();
+  paintTransport();
+}
+
+function trackMenu() {
+  if (trackMenuEl) return trackMenuEl;
+  trackMenuEl = h('div', { class: 'trkmenuwrap', id: 'trackmenu' });
+  $('#player').append(trackMenuEl);
+  return trackMenuEl;
+}
+
+/** The menu's two callbacks: a subtitle index (null for Off) and an audio index. */
+function odPickSub(i) {
+  const p = S.playingVod;
+  if (!p) return;
+  p.sel.sub = i;
+  applySubTrack();
+  paintTransport();
+}
+function odPickAudio(i) {
+  const p = S.playingVod;
+  if (!p) return;
+  p.sel.audio = i;
+  if (p.mode === 'direct') {
+    const list = video.audioTracks;
+    if (list) for (let k = 0; k < list.length; k++) list[k].enabled = k === i;
+    else say('This file plays directly; its audio track is the browser\'s.');
+  } else odRespawn();
+  paintTransport();
+}
+function toggleTracksMenu() {
+  if (!S.playingVod) return;
+  tracksOpen = !tracksOpen;
+  paintTransport();
+}
+const odTracksFx = () => ({ sub: odPickSub, audio: odPickAudio });
+
+/** Apply the chosen playback speed to the element; called at every start and resume, so a pause keeps it (S5). */
+function applySpeed() {
+  if (S.playingVod) video.playbackRate = Number(S.playingVod.speed) || 1;
+}
+/** Step the film's speed through SPEEDS (+1 faster, -1 slower) and say where it landed. */
+function odSetSpeed(dir) {
+  const p = S.playingVod;
+  if (!p) return;
+  p.speed = od.speedStep(p.speed || 1, dir);
+  applySpeed();
+  say(`Speed ${od.speedLabel(p.speed)}`, 1500);
+  paintTransport();
+}
+
+// ---- the resume prompt (S5): a partly-watched title opened at the start asks first
+let resumePrompt = null;
+const resumePromptEl = h('div', { class: 'resumepromptwrap hidden' });
+$('#player').append(resumePromptEl);
+function paintResumePrompt() {
+  if (!resumePrompt) { resumePromptEl.classList.add('hidden'); resumePromptEl.replaceChildren(); return; }
+  const r = resumePrompt;
+  resumePromptEl.replaceChildren(od.resumePrompt(h, r.it, r.place, {
+    resume: () => chooseResume(true),
+    restart: () => chooseResume(false),
+  }));
+  resumePromptEl.classList.remove('hidden');
+}
+function chooseResume(usePlace) {
+  const r = resumePrompt;
+  if (!r) return;
+  resumePrompt = null;
+  paintResumePrompt();
+  odPlay(r.it, usePlace ? Number(r.place.position) || 0 : 0, { ...r.opts, choice: true });
+}
+
 /**
  * Play one file. The server decides the rung of the ladder (`GET /vod/:id/verdict`, answered from the
  * same cached probe the pipe uses): `direct` is the file itself, so the browser seeks with `Range` and no
@@ -682,22 +855,38 @@ function vodProfile() {
 
 const vodProfileQuery = () => `profile=${encodeURIComponent(JSON.stringify(vodProfile()))}`;
 
-async function odPlay(it, from) {
+async function odPlay(it, from, opts = {}) {
   // A row the catalogue stamped `file: false` has nothing to serve - a stream address, a path outside its
   // shelf, a file deleted since the scan - so the verdict for it is a 404 and this is the round trip the
   // stamp exists to save (#198). A server that sends no stamp answers exactly as it did.
   if (it.file === false) { say('Cannot play that: there is no file for it.'); return; }
   const profile = vodProfileQuery();
-  let v;
-  try { v = await api(`/vod/${it.id}/verdict?${profile}`); }
-  catch (e) { say(`Cannot play that: ${e.message}`); return; }
-  const at = Math.max(0, Math.round(Number(from) || 0));
-  const url = v.mode === 'direct' ? `/vod/${it.id}/file` : `/vod/${it.id}/stream?pos=${at}&${profile}`;
+  const startAt = Math.max(0, Math.round(Number(from) || 0));
+  // Opened at the start with a saved place, the player asks first: **Resume** or **Play from beginning**
+  // (S5). A carried episode, a chosen start or an explicit from-beginning skips the prompt.
+  if (!opts.choice && !opts.carry && startAt === 0) {
+    const place = await odPlace(it.id);
+    if (place && (Number(place.position) || 0) >= od.BACK && !place.done) {
+      resumePrompt = { it, place, opts };
+      paintResumePrompt();
+      showOsd();
+      return;
+    }
+  }
+  let v, tracks = null;
+  try {
+    [v, tracks] = await Promise.all([
+      api(`/vod/${it.id}/verdict?${profile}`),
+      api(`/vod/${it.id}/tracks`).catch(() => null),
+    ]);
+  } catch (e) { say(`Cannot play that: ${e.message}`); return; }
+  const at = startAt;
   if (autoFullscreen()) goFullscreen(); // before any await: this needs the click it came from
   leave(); // the guide's channel, if one was playing: this file is its own source
   S.playing = null;
-  S.playingVod = {
-    id: it.id, title: it.title, mode: v.mode, url,
+  const carried = opts.carry;
+  const p = {
+    id: it.id, title: it.title, mode: v.mode, url: '',
     // an episode keeps the series it belongs to and where it sits in it, so its end can offer the next one
     // (N1) - `odItem` already carries all three, and a film carries none of them
     showId: it.showId ?? null, season: it.season ?? null, episode: it.episode ?? null,
@@ -705,11 +894,24 @@ async function odPlay(it, from) {
     // it is re-spawned, so it counts from the position it was asked for (ODPL D8)
     base: v.mode === 'direct' ? 0 : at,
     dur: Number(v.duration) || 0, // the probe's, from the verdict: the pipe itself reports `Infinity`
+    tracks,
+    sel: carried ? od.carryTracks(carried, tracks) : {
+      audio: Number.isInteger(tracks?.defaults?.audio) ? tracks.defaults.audio : 0,
+      sub: tracks?.defaults?.sub ?? null,
+    },
+    speed: Number(carried?.speed) || 1, // S5: the speed carries into the next episode too
   };
+  p.url = v.mode === 'direct' ? `/vod/${it.id}/file` : odStreamUrl(p, at);
+  S.playingVod = p;
+  resumePrompt = null;
+  paintResumePrompt();
   document.querySelectorAll('.chan').forEach((e) => e.classList.remove('playing'));
   $('#nosignal').classList.add('hidden');
   S.hls?.destroy(); S.hls = null; // hls.js is the live guide's, never a file's
-  video.src = url;
+  video.src = p.url;
+  applySubTrack();
+  applySpeed();
+  paintTransport();
   if (at > 0 && v.mode === 'direct') video.addEventListener('loadedmetadata', () => { video.currentTime = at; }, { once: true });
   wantPlay();
   showOsd();
@@ -754,17 +956,34 @@ function nextUpName(e) {
   const where = e.season != null && e.episode != null ? `S${e.season}E${e.episode}` : '';
   return [where, e.title || 'Untitled'].filter(Boolean).join(' · ');
 }
-function hideNextUp() { nextUpEl.classList.add('hidden'); nextUpEl.replaceChildren(); }
+// The countdown (S5): the card counts down `NEXTUP_SECONDS`, starts the next episode at zero, and Cancel
+// keeps the stopped picture - the end card stays hidden because `nextUpFor` already remembers this stop.
+const NEXTUP_SECONDS = 10;
+let nextUpTimer = null, nextUpOpen = false, nextUpNext = null;
+function clearNextUpTimer() { clearInterval(nextUpTimer); nextUpTimer = null; }
+function hideNextUp() { clearNextUpTimer(); nextUpOpen = false; nextUpNext = null; nextUpEl.classList.add('hidden'); nextUpEl.replaceChildren(); }
+function cancelNextUp() { hideNextUp(); } // Cancel keeps the stopped picture and the end card hidden
+function startNextEpisode() {
+  const p = S.playingVod, next = nextUpNext;
+  clearNextUpTimer();
+  nextUpEl.classList.add('hidden'); nextUpEl.replaceChildren(); nextUpOpen = false; nextUpNext = null;
+  if (!p || !next) return;
+  odPlay(next, 0, { carry: p }); // the chosen audio, subtitle and speed carry into the next episode (S5)
+}
 function paintNextUp(next) {
-  nextUpEl.replaceChildren(
-    h('div', { class: 'nextup-sub' }, 'Up next'),
-    h('div', { class: 'nextup-title' }, nextUpName(next)),
-    h('div', { class: 'nextup-btns' }, [
-      h('button', { class: 'nextup-play', onclick: () => { hideNextUp(); odPlay(next, 0); } }, 'Play'),
-      h('button', { class: 'nextup-x', title: 'Not now', onclick: hideNextUp }, 'X'),
-    ]),
-  );
-  nextUpEl.classList.remove('hidden');
+  nextUpOpen = true; nextUpNext = next;
+  let left = NEXTUP_SECONDS;
+  const draw = () => {
+    nextUpEl.replaceChildren(od.nextUpCard(h, next, left, { play: startNextEpisode, cancel: cancelNextUp }));
+    nextUpEl.classList.remove('hidden');
+  };
+  draw();
+  clearNextUpTimer();
+  nextUpTimer = setInterval(() => {
+    left -= 1;
+    if (left <= 0) { clearNextUpTimer(); startNextEpisode(); return; }
+    draw();
+  }, 1000);
 }
 /** The series behind this stop: `S.ond.series` when the page asked for it, else the one answer held here. */
 async function seriesFor(showId) {
@@ -916,6 +1135,7 @@ function soundBack() {
 
 async function tryPlay() {
   if (!wantFrame || !video.paused) return;
+  applySpeed(); // a pause or a source change never resets the chosen speed (S5)
   try {
     await video.play();
   } catch (e) {
@@ -1044,6 +1264,10 @@ function leave() {
   viewerBehind = false; // a fresh instance tunes in at the edge, with the drift guard armed
   liveUrl = ''; // the channel being left is not the one a pause holds open
   S.hls?.destroy(); S.hls = null;
+  if (odTrackEl) { odTrackEl.remove(); odTrackEl = null; }
+  tracksOpen = false;
+  trackMenuEl?.classList.remove('show');
+  resumePrompt = null; paintResumePrompt();
   hideNextUp(); nextUpFor = null; // an offer belongs to the stop that ended, not to what plays next (N1)
 }
 /**
@@ -1443,7 +1667,7 @@ function togglePause() {
 /**
  * Where the film is, in the file's own seconds.
  *
- * A remuxed or transcoded file is one forward-only fragmented pipe (`src/vod.js:324-340`), so every seek
+ * A remuxed or transcoded file is one forward-only fragmented pipe (`src/vod.js:324-341`), so every seek
  * re-spawns it at a new `?pos=` and the element's own clock starts again at zero. The position is therefore
  * the base the pipe was asked for plus what has played since - the one number neither the element nor the
  * file knows on its own (ODPL D8).
@@ -1492,8 +1716,10 @@ function odSeek(sec) {
     showOsd(1500);
   } else {
     p.base = at;
-    p.url = `/vod/${p.id}/stream?pos=${Math.round(at)}&${vodProfileQuery()}`;
+    p.url = odStreamUrl(p, at);
     video.src = p.url;
+    applySubTrack();
+    applySpeed();
     wantPlay();
     say(`Starting at ${od.clock(at)}…`, 2500);
   }
@@ -1518,11 +1744,15 @@ function transportBar() {
   transportEls.time = h('span', { class: 'ttime' });
   transportEls.left = h('span', { class: 'ttime' });
   transportEls.fill = h('i');
+  transportEls.tracks = btn('CC', 'Subtitles and audio', () => toggleTracksMenu());
+  transportEls.speed = btn('1x', 'Playback speed', () => odSetSpeed(1));
   transportEls.el = h('div', { class: 'transport', id: 'transport' },
     btn('⏪', 'Back 10 seconds (,)', () => seekBy(-10)),
     transportEls.play,
     btn('⏩', 'Forward 10 seconds (.)', () => seekBy(10)),
     btn('✕', 'Stop watching (S)', () => stopPlaying()),
+    transportEls.speed,
+    transportEls.tracks,
     h('div', { class: 'ttrack' }, transportEls.fill),
     transportEls.time,
     transportEls.left);
@@ -1559,9 +1789,15 @@ function transportPlace() {
 function paintTransport() {
   const el = transportBar(), film = !!S.playingVod, live = S.playing != null;
   el.classList.toggle('show', (film || live) && (!!document.fullscreenElement || film));
+  const menu = trackMenu();
+  const showMenu = tracksOpen && film && !!S.playingVod?.tracks;
+  if (!film) tracksOpen = false;
+  if (showMenu) menu.replaceChildren(od.tracksMenu(h, S.playingVod.tracks, S.playingVod.sel, odTracksFx()));
+  menu.classList.toggle('show', showMenu);
   if (!film && !live) return;
   transportEls.play.textContent = video.paused ? '▶' : '⏸';
   transportEls.play.title = video.paused ? 'Play (Space)' : 'Pause (Space)';
+  if (film && S.playingVod) transportEls.speed.textContent = od.speedLabel(S.playingVod.speed || 1);
   const p = transportPlace() || { at: 0, dur: 0 };
   transportEls.fill.style.width = `${p.dur > 0 ? Math.min(100, Math.max(0, (p.at / p.dur) * 100)) : 0}%`;
   transportEls.time.textContent = `${od.clock(p.at)} / ${p.dur > 0 ? od.clock(p.dur) : '—'}`;
@@ -1678,6 +1914,8 @@ addEventListener('keydown', (e) => {
     modal: modalOpen,
     focus: setupOpen, // the Setup dialog's rows walk from the arrows (#220)
     card: S.card,
+    prompt: !!resumePrompt, // the resume prompt answers Enter/Escape (S5)
+    nextup: nextUpOpen, // the next-episode countdown answers Enter/x/Escape (S5)
     ondemand: S.mode === 'ondemand', // the grid, its detail pages and the series page (OND O6)
     film: !!S.playingVod, // a file is playing: the arrows are its transport, not the library's (ODPL A4)
   });
@@ -1715,6 +1953,11 @@ addEventListener('keydown', (e) => {
     case 'guide': if (S.mode === 'ondemand') setMode('guide'); else exitFullscreen(); break;
     case 'stop': stopPlaying(); break;
     case 'subtitles': toggleSubtitles(); break;
+    case 'speed': odSetSpeed(act.step); break;
+    case 'next-episode': if (nextUpOpen) startNextEpisode(); break;
+    case 'cancel-next': cancelNextUp(); break;
+    case 'resume': if (resumePrompt) chooseResume(true); break;
+    case 'restart': if (resumePrompt) chooseResume(false); break;
     case 'mute': video.muted = !video.muted; soundBlocked = false; break; // the viewer's own answer ends the block
     case 'info': if (S.playing != null) toggleInfo(); break;
     case 'digit':
@@ -1955,7 +2198,7 @@ function starterPacks(box, reload, poll) {
   const medium = { tv: 'TV series', movies: 'films', clips: 'clips', talk_interviews: 'old-time radio', live: 'live stream' };
   // Renaming writes `name_override` on the channel, never the pack's group: the group is what the
   // channel's key is built from, so renaming it would hand the channel a new number and a bare logo
-  // (`src/channels.js:746-748`). An empty box is the pack's own name again.
+  // (`src/channels.js:614-615`). An empty box is the pack's own name again.
   const rename = (p, value) => api(`/api/channels/${p.channelId}`, { method: 'PATCH', body: { name: value.trim() || null } })
     .then(reload).catch((e) => alert(e.message));
   const drop = (p) => {

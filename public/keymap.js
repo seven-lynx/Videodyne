@@ -121,6 +121,23 @@ export const FILM = Object.freeze({
   ArrowLeft: ['seek', -SEEK_STEP],
   ArrowRight: ['seek', SEEK_STEP],
   Enter: ['pause', 0],
+  '>': ['speed', 1], // Shift+period: faster through the 0.5x..2x steps (S5)
+  '<': ['speed', -1], // Shift+comma: slower
+  n: ['next-episode', 0], N: ['next-episode', 0], // start the offered episode now
+  x: ['cancel-next', 0], X: ['cancel-next', 0], // put the next-episode card away
+});
+
+/** The resume prompt (S5): Enter resumes at the saved place, Escape starts from the beginning. */
+export const RESUME = Object.freeze({
+  Enter: ['resume', 0],
+  Escape: ['restart', 0],
+});
+
+/** The next-episode countdown (S5): Enter plays the next one now, Escape or X cancels the countdown. */
+export const NEXTUP = Object.freeze({
+  Enter: ['next-episode', 0],
+  Escape: ['cancel-next', 0],
+  x: ['cancel-next', 0],
 });
 
 /**
@@ -142,6 +159,16 @@ export function resolveKey(key, ctx = {}) {
     return own ? { action: own[0], step: own[1] } : null;
   }
   if (ctx.modal) return null; // a dialog without the focus walk owns its own keys
+  // A resume prompt or a next-episode countdown claims the confirmation pair first (S5): Enter answers it,
+  // Escape is the other answer, and the film's own keys resume once the card is gone.
+  if (ctx.prompt) {
+    const own = RESUME[key];
+    if (own) return { action: own[0], step: own[1] };
+  }
+  if (ctx.nextup) {
+    const own = NEXTUP[key];
+    if (own) return { action: own[0], step: own[1] };
+  }
   // A film claims the transport keys before anything else answers (ODPL D9): with one playing, the arrows
   // scrub it rather than moving a selection behind the picture, and OK is play/pause instead of a channel
   // on a source that is not one. `Enter` is the library's while the library is up - there it opens the tile
