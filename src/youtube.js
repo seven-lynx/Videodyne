@@ -144,7 +144,7 @@ export async function scanYoutubeLibrary(db, lib, progress, { exec = run, limit 
   if (r.code !== 0) {
     const err = String(r.err || '').trim();
     const why = /ENOENT|not recognized|not found/i.test(err)
-      ? 'yt-dlp is not installed: put it on PATH or set YTDLP_PATH (docs/ENVIRONMENT.md)'
+      ? 'yt-dlp is not installed: install it from Setup > Diagnostics, or set YTDLP_PATH (docs/ENVIRONMENT.md)'
       : err.split('\n').filter(Boolean).pop();
     throw new Error(`[youtube] "${lib.name}": yt-dlp could not read ${url}${why ? `: ${why}` : ''}`);
   }

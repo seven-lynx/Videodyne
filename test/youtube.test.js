@@ -145,7 +145,7 @@ test('a channel with no yt-dlp, or one yt-dlp refuses, says why', async () => {
   try {
     const lib = asLib(addLib(db));
     const missing = async () => ({ code: -1, out: '', err: 'spawn yt-dlp ENOENT' });
-    await assert.rejects(scanYoutubeLibrary(db, lib, {}, { exec: missing }), /yt-dlp is not installed/, 'a missing binary must name itself and the setting that fixes it');
+    await assert.rejects(scanYoutubeLibrary(db, lib, {}, { exec: missing }), /yt-dlp is not installed: install it from Setup > Diagnostics, or set YTDLP_PATH/, 'a missing binary must name the Diagnostics button first and the setting second');
     const refused = async () => ({ code: 1, out: '', err: 'WARNING: something\nERROR: [youtube] @a-channel: This channel does not exist' });
     await assert.rejects(scanYoutubeLibrary(db, lib, {}, { exec: refused }), /This channel does not exist/, "the last line of yt-dlp's error is the one worth showing");
     const notJson = async () => ({ code: 0, out: 'not json', err: '' });

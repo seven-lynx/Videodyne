@@ -15,6 +15,7 @@ here.
 
 ### Added
 
+- **A missing yt-dlp points at the Setup > Diagnostics button before the env var.** The scan's error sentence names the button that fetches the pinned build first and `YTDLP_PATH` second, so the remedy starts on the page that draws the press. `src/youtube.js`, `test/youtube.test.js`, `docs/ENVIRONMENT.md`. Proved by `npm test`.
 - **The phone steps channels with a swipe in fullscreen.** An up swipe tunes the next channel and a down
   swipe the previous one, wrapping at both ends and leaving the channel alone for a drag shorter than 48
   dp; the step is the TV's up/down rule over the filtered channel list, and a film playing ignores the
