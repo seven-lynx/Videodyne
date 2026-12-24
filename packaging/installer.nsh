@@ -60,6 +60,9 @@
 !macro customPageAfterChangeDir
   !insertmacro DepCode
   !define MUI_COMPONENTSPAGE_TEXT_TOP "Choose what Videodyne fetches now: Full is everything (about ${DEP_FULL_MB} MB), Lite is the app only, and Custom lets you tick the pieces. Everything can also be added later from Setup > Diagnostics."
+  ; The install-type combo re-applies each type's SectionIn list, and electron-builder's own `install`
+  ; section is in none of them: this sets it selected again as Next leaves the page.
+  !define MUI_PAGE_CUSTOMFUNCTION_LEAVE DepKeepInstallSection
   !insertmacro MUI_PAGE_COMPONENTS
   !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
     !insertmacro MUI_DESCRIPTION_TEXT ${SEC_FFMPEG} "FFmpeg and FFprobe: the encoder pair every channel needs to air. Without it nothing can play."
@@ -80,6 +83,12 @@
     ${If} $0 < 4
       SectionGetText $0 $1
       ${If} $1 == "install"
+        ; NSIS leaves a section without SectionIn out of every install type, and electron-builder's
+        ; `Section "install"` has none: remember it and keep it selected (/S never draws the page).
+        StrCpy $DepInstallSection $0
+        SectionGetFlags $0 $1
+        IntOp $1 $1 | ${SF_SELECTED}
+        SectionSetFlags $0 $1
         SectionSetText $0 ""
       ${EndIf}
       IntOp $0 $0 + 1
@@ -113,6 +122,18 @@
   Var DepYtdlp
   Var DepPiper
   Var DepState
+  Var DepInstallSection
+
+  ; Set the built-in install section selected again: the components page applies the chosen install
+  ; type's SectionIn lists when it leaves, and that section is in none of them.
+  Function DepKeepInstallSection
+    Push $0
+    SectionGetFlags $DepInstallSection $0
+    IntOp $0 $0 | ${SF_SELECTED}
+    SectionSetFlags $DepInstallSection $0
+    Pop $0
+  FunctionEnd
+
   ; Append a sentence to the one summary, so two pieces that did not arrive both stay visible.
   Function DepFail
     # $R0 = sentence to record
