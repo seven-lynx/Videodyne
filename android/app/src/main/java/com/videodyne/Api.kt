@@ -1,5 +1,6 @@
 package com.videodyne
 
+import android.os.Build
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
@@ -104,7 +105,13 @@ class Api(rawBase: String, val key: String = "") {
      * eight characters on a screen instead of thirty-two copied out of a browser.
      */
     suspend fun pair(pin: String): String {
-        val body = buildJsonObject { put("pin", Pairing.normalise(pin)) }.toString()
+        val body = buildJsonObject {
+            put("pin", Pairing.normalise(pin))
+            // The model the owner reads in Setup > Access. An older server ignores the field,
+            // and an older client omits it, so the pairing stays additive.
+            val model = Build.MODEL
+            if (!model.isNullOrBlank()) put("name", model)
+        }.toString()
         val answer = json.parseToJsonElement(request("POST", "/api/pair", body)).jsonObject
         return answer["key"]?.jsonPrimitive?.contentOrNull.orEmpty()
     }

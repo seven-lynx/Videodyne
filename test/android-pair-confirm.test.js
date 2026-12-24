@@ -57,3 +57,18 @@ test('a successful request writes the connection state, and a failure clears it'
   const connect = vm.slice(vm.indexOf('fun connect('), vm.indexOf('fun pairWithPin(', vm.indexOf('fun connect(')));
   assert.match(connect, /connected = candidate\.base/, 'a successful connect does not record the connection');
 });
+
+test('both native clients send their own model name in the pair body', () => {
+  const api = read('android/app/src/main/java/com/videodyne/Api.kt');
+  assert.match(api, /import android\.os\.Build\b/, 'Api.kt does not import Build for the model name');
+  const pair = api.slice(api.indexOf('suspend fun pair('), api.indexOf('fun liveUrl(', api.indexOf('suspend fun pair(')));
+  assert.match(pair, /val model = Build\.MODEL/, 'Api.pair() does not read Build.MODEL');
+  assert.match(pair, /if \(!model\.isNullOrBlank\(\)\) put\("name", model\)/, 'Api.pair() does not send the model as name');
+
+  const roku = read('roku/source/settings_conn.brs');
+  const at = roku.indexOf('sub onNetPairStatus');
+  assert.ok(at >= 0, 'roku/source/settings_conn.brs has no onNetPairStatus');
+  const body = roku.slice(at, roku.indexOf('sub onNetPair(', at));
+  assert.match(body, /CreateObject\("roDeviceInfo"\)\.GetModel\(\)/, 'the Roku pair body does not read roDeviceInfo.GetModel()');
+  assert.match(body, /"name"[\s\S]*model\.Replace/, 'the Roku pair body does not send the model as name');
+});

@@ -110,6 +110,10 @@ here.
 
 ### Fixed
 
+- **Paired devices are named by the client's own model.** The Android app sends `Build.MODEL` and a
+  Roku its `roDeviceInfo.GetModel()` as the `name` in its pair body, so **Setup > Access > Paired
+  devices** shows the set's name instead of `okhttp/4.x`; the server already took an optional `name`
+  and an older client still pairs unnamed. Proved by `node --test test/android-pair-confirm.test.js`.
 - **The Windows setup's optional downloads retry, time out, and explain a failure instead of leaving
   half an install.** FFmpeg-Builds pruned the 2026-11-28 daily tag (it answered 404), so the encoder pair
   is pinned to the retained month-end `autobuild-2026-11-30-12-45` build in `desktop/ffmpeg.js` and
