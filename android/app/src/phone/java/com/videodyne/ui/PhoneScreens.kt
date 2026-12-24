@@ -6,6 +6,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -38,6 +39,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -48,8 +50,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -236,11 +240,39 @@ private fun BottomBar(tab: Tab, t: WbtvTheme, onTab: (Tab) -> Unit) {
 @Composable
 private fun PlayerPane(vm: AppVm, t: WbtvTheme, full: Boolean, landscape: Boolean, onExpand: () -> Unit, onStop: () -> Unit, modifier: Modifier) {
     var controls by remember { mutableStateOf(true) }
+    // a channel step restarts the fade even when the transport was already up, so the number and
+    // the name stay readable for the usual four seconds on the channel a swipe landed on
+    var swipe by remember { mutableIntStateOf(0) }
     // the transport fades out while something plays; it stays put while paused or tuning, because
     // that is when the viewer is looking for it
-    LaunchedEffect(controls, vm.paused, vm.buffering) {
+    LaunchedEffect(controls, vm.paused, vm.buffering, swipe) {
         if (controls && !vm.paused) { delay(4000); controls = false }
     }
+    val swipeThreshold = with(LocalDensity.current) { 48.dp.toPx() }
+    // armed only in fullscreen: a drag on the windowed pane is a tap or a scroll, not a channel step
+    val swipeModifier = if (full) Modifier.pointerInput(full) {
+        var travel = 0f
+        detectVerticalDragGestures(
+            onDragStart = { travel = 0f },
+            onVerticalDrag = { change, dragAmount ->
+                change.consume()
+                travel += dragAmount
+            },
+            onDragEnd = {
+                val flip = PhoneNav.flip(travel, swipeThreshold)
+                travel = 0f
+                // a file has no channel neighbour to step to
+                if (flip != PhoneNav.Flip.NONE && vm.playingVod == null) {
+                    val index = vm.channels.indexOfFirst { it.id == vm.playingId }
+                    val delta = if (flip == PhoneNav.Flip.NEXT) 1 else -1
+                    tune(vm, PhoneNav.step(index, vm.channels.size, delta))
+                    controls = true
+                    swipe += 1
+                }
+            },
+            onDragCancel = { travel = 0f },
+        )
+    } else Modifier
     Box(modifier.background(Color.Black)) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
@@ -251,7 +283,7 @@ private fun PlayerPane(vm: AppVm, t: WbtvTheme, full: Boolean, landscape: Boolea
         )
         // a tap anywhere shows or hides the transport — no ripple over the picture
         Box(
-            Modifier.fillMaxSize().clickable(
+            Modifier.fillMaxSize().then(swipeModifier).clickable(
                 interactionSource = remember { MutableInteractionSource() }, indication = null,
             ) { controls = !controls },
         )
@@ -337,10 +369,6 @@ private fun PlayerPane(vm: AppVm, t: WbtvTheme, full: Boolean, landscape: Boolea
                     if (!landscape) Glyph(if (full) "⤡" else "⤢", t) { onExpand() }
                 }
             }
-        } else if (full) {
-            // the transport has faded: the strip keeps saying which channel this is. It belongs here, not
-            // beside the pane in PhoneRoot, where as a sibling of the transport it drew over the buttons.
-            OsdStrip(vm, t, Modifier.align(Alignment.BottomCenter))
         }
     }
 }
@@ -362,34 +390,6 @@ private fun Glyph(text: String, t: WbtvTheme, on: Boolean = false, onClick: () -
             .background(Color(0x66FFFFFF), RoundedCornerShape(8.dp))
             .padding(horizontal = 10.dp, vertical = 6.dp),
     )
-}
-
-@Composable
-private fun OsdStrip(vm: AppVm, t: WbtvTheme, modifier: Modifier) {
-    // a file keeps its own name on the strip; a channel keeps its number (`58-anod/a4`)
-    vm.playingVod?.let { v ->
-        Row(
-            modifier.fillMaxWidth().background(Color(0x99000000)).navigationBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(v.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        return
-    }
-    val ch = vm.allChannels.firstOrNull { it.id == vm.playingId } ?: return
-    val cur = vm.currentProgramme(ch)
-    Row(
-        modifier.fillMaxWidth().background(Color(0x99000000)).navigationBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text("${ch.number ?: ""}", color = t.sel, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.width(8.dp))
-        Text(ch.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (cur != null) {
-            Spacer(Modifier.width(10.dp))
-            Text(cur.title, color = t.dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    }
 }
 
 // ------------------------------------------------------------------ what is on now

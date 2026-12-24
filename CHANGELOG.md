@@ -13,6 +13,10 @@ here.
 
 ### Added
 
+- **The phone steps channels with a swipe in fullscreen.** An up swipe tunes the next channel and a down
+  swipe the previous one, wrapping at both ends and leaving the channel alone for a drag shorter than 48
+  dp; the step is the TV's up/down rule over the filtered channel list, and a film playing ignores the
+  gesture. Proved by `gradlew :app:testPhoneDebugUnitTest :app:assemblePhoneDebug`.
 - **First-class playback in the On Demand player.** The transport gains playback speed (0.5x to 2x, keeping its setting through a pause), a next-episode countdown that starts the next episode at zero with Play now and Cancel, and a Resume / Play from beginning prompt for a partly-watched title; the chosen audio, subtitle and speed carry into the next episode. New keys are in the film table (`<`/`>`, `n`, `x`, and Enter/Escape for the prompt and countdown). Proved by `npm test`.
 - **Subtitle and audio track selection in the On Demand player.** `GET /vod/:id/tracks` lists sidecar `.srt`/`.vtt` subtitles and embedded text streams plus the audio tracks, `GET /vod/:id/subtitles/:source/:index.vtt` serves any of them as WebVTT, and the player's **CC** menu attaches a chosen subtitle as a `<track>` (Off removes it). `GET /vod/:id/stream` now takes `audio=` for the chosen audio stream and `subs=off` to stop burning the default subtitle when the client draws the track itself. Proved by `npm test`.
 - **A household watchlist on the On Demand screen.** `GET /api/ondemand/watchlist?viewer=`, `POST` and `DELETE` save and remove titles, the list is folded into `/api/ondemand/rows` as a **Watchlist** rail on Home, Movies and TV Shows, and a film or episode page has an Add/Remove Watchlist button. A request that names no viewer saves to the household (`house`) list, while an explicit `viewer=` keeps a separate list; the `watchlist` table persists it across restarts. Proved by `npm test`.
@@ -83,6 +87,11 @@ here.
 
 ### Changed
 
+- **The phone's player carries one bar.** The transport a tap draws is the only bar over the picture,
+  in the windowed pane and in fullscreen alike; the always-on strip under the faded transport is gone,
+  and a channel step re-arms the transport for its four seconds so the number and name are read on the
+  change and the picture is bare again after it fades. Proved by
+  `gradlew :app:testPhoneDebugUnitTest :app:assemblePhoneDebug`.
 - **The Windows setup's install options are the standard components page.** Full still pre-selects all
   three optional pieces, Lite none, and Custom opens the module list with a description box, matching the
   wizard's own header, font and spacing; the picks install the same files as before. Proved by `npm test`.
