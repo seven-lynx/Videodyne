@@ -11,6 +11,11 @@ here.
 
 ## [Unreleased]
 
+- **The 0.7.0 setup installs again.** The Full / Lite presets declare NSIS install types, and NSIS
+  then left electron-builder's own `install` section (it carries no `SectionIn`) out of every type:
+  the wizard ran through its pages and copied nothing, so neither a manual install nor **Restart and
+  update** replaced the app. `customInit` now keeps that section selected and a components-page hook
+  re-sets it after an install-type change (#386). Proved by `node --test test/desktop-release.test.js`.
 - **Plex signs in with a code instead of a pasted token.** Setup > Libraries > Plex gains **Sign in to
   Plex**: the server asks plex.tv for a strong pin (`requestPin`), shows the code and the
   `app.plex.tv/auth` link, polls until the viewer authorises it (`pollPin`), then stores one source

@@ -109,6 +109,15 @@ test('the setup asks for the optional binaries on the standard components page, 
   assert.match(nsh, /Call DepFail/, 'each failed piece appends its reason to the one visible summary');
   assert.match(nsh, /Cancel to skip it for now and install it later from Setup > Diagnostics/,
     'the skip path is named in the prompt, not a silent failure');
+  // InstType puts every section without SectionIn out of all install types, and electron-builder's own
+  // `Section "install"` has none: customInit keeps it selected, and the page's leave hook sets it
+  // selected again after the install-type combo is touched (#386).
+  assert.match(nsh, /SectionGetText \$0 \$1[\s\S]{0,400}StrCpy \$DepInstallSection \$0[\s\S]{0,200}SectionSetFlags \$0 \$1[\s\S]{0,60}SectionSetText \$0 ""/,
+    'customInit marks the built-in install section selected and remembers its index');
+  assert.match(nsh, /!define MUI_PAGE_CUSTOMFUNCTION_LEAVE DepKeepInstallSection\s+!insertmacro MUI_PAGE_COMPONENTS/,
+    'the components page leaves through the hook that re-sets the install section');
+  assert.match(nsh, /Function DepKeepInstallSection[\s\S]{0,160}SectionSetFlags \$DepInstallSection \$0/,
+    'and that hook sets SF_SELECTED on the recorded install section');
 });
 
 test('every line the setup draws names the product with one capital V', () => {
