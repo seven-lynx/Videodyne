@@ -11,6 +11,8 @@ here.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-23
+
 ### Added
 
 - **The phone steps channels with a swipe in fullscreen.** An up swipe tunes the next channel and a down
