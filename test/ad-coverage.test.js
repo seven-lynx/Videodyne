@@ -8,7 +8,7 @@ import { ensureChannelSchedule } from '../src/scheduler.js';
 
 // Which spots a channel may air is one table (`AD_KINDS`, src/scheduler.js), and three planner paths
 // used to write no break at all: a clips channel (`extendRotation`), a film channel (the pool kept
-// every `tv` pack off it), and a spoken-word station (`extendTalk`). Ten of the eighteen core starter
+// every `tv` pack off it), and a spoken-word station (`extendTalk`). Nine of the fourteen core starter
 // packs are one of those three, so a first boot showed ad slots on the TV channels and none anywhere
 // else. These cases pin the coverage; nothing here needs ffmpeg or a media file, because the planner
 // writes rows and never plays them.

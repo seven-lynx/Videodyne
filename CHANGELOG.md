@@ -11,6 +11,17 @@ here.
 
 ## [Unreleased]
 
+- **Five Signature packs leave the shelf instead of airing as stubs.** `roy-rogers`, `cisco-kid`,
+  `annie-oakley`, `one-step-beyond` and `open-movies` cannot reach 15 programmes and 8 hours from the
+  public-domain and Creative Commons material the archive holds; their modules, ids and rows stay on
+  disk and an install that already added one keeps airing it, while `PACKS` no longer offers them to
+  fresh installs. Proved by `npm test`.
+- **Eight Signature packs now fill an evening.** `screwball`, `midnight-gothic`, `matinee`,
+  `lone-star-westerns`, `slapstick`, `cliffhanger`, `robin-hood` and `sherlock-holmes` each carry at
+  least 15 programmes and 8 hours of public-domain films, shorts or episodes, so the shelf no longer
+  offers a stub; `node tools/starter.mjs --pack <id>` resolves every row against archive.org. Proved
+  by `npm test`.
+
 ## [0.7.0] - 2026-12-23
 
 ### Added
