@@ -1,6 +1,7 @@
 import { resolveKey, VOLUME_STEP } from './keymap.js'; // the key table and the volume step it dispatches
 import { playLabel, fmtClock } from './playstate.js'; // the badge's one word, from the two facts the element cannot say
 import * as od from './ondemand.js'; // the library view: the grid, its detail pages and the series page
+import { MUSIC_PX, BAND_TICK, BAND_BEFORE, BAND_AFTER, bandChannels, bandCells } from './guideband.js'; // the Music band's own scale
 
 // replaceChildren stringifies null/arrays; make it behave like h() children
 const _rc = Element.prototype.replaceChildren;
@@ -43,9 +44,10 @@ const remember = (key, value) => localStorage.setItem(`videodyne-${key}`, value)
 // `mode` is what the middle of the page is showing: the channel guide, or the library (OND O5). A mode
 // and not a chip, because `applyFilter` resets an empty filter back to `all` (plan D9) - and `ond` is
 // that view's own state: its chips, its page of rows, and which of its three pages is up.
-const S = { allChannels: [], channels: [], epg: null, selCh: 0, selProg: null, playing: null, hls: null, card: false, detail: new Map(), digits: '', filter: stored('filter', 'all'), mode: 'guide', ond: od.newState(), playingVod: null };
+const S = { allChannels: [], channels: [], epg: null, selCh: 0, selProg: null, selT: null, playing: null, hls: null, card: false, detail: new Map(), digits: '', filter: stored('filter', 'all'), mode: 'guide', ond: od.newState(), playingVod: null };
 const video = $('#video');
 let epgFrom = 0;
+let bandFrom = 0;
 // station logos: one background job on the server (src/logodl.js), polled while it runs
 let logoJob = null;
 let logoTimer = null;
@@ -229,7 +231,7 @@ function renderGuide() {
       const left = Math.max(0, (p.start - epgFrom) / 60 * PX), right = Math.min(total, (p.end - epgFrom) / 60 * PX);
       cells.append(h('div', {
         class: `cell ${p.end <= now ? 'past' : ''} ${p.start <= now && p.end > now ? 'now' : ''}`, 'data-p': p.id, style: `left:${left}px;width:${Math.max(4, right - left - 1)}px`,
-        onclick: () => { S.selCh = ci; S.selProg = p; paintSel(); }, // a click only selects: the header beside the player already describes it, and the card is one Enter away (K2)
+        onclick: () => { S.selCh = ci; S.selProg = p; S.selT = null; paintSel(); }, // a click only selects: the header beside the player already describes it, and the card is one Enter away (K2)
       }, h('div', { class: 't' }, p.title), h('div', { class: 's' }, subline(p))));
     }
     inner.append(h('div', { class: 'row', 'data-ch': ci },
@@ -237,8 +239,40 @@ function renderGuide() {
   });
   inner.append(h('div', { class: 'nowline', id: 'nowline', style: `left:calc(var(--chw) + ${(now - epgFrom) / 60 * PX}px)` }));
   g.append(inner);
+  const band = renderBand(now);
+  if (band) g.append(band);
   if (scroll.x || scroll.y) { g.scrollLeft = scroll.x; g.scrollTop = scroll.y; }
   else g.scrollLeft = Math.max(0, (now - 1800 - epgFrom) / 60 * PX - 20);
+}
+
+/** The Music band under the grid: every music and radio channel in the filter, one box per song on its own scale. */
+function renderBand(now) {
+  const bch = bandChannels(S.channels);
+  if (!bch.length) return null;
+  bandFrom = now - BAND_BEFORE;
+  const bandTo = now + BAND_AFTER;
+  const bandTotal = (bandTo - bandFrom) / 60 * MUSIC_PX;
+  const band = h('section', { class: 'band', style: `width:calc(var(--chw) + ${bandTotal}px)` });
+  const bticks = h('div', { class: 'ticks', style: `width:${bandTotal}px` });
+  for (let t = Math.ceil(bandFrom / BAND_TICK) * BAND_TICK; t < bandTo; t += BAND_TICK) bticks.append(h('div', { class: 'tick', style: `left:${(t - bandFrom) / 60 * MUSIC_PX}px` }, fmtTime(t)));
+  band.append(h('div', { class: 'thead bandhead' }, h('div', { class: 'corner' }, 'Music'), bticks));
+  bch.forEach((ch) => {
+    const ci = S.channels.findIndex((x) => x.id === ch.id);
+    const cells = h('div', { class: 'cells', style: `width:${bandTotal}px` });
+    for (const p of progsFor(ch)) {
+      for (const c of bandCells(p, bandFrom, bandTo, MUSIC_PX)) {
+        cells.append(h('div', {
+          class: `bandcell ${c.end <= now ? 'past' : ''} ${c.start <= now && c.end > now ? 'now' : ''}`, 'data-p': c.p, 'data-t': c.t,
+          style: `left:${c.left}px;width:${Math.max(4, c.width - 1)}px`, title: c.title,
+          onclick: () => { if (ci >= 0) S.selCh = ci; S.selProg = p; S.selT = c.t; paintSel(); openCard(); },
+        }, h('div', { class: 't' }, c.title)));
+      }
+    }
+    band.append(h('div', { class: 'row', 'data-band': ch.id },
+      h('div', { class: `chan ${S.playing === ch.id ? 'playing' : ''}`, title: `${ch.number ?? ''} ${ch.name}`.trim(), onclick: () => { if (ci >= 0) tune(ci); } }, h('span', { class: 'num' }, ch.number ?? ''), h('span', { class: 'nm' }, ch.name)), cells));
+  });
+  band.append(h('div', { class: 'bandnowline', id: 'bandnowline', style: `left:calc(var(--chw) + ${(now - bandFrom) / 60 * MUSIC_PX}px)` }));
+  return band;
 }
 
 // ------------------------------------------------------------------ on demand (OND O5)
@@ -759,17 +793,21 @@ function selectNow(ci, scrollTo) {
   const ch = S.channels[S.selCh];
   // between programmes (adverts / announcement slot) nothing "airs now", so land on what is coming next
   S.selProg = ch && (currentOf(ch) || nextOf(ch) || progsFor(ch).at(-1)) || null;
+  S.selT = null;
   paintSel(scrollTo);
 }
 
 function paintSel(scrollTo = true) {
-  document.querySelectorAll('.cell.sel').forEach((e) => e.classList.remove('sel'));
+  document.querySelectorAll('.cell.sel, .bandcell.sel').forEach((e) => e.classList.remove('sel'));
   document.querySelectorAll('.row.selrow').forEach((e) => e.classList.remove('selrow'));
   document.querySelector(`.row[data-ch="${S.selCh}"]`)?.classList.add('selrow');
+  document.querySelector(`.row[data-band="${S.channels[S.selCh]?.id}"]`)?.classList.add('selrow');
   const p = S.selProg;
   if (!p) return;
   const el = $(`.cell[data-p="${p.id}"]`);
   if (el) { el.classList.add('sel'); if (scrollTo) el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+  const b = S.selT != null ? $(`.bandcell[data-p="${p.id}"][data-t="${S.selT}"]`) : null;
+  if (b) { b.classList.add('sel'); if (scrollTo) b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
   showInfo(p, S.channels[S.selCh]);
   if (S.card) renderInfoCard(true); // the card Enter opened describes the row the arrows are on now
 }
@@ -1575,7 +1613,7 @@ function stepProg(dir) {
   const ch = S.channels[S.selCh]; const list = progsFor(ch);
   const i = list.findIndex((p) => p.id === S.selProg?.id);
   const n = list[i + dir];
-  if (n) { S.selProg = n; paintSel(); }
+  if (n) { S.selProg = n; S.selT = null; paintSel(); }
 }
 function stepChannel(dir) {
   const ci = Math.max(0, Math.min(S.channels.length - 1, S.selCh + dir));
@@ -1585,6 +1623,7 @@ function stepChannel(dir) {
   S.selCh = ci;
   const list = progsFor(S.channels[ci]);
   S.selProg = list.find((p) => p.start <= anchor && p.end > anchor) || list.find((p) => p.start > anchor) || list.at(-1) || null;
+  S.selT = null;
   paintSel();
 }
 function channelUpDown(dir) {
@@ -1681,6 +1720,8 @@ setInterval(() => {
   $('#gdate').textContent = new Date().toLocaleString([], { hour: 'numeric', minute: '2-digit', weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
   const nl = $('#nowline');
   if (nl && S.epg) nl.style.left = `calc(var(--chw) + ${(Date.now() / 1000 - epgFrom) / 60 * PX}px)`;
+  const bn = $('#bandnowline');
+  if (bn && S.epg) bn.style.left = `calc(var(--chw) + ${(Date.now() / 1000 - bandFrom) / 60 * MUSIC_PX}px)`;
 }, 1000);
 setInterval(() => loadGuide(true).catch(() => {}), 5 * 60 * 1000);
 
