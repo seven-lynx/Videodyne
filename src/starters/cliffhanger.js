@@ -1,5 +1,6 @@
-// Cliffhanger (serials, 1952). Radar Men from the Moon, chapter by chapter: the Saturday-matinee
-// serial the archive holds under `serials`, not a modern restoration.
+// Cliffhanger (serials, 1939-1952). Radar Men from the Moon, The Green Hornet and Zorro's Fighting
+// Legion, chapter by chapter: the Saturday-matinee serials the archive holds under `serials`, not
+// a modern restoration.
 import { row } from './row.js';
 
 export default {
@@ -8,7 +9,7 @@ export default {
   type: 'clips',
   basis: 'pd-us',
   source: 'https://archive.org/details/serials',
-  verified: '2026-12-01',
+  verified: '2026-12-23',
   optIn: true,
   items: [
     row('radarmen1', 'radar1_512kb.mp4', 1202, 'Radar Men from the Moon: Moon Rocket', 1952),
@@ -17,5 +18,35 @@ export default {
     row('radarmen5', 'radar5_512kb.mp4', 804, 'Radar Men from the Moon: Murder Car', 1952),
     row('radarmen6', 'radar6_512kb.mp4', 802, 'Radar Men from the Moon: Hills of Death', 1952),
     row('radarmen7', 'radar7_512kb.mp4', 801, 'Radar Men from the Moon: Camouflaged Destruction', 1952),
+    row('radarmen8', 'radar8_512kb.mp4', 804, 'Radar Men from the Moon: The Enemy Planet', 1952),
+    row('radarmen9', 'radar9_512kb.mp4', 802, 'Radar Men from the Moon: Battle in the Stratosphere', 1952),
+    row('radarmen10', 'radar10_512kb.mp4', 802, 'Radar Men from the Moon: Mass Execution', 1952),
+    row('radarmen11', 'radar11_512kb.mp4', 801, 'Radar Men from the Moon: Planned Pursuit', 1952),
+    row('radarmen12', 'radar12_512kb.mp4', 804, 'Radar Men from the Moon: Death of the Moon Man', 1952),
+    row('green_hornet_ep1', 'ep1_512kb.mp4', 1271, 'The Green Hornet: The Tunnel of Terror', 1940),
+    row('green_hornet_ep2', 'ep2_512kb.mp4', 1236, 'The Green Hornet: Thundering Terror', 1940),
+    row('green_hornet_ep3', 'ep3_512kb.mp4', 1294, 'The Green Hornet: Flying Coffins', 1940),
+    row('green_hornet_ep4', 'ep4_512kb.mp4', 1154, 'The Green Hornet: Pillar of Flame', 1940),
+    row('green_hornet_ep5', 'ep5_512kb.mp4', 1154, 'The Green Hornet: The Time Bomb', 1940),
+    row('green_hornet_ep6', 'ep6.mp4', 1284, 'The Green Hornet: Highways of Peril', 1940),
+    row('green_hornet_ep7', 'ep7_512kb.mp4', 1267, 'The Green Hornet: Bridge of Disaster', 1940),
+    row('green_hornet_ep8', 'ep8_512kb.mp4', 1081, 'The Green Hornet: Dead or Alive', 1940),
+    row('green_hornet_ep9', 'ep9_512kb.mp4', 1185, 'The Green Hornet: The Hornet Trapped', 1940),
+    row('green_hornet_ep10', 'ep10_512kb.mp4', 1057, 'The Green Hornet: Bullets and Ballots', 1940),
+    row('green_hornet_ep11', 'ep11_512kb.mp4', 1132, 'The Green Hornet: Disaster Rides the Rails', 1940),
+    row('green_hornet_ep12', 'ep12_512kb.mp4', 1245, 'The Green Hornet: Panic in the Zoo', 1940),
+    row('green_hornet_ep13', 'ep13_512kb.mp4', 1206, 'The Green Hornet: Doom of the Underworld', 1940),
+    row('zorros_fighting_legion_chapter_1', 'zfl1_512kb.mp4', 1656, 'Zorro\'s Fighting Legion: Golden God', 1939),
+    row('zorros_fighting_legion_chapter_2', 'zfl2_512kb.mp4', 1001, 'Zorro\'s Fighting Legion: Flaming Z', 1939),
+    row('zorros_fighting_legion_chapter_3', 'zfl3_512kb.mp4', 1001, 'Zorro\'s Fighting Legion: Descending Doom', 1939),
+    row('zorros_fighting_legion_chapter_4', 'zfl4_512kb.mp4', 1001, 'Zorro\'s Fighting Legion: Bridge of Peril', 1939),
+    row('zorros_fighting_legion_chapter_5', 'zfl5_512kb.mp4', 1000, 'Zorro\'s Fighting Legion: Decoy', 1939),
+    row('zorros_fighting_legion_chapter_6', 'zfl6_512kb.mp4', 1001, 'Zorro\'s Fighting Legion: Zorro to the Rescue', 1939),
+    row('zorros_fighting_legion_chapter_7', 'zfl7_512kb.mp4', 999, 'Zorro\'s Fighting Legion: Fugitive', 1939),
+    row('zorros_fighting_legion_chapter_8', 'zfl8_512kb.mp4', 1003, 'Zorro\'s Fighting Legion: Flowing Death', 1939),
+    row('zorros_fighting_legion_chapter_9', 'zfl9_512kb.mp4', 999, 'Zorro\'s Fighting Legion: Golden Arrow', 1939),
+    row('zorros_fighting_legion_chapter_10', 'zfl10_512kb.mp4', 1001, 'Zorro\'s Fighting Legion: Mystery Wagon', 1939),
+    row('zorros_fighting_legion_chapter_11', 'zfl11_512kb.mp4', 998, 'Zorro\'s Fighting Legion: Face to Face', 1939),
+    row('zorros_fighting_legion_chapter_12', 'zfl12_512kb.mp4', 998, 'Zorro\'s Fighting Legion: Unmasked', 1939),
   ],
 };

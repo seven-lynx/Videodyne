@@ -30,20 +30,20 @@ the only version of this that can be defended.
 | `annie-oakley` | Annie Oakley | tv | 5 | `pd-us` | `classic_tv` |
 | `cisco-kid` | The Cisco Kid | tv | 3 | `pd-us` | `classic_tv` |
 | `silent-era` | Silent Era | movies | 8 | `pd-us` | `silent_films` |
-| `lone-star-westerns` | Lone Star Westerns | movies | 7 | `pd-us` | `feature_films` |
+| `lone-star-westerns` | Lone Star Westerns | movies | 15 | `pd-us` | `feature_films` |
 | `superman-cartoons` | Superman Cartoons | clips | 12 | `pd-us` | `animationandcartoons` |
 | `radio-comedy` | Radio Comedy | talk_interviews | 12 | `pd-us` | `oldtimeradio` |
 | `one-step-beyond` | One Step Beyond | tv | 4 | `pd-us` + `pdMark` | `classic_tv` |
 | `flash-gordon` | Flash Gordon | tv | 8 | `pd-us` + `pdMark` | `classic_tv` |
 | `commercial-break` | Commercial Break | clips | 33 | `pd-us` + `pdMark` | `classic_tv_commercials` |
-| `sherlock-holmes` | Sherlock Holmes | tv | 6 | `pd-us` | `classic_tv` |
-| `robin-hood` | The Adventures of Robin Hood | tv | 4 | `pd-us` | `classic_tv` |
+| `sherlock-holmes` | Sherlock Holmes | tv | 22 | `pd-us` | `classic_tv` |
+| `robin-hood` | The Adventures of Robin Hood | tv | 20 | `pd-us` | `classic_tv` |
 | `roy-rogers` | The Roy Rogers Show | tv | 2 | `pd-us` | `classic_tv` |
-| `cliffhanger` | Cliffhanger | clips | 6 | `pd-us` | `serials` |
-| `slapstick` | Slapstick | clips | 6 | `pd-us` | `silent_films` |
-| `midnight-gothic` | Midnight Gothic | movies | 3 | `pd-us` | `feature_films` |
-| `screwball` | Screwball | movies | 2 | `pd-us` | `feature_films` |
-| `matinee` | Matinee | movies | 3 | `pd-us` | `silent_films` |
+| `cliffhanger` | Cliffhanger | clips | 36 | `pd-us` | `serials` |
+| `slapstick` | Slapstick | clips | 23 | `pd-us` | `silent_films` |
+| `midnight-gothic` | Midnight Gothic | movies | 15 | `pd-us` | `feature_films` |
+| `screwball` | Screwball | movies | 15 | `pd-us` | `feature_films` |
+| `matinee` | Matinee | movies | 15 | `pd-us` | `silent_films` |
 | `nasa` | NASA TV | live | - | `us-gov` | `youtube.com/@NASA/live` |
 | `filmrise` | FilmRise Television | live | - | `official` | `youtube.com/@FilmRiseTelevision/live` |
 | `the-bill` | The Bill | live | - | `official` | `youtube.com/@TheBillOfficial/live` |
