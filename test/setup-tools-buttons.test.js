@@ -52,6 +52,11 @@ test('the engine installs from the sentence that says announcements are off', ()
   assert.ok(ann.includes('or point PIPER_BIN at it'), 'a machine with no pinned build is left with a missing button and no way out');
 });
 
+test('the Diagnostics note says a channel on air keeps the binaries it started with', () => {
+  assert.ok(diag.includes('a channel already on air keeps the binaries it started with'),
+    'the note promises a running channel changes the binary under it');
+});
+
 test('both pages read /api/tools, and only a local window prefers the shell', () => {
   for (const [where, tab] of [['Diagnostics', diag], ['Presentation', pres]]) {
     assert.ok(tab.includes("api('/api/tools').catch(() => null)"),

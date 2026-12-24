@@ -96,6 +96,24 @@ test('a download that fails is a message on the row, not a crash', async (t) => 
   assert.match(status({ platform: 'linux', configDir: dir }).ytdlp.error, /HTTP 503/, 'the failure is readable on the row that offered the button');
 });
 
+test('an ffmpeg archive this tar cannot read leaves an error on the row and nothing unpacked', async (t) => {
+  const dir = tmp();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  await assert.rejects(
+    install('ffmpeg', {
+      platform: 'linux', arch: 'x64', configDir: dir,
+      pin: synthetic({ archive: 'ffmpeg-n8.1.3-1018-g945159fc5b-linux64-gpl-8.1.tar.xz' }),
+      fetchImpl: answer(PAYLOAD),
+      tarImpl: async () => { throw new Error('xz is not supported here'); },
+    }),
+    /xz is not supported here/,
+  );
+  const row = status({ platform: 'linux', arch: 'x64', configDir: dir, exists: () => false, pathEnv: '' }).ffmpeg;
+  assert.match(row.error, /xz is not supported here/, 'the failure is readable on the row that offered the button');
+  assert.equal(row.installed, false, 'a tar that cannot unpack the archive installs nothing');
+  assert.deepEqual(fs.readdirSync(path.join(dir, 'ffmpeg')), [], 'no staged archive or half-unpacked tree is left behind');
+});
+
 test('a platform with no pinned build says so, and an unpack that yields nothing is an error', async (t) => {
   const dir = tmp();
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));

@@ -15,7 +15,7 @@ Twenty-three names are read by the server. `Where` is the line that reads it —
 | `PORT` | `8080` | `config.js:123` | the only listening port |
 | `VIDEODYNE_HOST` | `127.0.0.1` | `config.js:127` | the address to bind; `0.0.0.0` puts it on the LAN (see *Exposure*) |
 | `VIDEODYNE_CONFIG` | `/config`, or `%APPDATA%\Videodyne` on Windows | `config.js:121` | database, covers, downloaded ads, logos, TTS cache, installed voices |
-| `VIDEODYNE_TMP` | `/tmp/videodyne`, or `%LOCALAPPDATA%\Videodyne\tmp` | `config.js:133` | live HLS segments; wiped at boot (`server.js:898`) |
+| `VIDEODYNE_TMP` | `/tmp/videodyne`, or `%LOCALAPPDATA%\Videodyne\tmp` | `config.js:133` | live HLS segments; wiped at boot (`server.js:901`) |
 | `VIDEODYNE_BROWSE_ROOTS` | `/mnt,/media,~/Videos`, or `%USERPROFILE%\Videos` plus every drive root | `config.js:134` | comma-separated roots the folder browser and library paths are confined to |
 | `VIDEODYNE_WIDTH` | `1280` | `config.js:135` | encoded width |
 | `VIDEODYNE_HEIGHT` | `720` | `config.js:136` | encoded height, and the default for the `streamHeight` setting (`db.js:316`) |
@@ -52,7 +52,7 @@ Two of these are traps worth knowing:
 - **`VIDEODYNE_HEIGHT` (`config.js:136`) is not a live knob.** It seeds `streamHeight` (`db.js:316`), which is then fitted to
   `480 | 576 | 720 | 1080`. A value off that ladder (say `VIDEODYNE_HEIGHT=900`) silently becomes 720.
   1080p costs about twice the CPU of 720p, so it is a deliberate choice rather than a default.
-- **`VIDEODYNE_HWACCEL` beats the setting.** `hw.js:132` reads it over the value `server.js:978` passes, so a
+- **`VIDEODYNE_HWACCEL` beats the setting.** `hw.js:132` reads it over the value `server.js:981` passes, so a
   container left with `VIDEODYNE_HWACCEL=none` will ignore a user who selects VAAPI in the UI.
 
 Two facts about the defaults themselves:
@@ -116,10 +116,12 @@ missing `yt-dlp`, encoder or Piper row, and **Setup ▸ Presentation** offers Pi
 says announcements are off; each button says the size before it is pressed. Every fetch is pinned to one
 immutable release and the digest is checked before the archive is unpacked (`src/tools.js`), the build
 lands in the config folder (`<config>/piper`, `<config>/bin`, `<config>/ffmpeg`, `<config>/fonts`), and the
-server adopts it where it landed: the encoder pair is re-probed, nothing is restarted, and a live stream is
-never touched. `GET /api/tools` is the same answer as JSON and `POST /api/tools/<id>/install` is the press,
-both in `docs/API.md`. A platform with no pinned build gets no button and a sentence naming what to install
-instead.
+server adopts it where it landed: the encoder pair and its filter list are re-probed, nothing is
+restarted, a channel already on air keeps the binaries it started with, and a live stream is never
+touched. The button exists for a machine the image does not cover - a host with no `ffmpeg` on `PATH`,
+or a config folder that has not fetched one yet. `GET /api/tools` is the same answer as JSON and
+`POST /api/tools/<id>/install` is the press, both in `docs/API.md`. A platform with no pinned build gets
+no button and a sentence naming what to install instead.
 
 The Windows desktop app installs three of these for you. Its setup offers **Full**, **Lite** or **Custom**
 on the wizard's own components page, between the folder chooser and the copy (`packaging/installer.nsh`),
@@ -135,7 +137,7 @@ what the app fetches lives in the profile, which is where `config.js:52-53,107-1
 
 ## Exposure
 
-The server binds `VIDEODYNE_HOST` (`config.js:127`) when it listens (`server.js:935`): `127.0.0.1` on a workstation, `0.0.0.0` in the
+The server binds `VIDEODYNE_HOST` (`config.js:127`) when it listens (`server.js:938`): `127.0.0.1` on a workstation, `0.0.0.0` in the
 image (`Dockerfile:42`) so a published port still reaches it. That port is plain http, which is right for
 the LAN: the TVs, the desktop window and the web UI dial it and never meet a certificate.
 

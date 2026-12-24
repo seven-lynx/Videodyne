@@ -86,6 +86,6 @@ schedule rebuilt, and one waits for the encoder to restart:
 | `streamHeight`, `hwEncoder` | the next channel start; a running channel keeps its encoder until the last viewer leaves |
 | `language`, `subtitleMode`, `channelBug`, `radioStyle`, `lyrics` | the next *program* on each channel, because the filtergraph is built per block |
 | `pauseBufferMinutes` | the next playlist sync — the buffer is a file window, not something the encoder knows |
-| `autoScan`, `scanIntervalMinutes`, `scanOnStartup` | the next minute — the scan ticker re-reads settings every 60 s (`server.js:991-995`) |
+| `autoScan`, `scanIntervalMinutes`, `scanOnStartup` | the next minute — the scan ticker re-reads settings every 60 s (`server.js:994-998`) |
 | `promoVoice` | the next announcement generated; audio already cached keeps its voice |
 | `promoVolume` | the next announcement, cached or not — the level is applied when the slot airs, so speech already generated follows it |

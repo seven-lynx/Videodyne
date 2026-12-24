@@ -795,8 +795,11 @@ app.get('/api/channels/:id/promos', (req) => {
 registerTools(app, {
   after: async (id) => {
     if (id !== 'ffmpeg') return;
-    await detectHw(hw.active);
-    console.log(`[tools] ffmpeg installed at ${cfg.ffmpeg}: encoder re-probed`);
+    // Both answers follow the pair the press just fetched: the encoder mode stays what the owner set,
+    // so an `auto` server is not left on the `software` value a failed boot wrote into `hw.active`.
+    await detectHw(getSettings(db).hwEncoder);
+    await probeFilters();
+    console.log(`[tools] ffmpeg installed at ${cfg.ffmpeg}: filters and encoder re-probed`);
   },
 });
 
