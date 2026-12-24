@@ -23,7 +23,7 @@ when a shipped package names no license. Edit the generator, not the block.
 | `@fastify/proxy-addr` | 5.1.2 | MIT |
 | `@fastify/send` | 4.2.0 | MIT |
 | `@fastify/static` | 10.1.10 | MIT |
-| `@isaacs/nonrecursive-glob-match` | 1.1.0 | BlueOak-1.0.0 |
+| `@isaacs/nonrecursive-glob-match` | 1.1.10 | BlueOak-1.0.0 |
 | `@lukeed/ms` | 2.0.2 | MIT |
 | `@nodable/entities` | 3.1.0 | MIT |
 | `@pinojs/redact` | 0.4.0 | MIT |
@@ -34,7 +34,7 @@ when a shipped package names no license. Edit the generator, not the block.
 | `atomic-sleep` | 1.0.0 | MIT |
 | `avvio` | 9.3.1 | MIT |
 | `balanced-match` | 4.0.4 | MIT |
-| `brace-expansion` | 5.0.12 | MIT |
+| `brace-expansion` | 5.1.6 | MIT |
 | `content-disposition` | 3.0.0 | MIT |
 | `cookie` | 2.0.1 | MIT |
 | `depd` | 2.0.0 | MIT |
@@ -46,24 +46,24 @@ when a shipped package names no license. Edit the generator, not the block.
 | `fast-querystring` | 1.1.2 | MIT |
 | `fast-uri` | 3.1.9 | BSD-3-Clause |
 | `fast-uri` | 4.2.3 | BSD-3-Clause |
-| `fast-xml-builder` | 1.3.1 | MIT |
-| `fast-xml-parser` | 5.12.0 | MIT |
+| `fast-xml-builder` | 1.3.4 | MIT |
+| `fast-xml-parser` | 5.12.2 | MIT |
 | `fastify` | 5.12.8 | MIT |
 | `fastify-plugin` | 6.0.1 | MIT |
 | `fastq` | 1.20.3 | ISC |
 | `find-my-way` | 9.10.0 | MIT |
-| `glob` | 14.0.4 | BlueOak-1.0.0 |
+| `glob` | 14.0.9 | BlueOak-1.0.0 |
 | `hls.js` | 1.7.4 | Apache-2.0 |
 | `http-errors` | 2.0.1 | MIT |
 | `inherits` | 2.0.4 | ISC |
 | `ipaddr.js` | 2.5.0 | MIT |
-| `is-unsafe` | 2.0.3 | MIT |
+| `is-unsafe` | 2.0.4 | MIT |
 | `json-schema-ref-resolver` | 3.0.1 | MIT |
 | `json-schema-traverse` | 1.0.0 | MIT |
 | `light-my-request` | 6.8.0 | BSD-3-Clause |
 | `lru-cache` | 11.5.3 | BlueOak-1.0.0 |
 | `mime` | 3.0.0 | MIT |
-| `minimatch` | 11.0.5 | BlueOak-1.0.0 |
+| `minimatch` | 11.0.22 | BlueOak-1.0.0 |
 | `minipass` | 7.1.3 | BlueOak-1.0.0 |
 | `on-exit-leak-free` | 2.1.2 | MIT |
 | `path-expression-matcher` | 1.6.2 | MIT |
@@ -81,7 +81,7 @@ when a shipped package names no license. Edit the generator, not the block.
 | `safe-regex2` | 5.1.2 | MIT |
 | `safe-stable-stringify` | 2.5.0 | MIT |
 | `secure-json-parse` | 4.1.1 | BSD-3-Clause |
-| `semver` | 7.8.5 | ISC |
+| `semver` | 7.8.6 | ISC |
 | `set-cookie-parser` | 3.2.2 | MIT |
 | `setprototypeof` | 1.2.0 | ISC |
 | `sonic-boom` | 4.2.1 | MIT |
@@ -91,7 +91,7 @@ when a shipped package names no license. Edit the generator, not the block.
 | `thread-stream` | 4.2.0 | MIT |
 | `toad-cache` | 3.7.4 | MIT |
 | `toidentifier` | 1.0.1 | MIT |
-| `xml-naming` | 0.3.0 | MIT |
+| `xml-naming` | 0.3.1 | MIT |
 
 ### Desktop app (`desktop/package-lock.json`)
 

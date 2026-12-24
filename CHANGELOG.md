@@ -18,6 +18,12 @@ here.
   hash, the Full tree's pinned pieces and a Lite tree with none, printing the note line to record;
   `--self-test` proves the staged record and fixture trees without electron-builder. Proved by
   `node --test test/installer-check.test.js`.
+- **The shipped dependency lock is clean on `npm audit`.** Nine packages resolve to their fixed
+  releases inside the ranges `package.json` already declares - `minimatch` 11.0.22, `semver`
+  7.8.6, `glob` 14.0.9, `fast-xml-parser` 5.12.2 and the helpers beneath them - so the four
+  audit findings (one high, three moderate) are gone and `THIRD-PARTY.md` lists the resolved
+  versions. No declared dependency or `engines` field changed. Proved by `npm audit` and
+  `npm test`.
 - **Five Signature packs leave the shelf instead of airing as stubs.** `roy-rogers`, `cisco-kid`,
   `annie-oakley`, `one-step-beyond` and `open-movies` cannot reach 15 programmes and 8 hours from the
   public-domain and Creative Commons material the archive holds; their modules, ids and rows stay on
