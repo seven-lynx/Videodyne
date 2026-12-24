@@ -90,7 +90,7 @@ sub drawLibHeader(g as object, t as object)
         return
     end if
     mkLine(g, textX, y + 14, 1728 - 313 - 40, 44, title, 30, t.txt)
-    mkLine(g, textX, y + 60, 1728 - 313 - 40, 28, meta, 20, t.accent)
+    mkLine(g, textX, y + 60, 1728 - 313 - 40, 34, meta, 20, t.accent)
     mkLabel(g, textX, y + 96, 1728 - 313 - 40, 80, plot, 20, t.txt)
 end sub
 
@@ -115,9 +115,9 @@ end function
 sub drawLibRails(g as object, t as object)
     if m.libRows.Count() = 0 then
         if m.libLoading then
-            mkLine(g, 96, 330, 1728, 40, "Loading the library...", 22, t.dim)
+            mkLine(g, 96, 330, 1728, 42, "Loading the library...", 22, t.dim)
         else
-            mkLine(g, 96, 330, 1728, 40, "The library is empty. Add a library in the Videodyne web UI, or pick another tab.", 22, t.dim)
+            mkLine(g, 96, 330, 1728, 42, "The library is empty. Add a library in the Videodyne web UI, or pick another tab.", 22, t.dim)
         end if
         return
     end if
@@ -129,7 +129,7 @@ sub drawLibRails(g as object, t as object)
         row = first + i
         if row >= m.libRows.Count() then exit for
         rail = m.libRows[row]
-        mkLine(g, 96, y, 1728, 30, UCase(rail.title), 20, t.accent)
+        mkLine(g, 96, y, 1728, 34, UCase(rail.title), 20, t.accent)
         x = 96
         for j = 0 to rail.items.Count() - 1
             if j >= 6 then exit for
@@ -140,7 +140,7 @@ sub drawLibRails(g as object, t as object)
         end for
         y = y + 360
     end for
-    mkLine(g, 96, 1010, 1728, 30, "Left / Right a title  -  Up / Down a shelf  -  OK opens  -  Options sees all  -  Back", 18, t.dim)
+    mkLine(g, 96, 1010, 1728, 34, "Left / Right a title  -  Up / Down a shelf  -  OK opens  -  Options sees all  -  Back", 18, t.dim)
 end sub
 
 sub drawLibTile(g as object, t as object, tile as dynamic, x as dynamic, y as dynamic, w as dynamic, h as dynamic, selected as boolean)
@@ -189,7 +189,7 @@ sub drawLibGrid(g as object, t as object)
     if m.libItems.Count() = 0 then
         message = "Nothing matches that chip."
         if m.libLoading then message = "Loading the library..."
-        mkLine(g, 96, y + 40, 1728, 40, message, 22, t.dim)
+        mkLine(g, 96, y + 40, 1728, 42, message, 22, t.dim)
         return
     end if
     cols = 5
@@ -200,7 +200,7 @@ sub drawLibGrid(g as object, t as object)
         selected = m.libCursor.tile = i and not m.libChipZone
         drawLibTile(g, t, m.libItems[i], 96 + col * 340, y + line * 210, 180, 150, selected)
     end for
-    mkLine(g, 96, 1010, 1728, 30, "Arrows move  -  Up from the top line reaches the chips  -  OK opens  -  Back to the rails", 18, t.dim)
+    mkLine(g, 96, 1010, 1728, 34, "Arrows move  -  Up from the top line reaches the chips  -  OK opens  -  Back to the rails", 18, t.dim)
 end sub
 
 ' A film or one episode: its poster, what it is, and the actions the server has already agreed to.
@@ -216,14 +216,14 @@ sub drawLibDetail(g as object, t as object)
     mkBorder(g, 96, 300, 300, 450, t.frame, 2)
     x = 96 + 300 + 32
     w = 1824 - x
-    mkLine(g, x, 300, w, 50, d.title, 34, t.txt)
-    if d.showTitle <> "" then mkLine(g, x, 352, w, 30, d.showTitle, 22, t.accent)
-    mkLine(g, x, 386, w, 28, libMetaLine(d), 20, t.dim)
-    mkLabel(g, x, 424, w, 200, d.plot, 20, t.txt)
-    if d.cast <> "" then mkLine(g, x, 630, w, 28, "Starring: " + d.cast, 18, t.dim)
-    if d.studios <> "" then mkLine(g, x, 660, w, 28, "Studio: " + d.studios, 18, t.dim)
+    mkLine(g, x, 300, w, 52, d.title, 34, t.txt)
+    if d.showTitle <> "" then mkLine(g, x, 354, w, 42, d.showTitle, 22, t.accent)
+    mkLine(g, x, 398, w, 34, libMetaLine(d), 20, t.dim)
+    mkLabel(g, x, 436, w, 200, d.plot, 20, t.txt)
+    if d.cast <> "" then mkLine(g, x, 640, w, 34, "Starring: " + d.cast, 18, t.dim)
+    if d.studios <> "" then mkLine(g, x, 676, w, 34, "Studio: " + d.studios, 18, t.dim)
     if m.libActions.Count() = 0 then
-        mkLine(g, x, 720, w, 40, "A channel airs this one - watch it there.", 22, t.dim)
+        mkLine(g, x, 718, w, 42, "A channel airs this one - watch it there.", 22, t.dim)
     else
         ax = x
         for i = 0 to m.libActions.Count() - 1
@@ -232,17 +232,17 @@ sub drawLibDetail(g as object, t as object)
             on = i = m.libAction
             fill = t.cell
             if on then fill = t.sel
-            mkRect(g, ax, 716, cw, 50, fill)
-            if on then mkBorder(g, ax, 716, cw, 50, t.selLine, 3)
+            mkRect(g, ax, 718, cw, 50, fill)
+            if on then mkBorder(g, ax, 718, cw, 50, t.selLine, 3)
             if on then
-                mkLine(g, ax + 18, 716, cw - 26, 50, label, 22, t.selTxt)
+                mkLine(g, ax + 18, 718, cw - 26, 50, label, 22, t.selTxt)
             else
-                mkLine(g, ax + 18, 716, cw - 26, 50, label, 22, t.txt)
+                mkLine(g, ax + 18, 718, cw - 26, 50, label, 22, t.txt)
             end if
             ax = ax + cw + 12
         end for
     end if
-    mkLine(g, x, 786, w, 28, "Left / Right chooses  -  OK goes  -  Back returns", 18, t.dim)
+    mkLine(g, x, 780, w, 34, "Left / Right chooses  -  OK goes  -  Back returns", 18, t.dim)
 end sub
 
 ' One series: its seasons' episodes as one list, the cursor on the one OK will play.
@@ -251,30 +251,30 @@ sub drawLibSeries(g as object, t as object)
     if show = invalid then return
     eps = libEpisodes()
     y = 300
-    mkLine(g, 96, y, 1728, 30, "Seasons and episodes", 20, t.accent)
+    mkLine(g, 96, y, 1728, 34, "Seasons and episodes", 20, t.accent)
     if eps.Count() = 0 then
-        mkLine(g, 96, y + 40, 1728, 40, "No episodes for this series yet.", 22, t.dim)
+        mkLine(g, 96, y + 40, 1728, 42, "No episodes for this series yet.", 22, t.dim)
         return
     end if
-    first = clampInt(m.libEp - 4, 0, eps.Count() - 1)
-    for i = 0 to 8
+    first = clampInt(m.libEp - 3, 0, eps.Count() - 1)
+    for i = 0 to 7
         idx = first + i
         if idx >= eps.Count() then exit for
         ep = eps[idx]
         on = idx = m.libEp
-        rowY = y + 40 + i * 62
-        if on then mkRect(g, 96, rowY, 1728, 56, t.sel)
+        rowY = y + 40 + i * 80
+        if on then mkRect(g, 96, rowY, 1728, 80, t.sel)
         season = Int(fieldOf(ep, "season", 0))
         number = Int(fieldOf(ep, "episode", 0))
         tag = ""
         if season > 0 and number > 0 then tag = "S" + season.ToStr() + "E" + number.ToStr() + "   "
         textColor = t.txt
         if on then textColor = t.selTxt
-        mkLine(g, 112, rowY, 1728 - 40, 30, tag + textOf(fieldOf(ep, "title", "")), 22, textColor)
+        mkLine(g, 112, rowY + 2, 1728 - 40, 42, tag + textOf(fieldOf(ep, "title", "")), 22, textColor)
         runtime = Int(fieldOf(ep, "runtime", 0))
         meta = textOf(fieldOf(ep, "aired", ""))
         if runtime > 0 then meta = meta + "   " + Int(runtime / 60).ToStr() + " min"
-        mkLine(g, 112, rowY + 28, 1728 - 40, 24, meta, 18, t.dim)
+        mkLine(g, 112, rowY + 44, 1728 - 40, 34, meta, 18, t.dim)
     end for
-    mkLine(g, 96, 1010, 1728, 30, "Up / Down an episode  -  Left / Right five  -  OK plays  -  Back", 18, t.dim)
+    mkLine(g, 96, 1010, 1728, 34, "Up / Down an episode  -  Left / Right five  -  OK plays  -  Back", 18, t.dim)
 end sub

@@ -7,7 +7,7 @@ import { openDb, setSettings } from '../src/db.js';
 import { ANTENNA_CHIP, CUSTOM_CHIP, SIGNATURE_CHIP, createCustomChannel, inferChannels, setCustomChannelSources, stampChannelSets, syncLiveChannels } from '../src/channels.js';
 
 // The guide's filter chips are declared in the clients and one of them is built per distinct
-// `channels.grp` (`public/app.js:58`, `android/.../AppVm.kt:75-76`), so the *server* decides what the chip
+// `channels.grp` (`public/app.js:63`, `android/.../AppVm.kt:75-76`), so the *server* decides what the chip
 // row looks like. The rule this file pins: a chip names a category, never a single channel. A group that
 // holds one channel - a starter pack, a custom channel, a replay channel - carries one of the set labels
 // instead, so a viewer can filter to "what came with it", "what I made" or "the place I installed" without

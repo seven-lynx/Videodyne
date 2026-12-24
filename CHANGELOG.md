@@ -13,6 +13,12 @@ here.
 
 ### Added
 
+- **Next song cuts a music or radio rotation channel to its next track.** The player offers **Next song** beside Skip Ads while a rotation track airs with at least two seconds left, `GET /api/channels/:id/airing` gains `canNext`, and `POST /api/channels/:id/next` cuts the channel for every viewer while the guide refreshes after the cut. Proved by `npm test`.
+- **Twelve more marathon brands join the franchise channels.** *Tradecraft*, *Precinct*, *Vault*,
+  *Behemoth*, *Paradox*, *Apex*, *Hive*, *Castle Rock*, *Treasure*, *Outbreak*, *Machine* and *Pixar*
+  are inferred from the same anchored title patterns - and, for Pixar, a studio credit - with their
+  numbers reserved at 206/409 through 239/442; the first four brands keep the numbers they had.
+  Proved by `npm test`.
 - **Paid-plan pricing, relay cost and licensing options are recorded in one page.**
   [docs/PAID-PLANS.md](docs/PAID-PLANS.md) summarizes Plex, Emby and Jellyfin pricing, Paddle and
   Stripe Managed Payments as merchant of record, relay egress at about 1.35 GB per viewer-hour, and
@@ -51,6 +57,14 @@ here.
   states what the server, desktop app and clients store locally and which outbound requests the code can
   make, checked against the source. The README and `desktop/README.md` now state the Windows installer's
   signing status. Proved by `npm test`.
+- **The dependencies shipped in the server payload and desktop app are listed with their licenses.**
+  [THIRD-PARTY.md](THIRD-PARTY.md) is generated from both lockfiles by `node scripts/notices.mjs`, and
+  `node scripts/notices.mjs --check` fails when the page is stale or a package names no license.
+  Proved by `node --test test/notices.test.js`.
+- **The Windows installer and the headless deb ship `LICENSE`, `NOTICE` and `THIRD-PARTY.md`.**
+  `packaging/prepare.cjs` stages the three into the desktop payload, `packaging/build.mjs` adds them to
+  the headless deb under `/usr/lib/videodyne/`, and a missing one is named before the build proceeds.
+  Proved by `npm test`.
 
 ### Changed
 
@@ -66,14 +80,19 @@ here.
 
 ### Fixed
 
+- **The Setup screens answer a remote's D-pad.** Up and Down move between the dialog's rows, Left and Right
+  move inside one row, Return or Enter activate the focused control, and Escape closes the dialog; the
+  focused control draws a visible ring, and a text field keeps the machine's keyboard and says so in the
+  dialog instead of swallowing the press (#220). Proved by `test/keymap.test.js` and `npm test`.
 - **A media-server program keeps its sound when the server's stream probe fails.** Scans store Plex and
   Jellyfin/Emby stream facts (audio tracks, subtitles, codecs) on each item, and the broadcaster uses them for
   `ms://` airings instead of probing the part URL over HTTP; a row with no stored facts still probes, and local
   files are unchanged. Proved by `npm test`.
-- **The Android TV lint task passes without a lint workflow.** The three `RestrictedApi` errors on
+- **The Android lint tasks pass without a lint workflow.** The three `RestrictedApi` errors on
   `MainActivity.dispatchKeyEvent` are suppressed with the reason written beside the override; the guide,
-  player and sheet still route every remote key through `AppVm.onKey`. Proved by
-  `gradlew :app:lintTvDebug`.
+  player and sheet still route every remote key through `AppVm.onKey`. The touch-first phone build
+  declares no leanback feature, so lint no longer reads it as a TV app and demands a
+  `LEANBACK_LAUNCHER`. Proved by `gradlew :app:lintTvDebug :app:lintPhoneDebug`.
 - **docs/API.md groups the channel routes with the guide and the HDHomeRun XML routes with the tuner.** The
   two headings that existed for an upstream patch are gone, every tuner row names its method, and
   `test/api-docs.test.js` no longer treats a bare path as a GET. Proved by `npm test`.
@@ -147,6 +166,11 @@ here.
 
 ### Changed
 
+- **The channel table pages and filters instead of drawing every row.** Setup > Channels draws the channel list
+  100 rows at a time behind **Show more**, filters by kind (All, Movies, TV, Music, Radio, Live), *Empty only* and
+  *Disabled only* beside the search, and its **Enable shown** and **Disable shown** buttons act on the rows drawn.
+  `public/app.js`, `public/style.css`. Proved by `test/setup-dialog.test.js`.
+
 - **Setup > Channels opens on five sections, not one long column.** Signature packs, Music channels, Live,
   Custom channel and All channels are collapsed sections, each carrying the count of what it holds, with a
   chip row above them that opens the one it names and scrolls to it. The channel table is not drawn at all
@@ -176,6 +200,15 @@ here.
   `src/ads.js`, `src/db.js`. Proved by `test/ad-review.test.js` and `test/db-schema.test.js`.
 
 ### Fixed
+
+- **The Setup screens answer a remote, and the Roku's labels sit in boxes that hold their font.** The Setup
+  dialog now walks from the D-pad: Up and Down move between its declared rows, Left and Right move inside one,
+  Return or Enter presses what is focused and Esc closes it, and the focused control carries a visible ring. A
+  text field keeps the machine's keyboard and says so in the dialog instead of swallowing the press (#220). On
+  the Roku, every label box in the library, settings and sheet screens now takes `lineFor()`'s height for its
+  font request, so no heading, plot, cast line or hint is clipped; the stacks whose pitch moves with a box moved
+  with it (#232). `public/keymap.js`, `public/app.js`, `public/style.css`, `roku/source/`. Proved by
+  `test/keymap.test.js` and `test/roku-client.test.js`; the picture on the television is the owner's read.
 
 - **The README badges now follow the derived states the badge writer publishes.** `scripts/badges.mjs`
   read each platform's hand-written `state` instead of the `states` map `badge update` derives from

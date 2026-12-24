@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- The phone build is touch-first: it needs a touchscreen, does not need leanback, follows the
-         device orientation, and lets the soft keyboard push the connection form up. -->
+    <!-- The phone build is touch-first: it needs a touchscreen and is not a leanback app, so it
+         declares no leanback feature - lint reads that feature as a TV app and then demands a
+         LEANBACK_LAUNCHER and non-required touchscreen. It follows the device orientation and
+         lets the soft keyboard push the connection form up. -->
     <uses-feature android:name="android.hardware.touchscreen" android:required="true" />
-    <uses-feature android:name="android.software.leanback" android:required="false" />
 
     <application>
 

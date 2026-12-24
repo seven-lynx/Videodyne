@@ -107,21 +107,34 @@ number block is reserved like every other network's, so a channel created later 
 | DC | DC | DC Universe | 200 / 400 | a DC title; *Dredd* and *Judge Dredd* are 2000 AD and stay off |
 | Star Wars | Star Wars | Star Wars Saga | 203 / 403 | `Star Wars`, `Rogue One`, `Solo`, or the shows |
 | Bond | — | Bond | — / 406 | the 25 official films; the 1967 *Casino Royale* spoof is not one |
+| Tradecraft | Tradecraft | Tradecraft Ops | 206 / 409 | the *Mission: Impossible* films and television series |
+| Precinct | Precinct | Precinct Lineup | 209 / 412 | the *Lethal Weapon* films and the 2016 series |
+| Vault | Vault | Vault Heist | 212 / 415 | the *Ocean's* heist films |
+| Behemoth | Behemoth | Behemoth Colossus | 215 / 418 | the *Jurassic Park* and *Jurassic World* films and shows |
+| Paradox | Paradox | Paradox Loop | 218 / 421 | *Back to the Future* on film and in the animated series |
+| Apex | Apex | Apex Dominion | 221 / 424 | every *Planet of the Apes* film and the 1974 series |
+| Hive | Hive | Hive Brood | 224 / 427 | *Alien*, *Aliens*, *Prometheus* and the *Alien* shows; *Alien Nation* stays off |
+| Castle Rock | Castle Rock | Castle Rock Night | 227 / 430 | Stephen King adaptations, from *Carrie* and *The Shining* to *Castle Rock* and *The Outsider* |
+| Treasure | Treasure | Treasure Quest | 230 / 433 | the *Indiana Jones* films and *The Young Indiana Jones Chronicles* |
+| Outbreak | Outbreak | Outbreak Isolation | 233 / 436 | the *Resident Evil* films and the series |
+| Machine | Machine | Machine Uprising | 236 / 439 | the *Terminator* films and *Terminator: The Sarah Connor Chronicles* |
+| Pixar | Pixar | Pixar Films | 239 / 442 | a *Pixar Animation Studios* credit, or one of the studio's own titles |
 
 The film channel plays in the order the source material asks for, not the order the files arrived:
 Star Wars runs Episode I-III, *Solo*, *Rogue One*, IV-IX; the Marvel channel runs the MCU timeline and
-then the legacy Fox and Sony titles by year; Bond and DC run in release order. A television channel
-plays the earlier show first and each show's episodes in season and episode order. At the end the
-marathon loops, and a restart carries on from what last aired rather than the top.
+then the legacy Fox and Sony titles by year; Bond and DC run in release order. The second wave runs
+in release order too, with *Back to the Future* pinned to Part I, Part II and Part III. A television
+channel plays the earlier show first and each show's episodes in season and episode order. At the end
+the marathon loops, and a restart carries on from what last aired rather than the top.
 
 Unlike a genre channel, a franchise channel is not re-weighted by the time of day: a marathon that
 reordered itself after dark would not be a marathon. The member patterns are anchored, because
 `avengers` sits inside `Scavengers` and `blade` inside `Sling Blade`; each exclusion is a test.
 
-These four names are third-party franchises, used here to describe the content the owner's library
-holds. They are not marks the fork claims, no `tvg-id` is derived from them, and an owner's
-`name_override` wins as it does everywhere else. A franchise brand ships no mark yet, so its channel
-draws its name in the corner until art exists.
+These names are third-party franchises, used here to describe the content the owner's library holds.
+They are not marks the fork claims, no `tvg-id` is derived from them, and an owner's `name_override`
+wins as it does everywhere else. A franchise brand ships no mark yet, so its channel draws its name
+in the corner until art exists.
 
 
 
@@ -419,6 +432,6 @@ hundreds of live streams fill `600-799` and then `900` and up, never a number a 
 | the countries, broadcast areas and cities a source can be installed for | `src/places.js` (the parse, the cache and the address), `GET /api/live/places`, `POST /api/live/antenna` (`src/server.js:621-628`) |
 | the `network` and `number_locked` columns | `src/db.js:58-65` (fresh), `src/db.js:253-256` (upgrade) |
 | the row the API sends, `network` and `medium` included | `CHANNEL_COLUMNS` (`src/channels.js:182`) |
-| the guide's Networks and Genres chips, which filter that field for video, and the medium every medium-deciding chip reads | `mediumOf` + `FILTERS` (`public/app.js:56-72`) |
+| the guide's Networks and Genres chips, which filter that field for video, and the medium every medium-deciding chip reads | `mediumOf` + `FILTERS` (`public/app.js:61-77`) |
 | what a scan produces | `test/channelnames.test.js` |
 
