@@ -11,6 +11,8 @@ here.
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-24
+
 - **The 0.7.0 setup installs again.** The Full / Lite presets declare NSIS install types, and NSIS
   then left electron-builder's own `install` section (it carries no `SectionIn`) out of every type:
   the wizard ran through its pages and copied nothing, so neither a manual install nor **Restart and
