@@ -13,14 +13,17 @@ const asSet = (paths) => (p) => paths.includes(p);
 
 test('the pin is one immutable tag, with the digest its publisher lists', () => {
   const win = ffmpeg.pin('win32', 'x64');
-  assert.equal(win.archive, 'ffmpeg-n8.1.3-1004-g8524289d26-win64-gpl-8.1.zip');
-  assert.equal(win.sha256, '0e0d8bf362390c7cb997979d8826131abc9b6f98bb7cf4ae579db417fa074139');
+  assert.equal(win.archive, 'ffmpeg-n8.1.3-1018-g945159fc5b-win64-gpl-8.1.zip');
+  assert.equal(win.sha256, '69f58130894c67902d03a475cc3faec8ed621118f803b32a954d430035762264');
   assert.ok(win.url.startsWith('https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/'), 'a release asset');
   assert.ok(win.url.includes('/autobuild-20'), 'a dated tag, which is never rewritten, not `latest`');
   assert.ok(win.url.endsWith(`/${win.archive}`), 'the name and the url agree');
+  // FFmpeg-Builds deletes its daily tags after about a week and keeps the month-end snapshots, so the
+  // pinned tag has to be a -30/-31 one or the downloader 404s when a user runs the setup days later.
+  assert.match(win.url, /\/autobuild-\d{4}-\d{2}-(?:28|29|30|31)-/, 'a retained month-end snapshot, not a pruned daily');
   const linux = ffmpeg.pin('linux', 'x64');
-  assert.equal(linux.archive, 'ffmpeg-n8.1.3-1004-g8524289d26-linux64-gpl-8.1.tar.xz');
-  assert.equal(linux.sha256, '5c97758c6de152d80615d47410c8d785f0a0e4f7b7bca8b994d71e471cd14666');
+  assert.equal(linux.archive, 'ffmpeg-n8.1.3-1018-g945159fc5b-linux64-gpl-8.1.tar.xz');
+  assert.equal(linux.sha256, '3bd3f0fbc19de29dc1ab395ca8539cd4f202d6a95be6a7ff7a8e2ddb966f92da');
   // the GPL build is the one with libx264; a re-pin that reached for -lgpl would leave the encoder unable
   // to start a channel, which no test of this file could otherwise notice
   assert.ok(win.archive.includes('-gpl-') && !win.archive.includes('-lgpl-'), 'the encoder build');

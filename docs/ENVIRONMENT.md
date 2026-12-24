@@ -122,11 +122,13 @@ both in `docs/API.md`. A platform with no pinned build gets no button and a sent
 instead.
 
 The Windows desktop app installs three of these for you. Its setup offers **Full**, **Lite** or **Custom**
-on a page of its own, between the folder chooser and the copy (`packaging/installer.nsh`), and **Setup ▸
+on the wizard's own components page, between the folder chooser and the copy (`packaging/installer.nsh`),
+with a description box for each optional piece, and **Setup ▸
 Diagnostics** has an Install button on whichever row is missing. Every fetch is pinned to one immutable
-release and the digest is checked before the binary is unpacked or run (`desktop/deps.js`); Full is the
-encoder pair, `yt-dlp`, and Piper with the `en_GB-alan-medium` voice - the same stack the container
-carries. A silent install fetches nothing, and a failed download never fails the install: the server
+release and the digest is checked before the binary is unpacked or run (`desktop/deps.js`); a failed fetch is
+retried and reports its reason, and nothing is placed until every piece of a component is downloaded and
+verified. Full is the encoder pair, `yt-dlp`, and Piper with the `en_GB-alan-medium` voice - the same stack
+the container carries. A silent install fetches nothing, and a failed download never fails the install: the server
 degrades as this table says and the Diagnostics tab can finish the job. What setup fetches lives in
 `resources\bin` inside the install (shared by every user of that machine, removed by the uninstaller);
 what the app fetches lives in the profile, which is where `config.js:52-53,107-111` already looks.
