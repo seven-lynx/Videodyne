@@ -28,6 +28,10 @@ node packaging/build-server.mjs --arch arm64 --dry-run   # the headless deb
 npm --prefix desktop run dist:pi                         # the Pi's app package (arm64 deb)
 ```
 
+Both packages carry `LICENSE`, `NOTICE` and `THIRD-PARTY.md` beside the payload: `prepare.cjs` stages them
+into `packaging/payload/` for the desktop build, and `payload()` installs them under `/usr/lib/videodyne/`
+in the headless deb.
+
 `--dry-run` prints the artifact, its `control` file and every payload row, and writes nothing; it is the
 only form that runs on a machine that is not Debian, and it is what the P1 gate checks for both
 architectures. Dropping `--dry-run` stages the tree under `out/` and calls `dpkg-deb --build`, which needs

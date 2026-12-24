@@ -47,13 +47,13 @@ aired — which is why a restart continues the series rather than starting it ag
 ### Which show goes next
 
 Every pick starts from what the channel has **not aired in the window**. `dueOrder`
-(`scheduler.js:723`) reads the last airing of each show out of `programmes`, and a show with no row is
+(`scheduler.js:769`) reads the last airing of each show out of `programmes`, and a show with no row is
 due before any show that has one. Nothing is stored to remember a position — a pick writes the row the
 next pick reads — so a cold window works through the channel's shows once each before repeating any,
 and a restart carries on with the cycle rather than starting it again.
 
 Once every show has had its turn the draw is daypart-weighted **inside the oldest band**: `byKey`
-(`scheduler.js:742`) narrows the pool to `max(3, ceil(shows/8))` of the shows that aired longest ago.
+(`scheduler.js:788`) narrows the pool to `max(3, ceil(shows/8))` of the shows that aired longest ago.
 That is what a channel bigger than its window needs — the shows that have waited are the ones on offer,
 and each pick moves one of them to the back.
 
@@ -106,13 +106,13 @@ search over `ads.duration` (`bestFill`, `:215-242`, at most 24 ranked candidates
 a time, so a 66 s slot against 24/23/22/21 s spots plays 23 + 22 + 21 whole instead of reaching 69 s and
 cutting one. An ad is never repeated inside one break, and never the same one twice running across
 breaks. Where the slot itself is the promise — the fill before a program starts on its grid line — the
-last spot is trimmed onto it, never below `FILL_FLOOR` seconds (`CUT_FLOOR = 3` in `media.js:43`, where
+last spot is trimmed onto it, never below `FILL_FLOOR` seconds (`CUT_FLOOR = 3` in `media.js:50`, where
 the number lives, so the scan and the break drop the same fragment); a mid-break plays whole spots and
 runs short instead of padding itself with a repeat, or does not happen at all when the rotation window
 has emptied the pool, and one log line a pass says so. A "reel" — anything over `REEL = 600` seconds,
 i.e. a recorded ad break — is entered at a random offset and played for as long as the slot needs, unless
 the row carries a **cut list** (`ads.cuts`): `blackdetect` runs once, at import, over the file that was
-downloaded (`detectCuts`, `media.js:92`), and each advert the scan found is a spot of its own — played
+downloaded (`detectCuts`, `media.js:94`), and each advert the scan found is a spot of its own - played
 whole, entered at its own start (`adSpots`, `scheduler.js:203`) rather than halfway into the recording. A
 reel nothing could be cut out of keeps the random offset. A break is capped at 60 pieces.
 

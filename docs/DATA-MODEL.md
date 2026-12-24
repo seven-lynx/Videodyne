@@ -1,14 +1,14 @@
 # Data model
 
-One SQLite file, `<config>/videodyne.db`, opened by `src/db.js:184-207` with `journal_mode=WAL`,
+One SQLite file, `<config>/videodyne.db`, opened by `src/db.js:187-210` with `journal_mode=WAL`,
 `synchronous=NORMAL`, `foreign_keys=ON` and `busy_timeout=5000`. `node:sqlite`'s `DatabaseSync` is
 synchronous, so every write is a blocking call on the event loop — which is why transactions are kept
-short and never contain an `await` (`db.js:282-285`).
+  short and never contain an `await` (`db.js:298-302`).
 
 ## 1. Rules that outlive any one table
 
-- **A new column is two edits.** `SCHEMA` (`db.js:14-163`) is the first: a fresh database gets it
-  there. The second is a `migrate()` block (`db.js:210-280`), which is what an installed database
+- **A new column is two edits.** `SCHEMA` (`db.js:14-166`) is the first: a fresh database gets it
+  there. The second is a `migrate()` block (`db.js:213-296`), which is what an installed database
   takes. Adding only one half is the defect that produced issue #2.
 - **JSON lives in TEXT.** `studios`, `genres`, `actors` on `shows`/`items` and `segments` on
   `promos` are `JSON.stringify`d arrays. Readers parse them directly (`guide.js:30`), so a writer that
@@ -22,9 +22,9 @@ short and never contain an `await` (`db.js:282-285`).
   a row, a path or a log line.
 - **Validity before value.** `runtime = 0` means "unknown", not "zero seconds". `probed` is
   `0` never, `1` known (measured or supplied by an NFO), `2` failed — and a failure is retried on the
-  ladder (`RETRY`, `media.js:115`: `0`, 1 h, 6 h, 24 h) by `probePending` with four workers, giving up after
+  ladder (`RETRY`, `media.js:117`: `0`, 1 h, 6 h, 24 h) by `probePending` with four workers, giving up after
   the fourth attempt with one log line. A failed probe never zeroes a duration the NFO supplied
-  (`media.js:127-128`).
+  (`media.js:133-135`).
 - **The dead column is gone.** `items.channel_id` and `idx_items_channel` were written by nothing —
   membership is `channel_items` — so #34 removed both: `SCHEMA` no longer creates them and `migrate()`
   drops them from a database that still has one (the index first, because SQLite refuses an indexed
@@ -68,7 +68,7 @@ Every column below exists in `SCHEMA`; the note is only where the name does not 
 | `libraries` | `id`, `name`, `path` UNIQUE, `type`, `last_scan` (ms), `channel_group` (the guide chip, and the channel name in `single`/`both` mode - never a chip on a `starter` library, whose group names the pack's one channel), `group_mode` ∈ `inferred`, `single`, `both`, `enabled`, `live_pick` (the stream URLs a playlist library keeps, JSON; NULL mirrors every entry) |
 | `sources` | `id`, `kind` ∈ `jellyfin`, `emby`, `plex`, `navidrome`, `name`, `url` UNIQUE, `token`, `user_id`, `salt` (Navidrome only) — never returned by a route (`server.js:205`) |
 | `shows` | `id`, `library_id`, `path` UNIQUE, `title`, `plot`, `year`, `rating`, `mpaa`, `studios`, `genres`, `poster` (a file under `config/covers`), `audio_pref` (the audio language chosen for the whole show, fitted with `normLang` on read; NULL = the global `language`) |
-| `items` | `id`, `library_id`, `show_id`, `kind`, `path` UNIQUE, `title`, `plot`, `year`, `season`, `episode`, `aired`, `rating`, `mpaa`, `runtime`, `probed`, `studios`, `genres`, `actors`, `poster`, `mtime`, `size`, `nfo_mtime` (when the sidecar was last read), `artist`, `album`, `probe_attempts`, `probe_checked` (seconds) |
+| `items` | `id`, `library_id`, `show_id`, `kind`, `path` UNIQUE, `title`, `plot`, `year`, `season`, `episode`, `aired`, `rating`, `mpaa`, `runtime`, `probed`, `studios`, `genres`, `actors`, `poster`, `mtime`, `size`, `nfo_mtime` (when the sidecar was last read), `artist`, `album`, `probe_attempts`, `probe_checked` (seconds), `streams`, `provider_ids` (JSON `{tmdb, imdb, tvdb}` from the NFO or a Plex/Jellyfin name; NULL when none), `content_hash` (cheap head/tail fingerprint for move recovery; NULL until a new or touched same-size file is hashed), `missing_since` (epoch ms the path vanished; NULL while present or relinked) |
 | `live_streams` | `id`, `library_id`, `name`, `url`, `grp` (the playlist's `group-title`), `logo`, `tvg_id`, `src_kind` ∈ `hls`, `youtube`, …, `alive` (NULL = never checked), `checked` (seconds), `channel_id`, `medium` (what the feed carries when its live pack declares it: `music` or `radio`; NULL for every pasted link, which is why `syncLiveChannels` copies it onto the channel rather than guessing), `UNIQUE(library_id, url)` |
 | `channels` | `id`, `key` UNIQUE (the inference identity, e.g. `studio:bbc one`), `kind` ∈ `tv`, `movie`, `music`, `radio`, `clips`, `live`, `talk`, `medium` (what a live channel carries, when `kind` cannot say it: `music` or `radio`; NULL = the `kind` is the answer, which every channel is today, and why the guide reads `medium ?? kind`), `auto_name` (what inference chose), `name_override` (what the user chose — `COALESCE`d over the auto name at every read), `number`, `enabled`, `item_count` (denormalised, recomputed by `inferChannels`), `grp` (a guide chip: the channel group whose category this is, the set label `Signature`, `Custom` or `Antenna`, or NULL - never the name of a group that holds one channel), `network` (the brand a genre, era or catch-all channel belongs to — `channels.js`'s roster; NULL for a studio, group, talk or live channel), `number_locked` (1 once the owner pinned the number by hand, so the band pass never moves it), `ads` (1 = this channel takes advert breaks, 0 = it does not; a channel the owner made starts at 0) |
 | `channel_items` | `channel_id`, `item_id`, PK on both |
@@ -124,7 +124,7 @@ rewriting every path.
 
 ## 6. Migrations that exist today
 
-`migrate()` (`db.js:210-280`) repairs what it finds, each repair guarded by a pragma, so it is safe to run
+`migrate()` (`db.js:213-296`) repairs what it finds, each repair guarded by a pragma, so it is safe to run
 on every open:
 
 1. a pre-`music` `libraries` table whose `CHECK` refused every new type is rebuilt without it
