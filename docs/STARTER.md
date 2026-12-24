@@ -24,21 +24,16 @@ the only version of this that can be defended.
 | `b-movie-bunker` | B-Movie Bunker | movies | 16 | `pd-us` | `feature_films` |
 | `night-customers` | Night Customers | movies | 15 | `pd-us` | `feature_films` |
 | `prelinger-reel` | Prelinger Reel | clips | 25 | `pd-us` | `prelinger` |
-| `open-movies` | Open Movies | clips | 11 | `cc-by` | `studio.blender.org` |
 | `old-time-radio` | Old-Time Radio | talk_interviews | 22 | `pd-us` | `oldtimeradio` |
 | `lone-ranger` | The Lone Ranger | tv | 9 | `pd-us` | `classic_tv` |
-| `annie-oakley` | Annie Oakley | tv | 5 | `pd-us` | `classic_tv` |
-| `cisco-kid` | The Cisco Kid | tv | 3 | `pd-us` | `classic_tv` |
 | `silent-era` | Silent Era | movies | 8 | `pd-us` | `silent_films` |
 | `lone-star-westerns` | Lone Star Westerns | movies | 15 | `pd-us` | `feature_films` |
 | `superman-cartoons` | Superman Cartoons | clips | 12 | `pd-us` | `animationandcartoons` |
 | `radio-comedy` | Radio Comedy | talk_interviews | 12 | `pd-us` | `oldtimeradio` |
-| `one-step-beyond` | One Step Beyond | tv | 4 | `pd-us` + `pdMark` | `classic_tv` |
 | `flash-gordon` | Flash Gordon | tv | 8 | `pd-us` + `pdMark` | `classic_tv` |
 | `commercial-break` | Commercial Break | clips | 33 | `pd-us` + `pdMark` | `classic_tv_commercials` |
 | `sherlock-holmes` | Sherlock Holmes | tv | 22 | `pd-us` | `classic_tv` |
 | `robin-hood` | The Adventures of Robin Hood | tv | 20 | `pd-us` | `classic_tv` |
-| `roy-rogers` | The Roy Rogers Show | tv | 2 | `pd-us` | `classic_tv` |
 | `cliffhanger` | Cliffhanger | clips | 36 | `pd-us` | `serials` |
 | `slapstick` | Slapstick | clips | 23 | `pd-us` | `silent_films` |
 | `midnight-gothic` | Midnight Gothic | movies | 15 | `pd-us` | `feature_films` |
@@ -67,8 +62,8 @@ channels sit outside the roster. Concretely, adding a pack writes a `libraries` 
 manifest into items (`src/starter.js`), so nothing in the catalog has to know what a channel is. Each
 item's `runtime` is the manifest's own, so a first boot schedules without asking archive.org anything.
 
-The eight packs after `commercial-break` are `optIn` for a reason of their own: they are a second
-shelf, not a first-run necessity, so a first boot seeds the eighteen core packs and only offers these.
+The seven packs after `commercial-break` are `optIn` for a reason of their own: they are a second
+shelf, not a first-run necessity, so a first boot seeds the fourteen core packs and only offers these.
 That keeps an upgrade from growing a library nobody asked for while still making the classics one
 click away on the Libraries tab.
 
@@ -93,7 +88,7 @@ pinned. Its sync writes one `live_streams` row - the row a pasted YouTube link w
 marks it dead rather than airing a test card. `yt-dlp` is what turns the URL into something ffmpeg
 opens, so on a host without it the channel is listed and plays nothing. All twenty-one are `optIn`: a
 first boot seeds the core archive packs and only offers these, because nothing about a live feed can
-be proved offline. The eight optional archive packs above are `optIn` for a different reason - a second
+be proved offline. The seven optional archive packs above are `optIn` for a different reason - a second
 shelf, not a first-run necessity - and are offered on the same table.
 
 `nasa` is the oldest of them and the reference for the rest: a relay of NASA's own channel, kept because
@@ -136,8 +131,8 @@ stream the owner pastes - so a link added by hand keeps the shelf it always had.
 A pack whose rights rest on the item rather than on a series-wide claim sets `pdMark: true`. The
 validator then requires every row's item to carry a public-domain mark or CC0 in its own
 `licenseurl`, and a row without one fails instead of shipping - because "it is in a public-domain
-collection" is not evidence. The three gated packs (`one-step-beyond`, `flash-gordon` and
-`commercial-break`) are held that way.
+collection" is not evidence. The two gated packs on the shelf (`flash-gordon` and `commercial-break`)
+are held that way.
 
 The claim is per row, and `test/starter.test.js` refuses a row with no basis, a public-domain row
 whose name or file looks like a restoration, any pack under three quarters of an hour of material,
