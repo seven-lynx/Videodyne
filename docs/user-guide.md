@@ -153,7 +153,7 @@ Terms, one line each (docs/GLOSSARY.md; the file that decides each):
   %APPDATA%\Videodyne on Windows; config.js:48): one SQLite file videodyne.db
   (WAL, foreign_keys=ON), plus covers/, ads/, logos/, voices/, tts/
   (OPERATIONS.md "Backup and restore"). Live HLS segments live in VIDEODYNE_TMP
-  and are wiped at boot (server.js:874, ENVIRONMENT.md).
+  and are wiped at boot (server.js:877, ENVIRONMENT.md).
 - **Database**: 19 tables, each owned by one module; settings are one row per
   key; times are Unix seconds (UTC); JSON lives in TEXT columns
   (DATA-MODEL.md:1-2).

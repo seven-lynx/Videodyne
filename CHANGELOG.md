@@ -15,6 +15,9 @@ here.
 
 ### Added
 
+- **The Diagnostics Font row installs the caption font.** A missing caption font gains an **Install** button from `GET /api/tools` beside its row, fetching the pinned DejaVuSans-Bold into `<config>/fonts` and adopting it as `cfg.fontFile` without a restart, so the broadcaster, streams and server readers pick it up. The rarest fix of the four, because the container ships `fonts-dejavu-core` and Windows has `arialbd`. `public/app.js`, `docs/ENVIRONMENT.md`, `test/setup-tools-buttons.test.js`. Proved by `npm test`.
+- **The Diagnostics ffmpeg install re-probes the filters and the encoder without touching a channel on air.** After the encoder pair lands, `probeFilters()` reads the new build's filter list and `detectHw()` re-runs the configured encoder mode, so `caps.drawtext` and `hw.active` follow the pair just fetched while a channel already on air keeps the binaries it started with. A tar that cannot read the `.tar.xz` leaves the error on the `ffmpeg` row and nothing half-extracted. `src/server.js`, `public/app.js`, `docs/ENVIRONMENT.md`, `test/tools-install.test.js`. Proved by `npm test`.
+- **A missing yt-dlp points at the Setup > Diagnostics button before the env var.** The scan's error sentence names the button that fetches the pinned build first and `YTDLP_PATH` second, so the remedy starts on the page that draws the press. `src/youtube.js`, `test/youtube.test.js`, `docs/ENVIRONMENT.md`. Proved by `npm test`.
 - **The phone steps channels with a swipe in fullscreen.** An up swipe tunes the next channel and a down
   swipe the previous one, wrapping at both ends and leaving the channel alone for a drag shorter than 48
   dp; the step is the TV's up/down rule over the filtered channel list, and a film playing ignores the

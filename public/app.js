@@ -3245,14 +3245,7 @@ const WHERE_WORD = { env: 'set by the shell', profile: 'downloaded here', instal
  */
 function binariesRows(bins, shell, served) {
   const status = h('p', { class: 'note' });
-  const plain = (label, ok, what, id) => {
-    const tool = id ? (served && served[id]) || null : null;
-    const row = h('div', { class: 'row2' },
-      h('label', { style: 'width:280px' }, label),
-      h('span', { class: ok ? '' : label === 'ffmpeg' || label === 'ffprobe' ? 'err' : 'note' }, ok ? 'found' : what));
-    // `installable` is the server's own answer to "would a press here succeed", so no page draws a button
-    // the route would refuse; `installing` and `error` outlive a render, so the row has to keep asking.
-    if (!tool || ok || !(tool.installable || tool.installing || tool.error)) return row;
+  const attachPress = (row, tool, id) => {
     const press = h('button', { class: 'sm', disabled: !!tool.installing, onclick: async (e) => {
       e.target.disabled = true;
       e.target.textContent = 'Installing…';
@@ -3265,11 +3258,34 @@ function binariesRows(bins, shell, served) {
     // The server owns the clock: while it says `installing`, this row asks again, and the render that
     // replaces the row (installed, or the error it ended on) takes the question with it.
     if (tool.installing) setTimeout(() => { if (setupTab === 'diagnostics' && row.isConnected) renderSetup(); }, 3000);
+  };
+  const plain = (label, ok, what, id) => {
+    const tool = id ? (served && served[id]) || null : null;
+    const row = h('div', { class: 'row2' },
+      h('label', { style: 'width:280px' }, label),
+      h('span', { class: ok ? '' : label === 'ffmpeg' || label === 'ffprobe' ? 'err' : 'note' }, ok ? 'found' : what));
+    // `installable` is the server's own answer to "would a press here succeed", so no page draws a button
+    // the route would refuse; `installing` and `error` outlive a render, so the row has to keep asking.
+    if (!tool || ok || !(tool.installable || tool.installing || tool.error)) return row;
+    attachPress(row, tool, id);
+    return row;
+  };
+  // The caption font's row sits with drawtext under Text and picture, so the same press is attached
+  // where that row is drawn rather than beside the four binary rows.
+  const fontRow = (font) => {
+    const f = font || {};
+    const ok = !!f.exists;
+    const row = h('div', { class: 'row2' },
+      h('label', { style: 'width:280px' }, 'Font'),
+      h('span', { class: ok ? '' : 'err' }, ok ? f.file : `${f.file || 'not set'} - idents and captions lose their text`));
+    const tool = served && served.font;
+    if (!tool || ok || !(tool.installable || tool.installing || tool.error)) return row;
+    attachPress(row, tool, 'font');
     return row;
   };
   if (!shell || !shell.local) {
     return {
-      status,
+      status, fontRow,
       rows: [
         plain('ffmpeg', bins.ffmpeg, 'missing - nothing can play', 'ffmpeg'),
         // one press fetches the pair (`src/tools.js` `locate()`), so only the row above carries the button
@@ -3302,7 +3318,7 @@ function binariesRows(bins, shell, served) {
       h('span', { class: r.present ? '' : 'err' }, r.present ? `found (${WHERE_WORD[r.where] || r.where})` : `missing - ${r.about}`),
       r.present ? null : button);
   });
-  return { rows, status };
+  return { rows, status, fontRow };
 }
 
 // ---- Adverts on air: the spot this window's own picture is on, and the two presses that screen it ----
@@ -3389,7 +3405,6 @@ async function tabDiagnostics(body) {
     h('label', { style: 'width:280px' }, label), h('span', { class: cls }, value));
   const binaries = binariesRows(bins, shell, served);
   const minutes = Math.round((st.uptimeSeconds || 0) / 60);
-  const fontOk = !!(st.font && st.font.exists);
   // What the pause/rewind buffer holds at the height in use: a 1080p channel costs twice a 720p one, so
   // the count is the thing worth reading before blaming the channel (src/hw.js `bufferVerdict`).
   const buf = st.buffer;
@@ -3404,7 +3419,7 @@ async function tabDiagnostics(body) {
     row('Database', st.sqlite === false ? 'node:sqlite cannot open a database' : 'node:sqlite is working', st.sqlite === false ? 'err' : ''),
     row('Database file', st.dbPath || 'unknown', st.dbPath ? '' : 'note'),
     h('h3', {}, 'Text and picture'),
-    row('Font', fontOk ? st.font.file : `${(st.font && st.font.file) || 'not set'} - idents and captions lose their text`, fontOk ? '' : 'err'),
+    binaries.fontRow(st.font),
     row('drawtext', st.drawtext === true ? 'in this ffmpeg build' : st.drawtext === false
       ? 'missing from this ffmpeg build - idents and captions lose their text' : 'not checked yet',
     st.drawtext === false ? 'err' : st.drawtext ? '' : 'note'),
@@ -3446,7 +3461,7 @@ async function tabDiagnostics(body) {
     h('p', { class: 'note' }, shell && shell.local
       ? 'Install fetches the build this app pins, checks its digest, and restarts the server to pick it up. Only the encoder is required for a channel to play: every other row costs the feature it names, never the channel. The encoder is chosen at start-up and proven with a real test encode, so the CPU is used whenever the GPU refuses the job.'
       : served
-        ? 'Install fetches the build this server pins and checks its digest before it is used, and an installed copy is picked up without a restart. The encoder row installs ffmpeg and ffprobe together. Point FFMPEG_PATH, FFPROBE_PATH or YTDLP_PATH at your own copy instead, and restart, if you would rather. A missing one costs that one feature, never the channel, and the encoder is chosen at start-up and proven with a real test encode, so the CPU is used whenever the GPU refuses the job.'
+        ? 'Install fetches the build this server pins and checks its digest before it is used, and an installed copy is picked up without a restart. The encoder row installs ffmpeg and ffprobe together, the Font row installs the caption font, and a channel already on air keeps the binaries it started with. Point FFMPEG_PATH, FFPROBE_PATH or YTDLP_PATH at your own copy instead, and restart, if you would rather. A missing one costs that one feature, never the channel, and the encoder is chosen at start-up and proven with a real test encode, so the CPU is used whenever the GPU refuses the job.'
         : 'Install a missing binary, or point FFMPEG_PATH, FFPROBE_PATH or YTDLP_PATH at it and restart: a missing one costs that one feature, never the channel. The encoder is chosen at start-up and proven with a real test encode, so the CPU is used whenever the GPU refuses the job.'),
   );
   if (buf && buf.note) body.append(h('p', { class: 'note' }, buf.note));

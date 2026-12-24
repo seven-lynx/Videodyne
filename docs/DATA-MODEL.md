@@ -121,7 +121,7 @@ rewriting every path.
 | `ad_actions` | one row per press in Setup > Diagnostics | nothing — it is the record of what was screened, and trimming it would be a decision to forget |
 | `config/covers` | one image per poster, capped at 300 downloads per scan | nothing |
 | `config/tts` | one audio file per announcement | `pruneCache`, 3 days, every 6 h |
-| `config/live/*` (tmpfs) | 4-second segments | the broadcaster's 25 s reaper and the boot-time wipe (`server.js:898`) |
+| `config/live/*` (tmpfs) | 4-second segments | the broadcaster's 25 s reaper and the boot-time wipe (`server.js:901`) |
 | `devices` | one row per client that paired | the owner, by removing one; a new access key clears them all, which is what keeps "un-pairs them all" true |
 | `watch_state` | one row per viewer per unfinished file | nothing yet — the row goes when the file does, and a viewer who never comes back leaves theirs behind |
 | `watchlist` | one row per viewer per saved title | the viewer, by removing a title; the row goes when the item does (foreign key cascade) |
