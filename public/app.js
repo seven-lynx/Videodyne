@@ -46,6 +46,10 @@ const remember = (key, value) => localStorage.setItem(`videodyne-${key}`, value)
 // that view's own state: its chips, its page of rows, and which of its three pages is up.
 const S = { allChannels: [], channels: [], epg: null, selCh: 0, selProg: null, selT: null, playing: null, hls: null, card: false, detail: new Map(), digits: '', filter: stored('filter', 'all'), mode: 'guide', ond: od.newState(), playingVod: null };
 const video = $('#video');
+// AirPlay: Safari exposes remote playback on the element (`video.remote`) and the attribute in index.html.
+const remotePlayback = 'remote' in video ? video.remote : null;
+remotePlayback?.addEventListener?.('connect', () => say('Playing on the remote screen.', 2500));
+remotePlayback?.addEventListener?.('disconnect', () => say('Playing here again.', 2500));
 let epgFrom = 0;
 let bandFrom = 0;
 // station logos: one background job on the server (src/logodl.js), polled while it runs
@@ -1208,6 +1212,8 @@ function guardDrift() {
   h.config.liveMaxLatencyDurationCount = viewerBehind ? Infinity : DRIFT_SEGS;
   h.config.maxLiveSyncPlaybackRate = viewerBehind ? 1 : DRIFT_RATE;
 }
+/** Safari and iOS play HLS in the element itself; hls.js is only the fallback where the browser cannot. */
+const nativeHls = () => !!(video.canPlayType && video.canPlayType('application/vnd.apple.mpegurl'));
 async function tune(ci) {
   const ch = S.channels[ci];
   if (!ch) return;
@@ -1220,7 +1226,7 @@ async function tune(ci) {
   $('#nosignal').classList.add('hidden');
   const url = `/live/${ch.id}/index.m3u8?v=${viewer}`;
   liveUrl = url; // a pause holds this one, and a resume is a plain request to it that ends the hold
-  if (window.Hls?.isSupported()) {
+  if (!nativeHls() && window.Hls?.isSupported()) {
     // A picture at the edge starts `SYNC_SEGS` behind it, and one that *fell* behind on a slow link is pulled
     // back past `DRIFT_SEGS` rather than allowed to keep the drift for the rest of the program (a freeze every
     // few minutes on a link that is one segment short). `guardDrift()` owns both numbers once the viewer moves
@@ -1454,7 +1460,10 @@ function paintOsd(osd, key, build) {
 }
 /** How far behind the live edge we are (seconds), e.g. after pausing or rewinding. */
 function behindSec() {
-  if (!S.hls || !S.hls.liveSyncPosition) return 0;
+  if (!S.hls || !S.hls.liveSyncPosition) {
+    if (S.hls || S.playing == null || !video.seekable?.length) return 0;
+    return Math.max(0, video.seekable.end(video.seekable.length - 1) - video.currentTime);
+  }
   return Math.max(0, S.hls.liveSyncPosition - video.currentTime);
 }
 function renderOsd() {
@@ -1804,16 +1813,29 @@ video.addEventListener('timeupdate', () => {
 video.addEventListener('play', () => { paintTransport(); wake(); });
 video.addEventListener('pause', () => { paintTransport(); wake(); }); // a paused picture keeps its chrome (PLYR C2)
 function goLive() {
-  if (!S.hls) return;
-  viewerBehind = false; guardDrift(); // at the edge again, so the ceiling is armed again
-  video.currentTime = S.hls.liveSyncPosition || video.currentTime;
+  if (S.hls) {
+    viewerBehind = false; guardDrift(); // at the edge again, so the ceiling is armed again
+    video.currentTime = S.hls.liveSyncPosition || video.currentTime;
+  } else if (S.playing != null && video.seekable?.length) {
+    viewerBehind = false; // native HLS (Safari): the edge is the buffered window's end
+    video.currentTime = Math.max(0, video.seekable.end(video.seekable.length - 1) - 1);
+  } else return;
   wantPlay();
   showOsd();
 }
 const autoFullscreen = () => stored('autofs', '1') !== '0';
-const goFullscreen = () => { if (!document.fullscreenElement) $('#player').requestFullscreen?.().catch(() => {}); };
-const exitFullscreen = () => { if (document.fullscreenElement) document.exitFullscreen(); };
-const toggleFullscreen = () => (document.fullscreenElement ? exitFullscreen() : goFullscreen());
+const inFullscreen = () => !!(document.fullscreenElement || video.webkitDisplayingFullscreen);
+const goFullscreen = () => {
+  if (inFullscreen()) return;
+  const el = $('#player');
+  if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+  else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen(); // iPhone Safari has no element fullscreen
+};
+const exitFullscreen = () => {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else if (video.webkitDisplayingFullscreen) video.webkitExitFullscreen?.();
+};
+const toggleFullscreen = () => (inFullscreen() ? exitFullscreen() : goFullscreen());
 /**
  * The pointer in fullscreen (PLYR C2): the chrome answers the mouse and then gets out of the way. Back to Guide
  * and Stop live in the info box, so one idle class takes the cursor, the box and the transport together. A paused

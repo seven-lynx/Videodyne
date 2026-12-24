@@ -61,6 +61,17 @@ here.
   and `/vod/:id/stream`; the answer carries `transcodeReason` (`container`, `codec`, `resolution`,
   `bitrate` or `subtitle`) for a non-direct play and `null` for direct, and the same reason reaches
   the server log. Proved by `npm test`.
+- **Safari on a phone plays live channels natively and can send them to AirPlay.** The web player prefers
+  the element's native HLS where `canPlayType` accepts it, falls back to `webkitEnterFullscreen()` when
+  element fullscreen is absent, and exposes AirPlay with `x-webkit-airplay="allow"` and the Remote
+  Playback API. The on-device Safari checks are documented in `docs/CLIENTS.md`. Proved by `npm test`.
+- **The standalone phone layout clears the notch and home bar.** The viewport covers the screen
+  (`viewport-fit=cover`), the header, toolbar and bottom bar pad with `env(safe-area-inset-*)`, the
+  page uses `100dvh` over the `100vh` fallback, and a narrow-screen rule stacks the phone layout with
+  touch-sized controls. Proved by `npm test`.
+- **The web UI installs on a phone as a standalone PWA.** A web app manifest served as
+  `application/manifest+json`, 180/192/512 px icons, a theme-color meta and an Apple touch icon let
+  Safari's Add to Home Screen open Videodyne in its own window with the icon and title. Proved by `npm test`.
 - **A privacy policy, and the Windows signing status on the download path.** [docs/PRIVACY.md](docs/PRIVACY.md)
   states what the server, desktop app and clients store locally and which outbound requests the code can
   make, checked against the source. The README and `desktop/README.md` now state the Windows installer's

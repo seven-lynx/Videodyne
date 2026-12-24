@@ -51,6 +51,9 @@
       "master": "Images/Assets/2.png",
       "copies": [
         { "to": "public/img/icon.png", "width": 256 },
+        { "to": "public/img/icon-180.png", "width": 180 },
+        { "to": "public/img/icon-192.png", "width": 192 },
+        { "to": "public/img/icon-512.png", "width": 512 },
         { "to": "android/app/src/main/res/drawable-nodpi/app_icon.png" },
         { "to": "desktop/build/icon.png" }
       ],
