@@ -71,25 +71,44 @@ test('a tag attaches eight names: two Windows, three Linux, the Pi deb, and the 
   assert.equal(five, 5, 'portable + nsis + AppImage + deb + rpm');
 });
 
-test('the setup asks for the optional binaries on its own page, between the location and the install', () => {
+test('the setup asks for the optional binaries on the standard components page, between the location and the install', () => {
   const nsh = read('packaging/installer.nsh');
   const yml = read('packaging/electron-builder.yml');
-  // electrons-builder renders this hook exactly there (templates/nsis/assistedInstaller.nsh:26-46), which
+  // electron-builder renders this hook exactly there (templates/nsis/assistedInstaller.nsh:26-46), which
   // is the screen the owner asked for: pick a folder, then pick what to install.
   assert.match(yml, /include: \.\.\/packaging\/installer\.nsh/, 'the yml names the script');
-  assert.match(nsh, /!macro customPageAfterChangeDir[\s\S]*?Page custom DepPageCreate DepPageLeave/,
-    'the page is the hook that lands after "Choose Install Location"');
-  assert.match(nsh, /!macro customInstall[\s\S]{0,120}Call DepInstallPicks/,
+  // MUI2's own components page draws the list, description box, header and dialog units, so it matches
+  // the wizard's other pages instead of a hand-built checkbox flow.
+  assert.match(nsh, /!macro customPageAfterChangeDir[\s\S]*?!insertmacro MUI_PAGE_COMPONENTS/,
+    'the standard components page is the hook that lands after "Choose Install Location"');
+  assert.match(nsh, /InstType "Full"[\s\S]*?InstType "Lite"[\s\S]*?InstType \/COMPONENTSONLYONCUSTOM/,
+    'Full and Lite are presets, and Custom opens the component list');
+  assert.match(nsh, /Section "[^"]+" SEC_FFMPEG[\s\S]*?SectionIn 1[\s\S]*?SectionEnd/,
+    'Full ticks every module (install type 1), Lite ticks none');
+  assert.match(nsh, /MUI_FUNCTION_DESCRIPTION_BEGIN[\s\S]*?MUI_DESCRIPTION_TEXT \$\{SEC_FFMPEG\}[\s\S]*?MUI_FUNCTION_DESCRIPTION_END/,
+    'each row carries a description in the wizard description box');
+  assert.doesNotMatch(nsh, /NSD_Create(CheckBox|RadioButton)/, 'no hand-rolled checkbox page');
+  assert.match(nsh, /!macro customInstall[\s\S]{0,160}Call DepInstallPicks/,
     'and the install section is what performs it');
+  assert.match(nsh, /!macro customInstall[\s\S]{0,120}\$\{IfNot\} \$\{Silent\}/,
+    'a silent install fetches nothing');
   // the digests come from desktop/deps.js through packaging/prepare.cjs: a hand-typed copy would drift the
   // first time either side was re-pinned, and the installer would then refuse every download
   assert.match(nsh, /!include "dep-pins\.nsh"/, 'never a second table');
-  // only the two downloading presets act; Lite and a silent run leave everything empty
-  assert.match(nsh, /\$DepChoice == "full"[\s\S]{0,60}\$DepChoice == "custom"/);
-  assert.doesNotMatch(nsh, /\$DepChoice == "lite"[\s\S]{0,40}Call DepInstallPicks/,
-    'Lite is defined by not fetching anything');
+  assert.match(nsh, /SectionGetFlags \$\{SEC_FFMPEG\}/, 'the ticked sections are what choose the files');
   assert.match(nsh, /inetc::get/, 'the download the toolchain already ships');
   assert.match(nsh, /StdUtils\.HashFile\} \$R5 "SHA2-256"/, 'and the digest, checked before anything is copied');
+  // A download has to end in a reason a person can read: real timeouts so a stalled connection fails
+  // instead of hanging, an automatic retry before the prompt, every failure kept for the summary, and
+  // a Cancel that skips the piece and points at the Diagnostics tab it can be finished from.
+  assert.match(nsh, /!define DEP_CONNECT_TIMEOUT \d+/, 'a real connect timeout, never the IE default');
+  assert.match(nsh, /!define DEP_RECEIVE_TIMEOUT \d+/, 'and a real receive timeout for a large archive');
+  assert.match(nsh, /\/CONNECTTIMEOUT \$\{DEP_CONNECT_TIMEOUT\} \/RECEIVETIMEOUT \$\{DEP_RECEIVE_TIMEOUT\}/,
+    'both are passed to every inetc::get');
+  assert.match(nsh, /\$R7 < \$\{DEP_FETCH_TRIES\}[\s\S]{0,80}Goto depFetchRetry/, 'a transient failure retries automatically');
+  assert.match(nsh, /Call DepFail/, 'each failed piece appends its reason to the one visible summary');
+  assert.match(nsh, /Cancel to skip it for now and install it later from Setup > Diagnostics/,
+    'the skip path is named in the prompt, not a silent failure');
 });
 
 test('every line the setup draws names the product with one capital V', () => {

@@ -93,7 +93,9 @@ test('a component is found in the profile, in the installer\'s bin, on PATH, or 
   // Piper without a voice is not a working announcer, so the pair of them is what counts
   const piper = path.join(profile, 'piper', 'piper.exe');
   assert.equal(deps.locate('piper', { ...win, exists: asSet([piper]), pathEnv: '', readdir: () => [] }).where, 'missing');
-  assert.deepEqual(deps.locate('piper', { ...win, exists: asSet([piper]), pathEnv: '', readdir: () => ['en_GB-alan-medium.onnx'] }),
+  assert.equal(deps.locate('piper', { ...win, exists: asSet([piper]), pathEnv: '', readdir: () => ['en_GB-alan-medium.onnx'] }).where, 'missing',
+    'a voice model without its json is half a voice, and Piper refuses to load it');
+  assert.deepEqual(deps.locate('piper', { ...win, exists: asSet([piper]), pathEnv: '', readdir: () => ['en_GB-alan-medium.onnx', 'en_GB-alan-medium.onnx.json'] }),
     { where: 'profile', file: piper, voiceDir: path.join(profile, 'voices') });
 });
 
@@ -143,7 +145,7 @@ test('Piper unpacks at the profile root, because the archive carries its own pip
   const voices = path.join(profile, 'voices');
   const done = await deps.install(['piper'], {
     ...win, ...fsFake, verify: () => true, fetchImpl: fetchFake(Buffer.from('a zip')),
-    readdir: (p) => (p === voices ? ['en_GB-alan-medium.onnx'] : []),
+    readdir: (p) => (p === voices ? ['en_GB-alan-medium.onnx', 'en_GB-alan-medium.onnx.json'] : []),
     tarImpl: async (archive, into) => {
       tars.push([archive, into]);
       fsFake.mkdir(path.join(profile, 'piper'));
@@ -157,6 +159,52 @@ test('Piper unpacks at the profile root, because the archive carries its own pip
   assert.ok(fsFake.files.has(path.join(voices, 'en_GB-alan-medium.onnx')), 'the voice Piper reads');
   assert.ok(fsFake.files.has(path.join(voices, 'en_GB-alan-medium.onnx.json')), 'and its config, or it cannot load');
   assert.equal(done[0].where, 'profile');
+});
+
+test('a failed fetch is retried, and the retry installs the component', async () => {
+  const fsFake = fakeFs();
+  let calls = 0;
+  const done = await deps.install(['ytdlp'], {
+    ...win, ...fsFake, verify: () => true, retries: 1, pathEnv: '',
+    fetchImpl: async () => {
+      calls += 1;
+      if (calls === 1) return { ok: false, status: 503, arrayBuffer: async () => Buffer.alloc(0) };
+      return { ok: true, status: 200, arrayBuffer: async () => Buffer.from('a build') };
+    },
+  });
+  assert.equal(done[0].ok, true, 'the second attempt carries it');
+  assert.equal(done[0].attempts, 2, 'and the result says it took a retry');
+  assert.equal(calls, 2);
+  assert.equal(fsFake.files.has(path.join(profile, 'bin', 'yt-dlp.exe')), true);
+});
+
+test('a fetch that keeps failing reports its reason after the last attempt and writes nothing', async () => {
+  const fsFake = fakeFs();
+  const done = await deps.install(['ytdlp'], {
+    ...win, ...fsFake, retries: 1, pathEnv: '',
+    fetchImpl: async () => ({ ok: false, status: 503, arrayBuffer: async () => Buffer.alloc(0) }),
+  });
+  assert.equal(done[0].ok, false);
+  assert.match(done[0].error, /HTTP 503/, 'the failure line names the HTTP status');
+  assert.match(done[0].error, /after 2 attempts/);
+  assert.equal(fsFake.files.size, 0, 'a component that never arrived leaves no file behind');
+});
+
+test('a Piper download that fails on its last file places nothing, so no half voice survives', async () => {
+  const fsFake = fakeFs();
+  let calls = 0;
+  const done = await deps.install(['piper'], {
+    ...win, ...fsFake, verify: () => true, retries: 0, pathEnv: '',
+    readdir: () => [],
+    fetchImpl: async () => {
+      calls += 1;
+      if (calls === 3) return { ok: false, status: 500, arrayBuffer: async () => Buffer.alloc(0) };
+      return { ok: true, status: 200, arrayBuffer: async () => Buffer.from('bytes') };
+    },
+  });
+  assert.equal(done[0].ok, false);
+  assert.match(done[0].error, /en_GB-alan-medium\.onnx\.json/, 'the missing config is named');
+  assert.equal(fsFake.files.size, 0, 'nothing is placed until every item is downloaded and verified');
 });
 
 test('the installer is handed the same digests, so setup and the app cannot disagree about a build', () => {

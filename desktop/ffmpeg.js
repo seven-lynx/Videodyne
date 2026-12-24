@@ -13,21 +13,21 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFile } = require('node:child_process');
 
-// One immutable auto-build tag: BtbN publishes a new dated tag per build and never rewrites an old one, so a
-// pin cannot drift under a viewer's first run. The GPL build is the one the encoder needs (libx264), and the
-// digests are the ones that tag's own checksums.sha256 lists. Moving a pin is a new tag, a new archive name
-// and a new digest, together - never a digest alone.
-const TAG = 'autobuild-2026-11-28-13-45';
+// One dated auto-build tag, and only a month-end one: FFmpeg-Builds prunes its daily tags after about a
+// week (the 2026-11-28 build answered 404 on 2026-12-23) and keeps each month's last snapshot, so a pin
+// here stays reachable. The GPL build is the one the encoder needs (libx264), and the digests are the ones
+// that tag's own checksums.sha256 lists. Moving a pin is a new tag, a new archive name and a new digest together.
+const TAG = 'autobuild-2026-11-30-12-45';
 const BASE = `https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/${TAG}`;
 const PINS = {
   'win32-x64': {
-    archive: 'ffmpeg-n8.1.3-1004-g8524289d26-win64-gpl-8.1.zip',
-    sha256: '0e0d8bf362390c7cb997979d8826131abc9b6f98bb7cf4ae579db417fa074139',
-    size: 197532469, // the archive's own Content-Length at pin time: the installer tells a user what Full costs
+    archive: 'ffmpeg-n8.1.3-1018-g945159fc5b-win64-gpl-8.1.zip',
+    sha256: '69f58130894c67902d03a475cc3faec8ed621118f803b32a954d430035762264',
+    size: 197534738, // the archive's own Content-Length at pin time: the installer tells a user what Full costs
   },
   'linux-x64': {
-    archive: 'ffmpeg-n8.1.3-1004-g8524289d26-linux64-gpl-8.1.tar.xz',
-    sha256: '5c97758c6de152d80615d47410c8d785f0a0e4f7b7bca8b994d71e471cd14666',
+    archive: 'ffmpeg-n8.1.3-1018-g945159fc5b-linux64-gpl-8.1.tar.xz',
+    sha256: '3bd3f0fbc19de29dc1ab395ca8539cd4f202d6a95be6a7ff7a8e2ddb966f92da',
   },
 };
 const DOWNLOAD_TIMEOUT = 900000; // 15 minutes: a first run on a slow line still finishes
