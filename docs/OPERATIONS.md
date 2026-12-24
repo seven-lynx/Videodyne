@@ -185,6 +185,45 @@ upgrading is `apt install` with the newer file over the top. The unit runs as th
 `/media` mounted read-only to it, serves port 8420 to the LAN, and needs no password beyond what you set in
 Setup — the same rules the container has.
 
+### Rolling back and withdrawing
+
+Every `desktop-v*` release stays on the release page with its own files, so a rollback is installing the
+previous build the same way the newer one was installed. Settings and the database live in the profile or
+config directory, not inside the program files, and none of the steps below removes them.
+
+- **Windows setup**: run the older `Videodyne-Desktop-<version>-win-setup.exe` over the installed copy;
+  the installer replaces it in place.
+- **Windows portable**: download the older `Videodyne-Desktop-<version>-win-portable.exe` and run that
+  file in place of the newer one.
+- **AppImage**: download the older `Videodyne-Desktop-<version>-linux-<arch>.AppImage`, make it
+  executable and replace the file the launcher runs.
+- **deb and rpm**: install the older file with the same command the upgrade used. `sudo apt install
+  ./Videodyne-Desktop-<version>-linux-<arch>.deb` downgrades the package; on an rpm system use `sudo rpm
+  -U --oldpackage Videodyne-Desktop-<version>-linux-<arch>.rpm`. The profile directory is outside the
+  package and stays. The headless server rolls back the same way: `sudo apt install
+  ./videodyne-server_<version>_arm64.deb`.
+- **Container**: run the previous image tag or digest again with the same `/config` volume and `/media`
+  mount.
+- **Microsoft Store**: the Store owns a Store copy's files, so its update and its rollback both come from
+  the Store; an installer run by hand does not change that copy.
+
+The database itself moves forward only. `SCHEMA` and `migrate()` add columns when a newer release opens
+the file (section 4), and an older release keeps working on it as long as the tables it reads kept their
+columns. When a rollback would cross a database change, restore the backup taken before the upgrade
+(section 4) instead of opening the newer database under the older build.
+
+**Withdrawing a release** is a release-page action rather than a code change: delete the GitHub release
+and its `desktop-v*` tag so the update feed (`latest.yml` and `latest-linux.yml` on the newest full
+release) falls back to the previous build, and tell anyone already on the withdrawn build to roll back
+as above. The tag is not reused; a fix ships as a new patch version.
+
+**Removing an install** is the last step of the same path. On the desktop app, the uninstaller the setup
+registers removes the program and its `resources\bin`; delete the profile directory (`%APPDATA%\Videodyne`
+on Windows) as well when the library, the settings and the downloads should go too. On Linux, `apt
+remove` keeps `/var/lib/videodyne` and a desktop copy's profile directory, `apt purge` deletes the
+server's data, and deleting the desktop app's profile directory removes the rest. For the container,
+remove the container and delete the `/config` volume. None of these touches `/media`.
+
 ## 6. The three things that use disk
 
 | Path | Size is driven by | Trimmed by |
