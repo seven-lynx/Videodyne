@@ -114,7 +114,7 @@ function tally(rows, of) {
 /**
  * The chip counts a shelf reports: genre (by the item's first tag), year, and how many of each kind.
  * Counted before the genre and year narrowing, so choosing a chip cannot empty the chip row - the fault
- * the channel chips avoid by counting over `allChannels` rather than the visible list (public/app.js:79).
+ * the channel chips avoid by counting over `allChannels` rather than the visible list (public/app.js:81).
  * Shared with `rows()`, which draws the same shelf as rails, so the two answers cannot disagree.
  */
 function facetsOf(scoped) {
