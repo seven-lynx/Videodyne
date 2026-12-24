@@ -8,7 +8,7 @@ import { Readable } from 'node:stream';
 import Fastify from 'fastify';
 import { openDb, setSettings } from '../src/db.js';
 import { initAuth } from '../src/auth.js';
-import { clampPos, parseRange, pipeArgs, probeItem, registerVod, shiftVtt, sidecarsFor, srtToVtt, start, stopVod, tracksFor, verdict, vodSessions } from '../src/vod.js';
+import { CLIENT_PROFILE, HLS_LADDER, clampPos, decision, isLanAddress, ladderRung, negotiate, normalizeProfile, parseRange, pipeArgs, probeItem, registerVod, shiftVtt, sidecarsFor, srtToVtt, start, stopVod, tracksFor, uploadCapKbps, verdict, vodSessions } from '../src/vod.js';
 
 // A file served straight off the owner's disk needs three things to be true at once, and each of them is a
 // case here: the bytes a range names are the bytes that leave (so the fixture writes a real ten-byte file
@@ -81,14 +81,70 @@ test('the ladder plays what a browser plays, remuxes a container it does not, an
   assert.equal(verdict({ container: 'mp4', vcodec: null, acodec: null }), 'transcode');
 });
 
+test('a profile decision names its one reason, and a direct answer names none', () => {
+  assert.deepEqual(decision({ container: 'mp4', vcodec: 'h264', acodec: 'aac' }), { mode: 'direct', transcodeReason: null });
+  assert.deepEqual(decision({ container: 'mp4', vcodec: 'hevc', acodec: 'aac' }), { mode: 'transcode', transcodeReason: 'codec' });
+  assert.deepEqual(decision({ container: 'mp4', vcodec: 'h264', acodec: 'aac', height: 1080 }, { ...CLIENT_PROFILE, maxHeight: 720 }),
+    { mode: 'transcode', transcodeReason: 'resolution' });
+  assert.deepEqual(decision({ container: 'mp4', vcodec: 'h264', acodec: 'aac', bitrate: 9000000 }, { ...CLIENT_PROFILE, maxBitrate: 5000000 }),
+    { mode: 'transcode', transcodeReason: 'bitrate' });
+  assert.deepEqual(decision({ container: 'mkv', vcodec: 'h264', acodec: 'aac' }), { mode: 'remux', transcodeReason: 'container' });
+  assert.deepEqual(decision({ container: 'mp4', vcodec: 'h264', acodec: 'aac', subtitle: true }, { ...CLIENT_PROFILE, subtitles: 'burn' }),
+    { mode: 'transcode', transcodeReason: 'subtitle' });
+});
+
+test('a client profile defaults what it omits and accepts singular codec names', () => {
+  assert.deepEqual(normalizeProfile('not json'), CLIENT_PROFILE);
+  assert.deepEqual(normalizeProfile({ container: 'MKV', vcodec: 'H264', acodec: 'AAC', maxHeight: '720', maxBitrate: '5e6' }), {
+    containers: ['mkv'], vcodecs: ['h264'], acodecs: ['aac'], maxHeight: 720, maxBitrate: 5000000, subtitles: 'embed',
+  });
+});
+
+test('remote playback caps at 80% of upload and picks the highest ladder rung under it', () => {
+  assert.equal(uploadCapKbps(10), 8000);
+  assert.equal(uploadCapKbps(50), 20000, 'the top rung stays at 20 Mbps');
+  assert.equal(uploadCapKbps(0), 0, 'no configured upload means no cap');
+  assert.deepEqual(HLS_LADDER.map((r) => r.height), [1080, 720, 576, 480]);
+  assert.deepEqual(ladderRung({ height: 1080, capKbps: 4000 }), { height: 720, bitrate: 3000 });
+  assert.deepEqual(ladderRung({ height: 576, capKbps: 8000 }), { height: 576, bitrate: 2000 });
+  assert.deepEqual(ladderRung({ height: 1080, maxHeight: 720, capKbps: 8000 }), { height: 720, bitrate: 3000 });
+});
+
+test('a LAN client keeps the original file while a remote cap forces the HLS ladder', () => {
+  const info = { ...INFO(), height: 1080, bitrate: 9000000 };
+  const lan = negotiate({ container: 'mp4' }, info, CLIENT_PROFILE, { remote: false, uploadMbps: 5 });
+  assert.deepEqual(lan, { mode: 'direct', transcodeReason: null, network: 'lan', uploadCapKbps: 0, rung: null });
+  const remote = negotiate({ container: 'mp4' }, info, CLIENT_PROFILE, { remote: true, uploadMbps: 5 });
+  assert.deepEqual(remote, {
+    mode: 'hls', transcodeReason: 'bitrate', network: 'remote', uploadCapKbps: 4000,
+    encode: 'transcode', rung: { height: 720, bitrate: 3000 },
+  });
+  const plenty = negotiate({ container: 'mp4' }, info, CLIENT_PROFILE, { remote: true, uploadMbps: 20 });
+  assert.deepEqual(plenty, { mode: 'direct', transcodeReason: null, network: 'remote', uploadCapKbps: 16000, rung: null });
+  const remux = negotiate({ container: 'mkv' }, { ...INFO(), height: 720, bitrate: 3000000 }, CLIENT_PROFILE, { remote: true, uploadMbps: 10 });
+  assert.deepEqual(remux, {
+    mode: 'hls', transcodeReason: 'container', network: 'remote', uploadCapKbps: 8000,
+    encode: 'remux', rung: { height: 720, bitrate: 3000 },
+  });
+});
+
+test('LAN addresses are loopback, private and link-local, and a public or documentation address is remote', () => {
+  for (const ip of ['127.0.0.1', '10.0.0.4', '172.16.0.1', '172.31.2.3', '192.168.1.5', '169.254.1.1', '::1', 'fe80::1', 'fd00::2', '::ffff:192.168.0.2']) {
+    assert.equal(isLanAddress(ip), true, ip);
+  }
+  for (const ip of ['203.0.113.5', '172.32.0.1', '8.8.8.8', '2001:db8::1', '']) assert.equal(isLanAddress(ip), false, ip);
+});
+
 test('the verdict route answers the rung a client must choose, and starts nothing', async () => {
   const { db, root, lib, put, done } = fresh('videodyne-vod-verdict-');
   const app = Fastify();
   let probes = 0;
+  const logs = [];
   // a probe that counts, and a spawn that would fail the case: choosing a rung must not spend an encoder
   registerVod(app, db, {
     probe: async () => { probes++; return { container: 'mkv', vcodec: 'hevc', acodec: 'aac', duration: 90 }; },
     spawn: () => { throw new Error('a verdict must not start a child'); },
+    log: (line) => logs.push(line),
   });
   try {
     const mkv = put(lib('Films'), path.join(root, 'film.mkv'));
@@ -96,7 +152,8 @@ test('the verdict route answers the rung a client must choose, and starts nothin
     assert.equal(r.statusCode, 200);
     // `container` rides along because a client that opens the file itself has to name what it is to its
     // own player before anything plays - a Roku sets `streamFormat` from it and sniffs nothing.
-    assert.deepEqual(r.json(), { id: mkv, mode: 'transcode', container: 'mkv', duration: 90 });
+    assert.deepEqual(r.json(), { id: mkv, mode: 'transcode', transcodeReason: 'codec', network: 'lan', uploadCapKbps: 0, rung: null, container: 'mkv', duration: 90 });
+    assert.match(logs[0], /item \d+ transcode: codec/, 'the log line names the decision and its reason');
     assert.equal(probes, 1, 'one probe answered it');
     const again = await app.inject({ method: 'GET', url: `/vod/${mkv}/verdict` });
     assert.equal(again.json().mode, 'transcode');
@@ -104,6 +161,98 @@ test('the verdict route answers the rung a client must choose, and starts nothin
     const gone = await app.inject({ method: 'GET', url: '/vod/999999/verdict' });
     assert.equal(gone.statusCode, 404, 'a file that is not there is a 404, not an empty verdict');
   } finally { await app.close(); done(); }
+});
+
+test('the verdict follows the client profile, answers its reason, and logs each non-direct decision', async () => {
+  const { db, root, lib, put, done } = fresh('videodyne-vod-profile-');
+  const app = Fastify();
+  const logs = [];
+  registerVod(app, db, {
+    probe: async () => ({ ...INFO(), height: 1080, bitrate: 9000000 }),
+    spawn: () => { throw new Error('a verdict must not start a child'); },
+    log: (line) => logs.push(line),
+  });
+  const ask = async (url) => (await app.inject({ method: 'GET', url })).json();
+  const profile = (p) => `profile=${encodeURIComponent(JSON.stringify(p))}`;
+  try {
+    const id = put(lib('Films'), path.join(root, 'film.mp4'));
+    const direct = await ask(`/vod/${id}/verdict?${profile({ maxHeight: 1080, maxBitrate: 9000000 })}`);
+    assert.equal(direct.mode, 'direct');
+    assert.equal(direct.transcodeReason, null, 'a direct answer names no reason');
+
+    const resolution = await ask(`/vod/${id}/verdict?${profile({ maxHeight: 720 })}`);
+    assert.deepEqual([resolution.mode, resolution.transcodeReason], ['transcode', 'resolution']);
+    const bitrate = await ask(`/vod/${id}/verdict?${profile({ maxBitrate: 5000000 })}`);
+    assert.deepEqual([bitrate.mode, bitrate.transcodeReason], ['transcode', 'bitrate']);
+    const container = await ask(`/vod/${id}/verdict?${profile({ containers: ['mkv'] })}`);
+    assert.deepEqual([container.mode, container.transcodeReason], ['remux', 'container']);
+    assert.deepEqual(logs.map((l) => l.match(/ (resolution|bitrate|container)$/)?.[1]), ['resolution', 'bitrate', 'container']);
+  } finally { await app.close(); done(); }
+});
+
+test('the browser sends its capability profile with the verdict and stream requests', () => {
+  const src = fs.readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  assert.ok(src.includes('function vodProfile()'));
+  assert.ok(src.includes('/vod/${it.id}/verdict?${profile}'));
+  assert.ok(src.includes('const q = new URLSearchParams({ pos: String(Math.round(at)), profile: JSON.stringify(vodProfile()) });'));
+  assert.ok(src.includes('return `/vod/${p.id}/stream?${q}`;'));
+});
+
+test('the HLS route serves a master playlist at the chosen rung and the session files, while LAN gets the file', async () => {
+  const { dir, db, root, lib, put, done } = fresh('videodyne-vod-hls-');
+  stopVod();
+  const child = fakeChild();
+  const sp = recorder(child);
+  const logs = [];
+  const hlsRoot = path.join(dir, 'hls');
+  const app = Fastify();
+  registerVod(app, db, { probe: async () => ({ ...INFO(), height: 1080, bitrate: 9000000 }), spawn: sp, log: (l) => logs.push(l), hlsRoot });
+  try {
+    setSettings(db, { uploadMbps: 5, vodSessions: 2 });
+    const id = put(lib('Films'), path.join(root, 'film.mp4'));
+    const verdictAsk = async (remote) => (await app.inject({ method: 'GET', url: `/vod/${id}/verdict?remote=${remote}` })).json();
+    const lan = await verdictAsk(0);
+    assert.deepEqual([lan.mode, lan.network, lan.rung], ['direct', 'lan', null]);
+    const remote = await verdictAsk(1);
+    assert.deepEqual([remote.mode, remote.network, remote.transcodeReason, remote.uploadCapKbps], ['hls', 'remote', 'bitrate', 4000]);
+    assert.deepEqual(remote.rung, { height: 720, bitrate: 3000 });
+
+    const master = await app.inject({ method: 'GET', url: `/vod/${id}/hls/master.m3u8?remote=1` });
+    assert.equal(master.statusCode, 200);
+    assert.match(master.headers['content-type'], /^application\/vnd\.apple\.mpegurl/);
+    assert.match(master.body, /#EXTM3U/);
+    assert.match(master.body, /#EXT-X-STREAM-INF:BANDWIDTH=3000000,RESOLUTION=1280x720,NAME="720p"/);
+    const sid = Number(new RegExp(`/vod/${id}/hls/(\\d+)/index\\.m3u8`).exec(master.body)[1]);
+    assert.match(master.body, new RegExp(`/vod/${id}/hls/${sid}/index\\.m3u8`));
+    const args = sp.calls[0].args;
+    assert.ok(args.includes('-f') && args[args.indexOf('-f') + 1] === 'hls');
+    assert.equal(args[args.indexOf('-hls_time') + 1], '6');
+    assert.equal(args[args.indexOf('-hls_segment_type') + 1], 'fmp4');
+    assert.match(args[args.indexOf('-vf') + 1], /scale=-2:720/);
+    assert.ok(args.includes('3000k'), 'the chosen rung reached the encoder');
+    assert.ok(logs.some((l) => /hls: bitrate rung 720p@3000k/.test(l)), 'the log names the chosen rung');
+
+    const early = await app.inject({ method: 'GET', url: `/vod/${id}/hls/${sid}/index.m3u8` });
+    assert.equal(early.statusCode, 503, 'a playlist not written yet says it is starting');
+    const sessionDir = path.join(hlsRoot, `${id}_${sid}`);
+    fs.writeFileSync(path.join(sessionDir, 'index.m3u8'), '#EXTM3U\n#EXT-X-ENDLIST\n');
+    fs.writeFileSync(path.join(sessionDir, 'init.mp4'), 'INIT');
+    const playlist = await app.inject({ method: 'GET', url: `/vod/${id}/hls/${sid}/index.m3u8` });
+    assert.equal(playlist.statusCode, 200);
+    assert.equal(playlist.body, '#EXTM3U\n#EXT-X-ENDLIST\n');
+    const init = await app.inject({ method: 'GET', url: `/vod/${id}/hls/${sid}/init.mp4` });
+    assert.equal(init.statusCode, 200);
+    assert.equal(init.body, 'INIT');
+    assert.match(init.headers['content-type'], /^video\/mp4/);
+
+    const lanMaster = await app.inject({ method: 'GET', url: `/vod/${id}/hls/master.m3u8?remote=0` });
+    assert.equal(lanMaster.statusCode, 409);
+    assert.equal(JSON.parse(lanMaster.body).file, `/vod/${id}/file`, 'LAN keeps the original');
+    setSettings(db, { uploadMbps: 20 });
+    const noCap = await app.inject({ method: 'GET', url: `/vod/${id}/hls/master.m3u8?remote=1` });
+    assert.equal(noCap.statusCode, 409, 'a remote link under the budget also direct-plays');
+    assert.equal(sp.calls.length, 1, 'a direct answer starts no encoder');
+  } finally { stopVod(); await app.close(); done(); }
 });
 
 test('a play with no range is the whole file, and it says so', async () => {

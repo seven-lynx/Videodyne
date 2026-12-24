@@ -1,6 +1,7 @@
 import { resolveKey, VOLUME_STEP } from './keymap.js'; // the key table and the volume step it dispatches
 import { playLabel, fmtClock } from './playstate.js'; // the badge's one word, from the two facts the element cannot say
 import * as od from './ondemand.js'; // the library view: the grid, its detail pages and the series page
+import { MUSIC_PX, BAND_TICK, BAND_BEFORE, BAND_AFTER, bandChannels, bandCells } from './guideband.js'; // the Music band's own scale
 
 // replaceChildren stringifies null/arrays; make it behave like h() children
 const _rc = Element.prototype.replaceChildren;
@@ -12,7 +13,12 @@ const viewer = Math.random().toString(36).slice(2);
 function h(tag, props = {}, ...kids) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(props || {})) {
-    if (k === 'class') el.className = v;
+    if (k === 'class') {
+      el.className = v;
+      // A declared focus row for the Setup dialog's remote walk (#220): the controls in one of these
+      // rows are walked left/right, and the rows themselves up/down.
+      if (/\b(row2|tabs|themes|sectindex)\b/.test(v)) el.setAttribute('data-focus-row', '');
+    }
     else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
     else if (k === 'style') el.style.cssText = v;
     else if (v !== false && v != null) { if (k in el) el[k] = v; else el.setAttribute(k, v); }
@@ -38,9 +44,10 @@ const remember = (key, value) => localStorage.setItem(`videodyne-${key}`, value)
 // `mode` is what the middle of the page is showing: the channel guide, or the library (OND O5). A mode
 // and not a chip, because `applyFilter` resets an empty filter back to `all` (plan D9) - and `ond` is
 // that view's own state: its chips, its page of rows, and which of its three pages is up.
-const S = { allChannels: [], channels: [], epg: null, selCh: 0, selProg: null, playing: null, hls: null, card: false, detail: new Map(), digits: '', filter: stored('filter', 'all'), mode: 'guide', ond: od.newState(), playingVod: null };
+const S = { allChannels: [], channels: [], epg: null, selCh: 0, selProg: null, selT: null, playing: null, hls: null, card: false, detail: new Map(), digits: '', filter: stored('filter', 'all'), mode: 'guide', ond: od.newState(), playingVod: null };
 const video = $('#video');
 let epgFrom = 0;
+let bandFrom = 0;
 // station logos: one background job on the server (src/logodl.js), polled while it runs
 let logoJob = null;
 let logoTimer = null;
@@ -232,7 +239,7 @@ function renderGuide() {
       const left = Math.max(0, (p.start - epgFrom) / 60 * PX), right = Math.min(total, (p.end - epgFrom) / 60 * PX);
       cells.append(h('div', {
         class: `cell ${p.end <= now ? 'past' : ''} ${p.start <= now && p.end > now ? 'now' : ''}`, 'data-p': p.id, style: `left:${left}px;width:${Math.max(4, right - left - 1)}px`,
-        onclick: () => { S.selCh = ci; S.selProg = p; paintSel(); }, // a click only selects: the header beside the player already describes it, and the card is one Enter away (K2)
+        onclick: () => { S.selCh = ci; S.selProg = p; S.selT = null; paintSel(); }, // a click only selects: the header beside the player already describes it, and the card is one Enter away (K2)
       }, h('div', { class: 't' }, p.title), h('div', { class: 's' }, subline(p))));
     }
     inner.append(h('div', { class: 'row', 'data-ch': ci },
@@ -240,8 +247,40 @@ function renderGuide() {
   });
   inner.append(h('div', { class: 'nowline', id: 'nowline', style: `left:calc(var(--chw) + ${(now - epgFrom) / 60 * PX}px)` }));
   g.append(inner);
+  const band = renderBand(now);
+  if (band) g.append(band);
   if (scroll.x || scroll.y) { g.scrollLeft = scroll.x; g.scrollTop = scroll.y; }
   else g.scrollLeft = Math.max(0, (now - 1800 - epgFrom) / 60 * PX - 20);
+}
+
+/** The Music band under the grid: every music and radio channel in the filter, one box per song on its own scale. */
+function renderBand(now) {
+  const bch = bandChannels(S.channels);
+  if (!bch.length) return null;
+  bandFrom = now - BAND_BEFORE;
+  const bandTo = now + BAND_AFTER;
+  const bandTotal = (bandTo - bandFrom) / 60 * MUSIC_PX;
+  const band = h('section', { class: 'band', style: `width:calc(var(--chw) + ${bandTotal}px)` });
+  const bticks = h('div', { class: 'ticks', style: `width:${bandTotal}px` });
+  for (let t = Math.ceil(bandFrom / BAND_TICK) * BAND_TICK; t < bandTo; t += BAND_TICK) bticks.append(h('div', { class: 'tick', style: `left:${(t - bandFrom) / 60 * MUSIC_PX}px` }, fmtTime(t)));
+  band.append(h('div', { class: 'thead bandhead' }, h('div', { class: 'corner' }, 'Music'), bticks));
+  bch.forEach((ch) => {
+    const ci = S.channels.findIndex((x) => x.id === ch.id);
+    const cells = h('div', { class: 'cells', style: `width:${bandTotal}px` });
+    for (const p of progsFor(ch)) {
+      for (const c of bandCells(p, bandFrom, bandTo, MUSIC_PX)) {
+        cells.append(h('div', {
+          class: `bandcell ${c.end <= now ? 'past' : ''} ${c.start <= now && c.end > now ? 'now' : ''}`, 'data-p': c.p, 'data-t': c.t,
+          style: `left:${c.left}px;width:${Math.max(4, c.width - 1)}px`, title: c.title,
+          onclick: () => { if (ci >= 0) S.selCh = ci; S.selProg = p; S.selT = c.t; paintSel(); openCard(); },
+        }, h('div', { class: 't' }, c.title)));
+      }
+    }
+    band.append(h('div', { class: 'row', 'data-band': ch.id },
+      h('div', { class: `chan ${S.playing === ch.id ? 'playing' : ''}`, title: `${ch.number ?? ''} ${ch.name}`.trim(), onclick: () => { if (ci >= 0) tune(ci); } }, h('span', { class: 'num' }, ch.number ?? ''), h('span', { class: 'nm' }, ch.name)), cells));
+  });
+  band.append(h('div', { class: 'bandnowline', id: 'bandnowline', style: `left:calc(var(--chw) + ${(now - bandFrom) / 60 * MUSIC_PX}px)` }));
+  return band;
 }
 
 // ------------------------------------------------------------------ on demand (OND O5)
@@ -688,7 +727,7 @@ let odTrackEl = null, tracksOpen = false, trackMenuEl = null;
 
 /** The pipe URL: the position, the audio track the menu chose, and `subs=off` because the client draws. */
 function odStreamUrl(p, at) {
-  const q = new URLSearchParams({ pos: String(Math.round(at)) });
+  const q = new URLSearchParams({ pos: String(Math.round(at)), profile: JSON.stringify(vodProfile()) });
   if (p.tracks) { q.set('audio', String(p.sel.audio ?? 0)); q.set('subs', 'off'); }
   return `/vod/${p.id}/stream?${q}`;
 }
@@ -793,11 +832,31 @@ function chooseResume(usePlace) {
  * encoder ever starts; `remux`/`transcode` is the pipe, which begins where it is told. A refusal - the
  * cap, or a file that went away - is said out loud rather than shown as a black picture.
  */
+function vodProfile() {
+  const probe = document.createElement('video');
+  const can = (type) => !!probe.canPlayType(type);
+  const p = { containers: ['mp4', 'm4v', 'mov'], vcodecs: ['h264'], acodecs: ['aac', 'mp3'],
+    maxHeight: 0, maxBitrate: 0, subtitles: 'embed' };
+  if (can('video/webm')) p.containers.push('webm');
+  if (can('video/x-matroska')) p.containers.push('mkv');
+  if (can('video/mp4; codecs="hev1.1.6.L93.B0"')) p.vcodecs.push('hevc');
+  if (can('video/webm; codecs="vp9"')) p.vcodecs.push('vp9');
+  if (can('video/mp4; codecs="av01.0.05M.08"')) p.vcodecs.push('av1');
+  if (can('audio/mp4; codecs="ac-3"')) p.acodecs.push('ac3');
+  if (can('audio/mp4; codecs="ec-3"')) p.acodecs.push('eac3');
+  if (can('audio/webm; codecs="opus"')) p.acodecs.push('opus');
+  if (can('audio/flac')) p.acodecs.push('flac');
+  return p;
+}
+
+const vodProfileQuery = () => `profile=${encodeURIComponent(JSON.stringify(vodProfile()))}`;
+
 async function odPlay(it, from, opts = {}) {
   // A row the catalogue stamped `file: false` has nothing to serve - a stream address, a path outside its
   // shelf, a file deleted since the scan - so the verdict for it is a 404 and this is the round trip the
   // stamp exists to save (#198). A server that sends no stamp answers exactly as it did.
   if (it.file === false) { say('Cannot play that: there is no file for it.'); return; }
+  const profile = vodProfileQuery();
   const startAt = Math.max(0, Math.round(Number(from) || 0));
   // Opened at the start with a saved place, the player asks first: **Resume** or **Play from beginning**
   // (S5). A carried episode, a chosen start or an explicit from-beginning skips the prompt.
@@ -813,7 +872,7 @@ async function odPlay(it, from, opts = {}) {
   let v, tracks = null;
   try {
     [v, tracks] = await Promise.all([
-      api(`/vod/${it.id}/verdict`),
+      api(`/vod/${it.id}/verdict?${profile}`),
       api(`/vod/${it.id}/tracks`).catch(() => null),
     ]);
   } catch (e) { say(`Cannot play that: ${e.message}`); return; }
@@ -953,17 +1012,21 @@ function selectNow(ci, scrollTo) {
   const ch = S.channels[S.selCh];
   // between programmes (adverts / announcement slot) nothing "airs now", so land on what is coming next
   S.selProg = ch && (currentOf(ch) || nextOf(ch) || progsFor(ch).at(-1)) || null;
+  S.selT = null;
   paintSel(scrollTo);
 }
 
 function paintSel(scrollTo = true) {
-  document.querySelectorAll('.cell.sel').forEach((e) => e.classList.remove('sel'));
+  document.querySelectorAll('.cell.sel, .bandcell.sel').forEach((e) => e.classList.remove('sel'));
   document.querySelectorAll('.row.selrow').forEach((e) => e.classList.remove('selrow'));
   document.querySelector(`.row[data-ch="${S.selCh}"]`)?.classList.add('selrow');
+  document.querySelector(`.row[data-band="${S.channels[S.selCh]?.id}"]`)?.classList.add('selrow');
   const p = S.selProg;
   if (!p) return;
   const el = $(`.cell[data-p="${p.id}"]`);
   if (el) { el.classList.add('sel'); if (scrollTo) el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+  const b = S.selT != null ? $(`.bandcell[data-p="${p.id}"][data-t="${S.selT}"]`) : null;
+  if (b) { b.classList.add('sel'); if (scrollTo) b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
   showInfo(p, S.channels[S.selCh]);
   if (S.card) renderInfoCard(true); // the card Enter opened describes the row the arrows are on now
 }
@@ -1277,12 +1340,13 @@ if (shellWindow) {
   document.addEventListener('fullscreenchange', paintTvExit);
 }
 
-// ---- Skip Ads: the pill over the picture while an advert break is on air.
+// ---- Skip Ads and Next song: the pill over the picture while a break or a rotation track is on air.
 // The server owns the verdict (src/skip.js): a break has to be airing, the master switch on, the channel's
 // own Ads switch on and at least two seconds left - so no client clock can put this over a programme. A
 // channel is one stream that every viewer shares, so a press cuts the break for everyone watching it.
+const nextBtn = h('button', { class: 'skipbtn hidden', id: 'nextBtn', onclick: () => nextSong() }, 'Next song');
 const skipBtn = h('button', { class: 'skipbtn hidden', id: 'skipBtn', onclick: () => skipAds() }, 'Skip Ads');
-$('#player').append(skipBtn);
+$('#player').append(h('div', { class: 'skipbar' }, nextBtn, skipBtn));
 let airing = null, airTimer = null;
 /**
  * Where a skip tells this picture to carry on from, in playlist time - the edge the encoder had reached when
@@ -1297,7 +1361,9 @@ let airing = null, airTimer = null;
 let resumeAt = 0;
 /** Draw the pill, or take it away. Hidden for a file playing here (on demand) as well as for a programme. */
 function paintSkip() {
-  skipBtn.classList.toggle('hidden', !(airing?.canSkip && S.playing != null && !S.playingVod));
+  const live = S.playing != null && !S.playingVod;
+  skipBtn.classList.toggle('hidden', !(airing?.canSkip && live));
+  nextBtn.classList.toggle('hidden', !(airing?.canNext && live));
 }
 /**
  * Hop over what is left of the break, once, when the live sync position has moved past `resumeAt` - not when
@@ -1338,6 +1404,18 @@ async function skipAds() {
     const r = await api(`/api/channels/${id}/skip`, { method: 'POST' });
     say(r.seconds ? `Skipped ${r.seconds}s of ads` : 'The break is over');
     resumeAt = edge; hopPastBreak(); // and again from LEVEL_UPDATED, once the resumed programme reaches the manifest
+    loadGuide(true).catch(() => {}); // the rest of this channel's evening moved back with the cut
+  } catch (e) { say(e.message); }
+}
+async function nextSong() {
+  const id = S.playing;
+  if (id == null) return;
+  const edge = S.hls?.levels?.[S.hls.currentLevel]?.details?.edge || 0; // the cut instant, read before the request
+  airing = null; paintSkip(); // the pill goes before the request, so a slow answer cannot leave it over the programme
+  try {
+    const r = await api(`/api/channels/${id}/next`, { method: 'POST' });
+    say(r.seconds ? `Next song: cut ${r.seconds}s` : 'Next song');
+    resumeAt = edge; hopPastBreak(); // and again from LEVEL_UPDATED, once the next track reaches the manifest
     loadGuide(true).catch(() => {}); // the rest of this channel's evening moved back with the cut
   } catch (e) { say(e.message); }
 }
@@ -1580,7 +1658,7 @@ function togglePause() {
 /**
  * Where the film is, in the file's own seconds.
  *
- * A remuxed or transcoded file is one forward-only fragmented pipe (`src/vod.js:162-172`), so every seek
+ * A remuxed or transcoded file is one forward-only fragmented pipe (`src/vod.js:324-341`), so every seek
  * re-spawns it at a new `?pos=` and the element's own clock starts again at zero. The position is therefore
  * the base the pipe was asked for plus what has played since - the one number neither the element nor the
  * file knows on its own (ODPL D8).
@@ -1771,7 +1849,7 @@ function stepProg(dir) {
   const ch = S.channels[S.selCh]; const list = progsFor(ch);
   const i = list.findIndex((p) => p.id === S.selProg?.id);
   const n = list[i + dir];
-  if (n) { S.selProg = n; paintSel(); }
+  if (n) { S.selProg = n; S.selT = null; paintSel(); }
 }
 function stepChannel(dir) {
   const ci = Math.max(0, Math.min(S.channels.length - 1, S.selCh + dir));
@@ -1781,6 +1859,7 @@ function stepChannel(dir) {
   S.selCh = ci;
   const list = progsFor(S.channels[ci]);
   S.selProg = list.find((p) => p.start <= anchor && p.end > anchor) || list.find((p) => p.start > anchor) || list.at(-1) || null;
+  S.selT = null;
   paintSel();
 }
 function channelUpDown(dir) {
@@ -1801,12 +1880,17 @@ function setVolume(dir) {
 
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return; // browser shortcuts (Ctrl+F find, Ctrl+L address bar, Ctrl+K, Alt+Left...) are not ours
-  if (!S.channels.length && S.mode !== 'ondemand') return; // the library browses with no channels at all
+  const modalOpen = !$('#modal').classList.contains('hidden');
+  const setupOpen = modalOpen && !!$('#modal .dlg .body'); // the login gate is a dialog too, but has no walk
+  if (!modalOpen && !S.channels.length && S.mode !== 'ondemand') return; // the library browses with no channels at all
+  const typing = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName);
+  if (setupOpen && typing) paintFocusHint(); // a text field keeps its keys and the line says why
   // Which keys mean what, and nothing fires inside an input or behind the setup dialog: `keymap.js`.
   const act = resolveKey(e.key, {
     fullscreen: !!document.fullscreenElement, // the guide is behind the picture, so the arrows are the player's
-    typing: /INPUT|TEXTAREA|SELECT/.test(e.target.tagName),
-    modal: !$('#modal').classList.contains('hidden'),
+    typing,
+    modal: modalOpen,
+    focus: setupOpen, // the Setup dialog's rows walk from the arrows (#220)
     card: S.card,
     prompt: !!resumePrompt, // the resume prompt answers Enter/Escape (S5)
     nextup: nextUpOpen, // the next-episode countdown answers Enter/x/Escape (S5)
@@ -1818,6 +1902,10 @@ addEventListener('keydown', (e) => {
   // mute key, which is the viewer's own answer and toggles for itself.
   if (soundBlocked && act.action !== 'mute') soundBack();
   switch (act.action) {
+    case 'focus-row': moveDialogFocus(act.step, false); break;
+    case 'focus-item': moveDialogFocus(act.step, true); break;
+    case 'activate': activateDialogFocus(); break;
+    case 'close-dialog': closeModal(); break;
     case 'volume': setVolume(act.step); break;
     case 'move': odMove(act.step); break;                       // the library's cursor (OND O6)
     case 'move-row': odMove(act.step, true); break;
@@ -1875,12 +1963,15 @@ setInterval(() => {
   $('#gdate').textContent = new Date().toLocaleString([], { hour: 'numeric', minute: '2-digit', weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
   const nl = $('#nowline');
   if (nl && S.epg) nl.style.left = `calc(var(--chw) + ${(Date.now() / 1000 - epgFrom) / 60 * PX}px)`;
+  const bn = $('#bandnowline');
+  if (bn && S.epg) bn.style.left = `calc(var(--chw) + ${(Date.now() / 1000 - bandFrom) / 60 * MUSIC_PX}px)`;
 }, 1000);
 setInterval(() => loadGuide(true).catch(() => {}), 5 * 60 * 1000);
 
 // ------------------------------------------------------------------ setup dialog
 $('#settingsBtn').addEventListener('click', openSetup);
 let setupTab = 'libraries';
+let chanDrawn = 100; // how many rows Setup > Channels draws: 100 at a time, Show more adds another
 let pollTimer;
 
 // One announcer sample at a time, and none left playing behind a closed dialog or a switched tab: a
@@ -1898,11 +1989,15 @@ function closeModal() { clearInterval(pollTimer); stopAnnouncerSample(); $('#mod
 
 async function openSetup() {
   $('#modal').classList.remove('hidden');
+  focusCol = 0;
   renderSetup();
+  $('#modal .dlg [data-focus-id="tab:' + setupTab + '"]')?.focus();
 }
 function renderSetup() {
   stopAnnouncerSample(); // a tab switch or a re-render ends the sample it was auditioning
   const m = $('#modal');
+  const active = document.activeElement;
+  const restore = active && active.closest && active.closest('#modal') ? (active.dataset.focusId || null) : null;
   // Seven screens, each one subject, in the order a person uses them: a channel, the sources behind it,
   // how it looks and sounds, how it is built, its adverts, who can reach it, and what the machine is doing.
   const tabs = [['channels', 'Channels'], ['libraries', 'Libraries'], ['presentation', 'Presentation'], ['playback', 'Playback'], ['ads', 'Ads'], ['access', 'Access'], ['diagnostics', 'Diagnostics']];
@@ -1910,11 +2005,80 @@ function renderSetup() {
   m.replaceChildren(h('div', { class: 'dlg' },
     h('header', {}, h('img', { src: '/img/logo.png', alt: 'Videodyne', style: 'height:30px;margin-right:10px' }), h('b', { style: 'margin-right:12px' }, 'Setup'),
       // the seven tabs live in their own strip: it wraps inside the header instead of pushing Close past the panel's edge
-      h('div', { class: 'tabs' }, tabs.map(([k, l]) => h('button', { class: `tab ${k === setupTab ? 'on' : ''}`, onclick: () => { setupTab = k; renderSetup(); } }, l))),
-      h('button', { class: 'x', onclick: closeModal }, 'Close ✕')), body));
+      h('div', { class: 'tabs' }, tabs.map(([k, l]) => h('button', { class: `tab ${k === setupTab ? 'on' : ''}`, 'data-focus-id': `tab:${k}`, onclick: () => { setupTab = k; renderSetup(); } }, l))),
+      h('button', { class: 'x', 'data-focus-id': 'close', onclick: closeModal }, 'Close ✕')),
+    h('div', { class: 'focushint note hidden' }, "This field needs the machine's own keyboard - a remote cannot type in it."),
+    body));
   clearInterval(pollTimer);
   ({ channels: tabChannels, libraries: tabLibraries, presentation: tabPresentation, playback: tabPlayback, ads: tabAds, access: tabAccess, diagnostics: tabDiagnostics })[setupTab](body);
+  // A re-render replaces the tab that had focus, so the one that was focused (or the current tab) gets it back.
+  const target = restore ? m.querySelector(`[data-focus-id="${restore}"]`) : null;
+  if (target) target.focus();
+  else if (active && active.closest && active.closest('#modal')) m.querySelector(`[data-focus-id="tab:${setupTab}"]`)?.focus();
+  paintFocusHint();
 }
+
+// The Setup dialog under a remote (#220): rows walk up/down, the controls inside one row walk left/right,
+// Return presses what is focused, and Escape closes the dialog. `h()` declares the row containers, a table
+// row is one, and a details summary is one of its own; the rest falls back to its parent. Text fields keep
+// the machine's keyboard and say so in the dialog instead of swallowing the press.
+let focusCol = 0;
+function focusableInDialog() {
+  const dlg = $('#modal .dlg');
+  if (!dlg) return [];
+  return [...dlg.querySelectorAll('button, input, select, textarea, summary, a[href]')].filter((el) => {
+    if (el.disabled) return false;
+    if (el.tagName === 'INPUT' && el.type === 'hidden') return false;
+    if (el.closest('.hidden, [hidden]')) return false;
+    const closed = el.closest('details:not([open])');
+    if (closed && el.tagName !== 'SUMMARY') return false;
+    return el.getClientRects().length > 0;
+  });
+}
+function focusRows() {
+  const rows = new Map();
+  for (const el of focusableInDialog()) {
+    const row = el.tagName === 'SUMMARY' ? el
+      : el.closest('[data-focus-row], tr, .row2, .tabs, .themes, .sectindex') || el.parentElement;
+    if (!rows.has(row)) rows.set(row, []);
+    rows.get(row).push(el);
+  }
+  return [...rows.values()];
+}
+function moveDialogFocus(step, horizontal) {
+  const rows = focusRows();
+  if (!rows.length) return;
+  const active = document.activeElement;
+  const ri = rows.findIndex((row) => row.includes(active));
+  if (horizontal) {
+    const row = rows[ri < 0 ? 0 : ri];
+    const ci = row.indexOf(active);
+    const next = ci < 0 ? 0 : (ci + step + row.length) % row.length;
+    focusCol = next;
+    row[next].focus();
+    return;
+  }
+  const target = ri < 0 ? (step < 0 ? rows.length - 1 : 0) : Math.max(0, Math.min(rows.length - 1, ri + step));
+  const row = rows[target];
+  const ci = Math.min(focusCol, row.length - 1);
+  focusCol = ci;
+  row[ci].focus();
+}
+function activateDialogFocus() {
+  const active = document.activeElement;
+  if (active && active.closest && active.closest('#modal .dlg') && typeof active.click === 'function') active.click();
+}
+function isTextField(el) {
+  if (!el || !el.tagName) return false;
+  if (el.tagName === 'TEXTAREA') return true;
+  if (el.tagName !== 'INPUT') return false;
+  return !['checkbox', 'radio', 'range', 'file', 'button', 'submit', 'reset', 'hidden'].includes((el.type || 'text').toLowerCase());
+}
+function paintFocusHint() {
+  const hint = document.querySelector('#modal .focushint');
+  if (hint) hint.classList.toggle('hidden', !isTextField(document.activeElement));
+}
+$('#modal').addEventListener('focusin', paintFocusHint);
 
 const LIB_TYPES = {
   tv: 'TV Shows', movies: 'Movies', music: 'Music videos', radio: 'Radio (music files)', talk_interviews: 'Radio: interviews', talk_podcasts: 'Radio: podcasts', talk_audiobooks: 'Radio: audiobooks', iptv: 'Live TV / IPTV',
@@ -2012,7 +2176,7 @@ function starterPacks(box, reload, poll) {
   const medium = { tv: 'TV series', movies: 'films', clips: 'clips', talk_interviews: 'old-time radio', live: 'live stream' };
   // Renaming writes `name_override` on the channel, never the pack's group: the group is what the
   // channel's key is built from, so renaming it would hand the channel a new number and a bare logo
-  // (`src/channels.js:746-748`). An empty box is the pack's own name again.
+  // (`src/channels.js:614-615`). An empty box is the pack's own name again.
   const rename = (p, value) => api(`/api/channels/${p.channelId}`, { method: 'PATCH', body: { name: value.trim() || null } })
     .then(reload).catch((e) => alert(e.message));
   const drop = (p) => {
@@ -2642,7 +2806,9 @@ async function tabChannels(body) {
     if (sections.get('channels').open) drawTable(chans);
   }
   function drawTable(chans) {
-    const rows = chans.map((c) => {
+    const KINDS = [['all', 'All'], ['movie', 'Movies'], ['tv', 'TV'], ['music', 'Music'], ['radio', 'Radio'], ['live', 'Live']];
+    const kindOf = (c) => ({ movie: 'movie', music: 'music', clips: 'tv', radio: 'radio', live: 'live' }[c.kind] || 'tv');
+    const rowFor = (c) => {
       const patch = (b) => api(`/api/channels/${c.id}`, { method: 'PATCH', body: b }).catch((e) => alert(e.message));
       return h('tr', { class: 'chrow', 'data-n': `${c.name} ${c.number} ${c.key}`.toLowerCase(), 'data-id': c.id, 'data-items': c.item_count, style: c.item_count ? '' : 'opacity:.45' },
         h('td', {}, h('input', { type: 'number', value: c.number ?? '', min: 1, onchange: (e) => patch({ number: Number(e.target.value) }) })),
@@ -2663,22 +2829,55 @@ async function tabChannels(body) {
           // a group channel is the one whose folders can be re-pointed: that is what a custom channel is
           (c.key || '').startsWith('group:') ? h('button', { class: 'sm', title: 'Choose the folders this channel is made of', onclick: () => sourcesPanel(sourcePanel, c, renderSetup) }, 'Sources') : '',
           !c.item_count && c.kind !== 'live' ? h('button', { class: 'sm danger', title: 'Remove this empty channel', onclick: async () => { await api(`/api/channels/${c.id}`, { method: 'DELETE' }).catch((e) => alert(e.message)); renderSetup(); } }, '✕') : ''));
-    });
+    };
     const q = h('input', { type: 'text', placeholder: 'Search channels…', style: 'min-width:220px' });
-    const apply = () => { const t = q.value.toLowerCase(); for (const r of document.querySelectorAll('.chrow')) r.style.display = !t || r.dataset.n.includes(t) ? '' : 'none'; };
-    q.addEventListener('input', apply);
+    let kind = 'all';
+    const kinds = KINDS.map(([id, label]) => h('button', {
+      class: `chip${id === kind ? ' on' : ''}`, 'data-kind': id,
+      onclick: () => {
+        kind = id;
+        for (const b of kinds) b.classList.toggle('on', b.dataset.kind === id);
+        chanDrawn = 100;
+        paint();
+      },
+    }, label));
+    const emptyOnly = h('input', { type: 'checkbox', onchange: () => { chanDrawn = 100; paint(); } });
+    const disabledOnly = h('input', { type: 'checkbox', onchange: () => { chanDrawn = 100; paint(); } });
+    const tbody = h('tbody', {});
+    const more = h('button', { onclick: () => { chanDrawn += 100; paint(); } }, 'Show more');
+    const matched = () => {
+      const t = q.value.trim().toLowerCase();
+      return chans.filter((c) => {
+        if (t && !`${c.name} ${c.number} ${c.key}`.toLowerCase().includes(t)) return false;
+        if (kind !== 'all' && kindOf(c) !== kind) return false;
+        if (emptyOnly.checked && c.item_count) return false;
+        if (disabledOnly.checked && c.enabled) return false;
+        return true;
+      });
+    };
+    const paint = () => {
+      const list = matched();
+      const drawn = list.slice(0, chanDrawn);
+      tbody.replaceChildren(...drawn.map(rowFor));
+      more.style.display = list.length > drawn.length ? '' : 'none';
+    };
+    q.addEventListener('input', () => { chanDrawn = 100; paint(); });
     const bulk = (on) => async () => {
-      const shown = [...document.querySelectorAll('.chrow')].filter((r) => r.style.display !== 'none' && r.dataset.items !== '0');
+      const shown = [...tbody.querySelectorAll('.chrow')];
       if (shown.length > 60 && !confirm(`Switch ${on ? 'on' : 'off'} ${shown.length} channels?`)) return;
       for (const r of shown) await api(`/api/channels/${r.dataset.id}`, { method: 'PATCH', body: { enabled: on } }).catch(() => {});
       renderSetup();
     };
     chansBox.replaceChildren(
-      h('div', { class: 'row2' }, q, h('button', { onclick: bulk(true) }, 'Enable shown'), h('button', { onclick: bulk(false) }, 'Disable shown')),
+      h('div', { class: 'chfilters' }, q, h('span', { class: 'note' }, 'Kind:'), ...kinds,
+        h('label', {}, emptyOnly, ' Empty only'), h('label', {}, disabledOnly, ' Disabled only'),
+        h('button', { class: 'sm', onclick: bulk(true) }, 'Enable shown'), h('button', { class: 'sm', onclick: bulk(false) }, 'Disable shown')),
       h('div', { class: 'row2' }, h('button', { onclick: async () => { await api('/api/channels/rebuild', { method: 'POST', body: {} }); renderSetup(); } }, 'Re-infer channels'),
         chans.some((c) => !c.item_count && c.kind !== 'live') ? h('button', { class: 'danger', title: 'Delete every channel that has nothing in it', onclick: async () => { if (confirm(`Remove ${chans.filter((c) => !c.item_count && c.kind !== 'live').length} empty channels?`)) { await api('/api/channels', { method: 'DELETE' }); renderSetup(); } } }, 'Remove empty channels') : null,
         h('span', { class: 'note' }, `${chans.filter((c) => c.item_count).length} channels. Rebuilt automatically after every scan; your renames and numbers are kept. How many get created is controlled in the Settings tab.`)),
-      chans.length ? h('table', {}, h('tr', {}, ['No.', 'Name', 'Type', 'Items', 'Source', 'On', 'Ads', 'Pop-ups', 'Logo'].map((t) => h('th', {}, t))), rows) : h('p', { class: 'note' }, 'No channels yet — add a library first.'));
+      chans.length ? h('table', {}, h('tr', {}, ['No.', 'Name', 'Type', 'Items', 'Source', 'On', 'Ads', 'Pop-ups', 'Logo'].map((t) => h('th', {}, t))), tbody) : h('p', { class: 'note' }, 'No channels yet — add a library first.'),
+      more);
+    paint();
   }
   // The form is one channel's worth of picking, so it is not drawn until someone is making one: the tab's
   // job is the list of what exists, and a form open under it is the last block of a long column again.
@@ -2949,6 +3148,7 @@ async function tabPlayback(body) {
     h('h3', { style: 'margin-top:0' }, 'Playback'),
     numField(s, 'pauseBufferMinutes', 'Pause / rewind buffer (minutes)', 'How far back you can pause or rewind live TV (0 = off, max 30). Kept in RAM on the server (about 20 MB per minute per watched channel).', { min: 0 }),
     numField(s, 'vodSessions', 'On-demand plays at once', 'How many on-demand plays this server may encode together, 1 to 8. Each one is an ffmpeg process here, like a watched channel; a film a browser can play directly never counts.', { min: 1 }),
+    numField(s, 'uploadMbps', 'Upload speed (Mbps)', 'Remote on-demand playback uses 80% of this as its bitrate budget and picks the highest HLS ladder rung under it, 2 to 1000. LAN playback keeps the original file.', { min: 2 }),
     h('h3', {}, 'Smart scheduling'),
     boolField(s, 'autoDaypart', 'Schedule to suit the time of day', 'Uses your genres and age ratings: cartoons and family shows after school and on Saturday mornings, mature and horror late at night, factual by day. Soft preferences, so channels never run dry. Re-plans the schedule.'),
     boolField(s, 'eraAds', 'Match adverts to the era', 'A 1990s program gets 1990s adverts more often. Videodyne reads the year from the ad title or folder name ("1994", "1990s", "80s"). Ads with no year are unaffected.'),

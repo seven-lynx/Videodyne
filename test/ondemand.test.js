@@ -295,7 +295,7 @@ test('deleting the file takes its places with it', () => {
     const id = film(lib('Films', 'movies'), 'Arrival', { mtime: 100 });
     recordProgress(db, { viewer: 'ana', item: id, position: 100, duration: 6000 });
     db.prepare('DELETE FROM items WHERE id=?').run(id);
-    // only because `openDb` turns the pragma on (`src/db.js:204`); a hand-built schema would pass this
+    // only because `openDb` turns the pragma on (`src/db.js:207`); a hand-built schema would pass this
     // test by leaving the row behind and proving nothing
     assert.equal(db.prepare('SELECT COUNT(*) AS n FROM watch_state').get().n, 0, 'the foreign key cascades');
   } finally { done(); }

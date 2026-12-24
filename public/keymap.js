@@ -70,6 +70,22 @@ export const CARD = Object.freeze({
 });
 
 /**
+ * The Setup dialog under a remote (#220): the arrows walk the dialog's rows (Up/Down) and the controls
+ * inside one row (Left/Right), Return or Enter presses what is focused, and Escape closes the dialog.
+ * `resolveKey` answers from this table when its `focus` context is set, so the walk is one value a test
+ * can read rather than a branch inside `app.js`; a text field keeps its own keys.
+ */
+export const FOCUS = Object.freeze({
+  ArrowUp: ['focus-row', -1],
+  ArrowDown: ['focus-row', 1],
+  ArrowLeft: ['focus-item', -1],
+  ArrowRight: ['focus-item', 1],
+  Enter: ['activate', 0],
+  Return: ['activate', 0],
+  Escape: ['close-dialog', 0],
+});
+
+/**
  * The library's grid and its pages (OND O6), and the screens they hang from (ODHM X3). The arrows move a
  * selection rather than a channel, so they are their own actions - a row step and a one-item step, because
  * a screen is rails and a grid's width belongs to the viewport, and the host is what knows either - `Enter`
@@ -127,17 +143,22 @@ export const NEXTUP = Object.freeze({
 /**
  * Resolve one keystroke to an action, or `null` when the player has no use for it.
  * @param {string} key `KeyboardEvent.key`
- * @param {{fullscreen?: boolean, typing?: boolean, modal?: boolean, card?: boolean, ondemand?: boolean,
- *   film?: boolean}} [ctx]
+ * @param {{fullscreen?: boolean, typing?: boolean, modal?: boolean, focus?: boolean, card?: boolean,
+ *   ondemand?: boolean, film?: boolean}} [ctx]
  *   `fullscreen` is the player filling the screen (the arrows are its own there), `typing` the event's
  *   target being an input, `modal` the setup dialog being open, `card` the guide's programme card,
- *   `ondemand` the library's grid or one of its pages, and `film` a file playing - the video's own source
- *   rather than a channel's.
+ *   `focus` the setup dialog's focus walk, `ondemand` the library's grid or one of its pages, and `film`
+ *   a file playing - the video's own source rather than a channel's.
  * @returns {{action: string, step: number}|null} `step` is 0 for an action with no direction.
  */
 export function resolveKey(key, ctx = {}) {
   if (!key) return null;
-  if (ctx.typing || ctx.modal) return null; // a dialog or a text field owns its own keys
+  if (ctx.typing) return null; // a text field owns its own keys
+  if (ctx.focus) {
+    const own = FOCUS[key];
+    return own ? { action: own[0], step: own[1] } : null;
+  }
+  if (ctx.modal) return null; // a dialog without the focus walk owns its own keys
   // A resume prompt or a next-episode countdown claims the confirmation pair first (S5): Enter answers it,
   // Escape is the other answer, and the film's own keys resume once the card is gone.
   if (ctx.prompt) {

@@ -36,7 +36,7 @@ sub renderSheet()
     episode = Int(fieldOf(prog, "episode", 0))
     if subline <> "" then
         if season > 0 and episode > 0 then subline = "S" + season.ToStr() + "E" + episode.ToStr() + " - " + subline
-        mkLine(layer, tx, y + 88, tw, 28, subline, 22, t.accent)
+        mkLine(layer, tx, y + 88, tw, 42, subline, 22, t.accent)
     end if
     year = Int(fieldOf(prog, "year", 0))
     mpaa = textOf(fieldOf(prog, "mpaa", ""))
@@ -65,15 +65,15 @@ sub renderSheet()
     if mpaa <> "" then meta = meta + "   " + mpaa
     if genres <> "" then meta = meta + "   " + genres
     if runtime > 0 then meta = meta + "   " + Int(runtime / 60).ToStr() + " min"
-    mkLine(layer, tx, y + 122, tw, 28, meta, 20, t.dim)
-    mkLabel(layer, tx, y + 158, tw, 150, plot, 20, t.txt)
-    if cast <> "" then mkLabel(layer, tx, y + 316, tw, 50, "Starring: " + cast, 18, t.dim)
-    if studios <> "" then mkLine(layer, tx, y + 370, tw, 26, "Studio: " + studios, 18, t.dim)
+    mkLine(layer, tx, y + 134, tw, 34, meta, 20, t.dim)
+    mkLabel(layer, tx, y + 172, tw, 150, plot, 20, t.txt)
+    if cast <> "" then mkLabel(layer, tx, y + 326, tw, 50, "Starring: " + cast, 18, t.dim)
+    if studios <> "" then mkLine(layer, tx, y + 380, tw, 34, "Studio: " + studios, 18, t.dim)
     actions = g.actions
     ax = x + 24
     ay = y + h - 96
     if actions.Count() = 0 then
-        mkLine(layer, ax, ay, w - 48, 40, "A channel airs this one - watch it there.", 24, t.dim)
+        mkLine(layer, ax, ay, w - 48, 42, "A channel airs this one - watch it there.", 24, t.dim)
     else
         for i = 0 to actions.Count() - 1
             label = sheetActionLabel(i)
@@ -91,7 +91,7 @@ sub renderSheet()
             ax = ax + cw + 14
         end for
     end if
-    mkLine(layer, x + 24, y + h - 34, w - 48, 26, "Left / Right chooses  -  OK goes  -  Back closes", 18, t.dim)
+    mkLine(layer, x + 24, y + h - 40, w - 48, 34, "Left / Right chooses  -  OK goes  -  Back closes", 18, t.dim)
 end sub
 
 function sheetActionLabel(index as dynamic) as string

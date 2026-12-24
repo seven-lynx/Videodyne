@@ -16,32 +16,32 @@ continuous 4-second-segment HLS feed written to disk, and the HTTP layer only se
 
 A new run starts for every block — a content slice, an advert, an ident, an announcement — with
 `-output_ts_offset streamTime`, so the segments concatenate into a continuous stream even though each
-one was produced by a different process (`broadcaster.js:798-842`). That is the single most important
+one was produced by a different process (`broadcaster.js:814-858`). That is the single most important
 design decision in the module: it is why an advert can be spliced into a film without re-muxing
 anything.
 
 ## 2. The common encoder settings
 
-Every run ends with the same HLS arguments (`broadcaster.js:812-814`):
+Every run ends with the same HLS arguments (`broadcaster.js:828-830`):
 
 ```
 -f hls -hls_time 4 -hls_list_size 0 -hls_flags independent_segments
 -hls_segment_filename <dir>/r<n>_%05d.ts <dir>/r<n>.m3u8
 ```
 
-and the same picture pipeline (`encodeArgs`, `broadcaster.js:554-563`):
+and the same picture pipeline (`encodeArgs`, `broadcaster.js:570-579`):
 
 `yadif` (deinterlace) → `scale` + `pad` to `cfg.width × cfg.height` (aspect preserved, black bars) →
 `setsar=1` → `fps=25` → `format=yuv420p`, then the hardware tail when VAAPI is active.
 
 The codec is `videoCodec(4, firstRun ? 'superfast' : cfg.preset)` plus `aac 128k, 48 kHz, stereo`
-(`broadcaster.js:559`). The first run of a channel uses `superfast` deliberately: tune-in latency
+(`broadcaster.js:575`). The first run of a channel uses `superfast` deliberately: tune-in latency
 matters more than the bitrate of the first four seconds.
 
 Input files are read with `-readrate 1 -readrate_initial_burst <n>`: real time, with a burst big enough
 to catch up after a slow seek. A URL input (`ms://` resolved, archive.org, a live source) adds
 `-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5 -rw_timeout 15000000`
-(`broadcaster.js:611,860`), so a dropped connection is ridden out instead of failing the segment.
+(`broadcaster.js:627,876`), so a dropped connection is ridden out instead of failing the segment.
 
 ## 3. The seven things it can put on air
 
@@ -78,9 +78,9 @@ A quote is the one thing it cannot escape (#24): neither one nor two backslashes
 two parsing levels, so a file from outside the channel's own folder is **copied in first**. `stageAsset`
 (`streams.js:149`) writes it into `<this.dir>/assets` under a name hashed from its path, modification
 time and size — a re-uploaded logo is a new copy — and the graph names the copy (`asset`,
-`broadcaster.js:578`). That covers every option carrying a config or media path: `movie=` for the
+`broadcaster.js:594`). That covers every option carrying a config or media path: `movie=` for the
 channel logo, `subtitles=filename=` and `fontsdir=`, and every `drawtext` `fontfile=`
-(`broadcaster.js:500-501,606-607,630,723,736-737,758-759,789`). A copy that fails hands back the
+(`broadcaster.js:500-501,622-623,646,739,752-753,774-775,805`). A copy that fails hands back the
 original path, so a staging problem costs the logo, never the channel. What this instance writes itself
 (`captions/*.txt`, the lyrics `.ass`) already lives in that folder and goes straight through `filterPath`.
 
@@ -160,7 +160,7 @@ A **paused** viewer is the third case, and it is why `?hold=1` exists. A native 
 playlist request alone it would be forgotten 25 s in — and `stop()` deletes the folder it had paused into.
 So a paused client sends **one** request, `GET /live/:id/index.m3u8?v=<viewer>&hold=1`, and `hold()`
 (`:203`) keeps that viewer until `pauseBufferMinutes` runs out — the setting's own promise, "how long you
-can pause live TV" (`src/db.js:302`), 0 meaning no hold at all. The next ordinary playlist request clears it,
+can pause live TV" (`src/db.js:318`), 0 meaning no hold at all. The next ordinary playlist request clears it,
 because a viewer fetching the playlist is watching again, and `leave()` clears it at once. A timer on the
 client cannot do the same job: a hidden tab and a phone in Doze both throttle one to nothing. The reaper's
 rule is `reapViewers` (`:68`), pure and tested on its own; the channel is still stopped the moment nobody
@@ -194,7 +194,7 @@ seconds of slate and retry. A YouTube live with separate audio and video is mapp
 
 | Symptom | Cause | Where to look |
 |---|---|---|
-| `[chN] ffmpeg: …` with three stderr lines | the encoder rejected something; the last 1500 chars of stderr are kept | `broadcaster.js:834` |
+| `[chN] ffmpeg: …` with three stderr lines | the encoder rejected something; the last 1500 chars of stderr are kept | `broadcaster.js:850` |
 | `[chN] failed command: …` | the run produced no segments at all — the full command, key-redacted, is logged so it can be reproduced by hand | `:822` |
 | `run N made no segments` in `WBTV_DEBUG` | same, at debug level with the arguments | `:819` |
 | a viewer sees bars and a tone | the slate — nothing playable for that block | `runSlate` |
