@@ -13,6 +13,11 @@ here.
 
 ### Added
 
+- **A Music band under the guide's grid draws a track list per song for music and radio channels.**
+  The band sits below the grid on its own 24 px per minute scale with 15-minute ticks and a nowline,
+  one box per song from the guide API's `trk` list, falling back to the half-hour entry when a
+  channel has no track list in the window. A box opens the card for the half hour that holds the song,
+  and the grid above keeps its 5 px per minute scale and 30-minute ticks. Proved by `npm test`.
 - **Next song cuts a music or radio rotation channel to its next track.** The player offers **Next song** beside Skip Ads while a rotation track airs with at least two seconds left, `GET /api/channels/:id/airing` gains `canNext`, and `POST /api/channels/:id/next` cuts the channel for every viewer while the guide refreshes after the cut. Proved by `npm test`.
 - **Twelve more marathon brands join the franchise channels.** *Tradecraft*, *Precinct*, *Vault*,
   *Behemoth*, *Paradox*, *Apex*, *Hive*, *Castle Rock*, *Treasure*, *Outbreak*, *Machine* and *Pixar*
@@ -60,6 +65,9 @@ here.
 - **The Windows setup's install options are the standard components page.** Full still pre-selects all
   three optional pieces, Lite none, and Custom opens the module list with a description box, matching the
   wizard's own header, font and spacing; the picks install the same files as before. Proved by `npm test`.
+- **The guide API carries track times for music and radio programs across the music band's window.**
+  `/api/epg` includes `trk` for music and radio programs overlapping one hour before to three
+  hours after now, capped at 64 tracks per entry. Proved by `node --test test/guide-shape.test.js`.
 - **The Android apps build against and target Android 16 (API 36).** `compileSdk` and `targetSdk` move
   from 34 to 36 to meet the Play Store's target requirement, while `minSdk` stays 25 so the Fire TV
   Stick 4K on Android 7.1 still installs (#173). Proved by `gradlew :app:assembleTvDebug

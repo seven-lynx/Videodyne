@@ -35,10 +35,13 @@ function guideEntry(r, now, tracks) {
   const ahead = tracks.filter((x) => x.end > now);
   const t = (ahead.length ? ahead : tracks).slice(0, 4);
   const nm = (x) => (x.artist ? `${x.artist} – ${x.title}` : x.title);
-  const near = r.end > now - 3600 && r.start < now + 1800; // only programmes around now need per-track times
+  // the music band draws one box per song across now-1h..now+3h from a list fetched once, so per-track
+  // times follow the band's window rather than the poll's, bounded at 64 tracks per entry
+  const near = r.end > now - 3600 && r.start < now + 10800;
+  const trk = near ? tracks.slice(0, 64).map((x) => [Math.round(x.start), Math.round(x.end), nm(x), x.item]) : undefined;
   return {
     ...entry, item: t[0] ? t[0].item : r.item_id, title: t[0] ? nm(t[0]) : r.title, subtitle: t.slice(1).map(nm).join(' · '),
-    plot: tracks.map(nm).join('\n'), ...(near ? { trk: tracks.map((x) => [Math.round(x.start), Math.round(x.end), nm(x), x.item]) } : {}),
+    plot: tracks.map(nm).join('\n'), ...(trk ? { trk } : {}),
   };
 }
 

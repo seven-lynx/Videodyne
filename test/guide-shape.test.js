@@ -39,7 +39,7 @@ function setup() {
 
   const app = Fastify();
   registerGuide(app, db);
-  return { app };
+  return { app, db };
 }
 
 test('the on-now answer is the guide\'s own entry for the same instant', async () => {
@@ -87,4 +87,52 @@ test('/api/epg still answers its window, and ?slim=1 still thins it', async () =
   assert.ok(slim.programmes['2'][0].plot); // a track list is the only description a music programme has
   assert.equal(slim.programmes['1'][0].season, 1);
   assert.equal(full.programmes['1'][0].plot, 'The first episode.');
+});
+
+// a music channel with one programme and `count` content blocks, for the band's window cases
+function addMusic(db, id, start, end, count) {
+  db.prepare("INSERT INTO channels (id, key, kind, auto_name, enabled) VALUES (?, ?, 'music', 'Music', 1)").run(id, `music:${id}`);
+  const items = [];
+  for (let i = 0; i < count; i++) {
+    const item = 1000 + id * 100 + i;
+    db.prepare(`INSERT INTO items (id, library_id, kind, path, title, artist, album, runtime)
+      VALUES (?, 1, 'track', ?, ?, 'Artist', 'Album', 60)`).run(item, `/media/lib/${id}-${i}.mp3`, `Song ${i}`);
+    items.push(item);
+  }
+  db.prepare('INSERT INTO programmes (id, channel_id, item_id, start, end) VALUES (?, ?, ?, ?, ?)').run(id * 10, id, items[0], start, end);
+  items.forEach((item, i) => {
+    db.prepare("INSERT INTO blocks (channel_id, programme_id, kind, item_id, start, end) VALUES (?, ?, 'content', ?, ?, ?)")
+      .run(id, id * 10, item, start + i * 60, start + (i + 1) * 60);
+  });
+}
+
+test('a music programme two hours out carries its track list, under slim or not', async () => {
+  const { app, db } = setup();
+  const now = Date.now() / 1000;
+  addMusic(db, 4, now + 2 * 3600, now + 2 * 3600 + 1800, 3);
+  const full = (await app.inject({ url: '/api/epg' })).json();
+  const slim = (await app.inject({ url: '/api/epg?slim=1' })).json();
+  await app.close();
+  assert.equal(full.programmes['4'][0].trk.length, 3);
+  assert.equal(slim.programmes['4'][0].trk.length, 3);
+});
+
+test('a music programme five hours out carries no track list, under slim or not', async () => {
+  const { app, db } = setup();
+  const now = Date.now() / 1000;
+  addMusic(db, 5, now + 5 * 3600, now + 5 * 3600 + 1800, 3);
+  const full = (await app.inject({ url: '/api/epg' })).json();
+  const slim = (await app.inject({ url: '/api/epg?slim=1' })).json();
+  await app.close();
+  assert.equal(full.programmes['5'][0].trk, undefined);
+  assert.equal(slim.programmes['5'][0].trk, undefined);
+});
+
+test('an entry with more than 64 tracks is cut at 64', async () => {
+  const { app, db } = setup();
+  const now = Date.now() / 1000;
+  addMusic(db, 6, now + 3600, now + 3600 + 70 * 60, 70);
+  const full = (await app.inject({ url: '/api/epg' })).json();
+  await app.close();
+  assert.equal(full.programmes['6'][0].trk.length, 64);
 });
