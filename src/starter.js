@@ -151,7 +151,7 @@ function syncLivePack(db, lib, pack, progress) {
 // ---------------------------------------------------------------- the library row, and the first boot
 /**
  * The settings key that says the packs were offered once. Internal on purpose: it is not in `DEFAULTS`,
- * so `getSettings`/`setSettings` (`src/db.js:373-390`) neither show it on the Settings tab nor let a
+ * so `getSettings`/`setSettings` (`src/db.js:382-398`) neither show it on the Settings tab nor let a
  * saved setting overwrite it - the same arrangement as `plex_client_id`.
  */
 export const SEEDED = 'starter_seeded';
@@ -186,7 +186,7 @@ export function removeStarterPack(db, id) {
  * The channel behind each added pack's library, keyed by library id. Two queries rather than one per
  * row: a catalogue pack reaches its channel through `channel_items` (a pack is one group channel,
  * `src/channels.js:488-489`), and a live pack's stream carries `channel_id` outright
- * (`src/channels.js:618`). The name is the one the guide shows, so a pack the owner renamed answers
+ * (`src/channels.js:746-750`). The name is the one the guide shows, so a pack the owner renamed answers
  * with its override - which is what the tab draws, and what it renames through.
  */
 function channelByLibrary(db) {
@@ -208,7 +208,7 @@ function channelByLibrary(db) {
  *
  * An added pack also reports the channel it produced (`channelId`, `channelName`), because the tab is
  * where the owner renames it - and a rename is `name_override`, never the group name: the group is
- * what the channel's key is built from (`src/channels.js:746-748`), so renaming it would orphan the
+ * what the channel's key is built from (`src/channels.js:614-615`), so renaming it would orphan the
  * row and hand it a new number (`PATCH /api/channels/:id` does the rename).
  */
 export function starterCatalog(db, catalog = PACKS) {

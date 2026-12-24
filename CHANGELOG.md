@@ -13,6 +13,16 @@ here.
 
 ### Added
 
+- **First-class playback in the On Demand player.** The transport gains playback speed (0.5x to 2x, keeping its setting through a pause), a next-episode countdown that starts the next episode at zero with Play now and Cancel, and a Resume / Play from beginning prompt for a partly-watched title; the chosen audio, subtitle and speed carry into the next episode. New keys are in the film table (`<`/`>`, `n`, `x`, and Enter/Escape for the prompt and countdown). Proved by `npm test`.
+- **Subtitle and audio track selection in the On Demand player.** `GET /vod/:id/tracks` lists sidecar `.srt`/`.vtt` subtitles and embedded text streams plus the audio tracks, `GET /vod/:id/subtitles/:source/:index.vtt` serves any of them as WebVTT, and the player's **CC** menu attaches a chosen subtitle as a `<track>` (Off removes it). `GET /vod/:id/stream` now takes `audio=` for the chosen audio stream and `subs=off` to stop burning the default subtitle when the client draws the track itself. Proved by `npm test`.
+- **A household watchlist on the On Demand screen.** `GET /api/ondemand/watchlist?viewer=`, `POST` and `DELETE` save and remove titles, the list is folded into `/api/ondemand/rows` as a **Watchlist** rail on Home, Movies and TV Shows, and a film or episode page has an Add/Remove Watchlist button. A request that names no viewer saves to the household (`house`) list, while an explicit `viewer=` keeps a separate list; the `watchlist` table persists it across restarts. Proved by `npm test`.
+- **A film, series and episode page shows the metadata the scanner stores.** The title pages draw
+  rating, certification, runtime, genres, studios and cast, a rail of titles sharing the first genre,
+  and each episode row its plot and rating; `GET /api/shows/:id` now names `cast` and `runtime` and
+  carries each episode's `cast`. Proved by `npm test`.
+- **The On Demand library has a search box.** `GET /api/ondemand?q=` matches a title, show title,
+  genre, cast name, plot or year case-insensitively, a term survives a sort or page change, and an
+  empty answer says **Nothing matches**. Proved by `npm test`.
 - **A Music band under the guide's grid draws a track list per song for music and radio channels.**
   The band sits below the grid on its own 24 px per minute scale with 15-minute ticks and a nowline,
   one box per song from the guide API's `trk` list, falling back to the half-hour entry when a
