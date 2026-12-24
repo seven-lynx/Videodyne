@@ -40,3 +40,24 @@ Artists come from Navidrome, video lists from MusicBrainz, files from yt-dlp. Ly
 
 **List files:** `python tools/mvdl.py top 20 --lists lists` writes an empty `Artist.txt` per top artist. Paste YouTube links in (one per line, optionally `link | Song title`; `#` lines are ignored), then
 `python tools/mvdl.py batch lists` (or a single file; `-n` for a dry run) downloads them all into `Artist/Artist - Title.mp4` with poster and nfo. Links you choose yourself skip the official-upload checks.
+
+## installer-check: the owner's one-command Windows installer check
+
+Rebuilds the Windows setup from the current tree, stages the check record beside the artifact and
+prints the two-install walkthrough. The components page shows **Full**, **Lite** and **Custom** with
+a description box; Full fetches the encoder pair, yt-dlp and Piper with its voice (or a failure
+names the piece and points at Setup > Diagnostics), and Lite fetches nothing. Your own install,
+library and data are not read or written by the staging command.
+
+```bash
+node tools/installer-check.mjs              # rebuild the setup, write desktop/dist/installer-check.json, print the walkthrough
+node tools/installer-check.mjs --verify     # after the two installs: check the recorded build and both trees
+node tools/installer-check.mjs --self-test  # offline check of the record, fixture trees and walkthrough
+```
+
+Install once with **Full** into the printed `Videodyne` folder and once with **Lite** into the
+printed `Videodyne-lite` folder, then run `--verify`: it hashes the recorded setup again, checks the
+Full tree for the ffmpeg pair, yt-dlp at its pinned digest and Piper with the pinned voice pair,
+and checks the Lite tree carries the app and none of the optional files. It prints the note line,
+with the build sha256, for the owner to record beside what the components page looked like. The
+two installs stay the owner's.
