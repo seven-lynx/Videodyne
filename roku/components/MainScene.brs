@@ -1,6 +1,6 @@
 ' The channel's one screen. A Roku channel has exactly one roSGScreen, so every surface is a layer of this
 ' scene: the guide, the library, the picture, the banner, the sheet and the settings screen. That is also
-' why the picture keeps playing across the switch to the guide - it is never torn down (public/app.js:236).
+' why the picture keeps playing across the switch to the guide - it is never torn down (public/app.js:241).
 '
 ' Only what a component must own itself lives here: the two handlers, and the boot's three helpers, which
 ' exist for the case where that boot throws. Everything they call is in source/, because a component's own

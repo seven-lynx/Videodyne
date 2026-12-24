@@ -26,7 +26,7 @@ export function run(cmd, args, { timeout = 0, errLimit = 4000 } = {}) {
 
 /** -> { duration, hasAudio, vcodec, acodec, audio, subs } or null when the file is unreadable */
 export async function probe(file) {
-  const r = await run(cfg.ffprobe, ['-v', 'error', '-show_entries', 'format=duration,size:stream=codec_type,codec_name:stream_tags=language,title:stream_disposition=default,forced', '-of', 'json', file], { timeout: 30000 });
+  const r = await run(cfg.ffprobe, ['-v', 'error', '-show_entries', 'format=duration,size,bit_rate:stream=codec_type,codec_name,height,width,bit_rate:stream_tags=language,title:stream_disposition=default,forced', '-of', 'json', file], { timeout: 30000 });
   if (r.code !== 0) return null;
   try {
     const j = JSON.parse(r.out);
@@ -37,8 +37,10 @@ export async function probe(file) {
     // ffmpeg per viewer on them (`src/vod.js`), and a listing needs neither. `acodec` is the first audio stream,
     // because that is the one a browser plays with no help.
     const audio = pick('audio', true), video = st.find((s) => s.codec_type === 'video');
+    const bitrate = Number(j.format?.bit_rate) || Number(video?.bit_rate) || 0;
     return { duration: Number.isFinite(duration) ? duration : 0, size: Number(j.format?.size) || 0, hasAudio: audio.length > 0, hasVideo: !!video,
-      vcodec: video?.codec_name || '', acodec: audio[0]?.codec || '', audio, subs: pick('subtitle', true) };
+      vcodec: video?.codec_name || '', acodec: audio[0]?.codec || '',
+      height: Number(video?.height) || 0, bitrate, audio, subs: pick('subtitle', true) };
   } catch { return null; }
 }
 

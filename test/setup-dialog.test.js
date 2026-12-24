@@ -72,6 +72,25 @@ test('the Channels tab is five sections, and its table waits for its own', () =>
   assert.match(rule('.sect > summary'), /cursor: pointer/, 'a closed section does not read as something to open');
 });
 
+// The channel table used to draw every row in the guide at once. It pages now: a hundred matching rows and one
+// Show more, with a kind row and the two state filters composed with the search, and the bulk buttons over the
+// rows drawn. A browser cannot be driven from here, so the order and the slice are read as text.
+test('the channel table pages and filters what it draws', () => {
+  const channelsTab = web.slice(web.indexOf('async function tabChannels(body)'), web.indexOf('const put = (body) => api'));
+  const table = channelsTab.slice(channelsTab.indexOf('function drawTable(chans)'), channelsTab.indexOf("const newBtn = h('button'"));
+  assert.ok(web.includes('let chanDrawn = 100'), 'the drawn count is not module state');
+  assert.ok(table.includes('list.slice(0, chanDrawn)'), 'the table draws every matching row instead of a page');
+  assert.ok(table.includes('chanDrawn += 100') && table.includes('Show more'), 'Show more does not draw the next hundred rows');
+  for (const label of ['All', 'Movies', 'TV', 'Music', 'Radio', 'Live']) {
+    assert.ok(table.includes(`'${label}'`), `the kind row has no ${label} filter`);
+  }
+  assert.ok(table.includes('Empty only') && table.includes('c.item_count'), 'Empty only is not composed with the rows');
+  assert.ok(table.includes('Disabled only') && table.includes('c.enabled'), 'Disabled only is not composed with the rows');
+  assert.ok(table.includes('Enable shown') && table.includes('Disable shown'), 'the bulk buttons are gone');
+  assert.ok(table.includes("tbody.querySelectorAll('.chrow')"), 'the bulk buttons do not act on the rows drawn');
+  assert.match(rule('.chfilters'), /flex-wrap: wrap/, 'the filter row cannot wrap inside the dialog');
+});
+
 // The playlist link had two doors on the Channels tab - one that installed the whole list as a source, and
 // one that previewed the same list and made a channel per tick - so the same address was asked for twice,
 // with two status lines and no way to tell which one the owner wanted. One block now asks once and offers

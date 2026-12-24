@@ -473,6 +473,7 @@ how much of it a channel costs.
 |---|---|---|
 | `streamHeight` | 480 / 576 / 720 / 1080 | sets the encoded height and its bitrate ceiling: 1500 / 2000 / 3000 / 6000 kbit/s (`src/hw.js:20`) |
 | `pauseBufferMinutes` | 10 by default, 0-30 | how far back a viewer may rewind; the window lives on the server, so rewinding costs no extra upstream |
+| `uploadMbps` | 10 by default, 2-1000 | the upload budget for remote on-demand HLS; the ladder uses 80% of it and picks the highest rung under that, while a LAN client keeps the original file |
 
 | Height | Ceiling | Throughput per hour, at the ceiling |
 |---|---|---|
