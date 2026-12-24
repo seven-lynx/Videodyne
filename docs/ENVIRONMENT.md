@@ -109,10 +109,10 @@ Diagnostics tab shows the same note.
 | Piper, a voice, or a voice this engine cannot load | announcements are skipped and the program plays. **Setup ▸ Presentation** names a voice that cannot be used and leaves it out of the picker rather than installing it and saying nothing: the pinned Piper refuses a model whose `phoneme_id_map` names a phoneme with more than one codepoint, which is what the voice library's 2026-11-09 and 2026-12-01 retrains produced for every British voice but Cori, and what kept the announcer silent while the voice looked installed |
 | `ffmpeg` | nothing plays — the test card is also produced by ffmpeg, so this is fatal in practice |
 | a GPU | x264 |
-| a font file | captions, the channel bug's text fallback and the ident card lose their text |
+| a font file | captions, the channel bug's text fallback and the ident card lose their text. The **Setup ▸ Diagnostics** Font row installs DejaVuSans-Bold into `<config>/fonts`; this is the rarest of the four, because the container ships `fonts-dejavu-core` and Windows has `arialbd` |
 
-Three of these the server can fetch itself. **Setup ▸ Diagnostics** puts an **Install** button on a
-missing `yt-dlp`, encoder or Piper row, and **Setup ▸ Presentation** offers Piper beside the sentence that
+Four of these the server can fetch itself. **Setup ▸ Diagnostics** puts an **Install** button on a
+missing `yt-dlp`, encoder, Piper or Font row, and **Setup ▸ Presentation** offers Piper beside the sentence that
 says announcements are off; each button says the size before it is pressed. Every fetch is pinned to one
 immutable release and the digest is checked before the archive is unpacked (`src/tools.js`), the build
 lands in the config folder (`<config>/piper`, `<config>/bin`, `<config>/ffmpeg`, `<config>/fonts`), and the

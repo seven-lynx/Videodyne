@@ -57,6 +57,14 @@ test('the Diagnostics note says a channel on air keeps the binaries it started w
     'the note promises a running channel changes the binary under it');
 });
 
+test('the Diagnostics Font row gains the install press when the font is missing', () => {
+  assert.ok(rows.includes('const fontRow = (font)'), 'the Font row has no builder for its press');
+  assert.ok(rows.includes('const tool = served && served.font'), 'the Font row does not read the server answer');
+  assert.ok(rows.includes("attachPress(row, tool, 'font')"), 'the Font row has no press');
+  assert.ok(diag.includes('binaries.fontRow(st.font)'), 'the Diagnostics tab still draws the old static Font row');
+  assert.ok(!diag.includes("row('Font', fontOk"), 'the static Font row is still there');
+});
+
 test('both pages read /api/tools, and only a local window prefers the shell', () => {
   for (const [where, tab] of [['Diagnostics', diag], ['Presentation', pres]]) {
     assert.ok(tab.includes("api('/api/tools').catch(() => null)"),
