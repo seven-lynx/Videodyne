@@ -32,7 +32,7 @@ import { inferChannels, musicGenres, syncLiveChannels, talkPerTitle, setChannelN
 import { checkStreams, isUrl, isTwitch, previewSource, ensurePickLibrary, parsePick, syncIptvLibrary, installAntenna } from './iptv.js';
 import { loadPlaces, placeByCode } from './places.js';
 import { discover, forgetSource, normalizeUrl, sameServer } from './mediaserver.js';
-import { discoverPlex, plexClientId } from './plex.js';
+import { discoverPlex, plexClientId } from './plex.js'; import { registerPlexAuth } from './plexauth.js';
 import { subsonicDiscover } from './navidrome.js';
 import { ensureSchedule, ensureChannelSchedule, rescheduleFuture, coverageOf } from './scheduler.js';
 import { probePending } from './media.js';
@@ -177,7 +177,7 @@ const isPlex = (b) => b?.kind === 'plex';
 const findSource = (b) => (isPlex(b) ? discoverPlex(normalizeUrl(b.url), b.token, { clientId: plexClientId(db) })
   : isNavidrome(b) ? subsonicDiscover(b.url, b.username, b.password, normalizeUrl)
   : discover(b?.url, b?.token, b?.userId));
-const publicSource = ({ salt, token, ...rest }) => rest; // credentials never go back to the browser
+const publicSource = ({ salt, token, conns, ...rest }) => rest; // credentials and the Plex connection list never go back to the browser
 app.post('/api/sources/discover', async (req, reply) => {
   try { return publicSource(await findSource(req.body)); } catch (e) { return reply.code(400).send({ error: e.message }); }
 });
@@ -578,7 +578,7 @@ registerVod(app, db);
 // What the pop-up cache holds, and the ASS a track would burn (src/popups.js, POP/P11)
 registerPopups(app, db, { W: cfg.width, H: cfg.height });
 // The audio track a channel is broadcasting in, and whether the choice is pinned to its show (src/tracks.js)
-registerTracks(app, db);
+registerTracks(app, db); registerPlexAuth(app, db); // Plex sign-in with a strong pin (src/plexauth.js)
 // Station logos from tv-logos, fetched in the background (src/logodl.js)
 registerLogodl(app, db);
 // What this connection actually is: the LAN addresses, the public address on demand and the TLS state above

@@ -11,6 +11,15 @@ here.
 
 ## [Unreleased]
 
+- **Plex signs in with a code instead of a pasted token.** Setup > Libraries > Plex gains **Sign in to
+  Plex**: the server asks plex.tv for a strong pin (`requestPin`), shows the code and the
+  `app.plex.tv/auth` link, polls until the viewer authorises it (`pollPin`), then stores one source
+  whose `conns` lists the account's server connections - local, remote and relay - from
+  `plex.tv/api/v2/resources` (`resources`); the token stays on the server and no response body
+  carries it, and `conns` is stripped like the token. A plex.tv that cannot be reached leaves the
+  token field as the fallback. Routes: `POST /api/sources/plex/pin`, `GET /api/sources/plex/pin/:id`,
+  `POST /api/sources/plex/claim`; `sources.conns` is an additive column in `SCHEMA` and `migrate()`.
+  Proved by `node --test test/plexauth.test.js test/api-docs.test.js`.
 - **The Windows installer check is one command.** `node tools/installer-check.mjs` rebuilds
   `desktop/dist/Videodyne-Desktop-<version>-win-setup.exe`, records its sha256 and the two install
   folders in `desktop/dist/installer-check.json`, and prints the Full and Lite walkthrough for the
