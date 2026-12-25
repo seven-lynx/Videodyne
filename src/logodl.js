@@ -1,5 +1,5 @@
 // The station logo on screen comes from tv-logo/tv-logos, a community catalogue of transparent PNGs
-// organised by country, plus `misc/media` for the streaming services (Netflix, Apple TV+, Max, Hulu,
+// organised by country under `countries/`, plus `misc/media` for the streaming services (Netflix, Apple TV+, Max, Hulu,
 // Prime Video, Peacock) that a library names far more often than it names a broadcast affiliate. Logos
 // are downloaded on demand into <config>/logos/<channelId>.png, never bundled: the installer would
 // carry 1,828 files the owner does not use, and the artwork is CC BY-SA / CC BY-NC-SA while the marks
@@ -14,17 +14,18 @@ import path from 'node:path';
 import { logoDir, logoFile, saveLogo } from './logos.js';
 
 // `cc` is the suffix a country's files carry (`abc-us.png`); a folder without one is listed as-is
-// (`apple-tv-plus.png`), which is what `misc/media` is.
+// (`apple-tv-plus.png`), which is what `misc/media` is. `dir` is where the folder sits in the
+// repository: the country folders are under `countries/`, `misc/media` is at the root.
 const FOLDERS = [
-  { slug: 'united-states', cc: 'us' },
-  { slug: 'united-kingdom', cc: 'uk' },
-  { slug: 'canada', cc: 'ca' },
-  { slug: 'misc/media', cc: '' },
+  { slug: 'united-states', dir: 'countries/united-states', cc: 'us' },
+  { slug: 'united-kingdom', dir: 'countries/united-kingdom', cc: 'uk' },
+  { slug: 'canada', dir: 'countries/canada', cc: 'ca' },
+  { slug: 'misc/media', dir: 'misc/media', cc: '' },
 ];
 const INDEX = 'https://api.github.com/repos/tv-logo/tv-logos/contents/';
 const RAW = 'https://raw.githubusercontent.com/tv-logo/tv-logos/main/';
 const WEEK = 7 * 24 * 60 * 60 * 1000;
-const CACHE_VERSION = 2; // a cache written before `misc/media` existed is refetched, not trusted
+const CACHE_VERSION = 3; // a listing fetched under the wrong repository path is refetched, not trusted
 const MAX_BYTES = 2 * 1024 * 1024; // the upload limit, so a downloaded logo is one the API would accept
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const UNMATCHED_NAMES = 20; // the panel names a few of them; the count is the whole truth
@@ -106,13 +107,13 @@ export function buildLookup(groups) {
     if (!byCc.has(entry.cc)) byCc.set(entry.cc, entry);
     map.set(key, byCc);
   };
-  for (const { slug, cc } of FOLDERS) {
+  for (const { slug, dir, cc } of FOLDERS) {
     for (const file of groups?.[slug] || []) {
       if (typeof file !== 'string' || !/^[a-z0-9-]+\.png$/i.test(file)) continue;
       if (cc && !file.endsWith(`-${cc}.png`)) continue;
       const base = cc ? file.slice(0, -(cc.length + 5)) : file.slice(0, -4); // `-cc.png`, or `.png`
       if (!base) continue;
-      const entry = { file, slug, cc, base };
+      const entry = { file, slug, dir, cc, base };
       add(exact, base, entry);
       add(compact, base.replace(/-/g, ''), entry);
     }
@@ -222,14 +223,14 @@ export function createLogoDownload(o = {}) {
     if (cached && now() - cached.fetchedAt < indexAge) return cached;
     try {
       const groups = {};
-      await Promise.all(FOLDERS.map(async ({ slug }) => {
-        const r = await doFetch(`${INDEX}${slug}?ref=main`, {
+      await Promise.all(FOLDERS.map(async ({ slug, dir }) => {
+        const r = await doFetch(`${INDEX}${dir}?ref=main`, {
           signal: signal(),
           headers: { 'User-Agent': 'Videodyne', Accept: 'application/vnd.github+json' },
         });
-        if (!r.ok) throw new Error(`tv-logos answered ${r.status} for ${slug}`);
+        if (!r.ok) throw new Error(`tv-logos answered ${r.status} for ${dir}`);
         const list = await r.json();
-        if (!Array.isArray(list)) throw new Error(`tv-logos returned no listing for ${slug}`);
+        if (!Array.isArray(list)) throw new Error(`tv-logos returned no listing for ${dir}`);
         groups[slug] = list.filter((x) => x && x.type === 'file' && /\.png$/i.test(x.name || '')).map((x) => x.name);
       }));
       const fresh = { v: CACHE_VERSION, fetchedAt: now(), groups };
@@ -242,7 +243,7 @@ export function createLogoDownload(o = {}) {
   }
 
   async function fetchPng(hit) {
-    const r = await doFetch(`${RAW}${hit.slug}/${hit.file}`, { signal: signal(), headers: { 'User-Agent': 'Videodyne' } });
+    const r = await doFetch(`${RAW}${hit.dir}/${hit.file}`, { signal: signal(), headers: { 'User-Agent': 'Videodyne' } });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const buf = Buffer.from(await r.arrayBuffer());
     if (buf.length < PNG.length || buf.length > MAX_BYTES || !buf.subarray(0, PNG.length).equals(PNG)) throw new Error('not a usable PNG');

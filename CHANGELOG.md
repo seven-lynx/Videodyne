@@ -11,6 +11,14 @@ here.
 
 ## [Unreleased]
 
+- **Station logos download again.** The logo job asked GitHub for `contents/united-states` and
+  `main/united-states/...`, but the country folders sit under `countries/`, so every listing 404ed
+  and each run failed with "could not reach tv-logos". The folders now carry their repository path
+  (`countries/united-states`, `countries/united-kingdom`, `countries/canada`, `misc/media`) for both
+  the listing and the raw file, and the index cache version is 3. Proved by
+  `node --test test/logo-download.test.js`, whose fetcher serves the real paths and answers 404 to
+  the old ones.
+
 ## [0.7.1] - 2026-12-24
 
 - **The 0.7.0 setup installs again.** The Full / Lite presets declare NSIS install types, and NSIS
