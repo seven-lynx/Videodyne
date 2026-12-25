@@ -13,6 +13,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { cfg } from './config.js';
 import { tx } from './db.js';
+import { syncPlexChannels } from './channels.js';
 
 const arr = (x) => (Array.isArray(x) ? x : x ? [x] : []);
 const covers = () => path.join(cfg.configDir, 'covers');
@@ -327,8 +328,51 @@ export async function scanPlex(db, lib, src, sectionKey, progress = {}, { safeRe
   }
   db.prepare('DELETE FROM shows WHERE library_id=? AND id NOT IN (SELECT DISTINCT show_id FROM items WHERE show_id IS NOT NULL)').run(lib.id);
   db.prepare('UPDATE libraries SET last_scan=? WHERE id=?').run(Date.now(), lib.id);
+  await plexChannels(db, src, lib, sectionKey, tv, doFetch, progress);
   await fetchArt(db, src, lib, want, doFetch);
   progress.link = plexLink(src)?.link ?? null; // which of the server's addresses the scan used, for the owner and the report
+}
+
+/** The `ms://` path a collection or playlist member would have been stored under, resolved to its item id. */
+const memberId = (src, member, pathId) => {
+  const ref = partRef(arr(arr(member?.Media)[0]?.Part)[0]);
+  return ref ? pathId.get(`ms://${src.id}/${ref}`) ?? null : null;
+};
+
+/**
+ * Collections and playlists as channels (PLEX2/P6). A server that does not answer the endpoint, or answers 404,
+ * leaves no channel and does not fail the scan: the films are already stored, and the next scan asks again. A
+ * collection that cannot be read this time is still created, so its number and name are the same after it fills.
+ */
+async function plexChannels(db, src, lib, sectionKey, tv, doFetch, progress = {}) {
+  const pathId = new Map(db.prepare('SELECT path, id FROM items WHERE library_id=?').all(lib.id).map((r) => [r.path, r.id]));
+  const defs = [];
+  try {
+    const mc = (await plexGet(src, `/library/sections/${encodeURIComponent(sectionKey)}/collections`, { doFetch, timeout: 60000 }))?.MediaContainer || {};
+    for (const c of arr(mc.Metadata).slice(0, 200)) {
+      const key = String(c.ratingKey || '');
+      if (!key) continue;
+      let members = [];
+      try {
+        members = arr((await plexGet(src, `/library/sections/${encodeURIComponent(sectionKey)}/collections/${encodeURIComponent(key)}/children`, { doFetch, timeout: 60000 }))?.MediaContainer?.Metadata);
+      } catch { /* still a channel, filled on a later scan */ }
+      defs.push({ key: `plex:collection:${key}`, name: c.title || 'Collection', kind: tv ? 'tv' : 'movie', ids: members.map((m) => memberId(src, m, pathId)).filter((id) => id != null) });
+    }
+  } catch { /* no collections on this server, or none this account can read */ }
+  try {
+    const mc = (await plexGet(src, '/playlists', { doFetch, timeout: 60000 }))?.MediaContainer || {};
+    for (const p of arr(mc.Metadata).slice(0, 200)) {
+      const key = String(p.ratingKey || '');
+      if (!key || /audio/i.test(String(p.playlistType || p.type || ''))) continue;
+      let members = [];
+      try {
+        members = arr((await plexGet(src, `/playlists/${encodeURIComponent(key)}/items`, { doFetch, timeout: 60000 }))?.MediaContainer?.Metadata);
+      } catch { /* filled on a later scan */ }
+      const ids = members.map((m) => memberId(src, m, pathId)).filter((id) => id != null);
+      if (ids.length) defs.push({ key: `plex:playlist:${key}`, name: p.title || 'Playlist', kind: tv ? 'tv' : 'movie', ids });
+    }
+  } catch { /* no playlists endpoint */ }
+  if (defs.length) progress.channels = (progress.channels || 0) + syncPlexChannels(db, src.id, defs);
 }
 
 /** Pictures, downloaded once into the config folder — bounded per scan, so a big library fills in over a few scans. */

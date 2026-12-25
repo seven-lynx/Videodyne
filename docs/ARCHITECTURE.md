@@ -138,7 +138,7 @@ growing another responsibility.
 | 11 | `server.js:993` | a scan 20 s after boot when `scanOnStartup` is on and a library exists |
 
 Two self-tests run before the bind and report through `GET /api/status`: `sqliteProbe` opens a
-throw-away database (`server.js:881`, `db.js:183-190`) and exits 1 if the runtime cannot, and
+throw-away database (`server.js:881`, `db.js:187-194`) and exits 1 if the runtime cannot, and
 `binFound` stats `ffmpeg`, `ffprobe`, `yt-dlp` and Piper on PATH (`server.js:894`) so a missing
 binary is a line on the Diagnostics tab rather than a silent skip.
 

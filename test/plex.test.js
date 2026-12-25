@@ -39,7 +39,7 @@ const MOVIES = [
 const jsonRes = (o, code = 200) => ({ ok: code < 400, status: code, json: async () => o });
 const binRes = (b) => ({ ok: true, status: 200, arrayBuffer: async () => b });
 
-function fake({ down = false, episodes = EPISODES, movies = MOVIES, token = 'tok1', sections } = {}) {
+function fake({ down = false, episodes = EPISODES, movies = MOVIES, token = 'tok1', sections, collections = [] } = {}) {
   const seen = [];
   const f = async (u, opts = {}) => {
     seen.push({ url: u, headers: opts.headers || {} });
@@ -51,6 +51,10 @@ function fake({ down = false, episodes = EPISODES, movies = MOVIES, token = 'tok
       { key: '1', type: 'movie', title: 'Films' }, { key: '2', type: 'show', title: 'Shows' }, { key: '3', type: 'artist', title: 'Music' }] } });
     if (pathname === '/library/sections/2/all') return jsonRes({ MediaContainer: { totalSize: episodes.length, Metadata: episodes } });
     if (pathname === '/library/sections/1/all') return jsonRes({ MediaContainer: { totalSize: movies.length, Metadata: movies } });
+    if (pathname === '/library/sections/1/collections') return jsonRes({ MediaContainer: { Metadata: collections.map((c) => ({ ratingKey: c.ratingKey, title: c.title })) } });
+    const coll = /^\/library\/sections\/1\/collections\/([^/]+)\/children$/.exec(pathname);
+    if (coll) { const c = collections.find((x) => String(x.ratingKey) === coll[1]); return jsonRes({ MediaContainer: { Metadata: c ? c.members : [] } }); }
+    if (pathname === '/playlists') return jsonRes({ MediaContainer: { Metadata: [] } });
     if (/^\/library\/metadata\/[^/]+\/thumb/.test(pathname)) return binRes(Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
     return jsonRes({}, 404);
   };
@@ -59,10 +63,11 @@ function fake({ down = false, episodes = EPISODES, movies = MOVIES, token = 'tok
 }
 
 const setup = () => {
-  const db = openDb(fs.mkdtempSync(path.join(dir, 'db-')));
+  const base = fs.mkdtempSync(path.join(dir, 'db-'));
+  const db = openDb(base);
   db.prepare('INSERT INTO sources(kind,name,url,token) VALUES(?,?,?,?)').run('plex', 'Test Plex', PLEX, 'tok1');
   const add = (name, key, type) => Number(db.prepare('INSERT INTO libraries(name,path,type) VALUES(?,?,?)').run(name, `ms://1/${key}`, type).lastInsertRowid);
-  return { db, tv: add('Shows', '2', 'tv'), films: add('Films', '1', 'movies') };
+  return { db, base, tv: add('Shows', '2', 'tv'), films: add('Films', '1', 'movies') };
 };
 const scan = (db, lib, key, doFetch, progress = { files: 0, changed: 0 }) =>
   scanPlex(db, db.prepare('SELECT * FROM libraries WHERE id=?').get(lib), db.prepare('SELECT * FROM sources WHERE id=1').get(), key, progress, { safeRemovals, fetch: doFetch });
@@ -330,5 +335,52 @@ test('GET /api/sources/:id/check answers reachable, link and ms, and is a 404 fo
   assert.equal(typeof body.ms, 'number');
   assert.equal((await app.inject({ method: 'GET', url: '/api/sources/9/check' })).statusCode, 404);
   await app.close();
+});
+
+// A collection is a channel the source defines rather than one the planner infers (PLEX2/P6): the five films
+// become a manual channel, a re-plan and three more scans leave its number and membership alone, and a
+// collection emptied in Plex keeps its row at item_count 0 instead of disappearing.
+const FIVE = Array.from({ length: 5 }, (_, i) => ({
+  ratingKey: `30${i}`, type: 'movie', title: `Slasher ${i + 1}`, year: 1980 + i, duration: 5400000, updatedAt: 300 + i,
+  Genre: [{ tag: 'Horror' }], Media: [{ Part: [{ key: `/library/parts/50${i}/1700000200/film${i}.mkv` }] }],
+}));
+
+test('a Plex collection becomes a channel the planner and three rescans leave alone', async () => {
+  const doFetch = fake({ movies: [...MOVIES, ...FIVE], collections: [{ ratingKey: '900', title: 'Slasher Night', members: FIVE }] });
+  const { db, base, films } = setup();
+  const ch = () => db.prepare('SELECT * FROM channels WHERE key=?').get('plex:collection:900');
+  await scan(db, films, '1', doFetch);
+  const first = ch();
+  assert.ok(first, 'the collection is a channel');
+  assert.equal(first.manual, 1, 'and says the planner did not build it');
+  assert.equal(first.auto_name, 'Slasher Night');
+  assert.equal(first.item_count, 5);
+  assert.ok(first.number >= 1000 && first.number < 2000, `a Plex channel sits in the 1000s, read ${first.number}`);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM channel_items WHERE channel_id=?').get(first.id).n, 5);
+
+  const { inferChannels } = await import('../src/channels.js');
+  inferChannels(db);
+  assert.deepEqual([ch().number, ch().auto_name, ch().item_count], [first.number, 'Slasher Night', 5], 'a re-plan zeroed or renumbered a collection');
+  for (let i = 0; i < 3; i++) await scan(db, films, '1', doFetch);
+  assert.deepEqual([ch().number, ch().item_count], [first.number, 5], 'a rescan moved or emptied the collection');
+
+  db.close();
+  const again = openDb(base);
+  inferChannels(again);
+  const row = again.prepare('SELECT number, auto_name, item_count FROM channels WHERE key=?').get('plex:collection:900');
+  assert.deepEqual({ ...row }, { number: first.number, auto_name: 'Slasher Night', item_count: 5 }, 'the collection did not survive a restart');
+  again.close();
+});
+
+test('a collection emptied in Plex keeps its channel at zero rather than vanishing', async () => {
+  const full = fake({ movies: [...MOVIES, ...FIVE], collections: [{ ratingKey: '900', title: 'Slasher Night', members: FIVE }] });
+  const { db, films } = setup();
+  await scan(db, films, '1', full);
+  const num = db.prepare("SELECT number FROM channels WHERE key='plex:collection:900'").get().number;
+  const empty = fake({ movies: MOVIES, collections: [{ ratingKey: '900', title: 'Slasher Night', members: [] }] });
+  await scan(db, films, '1', empty);
+  const row = db.prepare("SELECT number, item_count FROM channels WHERE key='plex:collection:900'").get();
+  assert.deepEqual({ ...row }, { number: num, item_count: 0 });
+  db.close();
 });
 

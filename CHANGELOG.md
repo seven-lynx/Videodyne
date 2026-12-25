@@ -11,6 +11,14 @@ here.
 
 ## [Unreleased]
 
+- **A Plex collection or playlist becomes a channel.** The scan now reads `/library/sections/{key}/collections`
+  and `/playlists`, and every member already stored becomes a channel of that source: `plex:collection:<id>`
+  or `plex:playlist:<id>`, taking a number from the same 1000s block a Plex channel does. The channel carries
+  `channels.manual=1`, so a re-plan rebuilds every other channel around it and leaves its number, name and
+  members alone, and a collection emptied in Plex keeps its row at `item_count: 0` rather than vanishing. A
+  server that does not answer either endpoint still scans its films. Proved by
+  `node --test test/plex.test.js test/groups.test.js`.
+
 - **A title's second channel and a library's second copy are settings.** Setup > Playback gains two rows:
   a film tagged Horror and Comedy airs on both channels by default, or - with *Airs on one channel only* -
   on the one whose tag is rarest, read as the lowest total seconds and tie-broken by key so a rescan makes
