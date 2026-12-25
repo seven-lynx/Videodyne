@@ -61,7 +61,7 @@ The 5 rendered 404s are marked `*`. Every item below has `items.poster` = `NULL`
   `items.poster` `NULL`, so there is no file for `/api/art/:id` to open.
 - The eleven `starter` rows point at `starter://...` paths and the starter pack writes no
   poster at all; both poster columns are `NULL`.
-- `GET /api/art/:id` (`src/art.js:103-126`) checks only `items.poster` then `shows.poster`
+- `GET /api/art/:id` (`src/art.js:100-122`) checks only `items.poster` then `shows.poster`
   and answers `404` when neither exists. `src/ondemand.js:108` (`s.posterId ??= s._first`)
   gives every series its first episode's id as `posterId` even when no artwork exists, so a
   series with no poster always requests art that can only answer `404`. The 19 no-`posterId`

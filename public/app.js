@@ -1049,15 +1049,9 @@ let artScanAt = 0;
 const art = (item, fallback) => {
   // an empty text node, never `null`: two of the three call sites hand the result straight to `replaceChildren`,
   // which writes a `null` argument out as the word "null"
-  if (!item || noArt.has(item)) return fallback ? fallback() : document.createTextNode('');
-  return h('img', {
-    src: `/api/art/${item}`,
-    onerror: (e) => {
-      noArt.add(item);
-      if (fallback) e.target.replaceWith(fallback());
-      else e.target.style.display = 'none';
-    },
-  });
+  if (item && fallback && noArt.has(item)) return fallback();
+  if (!item || noArt.has(item)) return document.createTextNode('');
+  return h('img', { src: `/api/art/${item}`, onerror: (e) => { noArt.add(item); if (fallback) e.target.replaceWith(fallback()); else e.target.style.display = 'none'; } });
 };
 
 /**

@@ -5,8 +5,8 @@
 // `<config>/covers/thumbs/<id>-<n>.jpg`, then reused until the source file's mtime changes. A
 // failed resize falls back to the original rather than turning a working poster into a 404.
 //
-// The routes live in a register function for the reason src/guide.js gives: server.js listens at
-// import, so a register function is the only shape a test can drive without binding a port.
+// The reply is a function rather than a route registration for the reason src/guide.js gives:
+// server.js listens at import, so the handler is the shape a test can drive without binding a port.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,6 +20,7 @@ export const ART_WIDTHS = Object.freeze([240, 480]);
 export const THUMB_MAX_AGE = 7 * 24 * 60 * 60;
 
 const RESIZE_TIMEOUT_MS = 15000;
+const inflight = new Map();
 
 /** The content type an original poster file is served with. */
 export function artType(file) {
@@ -61,65 +62,61 @@ function posterOf(db, id) {
   return file ? { id: r.iid, file } : null;
 }
 
+async function thumbnail(id, width, src, { thumbs, render }) {
+  const target = path.join(thumbs, `${id}-${width}.jpg`);
+  let srcMtime;
+  try { srcMtime = fs.statSync(src).mtimeMs; } catch { return null; }
+  try {
+    const t = fs.statSync(target);
+    if (t.size > 0 && t.mtimeMs >= srcMtime) return target;
+  } catch { /* missing: render it */ }
+  if (inflight.has(target)) return inflight.get(target);
+  const job = (async () => {
+    try { fs.mkdirSync(thumbs, { recursive: true }); } catch { return null; }
+    const tmp = `${target}.${process.pid}.${Date.now()}.tmp.jpg`;
+    let ok = false;
+    try { ok = await render({ src, width, out: tmp }); } catch { ok = false; }
+    if (ok) {
+      try { const t = fs.statSync(tmp); ok = t.size > 0; } catch { ok = false; }
+    }
+    if (!ok) {
+      try { fs.rmSync(tmp, { force: true }); } catch { /* nothing to remove */ }
+      return null;
+    }
+    try { fs.renameSync(tmp, target); } catch {
+      try { fs.rmSync(tmp, { force: true }); } catch { /* nothing to remove */ }
+      return null;
+    }
+    return target;
+  })();
+  inflight.set(target, job);
+  try { return await job; } finally { inflight.delete(target); }
+}
+
 /**
- * Register `GET /api/art/:id`. `render` and `configDir` are injected so tests can prove the cache
+ * Answer `GET /api/art/:id`. `render` and `configDir` are injected so tests can prove the cache
  * without a real ffmpeg or the live config directory.
  */
-export function registerArt(app, db, { configDir = cfg.configDir, render = spawnThumb } = {}) {
+export async function artReply(req, reply, db, { configDir = cfg.configDir, render = spawnThumb } = {}) {
   const thumbs = path.join(configDir, 'covers', 'thumbs');
-  const inflight = new Map();
-
-  async function thumbnail(id, width, src) {
-    const target = path.join(thumbs, `${id}-${width}.jpg`);
-    let srcMtime;
-    try { srcMtime = fs.statSync(src).mtimeMs; } catch { return null; }
-    try {
-      const t = fs.statSync(target);
-      if (t.size > 0 && t.mtimeMs >= srcMtime) return target;
-    } catch { /* missing: render it */ }
-    if (inflight.has(target)) return inflight.get(target);
-    const job = (async () => {
-      try { fs.mkdirSync(thumbs, { recursive: true }); } catch { return null; }
-      const tmp = `${target}.${process.pid}.${Date.now()}.tmp.jpg`;
-      let ok = false;
-      try { ok = await render({ src, width, out: tmp }); } catch { ok = false; }
-      if (ok) {
-        try { const t = fs.statSync(tmp); ok = t.size > 0; } catch { ok = false; }
-      }
-      if (!ok) {
-        try { fs.rmSync(tmp, { force: true }); } catch { /* nothing to remove */ }
-        return null;
-      }
-      try { fs.renameSync(tmp, target); } catch {
-        try { fs.rmSync(tmp, { force: true }); } catch { /* nothing to remove */ }
-        return null;
-      }
-      return target;
-    })();
-    inflight.set(target, job);
-    try { return await job; } finally { inflight.delete(target); }
-  }
-
-  app.get('/api/art/:id', async (req, reply) => {
-    const art = posterOf(db, req.params.id);
-    if (!art) return reply.code(404).send();
-    const width = Number(req.query?.w);
-    if (ART_WIDTHS.includes(width)) {
-      const target = await thumbnail(art.id, width, art.file);
-      if (target) {
-        try {
-          const t = fs.statSync(target);
-          const etag = `"${art.id}-${width}-${Math.round(t.mtimeMs)}-${t.size}"`;
-          const headers = {
-            ETag: etag,
-            'Cache-Control': `public, max-age=${THUMB_MAX_AGE}`,
-          };
-          const seen = String(req.headers['if-none-match'] || '').split(',').map((s) => s.trim());
-          if (seen.includes(etag)) return reply.code(304).headers(headers).send();
-          return reply.headers(headers).type('image/jpeg').send(fs.createReadStream(target));
-        } catch { /* fall back to the original below */ }
-      }
+  const art = posterOf(db, req.params.id);
+  if (!art) return reply.code(404).send();
+  const width = Number(req.query?.w);
+  if (ART_WIDTHS.includes(width)) {
+    const target = await thumbnail(art.id, width, art.file, { thumbs, render });
+    if (target) {
+      try {
+        const t = fs.statSync(target);
+        const etag = `"${art.id}-${width}-${Math.round(t.mtimeMs)}-${t.size}"`;
+        const headers = {
+          ETag: etag,
+          'Cache-Control': `public, max-age=${THUMB_MAX_AGE}`,
+        };
+        const seen = String(req.headers['if-none-match'] || '').split(',').map((s) => s.trim());
+        if (seen.includes(etag)) return reply.code(304).headers(headers).send();
+        return reply.headers(headers).type('image/jpeg').send(fs.createReadStream(target));
+      } catch { /* fall back to the original below */ }
     }
-    return reply.header('Cache-Control', 'public, max-age=86400').type(artType(art.file)).send(fs.createReadStream(art.file));
-  });
+  }
+  return reply.header('Cache-Control', 'public, max-age=86400').type(artType(art.file)).send(fs.createReadStream(art.file));
 }

@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import Fastify from 'fastify';
 import { openDb } from '../src/db.js';
-import { registerArt, ART_WIDTHS, THUMB_MAX_AGE, thumbArgs } from '../src/art.js';
+import { artReply, ART_WIDTHS, THUMB_MAX_AGE, thumbArgs } from '../src/art.js';
 import { browse, rows, series, continueWatching, positionOf, recordProgress, registerOnDemand, dayOf, shuffled, watchlistOf, addToWatchlist, removeFromWatchlist } from '../src/ondemand.js';
 
 // The On Demand view reads the same two tables the guide does, but nothing it shows ever went through
@@ -724,11 +724,16 @@ function artFixture(prefix = 'videodyne-art-') {
   return { dir, media, db, film, episode, src, renderer, done };
 }
 
+function artApp(db, opts) {
+  const app = Fastify();
+  app.get('/api/art/:id', (req, reply) => artReply(req, reply, db, opts));
+  return app;
+}
+
 test('art serves the original without w, and a missing poster is 404', async () => {
   const { dir, db, film, episode, renderer, done } = artFixture();
-  const app = Fastify();
   const r = renderer();
-  registerArt(app, db, { configDir: dir, render: r.render });
+  const app = artApp(db, { configDir: dir, render: r.render });
   try {
     const plain = await app.inject({ method: 'GET', url: `/api/art/${film}` });
     assert.equal(plain.statusCode, 200);
@@ -743,9 +748,8 @@ test('art serves the original without w, and a missing poster is 404', async () 
 
 test('art?w=240 renders a thumbnail once, serves it from cache with an ETag, and re-renders when the source mtime changes', async () => {
   const { dir, db, film, src, renderer, done } = artFixture();
-  const app = Fastify();
   const r = renderer();
-  registerArt(app, db, { configDir: dir, render: r.render });
+  const app = artApp(db, { configDir: dir, render: r.render });
   try {
     assert.deepEqual([...ART_WIDTHS], [240, 480], 'the closed set is the two tile widths');
     const first = await app.inject({ method: 'GET', url: `/api/art/${film}?w=240` });
@@ -779,9 +783,8 @@ test('art?w=240 renders a thumbnail once, serves it from cache with an ETag, and
 
 test('art ignores an unknown width and a failed resize falls back to the original, never a 404', async () => {
   const { dir, media, db, film, renderer, done } = artFixture();
-  const app = Fastify();
   const r = renderer();
-  registerArt(app, db, { configDir: dir, render: r.render });
+  const app = artApp(db, { configDir: dir, render: r.render });
   try {
     const unknown = await app.inject({ method: 'GET', url: `/api/art/${film}?w=999` });
     assert.equal(unknown.statusCode, 200);
@@ -793,8 +796,7 @@ test('art ignores an unknown width and a failed resize falls back to the origina
     const lib = db.prepare('SELECT library_id FROM items WHERE id=?').get(film).library_id;
     const broken = Number(db.prepare("INSERT INTO items(library_id,kind,path,title,poster) VALUES (?,'movie',?,?,?)")
       .run(lib, path.join(media, 'broken.mkv'), 'Broken', png).lastInsertRowid);
-    const fail = Fastify();
-    registerArt(fail, db, { configDir: dir, render: async () => false });
+    const fail = artApp(db, { configDir: dir, render: async () => false });
     try {
       const fallback = await fail.inject({ method: 'GET', url: `/api/art/${broken}?w=240` });
       assert.equal(fallback.statusCode, 200, 'a failed resize is still a working poster');

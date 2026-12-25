@@ -16,8 +16,7 @@ import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { cfg, binFound } from './config.js';
 import { openDb, getSettings, setSettings, sqliteProbe, DB_FILE, tx } from './db.js';
-import { registerGuide } from './guide.js';
-import { registerArt } from './art.js';
+import { registerGuide } from './guide.js'; import { artReply } from './art.js';
 import { registerOnDemand } from './ondemand.js';
 import { registerVod, stopVod, vodSessions } from './vod.js';
 import { registerPopups } from './popups.js';
@@ -570,8 +569,6 @@ app.post('/api/channels/custom/live', async (req, reply) => {
 
 // The guide and the "what is on now" answer are one shape, built by src/guide.js from one row mapping
 registerGuide(app, db, { ensure: () => ensureSchedule(db).catch((e) => console.error('guide-triggered plan failed', e)) });
-// Poster and cover art: the original file, or a cached resized JPEG for a tile (src/art.js).
-registerArt(app, db);
 // The library read as a catalogue, beside the guide: a film or a series picked directly, with no
 // channel and no schedule row involved (src/ondemand.js).
 registerOnDemand(app, db);
@@ -653,6 +650,13 @@ app.get('/api/items/:id', async (req, reply) => {
     genres: [...new Set([...JSON.parse(r.genres || '[]'), ...JSON.parse(r.show_genres || '[]')])],
     studios: [...new Set([...JSON.parse(r.studios || '[]'), ...JSON.parse(r.show_studios || '[]')])],
   };
+});
+
+app.get('/api/art/:id', async (req, reply) => {
+  // Poster and cover art: the original file by default, or a cached resized JPEG
+  // thumbnail for one of src/art.js's widths (`?w=`). The lookup and the thumbnail
+  // cache live in src/art.js so the route stays one call.
+  return artReply(req, reply, db);
 });
 
 // ---------------------------------------------------------------- settings & ads
