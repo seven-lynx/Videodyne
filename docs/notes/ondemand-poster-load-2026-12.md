@@ -61,9 +61,31 @@ The 5 rendered 404s are marked `*`. Every item below has `items.poster` = `NULL`
   `items.poster` `NULL`, so there is no file for `/api/art/:id` to open.
 - The eleven `starter` rows point at `starter://...` paths and the starter pack writes no
   poster at all; both poster columns are `NULL`.
-- `GET /api/art/:id` (`src/server.js:655-659`) checks only `items.poster` then `shows.poster`
+- `GET /api/art/:id` (`src/art.js:103-126`) checks only `items.poster` then `shows.poster`
   and answers `404` when neither exists. `src/ondemand.js:108` (`s.posterId ??= s._first`)
   gives every series its first episode's id as `posterId` even when no artwork exists, so a
   series with no poster always requests art that can only answer `404`. The 19 no-`posterId`
   tiles are the other path: a film or series row with `posterId: null` makes no request and
   draws the empty `.odart` box.
+
+## After: cached thumbnails and lazy tiles
+
+Re-measured 2026-12-25 with the same database copy, temporary server and Chromium after
+`GET /api/art/:id?w=240` and the lazy tile landed. The DOM still has 22 rails and 176 tiles;
+the 19 no-posterId and 5 404 tiles are unchanged (the title/year fallback is the next step).
+
+- At the normal 1920x1080 viewport, `loading='lazy'` means opening On Demand requests only the
+  posters in the first view: 10 `/api/art/` requests over 9 distinct ids, 9 `200` and 1 `404`,
+  with 321,638 bytes of poster bodies. The largest is 118,875 bytes, the original hero and info
+  poster (id 11530) that keeps its original by design. Time to the first view's posters painted:
+  cache disabled 1568.4 / 1664.5 / 1539.5 ms (median 1568.4 ms); cache enabled 1535.7 /
+  1620.9 / 1428.7 ms (median 1535.7 ms).
+- With all 22 rails brought into one view (1920x30000, same 176 tiles), the screen loads 148
+  distinct ids over 149 `/api/art/` URLs (143 tile thumbnails plus the original id 11530 for the
+  hero and info card): 144 `200` and 5 `404`, total poster bodies 3,549,834 bytes, largest
+  118,875 bytes. Before the change the same full screen had 77,363,401 bytes of poster bodies; the 143
+  thumbnails are 3,430,959 bytes.
+- Cache disabled on that full screen, the first pass with an empty thumbnail folder took 15,579.6
+  ms; the next two passes reused the thumbnail files and painted in 1,109.9 and 2,311.2 ms. The
+  cache-enabled pass served 144 URLs from the browser cache (the 5 `404`s still hit the server,
+  810 bytes on the wire) in 756.4 / 3064.6 / 1323.8 ms.

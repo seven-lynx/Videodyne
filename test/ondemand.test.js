@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import Fastify from 'fastify';
 import { openDb } from '../src/db.js';
+import { registerArt, ART_WIDTHS, THUMB_MAX_AGE, thumbArgs } from '../src/art.js';
 import { browse, rows, series, continueWatching, positionOf, recordProgress, registerOnDemand, dayOf, shuffled, watchlistOf, addToWatchlist, removeFromWatchlist } from '../src/ondemand.js';
 
 // The On Demand view reads the same two tables the guide does, but nothing it shows ever went through
@@ -694,5 +695,120 @@ test('the catalogue says whether each row has a file, by the rule the vod routes
     fs.rmSync(root, { recursive: true, force: true });
     done();
   }
+});
+
+function artFixture(prefix = 'videodyne-art-') {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  const media = path.join(dir, 'media');
+  fs.mkdirSync(media);
+  const db = openDb(dir);
+  const lib = Number(db.prepare("INSERT INTO libraries(name,path,type) VALUES('Films',?,'movies')").run(media).lastInsertRowid);
+  const src = path.join(media, 'poster.jpg');
+  fs.writeFileSync(src, Buffer.from('original-poster'));
+  const film = Number(db.prepare("INSERT INTO items(library_id,kind,path,title,poster) VALUES (?,'movie',?,?,?)")
+    .run(lib, path.join(media, 'film.mkv'), 'Film', src).lastInsertRowid);
+  const show = Number(db.prepare('INSERT INTO shows(library_id,path,title,poster) VALUES (?,?,?,?)')
+    .run(lib, path.join(media, 'Show'), 'Show', src).lastInsertRowid);
+  const episode = Number(db.prepare("INSERT INTO items(library_id,show_id,kind,path,title,season,episode) VALUES (?,?,'episode',?,?,1,1)")
+    .run(lib, show, path.join(media, 'episode.mkv'), 'Pilot').lastInsertRowid);
+  const renderer = () => {
+    let calls = 0;
+    const render = async ({ width, out }) => {
+      calls += 1;
+      fs.writeFileSync(out, Buffer.from(`thumb-${width}-${calls}`));
+      return true;
+    };
+    return { render, calls: () => calls };
+  };
+  const done = () => { db.close?.(); fs.rmSync(dir, { recursive: true, force: true }); };
+  return { dir, media, db, film, episode, src, renderer, done };
+}
+
+test('art serves the original without w, and a missing poster is 404', async () => {
+  const { dir, db, film, episode, renderer, done } = artFixture();
+  const app = Fastify();
+  const r = renderer();
+  registerArt(app, db, { configDir: dir, render: r.render });
+  try {
+    const plain = await app.inject({ method: 'GET', url: `/api/art/${film}` });
+    assert.equal(plain.statusCode, 200);
+    assert.equal(plain.headers['content-type'], 'image/jpeg');
+    assert.equal(plain.headers['cache-control'], 'public, max-age=86400');
+    assert.equal(plain.rawPayload.toString(), 'original-poster');
+    assert.equal((await app.inject({ method: 'GET', url: '/api/art/99999' })).statusCode, 404);
+    assert.equal((await app.inject({ method: 'GET', url: `/api/art/${episode}` })).statusCode, 200, 'an episode serves its show poster');
+    assert.equal(r.calls(), 0, 'no width, no resize');
+  } finally { await app.close(); done(); }
+});
+
+test('art?w=240 renders a thumbnail once, serves it from cache with an ETag, and re-renders when the source mtime changes', async () => {
+  const { dir, db, film, src, renderer, done } = artFixture();
+  const app = Fastify();
+  const r = renderer();
+  registerArt(app, db, { configDir: dir, render: r.render });
+  try {
+    assert.deepEqual([...ART_WIDTHS], [240, 480], 'the closed set is the two tile widths');
+    const first = await app.inject({ method: 'GET', url: `/api/art/${film}?w=240` });
+    assert.equal(first.statusCode, 200);
+    assert.equal(first.headers['content-type'], 'image/jpeg');
+    assert.equal(first.headers['cache-control'], `public, max-age=${THUMB_MAX_AGE}`);
+    assert.ok(first.headers.etag, 'the thumbnail carries an ETag');
+    assert.equal(first.rawPayload.toString(), 'thumb-240-1');
+    assert.equal(r.calls(), 1, 'one ffmpeg render for the first request');
+    const target = path.join(dir, 'covers', 'thumbs', `${film}-240.jpg`);
+    assert.equal(fs.existsSync(target), true, 'the thumbnail is written under covers/thumbs');
+
+    const second = await app.inject({ method: 'GET', url: `/api/art/${film}?w=240` });
+    assert.equal(second.rawPayload.toString(), 'thumb-240-1');
+    assert.equal(second.headers.etag, first.headers.etag);
+    assert.equal(r.calls(), 1, 'the second request reuses the cached file');
+    const notModified = await app.inject({ method: 'GET', url: `/api/art/${film}?w=240`, headers: { 'if-none-match': first.headers.etag } });
+    assert.equal(notModified.statusCode, 304, 'a matching ETag answers 304');
+    assert.equal(r.calls(), 1);
+
+    fs.utimesSync(target, new Date(2000, 0, 1), new Date(2000, 0, 1));
+    fs.utimesSync(src, new Date(2001, 0, 1), new Date(2001, 0, 1));
+    const changed = await app.inject({ method: 'GET', url: `/api/art/${film}?w=240` });
+    assert.equal(changed.rawPayload.toString(), 'thumb-240-2', 'a newer source mtime regenerates the thumbnail');
+    assert.equal(r.calls(), 2);
+    assert.notEqual(changed.headers.etag, first.headers.etag);
+    await app.inject({ method: 'GET', url: `/api/art/${film}?w=240` });
+    assert.equal(r.calls(), 2, 'and the fresh file is cached again until the next source change');
+  } finally { await app.close(); done(); }
+});
+
+test('art ignores an unknown width and a failed resize falls back to the original, never a 404', async () => {
+  const { dir, media, db, film, renderer, done } = artFixture();
+  const app = Fastify();
+  const r = renderer();
+  registerArt(app, db, { configDir: dir, render: r.render });
+  try {
+    const unknown = await app.inject({ method: 'GET', url: `/api/art/${film}?w=999` });
+    assert.equal(unknown.statusCode, 200);
+    assert.equal(unknown.rawPayload.toString(), 'original-poster');
+    assert.equal(r.calls(), 0, 'a width outside the closed set is not resized');
+
+    const png = path.join(media, 'poster.png');
+    fs.writeFileSync(png, Buffer.from('original-png'));
+    const lib = db.prepare('SELECT library_id FROM items WHERE id=?').get(film).library_id;
+    const broken = Number(db.prepare("INSERT INTO items(library_id,kind,path,title,poster) VALUES (?,'movie',?,?,?)")
+      .run(lib, path.join(media, 'broken.mkv'), 'Broken', png).lastInsertRowid);
+    const fail = Fastify();
+    registerArt(fail, db, { configDir: dir, render: async () => false });
+    try {
+      const fallback = await fail.inject({ method: 'GET', url: `/api/art/${broken}?w=240` });
+      assert.equal(fallback.statusCode, 200, 'a failed resize is still a working poster');
+      assert.equal(fallback.headers['content-type'], 'image/png', 'the original type is kept');
+      assert.equal(fallback.rawPayload.toString(), 'original-png');
+    } finally { await fail.close(); }
+  } finally { await app.close(); done(); }
+});
+
+test('thumbnail args ask ffmpeg for one JPEG frame at the asked width', () => {
+  const args = thumbArgs('in.jpg', 240, 'out.jpg');
+  assert.ok(args.includes('scale=240:-2:flags=lanczos'));
+  assert.equal(args[args.indexOf('-frames:v') + 1], '1');
+  assert.equal(args.at(-1), 'out.jpg');
+  assert.ok(args.includes('-nostdin'));
 });
 

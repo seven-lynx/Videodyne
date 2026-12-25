@@ -11,6 +11,13 @@ here.
 
 ## [Unreleased]
 
+- **On Demand tiles load cached thumbnails.** The tiles ask for `GET /api/art/:id?w=240` instead of
+  streaming the full poster file, and the server renders one 240 or 480 px JPEG per item into
+  `<config>/covers/thumbs/<id>-<w>.jpg` with ffmpeg, answers an `ETag` and a seven-day `max-age`,
+  and reuses the file until the source poster's mtime changes. A resize that fails falls back to the
+  original poster. The hero and info card keep the original. `docs/API.md` documents the parameter and
+  `docs/notes/ondemand-poster-load-2026-12.md` records the measured improvement.
+
 - **Streaming-service logos resolve when the catalog duplicates them.** The tv-logos catalog lists
   several streaming services both under `misc/media` without a suffix and under a country folder
   (`misc/media/disney-plus.png` beside `disney-plus-us.png` and `disney-plus-uk.png`), and the

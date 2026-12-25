@@ -237,6 +237,15 @@ test('the hero draws the poster, its blur, the resume label and two buttons', ()
   assert.match(text(none), /No description|Untitled/);
 });
 
+test('the hero and the info card keep the original art, not the tile thumbnail', () => {
+  const it = { id: 7, kind: 'episode', title: 'Pilot', sub: 'Nightshade', season: 2, episode: 4, runtime: 1800, posterId: 7 };
+  const v = hero(h, art, it, { position: 0, duration: 1800 }, handlers());
+  assert.deepEqual(tagged(v, 'img').map((n) => n.props.src), ['/api/art/7', '/api/art/7'], 'the hero uses the original');
+  const info = odInfo(h, art, { ...it, plot: 'A deputy returns.' }, 'Continue watching').flatMap((n) => tagged(n, 'img'));
+  assert.equal(info.length > 0, true);
+  assert.equal(info.every((n) => n.props.src === '/api/art/7'), true, 'the info card uses the original');
+});
+
 test('the grid draws a tile per film and says nothing about a channel', () => {
   const st = {
     ...newState(), loading: false, items: [
@@ -248,7 +257,10 @@ test('the grid draws a tile per film and says nothing about a channel', () => {
   assert.equal(nodes(g, 'odtile').length, 2);
   assert.equal(nodes(g, 'odbar').length, 1, 'only the tile with a place has a resume bar');
   assert.equal(nodes(g, 'odbar')[0].kids[0].props.style, 'width:17%', '600 of 3600 seconds');
-  assert.equal(tagged(g, 'img')[0].props.src, '/api/art/1');
+  const img = tagged(g, 'img')[0];
+  assert.equal(img.props.src, '/api/art/1?w=240');
+  assert.equal(img.props.loading, 'lazy');
+  assert.equal(img.props.decoding, 'async');
   const seen = text(g);
   assert.match(seen, /Arrival/);
   assert.match(seen, /3 episodes/);

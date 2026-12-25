@@ -24,6 +24,8 @@ export const SCREENS = [['home', 'Home'], ['movies', 'Movies'], ['tv', 'TV Shows
 export const PAGE = 200;
 /** Under this many seconds a stored place is the beginning, not a resume. */
 export const BACK = 5;
+/** The tile poster width `GET /api/art/:id?w=` takes from its closed set (src/art.js). */
+export const TILE_ART_WIDTH = 240;
 
 /** A fresh view: Home, its rails empty and not drawn yet, cursor on the first tile of the first rail. */
 export function newState() {
@@ -270,7 +272,12 @@ function tile(h, art, it, selected, on) {
   // that will not play - the click still opens the detail page, and `odPlay` refuses it without a round trip
   const noFile = it.file === false ? ' nofile' : '';
   return h('div', { class: `odtile ${selected ? 'sel' : ''}${noFile}`, tabindex: '0', onclick: () => on.open(it) },
-    it.posterId ? art(it.posterId) : h('div', { class: 'odart' }),
+    it.posterId
+      ? h('img', {
+          src: `/api/art/${it.posterId}?w=${TILE_ART_WIDTH}`, loading: 'lazy', decoding: 'async',
+          onerror: (e) => { e.target.style.display = 'none'; },
+        })
+      : h('div', { class: 'odart' }),
     h('div', { class: 't' }, it.title),
     h('div', { class: 's' }, tileSub(it)),
     it.position ? resumeBar(h, it.position, it.duration) : null);
