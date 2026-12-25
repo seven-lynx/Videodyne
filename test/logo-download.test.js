@@ -31,10 +31,11 @@ const LISTING = {
   'united-states': ['abc-us.png', 'abc-news-us.png', 'abc-news-hz-us.png', 'a-and-e-us.png', 'disney-plus-us.png',
     'national-geographic-us.png', 'the-cw-us.png', 'adult-swim-us.png', 'discovery-channel-us.png',
     'history-channel-us.png', 'hallmark-channel-us.png', 'sundance-tv-us.png', 'paramount-network-us.png',
-    'usa-us.png'],
-  'united-kingdom': ['bbc-one-uk.png', 'channel-4-uk.png', 'itv-1-uk.png', 'sky-one-uk.png'],
-  canada: ['cbc-ca.png', 'city-tv-ca.png', 'ctv-ca.png'],
-  'misc/media': ['apple-tv-plus.png', 'amazon-prime-video.png', 'hulu.png', 'max.png', 'hbo-max.png', 'netflix.png',
+    'usa-us.png', 'cbs-logo-white-us.png', 'tnt-us.png'],
+  'united-kingdom': ['bbc-one-uk.png', 'channel-4-uk.png', 'itv-1-uk.png', 'sky-one-uk.png', 'itv-uk.png',
+    'sky-atlantic-uk.png'],
+  canada: ['cbc-ca.png', 'city-tv-ca.png', 'ctv-ca.png', 'history-channel-ca.png'],
+  'misc/media': ['apple-tv-plus.png', 'amazon-prime-video.png', 'amazon.png', 'hulu.png', 'max.png', 'hbo-max.png', 'netflix.png',
     'paramount-plus.png', 'peacock.png'],
 };
 // The repository path each listing is served from, and the cache group it fills.
@@ -165,7 +166,8 @@ test('every real network in the catalogue matches, the streaming services includ
   // The catalogue spells these with a word a tag drops, or without one a tag keeps.
   assert.equal(found('Adult Swim'), 'adult-swim-us.png');
   assert.equal(found('Discovery'), 'discovery-channel-us.png');
-  assert.equal(found('History'), 'history-channel-us.png');
+  assert.equal(found('History Canada'), 'history-channel-ca.png');
+  assert.equal(found('History'), null, 'history-channel is in US and CA, and the name says neither');
   assert.equal(found('Hallmark'), 'hallmark-channel-us.png');
   assert.equal(found('Sundance'), 'sundance-tv-us.png');
   assert.equal(found('Paramount Network'), 'paramount-network-us.png');
@@ -180,6 +182,30 @@ test('a base in two countries is skipped unless the name says which one', () => 
   assert.equal(matchLogo('Foo', buildLookup({ 'united-states': ['foo-us.png'], canada: ['foo-ca.png'] })), null);
   assert.equal(matchLogo('CBC', both).file, 'cbc-ca.png');
   assert.equal(matchLogo('CBC', buildLookup({ 'united-states': ['cbc-us.png'] })).file, 'cbc-us.png');
+});
+
+test('a sub-brand gets its parent mark, a direct match carries no via, an unlisted name stays null', () => {
+  const lookup = buildLookup(LISTING);
+  const parent = matchLogo('CBS All Access', lookup);
+  assert.equal(parent.file, 'cbs-logo-white-us.png');
+  assert.equal(parent.via, 'parent');
+  assert.equal(matchLogo('ABC', lookup).file, 'abc-us.png');
+  assert.equal(matchLogo('ABC', lookup).via, undefined, 'a direct match never carries via');
+  // The measured (a) spellings: the catalog carries the file under another base.
+  assert.equal(matchLogo('ABC (US)', lookup).file, 'abc-us.png');
+  assert.equal(matchLogo('CBS', lookup).file, 'cbs-logo-white-us.png');
+  assert.equal(matchLogo('History Canada', lookup).file, 'history-channel-ca.png', 'the name says Canada, so the hint picks the CA file');
+  assert.equal(matchLogo('Sky Atlantic (UK)', lookup).file, 'sky-atlantic-uk.png');
+  assert.equal(matchLogo('TNT (US)', lookup).file, 'tnt-us.png');
+  // The measured (b) parents.
+  assert.equal(matchLogo('Amazon Freevee', lookup).file, 'amazon.png');
+  assert.equal(matchLogo('Amazon Freevee', lookup).via, 'parent');
+  assert.equal(matchLogo('ITVX', lookup).file, 'itv-uk.png');
+  assert.equal(matchLogo('ITVX', lookup).via, 'parent');
+  assert.equal(matchLogo('Space', lookup).file, 'ctv-ca.png');
+  assert.equal(matchLogo('Space', lookup).via, 'parent');
+  // No table row, no match: nothing is guessed.
+  assert.equal(matchLogo('CBS All Access Plus', lookup), null);
 });
 
 test('only the owner’s own library channels are eligible', () => {

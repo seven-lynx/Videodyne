@@ -46,7 +46,7 @@ export function normalizeName(s) {
 // these is ambiguous and is skipped, because the wrong network's mark is worse than no mark.
 const HINTS = [
   [/\b(?:bbc|itv\d*|channel[ -]?[45]|e4|sky|dave|quest|film4|more4|4seven|5usa|5star|blaze)\b/i, 'uk'],
-  [/\b(?:cbc|ctv|city ?tv|tsn|sportsnet|crave|showcase|treehouse|ytv|teletoon)\b/i, 'ca'],
+  [/\b(?:cbc|ctv|city ?tv|tsn|sportsnet|crave|showcase|treehouse|ytv|teletoon|canada)\b/i, 'ca'],
 ];
 function countryHint(name) {
   for (const [re, cc] of HINTS) if (re.test(String(name))) return cc;
@@ -65,6 +65,24 @@ const ALIASES = new Map([
   ['prime', 'amazon-prime-video'],
   ['prime-video', 'amazon-prime-video'],
   ['amazon-prime', 'amazon-prime-video'],
+  // The library writes a country in the name, or the catalogue writes the network under a longer
+  // base (`CBS` is `cbs-logo-white-us.png`, `TNT (US)` is `tnt-us.png`).
+  ['abc-us', 'abc'],
+  ['cbs', 'cbs-logo-white'],
+  ['history-canada', 'history-channel'],
+  ['sky-atlantic-uk', 'sky-atlantic'],
+  ['tnt-us', 'tnt'],
+]);
+
+// A sub-brand or retired service with no logo of its own takes its parent network's mark, and only
+// the pairs measured in docs/notes/logo-misses-2026-12.md belong here: an unlisted name stays
+// unmatched because the wrong network's mark is worse than none. Targets are catalogue bases and go
+// through ALIASES, so `cbs` finds `cbs-logo-white`. A match found this way carries `via: 'parent'`.
+const PARENTS = new Map([
+  ['cbs-all-access', 'cbs'],
+  ['amazon-freevee', 'amazon'],
+  ['itvx', 'itv'],
+  ['space', 'ctv'],
 ]);
 
 /**
@@ -137,7 +155,14 @@ export function matchLogo(name, lookup) {
     const hint = countryHint(name);
     return (hint && hits.get(hint)) || null;
   }
-  return null;
+  const parent = PARENTS.get(norm);
+  if (!parent) return null;
+  const hits = hitsFor(parent, lookup);
+  if (!hits) return null;
+  if (hits.size === 1) return { ...[...hits.values()][0], via: 'parent' };
+  const hint = countryHint(name);
+  const chosen = hint && hits.get(hint);
+  return chosen ? { ...chosen, via: 'parent' } : null;
 }
 
 /**

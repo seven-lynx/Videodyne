@@ -11,6 +11,15 @@ here.
 
 ## [Unreleased]
 
+- **Unmatched station logos fall back to a parent network.** `matchLogo` adds the measured spelling
+  aliases (`ABC (US)` -> `abc-us.png`, `CBS` -> `cbs-logo-white-us.png`, `History Canada` ->
+  `history-channel-ca.png`, `Sky Atlantic (UK)` -> `sky-atlantic-uk.png`, `TNT (US)` -> `tnt-us.png`)
+  and a small parent table (`CBS All Access` -> `cbs`, which resolves through the alias to
+  `cbs-logo-white-us.png`; `Amazon Freevee` -> `amazon`; `ITVX` -> `itv`; `Space` -> `ctv`), tried
+  only after every direct spelling misses and carrying `via: 'parent'`. An unlisted name and a base
+  in two countries without a country hint stay unmatched. Proved by
+  `node --test test/logo-download.test.js`; the measurement is `docs/notes/logo-misses-2026-12.md`.
+
 - **Station logos download again.** The logo job asked GitHub for `contents/united-states` and
   `main/united-states/...`, but the country folders sit under `countries/`, so every listing 404ed
   and each run failed with "could not reach tv-logos". The folders now carry their repository path
