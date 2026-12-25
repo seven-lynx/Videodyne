@@ -22,8 +22,11 @@ const GH = 'https://api.github.com/repos/tv-logo/tv-logos/contents/';
 const RAW = 'https://raw.githubusercontent.com/tv-logo/tv-logos/main/';
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
 // The four listings the job reads, with the names the catalogue really carries: a country file ends in
-// its country, and `misc/media` is the streaming services, which carry no suffix at all. `usa-network`
-// is here on purpose as the name that does NOT exist - `usa-us.png` is what a strip of the word finds.
+// its country, and `misc/media` is the streaming services, which carry no suffix at all. The country
+// folders live under `countries/` in the repository (the root lists `countries`, `misc` and
+// `utilities`), which is why the mock serves `contents/countries/<slug>` and 404s the bare slug.
+// `usa-network` is here on purpose as the name that does NOT exist - `usa-us.png` is what a strip of
+// the word finds.
 const LISTING = {
   'united-states': ['abc-us.png', 'abc-news-us.png', 'abc-news-hz-us.png', 'a-and-e-us.png', 'disney-plus-us.png',
     'national-geographic-us.png', 'the-cw-us.png', 'adult-swim-us.png', 'discovery-channel-us.png',
@@ -34,6 +37,16 @@ const LISTING = {
   'misc/media': ['apple-tv-plus.png', 'amazon-prime-video.png', 'hulu.png', 'max.png', 'hbo-max.png', 'netflix.png',
     'paramount-plus.png', 'peacock.png'],
 };
+// The repository path each listing is served from, and the cache group it fills.
+const PATHS = {
+  'countries/united-states': 'united-states',
+  'countries/united-kingdom': 'united-kingdom',
+  'countries/canada': 'canada',
+  'misc/media': 'misc/media',
+};
+const slugOf = (path) => PATHS[path] || null;
+const realRaw = (rel) => /^countries\/(?:united-states|united-kingdom|canada)\/[^/]+\.png$/.test(rel)
+  || /^misc\/media\/[^/]+\.png$/.test(rel);
 
 function fixture() {
   const db = new DatabaseSync(':memory:');
@@ -74,7 +87,7 @@ const tempCache = (t) => {
 
 const writeIndex = (cacheFile, listing = LISTING, fetchedAt = FIXED) => {
   fs.mkdirSync(path.dirname(cacheFile), { recursive: true });
-  fs.writeFileSync(cacheFile, JSON.stringify({ v: 2, fetchedAt, groups: listing }));
+  fs.writeFileSync(cacheFile, JSON.stringify({ v: 3, fetchedAt, groups: listing }));
 };
 
 function fetcher(o = {}) {
@@ -83,10 +96,13 @@ function fetcher(o = {}) {
     calls.push(url);
     if (url.startsWith(GH)) {
       if (o.indexError) throw new Error(o.indexError);
-      const slug = url.slice(GH.length).split('?')[0];
+      const path = url.slice(GH.length).split('?')[0];
+      const slug = slugOf(path);
+      if (!slug) return { ok: false, status: 404, json: async () => ({ message: 'Not Found' }) };
       return { ok: true, status: 200, json: async () => (o.listing || LISTING)[slug].map((name) => ({ name, type: 'file' })) };
     }
     if (url.startsWith(RAW)) {
+      if (!realRaw(url.slice(RAW.length))) return { ok: false, status: 404 };
       if (o.failOne && url.endsWith(`/${o.failOne}`)) return { ok: false, status: 500 };
       if (o.init) o.init(init);
       return { ok: true, status: 200, arrayBuffer: async () => PNG };
@@ -194,6 +210,17 @@ test('a run downloads the matches, keeps an existing logo and skips optional cha
   assert.equal(saved[0].type, 'image/png');
   assert.equal(calls.filter((u) => u.startsWith(GH)).length, 4, 'a listing per group, the services included');
   assert.equal(calls.filter((u) => u.startsWith(RAW)).length, 3);
+  assert.deepEqual(calls.filter((u) => u.startsWith(GH)).sort(), [
+    `${GH}countries/canada?ref=main`,
+    `${GH}countries/united-kingdom?ref=main`,
+    `${GH}countries/united-states?ref=main`,
+    `${GH}misc/media?ref=main`,
+  ], 'the country listings are under countries/, the services under misc/media');
+  assert.deepEqual(calls.filter((u) => u.startsWith(RAW)).sort(), [
+    `${RAW}countries/united-kingdom/bbc-one-uk.png`,
+    `${RAW}countries/united-states/abc-us.png`,
+    `${RAW}misc/media/netflix.png`,
+  ], 'a raw file is fetched from the same repository path as its listing');
   assert.equal(s.candidates, 1, 'Herringbone is still missing');
   assert.ok(fs.existsSync(cacheFile), 'the index is cached for the next run');
 });
@@ -261,7 +288,8 @@ test('cancel stops a job in flight and reports it as cancelled', async (t) => {
   const cacheFile = tempCache(t);
   const slow = async (url, init = {}) => {
     if (url.startsWith(GH)) {
-      const slug = url.slice(GH.length).split('?')[0];
+      const slug = slugOf(url.slice(GH.length).split('?')[0]);
+      if (!slug) return { ok: false, status: 404 };
       return { ok: true, status: 200, json: async () => LISTING[slug].map((name) => ({ name, type: 'file' })) };
     }
     return new Promise((resolve, reject) => {
