@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { openDb, setSettings } from '../src/db.js';
-import { inferChannels } from '../src/channels.js';
+import { inferChannels, CHANNEL_COLUMNS } from '../src/channels.js';
 
 const fresh = () => {
   const db = openDb(fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-grp-')));
@@ -130,4 +130,36 @@ test('films in a mixed films-and-shows channel are not aired in file-name order'
   const inOrder = seq.every((n, i) => i === 0 || n === (seq[i - 1] % 8) + 1);
   assert.equal(inOrder, false, 'alphabetical run: ' + seq.join(','));
   assert.ok(seq.every((n, i) => i === 0 || n !== seq[i - 1]), 'never the same film twice in a row');
+});
+
+test('a Plex source keeps its channels in a numbered block of its own, apart from the folder channel of the same name', () => {
+  // Two horror films, one in a folder and one behind a Plex source: both are `movie:genre:horror`, so the
+  // planner has to keep them apart by where they came from - a suffix on the key, a source on the row and a
+  // number from the 1000s - and three rescans must not move either number or name (PLEX2/P4).
+  const { lib, movie, db } = fresh();
+  const src = Number(db.prepare("INSERT INTO sources(kind,name,url) VALUES('plex','Plex','http://plex.local:32400')").run().lastInsertRowid);
+  const plexLib = Number(db.prepare("INSERT INTO libraries(name,path,type) VALUES('Plex Movies',?,'movies')").run(`ms://${src}/1`).lastInsertRowid);
+  const folder = lib('Films', 'movies');
+  movie(folder, 'The Folder Horror', 'Horror');
+  movie(plexLib, 'The Plex Horror', 'Horror');
+  const rows = () => db.prepare(`SELECT ${CHANNEL_COLUMNS} FROM channels WHERE item_count>0 ORDER BY number`).all();
+
+  inferChannels(db);
+  const first = rows();
+  const horror = first.filter((c) => c.key.includes('genre:horror'));
+  assert.equal(horror.length, 2, `one horror channel per source: ${first.map((c) => c.key)}`);
+  const local = horror.find((c) => !c.source_id), plex = horror.find((c) => c.source_id);
+  assert.ok(local && plex, 'both channels carry their own row');
+  assert.notEqual(local.key, plex.key);
+  assert.equal(local.name, plex.name, 'both keep the plain name: the number and the source tell them apart');
+  assert.ok(local.number >= 300 && local.number < 400, `the folder channel stays in its band, read ${local.number}`);
+  assert.ok(plex.number >= 1000 && plex.number < 2000, `the Plex channel sits in the 1000s, read ${plex.number}`);
+  assert.equal(plex.source_id, src);
+  assert.equal(plex.source_name, 'Plex', 'the row carries the name the guide and the tuner draw');
+  assert.equal(local.source_name, null);
+
+  for (let i = 0; i < 3; i++) {
+    inferChannels(db);
+    assert.deepEqual(rows().map((c) => [c.key, c.name, c.number]), first.map((c) => [c.key, c.name, c.number]), `rescan ${i + 1} moved a channel`);
+  }
 });

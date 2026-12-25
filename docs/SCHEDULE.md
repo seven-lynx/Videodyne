@@ -16,7 +16,7 @@ program is usually several blocks — the content slices and the adverts between
 | prune cut-off | 3 h | everything that ended earlier is deleted (`scheduler.js:612-619`) |
 | top-up | every 10 min | `server.js:983`; a broadcaster that finds a hole calls `ensureChannelSchedule` for its own channel |
 
-The 14-hour horizon is the reason `iptvout.js` asks for 14 hours of guide (`iptvout.js:43`): asking
+The 14-hour horizon is the reason `iptvout.js` asks for 14 hours of guide (`iptvout.js:44`): asking
 for more leaves an IPTV player's grid blank at the end.
 
 ## 2. One channel at a time, never two planners
@@ -67,7 +67,7 @@ So a window promises this, and only this:
 `N` is the horizon divided by what a program costs: roughly 27 to 37 entries of 22-minute episodes, 16
 to 18 of 44-minute ones, single figures for films. A library bigger than that is a library bigger than
 the channel, and the answer is another channel rather than a longer window — the guide and the XMLTV
-feed are both fourteen hours (`iptvout.js:43`), so planning further ahead fills a player's grid with
+feed are both fourteen hours (`iptvout.js:44`), so planning further ahead fills a player's grid with
 what it will not read.
 
 Two more things that look like bugs and are not. An episodic show spends **one turn per episode**, so

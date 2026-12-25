@@ -6,7 +6,7 @@ Everything a user toggles lives in the `settings` table, one row per key, and ev
 
 ## How a value is stored, validated and read
 
-`fitSetting` (`db.js:363-381`) is the single gate, applied on the way in *and* on the way out:
+`fitSetting` (`db.js:367-385`) is the single gate, applied on the way in *and* on the way out:
 
 | Declared type | Accepted | Rejected |
 |---|---|---|
@@ -14,7 +14,7 @@ Everything a user toggles lives in the `settings` table, one row per key, and ev
 | number | finite, coerced; clamped to `RANGES`, or restricted to `ENUMS` when the key has one | `null`, `''`, a boolean, `NaN` |
 | string | a member of `ENUMS` when the key has one; `HH:MM` for the two times | anything else |
 
-`setSettings` ignores a value it cannot use rather than writing a default over it (`db.js:390-398`),
+`setSettings` ignores a value it cannot use rather than writing a default over it (`db.js:394-403`),
 and `getSettings` re-fits each stored row, so a hand-edited bad value cannot reach the scheduler. A key
 that is not in `DEFAULTS` is not a setting: it is ignored on write and on read.
 

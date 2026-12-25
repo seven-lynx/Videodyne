@@ -238,7 +238,7 @@ hand-made "one channel" library gets. So a pack is curated the way a group chann
 What that group does not do is add a chip of its own. One chip per group would give every pack a tab
 holding the single channel the TV, Movies or Radio chip already lists, so a group of one channel never
 reaches `channels.grp` as its name (`src/channels.js:459-466`): it carries a **set label** instead.
-`stampChannelSets` (`src/channels.js:485-500`) writes `Signature` on a channel fed by starter packs only
+`stampChannelSets` (`src/channels.js:502-518`) writes `Signature` on a channel fed by starter packs only
 and `Custom` on one built from a group the owner named, and `syncLiveChannels` writes `Antenna` on the
 channels of a place the owner installed from iptv-org (a country, a broadcast area or a city, `Antenna`
 below) - one chip per set, and no chip at all when a set is empty. Both clients build a chip per distinct
@@ -407,6 +407,12 @@ the next free slot in its own band instead of renumbering every channel below it
 | `500-599` | the music video channels (`Cadence`), whose station carries its dial position in its name rather than its number |
 | `600-699` | live channels, one per stream |
 | `800-899` | the radio stations (`Cadence 103.2`) |
+| `1000-1999` | a Plex source's films, then `2000-2999` its television, and a thousand per kind after that: one block per source kind, so a server arrives beside the folders instead of inside their bands |
+
+A channel a media server built also carries `channels.source_id`, which the guide draws as a dim line under the
+channel name and as a chip beside the group chips, and which the tuner puts beside the channel name in
+`tvg-name` and as a second `<display-name>`. A folder guide and a Plex guide can each hold a `Horror`, and
+those three places are how a viewer tells them apart without opening either one.
 
 `number` is assigned when the channel is created (`src/channels.js:164-181`, used at `channels.js:702`), and a
 channel that exists keeps the number it has. `PATCH /api/channels/:id` (`src/server.js:451-461`) lets the
@@ -433,17 +439,17 @@ hundreds of live streams fill `600-799` and then `900` and up, never a number a 
 | the franchise roster, its member patterns and the order it plays in | `src/franchises.js` |
 | the bands, and the number a network reserves | `src/channels.js:146-181` |
 | the one-time pass that lays an existing guide out | `src/channels.js:834` |
-| the music families and the station dial positions | `MUSIC_FAMILIES` (`src/channels.js:195-228`), and the lookup that picks one (`musicFamily`, `channels.js:237-248`) |
+| the music families and the station dial positions | `MUSIC_FAMILIES` (`src/channels.js:212-253`), and the lookup that picks one (`musicFamily`, `channels.js:254-269`) |
 | the genres that reach a channel but no station | `videoOnly` rows in `src/channels.js:217-227` |
 | the music channels the Channels tab offers, the curator behind each, and the ones the owner pasted | `src/music.js` (the rows, `musicCatalog`, `musicOwned`, `channelUrl`, `addMusicLibrary`, `seedPlaylistChannels` for the three rows that air as a channel of their own, `GET /api/music`, `POST /api/music/channels`), `musicGenres` (`src/channels.js`) for the genres a pasted channel may be filed under, `tools/music.mjs` (the check) |
 | a YouTube channel read as music videos: the artist split, the source's genres, and the Videos tab | `artistAndTitle` + `libraryGenres` + `scanUrl` (`src/youtube.js`), `libraries.genres` (`src/db.js:23`), the `youtube_music` branch of `scanLibrary` (`src/scanner.js:186-189`) |
 | the era table | `src/channels.js:283-292` |
 | the catch-alls | `src/channels.js:303-308` |
-| a starter pack's one channel, and the set chip it is under instead | `channel_group` + `group_mode='single'` on its `libraries` row (`src/starter.js`); `stampChannelSets` (`src/channels.js:485-500`) |
-| the place an antenna source was installed for, and the chip and cap it changes | `libraries.antenna` (`src/db.js:22`), `installAntenna` (`src/iptv.js:176-192`), `ANTENNA_CHIP` + `syncLiveChannels` (`src/channels.js:435`, `channels.js:739-801`) |
+| a starter pack's one channel, and the set chip it is under instead | `channel_group` + `group_mode='single'` on its `libraries` row (`src/starter.js`); `stampChannelSets` (`src/channels.js:502-518`) |
+| the place an antenna source was installed for, and the chip and cap it changes | `libraries.antenna` (`src/db.js:22`), `installAntenna` (`src/iptv.js:176-192`), `ANTENNA_CHIP` + `syncLiveChannels` (`src/channels.js:452`, `channels.js:770-833`) |
 | the countries, broadcast areas and cities a source can be installed for | `src/places.js` (the parse, the cache and the address), `GET /api/live/places`, `POST /api/live/antenna` (`src/server.js:621-628`) |
 | the `network` and `number_locked` columns | `src/db.js:58-65` (fresh), `src/db.js:253-256` (upgrade) |
-| the row the API sends, `network` and `medium` included | `CHANNEL_COLUMNS` (`src/channels.js:182`) |
+| the row the API sends, `network` and `medium` included | `CHANNEL_COLUMNS` (`src/channels.js:199`) |
 | the guide's Networks and Genres chips, which filter that field for video, and the medium every medium-deciding chip reads | `mediumOf` + `FILTERS` (`public/app.js:63-79`) |
 | what a scan produces | `test/channelnames.test.js` |
 

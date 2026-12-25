@@ -155,13 +155,27 @@ const RESERVED = new Set(ROSTER_NUMBER.values());
 const bandFor = (kind) => BANDS[kind] || BANDS.tv;
 /** Which kind's band holds a number, or undefined in the gaps between the bands. */
 const bandOwner = (n) => Object.keys(BANDS).find((k) => n >= BANDS[k][0] && n <= BANDS[k][1]);
+// A media server's channels are a block of their own, a thousand numbers per kind, so a viewer reading the
+// guide can tell the server's horror channel from the folder's without opening either: the folder's stays in
+// its 3xx slot and the server's starts at 1000. The local bands and their reserved roster slots never reach
+// these numbers, so the two blocks cannot collide (PLEX2/P4).
+const PLEX_BANKS = { movie: [1000, 1999], tv: [2000, 2999], clips: [3000, 3999], music: [4000, 4999], radio: [5000, 5999], live: [6000, 6999] };
 /**
  * Where a channel belongs: the number the roster reserves for its kind and name, else the first free slot in
  * its band. `taken` holds the numbers already spoken for, so the caller decides who has a claim - a number
  * the owner set by hand claims its slot first and is never moved - and a slot the roster reserves for a
- * channel that does not exist yet is not free to anyone else.
+ * channel that does not exist yet is not free to anyone else. `bank` puts the channel in a media server's
+ * block instead of a local band, where the roster reserves nothing.
  */
-function allocate(name, kind, taken) {
+function allocate(name, kind, taken, bank = null) {
+  if (bank) {
+    const [bfrom, bto] = PLEX_BANKS[kind] || PLEX_BANKS.tv;
+    for (let n = bfrom; n <= bto; n++) if (!taken.has(n)) return n;
+    // a server of more than a thousand channels of one kind: keep counting rather than reusing a number
+    let n = bto + 1;
+    while (taken.has(n)) n++;
+    return n;
+  }
   const want = ROSTER_NUMBER.get(`${kind}\u0000${name}`);
   if (want != null && !taken.has(want)) return want;
   const [from, to] = bandFor(kind);
@@ -179,7 +193,10 @@ function allocate(name, kind, taken) {
 // client is not given is a chip that cannot answer. Studio, group, talk and live channels are outside the
 // roster and carry no network, so they answer `null` there. `medium` is here for the same reason: a live
 // channel is one kind and either a music-video or a radio station, and the Music Videos chip reads it.
-export const CHANNEL_COLUMNS = 'id, key, kind, medium, COALESCE(name_override, auto_name) AS name, auto_name, name_override, number, enabled, item_count, grp, network, ads, popups';
+// `source_id`/`source_name` say which media server built the channel: the guide draws a source chip and a dim
+// source line from them, and a source's channels sit in their own numbered block (PLEX2/P4). The name comes
+// through a subquery rather than a join, so every query that lists these columns keeps working unchanged.
+export const CHANNEL_COLUMNS = 'id, key, kind, medium, COALESCE(name_override, auto_name) AS name, auto_name, name_override, number, enabled, item_count, grp, network, ads, popups, source_id, (SELECT name FROM sources WHERE sources.id = channels.source_id) AS source_name';
 
 const title = (s) => s.replace(/\b\w/g, (c) => c.toUpperCase());
 
@@ -515,6 +532,14 @@ export function inferChannels(db) {
   // twenty-five folders inside one big library has no `channel_group` to be read from, so it is read here.
   const picks = loadPicks(db);
 
+  // A media-server library's path names its source (`ms://<id>/<view>`), which is how a channel knows the
+  // server it was built from without a second join per unit. A Plex source's channels are also the ones
+  // that leave the local bands for the 1000s (`PLEX_BANKS`).
+  const srcs = new Map(db.prepare('SELECT id, name, kind FROM sources').all().map((s) => [s.id, s]));
+  const sourceOf = (libPath) => { const m = /^ms:\/\/(\d+)\//.exec(String(libPath || '')); return m ? srcs.get(Number(m[1])) || null : null; };
+  /** The key suffix a Plex unit's channel carries, so it never merges with the folder channel of the same name. */
+  const sfx = (u) => (u.srcRow?.kind === 'plex' ? `@plex${u.srcRow.id}` : '');
+
   // A "unit" is a whole show (all its episodes stay together) or a single movie.
   const units = new Map();
   const idGrp = new Map(); // item id -> its library's channel group
@@ -531,7 +556,7 @@ export function inferChannels(db) {
     const ukind = r.kind === 'movie' ? 'movie' : r.kind === 'musicvideo' ? 'music' : r.kind === 'track' ? 'radio' : r.kind === 'talk' ? 'talk' : r.kind === 'clip' ? 'clip' : 'tv';
     let u = units.get(key);
     if (!u) {
-      u = { kind: ukind, ids: [], paths: [], showPath: null, seconds: 0, year: r.year, studios: new Map(), genres: new Map(), lib: r.library_id, libName: r.lib_name, libType: r.lib_type, album: r.album, title: talkTitle(r),
+      u = { kind: ukind, ids: [], paths: [], showPath: null, seconds: 0, year: r.year, studios: new Map(), genres: new Map(), lib: r.library_id, libName: r.lib_name, libType: r.lib_type, album: r.album, title: talkTitle(r), srcRow: sourceOf(r.lib_path),
         // what a franchise matches on: a film's own title, or the show's, never an episode's title
         matchTitle: ukind === 'movie' ? (r.i_title || '') : (r.s_title || ''),
         matchYear: ukind === 'movie' ? r.year : (r.s_year ?? r.year),
@@ -577,11 +602,15 @@ export function inferChannels(db) {
     for (const f of FRANCHISES) if (matchFranchise(f, shape)) bump(franchiseHits[u.kind], f.id, u.kind === 'movie' ? 1 : u.seconds);
   }
 
-  const assign = new Map(); // channel key -> { kind, name, network, ids:Set }
-  const put = (key, kind, name, ids, network = null) => {
-    const c = assign.get(key) || { kind, name, network, ids: new Set() };
+  const assign = new Map(); // channel key -> { kind, name, network, ids:Set, src, mixed, plex }
+  /** `src` is the media server a unit came from: recorded on the channel when every unit shares it, dropped to
+   * null when a channel mixes servers, and `plex` says the channel came from Plex and takes a bank number. */
+  const put = (key, kind, name, ids, network = null, src = null) => {
+    const c = assign.get(key) || { kind, name, network, ids: new Set(), src: null, mixed: false, plex: false };
     if (c.kind !== kind && key.startsWith('group:') && !['music', 'clips'].includes(c.kind) && !['music', 'clips'].includes(kind)) c.kind = 'tv'; // films and shows in one group: scheduled as TV
     for (const id of ids) c.ids.add(id);
+    if (src?.id != null) { if (c.src == null) c.src = src.id; else if (c.src !== src.id) c.mixed = true; }
+    if (src?.kind === 'plex') c.plex = true;
     assign.set(key, c);
   };
 
@@ -596,7 +625,7 @@ export function inferChannels(db) {
       const enough = kind === 'movie'
         ? (franchiseHits.movie.get(f.id) || 0) >= FRANCHISE_MIN_FILMS
         : (franchiseHits.tv.get(f.id) || 0) >= minSec;
-      if (enough && matchFranchise(f, shape)) { put(`franchise:${f.id}:${kind}`, kind, ch.name, u.ids, f.id); hit = true; }
+      if (enough && matchFranchise(f, shape)) { put(`franchise:${f.id}:${kind}${sfx(u)}`, kind, ch.name, u.ids, f.id, u.srcRow); hit = true; }
     }
     return hit;
   };
@@ -612,67 +641,69 @@ export function inferChannels(db) {
     let placed = false;
     // a channel group: libraries that share a group name become one channel ("Stand Up" = Stand Up Films + Stand Up Shows, Managed + Unmanaged)
     const gname = u.kind === 'talk' ? '' : (u.grp || (u.mode === 'single' ? String(u.libName || '').trim() : ''));
-    if (gname && (u.mode === 'single' || u.mode === 'both')) put(`group:${slug(gname)}`, u.kind === 'movie' ? 'movie' : u.kind === 'tv' ? 'tv' : u.kind === 'clip' ? 'clips' : 'music', gname, u.ids);
+    if (gname && (u.mode === 'single' || u.mode === 'both')) put(`group:${slug(gname)}`, u.kind === 'movie' ? 'movie' : u.kind === 'tv' ? 'tv' : u.kind === 'clip' ? 'clips' : 'music', gname, u.ids, null, u.srcRow);
     if (u.mode === 'single' && u.kind !== 'talk') continue;
     if (u.kind === 'talk') {
       // one channel per show / book when the library is set that way (the default for podcasts), always playing in order and looping;
       // otherwise one station per spoken-word library, named after the library
       const title = String(u.title || '').trim();
-      if (title && talkPerTitle(db, u.lib, u.libType)) { put(`radio:talk:${u.lib}:${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60)}`, 'radio', title, u.ids); continue; }
-      put(`radio:talk:${u.lib}`, 'radio', (u.libName || '').trim() || TALK[u.libType]?.channel || 'Talk Radio', u.ids);
+      if (title && talkPerTitle(db, u.lib, u.libType)) { put(`radio:talk:${u.lib}:${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60)}`, 'radio', title, u.ids, null, u.srcRow); continue; }
+      put(`radio:talk:${u.lib}`, 'radio', (u.libName || '').trim() || TALK[u.libType]?.channel || 'Talk Radio', u.ids, null, u.srcRow);
       continue;
     }
     if (u.kind === 'tv') {
       for (const [k, n] of u.studios) {
-        if ((secs.tv.studio.get(k) || 0) >= minSec) { put(`tv:studio:${k}`, 'tv', n.name, u.ids); placed = true; }
+        if ((secs.tv.studio.get(k) || 0) >= minSec) { put(`tv:studio:${k}${sfx(u)}`, 'tv', n.name, u.ids, null, u.srcRow); placed = true; }
       }
       if (st.tvGenreChannelsForAll || !placed) {
         for (const [k, name] of u.genres) {
           const ch = genreChannelName('tv', name);
-          if (ch && (secs.tv.genre.get(k) || 0) >= minSec) { put(`tv:genre:${k}`, 'tv', ch.name, u.ids, ch.network); placed = true; }
+          if (ch && (secs.tv.genre.get(k) || 0) >= minSec) { put(`tv:genre:${k}${sfx(u)}`, 'tv', ch.name, u.ids, ch.network, u.srcRow); placed = true; }
         }
       }
       if (franchisePlaced(u)) placed = true;
-      if (!placed) put('tv:misc', 'tv', CATCH_ALL.tv.name, u.ids, CATCH_ALL.tv.network);
+      if (!placed) put(`tv:misc${sfx(u)}`, 'tv', CATCH_ALL.tv.name, u.ids, CATCH_ALL.tv.network, u.srcRow);
     } else if (u.kind === 'music' || u.kind === 'radio') {
       for (const [k, name] of u.genres) {
         const ch = musicGenreName(u.kind, name);
-        if (ch && (secs[u.kind].genre.get(k) || 0) >= minSec) { put(`${u.kind}:genre:${k}`, u.kind, ch.name, u.ids, ch.network); placed = true; }
+        if (ch && (secs[u.kind].genre.get(k) || 0) >= minSec) { put(`${u.kind}:genre:${k}${sfx(u)}`, u.kind, ch.name, u.ids, ch.network, u.srcRow); placed = true; }
       }
       if (u.year) {
         const d = Math.floor(u.year / 10) * 10;
         const key = d < 1960 ? `${u.kind}:decade:oldies` : `${u.kind}:decade:${d}`;
         const era = decadeName(d, u.kind);
-        if (era && ((secs[u.kind].decade.get(d) || 0) >= minSec || d < 1960)) { put(key, u.kind, era.name, u.ids, era.network); placed = true; }
+        if (era && ((secs[u.kind].decade.get(d) || 0) >= minSec || d < 1960)) { put(key + sfx(u), u.kind, era.name, u.ids, era.network, u.srcRow); placed = true; }
       }
-      if (!placed) put(`${u.kind}:misc`, u.kind, CATCH_ALL[u.kind].name, u.ids, CATCH_ALL[u.kind].network);
+      if (!placed) put(`${u.kind}:misc${sfx(u)}`, u.kind, CATCH_ALL[u.kind].name, u.ids, CATCH_ALL[u.kind].network, u.srcRow);
     } else {
       for (const [k, name] of u.genres) {
         const ch = genreChannelName('movie', name);
-        if (ch && (secs.movie.genre.get(k) || 0) >= minSec) { put(`movie:genre:${k}`, 'movie', ch.name, u.ids, ch.network); placed = true; }
+        if (ch && (secs.movie.genre.get(k) || 0) >= minSec) { put(`movie:genre:${k}${sfx(u)}`, 'movie', ch.name, u.ids, ch.network, u.srcRow); placed = true; }
       }
       if (st.movieStudioChannels) {
         for (const [k, n] of u.studios) {
-          if ((films.get(k) || 0) >= st.movieStudioMinFilms) { put(`movie:studio:${k}`, 'movie', n.name, u.ids); placed = true; }
+          if ((films.get(k) || 0) >= st.movieStudioMinFilms) { put(`movie:studio:${k}${sfx(u)}`, 'movie', n.name, u.ids, null, u.srcRow); placed = true; }
         }
       }
       if (st.movieDecadeChannels && u.year) {
         const d = Math.floor(u.year / 10) * 10;
         const key = d < 1960 ? 'movie:decade:classic' : `movie:decade:${d}`;
         const era = decadeName(d, 'movie');
-        if (era && ((secs.movie.decade.get(d) || 0) >= minSec || d < 1960)) { put(key, 'movie', era.name, u.ids, era.network); placed = true; }
+        if (era && ((secs.movie.decade.get(d) || 0) >= minSec || d < 1960)) { put(key + sfx(u), 'movie', era.name, u.ids, era.network, u.srcRow); placed = true; }
       }
       if (franchisePlaced(u)) placed = true;
-      if (!placed) put('movie:misc', 'movie', CATCH_ALL.movie.name, u.ids, CATCH_ALL.movie.network);
+      if (!placed) put(`movie:misc${sfx(u)}`, 'movie', CATCH_ALL.movie.name, u.ids, CATCH_ALL.movie.network, u.srcRow);
     }
   }
 
   // Different genres can share one themed name (every kind of "jazz" is "Jazz FM"). Keep each channel and its number, but tell them apart:
   // the plainest genre (shortest name, then by key so it is stable) keeps the plain name, the others say which genre they are.
-  const genreOf = (key) => /:genre:(.+)$/.exec(key)?.[1] || '';
+  const genreOf = (key) => /:genre:([^@]+)/.exec(key)?.[1] || '';
   const sameName = new Map();
   for (const [key, c] of assign.entries()) {
-    const k = `${c.kind}|${c.name.toLowerCase()}`;
+    // one name per block: the folder's Horror and the server's Horror are told apart by number and source,
+    // so they keep the plain name instead of gaining a "(Horror)" parenthetical that says nothing
+    const k = `${c.plex ? `p${c.src}` : 'local'}|${c.kind}|${c.name.toLowerCase()}`;
     if (!sameName.has(k)) sameName.set(k, []);
     sameName.get(k).push([key, c]);
   }
@@ -683,14 +714,14 @@ export function inferChannels(db) {
   }
 
   // a movie studio that shares its name with a TV channel gets a suffix so they stay distinguishable
-  const tvNames = new Set([...assign.values()].filter((c) => c.kind === 'tv').map((c) => c.name.toLowerCase()));
-  for (const c of assign.values()) if (c.kind === 'movie' && tvNames.has(c.name.toLowerCase())) c.name += ' Movies';
+  const tvNames = new Set([...assign.values()].filter((c) => c.kind === 'tv').map((c) => `${c.plex ? `p${c.src}` : 'local'}|${c.name.toLowerCase()}`));
+  for (const c of assign.values()) if (c.kind === 'movie' && tvNames.has(`${c.plex ? `p${c.src}` : 'local'}|${c.name.toLowerCase()}`)) c.name += ' Movies';
 
   tx(db, () => {
     const existing = new Map(db.prepare('SELECT * FROM channels').all().map((c) => [c.key, c]));
     const taken = new Set([...existing.values()].map((c) => c.number).filter((n) => n != null));
-    const ins = db.prepare('INSERT INTO channels(key,kind,auto_name,number,enabled,item_count,network) VALUES(?,?,?,?,?,0,?)');
-    const upd = db.prepare('UPDATE channels SET auto_name=?, item_count=?, kind=?, grp=?, network=? WHERE id=?'); // kind too: a group of films and shows is TV, whatever its first library was
+    const ins = db.prepare('INSERT INTO channels(key,kind,auto_name,number,enabled,item_count,network,source_id) VALUES(?,?,?,?,?,0,?,?)');
+    const upd = db.prepare('UPDATE channels SET auto_name=?, item_count=?, kind=?, grp=?, network=?, source_id=? WHERE id=?'); // kind too: a group of films and shows is TV, whatever its first library was
     db.exec('DELETE FROM channel_items');
     const link = db.prepare('INSERT OR IGNORE INTO channel_items(channel_id,item_id) VALUES(?,?)');
 
@@ -699,19 +730,19 @@ export function inferChannels(db) {
     for (const [key, c] of order) {
       let ch = existing.get(key);
       if (!ch) {
-        const num = allocate(c.name, c.kind, taken);
+        const num = allocate(c.name, c.kind, taken, c.plex ? 'plex' : null);
         taken.add(num);
         // a channel every one of whose programmes comes from a switched-off library starts switched off, so a
         // re-plan cannot undo what the owner switched off (`libraries.enabled`)
         const off = c.ids.size > 0 && [...c.ids].every((id) => offIds.has(id));
-        ch = { id: Number(ins.run(key, c.kind, c.name, num, off ? 0 : 1, c.network).lastInsertRowid) };
+        ch = { id: Number(ins.run(key, c.kind, c.name, num, off ? 0 : 1, c.network, c.mixed ? null : c.src).lastInsertRowid) };
       }
       const gc = new Map(); for (const id of c.ids) { const g = idGrp.get(id); if (g) gc.set(g, (gc.get(g) || 0) + 1); }
       const top = [...gc.entries()].sort((a, b) => b[1] - a[1])[0]; // the group most of its programmes belong to
-      upd.run(c.name, c.ids.size, c.kind, top && top[1] * 2 >= c.ids.size ? top[0] : null, c.network, ch.id);
+      upd.run(c.name, c.ids.size, c.kind, top && top[1] * 2 >= c.ids.size ? top[0] : null, c.network, c.mixed ? null : c.src, ch.id);
       for (const id of c.ids) link.run(ch.id, id);
     }
-    for (const [key, ch] of existing) if (!assign.has(key) && !key.startsWith('live:')) upd.run(ch.auto_name, 0, ch.kind, null, ch.network, ch.id); // emptied channels (live ones: syncLiveChannels)
+    for (const [key, ch] of existing) if (!assign.has(key) && !key.startsWith('live:')) upd.run(ch.auto_name, 0, ch.kind, null, ch.network, null, ch.id); // emptied channels (live ones: syncLiveChannels)
     // the two sets the guide filters on: Custom first, because a pack is a one-channel group as well, and
     // Signature second so a pure pack keeps its own label rather than the custom one
     stampCustom(db);
@@ -828,7 +859,7 @@ export function setLibraryEnabled(db, libraryId, on) {
  * logged: a guide that reorders is something the owner should be able to see, not discover.
  *
  * The marker is written straight into `settings` because `setSettings` skips a key that is not in
- * `DEFAULTS` (`db.js:312,390`), which also keeps it out of `/api/settings` - the `starter_seeded`
+ * `DEFAULTS` (`db.js:316,394`), which also keeps it out of `/api/settings` - the `starter_seeded`
  * precedent in `src/starter.js`.
  */
 export function renumberBands(db) {
