@@ -556,7 +556,7 @@ export function inferChannels(db) {
     const ukind = r.kind === 'movie' ? 'movie' : r.kind === 'musicvideo' ? 'music' : r.kind === 'track' ? 'radio' : r.kind === 'talk' ? 'talk' : r.kind === 'clip' ? 'clip' : 'tv';
     let u = units.get(key);
     if (!u) {
-      u = { kind: ukind, ids: [], paths: [], showPath: null, seconds: 0, year: r.year, studios: new Map(), genres: new Map(), lib: r.library_id, libName: r.lib_name, libType: r.lib_type, album: r.album, title: talkTitle(r), srcRow: sourceOf(r.lib_path),
+      u = { kind: ukind, ids: [], paths: [], showPath: null, seconds: 0, year: r.year, studios: new Map(), genres: new Map(), lib: r.library_id, libName: r.lib_name, libType: r.lib_type, libPath: r.lib_path, album: r.album, title: talkTitle(r), srcRow: sourceOf(r.lib_path),
         // what a franchise matches on: a film's own title, or the show's, never an episode's title
         matchTitle: ukind === 'movie' ? (r.i_title || '') : (r.s_title || ''),
         matchYear: ukind === 'movie' ? r.year : (r.s_year ?? r.year),
@@ -693,6 +693,43 @@ export function inferChannels(db) {
       }
       if (franchisePlaced(u)) placed = true;
       if (!placed) put(`movie:misc${sfx(u)}`, 'movie', CATCH_ALL.movie.name, u.ids, CATCH_ALL.movie.network, u.srcRow);
+    }
+  }
+
+  // Duplicate copies and a title's second home are the owner's call (PLEX2/P5). Both settings are applied to the
+  // assignment and not to the scan: the copy that loses keeps its item row, so the next scan sees it again and a
+  // setting changed back needs no rescan to take effect.
+  const secById = new Map(rows.map((r) => [r.id, r.runtime]));
+  const dropUnit = (u) => { for (const c of assign.values()) for (const id of u.ids) c.ids.delete(id); };
+  if (st.duplicateItems !== 'keep') {
+    const copies = new Map(); // kind + title + year -> every unit that is a copy of the others
+    for (const u of units.values()) {
+      if (u.kind === 'talk' || u.kind === 'clip' || !u.matchTitle) continue; // a podcast file and a clip repeat by design
+      const k = `${u.kind}\u0000${u.matchTitle.toLowerCase().trim()}\u0000${u.matchYear ?? ''}`;
+      if (!copies.has(k)) copies.set(k, []);
+      copies.get(k).push(u);
+    }
+    for (const group of copies.values()) {
+      if (group.length < 2) continue;
+      const local = (u) => !String(u.libPath || '').startsWith('ms://');
+      group.sort((a, b) => {
+        if (st.duplicateItems === 'preferLocal' && local(a) !== local(b)) return local(a) ? -1 : 1;
+        return Math.min(...a.ids) - Math.min(...b.ids); // oneCopy: the copy that was scanned first, stable across plans
+      });
+      for (const loser of group.slice(1)) dropUnit(loser);
+    }
+  }
+  if (st.channelOverlap === 'single') {
+    // One home per title: the channel whose tag is rarest, read as the lowest total seconds, tie-broken by key so
+    // three rescans make the same choice. A channel left with nothing keeps its row at item_count 0 and the guide
+    // stops listing it, which is the same answer an empty channel gets today.
+    const held = new Map(); // item id -> the channel keys that hold it
+    for (const [key, c] of assign) for (const id of c.ids) { if (!held.has(id)) held.set(id, []); held.get(id).push(key); }
+    const total = new Map([...assign].map(([key, c]) => [key, [...c.ids].reduce((n, id) => n + (secById.get(id) || 0), 0)]));
+    for (const [id, keys] of held) {
+      if (keys.length < 2) continue;
+      const keep = [...keys].sort((a, b) => (total.get(a) - total.get(b)) || a.localeCompare(b))[0];
+      for (const k of keys) if (k !== keep) assign.get(k).ids.delete(id);
     }
   }
 

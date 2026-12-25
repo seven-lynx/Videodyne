@@ -352,6 +352,10 @@ const DEFAULTS = {
   movieStudioChannels: true,
   movieStudioMinFilms: 5,
   movieDecadeChannels: true,
+  channelOverlap: 'multi', // a title that carries two genres airs on every matching channel (multi) or on the one
+                          // whose tag is rarest (single): one home per title, chosen the same way on every plan
+  duplicateItems: 'keep', // the same film in two libraries: keep both copies, or assign one - the lowest item id
+                          // (oneCopy) or the folder library rather than a media server (preferLocal)
 };
 // ---- settings are validated on the way in AND on the way out, so one bad value (a blank box, "0", NaN) can never reach the scheduler
 const RANGES = {
@@ -361,7 +365,7 @@ const RANGES = {
   breakEveryMinutes: [5, 180], breakLengthMinutes: [0.5, 15], minChannelMinutes: [0, 1000], movieStudioMinFilms: [1, 1000],
   minTrackSeconds: [0, 3600], maxTrackSeconds: [1, 86400],
 };
-const ENUMS = { hwEncoder: ['auto', 'none', 'vaapi', 'nvenc', 'qsv', 'amf'], streamHeight: [480, 576, 720, 1080], subtitleMode: ['off', 'foreign', 'always'], radioStyle: ['classic', 'blur', 'bars'], language: ['eng', 'fre', 'ger', 'spa', 'ita', 'jpn', 'kor', 'chi', 'rus', 'por', 'dut', 'wel'] };
+const ENUMS = { hwEncoder: ['auto', 'none', 'vaapi', 'nvenc', 'qsv', 'amf'], streamHeight: [480, 576, 720, 1080], subtitleMode: ['off', 'foreign', 'always'], radioStyle: ['classic', 'blur', 'bars'], language: ['eng', 'fre', 'ger', 'spa', 'ita', 'jpn', 'kor', 'chi', 'rus', 'por', 'dut', 'wel'], channelOverlap: ['multi', 'single'], duplicateItems: ['keep', 'oneCopy', 'preferLocal'] };
 const TIMES = new Set(['signOffFrom', 'signOffTo']);
 /** The value to store/use for this setting, or undefined if what was given is not usable. */
 export function fitSetting(key, v) {
