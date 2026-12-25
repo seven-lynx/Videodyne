@@ -5,8 +5,8 @@
 //
 // Every request to plex.tv and to the Plex server goes through an injected `fetch` in the tests:
 // no test here reaches the network, exactly as test/plex.test.js injects one.
-import { plexClientId, discoverPlex } from './plex.js';
-import { sameServer, forgetSource, normalizeUrl } from './mediaserver.js';
+import { plexClientId, discoverPlex, rank, plexCheck } from './plex.js';
+import { upsertSource, forgetSource, getSource, normalizeUrl } from './mediaserver.js';
 
 export const PLEX_TV = 'https://plex.tv';
 export const PIN_TTL_MS = 30 * 60 * 1000; // a Plex pin expires after 30 minutes
@@ -90,18 +90,24 @@ export async function resources(token, { doFetch = fetch, clientId = '' } = {}) 
     .filter((s) => s.connections.length > 0);
 }
 
-/** The connection to store as the source `url`: local first, then a remote HTTPS, then a relay. */
-const rank = (c) => (c.local ? 0 : c.relay ? 2 : 1);
-
 /**
- * The three routes of the sign-in. The token stays on the server: the poll answer is only
- * `{ authorized }`, the claim answer is the public source (no token, no `conns`), and the pending
+ * The Plex routes: the three of the sign-in, and the reachability check. The token stays on the server: the poll
+ * answer is only `{ authorized }`, the claim answer is the public source (no token, no `conns`), and the pending
  * pin holds the token between them. `o.doFetch` and `o.now` are the tests' seams.
  */
 export function registerPlexAuth(app, db, o = {}) {
   const doFetch = typeof o.doFetch === 'function' ? o.doFetch : fetch;
   const now = typeof o.now === 'function' ? o.now : Date.now;
   const pins = new Map(); // pin id -> { clientId, code, at, token }
+
+  // Which of the server's addresses answers now, and how long it took: `{reachable, link, ms}`, the same walk a
+  // scan takes, so Setup reports the address it will use. `link` is `local`, `remote`, `relay` or `direct`.
+  app.get('/api/sources/:id/check', async (req, reply) => {
+    const src = getSource(db, Number(req.params.id));
+    if (!src) return reply.code(404).send({ error: 'no such source' });
+    if (src.kind !== 'plex') return reply.code(400).send({ error: 'only a Plex source reports which address answered; a Jellyfin or Emby source is checked by its scan' });
+    return plexCheck(src, { doFetch });
+  });
 
   app.post('/api/sources/plex/pin', async (req, reply) => {
     const clientId = plexClientId(db);
@@ -150,21 +156,17 @@ export function registerPlexAuth(app, db, o = {}) {
     try {
       const servers = await resources(token, { doFetch, clientId: pending.clientId });
       if (!servers.length) return reply.code(400).send({ error: 'no Plex server is shared with that account' });
+      // The connection to store as the source `url`: local first, then a remote HTTPS, then a relay.
       const conns = [...servers[0].connections].sort((a, b) => rank(a) - rank(b));
       const url = normalizeUrl(conns[0].uri);
       if (!url) return reply.code(400).send({ error: 'the Plex server offered no usable address' });
-      const d = await discoverPlex(url, token, { doFetch, clientId: pending.clientId });
-      const twin = sameServer(db, 'plex', d.userId);
-      if (twin && twin.url !== d.url) {
-        return reply.code(409).send({ error: `${d.name} is already added as ${twin.name} at ${twin.url}; remove that source first if the address changed`, id: twin.id, name: twin.name, url: twin.url });
-      }
-      db.prepare(`INSERT INTO sources(kind,name,url,token,user_id,conns) VALUES('plex',?,?,?,?,?)
-        ON CONFLICT(url) DO UPDATE SET kind=excluded.kind,name=excluded.name,token=excluded.token,user_id=excluded.user_id,conns=excluded.conns`)
-        .run(d.name, d.url, token, d.userId, JSON.stringify(conns));
-      const row = db.prepare('SELECT id FROM sources WHERE url=?').get(d.url);
-      forgetSource(row.id);
+      const d = await discoverPlex(url, token, { doFetch, clientId: pending.clientId, conns });
+      // The machine identifier is the server (#28): a second sign-in after the box's address changed updates the
+      // row already stored and keeps one connection list, rather than refusing the sign-in outright.
+      const srcId = upsertSource(db, { kind: 'plex', name: d.name, url: d.url, token, userId: d.userId, conns });
+      forgetSource(srcId);
       pins.delete(id);
-      return { id: row.id, kind: 'plex', name: d.name, url: d.url, product: d.product, version: d.version, userId: d.userId, views: d.views };
+      return { id: srcId, kind: 'plex', name: d.name, url: d.url, product: d.product, version: d.version, userId: d.userId, views: d.views };
     } catch (e) { return reply.code(400).send({ error: e.message }); }
   });
 }

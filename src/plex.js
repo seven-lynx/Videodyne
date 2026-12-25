@@ -50,26 +50,73 @@ const HEADERS = (src) => ({
 });
 
 const RETRY_DELAYS = [250, 750]; // ms between attempts: a relay hiccup or one 502 must not cost a whole scan (#31)
+const BASE_TTL = 10 * 60 * 1000; // how long the address that answered is kept first, so a page-by-page scan learns the walk once
+const bases = new Map(); // source id or url -> { at, url, link, sig }
+const baseKey = (src) => (src?.id != null ? `s${src.id}` : String(src?.url || ''));
+
+/** `sources.conns` is JSON text (or an array a caller hands over): [{uri, local, relay}], and a bad row is no list, not a throw. */
+export function parseConns(c) {
+  let a = c;
+  if (typeof c === 'string') { try { a = JSON.parse(c); } catch { return []; } }
+  return arr(a).filter((x) => x && x.uri).map((x) => ({ uri: String(x.uri), local: !!x.local, relay: !!x.relay }));
+}
+
+/** Local first, then a remote address, then a relay: the order a server should be asked in. */
+export const rank = (c) => (c.local ? 0 : c.relay ? 2 : 1);
+
+/** A private address or a name that only resolves on the LAN, for an address a caller typed rather than `plex.tv` listed. */
+export const looksLocal = (uri) => {
+  let host = '';
+  try { host = new URL(/^https?:\/\//i.test(String(uri || '')) ? uri : `http://${uri}`).hostname; } catch { return false; }
+  return /^(localhost|127\.|10\.|192\.168\.|169\.254\.|\[::1\])/i.test(host) || /\.local$/i.test(host);
+};
+
+const sigOf = (src) => { const l = parseConns(src?.conns); return l.length ? l.map((c) => c.uri).sort().join('|') : `url:${String(src?.url || '')}`; };
+
+/**
+ * The addresses to try for one source: local, then remote, then relay, with the one that answered last time
+ * first for ten minutes. Plex lists every address its server offers, and the LAN one is dead the moment the
+ * owner is away from home (#31): walking the list is what makes a scan work from anywhere. A source with no
+ * `conns` - a token pasted in, which is what an install from before the sign-in has - has one address, and its
+ * link is `direct`, because nothing told us where it is. `now` is the tests' seam for the ten minutes.
+ */
+export function plexBase(src, now = Date.now) {
+  const list = parseConns(src?.conns);
+  const ranked = list.length
+    ? [...list].sort((a, b) => rank(a) - rank(b)).map((c) => ({ url: c.uri, link: c.local ? 'local' : c.relay ? 'relay' : 'remote' }))
+    : [{ url: String(src?.url || ''), link: 'direct' }];
+  const hit = bases.get(baseKey(src));
+  if (!hit || hit.sig !== sigOf(src) || now() - hit.at >= BASE_TTL) return ranked;
+  const at = ranked.findIndex((c) => c.url === hit.url);
+  return at > 0 ? [ranked[at], ...ranked.slice(0, at), ...ranked.slice(at + 1)] : ranked;
+}
+
+/** The address and link the last request used, or null before one was answered - what the check route reports. */
+export function plexLink(src, now = Date.now) {
+  const hit = bases.get(baseKey(src));
+  return hit && hit.sig === sigOf(src) && now() - hit.at < BASE_TTL ? { url: hit.url, link: hit.link } : null;
+}
 
 /**
  * One request to a Plex server. `doFetch` is injected so the tests can answer without a server.
  * 401/403 is the token; everything else is the address or the network, and the messages say which.
  *
- * A network error and a 5xx are asked again twice, backing off between attempts (#31): `pages` walks a
- * library 500 items at a time with a 90 s timeout, so one timeout on page 4 used to abort the whole scan -
- * which reports failure, changes nothing, and on a relay link could fail every attempt. A 401 is never
- * retried: a wrong token stays wrong, and the sentence is what the caller shows the owner. `wait` is
- * injected so a case can assert the backoff without sleeping through it.
+ * The request goes to `plexBase`'s first address, and a network error or a 5xx moves on to the next one: a
+ * dead LAN URI costs the walk instead of the scan, which used to abort with every attempt spent on the one
+ * address (#31). One address on its own is asked again twice with a backoff - a relay hiccup or one 502
+ * should not lose a scan. A 401 is never retried and never moves on: a wrong token stays wrong, and the
+ * sentence is what the caller shows the owner. `wait` is injected so a case can assert the backoff without
+ * sleeping through it, and `now` is the seam for the ten-minute cache.
  */
-export async function plexGet(src, pathAndQuery, { doFetch = fetch, headers = {}, timeout = 30000, binary = false, attempts = RETRY_DELAYS.length + 1, wait = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+export async function plexGet(src, pathAndQuery, { doFetch = fetch, headers = {}, timeout = 30000, binary = false, attempts = RETRY_DELAYS.length + 1, wait = (ms) => new Promise((r) => setTimeout(r, ms)), now = Date.now } = {}) {
   // `retry` travels on the error: it is the one thing the loop below has to know, and a message would be a
   // string a caller could change by accident.
   const fail = (message, retry) => Object.assign(new Error(message), { retry });
-  const once = async () => {
+  const once = async (base) => {
     const ctl = new AbortController();
     const t = setTimeout(() => ctl.abort(), timeout);
     try {
-      const r = await doFetch(`${src.url}${pathAndQuery}`, {
+      const r = await doFetch(`${base.url}${pathAndQuery}`, {
         headers: { ...HEADERS(src), Accept: binary ? '*/*' : 'application/json', ...headers },
         signal: ctl.signal,
       });
@@ -79,17 +126,24 @@ export async function plexGet(src, pathAndQuery, { doFetch = fetch, headers = {}
     } catch (e) {
       if (e?.retry !== undefined) throw e;
       if (e?.name === 'AbortError') throw fail('the server did not answer in time', true);
-      throw fail(`could not reach ${src.url} (${e?.cause?.code || e?.message || e})`, true);
+      throw fail(`could not reach ${base.url} (${e?.cause?.code || e?.message || e})`, true);
     } finally { clearTimeout(t); }
   };
-  for (let n = 1; ; n += 1) {
+  const list = plexBase(src, now);
+  const tries = list.length > 1 ? list : list.flatMap((c) => Array(attempts).fill(c));
+  let last;
+  for (let n = 0; n < tries.length; n += 1) {
     try {
-      return await once();
+      const body = await once(tries[n]);
+      bases.set(baseKey(src), { at: now(), url: tries[n].url, link: tries[n].link, sig: sigOf(src) });
+      return body;
     } catch (e) {
-      if (!e?.retry || n >= attempts) throw e;
-      await wait(RETRY_DELAYS[Math.min(n, RETRY_DELAYS.length) - 1]);
+      last = e;
+      if (!e?.retry) throw e;
+      if (tries[n + 1]?.url === tries[n].url) await wait(RETRY_DELAYS[Math.min(n + 1, RETRY_DELAYS.length) - 1]);
     }
   }
+  throw last;
 }
 
 /** What ffmpeg should read for a stored item path: ms://<sourceId>/<part key> -> the part's URL, token in the query. */
@@ -111,8 +165,8 @@ const SECTION_TYPE = { movie: 'movies', show: 'tv', artist: 'radio' };
  * ({id, name, type}), so Setup needs no Plex branch: only film and TV sections are offered, and a server with
  * neither says so instead of showing sections that cannot be added.
  */
-export async function discoverPlex(url, token, { doFetch = fetch, clientId } = {}) {
-  const src = { url, token: String(token || '').trim(), kind: 'plex', clientId };
+export async function discoverPlex(url, token, { doFetch = fetch, clientId, conns } = {}) {
+  const src = { url, token: String(token || '').trim(), kind: 'plex', clientId, ...(conns ? { conns } : {}) };
   if (!src.url) throw new Error('enter the server address, for example 192.168.1.111:32400');
   if (!src.token) throw new Error('enter a Plex token (Plex: Account settings, or the X-Plex-Token in any media URL)');
   const who = (await plexGet(src, '/', { doFetch }))?.MediaContainer || {};
@@ -126,7 +180,25 @@ export async function discoverPlex(url, token, { doFetch = fetch, clientId } = {
     kind: 'plex', url: src.url,
     name: who.friendlyName || 'Plex', product: 'Plex', version: who.version || '',
     userId: who.machineIdentifier || null, views,
+    link: plexLink(src)?.link || 'direct',
   };
+}
+
+/**
+ * Can this server be reached now, over which link, and how long the answer took: `{reachable, link, ms}`, plus
+ * the reason when it cannot. It walks the same list `plexGet` does, so the address Setup reports is the one a
+ * scan would use. The budget per address is short on purpose - a check that hangs for the 30 s a scan may
+ * afford is worse than one that answers.
+ */
+export async function plexCheck(src, o = {}) {
+  const started = Date.now();
+  try {
+    await plexGet(src, '/', { ...o, timeout: o.timeout ?? 10000 });
+    return { reachable: true, link: plexLink(src, o.now)?.link ?? null, ms: Date.now() - started };
+  } catch (e) {
+    const error = /rejected the token/.test(e?.message || '') ? 'the token was rejected; sign in to Plex again' : e?.message || String(e);
+    return { reachable: false, link: null, ms: Date.now() - started, error };
+  }
 }
 
 const PAGE = 500;
@@ -256,6 +328,7 @@ export async function scanPlex(db, lib, src, sectionKey, progress = {}, { safeRe
   db.prepare('DELETE FROM shows WHERE library_id=? AND id NOT IN (SELECT DISTINCT show_id FROM items WHERE show_id IS NOT NULL)').run(lib.id);
   db.prepare('UPDATE libraries SET last_scan=? WHERE id=?').run(Date.now(), lib.id);
   await fetchArt(db, src, lib, want, doFetch);
+  progress.link = plexLink(src)?.link ?? null; // which of the server's addresses the scan used, for the owner and the report
 }
 
 /** Pictures, downloaded once into the config folder — bounded per scan, so a big library fills in over a few scans. */

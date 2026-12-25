@@ -504,7 +504,7 @@ called "server". Both of these are worth knowing about and **neither gets a phon
 
 | Direction | Set up as | What it actually does |
 |---|---|---|
-| A media server as a **source** | Setup > Libraries > *Read TV, films and music videos from...* | The library lives in Plex / Jellyfin / Emby / Navidrome and the files are read from it over HTTP, at the original quality, only when ffmpeg needs them (`src/mediaserver.js:81-89`, `src/plex.js:75-76`). It changes where a file comes from, not how a phone reaches the server |
+| A media server as a **source** | Setup > Libraries > *Read TV, films and music videos from...* | The library lives in Plex / Jellyfin / Emby / Navidrome and the files are read from it over HTTP, at the original quality, only when ffmpeg needs them (`src/mediaserver.js:81-89`, `src/plex.js:150-151`). It changes where a file comes from, not how a phone reaches the server |
 | Videodyne as a **tuner** | Add an HDHomeRun tuner in Plex, Jellyfin or Emby at `http://<your-server>:8420` | Those apps gain the channels as Live TV. Plex needs Plex Pass for that, and **while a password is set the tuner cannot pair, so the device reports offline** - see [API.md](API.md) section *Tuner*, issue #33 |
 
 So the tuner is a fine way to watch the channels in an app you already own *on the LAN*, and a media

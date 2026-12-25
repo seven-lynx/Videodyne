@@ -9,7 +9,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-ms-'));
 process.env.WBTV_CONFIG = dir;
 const { openDb } = await import('../src/db.js');
 const { scanLibrary } = await import('../src/scanner.js');
-const { discover, normalizeUrl, resolveMedia, parseRemote, isRemote, forgetSource, sameServer } = await import('../src/mediaserver.js');
+const { discover, normalizeUrl, resolveMedia, parseRemote, isRemote, forgetSource, sameServer, upsertSource } = await import('../src/mediaserver.js');
 
 // a tiny Jellyfin: one user, a TV view with one series and three episodes, a movie view with one film
 let down = false;
@@ -252,7 +252,7 @@ test('every call to Jellyfin is signed as Videodyne', async () => {
 // One server answers at several addresses - a LAN IP, a `*.plex.direct` name, a relay URI - and `sources` is
 // UNIQUE on the URL, so adding it twice by two of them stored two rows, listed the same libraries twice and
 // duplicated every item and channel (#28). What survives an address change is the identity discovery already
-// reports, and `POST /api/sources` refuses the second address with a 409 naming the first.
+// reports, and `upsertSource` finds the row by it: a second address updates the row rather than adding one.
 test('a server added at one address is recognised at another, by the identity discovery reports', () => {
   const db = openDb(fs.mkdtempSync(path.join(dir, 'db-same-')));
   db.prepare('INSERT INTO sources(kind,name,url,token,user_id) VALUES(?,?,?,?,?)')
@@ -266,4 +266,41 @@ test('a server added at one address is recognised at another, by the identity di
   assert.equal(sameServer(db, 'plex', 'machine-xyz'), null);
   assert.equal(sameServer(db, 'navidrome', null), null);
   assert.equal(sameServer(db, 'jellyfin', 'machine-abc'), null, 'the kind is part of the identity');
+});
+
+test('one server is one row: a second address joins its connections instead of adding a source', () => {
+  const db = openDb(fs.mkdtempSync(path.join(dir, 'db-upsert-')));
+  const first = upsertSource(db, { kind: 'plex', name: 'Attic', url: 'http://192.168.1.9:32400', token: 'tok1', userId: 'machine-abc' });
+  const again = upsertSource(db, { kind: 'plex', name: 'Attic', url: 'https://attic.plex.direct:32400', token: 'tok2', userId: 'machine-abc' });
+  assert.equal(again, first, 'the same machine updates the row it already has');
+  const rows = db.prepare('SELECT * FROM sources').all();
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].url, 'https://attic.plex.direct:32400', 'the address just checked is the one on the row');
+  assert.equal(rows[0].token, 'tok2');
+  assert.deepEqual(JSON.parse(rows[0].conns).map((c) => [c.uri, c.local]), [
+    ['http://192.168.1.9:32400', true], // the LAN address it was added at, ranked first so a scan tries it there
+    ['https://attic.plex.direct:32400', false],
+  ]);
+  // a token re-posted at the same address is how a changed token is stored, and it must not lose the connections
+  upsertSource(db, { kind: 'plex', name: 'Attic', url: 'https://attic.plex.direct:32400', token: 'tok3', userId: 'machine-abc' });
+  assert.equal(JSON.parse(db.prepare('SELECT conns FROM sources').get().conns).length, 2);
+  assert.equal(db.prepare('SELECT token FROM sources').get().token, 'tok3');
+});
+
+test('a Jellyfin server at a new address moves its row, and a Plex one keeps the list plex.tv gave', () => {
+  const db = openDb(fs.mkdtempSync(path.join(dir, 'db-upsert2-')));
+  upsertSource(db, { kind: 'jellyfin', name: 'Loft', url: 'http://10.0.0.5:8096', token: 'key1', userId: 'server-id' });
+  upsertSource(db, { kind: 'jellyfin', name: 'Loft', url: 'http://10.0.0.6:8096', token: 'key1', userId: 'server-id' });
+  const jf = db.prepare('SELECT * FROM sources').all();
+  assert.equal(jf.length, 1);
+  assert.equal(jf[0].url, 'http://10.0.0.6:8096');
+  assert.equal(jf[0].conns, null, 'only a Plex source has a connection list');
+  upsertSource(db, { kind: 'plex', name: 'Attic', url: 'http://192.168.1.9:32400', token: 'tok1', userId: 'abc',
+    conns: [{ uri: 'http://192.168.1.9:32400', local: true, relay: false }, { uri: 'https://relay.plex.direct:32400', local: false, relay: true }] });
+  upsertSource(db, { kind: 'plex', name: 'Attic', url: 'http://192.168.1.9:32400', token: 'tok1', userId: 'abc',
+    conns: [{ uri: 'http://192.168.1.9:32400', local: true, relay: false }, { uri: 'https://relay.plex.direct:32400', local: false, relay: true }] });
+  const px = db.prepare("SELECT * FROM sources WHERE kind='plex'").all();
+  assert.equal(px.length, 1);
+  assert.deepEqual(JSON.parse(px[0].conns).map((c) => c.uri),
+    ['http://192.168.1.9:32400', 'https://relay.plex.direct:32400'], 'the account list is stored as it stands, once');
 });
