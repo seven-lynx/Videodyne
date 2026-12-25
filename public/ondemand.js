@@ -24,6 +24,8 @@ export const SCREENS = [['home', 'Home'], ['movies', 'Movies'], ['tv', 'TV Shows
 export const PAGE = 200;
 /** Under this many seconds a stored place is the beginning, not a resume. */
 export const BACK = 5;
+/** The tile poster width `GET /api/art/:id?w=` takes from its closed set (src/art.js). */
+export const TILE_ART_WIDTH = 240;
 
 /** A fresh view: Home, its rails empty and not drawn yet, cursor on the first tile of the first rail. */
 export function newState() {
@@ -261,6 +263,18 @@ function tileSub(it) {
 }
 
 /**
+ * The title and year a tile or info card shows in a poster's 2:3 box when there is no art
+ * (`odnoart`): centered, readable at the tile's size, and the same box a poster would fill.
+ */
+function noArtBox(h, it) {
+  const title = it?.title || it?.showTitle || 'Untitled';
+  const year = it?.year ? String(it.year) : '';
+  return h('div', { class: 'odart odnoart' },
+    h('span', { class: 'odnoart-title' }, title),
+    year ? h('span', { class: 'odnoart-year' }, year) : null);
+}
+
+/**
  * One tile: the art, the title, what it is, and a resume bar when it has a place. A library with no art
  * still draws a tile - the poster is the only thing allowed to be missing (OND O5), and the box it leaves
  * is the same 2:3 a poster would fill, so a rail does not change height per title.
@@ -270,7 +284,12 @@ function tile(h, art, it, selected, on) {
   // that will not play - the click still opens the detail page, and `odPlay` refuses it without a round trip
   const noFile = it.file === false ? ' nofile' : '';
   return h('div', { class: `odtile ${selected ? 'sel' : ''}${noFile}`, tabindex: '0', onclick: () => on.open(it) },
-    it.posterId ? art(it.posterId) : h('div', { class: 'odart' }),
+    it.posterId
+      ? h('img', {
+          src: `/api/art/${it.posterId}?w=${TILE_ART_WIDTH}`, loading: 'lazy', decoding: 'async',
+          onerror: (e) => { e.target.replaceWith(noArtBox(h, it)); },
+        })
+      : noArtBox(h, it),
     h('div', { class: 't' }, it.title),
     h('div', { class: 's' }, tileSub(it)),
     it.position ? resumeBar(h, it.position, it.duration) : null);
@@ -366,8 +385,9 @@ export function odInfo(h, art, it, eyebrow) {
   const bits = [it.sub || '', it.year ? String(it.year) : '', it.mpaa || '',
     it.runtime ? `${Math.round(it.runtime / 60)} min` : '',
     it.rating ? `★ ${Number(it.rating).toFixed(1)}` : ''].filter(Boolean);
+  const fallback = () => noArtBox(h, it);
   return [
-    it.posterId ? art(it.posterId) : null,
+    it.posterId ? art(it.posterId, fallback) : fallback(),
     h('div', { style: 'min-width:0' },
       h('div', { class: 'sub' }, eyebrow || 'On demand'),
       h('h2', {}, it.title || 'Untitled'),

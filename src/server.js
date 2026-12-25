@@ -16,7 +16,7 @@ import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { cfg, binFound } from './config.js';
 import { openDb, getSettings, setSettings, sqliteProbe, DB_FILE, tx } from './db.js';
-import { registerGuide } from './guide.js';
+import { registerGuide } from './guide.js'; import { artReply } from './art.js';
 import { registerOnDemand } from './ondemand.js';
 import { registerVod, stopVod, vodSessions } from './vod.js';
 import { registerPopups } from './popups.js';
@@ -653,10 +653,10 @@ app.get('/api/items/:id', async (req, reply) => {
 });
 
 app.get('/api/art/:id', async (req, reply) => {
-  const r = db.prepare('SELECT i.poster, s.poster AS sp FROM items i LEFT JOIN shows s ON s.id=i.show_id WHERE i.id=?').get(req.params.id);
-  const f = [r?.poster, r?.sp].find((p) => p && fs.existsSync(p));
-  if (!f) return reply.code(404).send();
-  return reply.header('Cache-Control', 'public, max-age=86400').type(`image/${path.extname(f).slice(1).replace('jpg', 'jpeg')}`).send(fs.createReadStream(f));
+  // Poster and cover art: the original file by default, or a cached resized JPEG
+  // thumbnail for one of src/art.js's widths (`?w=`). The lookup and the thumbnail
+  // cache live in src/art.js so the route stays one call.
+  return artReply(req, reply, db);
 });
 
 // ---------------------------------------------------------------- settings & ads

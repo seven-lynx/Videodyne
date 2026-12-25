@@ -115,6 +115,64 @@ test('a rail with no poster, no year and runtime = 0 still draws, and only what 
   assert.deepEqual(seeAll.map((b) => (b.kids ?? []).join('')), ['See all ›', 'See all ›']);
 });
 
+test('a tile with no posterId shows its title and year centered in the poster box', () => {
+  const st = { ...newState(), loading: false, items: [
+    { id: 1, kind: 'movie', title: 'Arrival', year: 2016, runtime: 6000, posterId: null },
+    { id: 2, kind: 'movie', title: 'Untitled Work', year: null, runtime: 0, posterId: null },
+  ] };
+  const g = grid(h, art, st, handlers());
+  const boxes = nodes(g, 'odnoart');
+  assert.equal(boxes.length, 2, 'one fallback box per tile without art');
+  assert.equal(nodes(boxes[0], 'odnoart-title').length, 1);
+  assert.match(text(boxes[0]), /Arrival/);
+  assert.match(text(boxes[0]), /2016/);
+  assert.equal(nodes(boxes[0], 'odnoart-year').length, 1);
+  assert.match(text(boxes[1]), /Untitled Work/);
+  assert.equal(nodes(boxes[1], 'odnoart-year').length, 0, 'year omitted when unknown');
+  const css = fs.readFileSync(new URL('../public/style.css', import.meta.url), 'utf8');
+  assert.match(css, /\.odtile img \{[^}]*aspect-ratio: 2 \/ 3/);
+  assert.match(css, /\.odtile > \.odart \{[^}]*aspect-ratio: 2 \/ 3/);
+  assert.match(css, /\.odnoart \{[^}]*justify-content: center/);
+});
+
+test('a tile poster that fails swaps to the title and year text in place', () => {
+  const st = { ...newState(), loading: false, items: [
+    { id: 1, kind: 'movie', title: 'Arrival', year: 2016, runtime: 6000, posterId: 11 },
+    { id: 2, kind: 'movie', title: 'No Year', year: null, runtime: 6000, posterId: 12 },
+  ] };
+  const g = grid(h, art, st, handlers());
+  const imgs = tagged(g, 'img');
+  assert.equal(imgs.length, 2);
+  let swapped = null;
+  imgs[0].props.onerror({ target: { replaceWith: (node) => { swapped = node; } } });
+  assert.equal(nodes(swapped, 'odnoart').length, 1);
+  assert.match(swapped.props.class, /\bodart\b/);
+  assert.match(text(swapped), /Arrival/);
+  assert.match(text(swapped), /2016/);
+  let swapped2 = null;
+  imgs[1].props.onerror({ target: { replaceWith: (node) => { swapped2 = node; } } });
+  assert.match(text(swapped2), /No Year/);
+  assert.equal(nodes(swapped2, 'odnoart-year').length, 0, 'year omitted when unknown');
+});
+
+test('the info card poster slot falls back to the title and year text too', () => {
+  const it = { id: 7, kind: 'episode', title: 'Pilot', sub: 'Nightshade', season: 1, episode: 1, year: 2020, runtime: 1800, posterId: null };
+  const rows = odInfo(h, art, it, 'Continue watching');
+  assert.equal(nodes(rows[0], 'odnoart').length, 1);
+  assert.match(text(rows[0]), /Pilot/);
+  assert.match(text(rows[0]), /2020/);
+  const withArt = (id, fallback) => h('img', { src: `/api/art/${id}`, onerror: (e) => e.target.replaceWith(fallback()) });
+  const rows2 = odInfo(h, withArt, { ...it, posterId: 7 }, 'Continue watching');
+  const img = rows2[0];
+  assert.equal(img.props.src, '/api/art/7', 'info card keeps the original URL');
+  let swapped = null;
+  img.props.onerror({ target: { replaceWith: (node) => { swapped = node; } } });
+  assert.match(text(swapped), /Pilot/);
+  assert.match(text(swapped), /2020/);
+  const app = fs.readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  assert.match(app, /if \(fallback\) e\.target\.replaceWith\(fallback\(\)\)/);
+});
+
 test('See all carries the rail\'s own scope into the grid it opens', () => {
   const decade = { id: 'decade:1990', scope: { type: 'movie', decade: 1990, sort: 'title' } };
   const st = railState(newState(), decade);
@@ -237,6 +295,15 @@ test('the hero draws the poster, its blur, the resume label and two buttons', ()
   assert.match(text(none), /No description|Untitled/);
 });
 
+test('the hero and the info card keep the original art, not the tile thumbnail', () => {
+  const it = { id: 7, kind: 'episode', title: 'Pilot', sub: 'Nightshade', season: 2, episode: 4, runtime: 1800, posterId: 7 };
+  const v = hero(h, art, it, { position: 0, duration: 1800 }, handlers());
+  assert.deepEqual(tagged(v, 'img').map((n) => n.props.src), ['/api/art/7', '/api/art/7'], 'the hero uses the original');
+  const info = odInfo(h, art, { ...it, plot: 'A deputy returns.' }, 'Continue watching').flatMap((n) => tagged(n, 'img'));
+  assert.equal(info.length > 0, true);
+  assert.equal(info.every((n) => n.props.src === '/api/art/7'), true, 'the info card uses the original');
+});
+
 test('the grid draws a tile per film and says nothing about a channel', () => {
   const st = {
     ...newState(), loading: false, items: [
@@ -248,7 +315,10 @@ test('the grid draws a tile per film and says nothing about a channel', () => {
   assert.equal(nodes(g, 'odtile').length, 2);
   assert.equal(nodes(g, 'odbar').length, 1, 'only the tile with a place has a resume bar');
   assert.equal(nodes(g, 'odbar')[0].kids[0].props.style, 'width:17%', '600 of 3600 seconds');
-  assert.equal(tagged(g, 'img')[0].props.src, '/api/art/1');
+  const img = tagged(g, 'img')[0];
+  assert.equal(img.props.src, '/api/art/1?w=240');
+  assert.equal(img.props.loading, 'lazy');
+  assert.equal(img.props.decoding, 'async');
   const seen = text(g);
   assert.match(seen, /Arrival/);
   assert.match(seen, /3 episodes/);
@@ -607,7 +677,10 @@ test('the header describes the poster, and says something without a plot or a ru
   assert.match(text(episode), /S1E2/, 'an episode says which one it is');
 
   const [none, plain] = odInfo(h, art, { title: 'No Art', kind: 'movie', runtime: 0, posterId: null }, '');
-  assert.equal(none, null, 'no poster is no image, rather than an empty box');
+  assert.equal(none.tag, 'div', 'no poster fills the slot with the fallback box');
+  assert.match(none.props.class, /\bodnoart\b/);
+  assert.match(text(none), /No Art/, 'the title sits in the poster slot');
+  assert.equal(nodes(none, 'odnoart-year').length, 0, 'no year, no year line');
   assert.match(text(plain), /Film/, 'and the box still says what it is');
   assert.doesNotMatch(text(plain), /0 min/, 'runtime = 0 says nothing rather than "0 min"');
   assert.match(text(plain), /On demand/, 'an eyebrow falls back to the mode, never to a rail that is not there');

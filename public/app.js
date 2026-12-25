@@ -1038,7 +1038,7 @@ function paintSel(scrollTo = true) {
 /**
  * A poster for an item, or nothing when it has none.
  *
- * A row with no poster of its own answers `404` (`src/server.js` `GET /api/art/:id`), and the starter packs write
+ * A row with no poster of its own answers `404` (`src/art.js` `GET /api/art/:id`), and the starter packs write
  * no poster at all (`src/starter.js`), so "Open Movies" was a row that 404'd on every single tick: the banner is
  * rebuilt once a second, the image's own `onerror` hid it, and the box it sat in collapsed and grew back. One
  * request per item per session - and a scan that could have found a poster clears the memory, so a rescan is not
@@ -1046,11 +1046,12 @@ function paintSel(scrollTo = true) {
  */
 const noArt = new Set();
 let artScanAt = 0;
-const art = (item) => {
+const art = (item, fallback) => {
   // an empty text node, never `null`: two of the three call sites hand the result straight to `replaceChildren`,
   // which writes a `null` argument out as the word "null"
+  if (item && fallback && noArt.has(item)) return fallback();
   if (!item || noArt.has(item)) return document.createTextNode('');
-  return h('img', { src: `/api/art/${item}`, onerror: (e) => { noArt.add(item); e.target.style.display = 'none'; } });
+  return h('img', { src: `/api/art/${item}`, onerror: (e) => { noArt.add(item); if (fallback) e.target.replaceWith(fallback()); else e.target.style.display = 'none'; } });
 };
 
 /**
