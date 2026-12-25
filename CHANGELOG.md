@@ -17,8 +17,10 @@ here.
   and a small parent table (`CBS All Access` -> `cbs`, which resolves through the alias to
   `cbs-logo-white-us.png`; `Amazon Freevee` -> `amazon`; `ITVX` -> `itv`; `Space` -> `ctv`), tried
   only after every direct spelling misses and carrying `via: 'parent'`. An unlisted name and a base
-  in two countries without a country hint stay unmatched. Proved by
-  `node --test test/logo-download.test.js`; the measurement is `docs/notes/logo-misses-2026-12.md`.
+  in two countries without a country hint stay unmatched. The job status counts parent matches as
+  `parent` beside `added`, Setup's logos panel reports them, and `docs/CHANNELS.md` and
+  `docs/API.md` describe the fallback. Proved by `node --test test/logo-download.test.js`; the
+  measurement is `docs/notes/logo-misses-2026-12.md`.
 
 - **Station logos download again.** The logo job asked GitHub for `contents/united-states` and
   `main/united-states/...`, but the country folders sit under `countries/`, so every listing 404ed

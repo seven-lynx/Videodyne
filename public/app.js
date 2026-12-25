@@ -137,7 +137,7 @@ function logoStatusLine(s) {
   if (s.phase === 'error') return `Could not download logos: ${s.error || 'unknown error'}`;
   if (s.running) return `${s.done}/${s.total}${s.current ? ` · ${s.current}` : ''}`;
   if (s.phase === 'cancelled') return `Stopped after ${s.done}/${s.total}; ${s.added} added.${named}`;
-  if (s.phase === 'done') return `${s.added} added${s.unmatched ? `, ${s.unmatched} no match` : ''}${s.failed ? `, ${s.failed} failed` : ''}.${named}`;
+  if (s.phase === 'done') return `${s.added} added${s.parent ? `, ${s.parent} used the parent network's logo` : ''}${s.unmatched ? `, ${s.unmatched} no match` : ''}${s.failed ? `, ${s.failed} failed` : ''}.${named}`;
   return s.candidates ? `${s.candidates} channel${s.candidates === 1 ? '' : 's'} without a logo.` : 'Every channel has a logo.';
 }
 
@@ -182,7 +182,7 @@ async function refreshLogoJob() {
   if (was && !s.running) {
     const line = s.phase === 'error' ? `Station logos: ${s.error || 'failed'}`
       : s.phase === 'cancelled' ? `Station logos stopped after ${s.added} added`
-      : `Station logos: ${s.added} added${s.unmatched ? `, ${s.unmatched} no match` : ''}${s.failed ? `, ${s.failed} failed` : ''}`;
+      : `Station logos: ${s.added} added${s.parent ? `, ${s.parent} used the parent network's logo` : ''}${s.unmatched ? `, ${s.unmatched} no match` : ''}${s.failed ? `, ${s.failed} failed` : ''}`;
     say(line);
     if (setupTab === 'channels' && !$('#modal').classList.contains('hidden')) renderSetup();
     else if (s.added) loadGuide(true).catch(() => {});

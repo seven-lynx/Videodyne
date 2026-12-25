@@ -367,8 +367,16 @@ match (`ITV1` -> `itv-1`). A few short names are read as their long form (`CW` -
 `amazon-prime-video`). When the name finds nothing, the medium word is tried both ways, so `Discovery`
 finds `discovery-channel`, `Hallmark` finds `hallmark-channel`, `Sundance` finds `sundance-tv`, and
 `USA Network` finds `usa`. A base that exists in two countries without a hint in the name
-(BBC/ITV/Sky are UK; CBC/CTV/Citytv/TSN are Canadian) is left for a manual upload rather than guessed,
-and local affiliates and call signs are not guessed either.
+(BBC/ITV/Sky are UK; CBC/CTV/Citytv/TSN and a name that says Canada are Canadian) is left for a manual
+upload rather than guessed, and local affiliates and call signs are not guessed either. A few
+country-tagged names and longer catalog bases are matched by a small alias table (`ABC (US)` ->
+`abc-us.png`, `CBS` -> `cbs-logo-white-us.png`, `History Canada` -> `history-channel-ca.png`,
+`Sky Atlantic (UK)` -> `sky-atlantic-uk.png`, `TNT (US)` -> `tnt-us.png`).
+
+A sub-brand or retired service with no logo of its own gets its parent network's mark from a fixed
+list (`CBS All Access` -> CBS, `Amazon Freevee` -> Amazon, `ITVX` -> ITV, `Space` -> CTV), tried
+only after every direct spelling misses; the run reports how many logos used the parent network's
+logo. A name with no table row stays unmatched.
 
 The listing is cached for seven days at `config/logos/tv-logos.json` (names only, four GitHub
 requests), so a repeat run with the same channels is just the logo downloads; if GitHub is unreachable

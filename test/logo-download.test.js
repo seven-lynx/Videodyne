@@ -229,6 +229,7 @@ test('a run downloads the matches, keeps an existing logo and skips optional cha
   const s = dl.status(db);
   assert.equal(s.phase, 'done');
   assert.equal(s.added, 3);
+  assert.equal(s.parent, 0, 'no channel here used a parent brand');
   assert.equal(s.unmatched, 1);
   assert.equal(s.failed, 0);
   assert.equal(s.done, 4);
@@ -249,6 +250,26 @@ test('a run downloads the matches, keeps an existing logo and skips optional cha
   ], 'a raw file is fetched from the same repository path as its listing');
   assert.equal(s.candidates, 1, 'Herringbone is still missing');
   assert.ok(fs.existsSync(cacheFile), 'the index is cached for the next run');
+});
+
+test('a parent match is counted in the job status', async (t) => {
+  const db = new DatabaseSync(':memory:');
+  db.exec(SCHEMA);
+  db.prepare('INSERT INTO libraries (id,name,path,type) VALUES (?,?,?,?)').run(1, 'TV', '/media/tv', 'tv');
+  db.prepare('INSERT INTO items (id,library_id,kind,path,title,runtime) VALUES (?,?,?,?,?,?)').run(101, 1, 'episode', '/media/tv/a.mkv', 'A', 1200);
+  db.prepare('INSERT INTO channels (id,key,kind,auto_name,enabled,item_count) VALUES (?,?,?,?,1,1)').run(1, 'tv:studio:cbs all access', 'tv', 'CBS All Access');
+  db.prepare('INSERT INTO channel_items (channel_id,item_id) VALUES (?,?)').run(1, 101);
+  const cacheFile = tempCache(t);
+  const { fn } = fetcher();
+  const { dl } = makeDownloader({ cacheFile, fetch: fn, hasLogo: () => false });
+  assert.equal(dl.status(db).parent, 0, 'the idle status carries the parent count');
+  dl.start(db);
+  await dl.whenIdle();
+  const s = dl.status(db);
+  assert.equal(s.phase, 'done');
+  assert.equal(s.added, 1);
+  assert.equal(s.parent, 1, 'the one logo came from the parent table');
+  assert.equal(s.unmatched, 0);
 });
 
 test('one failed download does not stop the others', async (t) => {
@@ -345,6 +366,7 @@ test('the three routes start, report and cancel the same job', async (t) => {
   const idle = await app.inject({ method: 'GET', url: '/api/channels/logos' });
   assert.equal(idle.statusCode, 200);
   assert.equal(idle.json().phase, 'idle');
+  assert.equal(idle.json().parent, 0);
   assert.equal(idle.json().candidates, 4);
   const started = await app.inject({ method: 'POST', url: '/api/channels/logos' });
   assert.deepEqual(started.json(), { started: true, total: 4 });

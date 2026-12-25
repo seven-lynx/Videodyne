@@ -191,11 +191,11 @@ export function eligibleChannels(db) {
 }
 
 const blank = () => ({
-  running: false, phase: 'idle', total: 0, done: 0, added: 0, skipped: 0,
+  running: false, phase: 'idle', total: 0, done: 0, added: 0, parent: 0, skipped: 0,
   unmatched: 0, unmatchedNames: [], failed: 0, current: '', started: null, finished: null, error: null,
 });
 const publicStatus = (j) => ({
-  running: j.running, phase: j.phase, total: j.total, done: j.done, added: j.added,
+  running: j.running, phase: j.phase, total: j.total, done: j.done, added: j.added, parent: j.parent,
   skipped: j.skipped, unmatched: j.unmatched, unmatchedNames: j.unmatchedNames.slice(), failed: j.failed,
   current: j.current, started: j.started, finished: j.finished, error: j.error,
 });
@@ -298,8 +298,10 @@ export function createLogoDownload(o = {}) {
           const buf = await fetchPng(hit);
           if (job.cancelled) return;
           if (hasLogo(ch.id)) job.skipped += 1; // the owner uploaded one while this was in flight
-          else if (save(ch.id, buf, 'image/png')) job.added += 1;
-          else job.failed += 1;
+          else if (save(ch.id, buf, 'image/png')) {
+            job.added += 1;
+            if (hit.via === 'parent') job.parent += 1;
+          } else job.failed += 1;
         } catch (e) {
           if (job.cancelled) return;
           job.failed += 1;
