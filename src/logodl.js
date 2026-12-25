@@ -1,6 +1,7 @@
 // The station logo on screen comes from tv-logo/tv-logos, a community catalogue of transparent PNGs
 // organised by country under `countries/`, plus `misc/media` for the streaming services (Netflix, Apple TV+, Max, Hulu,
-// Prime Video, Peacock) that a library names far more often than it names a broadcast affiliate. Logos
+// Prime Video, Peacock) that a library names far more often than it names a broadcast affiliate. A
+// streaming service that also has a country-suffixed copy takes the suffix-less `misc/media` entry. Logos
 // are downloaded on demand into <config>/logos/<channelId>.png, never bundled: the installer would
 // carry 1,828 files the owner does not use, and the artwork is CC BY-SA / CC BY-NC-SA while the marks
 // belong to their holders.
@@ -43,7 +44,8 @@ export function normalizeName(s) {
 }
 
 // Only a brand that says its country in the name: a base that exists in two countries without one of
-// these is ambiguous and is skipped, because the wrong network's mark is worse than no mark.
+// these is ambiguous and is skipped, because the wrong network's mark is worse than no mark. A base
+// that also has a suffix-less `misc/media` entry is not ambiguous: that copy wins (see pickHit).
 const HINTS = [
   [/\b(?:bbc|itv\d*|channel[ -]?[45]|e4|sky|dave|quest|film4|more4|4seven|5usa|5star|blaze)\b/i, 'uk'],
   [/\b(?:cbc|ctv|city ?tv|tsn|sportsnet|crave|showcase|treehouse|ytv|teletoon|canada)\b/i, 'ca'],
@@ -140,10 +142,25 @@ export function buildLookup(groups) {
 }
 
 /**
+ * One entry from a base's candidates. A base in one listing wins outright; otherwise a suffix-less
+ * `misc/media` entry wins over its country copies, because a streaming service's mark is the same
+ * everywhere. With no such entry, a hint in the name picks its country, and a base in two countries
+ * with no hint is left for a manual upload rather than guessed.
+ */
+function pickHit(hits, name) {
+  if (hits.size === 1) return [...hits.values()][0];
+  const plain = [...hits.values()].find((entry) => entry.slug === 'misc/media');
+  if (plain) return plain;
+  const hint = countryHint(name);
+  return (hint && hits.get(hint)) || null;
+}
+
+/**
  * The tv-logos file for a channel name, or null when nothing matches or the country is ambiguous. The
  * name itself is tried first and alone decides an ambiguity: a base in two countries with no hint in
  * the name is left for a manual upload rather than guessed, and the family spellings are only tried
- * when the name finds nothing at all.
+ * when the name finds nothing at all. A suffix-less `misc/media` entry wins over country copies of
+ * the same base.
  */
 export function matchLogo(name, lookup) {
   const norm = normalizeName(name);
@@ -151,17 +168,13 @@ export function matchLogo(name, lookup) {
   for (const key of familyKeys(norm)) {
     const hits = hitsFor(key, lookup);
     if (!hits) continue;
-    if (hits.size === 1) return [...hits.values()][0];
-    const hint = countryHint(name);
-    return (hint && hits.get(hint)) || null;
+    return pickHit(hits, name);
   }
   const parent = PARENTS.get(norm);
   if (!parent) return null;
   const hits = hitsFor(parent, lookup);
   if (!hits) return null;
-  if (hits.size === 1) return { ...[...hits.values()][0], via: 'parent' };
-  const hint = countryHint(name);
-  const chosen = hint && hits.get(hint);
+  const chosen = pickHit(hits, name);
   return chosen ? { ...chosen, via: 'parent' } : null;
 }
 

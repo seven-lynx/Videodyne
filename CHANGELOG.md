@@ -11,6 +11,14 @@ here.
 
 ## [Unreleased]
 
+- **Streaming-service logos resolve when the catalog duplicates them.** The tv-logos catalog lists
+  several streaming services both under `misc/media` without a suffix and under a country folder
+  (`misc/media/disney-plus.png` beside `disney-plus-us.png` and `disney-plus-uk.png`), and the
+  country-ambiguity rule treated those bases as unmatched. A suffix-less `misc/media` entry now wins
+  when a base is otherwise ambiguous, so Disney+, HBO Max and Paramount+ download their logo; a base
+  that exists only in two country folders with no country hint stays unmatched, and the alias and
+  parent tables are unchanged. Proved by `node --test test/logo-download.test.js`.
+
 - **Unmatched station logos fall back to a parent network.** `matchLogo` adds the measured spelling
   aliases (`ABC (US)` -> `abc-us.png`, `CBS` -> `cbs-logo-white-us.png`, `History Canada` ->
   `history-channel-ca.png`, `Sky Atlantic (UK)` -> `sky-atlantic-uk.png`, `TNT (US)` -> `tnt-us.png`)

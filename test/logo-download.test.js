@@ -25,18 +25,26 @@ const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0
 // its country, and `misc/media` is the streaming services, which carry no suffix at all. The country
 // folders live under `countries/` in the repository (the root lists `countries`, `misc` and
 // `utilities`), which is why the mock serves `contents/countries/<slug>` and 404s the bare slug.
-// `usa-network` is here on purpose as the name that does NOT exist - `usa-us.png` is what a strip of
-// the word finds.
+// The catalog duplicates several streaming services between `misc/media` and a country folder
+// (`disney-plus.png` beside `disney-plus-us.png` and `disney-plus-uk.png`), and duplicates other
+// networks only across country folders (`paramount-network-us.png` / `paramount-network-uk.png`);
+// these are the twelve ambiguous bases measured against the owner library. `usa-network` is here on
+// purpose as the name that does NOT exist - `usa-us.png` is what a strip of the word finds.
 const LISTING = {
   'united-states': ['abc-us.png', 'abc-news-us.png', 'abc-news-hz-us.png', 'a-and-e-us.png', 'disney-plus-us.png',
     'national-geographic-us.png', 'the-cw-us.png', 'adult-swim-us.png', 'discovery-channel-us.png',
     'history-channel-us.png', 'hallmark-channel-us.png', 'sundance-tv-us.png', 'paramount-network-us.png',
-    'usa-us.png', 'cbs-logo-white-us.png', 'tnt-us.png'],
+    'usa-us.png', 'cbs-logo-white-us.png', 'tnt-us.png', 'hbo-max-us.png', 'paramount-plus-us.png',
+    'amc-us.png', 'comedy-central-us.png', 'disney-channel-us.png', 'fox-us.png', 'starz-us.png',
+    'syfy-us.png', 'tru-tv-us.png'],
   'united-kingdom': ['bbc-one-uk.png', 'channel-4-uk.png', 'itv-1-uk.png', 'sky-one-uk.png', 'itv-uk.png',
-    'sky-atlantic-uk.png'],
-  canada: ['cbc-ca.png', 'city-tv-ca.png', 'ctv-ca.png', 'history-channel-ca.png'],
+    'sky-atlantic-uk.png', 'disney-plus-uk.png', 'amc-uk.png', 'comedy-central-uk.png',
+    'disney-channel-uk.png', 'fox-uk.png', 'paramount-network-uk.png', 'starz-uk.png', 'syfy-uk.png',
+    'tru-tv-uk.png'],
+  canada: ['cbc-ca.png', 'city-tv-ca.png', 'ctv-ca.png', 'history-channel-ca.png', 'adult-swim-ca.png',
+    'disney-channel-ca.png'],
   'misc/media': ['apple-tv-plus.png', 'amazon-prime-video.png', 'amazon.png', 'hulu.png', 'max.png', 'hbo-max.png', 'netflix.png',
-    'paramount-plus.png', 'peacock.png'],
+    'paramount-plus.png', 'peacock.png', 'disney-plus.png'],
 };
 // The repository path each listing is served from, and the cache group it fills.
 const PATHS = {
@@ -140,7 +148,7 @@ test('names match the catalogue the way television names are written', () => {
   assert.equal(matchLogo('Nat Geo', lookup).file, 'national-geographic-us.png');
   assert.equal(matchLogo('National Geographic', lookup).file, 'national-geographic-us.png');
   assert.equal(matchLogo('A&E', lookup).file, 'a-and-e-us.png');
-  assert.equal(matchLogo('Disney+', lookup).file, 'disney-plus-us.png');
+  assert.equal(matchLogo('Disney+', lookup).file, 'disney-plus.png', 'the suffix-less misc/media copy wins over its country copies');
   assert.equal(matchLogo('City TV', lookup).file, 'city-tv-ca.png');
   assert.equal(matchLogo('Citytv', lookup).file, 'city-tv-ca.png');
   assert.equal(matchLogo('Netflix', lookup).file, 'netflix.png', 'a streaming service matches from misc/media');
@@ -158,19 +166,20 @@ test('every real network in the catalogue matches, the streaming services includ
   assert.equal(found('Netflix'), 'netflix.png');
   assert.equal(found('Hulu'), 'hulu.png');
   assert.equal(found('Max'), 'max.png');
-  assert.equal(found('HBO Max'), 'hbo-max.png');
+  assert.equal(found('HBO Max'), 'hbo-max.png', 'the misc/media copy wins over hbo-max-us.png');
   assert.equal(found('Prime Video'), 'amazon-prime-video.png', 'the tag says the service, the file says the store');
   assert.equal(found('Amazon Prime Video'), 'amazon-prime-video.png');
-  assert.equal(found('Paramount+'), 'paramount-plus.png');
+  assert.equal(found('Disney+'), 'disney-plus.png', 'the misc/media copy wins over its US and UK copies');
+  assert.equal(found('Paramount+'), 'paramount-plus.png', 'the misc/media copy wins over paramount-plus-us.png');
   assert.equal(found('Peacock'), 'peacock.png');
   // The catalogue spells these with a word a tag drops, or without one a tag keeps.
-  assert.equal(found('Adult Swim'), 'adult-swim-us.png');
   assert.equal(found('Discovery'), 'discovery-channel-us.png');
   assert.equal(found('History Canada'), 'history-channel-ca.png');
   assert.equal(found('History'), null, 'history-channel is in US and CA, and the name says neither');
   assert.equal(found('Hallmark'), 'hallmark-channel-us.png');
   assert.equal(found('Sundance'), 'sundance-tv-us.png');
-  assert.equal(found('Paramount Network'), 'paramount-network-us.png');
+  assert.equal(found('Adult Swim'), null, 'adult-swim is in US and CA, and the name says neither');
+  assert.equal(found('Paramount Network'), null, 'paramount-network is in US and UK, and the name says neither');
   assert.equal(found('USA Network'), 'usa-us.png', 'usa-network-us.png does not exist, so the strip finds usa');
   assert.equal(found('USA'), 'usa-us.png');
   // A name that is nowhere is still nowhere, and nothing is guessed.
@@ -182,6 +191,22 @@ test('a base in two countries is skipped unless the name says which one', () => 
   assert.equal(matchLogo('Foo', buildLookup({ 'united-states': ['foo-us.png'], canada: ['foo-ca.png'] })), null);
   assert.equal(matchLogo('CBC', both).file, 'cbc-ca.png');
   assert.equal(matchLogo('CBC', buildLookup({ 'united-states': ['cbc-us.png'] })).file, 'cbc-us.png');
+});
+
+test('the streaming-service copy wins over a country duplicate, while a base only in two countries stays unmatched', () => {
+  const lookup = buildLookup(LISTING);
+  // The twelve ambiguous bases from the measured owner library: three are in misc/media as well as a
+  // country listing, nine are only in two or more country listings.
+  for (const [name, file] of [['Disney+', 'disney-plus.png'], ['HBO Max', 'hbo-max.png'], ['Paramount+', 'paramount-plus.png']]) {
+    const hit = matchLogo(name, lookup);
+    assert.equal(hit.file, file, `${name} takes the suffix-less copy`);
+    assert.equal(hit.slug, 'misc/media');
+    assert.equal(hit.dir, 'misc/media');
+    assert.equal(hit.cc, '');
+  }
+  for (const name of ['Adult Swim', 'AMC', 'Comedy Central', 'Disney Channel', 'FOX', 'Paramount Network', 'STARZ', 'SYFY', 'truTV']) {
+    assert.equal(matchLogo(name, lookup), null, `${name} exists only in country folders and the name says none`);
+  }
 });
 
 test('a sub-brand gets its parent mark, a direct match carries no via, an unlisted name stays null', () => {

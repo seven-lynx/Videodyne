@@ -368,7 +368,11 @@ match (`ITV1` -> `itv-1`). A few short names are read as their long form (`CW` -
 finds `discovery-channel`, `Hallmark` finds `hallmark-channel`, `Sundance` finds `sundance-tv`, and
 `USA Network` finds `usa`. A base that exists in two countries without a hint in the name
 (BBC/ITV/Sky are UK; CBC/CTV/Citytv/TSN and a name that says Canada are Canadian) is left for a manual
-upload rather than guessed, and local affiliates and call signs are not guessed either. A few
+upload rather than guessed, and local affiliates and call signs are not guessed either. When a
+streaming service has both a country-suffixed copy and a suffix-less `misc/media` entry
+(`disney-plus-us.png`, `disney-plus-uk.png` beside `misc/media/disney-plus.png`), the suffix-less
+`misc/media` entry wins, so Disney+, HBO Max and Paramount+ match; a base that exists only in two
+country folders is still skipped. A few
 country-tagged names and longer catalog bases are matched by a small alias table (`ABC (US)` ->
 `abc-us.png`, `CBS` -> `cbs-logo-white-us.png`, `History Canada` -> `history-channel-ca.png`,
 `Sky Atlantic (UK)` -> `sky-atlantic-uk.png`, `TNT (US)` -> `tnt-us.png`).
