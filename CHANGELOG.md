@@ -11,6 +11,12 @@ here.
 
 ## [Unreleased]
 
+- **Fictional network marks regenerated through Calotype and duck-ai-api.** Every brand a roster
+  names now ships a mark drawn from its prompt in `docs/network-art.md` through Calotype's
+  duck-ai-api engine, and `public/networks/SOURCE.json` records each file's stem, engine, prompt
+  and date. A shipped PNG with no manifest row, or a row naming another engine, fails
+  `node --test test/network-art.test.js`.
+
 - **Tiles without a poster show the title and year.** An On Demand tile with no `posterId`, or
   whose thumbnail fails to load, now swaps the image for the title and year centered in the same
   2:3 box instead of leaving an empty or collapsed slot; the guide info card's poster slot does the

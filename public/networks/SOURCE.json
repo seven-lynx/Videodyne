@@ -1,0 +1,790 @@
+{
+  "engine": "duck-ai-api",
+  "model": "gpt-4o-mini",
+  "generated": "2026-12-25",
+  "files": {
+    "after-hours": {
+      "stem": "after-hours",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a chrome desk microphone on an angled boom arm with a thin crescent moon behind it. Main form in #1D5E8A; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 3824023965326146,
+      "sha256": "c8188a074b03a7db904ea6b8579d2a117e273f85106c5edb5dd2dd3ec7eb932c"
+    },
+    "airwave": {
+      "stem": "airwave",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a tall broadcast mast with three flat signal rings expanding from its top. Main form in #0D6B5F; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 440718459786116,
+      "sha256": "1211dc63c39c893d56c972f6f002925d044033462d0c0156a19361bcbb10f2a6"
+    },
+    "am-gold": {
+      "stem": "am-gold",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a table radio with a wide speaker grille and one tall antenna. Main form in #8A3B12; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 3870205541870807,
+      "sha256": "ba0101ee59c7e6549b98e8bdc8ed8b62cd07b39234caf0470c0500b8abcac6cb"
+    },
+    "angst": {
+      "stem": "angst",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a spray-can cap with a jagged paint splash bursting out of it. Main form in #1D5E8A; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 2326462412364885,
+      "sha256": "b893e4f4776abbe64e690442ed59fc711be6e89cc6cf9961f4309913b439383f"
+    },
+    "anvil": {
+      "stem": "anvil",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a heavy anvil with a jagged thunderbolt splitting behind it. Main form in #6B1F1F; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 4381831108710886,
+      "sha256": "d4098c16a43315e393c3d8141fafb11d8feb618741caf643658fd2ba1fbd1aaa"
+    },
+    "backbeat": {
+      "stem": "backbeat",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a snare drum with two crossed drumsticks above it and one ring of sound arcs. Main form in #6B1F1F; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 3719750585197282,
+      "sha256": "1c64fe320e229365826183ac67cbff9a1b9cf65323c0003e24f6ef4242f294b0"
+    },
+    "backlot": {
+      "stem": "backlot",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a wooden studio gate with a film clapperboard leaning against it. Main form in #1A3A9C; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 1143897963792987,
+      "sha256": "36e083efe66f6db466bc2435571a24ef154ee5be3c64fd3397207d95428e2c29"
+    },
+    "bedsit": {
+      "stem": "bedsit",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a compact cassette tape resting against the arm of a bent floor lamp. Main form in #0D6B5F; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 23134485002644,
+      "sha256": "4a5c5e14366be14f1661901ec71d83ecfcf24b0f8e964f5ca2b2cc5265df4f01"
+    },
+    "blocks": {
+      "stem": "blocks",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a stack of two bold concrete blocks with a vinyl record set into the upper block's face. Main form in #8A3B12; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 4246899660836487,
+      "sha256": "1f9d8bc9fce57f8919f797063959755980ba19cb4a5d755e17f621b9de6a0f72"
+    },
+    "brisa": {
+      "stem": "brisa",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a palm silhouette bending to one side with two flat wind lines behind it. Main form in #1D5E8A; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 558446854123731,
+      "sha256": "d7f6fdb6bf18bc94f1fb1a4d967f1eee1acd29492a16df01676feafd559d19b2"
+    },
+    "bulletin": {
+      "stem": "bulletin",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a folded newspaper in front of a broadcast tower with three signal arcs at its top. Main form in #1A3A9C; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 1504901895253371,
+      "sha256": "3adf53bb9b17199225ade2f1c81b6b1d84bf536b85c7d2cf90e4444b5c8a039b"
+    },
+    "buzzer": {
+      "stem": "buzzer",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a large round buzzer button on a short plinth with three chevrons radiating from it. Main form in #6B1F1F; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 2193208215725756,
+      "sha256": "b19e315471cffefd0f457a687c2884123891a56a056fe3d356fc99a7c97dd3af"
+    },
+    "cadence": {
+      "stem": "cadence",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a muted trumpet standing upright with two curved sound lines beside its bell. Main form in #1A3A9C; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 628637689460021,
+      "sha256": "de5bc88b1be3427f462cd11b6f668148fe6a3ac8f6bcf1647e3929db43c95134"
+    },
+    "caliente": {
+      "stem": "caliente",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a pair of maracas crossed over a flat sun disc. Main form in #0D6B5F; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 1647903863893781,
+      "sha256": "b1d531805c42e1e73b873c515f5c75bae7eff4ee722002e0173d9cd650430a9f"
+    },
+    "cartridge": {
+      "stem": "cartridge",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a game cartridge standing upright with two pixel-step blocks beside it. Main form in #8A3B12; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 848038752644725,
+      "sha256": "d815dfc2e8afa5add857219f1b0a071390e7595e0f4385b45eb69372da90118a"
+    },
+    "cassingle": {
+      "stem": "cassingle",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a compact cassette standing upright beside its open cardboard sleeve. Main form in #1D5E8A; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 3028565061149447,
+      "sha256": "4dde6f07004234781bc64afb17f82507b504df5132b0d9c236eaa1b4f64fc624"
+    },
+    "chortle": {
+      "stem": "chortle",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a vintage stage microphone with a single bold grin-like arc sweeping beneath it. Main form in #8A3B12; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 425346961782965,
+      "sha256": "69ddb49265bdc02af9b1f55b112cd627bf41dc481426713a073193a3999f6ac1"
+    },
+    "chorus": {
+      "stem": "chorus",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a pair of raised open hands with three flat rays above them. Main form in #2F6B1F; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 2546548405571162,
+      "sha256": "29635908f9e19b2f8670fdb301213ea3a4d1a4b5cfe191ea0ee103fea73c2008"
+    },
+    "chrome": {
+      "stem": "chrome",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a chrome half disc of stacked flat bars above a receding striped floor. Main form in #1A3A9C; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 3468437719090094,
+      "sha256": "ef761377c471f37ca542743233f270cf2f525c83af7edc1c881df5c75714766f"
+    },
+    "curio": {
+      "stem": "curio",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a glass dome display case holding a pinned butterfly and a small brass key. Main form in #0D6B5F; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 1615858207352975,
+      "sha256": "18a1425fae42a61adbf324a26f5c7d8e600b4a86155597ec92a85a1873ddadc7"
+    },
+    "dial-up": {
+      "stem": "dial-up",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a desktop computer modem with two indicator lights and a coiled phone cord. Main form in #8A3B12; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 2753809660380332,
+      "sha256": "ae5e92223a260b8fa9d32d687583ddeb72347e1b5d25df852fbf2ef784b9ad67"
+    },
+    "dustline": {
+      "stem": "dustline",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a wagon wheel with a sheriff's star fixed at its hub. Main form in #8A3B12; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 1798871189953972,
+      "sha256": "4b469f9e7136443ad9cebd086ef9137e09ef80734cbdc4d5b99477ade5020d2d"
+    },
+    "dusty": {
+      "stem": "dusty",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a coiled lasso hanging from the neck of an acoustic guitar. Main form in #6B1F1F; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 4445070504929806,
+      "sha256": "2039890ef554c43492b43d267994d7e2390fa57e7de028ee9caf7bb9dde4e712"
+    },
+    "extra-time": {
+      "stem": "extra-time",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a stopwatch with a referee's whistle crossed behind it. Main form in #2F6B1F; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 1189439472730153,
+      "sha256": "94550250b440f15f3e5360c07946d9abf1a3b97c604fda4dfb1c458a68f57645"
+    },
+    "feed": {
+      "stem": "feed",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a vertical phone screen outline with three stacked flat tiles and one heart. Main form in #1A3A9C; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 1532381904666296,
+      "sha256": "8c88171d39349adaf75474c3c8b527c42ed1e0d0299cbd8b51f0e159269af565"
+    },
+    "fieldwork": {
+      "stem": "fieldwork",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a field notebook with a brass compass clipped to its cover and a pressed leaf marking a page. Main form in #2F6B1F; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 1026768927609316,
+      "sha256": "6fc512095e34dc6e73c6bb06a175993bbd83d3d3c0589eeef4eeed26c4f09684"
+    },
+    "foxhole": {
+      "stem": "foxhole",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a sandbagged emplacement with a signal lamp glowing above it and one steel helmet resting on the parapet. Main form in #2F6B1F; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 1160654578712380,
+      "sha256": "eacc309bc7a4e6e6afa11030cf0fc0e195426a9d1c4aee653c48eb44380dce70"
+    },
+    "frequency": {
+      "stem": "frequency",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a tuning dial needle between two flat wave lines. Main form in #1D5E8A; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 3579535849501272,
+      "sha256": "c7a6d53cf95b48bee03afcf16eca7566fd795575cd3a79503470223b099c0738"
+    },
+    "gavel": {
+      "stem": "gavel",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a judge's gavel resting across a short stack of case files tied with string. Main form in #6B1F1F; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 275426316378333,
+      "sha256": "1db3e7e585facbbce6e17cefaf672a5acdad49efe65e24823a0ef263d34bc003"
+    },
+    "glitter": {
+      "stem": "glitter",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a four-point star burst above a vinyl record. Main form in #2F6B1F; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 2161621833407631,
+      "sha256": "ff6a633e09921975fab7ad0a9c73d348ec8e29213187d92b86dda4a3ec0332a8"
+    },
+    "gloss": {
+      "stem": "gloss",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a lipstick tube with one four-point sparkle above it. Main form in #1A3A9C; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 4234407306736035,
+      "sha256": "0c3ac7c20e6082c07f917eb65b9273202ca8f5b5c5b7865acbe22bf2f3e3b1f1"
+    },
+    "grain": {
+      "stem": "grain",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a round film reel with one loose strip of film curling below it. Main form in #0D6B5F; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 3323315529110223,
+      "sha256": "b67d0692b9aad8d5057d4a916ef2cb00f0fe81cd59ddaa3c88130e527b69e7cb"
+    },
+    "guffaw": {
+      "stem": "guffaw",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a simplified comedy mask in three-quarter view with one broad grinning mouth. Main form in #8A3B12; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 1363981212137099,
+      "sha256": "b3c9c2d68f9a3804761249ecb0cafa034cea58f7f8333a9391d35d44163c66cc"
+    },
+    "hallyu": {
+      "stem": "hallyu",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a heart built from two flat chevrons with one small star above it. Main form in #1D5E8A; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 2264074549073235,
+      "sha256": "a0d28a669aa15807bca8a07549981f837f1f15684e3ff02145e274ce7586561a"
+    },
+    "haze": {
+      "stem": "haze",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a soft cloud band drawn as three overlapping flat arcs. Main form in #6B1F1F; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 329840008938600,
+      "sha256": "86aa7d489e923479eb0e4ee7f0255be1dd94363a3eeed3ba024270000094d05c"
+    },
+    "hearthside": {
+      "stem": "hearthside",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a round cottage window with a copper kettle resting on its sill and two small birds outside. Main form in #8A3B12; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 866143611560150,
+      "sha256": "c3bd4eb126bb90e123d93786c4197831f620cc9826473fd8a48a90b3abfa6259"
+    },
+    "herringbone": {
+      "stem": "herringbone",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a magnifying glass with a herringbone-tweed pattern woven into its handle and a fingerprint inside the lens. Main form in #1D5E8A; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 2363233753981535,
+      "sha256": "18984e832e4ead34d59dbbae1aaa6173da01b1621e204f665ca8c546779ac91b"
+    },
+    "inkwell": {
+      "stem": "inkwell",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a squat glass inkwell with a calligraphy nib standing in it and a looping line of three animation frames curling out. Main form in #0D6B5F; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 2321943626691252,
+      "sha256": "a0e6f20edae13e17c2d77ae16b48e29ac1bd3dc9f36a2d0ff5ad4eb371e79179"
+    },
+    "kindling": {
+      "stem": "kindling",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a cello scroll with a single curved bow crossing behind it. Main form in #8A3B12; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 1569059550893411,
+      "sha256": "6d935fc13ba240e1a0bde6b917916e3d093c309f7b0433bfff5abee09fd76879"
+    },
+    "longform": {
+      "stem": "longform",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: an open book whose right-hand pages turn into a curling film strip. Main form in #0D6B5F; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 1531430627328774,
+      "sha256": "6551284700bcd4196304e51c2c7f4b55fa5685e100b62bb17c07459fdeed7880"
+    },
+    "loop": {
+      "stem": "loop",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a circular arrow loop with one play triangle in its centre. Main form in #6B1F1F; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 203143881122857,
+      "sha256": "f10131e1a41064ea8c01dedf6340c84171ec5a13a14ee9d9b6b78475ce44de37"
+    },
+    "marquee": {
+      "stem": "marquee",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a theatre marquee arch with three round bulbs across it and an eighth note hanging from one end. Main form in #8A3B12; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 2522056353279901,
+      "sha256": "310e6bcd965895169c2932bd5123e5c25808b1ab9f0fc4679d7517ac61bd843b"
+    },
+    "millennium": {
+      "stem": "millennium",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a compact disc with one star burst above it and a slim rising arc. Main form in #1A3A9C; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 3387039503928108,
+      "sha256": "0d6dc3d7690b71d8fe6bda3471f8c2fd484aa1222cb79b4e34134e2f57fe7aed"
+    },
+    "minidisc": {
+      "stem": "minidisc",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a small square MiniDisc sliding half out of its open caddy. Main form in #0D6B5F; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 74823986976206,
+      "sha256": "cdb7d5050b6d52902dd26c0e8fe5b668a8cb76be4586bb34836b6597bef29508"
+    },
+    "monsoon": {
+      "stem": "monsoon",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a pair of tabla drums with one curved film strip arcing above them. Main form in #8A3B12; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 35075203360318,
+      "sha256": "ebe8104ba10ccf2ff794fd8f5c199a17540b2650843b5abfab8bded105126984"
+    },
+    "moonshine": {
+      "stem": "moonshine",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a wooden barrel with a banjo neck leaning against it. Main form in #1D5E8A; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 1736097855927325,
+      "sha256": "3b56d7bf1dc1b5069090e249d6dde572aaebe7b2c0f0cfc73cab11dbb021a03b"
+    },
+    "mp3": {
+      "stem": "mp3",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a small music player with a round click wheel and two earphone wires. Main form in #6B1F1F; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 1965455391837099,
+      "sha256": "3cc8a801db6b47b664c776a53f12e3267355c4f45f9349b676e01d9ed8fada64"
+    },
+    "nailbiter": {
+      "stem": "nailbiter",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a taut knotted rope pulled tight around a brass keyhole plate. Main form in #6B1F1F; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 3864534930041786,
+      "sha256": "f38ceec2054eaa8ffe969670536102ab9a5286d012ec1c4a791fdfbb7143d460"
+    },
+    "neon": {
+      "stem": "neon",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: an angular open sign frame with a bent tube arrow inside it. Main form in #1A3A9C; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 585010724589808,
+      "sha256": "833cbf185adbfd159d23536bd036e347feee627b71cdb1e7f4e13775a4505eb1"
+    },
+    "nightshade": {
+      "stem": "nightshade",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a waning crescent moon rising behind the silhouette of a gothic half-timbered house, with exactly one lit dormer window. Main form in #1A3A9C; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 643392879926000,
+      "sha256": "408b948aa5cd30720aff0cb84b5e53b28c5d7d65489925c37c0f72937f76d964"
+    },
+    "nitrate": {
+      "stem": "nitrate",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a silent-film camera with two round film reels above its box. Main form in #8A3B12; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 427314078111537,
+      "sha256": "9d0b64671ad7b2fe451a5746aa81c794b9251b7446e5648bdc89621f6ecf9daa"
+    },
+    "now": {
+      "stem": "now",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a tilted rectangular screen with one rounded play triangle and a small broadcast dot. Main form in #1D5E8A; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 2253683654049607,
+      "sha256": "e18e1d0d3692933a50fe2b9d8807489909c252cf48fb7aa2f16640d575b478d6"
+    },
+    "overture": {
+      "stem": "overture",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a conductor's baton crossing a vinyl record at an angle. Main form in #1A3A9C; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 2683261703650324,
+      "sha256": "e9ec43503bfc82f6266954219228bfc364552cb10b155c100a1231d10502b295"
+    },
+    "passages": {
+      "stem": "passages",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a rolled map tied with a cord, standing beside a two-armed signpost. Main form in #0D6B5F; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 151408679679394,
+      "sha256": "c6f71b0c6954e2e982f5b4a9774175c73ef87ff67938f3460cd5b0d9b463ccb2"
+    },
+    "pin": {
+      "stem": "pin",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a bent safety pin threaded through a torn fabric patch. Main form in #1A3A9C; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 278182686916262,
+      "sha256": "c2aaf0a66eb7815b3357e376aab8fc1a7bb3421fb742b701e908155368f71e8f"
+    },
+    "pop-art": {
+      "stem": "pop-art",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a four-panel comic-strip block with one sharp star burst across the corner. Main form in #0D6B5F; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 4213845864174909,
+      "sha256": "a78354ba3f8c43fce315054abb3ab46f56b85deb897fc6bcf3dbc0f1e5a48e24"
+    },
+    "porchlight": {
+      "stem": "porchlight",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a hanging porch lantern swinging from a frayed rope. Main form in #8A3B12; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 2726520132201468,
+      "sha256": "c554d4a3d5b949a77ebf5ccae5e89602cc975dcc7af8f6045875c94cd0411dbf"
+    },
+    "portrait": {
+      "stem": "portrait",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: an oval cameo frame holding a simple silhouette in profile. Main form in #1A3A9C; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 2735612940394353,
+      "sha256": "47449eaa111676615467933aa078e3533808bc82de12c7bc7ddd27cf144eae08"
+    },
+    "recollect": {
+      "stem": "recollect",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a small classical portico of three columns standing over an hourglass. Main form in #1D5E8A; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 1078575661166552,
+      "sha256": "521b5c68a180aaa8aa7d093781ea88082b21032cddb3ff9db49ad5e38ebd428e"
+    },
+    "redline": {
+      "stem": "redline",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a speedometer needle buried deep in a red arc, with two speed streaks behind it. Main form in #6B1F1F; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 1092774173226375,
+      "sha256": "b51f1569fc6448ee37c288d3dff0070694dfccd48a111b4539e93c9f2898878c"
+    },
+    "rental": {
+      "stem": "rental",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a plastic VHS rental case with a hanging tag and one bent corner. Main form in #1A3A9C; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 289226588711771,
+      "sha256": "d80a2598f60cbece1af3540880d3f7bca8ae09ae8fd431c0b2d551ee72cf1cd4"
+    },
+    "ringtone": {
+      "stem": "ringtone",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a candy-bar mobile phone with three sound arcs rising from its top. Main form in #0D6B5F; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 542104087571715,
+      "sha256": "52ff82d818b9ef26ca23957b53cad125aaf4a45580045abc7b323b619027704f"
+    },
+    "runegate": {
+      "stem": "runegate",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a stone archway carved with angular runes, with a sword laid across its threshold. Main form in #2F6B1F; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 2334815361470521,
+      "sha256": "776a242b345538e291ef1f62d669574dfcaa9a63774f52797cdb6b3bffba14ec"
+    },
+    "score": {
+      "stem": "score",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a film clapper arm above one flat orchestral staff of five lines. Main form in #1D5E8A; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 1030770911730270,
+      "sha256": "43898f22c7bb56db8b27376363d15ec52cfcb6d3f59d9b54d10138baf80319ad"
+    },
+    "shellac": {
+      "stem": "shellac",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a gramophone horn with one record disc leaning beside it. Main form in #6B1F1F; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 3345064896826137,
+      "sha256": "ad9cfb213783934b658b079a85b66394b11ab1f39f6c4c4bc5e8358cfa8e227c"
+    },
+    "shinkansen": {
+      "stem": "shinkansen",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a bullet-train nose in profile with three speed lines trailing behind it. Main form in #2F6B1F; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 2897338404724720,
+      "sha256": "ca795230986945e5f3545702e15ddf6daf818cbff8ef426bde50e1e4b9422d32"
+    },
+    "skillet": {
+      "stem": "skillet",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a cast-iron skillet seen from above with a fried egg and a sprig of herbs in it. Main form in #8A3B12; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 1104397694164467,
+      "sha256": "5de109e4ea2fe4a2f5697148bc7f43664d3ab1b195b54ea10a7e81d20d7cac37"
+    },
+    "slowburn": {
+      "stem": "slowburn",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a single lit candle whose flame is shaped like a small heart. Main form in #8A3B12; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 205383885443249,
+      "sha256": "7544ef83bfb5f17e1094e931f816bd83d01b3b6a1182afd84d24cbd3e1d45b33"
+    },
+    "small-print": {
+      "stem": "small-print",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a wooden rubber stamp beside one short strip of film, with tiny type suggested only by dotted blocks. Main form in #1D5E8A; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 4450004896050797,
+      "sha256": "11d81295846c363d640f36d0d26ee7fe0e1cc6483650d5e83633e3a079bd1fd5"
+    },
+    "smokestack": {
+      "stem": "smokestack",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a bottleneck slide resting across three taut guitar strings. Main form in #1D5E8A; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 2143236012275997,
+      "sha256": "3d467e22a323129a4ae07fbcaa56c0c82d325b822fe653f7dcf02bd0d5f52cc5"
+    },
+    "streamline": {
+      "stem": "streamline",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a pair of headphones with three flat sound bars between the cups. Main form in #6B1F1F; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 2701594409363468,
+      "sha256": "2ebf2dfc8b12b18b7bbab99d92b258d0e4c445c7fb5c48c22c504c534ae33a7f"
+    },
+    "strobe": {
+      "stem": "strobe",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a faceted mirror ball throwing four flat light facets across a dark wedge. Main form in #2F6B1F; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 4007395627374767,
+      "sha256": "79436e2f820ccfd14ad4a212e972ddd45afa9a9c443117a20b7bd7158b2bbe96"
+    },
+    "sublevel": {
+      "stem": "sublevel",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a pair of concentric wave rings pulsing outward from one solid centre. Main form in #1A3A9C; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 4068670353252146,
+      "sha256": "91c1acaf467822a4ed51ab610ccca1de17b9b2753a92c29e08476a196f0f703a"
+    },
+    "sunbird": {
+      "stem": "sunbird",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a stylised sunbird in flight with a fan of flat tail feathers. Main form in #0D6B5F; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 797579638357468,
+      "sha256": "de4c0204be2ff88729458787cd231d04af7a4bbf7318ae68fb3896e6cdb646ce"
+    },
+    "the-b-side": {
+      "stem": "the-b-side",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a vinyl record with one tilted note rising from its plain centre. Main form in #8A3B12; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 395130860735038,
+      "sha256": "8a1b4b1f6ffb4c2ba54f3cf9d3f185189ff9b20be4cf7e04fada58c9b8f5c042"
+    },
+    "the-spare": {
+      "stem": "the-spare",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a lone television set with a single rabbit-ear antenna and a blank screen. Main form in #1D5E8A; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 682875126368935,
+      "sha256": "9769b382d4f49499ce9c6cb22a84417040742d371edeae592f718076c4c78dd5"
+    },
+    "tidepool": {
+      "stem": "tidepool",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a palm leaf arcing over a shallow steel drum. Main form in #6B1F1F; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 570708683712793,
+      "sha256": "16250c399d597f6b80a830eb22564dd5155e43884d27287a9c5a45afb2aa5023"
+    },
+    "trailhead": {
+      "stem": "trailhead",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a trail marker post with a painted arrow and a switchback path climbing to a single peak. Main form in #1D5E8A; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 2032905323879,
+      "sha256": "4187c2d1249b0bb131327184efa1b9f69be42a026a889a96185096c0eb231c1c"
+    },
+    "tumbleweed": {
+      "stem": "tumbleweed",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a round tumbleweed of tangled twigs with a spur rowel ring behind it. Main form in #8A3B12; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 1718007072333570,
+      "sha256": "7a2be0088be61dda0bf4b84c2bba50018b150783c9eb4423623bf350a2e98377"
+    },
+    "unscripted": {
+      "stem": "unscripted",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a clapperboard tilted with its top arm open and one small spark escaping from the hinge. Main form in #8A3B12; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 1261567838685193,
+      "sha256": "0680e76af4e5009cb461df4575baaf8c893f98e90bbb0aa5e82bc2db468dac69"
+    },
+    "velour": {
+      "stem": "velour",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a draped velvet curtain drawn into one soft wave over a chrome microphone. Main form in #8A3B12; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 1592672983928650,
+      "sha256": "0921f1b6fa2ef183798750f1f0ab89706a37b7cfc5ac06034ab893ee42d0b7d7"
+    },
+    "verity": {
+      "stem": "verity",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a brass balance scale standing over an open ledger. Main form in #1D5E8A; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 4059769632769028,
+      "sha256": "33f2981256a8d98af583c7ca26830597aa35e477d316cf941dd440fff67e578f"
+    },
+    "vhs": {
+      "stem": "vhs",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a VHS cassette tape standing upright with two reel windows. Main form in #6B1F1F; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 1211002642882895,
+      "sha256": "9a5996643550441347257103ffaa318564f0210eb5c91c483869d0e7a60e6958"
+    },
+    "warpwell": {
+      "stem": "warpwell",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a spiral gravity well with a small starship trail arcing around its rim. Main form in #1A3A9C; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 3587036742273016,
+      "sha256": "bb9b460e35724b3966a308743e520af5c29567a5c835040456f5360d32e3d288"
+    },
+    "watt": {
+      "stem": "watt",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a stack of three amplifier cabinets with a single lightning bolt across the front. Main form in #1A3A9C; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 367056883170415,
+      "sha256": "ae5fc858a7f0f9c9ec4625152645e3a0b4f44bd1de2f5be070f04ba09d0cdf49"
+    },
+    "widescreen": {
+      "stem": "widescreen",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a wide cinema screen frame with one flat play triangle in its centre. Main form in #0D6B5F; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 451985129845167,
+      "sha256": "007151d3af9aa0f0b365968046078936e47f7a62fcae030830ad79a2527740c4"
+    },
+    "wireless": {
+      "stem": "wireless",
+      "engine": "duck-ai-api",
+      "model": "gpt-4o-mini",
+      "prompt": "Flat vector emblem on a pure magenta #FF00FF field, centered front-on and filling 70% of the frame: a valve radio set with a rounded speaker grille and one antenna wire. Main form in #8A3B12; deep teal #0F4F5A and aqua #6FD9D2 are the only secondary colors; every shape is a solid flat fill inside an even #12212B outline; no text, no gradients, no shadow; legible at 48 pixels.",
+      "date": "2026-12-25",
+      "seed": 233655623589072,
+      "sha256": "b3a8466e61cacc6ea02a11b6d5a2305c68015bfac43d8f3033dae02b6ab984fa"
+    }
+  }
+}

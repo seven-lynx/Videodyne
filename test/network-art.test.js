@@ -99,3 +99,26 @@ test('the art direction carries a prompt row for every roster stem', () => {
   const extra = [...rows.keys()].filter((stem) => !stems.includes(stem));
   assert.deepEqual(extra, [], 'docs/network-art.md has a prompt row for a stem no roster names');
 });
+
+// Each shipped PNG carries a provenance row in `public/networks/SOURCE.json`: the regeneration stays
+// reviewable only when a file names the engine and prompt that made it, and a shipped mark with no
+// row - or one naming another engine - is art nobody can trace back to the art direction.
+test('every shipped mark has a provenance row naming duck-ai-api', () => {
+  const file = path.join('public', 'networks', 'SOURCE.json');
+  assert.ok(fs.existsSync(file), 'public/networks/SOURCE.json is missing');
+  const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const rows = manifest.files ?? {};
+  const shipped = fs.readdirSync(path.join('public', 'networks'))
+    .filter((name) => name.endsWith('.png'))
+    .map((name) => name.slice(0, -4));
+  assert.ok(shipped.length > 0, 'no shipped marks to check');
+  for (const stem of shipped) {
+    const row = rows[stem];
+    assert.ok(row, `${stem} ships with no manifest row in public/networks/SOURCE.json`);
+    assert.equal(row.engine, 'duck-ai-api', `${stem} names engine ${row.engine}, not duck-ai-api`);
+    assert.ok(typeof row.prompt === 'string' && row.prompt.trim().length > 0, `${stem} has no prompt`);
+    assert.ok(typeof row.date === 'string' && row.date.trim().length > 0, `${stem} has no date`);
+  }
+  const extra = Object.keys(rows).filter((stem) => !shipped.includes(stem));
+  assert.deepEqual(extra, [], 'SOURCE.json has a row for a file that does not ship');
+});
