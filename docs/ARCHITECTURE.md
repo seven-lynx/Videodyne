@@ -163,15 +163,15 @@ start two probes of the same file.
 5. A viewer leaves by `POST /live/:id/stop` or by the connection closing; the broadcaster's own
    25-second reaper (`broadcaster.js:197-201`) both deletes segments older than 25 s and stops the
    encoder when no viewer has been seen for 25 s.
-6. `SIGTERM`/`SIGINT` stops every broadcaster and exits (`server.js:1000-1001`), so a container restart
+6. `SIGTERM`/`SIGINT` stops every broadcaster and exits (`server.js:996-998`), so a container restart
    does not leave orphan encoders.
 
 ## 6. Timers and background work
 
 | What | Period | Where |
 |---|---|---|
-| schedule top-up | 10 min | `server.js:986` → `ensureSchedule` |
-| auto-scan check | 60 s | `server.js:994-998` |
+| schedule top-up | 10 min | `server.js:983` → `ensureSchedule` |
+| auto-scan check | 60 s | `server.js:991-995` |
 | TTS cache prune (3 days) | 6 h | `server.js:988` → `tts.js:248` |
 | certificate re-read | 60 s | `server.js:978` → `tls.js rereadTls`, so a renewal needs no restart |
 | narration/stream pre-warm | 15 s | `broadcaster.js:196` |

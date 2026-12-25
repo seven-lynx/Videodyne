@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import { cfg } from './config.js';
 import { tx } from './db.js';
 import { scanNavidrome, streamUrl as navStream, fetchLyrics as navLyrics } from './navidrome.js';
-import { scanPlex, plexPartUrl, withClientId } from './plex.js';
+import { scanPlex, plexPartUrl, withClientId, parseConns, looksLocal } from './plex.js';
 
 export const isRemote = (p) => typeof p === 'string' && p.startsWith('ms://');
 export const parseRemote = (p) => { const m = /^ms:\/\/(\d+)\/(.+)$/.exec(String(p || '')); return m ? { source: Number(m[1]), ref: m[2] } : null; };
@@ -267,5 +267,37 @@ async function fetchArt(db, src, lib, keys, doubled, max = 300) {
  */
 export function sameServer(db, kind, userId) {
   if (!userId) return null;
-  return db.prepare('SELECT id, name, url FROM sources WHERE kind=? AND user_id=?').get(kind, String(userId)) || null;
+  return db.prepare('SELECT id, name, url, conns FROM sources WHERE kind=? AND user_id=?').get(kind, String(userId)) || null;
+}
+
+/**
+ * Store one server as one source, and answer its id. `sources.url` is UNIQUE and one server answers at several
+ * addresses - a LAN IP, a `*.plex.direct` name, a relay URI - so the row is found by the identity discovery
+ * reports (`user_id`) before the address is considered (#28): a server already stored at another address is
+ * updated in place, and the address just checked becomes its `url`. A Plex row keeps every address it has been
+ * seen at in `conns`, which is the list `plexBase` walks, so a dead LAN URI falls through to the remote one.
+ * `conns` from `plex.tv` is the account's own list and is stored as it stands; a token pasted in has no list,
+ * so the addresses already stored plus this one are kept and a re-post at the same address never loses them.
+ */
+export function upsertSource(db, { kind, name, url, token, userId = null, salt = null, conns = null }) {
+  const twin = sameServer(db, kind, userId);
+  if (!twin) {
+    db.prepare(`INSERT INTO sources(kind,name,url,token,user_id,salt,conns) VALUES(?,?,?,?,?,?,?)
+      ON CONFLICT(url) DO UPDATE SET kind=excluded.kind,name=excluded.name,token=excluded.token,user_id=excluded.user_id,salt=excluded.salt,
+        conns=COALESCE(excluded.conns, conns)`)
+      .run(kind, name, url, token, userId, salt, conns != null ? JSON.stringify(parseConns(conns)) : null);
+    return db.prepare('SELECT id FROM sources WHERE url=?').get(url).id;
+  }
+  // an address a second row already holds cannot become this row's `url` without breaking UNIQUE: that row is
+  // left alone and this address still joins the connection list, so the source stays reachable either way
+  const held = db.prepare('SELECT id FROM sources WHERE url=?').get(url);
+  const keep = !held || held.id === twin.id ? url : twin.url;
+  const next = conns != null ? parseConns(conns) : parseConns(twin.conns);
+  if (kind === 'plex') for (const uri of [twin.url, url]) {
+    const norm = normalizeUrl(uri);
+    if (uri && !next.some((c) => normalizeUrl(c.uri) === norm)) next.push({ uri, local: looksLocal(uri), relay: false });
+  }
+  db.prepare('UPDATE sources SET kind=?,name=?,url=?,token=?,user_id=?,salt=?,conns=? WHERE id=?')
+    .run(kind, name, keep, token, userId, salt, kind === 'plex' ? JSON.stringify(next) : null, twin.id);
+  return twin.id;
 }

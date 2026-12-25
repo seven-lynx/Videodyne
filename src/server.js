@@ -31,7 +31,7 @@ import { libraryGenres, ytResolveStatus } from './youtube.js';
 import { inferChannels, musicGenres, syncLiveChannels, talkPerTitle, setChannelNumber, renumberBands, setLibraryEnabled, stampChannelSets, channelSources, createCustomChannel, setCustomChannelSources, finishCustomChannel, libraryUnits, emptyWhy, CHANNEL_COLUMNS } from './channels.js';
 import { checkStreams, isUrl, isTwitch, previewSource, ensurePickLibrary, parsePick, syncIptvLibrary, installAntenna } from './iptv.js';
 import { loadPlaces, placeByCode } from './places.js';
-import { discover, forgetSource, normalizeUrl, sameServer } from './mediaserver.js';
+import { discover, forgetSource, normalizeUrl, upsertSource } from './mediaserver.js';
 import { discoverPlex, plexClientId } from './plex.js'; import { registerPlexAuth } from './plexauth.js';
 import { subsonicDiscover } from './navidrome.js';
 import { ensureSchedule, ensureChannelSchedule, rescheduleFuture, coverageOf } from './scheduler.js';
@@ -110,12 +110,12 @@ function bufferState() {
 app.addContentTypeParser(['image/png', 'image/jpeg', 'image/webp'], { parseAs: 'buffer', bodyLimit: 2 * 1024 * 1024 }, (req, body, done) => done(null, body));
 
 // ---------------------------------------------------------------- scanning
-const scan = { running: false, phase: 'idle', library: null, dirs: 0, files: 0, changed: 0, removed: 0, probe: null, started: 0, finished: 0, error: null, failed: [], auto: false };
+const scan = { running: false, phase: 'idle', library: null, dirs: 0, files: 0, changed: 0, removed: 0, probe: null, started: 0, finished: 0, error: null, failed: [], auto: false, link: null };
 
 const scanQueue = new Set(); // library ids requested while a scan was already running ('all' = everything)
 async function runScan(libraryIds, auto = false) {
   if (scan.running) { for (const id of libraryIds || ['all']) scanQueue.add(id); return false; }
-  Object.assign(scan, { running: true, phase: 'scanning', dirs: 0, files: 0, changed: 0, removed: 0, probe: null, started: Date.now(), error: null, failed: [], auto });
+  Object.assign(scan, { running: true, phase: 'scanning', dirs: 0, files: 0, changed: 0, removed: 0, probe: null, started: Date.now(), error: null, failed: [], auto, link: null });
   const upcoming = () => new Map(db.prepare('SELECT channel_id AS c, COUNT(*) AS n FROM programmes WHERE end > ? GROUP BY channel_id').all(Date.now() / 1000).map((r) => [r.c, r.n]));
   const before = upcoming();
   try {
@@ -187,17 +187,14 @@ app.post('/api/sources', async (req, reply) => {
     const nav = isNavidrome(req.body);
     const kind = nav ? 'navidrome' : isPlex(req.body) ? 'plex' : /emby/i.test(d.product) ? 'emby' : 'jellyfin';
     // One server is one source, whatever address it was typed at (#28): a Plex box answers on a LAN IP, a
-    // `*.plex.direct` name and a relay URI, and the UNIQUE constraint only sees the URL. Re-adding the same
-    // address still updates the row - that is how a changed token is stored - so only a different address
-    // for a server already known is refused, and the answer names the row it would have duplicated.
-    const twin = sameServer(db, kind, d.userId);
-    if (twin && twin.url !== d.url) {
-      return reply.code(409).send({ error: `${d.name} is already added as ${twin.name} at ${twin.url}; remove that source first if the address changed`, id: twin.id, name: twin.name, url: twin.url });
-    }
-    db.prepare(`INSERT INTO sources(kind,name,url,token,user_id,salt) VALUES(?,?,?,?,?,?)
-      ON CONFLICT(url) DO UPDATE SET kind=excluded.kind,name=excluded.name,token=excluded.token,user_id=excluded.user_id,salt=excluded.salt`)
-      .run(kind, d.name, d.url, nav ? d.token : String(req.body.token).trim(), d.userId, nav ? d.salt : null);
-    const id = db.prepare('SELECT id FROM sources WHERE url=?').get(d.url).id;
+    // `*.plex.direct` name and a relay URI, and the UNIQUE constraint only sees the URL. The machine identifier
+    // discovery reports finds the row, so a second address updates that row and joins the connection list a scan
+    // walks instead of being refused - which is what lets a server added at home be read from anywhere.
+    const id = upsertSource(db, {
+      kind, name: d.name, url: d.url,
+      token: nav ? d.token : String(req.body.token).trim(),
+      userId: d.userId, salt: nav ? d.salt : null,
+    });
     forgetSource(id);
     return { id, kind, ...publicSource(d) };
   } catch (e) { return reply.code(400).send({ error: e.message }); }

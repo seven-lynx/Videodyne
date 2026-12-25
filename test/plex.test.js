@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import Fastify from 'fastify';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-plex-'));
 // Deliberately the *old* knob name: this file is the live proof that a container still carrying
@@ -10,8 +12,10 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-plex-'));
 process.env.WBTV_CONFIG = dir;
 const { openDb } = await import('../src/db.js');
 const { safeRemovals } = await import('../src/scanner.js');
-const { plexPartUrl, partRef, discoverPlex, scanPlex, plexClientId, plexGet } = await import('../src/plex.js');
+const { plexPartUrl, partRef, discoverPlex, scanPlex, plexClientId, plexGet, plexCheck, plexLink } = await import('../src/plex.js');
 const { resolveMedia, getSource, forgetSource } = await import('../src/mediaserver.js');
+const { registerPlexAuth } = await import('../src/plexauth.js');
+const { SCHEMA } = await import('../src/db.js');
 
 // A Plex that answers JSON, so no XML, no port, no server and no media file. The `fetch` is injected the same way
 // media.js injects its `probe`: these tests assert on the requests as much as on the rows they produce, because
@@ -252,5 +256,79 @@ test('a 4xx that is not the token is one answer, not three', async () => {
   const doFetch = async () => { calls += 1; return jsonRes({}, 404); };
   await assert.rejects(plexGet({ url: PLEX, token: 'tok1' }, '/library/sections/9/all', { doFetch, wait: async () => {} }), /answered 404/);
   assert.equal(calls, 1);
+});
+
+// Plex lists every address its server offers - a LAN IP, a `*.plex.direct` name and a relay - and the LAN one is
+// dead the moment the owner is away from home. The three attempts above belong to one address; the list is
+// what a scan walks, so the remote address is reached rather than never tried.
+const LAN = 'http://192.168.1.20:32400';
+const WAN = 'https://attic.plex.direct:32400';
+const RELAY = 'https://relay.plex.direct:32400';
+const conns = (...uris) => JSON.stringify(uris.map((uri) => ({ uri, local: uri === LAN, relay: uri === RELAY })));
+
+const deadLan = (seen, live) => async (u, o = {}) => {
+  seen.push(String(u));
+  if (String(u).startsWith(LAN)) throw new TypeError('fetch failed');
+  return live(u, o);
+};
+
+test('a dead LAN address is walked past: the remote one answers, and the scan says which link it used', async () => {
+  const { db, tv } = setup();
+  db.prepare('UPDATE sources SET url=?, conns=? WHERE id=1').run(LAN, conns(LAN, WAN, RELAY));
+  const seen = [];
+  const progress = { files: 0, changed: 0 };
+  await scan(db, tv, '2', deadLan(seen, fake()), progress);
+  assert.equal(progress.link, 'remote');
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM items').get().n, 2, 'the scan stored what the remote address answered');
+  assert.ok(seen.every((u) => !u.startsWith(RELAY)), 'the relay was never asked: the remote one answered first');
+  assert.ok(seen[0].startsWith(LAN), 'the local address is still tried first: it is the cheapest when it works');
+});
+
+test('the address that answered is tried first for ten minutes, and after that the list is walked again', async () => {
+  const seen = [];
+  const src = { id: 7, url: LAN, token: 'tok1', conns: conns(LAN, WAN, RELAY) };
+  const t0 = 1_000_000;
+  const doFetch = async (u) => {
+    seen.push(String(u));
+    if (String(u).startsWith(LAN)) throw new TypeError('fetch failed');
+    return jsonRes({ MediaContainer: {} });
+  };
+  await plexGet(src, '/', { doFetch, wait: async () => {}, now: () => t0 });
+  assert.deepEqual(seen, [`${LAN}/`, `${WAN}/`]);
+  assert.deepEqual(plexLink(src, () => t0 + 60_000), { url: WAN, link: 'remote' });
+  seen.length = 0;
+  await plexGet(src, '/', { doFetch, wait: async () => {}, now: () => t0 + 60_000 });
+  assert.deepEqual(seen, [`${WAN}/`], 'the remote address is asked first, so the dead one costs nothing');
+  seen.length = 0;
+  await plexGet(src, '/', { doFetch, wait: async () => {}, now: () => t0 + 60_000 + 10 * 60 * 1000 });
+  assert.deepEqual(seen, [`${LAN}/`, `${WAN}/`], 'ten minutes on, the list is walked in its own order again');
+});
+
+test('the check answers which address a scan would use, and names the token when that is what is wrong', async () => {
+  const ok = await plexCheck({ url: LAN, token: 'tok1', conns: conns(LAN, WAN, RELAY) }, { doFetch: deadLan([], fake()), wait: async () => {} });
+  assert.equal(ok.reachable, true);
+  assert.equal(ok.link, 'remote');
+  assert.equal(typeof ok.ms, 'number');
+  const bad = await plexCheck({ url: PLEX, token: 'nope' }, { doFetch: fake(), wait: async () => {} });
+  assert.equal(bad.reachable, false);
+  assert.equal(bad.link, null);
+  assert.match(bad.error, /sign in to Plex again/);
+});
+
+test('GET /api/sources/:id/check answers reachable, link and ms, and is a 404 for a source that is not there', async () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec(SCHEMA);
+  db.prepare('INSERT INTO sources(id,kind,name,url,token,user_id,conns) VALUES(?,?,?,?,?,?,?)')
+    .run(41, 'plex', 'Attic', LAN, 'tok1', 'machine-abc', conns(LAN, WAN, RELAY));
+  const app = Fastify();
+  registerPlexAuth(app, db, { doFetch: deadLan([], fake()) });
+  const r = await app.inject({ method: 'GET', url: '/api/sources/41/check' });
+  assert.equal(r.statusCode, 200);
+  const body = r.json();
+  assert.equal(body.reachable, true);
+  assert.equal(body.link, 'remote');
+  assert.equal(typeof body.ms, 'number');
+  assert.equal((await app.inject({ method: 'GET', url: '/api/sources/9/check' })).statusCode, 404);
+  await app.close();
 });
 

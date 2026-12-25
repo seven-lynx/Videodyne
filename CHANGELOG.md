@@ -11,6 +11,17 @@ here.
 
 ## [Unreleased]
 
+- **A Plex server is read from whichever of its addresses answers.** The account's connection list is
+  walked local, then remote, then relay, and a network error or a server error moves on to the next
+  address instead of spending every retry on the dead one; the address that answered is kept first for
+  ten minutes, so a scan pays the walk once rather than once per page. A Plex library therefore scans
+  and schedules from outside the LAN, and the sign-in itself reaches the server the same way. Adding a
+  server already stored at a second address now updates that row and joins its connection list
+  instead of answering `409`, so one machine stays one source with both of its addresses. A new
+  `GET /api/sources/:id/check` answers `{reachable, link, ms}` - which address a scan would use right
+  now, and whether the token is why it cannot - and a scan reports the link it used. Proved by
+  `node --test test/plex.test.js test/mediaserver.test.js`.
+
 - **Fictional network marks regenerated through Calotype and duck-ai-api.** Every brand a roster
   names now ships a mark drawn from its prompt in `docs/network-art.md` through Calotype's
   duck-ai-api engine, and `public/networks/SOURCE.json` records each file's stem, engine, prompt
