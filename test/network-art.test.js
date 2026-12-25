@@ -79,3 +79,46 @@ test('a brand mark is not an upload, so the logo download still offers that chan
   assert.equal(logoFile(id), null);
   assert.ok(logoFor({ id, network: 'nightshade', kind: 'tv' }));
 });
+
+// `docs/network-art.md` is the one prompt source for the shipped marks: one row per roster stem.
+// A brand the roster names with no prompt row has art nobody can regenerate to a direction, which is
+// the gap this test closes.
+test('the art direction carries a prompt row for every roster stem', () => {
+  const doc = fs.readFileSync(path.join('docs', 'network-art.md'), 'utf8');
+  const prompts = doc.split(/^## Prompts\s*$/m)[1] ?? '';
+  const rows = new Map();
+  for (const line of prompts.split(/\r?\n/)) {
+    const match = /^\|\s*`([a-z0-9-]+)`\s*\|([^|]*)\|\s*(.*?)\s*\|\s*$/.exec(line);
+    if (match) rows.set(match[1], match[3]);
+  }
+  const stems = markStems();
+  for (const stem of stems) {
+    assert.ok(rows.has(stem), `${stem} is on a roster but has no prompt row in docs/network-art.md`);
+    assert.ok(rows.get(stem).trim().length > 0, `${stem} has an empty prompt row in docs/network-art.md`);
+  }
+  const extra = [...rows.keys()].filter((stem) => !stems.includes(stem));
+  assert.deepEqual(extra, [], 'docs/network-art.md has a prompt row for a stem no roster names');
+});
+
+// Each shipped PNG carries a provenance row in `public/networks/SOURCE.json`: the regeneration stays
+// reviewable only when a file names the engine and prompt that made it, and a shipped mark with no
+// row - or one naming another engine - is art nobody can trace back to the art direction.
+test('every shipped mark has a provenance row naming duck-ai-api', () => {
+  const file = path.join('public', 'networks', 'SOURCE.json');
+  assert.ok(fs.existsSync(file), 'public/networks/SOURCE.json is missing');
+  const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const rows = manifest.files ?? {};
+  const shipped = fs.readdirSync(path.join('public', 'networks'))
+    .filter((name) => name.endsWith('.png'))
+    .map((name) => name.slice(0, -4));
+  assert.ok(shipped.length > 0, 'no shipped marks to check');
+  for (const stem of shipped) {
+    const row = rows[stem];
+    assert.ok(row, `${stem} ships with no manifest row in public/networks/SOURCE.json`);
+    assert.equal(row.engine, 'duck-ai-api', `${stem} names engine ${row.engine}, not duck-ai-api`);
+    assert.ok(typeof row.prompt === 'string' && row.prompt.trim().length > 0, `${stem} has no prompt`);
+    assert.ok(typeof row.date === 'string' && row.date.trim().length > 0, `${stem} has no date`);
+  }
+  const extra = Object.keys(rows).filter((stem) => !shipped.includes(stem));
+  assert.deepEqual(extra, [], 'SOURCE.json has a row for a file that does not ship');
+});
