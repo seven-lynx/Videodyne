@@ -263,6 +263,18 @@ function tileSub(it) {
 }
 
 /**
+ * The title and year a tile or info card shows in a poster's 2:3 box when there is no art
+ * (`odnoart`): centered, readable at the tile's size, and the same box a poster would fill.
+ */
+function noArtBox(h, it) {
+  const title = it?.title || it?.showTitle || 'Untitled';
+  const year = it?.year ? String(it.year) : '';
+  return h('div', { class: 'odart odnoart' },
+    h('span', { class: 'odnoart-title' }, title),
+    year ? h('span', { class: 'odnoart-year' }, year) : null);
+}
+
+/**
  * One tile: the art, the title, what it is, and a resume bar when it has a place. A library with no art
  * still draws a tile - the poster is the only thing allowed to be missing (OND O5), and the box it leaves
  * is the same 2:3 a poster would fill, so a rail does not change height per title.
@@ -275,9 +287,9 @@ function tile(h, art, it, selected, on) {
     it.posterId
       ? h('img', {
           src: `/api/art/${it.posterId}?w=${TILE_ART_WIDTH}`, loading: 'lazy', decoding: 'async',
-          onerror: (e) => { e.target.style.display = 'none'; },
+          onerror: (e) => { e.target.replaceWith(noArtBox(h, it)); },
         })
-      : h('div', { class: 'odart' }),
+      : noArtBox(h, it),
     h('div', { class: 't' }, it.title),
     h('div', { class: 's' }, tileSub(it)),
     it.position ? resumeBar(h, it.position, it.duration) : null);
@@ -373,8 +385,9 @@ export function odInfo(h, art, it, eyebrow) {
   const bits = [it.sub || '', it.year ? String(it.year) : '', it.mpaa || '',
     it.runtime ? `${Math.round(it.runtime / 60)} min` : '',
     it.rating ? `★ ${Number(it.rating).toFixed(1)}` : ''].filter(Boolean);
+  const fallback = () => noArtBox(h, it);
   return [
-    it.posterId ? art(it.posterId) : null,
+    it.posterId ? art(it.posterId, fallback) : fallback(),
     h('div', { style: 'min-width:0' },
       h('div', { class: 'sub' }, eyebrow || 'On demand'),
       h('h2', {}, it.title || 'Untitled'),

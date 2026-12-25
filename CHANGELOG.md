@@ -11,6 +11,12 @@ here.
 
 ## [Unreleased]
 
+- **Tiles without a poster show the title and year.** An On Demand tile with no `posterId`, or
+  whose thumbnail fails to load, now swaps the image for the title and year centered in the same
+  2:3 box instead of leaving an empty or collapsed slot; the guide info card's poster slot does the
+  same, and a year is omitted when unknown. The fallback uses the existing On Demand colors and
+  fonts. Proved by `node --test test/ondemand-view.test.js`.
+
 - **On Demand tiles load cached thumbnails.** The tiles ask for `GET /api/art/:id?w=240` instead of
   streaming the full poster file, and the server renders one 240 or 480 px JPEG per item into
   `<config>/covers/thumbs/<id>-<w>.jpg` with ffmpeg, answers an `ETag` and a seven-day `max-age`,
