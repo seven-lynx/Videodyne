@@ -79,3 +79,23 @@ test('a brand mark is not an upload, so the logo download still offers that chan
   assert.equal(logoFile(id), null);
   assert.ok(logoFor({ id, network: 'nightshade', kind: 'tv' }));
 });
+
+// `docs/network-art.md` is the one prompt source for the shipped marks: one row per roster stem.
+// A brand the roster names with no prompt row has art nobody can regenerate to a direction, which is
+// the gap this test closes.
+test('the art direction carries a prompt row for every roster stem', () => {
+  const doc = fs.readFileSync(path.join('docs', 'network-art.md'), 'utf8');
+  const prompts = doc.split(/^## Prompts\s*$/m)[1] ?? '';
+  const rows = new Map();
+  for (const line of prompts.split(/\r?\n/)) {
+    const match = /^\|\s*`([a-z0-9-]+)`\s*\|([^|]*)\|\s*(.*?)\s*\|\s*$/.exec(line);
+    if (match) rows.set(match[1], match[3]);
+  }
+  const stems = markStems();
+  for (const stem of stems) {
+    assert.ok(rows.has(stem), `${stem} is on a roster but has no prompt row in docs/network-art.md`);
+    assert.ok(rows.get(stem).trim().length > 0, `${stem} has an empty prompt row in docs/network-art.md`);
+  }
+  const extra = [...rows.keys()].filter((stem) => !stems.includes(stem));
+  assert.deepEqual(extra, [], 'docs/network-art.md has a prompt row for a stem no roster names');
+});

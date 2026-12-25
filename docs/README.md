@@ -15,6 +15,7 @@ checked rather than believed.
 | understand how the code fits together | [ARCHITECTURE.md](ARCHITECTURE.md) — the process, the module graph, startup, the channel lifecycle |
 | know what the database holds | [DATA-MODEL.md](DATA-MODEL.md) — every table, column and invariant |
 | know what a channel is called, and why | [CHANNELS.md](CHANNELS.md) — the roster: every network, its channels, the eras and the catch-alls |
+| know what art the fictional brands wear, and how it is made | [network-art.md](network-art.md) - the shared visual direction and one prompt row per roster stem |
 | know what a first run airs, and on what license | [STARTER.md](STARTER.md) — the starter packs, their bases, and the tool that proves each row |
 | know what the advert packs hold, and what each one rests on | [ADPACKS.md](ADPACKS.md) — the decade packs, their bases, how a spot streams, and the tool that keeps them real |
 | change a switch in the UI, or find out what it does | [SETTINGS.md](SETTINGS.md) — all 36 settings, their ranges and their effect |
