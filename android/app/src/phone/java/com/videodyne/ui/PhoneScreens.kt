@@ -12,6 +12,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -25,6 +26,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -69,6 +72,7 @@ import com.videodyne.InfoActions
 import com.videodyne.LibView
 import com.videodyne.LiveRules
 import com.videodyne.Mode
+import com.videodyne.MusicBand
 import com.videodyne.Pairing
 import com.videodyne.PhoneAppVm
 import com.videodyne.PhoneNav
@@ -375,16 +379,42 @@ private fun PlayerPane(vm: AppVm, t: WbtvTheme, full: Boolean, landscape: Boolea
                     Text(VodRules.clock(at) + " / " + VodRules.clock(dur), color = t.dim, fontSize = 10.sp)
                 } else {
                     val cur = vm.currentProgramme(ch)
+                    // a music or radio channel is half an hour of tracks: the pane names the song on air and the
+                    // one after it, with the art the track's item carries. The picture behind it is the
+                    // server's own encoded station, so nothing here paints over that
+                    val rotation = ch != null && (MusicBand.medium(ch) == "music" || MusicBand.medium(ch) == "radio")
+                    val on = if (rotation && cur != null) MusicBand.current(cur, vm.nowSec) else null
+                    val after = if (rotation && cur != null) MusicBand.next(cur, vm.nowSec) else null
                     if (cur != null) {
-                        Text(
-                            cur.title, color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = 4.dp),
-                        )
-                        val frac = ((vm.nowSec - cur.start) / (cur.end - cur.start).coerceAtLeast(1.0)).coerceIn(0.0, 1.0).toFloat()
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (on != null && on.item > 0) {
+                                AsyncImage(
+                                    model = remember(vm.api, on.item) { vm.artRequest(on.item) }, contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.padding(end = 8.dp).size(width = 40.dp, height = 40.dp)
+                                        .clip(RoundedCornerShape(4.dp)).background(Color.Black),
+                                )
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    on?.title ?: cur.title, color = Color.White, fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                )
+                                if (after != null) {
+                                    Text(
+                                        "Next: ${after.title}", color = t.dim, fontSize = 10.sp,
+                                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                        val start = on?.start ?: cur.start
+                        val end = on?.end ?: cur.end
+                        val frac = ((vm.nowSec - start) / (end - start).coerceAtLeast(1.0)).coerceIn(0.0, 1.0).toFloat()
                         Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(3.dp).clip(RoundedCornerShape(50)).background(t.dim.copy(alpha = .4f))) {
                             Box(Modifier.fillMaxWidth(frac).fillMaxSize().background(t.accent))
                         }
-                        Text("${hm(cur.start)}–${hm(cur.end)}", color = t.dim, fontSize = 10.sp)
+                        Text("${hm(start)}–${hm(end)}", color = t.dim, fontSize = 10.sp)
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -628,7 +658,75 @@ private fun GuideList(vm: AppVm, t: WbtvTheme, modifier: Modifier, onTune: (Int)
     LazyColumn(modifier.fillMaxWidth()) {
         item { ChipRow(vm, t) }
         itemsIndexed(vm.channels, key = { _, c -> c.id }) { i, ch -> GuideRow(vm, t, ch, i, onTune, onInfo) }
+        // the rotations, on a band of their own under the last channel: a box per track rather than a row per
+        // half hour, so a station says what it is playing now and what is next
+        val band = vm.bandChannels()
+        if (band.isNotEmpty()) {
+            item(key = "band-head") {
+                Text(
+                    "Music and radio", color = t.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(start = 12.dp, top = 14.dp, bottom = 2.dp),
+                )
+            }
+            items(band, key = { "band${it.id}" }) { ch -> MusicBandRow(vm, t, ch, onTune, onInfo) }
+        }
         item { Spacer(Modifier.height(20.dp)) }
+    }
+}
+
+/**
+ * One rotation on the band: the channel's name, and its tracks as boxes a thumb flicks sideways.
+ *
+ * The boxes are `MusicBand.cells` - each track clipped to the band's window, a programme with no list falling
+ * back to its own half hour - and a tap keeps the rule the guide rows keep: a box on air tunes the channel, and
+ * any other explains itself in the sheet.
+ */
+@Composable
+private fun MusicBandRow(vm: AppVm, t: WbtvTheme, ch: Channel, onTune: (Int) -> Unit, onInfo: (Programme) -> Unit) {
+    val cells = vm.bandCells(ch)
+    val index = vm.channels.indexOfFirst { it.id == ch.id }
+    Column(Modifier.fillMaxWidth().background(t.panel)) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("${ch.number ?: ""}", color = t.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(50.dp))
+            Text(
+                ch.name, color = t.txt, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+            )
+            if (vm.playingId == ch.id) Text("▶  now", color = t.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        }
+        LazyRow(
+            Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            itemsIndexed(cells, key = { i, cell -> "${cell.program}:$i" }) { _, cell ->
+                val on = cell.start <= vm.nowSec && cell.end > vm.nowSec
+                Column(
+                    Modifier.width(136.dp).clip(RoundedCornerShape(6.dp))
+                        .background(if (on) t.cell2 else t.cell)
+                        .clickable {
+                            val prog = vm.bandProgramme(ch, cell) ?: return@clickable
+                            when {
+                                prog.airsAt(vm.nowSec) && index >= 0 -> onTune(index)
+                                else -> { if (index >= 0) vm.selectForDetail(index, prog); onInfo(prog) }
+                            }
+                        }
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                ) {
+                    Text(
+                        cell.title.ifBlank { "Untitled" }, color = t.txt, fontSize = 12.sp,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(hm(cell.start), color = t.dim, fontSize = 10.sp)
+                }
+            }
+        }
+        if (cells.isEmpty()) {
+            Text("Nothing on this station in the window", color = t.dim, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+        }
     }
 }
 

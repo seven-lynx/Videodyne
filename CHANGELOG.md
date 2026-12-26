@@ -11,6 +11,14 @@ here.
 
 ## [Unreleased]
 
+- **The Android phone app draws music and radio on a band of their own.** Under the last guide row the music and
+  radio channels stand on their own band, one box per track rather than one row per half hour - the same
+  `MusicBand` cells, at the web's 24 px a minute, that the television draws - and a tap on a box on air tunes the
+  channel while any other box explains itself in the sheet. A station's pane names the track playing and the one
+  after it, with the art the track's item carries; the picture behind it is the server's own encoded station,
+  which is where the waveform and the lyric line are drawn. Proved by
+  `android\gradlew.bat -p android :app:testPhoneDebugUnitTest`; not yet seen on a phone.
+
 - **The Android phone app offers the next song on a music or radio rotation.** While a track airs with time left
   the pane draws **Next song** beside the break pill, from the same server answer the television reads, and a tap
   cuts the channel to its next track for every viewer of it through `POST /api/channels/:id/next`. A server that

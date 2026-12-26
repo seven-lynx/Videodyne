@@ -284,7 +284,11 @@ an AirPlay display could not be run from this Windows machine and remains the ph
   pane with the same voices, subtitle and rate, Cancel keeps the stopped picture, and a film or a last episode
   draws nothing (`Episodes.after`, `UpNext.card`). A music or radio rotation adds **Next song** beside the
   break pill, drawn from the same answer's `canNext`, and a tap cuts every viewer of that channel to the next
-  track through `POST /api/channels/:id/next`; a refusal says so and hops nothing. Its settings
+  track through `POST /api/channels/:id/next`; a refusal says so and hops nothing. The music and radio channels
+  stand on a band of their own under the last guide row - one box per track, tapped to tune the channel when it
+  is on air and to open the sheet when it is not - and a station's pane names the track playing and the one after
+  it (`MusicBand.current`/`next`) with the art the track's item carries; the waveform and the lyric line are
+  drawn into the server's own encoded station. Its settings
   screen carries Setup's two
   Channel assignment rows as well: a title that fits several channels, and one found in two libraries,
   each writing its one key through `PUT /api/settings` and re-reading the guide because both move titles

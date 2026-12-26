@@ -60,6 +60,30 @@ class SlimEpgTest {
     }
 
     @Test
+    fun aRotationSaysWhichTrackIsOnAirAndWhichOneFollows() {
+        // A music or radio programme is half an hour of tracks (`src/guide.js:guideEntry` answers `trk` as
+        // [start, end, title, item]), and both surfaces name the one playing rather than the half hour: the
+        // television's banner and the phone's pane read the same two answers.
+        val text = """{"now":1000.0,"programmes":{"5":[{"id":77,"item":900,"start":900.0,"end":2700.0,
+          "title":"Midnight Gold","trk":[[900,1080,"Al Green - Let's Stay Together",900],
+                                            [1080,1320,"Nina Simone - Feeling Good",901]]}]}}"""
+        val p = json.decodeFromString<EpgResponse>(text).programmes["5"]!![0]
+        assertEquals("Al Green - Let's Stay Together", MusicBand.current(p, 1000.0)?.title)
+        assertEquals(900, MusicBand.current(p, 1000.0)?.item)
+        assertEquals(1080.0, MusicBand.next(p, 1000.0)?.start ?: -1.0, 0.0)
+        assertEquals("Nina Simone - Feeling Good", MusicBand.next(p, 1000.0)?.title)
+        // a moment before the first track, and the end of the last one, name nothing rather than the wrong song
+        assertNull(MusicBand.current(p, 800.0))
+        assertNull(MusicBand.next(p, 1300.0))
+        // a programme with no list at all has no track: the screens fall back to the programme's own title
+        val bare = json.decodeFromString<Programme>("""{"id":78,"item":901,"start":1200.0,"end":3000.0,"title":"Jazz Hour"}""")
+        assertNull(MusicBand.current(bare, 1500.0))
+        assertNull(MusicBand.next(bare, 1500.0))
+        // and the band's own medium rule still says what a rotation is
+        assertEquals("radio", MusicBand.medium(Channel(2, "Radio", kind = "radio")))
+    }
+
+    @Test
     fun fullEntriesStillDecode() {
         val text = """{"now":1.0,"programmes":{"7":[{"id":1,"item":2,"start":0.0,"end":60.0,"movie":true,"title":"A Film","subtitle":"","season":null,"episode":null,"year":1999,"plot":"Plot","rating":null,"mpaa":"","genres":[]}]}}"""
         val p = json.decodeFromString<EpgResponse>(text).programmes["7"]!![0]

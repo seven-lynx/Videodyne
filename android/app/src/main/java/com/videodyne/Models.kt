@@ -273,6 +273,21 @@ object MusicBand {
     }
 
     /**
+     * The track on air at [at]: the box the clock is inside, or null in a gap and on a programme with no list.
+     *
+     * A rotation names the song rather than the half hour it sits in, and the television's banner and the
+     * phone's pane have to name the same one, so the rule lives here and neither screen keeps its own.
+     */
+    fun current(p: Programme, at: Double): BandTrack? = tracks(p).firstOrNull { at >= it.start && at < it.end }
+
+    /** The track that follows the one on air at [at]: the first that begins where that one ends, or null. */
+    fun next(p: Programme, at: Double): BandTrack? {
+        val list = tracks(p)
+        val on = current(p, at) ?: return list.firstOrNull { it.start > at }
+        return list.firstOrNull { it.start >= on.end - 1 }
+    }
+
+    /**
      * One programme's boxes across the window: each track clipped to it, dropped when it falls outside, and
      * the programme's own half-hour box when it carries no list at all.
      */
