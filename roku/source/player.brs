@@ -14,6 +14,7 @@ sub playerInit()
     m.baseline = invalid
     m.resumeAt = 0
     m.canSkip = false
+    m.canNext = false
     m.retries = 0
     m.buffering = false
     m.bufferTicks = 0
@@ -483,6 +484,10 @@ sub onAiring()
             m.canSkip = false
             render()
         end if
+        if m.canNext then
+            m.canNext = false
+            render()
+        end if
         return
     end if
     if m.airingPending then return
@@ -499,9 +504,16 @@ sub onNetAiring(answers as object, ctx as object)
     m.airingPending = false
     answer = netAnswer(answers, "airing")
     skip = false
-    if answer.ok and answer.data <> invalid then skip = fieldOf(answer.data, "canSkip", false)
-    if skip <> m.canSkip then
+    nextTrack = false
+    if answer.ok and answer.data <> invalid then
+        skip = fieldOf(answer.data, "canSkip", false)
+        ' A rotation airs a track with time left: the server's answer about its own schedule, never a clock
+        ' of this channel's, and the same field the web's Next song pill is drawn from.
+        nextTrack = fieldOf(answer.data, "canNext", false)
+    end if
+    if skip <> m.canSkip or nextTrack <> m.canNext then
         m.canSkip = skip
+        m.canNext = nextTrack
         render()
     end if
 end sub
@@ -529,6 +541,28 @@ sub onNetSkip(answers as object, ctx as object)
         end if
     else
         playerToast("Could not skip the ads")
+    end if
+    render()
+end sub
+
+' Cut the channel to its next track, for every viewer of it: the rotation's own cut, the same shape as a
+' skipped break - the edge at the press is where the next run's PTS starts, and the tick applies the hop
+' once the window is past it. The server re-reads whether a track is on air and whether it has time left,
+' so a 409 here is its honest answer and the sentence below repeats it.
+sub playerNextTrack()
+    if m.playingId = 0 or not m.canNext then return
+    m.canNext = false
+    if m.video <> invalid then m.resumeAt = m.video.duration
+    render()
+    netPost("next", apiPath("next", m.playingId), "{}", "next", invalid)
+end sub
+
+sub onNetNext(answers as object, ctx as object)
+    answer = netAnswer(answers, "next")
+    if answer.ok then
+        playerToast("Next track")
+    else
+        playerToast("Could not change the track: " + answer.error)
     end if
     render()
 end sub

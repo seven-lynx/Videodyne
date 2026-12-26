@@ -177,9 +177,11 @@ sub netHandoff(name as string, answers as object, ctx as object)
     if name = "grid" then onNetGrid(answers, ctx) : return
     if name = "detail" then onNetDetail(answers, ctx) : return
     if name = "series" then onNetSeries(answers, ctx) : return
+    if name = "watchSave" then onNetWatchSave(answers, ctx) : return
     if name = "sheet" then onNetSheet(answers, ctx) : return
     if name = "airing" then onNetAiring(answers, ctx) : return
     if name = "skip" then onNetSkip(answers, ctx) : return
+    if name = "next" then onNetNext(answers, ctx) : return
 end sub
 
 ' Leave one channel, for this viewer only: /live/:id/stop reads no body (src/server.js:812), so the POST

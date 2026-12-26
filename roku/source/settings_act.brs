@@ -79,11 +79,31 @@ sub settingsActivate(row as dynamic)
         settingsPut(row.key, following)
         return
     end if
+    ' Setup's two Channel assignment switches, stepped through the values the server accepts: a title that
+    ' fits several channels, and the same film found twice.
+    if kind = "overlap" then
+        settingsPut(row.key, settingsCycleText(row.key, ["multi", "single"]))
+        return
+    end if
+    if kind = "copies" then
+        settingsPut(row.key, settingsCycleText(row.key, ["keep", "oneCopy", "preferLocal"]))
+        return
+    end if
 end sub
 
 ' The next value of a list, from the one the server holds now.
 function settingsCycle(key as string, options as object) as dynamic
     current = settingsInt(key)
+    for i = 0 to options.Count() - 1
+        if options[i] = current then return options[(i + 1) mod options.Count()]
+    end for
+    return options[0]
+end function
+
+' The same step through a list of strings, which is what the two Channel assignment rows are: their values
+' are the server's own enum names, never a label the screen invented.
+function settingsCycleText(key as string, options as object) as string
+    current = settingsText(key)
     for i = 0 to options.Count() - 1
         if options[i] = current then return options[(i + 1) mod options.Count()]
     end for
@@ -106,7 +126,9 @@ sub settingsPut(key as string, value as dynamic)
         body = body + Chr(34) + textOf(value) + Chr(34)
     end if
     body = body + "}"
-    netPut("settings", apiPath("settings", 0), body, "settingsSave", invalid)
+    ' The key travels with the request so the answer can tell which row was written: two of them change
+    ' what the server plans, and a guide drawn from the old plan is a schedule nothing agrees with.
+    netPut("settings", apiPath("settings", 0), body, "settingsSave", { key: key })
 end sub
 
 sub onNetScan(answers as object, ctx as object)
@@ -120,6 +142,7 @@ end sub
 
 sub onNetSettingsSave(answers as object, ctx as object)
     answer = netAnswer(answers, "settings")
+    whichKey = textOf(fieldOf(ctx, "key", ""))
     if answer.ok then
         m.serverSettings = answer.data
         m.settingsNote = "Saved. Changes to adverts and announcements re-plan the upcoming schedule."
@@ -127,6 +150,13 @@ sub onNetSettingsSave(answers as object, ctx as object)
     else
         m.settingsNote = "Could not save (" + answer.error + ")."
         settingsLoad()
+    end if
+    if answer.ok then
+        if whichKey = "channelOverlap" or whichKey = "duplicateItems" then
+            ' Both of these decide which channel a title lands on, so the guide is read again rather than
+            ' left showing the plan the server has just replaced.
+            guideLoad()
+        end if
     end if
     render()
 end sub

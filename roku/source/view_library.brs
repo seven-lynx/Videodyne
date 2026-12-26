@@ -27,24 +27,43 @@ sub renderLibrary()
 end sub
 
 sub drawLibTabs(g as object, t as object)
-    names = ["Home", "Movies", "TV Shows"]
-    ids = ["home", "movies", "tv"]
+    names = ["Home", "Movies", "TV Shows", "Search"]
+    ids = ["home", "movies", "tv", "search"]
     x = 96
-    for i = 0 to 2
+    for i = 0 to 3
         w = 190
-        on = m.libScreen = ids[i]
+        label = names[i]
+        if i = 3 then
+            w = 380
+            label = libSearchLabel()
+        end if
+        ' With the cursor on the strip, the highlight is where the cursor is; with it off, it is the
+        ' screen the library is showing. Search has no screen of its own to stand on.
+        on = false
+        if m.libStrip then
+            on = i = m.libStripIdx
+        else if i < 3 then
+            on = m.libScreen = ids[i]
+        end if
         fill = t.panel
         if on then fill = t.sel
         mkRect(g, x, 24, w, 44, fill)
         if on then
-            mkLine(g, x + 16, 24, w - 24, 44, names[i], 22, t.selTxt)
+            mkLine(g, x + 16, 24, w - 24, 44, label, 22, t.selTxt)
         else
-            mkLine(g, x + 16, 24, w - 24, 44, names[i], 22, t.txt)
+            mkLine(g, x + 16, 24, w - 24, 44, label, 22, t.txt)
         end if
         x = x + w + 10
     end for
-    mkLine(g, 1520, 24, 304, 44, "Rewind / Fast-forward changes tab", 18, t.dim)
+    mkLine(g, 1520, 24, 304, 44, "Up reaches the strip", 18, t.dim)
 end sub
+
+' The strip's fourth stop, and what the grid is narrowed to: a term is shown beside the word, clipped by
+' the box rather than wrapped over the row below it.
+function libSearchLabel() as string
+    if m.libScope.q = "" then return "Search"
+    return "Search: " + m.libScope.q
+end function
 
 ' The header describes the tile or the page under the cursor, never a title the viewer is not looking at
 ' (the TV app's LibraryHeader does the same).
@@ -188,6 +207,7 @@ sub drawLibGrid(g as object, t as object)
     y = 360
     if m.libItems.Count() = 0 then
         message = "Nothing matches that chip."
+        if m.libScope.q <> "" then message = "Nothing matches"
         if m.libLoading then message = "Loading the library..."
         mkLine(g, 96, y + 40, 1728, 42, message, 22, t.dim)
         return

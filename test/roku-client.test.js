@@ -1109,3 +1109,135 @@ test('a guide preview that never reaches a frame falls back to the full-screen p
   const act = read('source/settings_act.brs');
   assert.match(act, /kind = "preview"[\s\S]*apiSave\("previewGuide"/, 'the Guide preview row changes nothing');
 });
+
+test('a film is saved to the server\'s watchlist from its page, and the rail is read back', () => {
+  // The web's film page carries Add to Watchlist and the Watchlist rail it feeds, both from
+  // `/api/ondemand/watchlist` (`public/app.js`, `odWatchlist`). The Roku drew the same page with neither.
+  // The list is the household's, the one the web reads and writes with no `viewer=`, so a reinstall of the
+  // channel keeps what a viewer saved; the rail itself arrives inside `/api/ondemand/rows` and is drawn by
+  // the rails this channel already has.
+  const api = read('source/api.brs');
+  assert.match(api, /watchlist: "\/api\/ondemand\/watchlist"/,
+    'source/api.brs does not name the watchlist route, so no screen can ask about it');
+  const lib = read('source/library.brs');
+  const body = (name) => {
+    const hit = lib.match(new RegExp(`^(?:sub|function) ${name}\\([^)]*\\)[\\s\\S]*?\\r?\\nend (?:sub|function)`, 'm'));
+    assert.ok(hit, `source/library.brs has no ${name}()`);
+    return hit[0];
+  };
+  assert.match(body('libOpenDetail'), /\{ name: "watchlist", method: "GET", path: apiPath\("watchlist", 0\)/,
+    'the film page never asks the server which titles are saved');
+  const saved = body('libSavedIn');
+  assert.match(saved, /if type\(items\) <> "roArray" then return false/,
+    'libSavedIn() reads a list that may be absent, which is the throw that ends a paint');
+  assert.match(saved, /if Int\(fieldOf\(row, "id", 0\)\) = id then return true/,
+    'a saved title is not matched by the id the server listed');
+  assert.match(body('onNetDetail'), /m\.libDetail\.saved = libSavedIn\(/,
+    'the page keeps no answer about whether this title is saved');
+  const actions = body('libActionsFor');
+  assert.match(actions, /out\.Push\("unsave"\)[\s\S]*out\.Push\("save"\)|out\.Push\("save"\)[\s\S]*out\.Push\("unsave"\)/,
+    'the page offers no watchlist action');
+  const toggle = body('libWatchToggle');
+  assert.match(toggle, /netPost\("watchSave", apiPath\("watchlist", 0\)/,
+    'saving a title is not a POST to the watchlist route');
+  assert.match(toggle, /method: "DELETE"[\s\S]*\?item=/, 'unsaving a title is not the route\'s DELETE');
+  assert.match(body('onNetWatchSave'), /m\.libDetail\.saved = /, 'the answer never reaches the button');
+  assert.match(read('source/net.brs'), /if name = "watchSave" then onNetWatchSave\(answers, ctx\)/,
+    'no answer is routed to the handler that flips the button');
+  assert.match(read('source/net_task.brs'), /if method = "DELETE" then/,
+    'the task answers a DELETE as a GET, so a removal would never leave the device');
+  assert.match(read('source/lib_chips.brs'), /return "Add to Watchlist"/, 'the button has no label');
+  assert.match(read('source/lib_chips.brs'), /return "Remove from Watchlist"/,
+    'a saved title still reads as one that is not saved');
+  assert.match(body('libBack'), /if m\.libSavedDirty and m\.libView = "rails" then[\s\S]*libLoadRails\(\)/,
+    'the rails are not re-read, so the rail behind the page misses the title just saved');
+});
+
+test('the library strips to a search, and the grid answers what the keyboard holds', () => {
+  // The web's library carries a search box over the grid, narrowing by title, show, genre, cast, plot and
+  // year through the catalogue's own `q` (`src/ondemand.js:browse`), and says **Nothing matches** when the
+  // answer is empty. A Roku has no text field on a screen: the keyboard is a Dialog, and the row that
+  // opens it is a stop on the library's strip, beside the three tabs.
+  const keys = read('source/lib_keys.brs');
+  assert.match(keys, /^function libStripKey\(/m, 'source/lib_keys.brs has no libStripKey(), so the strip cannot be walked');
+  assert.match(keys, /m\.libStripIdx = clampInt\(m\.libStripIdx \+ 1, 0, 3\)/, 'the strip has no way to move right');
+  assert.match(keys, /^sub askLibSearch\(/m, 'source/lib_keys.brs has no askLibSearch()');
+  const ask = keys.match(/^sub askLibSearch\([\s\S]*?\nend sub/m)[0];
+  assert.match(ask, /CreateObject\("roSGNode", "KeyboardDialog"\)/, 'the search is not a Roku keyboard');
+  assert.match(ask, /dlg\.text = m\.libScope\.q/, 'the keyboard opens empty over a search that is in force');
+  const answer = keys.match(/^sub onLibSearchDialog\([\s\S]*?\nend sub/m);
+  assert.ok(answer, 'source/lib_keys.brs has no onLibSearchDialog()');
+  assert.match(answer[0], /dlg\.close = true/, 'the keyboard is left up, so every key goes to a dialog nobody can see');
+  assert.match(answer[0], /m\.libScope\.q = /, 'what the viewer typed never reaches the grid');
+  assert.match(keys, /^sub libStripOpen\(\)[\s\S]*?m\.libStrip = false[\s\S]*?libOpenScreen\(/m,
+    'a tab chosen from the strip leaves the cursor on it, so the arrows stop moving the shelf');
+  const lib = read('source/library.brs');
+  assert.match(lib, /q: ""/, 'the library scope carries no search term');
+  const grid = lib.match(/^sub libLoadGrid\([\s\S]*?\nend sub/m)[0];
+  assert.match(grid, /if scope\.q <> "" then url = url \+ "&q=" \+ libEncode\(scope\.q\)/,
+    'the grid never sends the term, so the search would narrow nothing');
+  const draw = read('source/view_library.brs');
+  assert.match(draw, /"Search"/, 'the strip has no Search row for a viewer to open');
+  assert.match(draw, /on = i = m\.libStripIdx/, 'the Search row is drawn without the cursor knowing where it is');
+  assert.match(draw, /message = "Nothing matches"/, 'an empty answer says something other than Nothing matches');
+  const rail = read('source/lib_keys.brs').match(/^function libRailKey\([\s\S]*?\nend function/m)[0];
+  assert.match(rail, /if key = "up" and m\.libCursor\.row = 0 then[\s\S]*libStripEnter\(\)/,
+    'Up from the first rail does not reach the strip, so the Search row cannot be reached');
+});
+
+test('a music or radio track offers the next song from the server\'s own answer', () => {
+  // The web draws **Next song** beside **Skip Ads** while a rotation airs a track with time left, from
+  // `canNext` in `/api/channels/:id/airing`, and the press cuts every viewer of that channel to the next
+  // track through `POST /api/channels/:id/next` (`public/app.js`). The Roku offered only Skip Ads: its
+  // `onAiring()` read one field of the same answer and its held OK knew one cut.
+  const api = read('source/api.brs');
+  assert.match(api, /next: "\/api\/channels\/:id\/next"/, 'source/api.brs does not name the next-track route');
+  const player = read('source/player.brs');
+  assert.match(player, /m\.canNext = false/, 'the channel starts with a next-track pill it never took down');
+  const airing = player.match(/^sub onNetAiring\([\s\S]*?\nend sub/m)[0];
+  assert.match(airing, /nextTrack = fieldOf\(answer\.data, "canNext", false\)[\s\S]*m\.canNext = nextTrack/,
+    'the next-track pill is drawn from something other than the server\'s own answer');
+  assert.match(player, /^sub playerNextTrack\(\)[\s\S]*?\nend sub/m, 'source/player.brs has no playerNextTrack()');
+  const next = player.match(/^sub playerNextTrack\(\)[\s\S]*?\nend sub/m)[0];
+  assert.match(next, /if m\.playingId = 0 or not m\.canNext then return/, 'a track that is ending can still be cut');
+  assert.match(next, /netPost\("next", apiPath\("next", m\.playingId\), "\{\}", "next", invalid\)/,
+    'the press does not ask the channel for its next track');
+  assert.match(read('source/net.brs'), /if name = "next" then onNetNext\(answers, ctx\)/,
+    'the answer to a next-track press reaches no handler');
+  assert.match(player, /^sub onNetNext\([\s\S]*?\nend sub/m, 'source/player.brs has no onNetNext()');
+  // The pill is drawn only while the server's answer says a track is on air with time left, and it sits
+  // beside Skip Ads rather than over it.
+  const banner = read('source/view_osd.brs').match(/^sub drawLiveBanner\([\s\S]*?\r?\nend sub/m)[0];
+  assert.match(banner, /if m\.canNext then/, 'the banner has no next-track pill');
+  assert.match(banner, /if m\.canSkip then[\s\S]*pillX = pillX \+ pillW \+ 12[\s\S]*if m\.canNext then[\s\S]*mkRect\(o, pillX, y \+ 182, pillW, 44, t\.sel\)/,
+    'the next-track pill does not stand beside the break pill');
+  assert.match(banner, /"Next song   hold OK"/, 'the pill does not say what a held OK does');
+  // A held OK is the one gesture this channel binds: cut the break when there is one, then the track.
+  const keys = read('source/keys.brs').match(/^sub onHold\(\)[\s\S]*?\nend sub/m)[0];
+  assert.match(keys, /if m\.canSkip then playerSkipAds\(\)[\s\S]*if m\.canNext then playerNextTrack\(\)/,
+    'a held OK on a rotation cuts nothing');
+});
+
+test('both channel-assignment switches are rows a Roku can reach', () => {
+  // Setup's Channel assignment carries two switches the server plans by - `channelOverlap` (a title that
+  // fits several channels airs on all of them, or on the one whose tag is rarest) and `duplicateItems` (the
+  // same film in two libraries is kept twice, folded to the lowest item id, or folded to the folder copy).
+  // `PUT /api/settings` is the one route, one key per patch (`src/db.js:374` names both enums), and the
+  // guide is re-read after either, because both change what the plan puts on air.
+  const settings = read('source/settings.brs');
+  assert.match(settings, /key: "channelOverlap"/, 'the settings screen has no Channel overlap row');
+  assert.match(settings, /key: "duplicateItems"/, 'the settings screen has no Duplicate titles row');
+  assert.match(settings, /value: settingsText\("channelOverlap"\)/, 'the overlap row shows something other than the server\'s value');
+  assert.match(settings, /value: settingsText\("duplicateItems"\)/, 'the duplicate row shows something other than the server\'s value');
+  const act = read('source/settings_act.brs');
+  assert.match(act, /settingsCycleText\(row\.key, \["multi", "single"\]\)/,
+    'the overlap row does not step the two values the server accepts');
+  assert.match(act, /settingsCycleText\(row\.key, \["keep", "oneCopy", "preferLocal"\]\)/,
+    'the duplicate row does not step the three values the server accepts');
+  assert.match(act, /netPut\("settings", apiPath\("settings", 0\), body, "settingsSave", \{ key: key \}\)/,
+    'the save leaves the row that asked for it unknown');
+  const saved = act.match(/^sub onNetSettingsSave\([\s\S]*?\nend sub/m)[0];
+  assert.match(saved, /fieldOf\(ctx, "key", ""\)/, 'the answer cannot tell which of the switches was written');
+  assert.match(saved, /if whichKey = "channelOverlap" or whichKey = "duplicateItems" then[\s\S]*guideLoad\(\)/,
+    'the guide keeps the plan the server had before the switch was written');
+});

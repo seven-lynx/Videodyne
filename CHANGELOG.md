@@ -11,6 +11,34 @@ here.
 
 ## [Unreleased]
 
+- **The Roku's settings screen carries Setup's two Channel assignment switches.** A title that fits several
+  channels airs on every one of them or on the one whose tag is rarest, and the same film found in two
+  libraries is kept twice, folded to one copy or folded to the folder copy - both are rows now, each
+  writing its one key through `PUT /api/settings`, and the guide is read again after either because both
+  change what the plan puts on air. Proved by `node --test test/roku-client.test.js`; not yet walked on a
+  Roku.
+
+- **The Roku's banner offers the next track on a music or radio station.** While a rotation airs a track
+  with time left, the server's own answer about that channel draws **Next song** beside **Skip Ads**, and a
+  held OK cuts every viewer of that channel to the next track through `POST /api/channels/:id/next`. Both
+  pills read the airing answer - never a clock of the channel's - so a track that is already ending draws
+  nothing, and a press the server refuses says why instead of leaving the old picture playing on. Proved by
+  `node --test test/roku-client.test.js`; the pill has not been pressed on a Roku.
+
+- **The Roku's library carries a search.** Up from the first shelf puts the cursor on the library's strip,
+  where **Search** stands beside Home, Movies and TV Shows; its keyboard narrows the grid through the
+  catalog's own `q` - title, show, genre, cast, plot and year, the same term the web box sends - and an
+  empty answer says **Nothing matches**. **Clear**, or an empty field, puts the whole shelf back. Proved by
+  `node --test test/roku-client.test.js`; not yet typed on a Roku.
+
+- **The Roku's film page saves a title to the watchlist.** The page carries **Add to Watchlist**, and
+  **Remove from Watchlist** on a title already saved. Either press writes the household's list through
+  `POST` and `DELETE /api/ondemand/watchlist`, the same list the web page reads and writes, so a saved
+  title survives a reinstall of the channel and stands in the **Watchlist** rail the server already
+  draws above the shelves; the rails are read again on the way back, so the rail behind the page shows
+  what was just saved. Proved by `node --test test/roku-client.test.js`. Not yet pressed on a Roku: the
+  button and the rail wait on the owner's next sideload.
+
 - **An update stops deleting the tools it downloaded.** Installing a newer build over an existing one deleted
   `resources\bin` - the encoder pair, `yt-dlp`, Piper and its voices - because electron-builder runs the
   previous build's uninstaller before it copies anything, and that uninstaller removes the install folder

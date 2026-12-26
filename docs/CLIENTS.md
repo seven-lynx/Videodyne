@@ -39,6 +39,7 @@ Measured from the source, not from intent:
 | `GET /api/art/:id` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `GET /api/ondemand` | ✓ | ✓ | ✓ | - the tab draws rails, and the grid behind a rail's See all is the TV's | ✓ |
 | `GET /api/ondemand/rows` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `GET /api/ondemand/watchlist`, `POST /api/ondemand/watchlist`, `DELETE /api/ondemand/watchlist` | ✓ | ✓ | ✓ | ✓ | ✓ - the film page's button, on the household's list |
 | `GET /api/shows/:id` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `POST /api/ondemand/progress`, `GET /api/ondemand/progress` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `GET /api/ondemand/continue` | ✓ | ✓ | - the Continue shelf is a rail of `/api/ondemand/rows` | - the Continue shelf is a rail of `/api/ondemand/rows` | - the Continue shelf is a rail of `/api/ondemand/rows`, so the one-file read is not asked for |
@@ -47,7 +48,7 @@ Measured from the source, not from intent:
 | `GET /vod/:id/stream?pos=` | ✓ | ✓ | ✓ | ✓ | - a Roku's player opens neither a response with no length nor a Range, so the channel plays `/vod/:id/file` for every rung |
 | `GET /live/:id/index.m3u8` + segments | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `POST /live/:id/stop` | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `GET /api/channels/:id/airing`, `POST /api/channels/:id/skip` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `GET /api/channels/:id/airing`, `POST /api/channels/:id/skip`, `POST /api/channels/:id/next` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `GET /api/settings`, `PUT /api/settings` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `GET /api/scan`, `POST /api/scan` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `GET /api/libraries`, `/api/browse`, `/api/sources` | ✓ | ✓ | - setup | - setup | - setup |
@@ -131,7 +132,8 @@ the cursor instead of drawing under them. **A hold is timed**: `onKeyEvent` repo
 repeat count, so a held OK starts a 0.7 s timer, which is how the program sheet and the Skip Ads cut are
 reached. Everything else is the shape above: the chips with their counts, the header with poster, `S/E`,
 times, year, certificate, genres and cast, the banner with a progress bar and "N min left", number entry,
-channel up and down, the previous channel on Replay, and the nine themes as a palette table mirroring
+channel up and down, the previous channel on Replay, the next track of a rotation beside Skip Ads, and the
+nine themes as a palette table mirroring
 `Themes.kt`. Its library is the TV app's: Home, the two tabs, a rail's See all with its four orders and its
 filters, a film's page offering Play from beginning or Resume at mm:ss, and a series with its episodes -
 a file plays on the device's own `Video` node and reports its place every ten seconds, so a film watched
@@ -293,8 +295,15 @@ an AirPlay display could not be run from this Windows machine and remains the ph
   a held OK opens the sheet over the guide. Two things the remote and the platform force: a Roku remote has
   no digit keys, so number entry is a dialog opened with **Play** (the one input divergence in this table),
   and `channelup`/`channeldown` exist only inside a `TimeGrid`, so the guide is drawn by the channel itself.
-  Its settings screen carries the same nine themes, the same server switches and the same PIN pairing as the
-  TV app's, because a television is a television. The one thing it does that the TV app does not have to is
+  Its library's film page carries **Add to Watchlist**, reading **Remove from Watchlist** on a saved title,
+  and the **Watchlist** rail it feeds is the household's list read back from the server - the same button
+  and the same rail the web page already had, in the library screen this channel already draws.
+  Its library's strip carries a **Search** stop beside the three tabs, reached by Up from the first shelf,
+  and the keyboard it opens narrows the grid through the catalog's own `q`; **Nothing matches** is what
+  an empty answer says, and **Clear** (or an empty field) restores the shelf.
+  Its settings screen carries the same nine themes, the same server switches - Setup's two Channel assignment
+  rows included, so a Roku can send a title to one channel and assign one copy without a browser - and the
+  same PIN pairing as the TV app's, because a television is a television. The one thing it does that the TV app does not have to is
   the preview: a channel already playing is moved into the guide's header window on the single `Video` node
   rather than a second one a Roku scene will not keep, and returned to the whole screen when the guide
   closes. A box that will not resize a playing node gets the full screen instead - the picture goes back

@@ -120,6 +120,10 @@ sub libRunAction()
         libOpenSeries(Int(fieldOf(detail, "showId", 0)))
         return
     end if
+    if action = "save" or action = "unsave" then
+        libWatchToggle(action = "save")
+        return
+    end if
     if mode = "" then
         playerToast("A channel airs this one - watch it there.")
         return
@@ -151,6 +155,8 @@ function libActionLabel(index as dynamic) as string
         end if
         return vodResumeLabel(position, duration)
     end if
+    if action = "save" then return "Add to Watchlist"
+    if action = "unsave" then return "Remove from Watchlist"
     return "Go to Series"
 end function
 

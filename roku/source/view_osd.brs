@@ -84,12 +84,25 @@ sub drawLiveBanner(o as object, t as object, x as dynamic, y as dynamic, w as dy
     else
         mkLine(o, x, y + 144, w, lineFor(16), hint, 16, t.dim)
     end if
+    ' The two cuts a held OK makes, each drawn only from the server's own answer: the advert break, then a
+    ' rotation's next track. They stand beside each other rather than over each other, and the sentence
+    ' after them describes whichever is up.
+    pillW = 300
+    pillX = x
+    said = ""
     if m.canSkip then
-        pillW = 300
-        mkRect(o, x, y + 182, pillW, 44, t.sel)
-        mkLine(o, x + 18, y + 182, pillW - 30, 44, "Skip ads   hold OK", 22, t.selTxt)
-        mkLine(o, x + pillW + 20, y + 182, w - pillW - 20, 44, "An advert break is on air on this channel.", 18, t.accent)
+        mkRect(o, pillX, y + 182, pillW, 44, t.sel)
+        mkLine(o, pillX + 18, y + 182, pillW - 30, 44, "Skip ads   hold OK", 22, t.selTxt)
+        pillX = pillX + pillW + 12
+        said = "An advert break is on air on this channel."
     end if
+    if m.canNext then
+        mkRect(o, pillX, y + 182, pillW, 44, t.sel)
+        mkLine(o, pillX + 18, y + 182, pillW - 30, 44, "Next song   hold OK", 22, t.selTxt)
+        pillX = pillX + pillW + 12
+        if said = "" then said = "A track is on air with time left."
+    end if
+    if said <> "" then mkLine(o, pillX, y + 182, w - (pillX - x), 44, said, 18, t.accent)
 end sub
 
 sub drawVodBanner(o as object, t as object, x as dynamic, y as dynamic, w as dynamic)

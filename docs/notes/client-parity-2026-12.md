@@ -51,15 +51,15 @@ paths it names are under `public/`.
 | A beta build that arrives holding the address and the key | not built | `source/preset.brs` | `../build.gradle.kts`, `main/java/com/videodyne/Defaults.kt` | `../build.gradle.kts`, `main/java/com/videodyne/Defaults.kt` |
 | Tuning state and retries while a channel starts | `public/app.js` | `source/player.brs` | `main/java/com/videodyne/Retry.kt` | `main/java/com/videodyne/Retry.kt` |
 | The access key as a header on every request (Android and web) and as `?key=` (Roku) | `public/app.js` | `source/api.brs` | `main/java/com/videodyne/Api.kt` | `main/java/com/videodyne/Api.kt` |
-| The watchlist rail and its Add to Watchlist button | `public/app.js` | - gap | - gap | - gap |
-| A search box over the library | `public/app.js` | - gap | - gap | - gap |
+| The watchlist rail and its Add to Watchlist button | `public/app.js` | `source/library.brs` | - gap | - gap |
+| A search box over the library | `public/app.js` | `source/library.brs`, `source/lib_keys.brs` | - gap | - gap |
 | The music band under the grid, on its own 24 px scale | `public/app.js` | - gap | - gap | - gap |
 | The radio screen: cover art, now playing, live waveform, lyrics | `public/app.js` | - gap | - gap | - gap |
-| Next song beside Skip Ads on a music or radio rotation | `public/app.js` | - gap | - gap | - gap |
+| Next song beside Skip Ads on a music or radio rotation | `public/app.js` | `source/player.brs`, `source/view_osd.brs` | - gap | - gap |
 | The subtitle and audio menu for the file being played | `public/app.js`, `GET /vod/:id/tracks` | - gap: the settings screen carries `subtitleMode`, not this file's tracks | - gap | - gap |
 | Playback speed, 0.5x to 2x | `public/app.js` | - stated: a `Video` node has no playback rate (the latency-ceiling bullet) | - gap | - gap |
 | Up next in 10s with Play now and Cancel at the end of an episode | `public/app.js` | - gap | - gap | - gap |
-| The two channel-assignment switches, `channelOverlap` and `duplicateItems` | `public/app.js` (Setup) | - gap | - gap | - gap |
+| The two channel-assignment switches, `channelOverlap` and `duplicateItems` | `public/app.js` (Setup) | `source/settings.brs`, `source/settings_act.brs` | - gap | - gap |
 | Everything the server does before a frame arrives: scan, ad selection, idents, closedown, burned-in subtitles, HDHomeRun, XMLTV, status | `public/app.js` | server; `source/player.brs` plays the result | server; `tv/ui/Screens.kt` plays the result | server; `phone/ui/PhoneScreens.kt` plays the result |
 | Setup: libraries, sources, adverts, channels, tools | `public/app.js` | - stated: setup is the web UI's job | - stated | - stated |
 
@@ -149,13 +149,9 @@ implementation. None of these has a reason in `docs/CLIENTS.md`.
 ### Roku
 
 - **Roku**: keeping a film on the device - the Download action, the On this device rail and the place written back as it plays. Reference `main/java/com/videodyne/DownloadStore.kt` and `phone/ui/PhoneDownloads.kt`.
-- **Roku**: the watchlist - the Add to Watchlist button and the rail it feeds. Reference `public/app.js` (`/api/ondemand/watchlist`).
-- **Roku**: a search box over the library. Reference `public/app.js`.
 - **Roku**: the subtitle and audio menu for the file being played, from `GET /vod/:id/tracks`. Reference `public/app.js`.
 - **Roku**: Up next in 10s, with Play now and Cancel, at the end of an episode. Reference `public/app.js`.
-- **Roku**: Next song beside Skip Ads on a music or radio rotation. Reference `public/app.js` (`POST /api/channels/:id/next`).
 - **Roku**: the music band under the grid and the radio screen's cover art, now-playing text, waveform and lyrics. Reference `public/app.js`.
-- **Roku**: the `channelOverlap` and `duplicateItems` switches, so a Roku can send a title to one channel and assign one copy without a browser. Reference `tv/ui/Screens.kt`.
 
 ### Android TV
 
