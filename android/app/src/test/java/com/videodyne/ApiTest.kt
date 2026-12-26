@@ -6,6 +6,7 @@ import java.net.URL
 import java.net.UnknownHostException
 import javax.net.ssl.SSLHandshakeException
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -14,6 +15,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ApiTest {
+    private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
 
     // ---- the address a viewer types ---------------------------------------------
 
@@ -94,10 +96,25 @@ class ApiTest {
         val api = Api("192.168.1.110:8420", "s3cr3t")
         assertEquals("/api/channels/7/airing", api.airingUrl(7))
         assertEquals("/api/channels/7/skip", api.skipUrl(7))
-        for (url in listOf(api.airingUrl(7), api.skipUrl(7))) {
+        assertEquals("/api/channels/7/next", api.nextUrl(7))
+        for (url in listOf(api.airingUrl(7), api.skipUrl(7), api.nextUrl(7))) {
             assertTrue(url, !url.contains("s3cr3t"))
             assertTrue(url, !url.contains("key="))
         }
+    }
+
+    @Test fun theRotationSaysWhetherTheNextTrackMayBeCut() {
+        // `src/skip.js:airingNow`: `canNext` is the server's whole verdict for the rotation - a track on air,
+        // a music or radio channel, and at least two seconds left - and `seconds` is what a press cut.
+        val text = """{"now":1764979200,"kind":"content","adsOn":true,"break":null,"canSkip":false,"canNext":true}"""
+        val airing = json.decodeFromString<Airing>(text)
+        assertTrue(airing.canNext)
+        assertFalse(airing.canSkip)
+        // a server from before the route, or a channel that is not a rotation, draws no Next song
+        assertFalse(json.decodeFromString<Airing>("""{"now":1764979200,"kind":"content"}""").canNext)
+        val answer = json.decodeFromString<SkipAnswer>("""{"ok":true,"seconds":84}""")
+        assertTrue(answer.ok)
+        assertEquals(84.0, answer.seconds, 0.0)
     }
 
     @Test fun aPausedChannelCarriesTheHoldOnItsOwnPlaylist() {
@@ -144,7 +161,7 @@ class ApiTest {
         // and drew nothing. Composing the URL here is what makes that regression a red test.
         val api = Api("192.168.1.110:8420")
         for (path in listOf(
-            api.ondemandUrl(), api.rowsUrl(), api.placeUrl("viewer1", 42), api.airingUrl(7), api.skipUrl(7),
+            api.ondemandUrl(), api.rowsUrl(), api.placeUrl("viewer1", 42), api.airingUrl(7), api.skipUrl(7), api.nextUrl(7),
         )) {
             assertTrue(path, path.startsWith("/api/"))
             val url = URL(api.base + path)

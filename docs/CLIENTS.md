@@ -245,7 +245,9 @@ an AirPlay display could not be run from this Windows machine and remains the ph
   break; the press posts `/api/channels/:id/skip` and cuts the break for every viewer of that channel. A
   remote with a next key skips without holding anything. **The phone draws the same pill over the picture**,
   outside its transport, and a tap cuts the break - the same answer, so a phone and a television cannot
-  disagree about whether a break may be cut.
+  disagree about whether a break may be cut. A music or radio rotation adds **Next song** beside it, drawn
+  from the same answer's `canNext`, and a next key - or a held OK while no break is on air - cuts every
+  viewer of that channel to the next track through `POST /api/channels/:id/next`.
 - **The TV app carries no transport bar** - rewind, fast-forward, pause and skip are keys on the remote -
   and its settings screen carries the server's own switches beside the theme, the connection and the
   subtitle mode. A film's info key opens the file's own **Subtitles and audio** menu: **Off**, each

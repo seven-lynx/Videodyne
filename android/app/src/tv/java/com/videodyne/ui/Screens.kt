@@ -446,9 +446,23 @@ private fun Osd(vm: AppVm, t: WbtvTheme, u: Float) {
                         Text("hold OK", color = t.selTxt.copy(alpha = .85f), fontSize = (11 * u).sp)
                     }
                 }
+                if (vm.canNext) {
+                    // a rotation's next track, from the same answer's own `canNext`: a music or radio channel,
+                    // a track on air with time left, and nobody else's schedule to touch
+                    Row(
+                        Modifier.padding(top = 6.dp * u).clip(RoundedCornerShape(50)).background(t.accent.copy(alpha = .82f))
+                            .padding(horizontal = 14.dp * u, vertical = 4.dp * u),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp * u),
+                    ) {
+                        Text("⏭  Next song", color = t.selTxt, fontSize = (15 * u).sp, fontWeight = FontWeight.Bold)
+                        Text("hold OK or the next key", color = t.selTxt.copy(alpha = .85f), fontSize = (11 * u).sp)
+                    }
+                }
                 if (vm.paused) Text("Press play to resume  ·  fast-forward to return to live", color = t.dim, fontSize = (12 * u).sp)
                 else if (behind > 0) Text("Press fast-forward to return to live", color = t.dim, fontSize = (12 * u).sp)
                 else if (vm.canSkip) Text("Ads are on air  ·  hold OK to skip them", color = t.dim, fontSize = (12 * u).sp)
+                else if (vm.canNext) Text("A track is on air  ·  hold OK or press next to cut to the next one", color = t.dim, fontSize = (12 * u).sp)
                 else Text("Back leaves the channel  ·  OK opens the guide", color = t.dim, fontSize = (12 * u).sp)
             }
         }

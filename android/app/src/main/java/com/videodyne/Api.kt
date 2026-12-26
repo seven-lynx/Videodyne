@@ -240,6 +240,15 @@ class Api(rawBase: String, val key: String = "") {
     fun airingUrl(channelId: Int) = "/api/channels/$channelId/airing"
     fun skipUrl(channelId: Int) = "/api/channels/$channelId/skip"
 
+    /**
+     * `POST /api/channels/:id/next`: cut a music or radio rotation to its next track. A channel is one stream
+     * every viewer shares, so this cuts it for all of them; a `409` is the server saying the track is already
+     * ending, the channel is not a rotation, or nobody is watching.
+     */
+    suspend fun next(channelId: Int): SkipAnswer = json.decodeFromString(request("POST", nextUrl(channelId), "{}"))
+
+    fun nextUrl(channelId: Int) = "/api/channels/$channelId/next"
+
     /** `GET /api/ondemand/progress`: where this viewer stopped in this file, zeroes when nowhere. */
     suspend fun place(viewer: String, item: Int): Place = json.decodeFromString(get(placeUrl(viewer, item)))
 

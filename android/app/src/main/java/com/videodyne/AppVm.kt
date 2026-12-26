@@ -147,6 +147,8 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     // ---- a file on screen, and the advert break that may be skippable ------------
     var playingVod by mutableStateOf<Vod?>(null)
     var canSkip by mutableStateOf(false)
+    /** Whether the rotation on air may be cut to its next track: the server's answer, never a clock of ours. */
+    var canNext by mutableStateOf(false)
     var sheet by mutableStateOf<Sheet?>(null)
 
     // ---- the file's own tracks, and the choice the menu makes ---------------------
@@ -379,10 +381,14 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
                 val id = playingId
                 if (id == null || playingVod != null || api.base.isEmpty()) {
                     if (canSkip) canSkip = false
+                    if (canNext) canNext = false
                     continue
                 }
                 val answer = runCatching { api.airing(id) }.getOrNull()
-                if (playingId == id) canSkip = answer?.canSkip == true
+                if (playingId == id) {
+                    canSkip = answer?.canSkip == true
+                    canNext = answer?.canNext == true
+                }
             }
         }
 
@@ -611,6 +617,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         skipResumeAtMs = 0
         baselineOffsetMs = null
         paused = false; behindSec = 0.0
+        canNext = false
         liveSpeed.held = false
         player.setMediaItem(LiveRules.liveItem(api.liveUrl(channelId, viewer)))
         player.prepare()
@@ -635,6 +642,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         paused = false; behindSec = 0.0
         skipResumeAtMs = 0
         liveSpeed.held = false
+        canNext = false
         playingId?.let { id -> viewModelScope.launch { api.leave(id, viewer) } }
     }
 
@@ -650,6 +658,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         stopStream()
         playingId = null
         canSkip = false
+        canNext = false
     }
 
     /**
@@ -693,7 +702,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
      * place first - that is what lets the same title come back where it was, here or in a browser.
      */
     fun onBackground() {
-        startJob?.cancel(); buffering = false; canSkip = false
+        startJob?.cancel(); buffering = false; canSkip = false; canNext = false
         playingVod?.let { v ->
             val at = VodRules.position(v.base, player.currentPosition)
             stopVod()
@@ -747,9 +756,10 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_GUIDE, KeyEvent.KEYCODE_TV_DATA_SERVICE ->
                 // a held OK cuts the advert break that is on air: a pill cannot be pressed by a pointer that
                 // does not exist, and the short press has to stay "open the guide" (64-skip S2)
-                if (repeat == 0) openGuide() else if (canSkip) skipAds() else return false
-            // remotes that carry a next key (a Fire TV one does not) skip the break without holding anything
-            KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_PROG_BLUE -> if (canSkip) skipAds() else return false
+                if (repeat == 0) openGuide() else if (canSkip) skipAds() else if (canNext) nextSong() else return false
+            // remotes that carry a next key (a Fire TV one does not) skip the break or take the next track
+            KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_PROG_BLUE ->
+                if (canSkip) skipAds() else if (canNext) nextSong() else return false
             KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SETTINGS -> openSettings()
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> togglePause()
             KeyEvent.KEYCODE_MEDIA_PLAY -> if (paused) togglePause()
@@ -1726,6 +1736,36 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         if (d.position > 0) player.seekTo((d.position * 1000).toLong())
         player.prepare()
         player.playWhenReady = true
+    }
+
+    /**
+     * Cut a music or radio rotation to its next track, for every viewer of the channel.
+     *
+     * The pill was drawn from `canNext` and the server re-reads the same conditions before it acts, so a
+     * track that has ended in the meantime is a refusal with a sentence rather than a schedule rewritten for
+     * nothing. The press is the same hop as a skipped break: the edge read at the press is where the next
+     * track's run begins, and the tick takes the picture there once the window carries a cushion past it.
+     */
+    fun nextSong() {
+        val id = playingId ?: return
+        if (!canNext) return
+        canNext = false
+        val cut = player.duration.takeIf { it != C.TIME_UNSET && player.isCurrentMediaItemLive } ?: 0L
+        viewModelScope.launch {
+            val answer = runCatching { api.next(id) }.getOrNull()
+            val said = when {
+                answer == null -> "Couldn't take the next track"
+                answer.seconds >= 1 -> "Next song: cut ${answer.seconds.toInt()}s"
+                else -> "Next song"
+            }
+            toast = said
+            delay(2500)
+            if (toast == said) toast = null
+            if (answer != null) {
+                skipResumeAtMs = cut // the tick hops once the window carries a cushion past the cut
+                refresh(false)       // the channel's evening moved back with the cut
+            }
+        }
     }
 
     /** Cut the advert break that is on air. The server decides what may be cut, and cuts it for every viewer. */

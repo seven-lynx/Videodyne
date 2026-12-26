@@ -11,6 +11,12 @@ here.
 
 ## [Unreleased]
 
+- **The Android TV app plays a film at 0.5x, 1x, 1.25x, 1.5x or 2x.** The rewind and fast-forward keys step the
+  five rates, the banner says the rate it is playing at, and a pause, a seek or a source change keeps it.
+  A live channel is untouched: its rate belongs to the catch-up band that closes drift nobody asked for, so
+  the keys seek there and never change how fast the broadcast runs. Proved by
+  `android\gradlew.bat -p android :app:testTvDebugUnitTest`; not yet stepped on a television.
+
 - **The Android TV app plays a file with the subtitle and audio it was asked for.** A film's info key opens
   **Subtitles and audio**: **Off**, each subtitle the server can serve as WebVTT, and each audio stream the
   probe found, all from `GET /vod/:id/tracks` - the same answer the web player's **CC** menu draws. Choosing

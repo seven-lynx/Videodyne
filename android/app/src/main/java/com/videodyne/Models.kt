@@ -256,6 +256,8 @@ data class Airing(
     val adsOn: Boolean = false,
     @SerialName("break") val adBreak: AdBreak? = null,
     val canSkip: Boolean = false,
+    /** Whether the next track of a music or radio rotation may be cut (`src/skip.js:airingNow`). */
+    val canNext: Boolean = false,
 )
 
 /** `POST /api/channels/:id/skip`: `seconds` is how much of the break never aired. */
