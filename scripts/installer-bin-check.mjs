@@ -24,7 +24,9 @@
 // target directory that is the installed copy's or inside it, a check config whose appId is the real
 // one or absent, a Videodyne process running from the installed copy, or a setup that is not a check
 // build. Each is a construction rather than a caution, because a check that depends on being careful
-// has already failed once.
+// has already failed once. Every path a refusal reads is compared with `path.win32` rather than the
+// host's `path`: the cases that hold these refusals run on the Linux CI runner as well, where the host
+// reads `C:\Users\...` as one opaque file name and `/` is the only separator it knows.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -50,18 +52,31 @@ const run = (command, args, options = {}) => {
   return { status: typeof r.status === 'number' ? r.status : 1, out: `${r.stdout ?? ''}${r.stderr ?? ''}` };
 };
 
-/** Where an installed copy lives for the user running this: the folder the installer's default page names. */
-export function realInstall() {
-  const local = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
-  return path.join(local, 'Programs', 'Videodyne');
+/**
+ * The one place a Windows path is read as a path. The folder an installed copy lives in is a Windows
+ * folder whatever operating system runs the comparison, and a test that read it with the host's own
+ * `path` would compare `/` against `\\` and call the real install something else.
+ */
+const WIN = path.win32;
+
+/** Where an installed copy lives for the user running this: the folder the installer's default page names,
+ * under the Windows variable that names it - `LOCALAPPDATA`, or the profile when that is not set. */
+export function realInstall(env = process.env) {
+  const local = env.LOCALAPPDATA || WIN.join(env.USERPROFILE || os.homedir(), 'AppData', 'Local');
+  return WIN.join(local, 'Programs', 'Videodyne');
 }
 
 /**
  * The path with its real spelling, so a junction, a short 8.3 name and a differently cased path all land
  * on the same string. A path that does not exist yet is resolved through its deepest existing parent.
+ * Only Windows can answer that: elsewhere `realpathSync` would resolve a Windows path against a POSIX
+ * root, so the string is left as written and the fold below is what makes the spellings agree.
  */
 function canonical(target) {
-  const full = path.resolve(target);
+  const text = String(target ?? '');
+  if (text.trim() === '') return '';
+  const full = WIN.resolve(text);
+  if (process.platform !== 'win32') return full;
   try {
     return realpathSync.native(full);
   } catch {
@@ -70,12 +85,12 @@ function canonical(target) {
   const tail = [];
   let head = full;
   for (;;) {
-    const up = path.dirname(head);
+    const up = WIN.dirname(head);
     if (up === head) break;
-    tail.unshift(path.basename(head));
+    tail.unshift(WIN.basename(head));
     head = up;
     try {
-      return path.join(realpathSync.native(head), ...tail);
+      return WIN.join(realpathSync.native(head), ...tail);
     } catch {
       // keep climbing
     }
@@ -83,15 +98,23 @@ function canonical(target) {
   return full;
 }
 
-/** Is `dir` the directory `base` names, or somewhere inside it? Case and normalization are not a way out. */
+/** One comparable spelling: resolved, normalized, without a trailing separator, folded to lower case,
+ * because Windows distinguishes neither case nor separator and the host running the comparison does. */
+function fold(target) {
+  const full = canonical(target);
+  if (full === '') return '';
+  const bare = full.length > 3 ? full.replace(/[\\/]+$/, '') : full;
+  return bare.toLowerCase();
+}
+
+/** Is `dir` the directory `base` names, or somewhere inside it? Case, separator and `..` are not a way out. */
 export function inside(dir, base) {
-  const plain = (value) => {
-    const full = canonical(String(value ?? '')).replace(/[\\/]+$/, '');
-    return process.platform === 'win32' ? full.toLowerCase() : full;
-  };
-  const d = plain(dir);
-  const b = plain(base);
-  return d === b || d.startsWith(`${b}${path.sep}`);
+  const d = fold(dir);
+  const b = fold(base);
+  if (d === '' || b === '') return false;
+  if (d === b) return true;
+  const rel = WIN.relative(b, d);
+  return rel !== '' && rel !== '..' && !rel.startsWith(`..${WIN.sep}`) && !WIN.isAbsolute(rel);
 }
 
 /** The `appId:` a config file sets, or '' when it sets none - in which case an `extends` inherits one. */

@@ -12,7 +12,10 @@ import { appId, identityProblem, inside, refusalFor, realInstall, uninstallGuid 
 // cases hold the refusals that replaced that care: the real directory in any spelling, a config whose
 // appId is the real one or absent, and a Videodyne process running from the real install. The rest of
 // the file reads the script as text, because what is absent from it is the point - no registry export,
-// delete, import or add, no shortcut copy, and no mention of the real key's GUID.
+// delete, import or add, no shortcut copy, and no mention of the real key's GUID. The installed copy it
+// describes is a Windows one, and this file runs on the Linux runner too, so every path below is
+// Windows-shaped on purpose: a comparison that read them with the host's own separator would pass here
+// on Windows and call the same directory something else on Linux.
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const REAL = 'C:\\Users\\Seito\\AppData\\Local\\Programs\\Videodyne';
@@ -30,22 +33,32 @@ test('the real install directory is refused in any spelling', () => {
   for (const dir of [
     REAL,
     `${REAL}\\`,
+    `${REAL}/`,
     REAL.toUpperCase(),
+    REAL.toLowerCase(),
     `${REAL.toLowerCase()}\\resources\\bin`,
+    'c:/users/seito/appdata/local/programs/videodyne/resources/bin',
     `${REAL}\\..\\Videodyne\\resources`,
   ]) {
     assert.equal(inside(dir, REAL), true, `${dir} is the real install or inside it`);
   }
+  assert.equal(inside(REAL, REAL.toUpperCase()), true, 'and the base folds to the same spelling as the target');
 });
 
 test('a sibling that only starts with the same letters is not the real install', () => {
   assert.equal(inside(`${REAL}Check`, REAL), false);
+  assert.equal(inside(`${REAL}X`, REAL), false);
   assert.equal(inside('C:\\Users\\Seito\\AppData\\Local\\Programs\\VideodyneCheck\\resources', REAL), false);
   assert.equal(inside(path.join(os.tmpdir(), 'videodyne-installercheck', 'install'), REAL), false);
 });
 
 test('the real install is the per-user Programs directory', () => {
-  assert.equal(realInstall().toLowerCase(), REAL.toLowerCase());
+  assert.equal(realInstall({ LOCALAPPDATA: 'C:\\Users\\Seito\\AppData\\Local' }), REAL);
+  assert.equal(realInstall({ USERPROFILE: 'C:\\Users\\Seito' }), REAL, 'with no LOCALAPPDATA, the profile names it');
+  const real = realInstall();
+  assert.equal(path.win32.basename(real), 'Videodyne');
+  assert.equal(path.win32.basename(path.win32.dirname(real)), 'Programs',
+    'built under Programs, spelled the Windows way, whatever separator the host has');
 });
 
 test('a real install directory, a running copy from it, or a shared app id is refused before anything runs', () => {
