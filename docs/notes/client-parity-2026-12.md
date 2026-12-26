@@ -156,7 +156,8 @@ Every Android TV line the audit found is closed in `139-tv-parity-fixes`; the on
 
 ### Android phone
 
-- **Android phone**: the `channelOverlap` and `duplicateItems` switches. Reference `public/app.js` (Setup, Channel assignment).
+Every Android phone line the audit found is closed in `140-phone-parity-fixes`; the one it keeps - the grid
+behind a rail's **See all** - is stated in `docs/CLIENTS.md`.
 
 ## Needs a ruling
 

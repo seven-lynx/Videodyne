@@ -66,6 +66,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import com.videodyne.AppVm
+import com.videodyne.Assignments
 import com.videodyne.Channel
 import com.videodyne.Episodes
 import com.videodyne.InfoActions
@@ -942,6 +943,20 @@ private fun PhoneSettings(vm: PhoneAppVm, t: WbtvTheme, modifier: Modifier) {
                 Toggle("Closedown overnight", vm.serverBool("signOffEnabled"), t) { vm.setServerSetting("signOffEnabled", it) }
                 Toggle("Schedule by time of day", vm.serverBool("autoDaypart"), t) { vm.setServerSetting("autoDaypart", it) }
                 Toggle("Match ads to the era", vm.serverBool("eraAds"), t) { vm.setServerSetting("eraAds", it) }
+
+                // Setup's two Channel assignment settings, from the one description both clients draw: a title
+                // that fits several channels, and one found in two libraries. Both decide what the planner puts
+                // on air, so the view model reads the guide again after either
+                Heading("Channel assignment", t)
+                for (row in Assignments.rows) {
+                    val at = Assignments.current(vm.serverText(row.key), row.options)
+                    Text(row.label, color = t.dim, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for ((value, label) in row.options) {
+                            Pill(label, at == value, t) { vm.setServerSetting(row.key, value) }
+                        }
+                    }
+                }
 
                 Heading("Pause and rewind", t)
                 Text(

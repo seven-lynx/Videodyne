@@ -288,11 +288,9 @@ an AirPlay display could not be run from this Windows machine and remains the ph
   stand on a band of their own under the last guide row - one box per track, tapped to tune the channel when it
   is on air and to open the sheet when it is not - and a station's pane names the track playing and the one after
   it (`MusicBand.current`/`next`) with the art the track's item carries; the waveform and the lyric line are
-  drawn into the server's own encoded station. Its settings
-  screen carries Setup's two
-  Channel assignment rows as well: a title that fits several channels, and one found in two libraries,
-  each writing its one key through `PUT /api/settings` and re-reading the guide because both move titles
-  between channels. Setup itself - libraries, sources, adverts, channels and tools - stays the web UI's job,
+  drawn into the server's own encoded station. Its settings screen carries Setup's two Channel assignment
+  rows as well - a title that fits several channels, and one found in two libraries - each writing its one key
+  through `PUT /api/settings` and re-reading the guide because both move titles between channels. Setup itself - libraries, sources, adverts, channels and tools - stays the web UI's job,
   which is the one divergence this app keeps (`docs/notes/client-parity-2026-12.md`).
 - **The Roku channel plays the file, never the pipe.** Its `Video` node opens a response that carries a
   length and a Range, and nothing else: the `remux`/`transcode` rungs describe the container a browser can

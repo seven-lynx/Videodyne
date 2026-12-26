@@ -322,6 +322,18 @@ object Assignments {
         "preferLocal" to "Prefer the folder copy",
     )
 
+    /**
+     * One row of Setup's Channel assignment, as a screen draws it: the key it writes, the sentence above it and
+     * the values it offers with the words a viewer reads. Both clients walk this rather than each keeping its
+     * own copy of the two settings, so a value added here reaches both.
+     */
+    data class Row(val key: String, val label: String, val options: List<Pair<String, String>>)
+
+    val rows: List<Row> = listOf(
+        Row("channelOverlap", "A title that fits several channels:", overlap),
+        Row("duplicateItems", "The same title in two libraries:", duplicates),
+    )
+
     /** The value in force: the server's own when the list names it, the setting's default when it does not. */
     fun current(value: String?, options: List<Pair<String, String>>): String =
         options.firstOrNull { it.first == value }?.first ?: options.first().first

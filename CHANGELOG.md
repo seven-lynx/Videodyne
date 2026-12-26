@@ -11,6 +11,13 @@ here.
 
 ## [Unreleased]
 
+- **The Android phone app's settings carry Setup's two Channel assignment switches.** A title that fits several
+  channels airs on every one of them or on the one whose tag is rarest, and the same film found in two libraries
+  is kept twice, folded to one copy or folded to the folder copy - both are rows now, drawn from the one
+  description the television draws, each writing its one key through `PUT /api/settings`; the guide is read again
+  after either because both change what the plan puts on air. Proved by
+  `android\gradlew.bat -p android :app:testPhoneDebugUnitTest`; not yet pressed on a phone.
+
 - **The Android phone app draws music and radio on a band of their own.** Under the last guide row the music and
   radio channels stand on their own band, one box per track rather than one row per half hour - the same
   `MusicBand` cells, at the web's 24 px a minute, that the television draws - and a tap on a box on air tunes the
