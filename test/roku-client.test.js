@@ -840,8 +840,14 @@ test('a film is played from the file, because a Roku cannot open the pipe', () =
   assert.doesNotMatch(api, /apiPath\("stream"/, 'the channel asks for the pipe, which its player cannot open');
   assert.doesNotMatch(api, /apiVodUrl\(/, 'apiVodUrl() still chooses between two routes');
   const vod = read('source/vod.brs');
-  assert.match(vod, /playerOpen\(apiVodFileUrl\(id\), vodStreamFormat\(container\), at\)/,
-    'vodPlay() asks for something other than the file, or does not name its container and its start offset');
+  // With no track chosen a film is the file, the container the verdict named and the offset it stopped
+  // at; a chosen track is the same film through the HLS door (the case below).
+  assert.match(vod, /if not vodTrackChosen\(\) then return apiVodFileUrl\(v\.item\)/,
+    'vodPlay() asks for something other than the file when no track is chosen');
+  assert.match(vod, /format = vodStreamFormatOf\(m\.playingVod\)/,
+    'vodPlay() does not name the container the node is told the stream is');
+  assert.match(vod, /playerOpen\(url, format, startAt\)/,
+    'vodPlay() does not hand the node its URL, its format and its start offset');
   assert.match(vod, /^sub vodPlay\([\s\S]*?playerShut\(\)[\s\S]*?playerOpen\(/m,
     'a film is opened on a node that still holds a channel, so the surface is the channel\'s rectangle');
   assert.doesNotMatch(vod, /m\.video\.content =/, 'vodPlay() gives the video node its source behind playerOpen()\'s back');
@@ -1381,4 +1387,84 @@ test('music and radio channels draw one box per track on the band\'s own scale',
   assert.match(player, /url = apiLiveUrl\(m\.playingId\)/, 'a channel is opened from something but the live route');
   assert.match(read('source/api.brs'), /function apiLiveUrl\(channelId as dynamic\) as string\s*\r?\n\s*return apiUrl\(apiPath\("live", channelId\)/,
     'the live URL is not the route every channel shares');
+});
+
+test('a film\'s Options lists its audio and subtitle tracks, and the pick is kept for the next episode', () => {
+  // The web's CC button lists a file's tracks from `GET /vod/:id/tracks` and redraws from the choice
+  // (`public/app.js`). A Roku cannot draw a WebVTT sidecar and cannot choose a track on a progressive
+  // file, so the one door that carries the choice is the HLS master the server now honours (`audio`,
+  // `subs=off`, `subs=<n>`, `subs=sidecar:<n>`; src/vod.js, issue #410). The menu is the Options key on
+  // the film's transport, and its Off entry is where a viewer takes the lines away again.
+  const api = read('source/api.brs');
+  assert.match(api, /tracks: "\/vod\/:id\/tracks"/, 'source/api.brs does not name the tracks route');
+  assert.match(api, /hls: "\/vod\/:id\/hls\/master\.m3u8"/, 'source/api.brs does not name the HLS master');
+  const hls = api.match(/^function apiVodHlsUrl\([\s\S]*?\nend function/m);
+  assert.ok(hls, 'nothing builds the HLS URL a track choice is carried on');
+  assert.match(hls[0], /apiUrl\(apiPath\("hls", itemId\) \+ q\)/,
+    'the track query is appended after the key instead of inside the URL apiUrl() builds');
+  assert.match(hls[0], /"&audio=" \+ Int\(audio\)\.ToStr\(\)/, 'the audio choice never reaches the URL');
+  assert.match(hls[0], /"&subs=" \+ subs/, 'the subtitle choice never reaches the URL');
+  // The player keeps the choice: -1 audio is the file's own default, and "off" is the no-lines state a
+  // film has today because /file draws no sidecar at all.
+  const player = read('source/player.brs');
+  const init = player.match(/^sub playerInit\(\)[\s\S]*?\nend sub/m)[0];
+  assert.match(init, /m\.vodAudio = -1/, 'the player starts with an audio track chosen');
+  assert.match(init, /m\.vodSubs = "off"/, 'the player starts by burning a subtitle');
+  assert.match(init, /m\.vodMenu = invalid/, 'a menu is left standing over the next picture');
+  const menu = player.match(/^sub playerTrackMenu\(\)[\s\S]*?\nend sub/m);
+  assert.ok(menu, 'source/player.brs has no playerTrackMenu(), so Options cannot ask for the tracks');
+  assert.match(menu[0], /netGet\("vodTracks", apiPath\("tracks", v\.item\)/, 'the menu never asks the server for the file\'s tracks');
+  assert.match(player, /^sub onNetVodTracks\(/m, 'source/player.brs has no onNetVodTracks()');
+  const answer = player.match(/^sub onNetVodTracks\([\s\S]*?\nend sub/m)[0];
+  assert.match(answer, /list = \[\{ kind: "off", label: "Off" \}\]/, 'the list has no Off entry, so the lines cannot be taken away');
+  assert.match(answer, /for each s in subs[\s\S]*kind: "subs"/, 'the file\'s subtitle tracks are not listed');
+  assert.match(answer, /for each a in audio[\s\S]*kind: "audio"/, 'the file\'s audio tracks are not listed');
+  assert.match(answer, /m\.vodMenu = \{ list: list, sel: sel \}/, 'the list never reaches the screen');
+  assert.match(player, /^function playerTrackLabel\(/m, 'a track has no name to list it by');
+  assert.match(player, /^function playerTrackIs\(/m, 'the menu cannot say which track is on');
+  assert.match(read('source/net.brs'), /if name = "vodTracks" then onNetVodTracks\(answers, ctx\)/,
+    'the tracks answer reaches no handler');
+  // The choice: Off takes the lines away, a subtitle names the track by the shape the route lists it,
+  // and an audio track is its index. Applying one re-opens the stream - that is the re-open the step
+  // asks for - and the file route is what a film plays through when nothing is chosen.
+  assert.match(player, /^sub vodMenuPress\(\)/m, 'source/player.brs has no vodMenuPress()');
+  const press = player.match(/^sub vodMenuPress\(\)[\s\S]*?\nend sub/m)[0];
+  assert.match(press, /m\.vodSubs = "off"/, 'Off does not take the lines away');
+  assert.match(press, /m\.vodSubs = "sidecar:" \+ entry\.index\.ToStr\(\)/, 'a sidecar is not named the way the route lists it');
+  assert.match(press, /m\.vodSubs = entry\.index\.ToStr\(\)/, 'an embedded subtitle is not named by its index');
+  assert.match(press, /m\.vodAudio = entry\.index/, 'an audio track choice is thrown away');
+  assert.match(press, /vodTrackApply\(\)/, 'a choice never re-opens the stream');
+  const film = read('source/keys_player.brs').match(/^function filmKey\([\s\S]*?\nend function/m)[0];
+  assert.match(film, /if m\.vodMenu <> invalid then return vodMenuKey\(key\)/, 'the menu\'s keys come from the transport');
+  assert.match(film, /if key = "options" then[\s\S]*playerTrackMenu\(\)/, 'Options during a film still only shows the banner');
+  const menuKey = read('source/keys_player.brs').match(/^function vodMenuKey\([\s\S]*?\nend function/m);
+  assert.ok(menuKey, 'source/keys_player.brs has no vodMenuKey()');
+  assert.match(menuKey[0], /m\.vodMenu\.sel = clampInt\(m\.vodMenu\.sel - 1/, 'Up does not move up the list');
+  assert.match(menuKey[0], /if key = "back" then[\s\S]*m\.vodMenu = invalid/, 'Back leaves the menu over the picture');
+  assert.match(read('source/keys.brs'), /if m\.vodMenu <> invalid then\s*\r?\n\s*vodMenuPress\(\)/, 'OK on the menu presses nothing');
+  // What a choice opens: the file route when nothing is chosen, and the HLS door with the pair the
+  // server honours when something is. The next episode opens the same way, which is what "kept" means.
+  const vod = read('source/vod.brs');
+  const chosen = vod.match(/^function vodTrackChosen\(\)[\s\S]*?\nend function/m);
+  assert.ok(chosen, 'source/vod.brs has no vodTrackChosen()');
+  assert.match(chosen[0], /return m\.vodAudio >= 0 or m\.vodSubs <> "off"/, 'a track with no lines counted as no choice');
+  const url = vod.match(/^function vodStreamUrl\([\s\S]*?\nend function/m);
+  assert.ok(url, 'source/vod.brs has no vodStreamUrl()');
+  assert.match(url[0], /if not vodTrackChosen\(\) then return apiVodFileUrl\(v\.item\)/, 'a film with no choice stopped playing from the file');
+  assert.match(url[0], /return apiVodHlsUrl\(v\.item, at, m\.vodAudio, m\.vodSubs\)/, 'a chosen track is not carried on the HLS door');
+  assert.match(vod.match(/^function vodStreamFormatOf\([\s\S]*?\nend function/m)[0], /if vodTrackChosen\(\) then return "hls"/,
+    'the node is told the HLS stream is the file\'s container');
+  assert.match(vod.match(/^sub vodPlay\([\s\S]*?\nend sub/m)[0], /playerOpen\(url, format, startAt\)/,
+    'vodPlay() opens something other than the URL the choice builds');
+  const apply = vod.match(/^sub vodTrackApply\([\s\S]*?\nend sub/m);
+  assert.ok(apply, 'source/vod.brs has no vodTrackApply()');
+  assert.match(apply[0], /playerOpen\(url, format, startAt\)/, 'a choice does not re-open the stream at the place it was');
+  // The menu itself, drawn whole and in one place, over the film's own banner.
+  const osd = read('source/view_osd.brs');
+  assert.match(osd, /^sub drawTrackMenu\(/m, 'source/view_osd.brs has no drawTrackMenu()');
+  const drawn = osd.match(/^sub drawTrackMenu\([\s\S]*?\r?\nend sub/m)[0];
+  assert.match(drawn, /"Subtitles and audio"/, 'the menu has no title a viewer can recognise');
+  assert.match(drawn, /on = idx = menu\.sel/, 'the menu draws no cursor');
+  assert.match(osd.match(/^sub renderOsd\(\)[\s\S]*?\r?\nend sub/m)[0], /if m\.vodMenu <> invalid then[\s\S]*?drawTrackMenu\(o, m\.theme\)[\s\S]*?return/,
+    'the menu is drawn under the banner, or hidden by its timer');
 });

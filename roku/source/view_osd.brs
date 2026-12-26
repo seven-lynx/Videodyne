@@ -17,6 +17,11 @@ sub renderOsd()
     end if
     ' The card at the end of an episode is not a banner: it stands until it is answered, so it is drawn
     ' before the five-second window below can take it down, and nothing else is drawn under it.
+    if m.vodMenu <> invalid then
+        o.visible = true
+        drawTrackMenu(o, m.theme)
+        return
+    end if
     if m.upNext <> invalid then
         o.visible = true
         drawUpNext(o, m.theme)
@@ -156,5 +161,35 @@ sub drawUpNext(o as object, t as object)
         mkLine(o, bx + 18, y + 158, 154, 50, labels[i], 22, color)
         bx = bx + 196
     end for
+end sub
+
+' A film's tracks, listed the way its Options asks for them: Off first, then every subtitle the file
+' carries and every audio stream, with the choice in force under the cursor. Nine lines at a time, so a
+' file with more keeps the cursor's own line on the screen.
+sub drawTrackMenu(o as object, t as object)
+    menu = m.vodMenu
+    if menu = invalid then return
+    w = 900
+    h = 540
+    x = (1920 - w) / 2
+    y = 290
+    mkRect(o, x, y, w, h, t.panel)
+    mkBorder(o, x, y, w, h, t.frame, 2)
+    mkLine(o, x + 32, y + 20, w - 64, lineFor(22), "Subtitles and audio", 22, t.accent)
+    rows = 9
+    last = menu.list.Count() - rows
+    if last < 0 then last = 0
+    first = clampInt(menu.sel - 4, 0, last)
+    for i = 0 to rows - 1
+        idx = first + i
+        if idx >= menu.list.Count() then exit for
+        rowY = y + 76 + i * 44
+        on = idx = menu.sel
+        if on then mkRect(o, x + 16, rowY, w - 32, 44, t.sel)
+        color = t.txt
+        if on then color = t.selTxt
+        mkLine(o, x + 32, rowY, w - 64, 44, menu.list[idx].label, 20, color)
+    end for
+    mkLine(o, x + 32, y + h - 48, w - 64, lineFor(16), "Up / Down choose  -  OK applies  -  Back closes", 16, t.dim)
 end sub
 

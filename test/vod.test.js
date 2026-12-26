@@ -8,6 +8,7 @@ import { Readable } from 'node:stream';
 import Fastify from 'fastify';
 import { openDb, setSettings } from '../src/db.js';
 import { initAuth } from '../src/auth.js';
+import { trackSubtitle } from '../src/streams.js';
 import { CLIENT_PROFILE, HLS_LADDER, clampPos, decision, isLanAddress, ladderRung, negotiate, normalizeProfile, parseRange, pipeArgs, probeItem, registerVod, shiftVtt, sidecarsFor, srtToVtt, start, stopVod, tracksFor, uploadCapKbps, verdict, vodSessions } from '../src/vod.js';
 
 // A file served straight off the owner's disk needs three things to be true at once, and each of them is a
@@ -253,6 +254,87 @@ test('the HLS route serves a master playlist at the chosen rung and the session 
     assert.equal(noCap.statusCode, 409, 'a remote link under the budget also direct-plays');
     assert.equal(sp.calls.length, 1, 'a direct answer starts no encoder');
   } finally { stopVod(); await app.close(); done(); }
+});
+
+test('the HLS door honours the audio track and the subtitle a viewer picked', async () => {
+  // Issue #410: the master route read `audio` and `subs` and `startHls()` ignored both, so a client that
+  // asked for the second audio track or for one subtitle was answered with the server's own default and
+  // no error. A Roku cannot choose an audio track on a progressive file and cannot draw a WebVTT
+  // sidecar, so the HLS door is the only shape in which its track menu can work: `audio` is the 0-based
+  // audio stream, `subs=off` burns none, and `subs=<n>` / `subs=sidecar:<n>` name a track the way
+  // `/vod/:id/tracks` lists it.
+  const { dir, db, root, lib, put, done } = fresh('videodyne-vod-hls-tracks-');
+  stopVod();
+  const sp = recorder(fakeChild());
+  const app = Fastify();
+  registerVod(app, db, { probe: async () => TRACKED({ height: 1080, bitrate: 9000000 }), spawn: sp, log: () => {}, hlsRoot: path.join(dir, 'hls') });
+  const encoded = (n = 1) => sp.calls[sp.calls.length - n].args;
+  try {
+    setSettings(db, { uploadMbps: 5, vodSessions: 6, subtitleMode: 'off' });
+    const library = lib('Films');
+    const id = put(library, path.join(root, 'film.mkv'));
+    const ask = (q) => app.inject({ method: 'GET', url: `/vod/${id}/hls/master.m3u8?remote=1&${q}` });
+
+    assert.equal((await ask('audio=1&subs=off')).statusCode, 200);
+    const a = encoded();
+    assert.deepEqual(a.slice(a.indexOf('-map'), a.indexOf('-map') + 4), ['-map', '0:v:0', '-map', '0:a:1'],
+      'the audio track the menu chose did not reach the encoder');
+    assert.equal(/subtitles=/.test(a[a.indexOf('-vf') + 1] || ''), false, 'subs=off burned a subtitle anyway');
+
+    // `subs=0` is the first text track the tracks route lists under `embedded`. A burn is a filter, so a
+    // file the ladder would have remuxed is encoded instead of copied, and the conversion is what starts.
+    assert.equal((await ask('audio=0&subs=0')).statusCode, 200);
+    const b = encoded();
+    assert.equal(b.includes('copy'), false,
+      'the copy the ladder wanted would have dropped the subtitle the viewer asked for');
+    assert.equal(b[b.indexOf('-c:a') + 1], 'aac', 'the file was copied rather than encoded');
+    assert.ok(b.length > 0, 'the chosen track did not reach an encoder at all');
+
+    // A sidecar beside the file is the other shape: `sidecar:<n>` is the nth file `/vod/:id/tracks`
+    // lists, and its own conversion is what the door asks for.
+    fs.writeFileSync(path.join(root, 'film.srt'), '1\n00:00:01,000 --> 00:00:02,000\nHello\n');
+    assert.equal((await ask('audio=1&subs=sidecar:0')).statusCode, 200);
+    assert.equal(encoded().includes('copy'), false, 'a named sidecar is burned, so the file cannot be copied');
+
+    // A file the ladder answers with the file itself is still the file when nothing is chosen, and is
+    // encoded when a track is: a choice a copy cannot carry is the reason to spend the encoder.
+    const mp4 = put(library, path.join(root, 'plain.mp4'));
+    setSettings(db, { uploadMbps: 20, subtitleMode: 'off' });
+    const plain = await app.inject({ method: 'GET', url: `/vod/${mp4}/hls/master.m3u8?remote=1` });
+    assert.equal(plain.statusCode, 409, 'a file with no track chosen no longer direct-plays');
+    const chosen = await app.inject({ method: 'GET', url: `/vod/${mp4}/hls/master.m3u8?remote=1&audio=1` });
+    assert.equal(chosen.statusCode, 200, 'a chosen audio track was answered with the file it cannot carry');
+    assert.match(chosen.body, new RegExp(`/vod/${mp4}/hls/\\d+/index\\.m3u8`));
+    const e = encoded();
+    assert.deepEqual(e.slice(e.indexOf('-map'), e.indexOf('-map') + 4), ['-map', '0:v:0', '-map', '0:a:1'],
+      'the chosen track did not reach the encoder the door started for it');
+
+    // A name that is not a track falls back to the server's own choice, the way an audio index past the
+    // file already does - and a settings screen that burns subtitles still burns its default one.
+    setSettings(db, { subtitleMode: 'always' });
+    await ask('audio=7&subs=nonsense');
+    const c = encoded();
+    assert.deepEqual(c.slice(c.indexOf('-map'), c.indexOf('-map') + 4), ['-map', '0:v:0', '-map', '0:a:0'],
+      'an unusable index is mapped instead of falling back to the language choice');
+    assert.equal(c.includes('copy'), false, 'the server\'s own subtitle setting no longer reaches the HLS stream');
+  } finally { stopVod(); await app.close(); done(); }
+});
+
+test('a named track becomes the ASS file a burn needs, embedded or sidecar', () => {
+  // The two shapes `/vod/:id/tracks` lists, which is what the HLS door's `subs` names: a stream inside
+  // the file by its index, or a subtitle file beside it by its place among them. `convert` is injected,
+  // so no ffmpeg runs here and what is pinned is the extraction each shape asks for.
+  const calls = [];
+  const pick = (p) => trackSubtitle('/films/film.mkv', 10, p, (args) => calls.push(args));
+  assert.equal(pick({ source: 'embedded', index: 0 }), null, 'an extraction that has not finished answers a file');
+  assert.deepEqual(calls[0], ['-i', '/films/film.mkv', '-map', '0:s:0', '-c:s', 'ass'],
+    'the embedded track the viewer chose is extracted by another index, or as another codec');
+  const file = path.join(os.tmpdir(), `videodyne-sidecar-${process.pid}.srt`);
+  fs.writeFileSync(file, '1\n00:00:01,000 --> 00:00:02,000\nHello\n');
+  try {
+    assert.equal(pick({ source: 'sidecar', file }), null);
+    assert.deepEqual(calls[1], ['-i', file], 'the sidecar the viewer chose is not the file being read');
+  } finally { fs.rmSync(file, { force: true }); }
 });
 
 test('a play with no range is the whole file, and it says so', async () => {

@@ -11,9 +11,17 @@ here.
 
 ## [Unreleased]
 
+- **A Roku film's Options lists its audio and subtitle tracks.** Off first, then every subtitle the file
+  carries and every audio stream, from `GET /vod/:id/tracks`; choosing one re-opens the film at the same
+  place through `/vod/:id/hls/master.m3u8`, because a Roku draws no WebVTT sidecar and a progressive file
+  gives it no track menu. The choice is kept for the next episode. The HLS door now honors `audio` and
+  `subs` - `off`, an embedded text track's index, or `sidecar:<n>` - and encodes a file that would have
+  direct-played when a track is asked for, since a copy cannot carry one. Proved by
+  `node --test test/vod.test.js` and `node --test test/roku-client.test.js`; not walked on a Roku.
+
 - **The Roku's guide draws music and radio channels as a band of tracks.** Those rows now sort after the
   television ones and place one box per track on the band's own 24-pixels-a-minute scale, starting fifteen
-  minutes back, so what has played, what is on and what comes next read as one line; a programme whose
+  minutes back, so what has played, what is on and what comes next read as one line; a program whose
   track list has not arrived yet draws its half-hour box instead of nothing, and the hint under the grid
   says the rows are on another scale. A radio station's cover art, now-playing text, live waveform and
   lyric line are the server's own picture, which this channel plays like any other. Proved by

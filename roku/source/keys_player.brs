@@ -63,6 +63,8 @@ function filmKey(key as string, press as boolean) as boolean
     ' A picture that has ended is answered by the card and nothing else: a seek on a file the node has
     ' finished is a press with nothing to move.
     if m.upNext <> invalid then return upNextKey(key)
+    ' The track menu owns the arrows while it is up, and Back closes it rather than leaving the film.
+    if m.vodMenu <> invalid then return vodMenuKey(key)
     if key = "left" or key = "rewind" then
         playerSeek(-30)
         return true
@@ -76,8 +78,8 @@ function filmKey(key as string, press as boolean) as boolean
         return true
     end if
     if key = "options" then
-        m.osdUntil = localSeconds() + 6
-        render()
+        ' Options during a film is the file's tracks, the way the web's CC button is.
+        playerTrackMenu()
         return true
     end if
     if key = "back" then
@@ -88,6 +90,28 @@ function filmKey(key as string, press as boolean) as boolean
         return true
     end if
     return false
+end function
+
+' The track menu's keys: Up and Down walk it, and Back closes it without changing anything - the rule
+' every dialog in this channel keeps, so a press cannot land on the picture behind it.
+function vodMenuKey(key as string) as boolean
+    if m.vodMenu = invalid then return false
+    if key = "up" then
+        m.vodMenu.sel = clampInt(m.vodMenu.sel - 1, 0, m.vodMenu.list.Count() - 1)
+        render()
+        return true
+    end if
+    if key = "down" then
+        m.vodMenu.sel = clampInt(m.vodMenu.sel + 1, 0, m.vodMenu.list.Count() - 1)
+        render()
+        return true
+    end if
+    if key = "back" then
+        m.vodMenu = invalid
+        render()
+        return true
+    end if
+    return true
 end function
 
 ' The card's two buttons, chosen with Left and Right. OK is handled by handleOk() (keys.brs) because a

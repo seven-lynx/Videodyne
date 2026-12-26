@@ -27,6 +27,12 @@ sub playerInit()
     m.osdUntil = 0
     m.osdShown = false
     m.lastReport = 0
+    ' The film's track choice, kept for the next episode as the web's CC menu keeps it: -1 is the file's
+    ' own audio default, and "off" is no burned subtitle - the state a film has over /file, which draws
+    ' none. A chosen track is carried on the HLS door (api.brs: apiVodHlsUrl).
+    m.vodAudio = -1
+    m.vodSubs = "off"
+    m.vodMenu = invalid
     ' One Video node, and nothing of ours runs inside its state observer because there is no observer -
     ' playerPoll() reads the state from the one-second tick instead. Two faults put this here: a scene will
     ' not keep two Video nodes (one has to be fully stopped and removed, and the second stream fails to get
@@ -80,6 +86,7 @@ sub playerTune(channelId as dynamic, fullscreen as boolean)
     m.resumeAt = 0
     m.canSkip = false
     m.upNext = invalid
+    m.vodMenu = invalid
     m.retries = 0
     m.buffering = true
     m.statusText = ""
@@ -217,6 +224,7 @@ sub playerShut()
     m.openedAt = 0
     m.inHole = false
     m.upNext = invalid
+    m.vodMenu = invalid
     m.videoState = ""
 end sub
 
@@ -586,6 +594,105 @@ sub playerToast(text as string)
     m.toastText = text
     m.toastUntil = localSeconds() + 4
     layoutToast()
+end sub
+
+' Options during a film: the file's audio and subtitle tracks, asked for the way the web player asks
+' (GET /vod/:id/tracks). The list is Off first - the state a film has over /file - then every subtitle
+' the route lists and every audio stream, and choosing one re-opens the stream through the HLS door that
+' carries the choice.
+sub playerTrackMenu()
+    v = m.playingVod
+    if v = invalid then return
+    if m.vodMenu <> invalid then return
+    if apiBase() = "" then return
+    netGet("vodTracks", apiPath("tracks", v.item), "vodTracks", { item: v.item })
+end sub
+
+sub onNetVodTracks(answers as object, ctx as object)
+    answer = netAnswer(answers, "vodTracks")
+    v = m.playingVod
+    if v = invalid then return
+    ' The answer belongs to the file that asked: a second film may have been opened while it was in
+    ' flight, and a menu of the wrong tracks would re-open the wrong file.
+    if Int(fieldOf(ctx, "item", 0)) <> Int(fieldOf(v, "item", 0)) then return
+    if not answer.ok or answer.data = invalid then
+        playerToast("Cannot read this file's tracks.")
+        return
+    end if
+    list = [{ kind: "off", label: "Off" }]
+    subs = fieldOf(answer.data, "subs", invalid)
+    if type(subs) = "roArray" then
+        for each s in subs
+            list.Push({
+                kind: "subs"
+                source: textOf(fieldOf(s, "source", "embedded"))
+                index: Int(fieldOf(s, "index", 0))
+                label: "Subtitle: " + playerTrackLabel(s)
+            })
+        end for
+    end if
+    audio = fieldOf(answer.data, "audio", invalid)
+    if type(audio) = "roArray" then
+        for each a in audio
+            list.Push({ kind: "audio", index: Int(fieldOf(a, "index", 0)), label: "Audio: " + playerTrackLabel(a) })
+        end for
+    end if
+    sel = 0
+    for i = 0 to list.Count() - 1
+        if playerTrackIs(list[i]) then sel = i
+    end for
+    m.vodMenu = { list: list, sel: sel }
+    render()
+end sub
+
+' A track as a viewer reads it: the file's own title for it, else its language, else its place.
+function playerTrackLabel(track as object) as string
+    title = textOf(fieldOf(track, "title", ""))
+    if title <> "" then return title
+    lang = textOf(fieldOf(track, "lang", ""))
+    if lang <> "" then return UCase(lang)
+    return "Track " + (Int(fieldOf(track, "index", 0)) + 1).ToStr()
+end function
+
+' Is this entry the choice in force? "off" is the subtitle state no track names, and an audio entry is
+' the chosen stream once one has been picked - before that the file's own default is the one marked, and
+' the route says which it is.
+function playerTrackIs(entry as object) as boolean
+    if entry = invalid then return false
+    if entry.kind = "off" then return m.vodSubs = "off" and m.vodAudio < 0
+    if entry.kind = "audio" then
+        if m.vodAudio >= 0 then return Int(entry.index) = m.vodAudio
+        return false
+    end if
+    if entry.kind = "subs" then
+        if m.vodSubs = "off" then return false
+        if textOf(fieldOf(entry, "source", "")) = "sidecar" then return m.vodSubs = "sidecar:" + Int(entry.index).ToStr()
+        return m.vodSubs = Int(entry.index).ToStr()
+    end if
+    return false
+end function
+
+' OK on the menu: the entry becomes the film's choice, in the two shapes /vod/:id/tracks lists them -
+' `sidecar:<n>` for a subtitle file beside the video, the stream's own index for an embedded one - and
+' the stream is opened again on it.
+sub vodMenuPress()
+    if m.vodMenu = invalid then return
+    if m.vodMenu.sel < 0 or m.vodMenu.sel >= m.vodMenu.list.Count() then return
+    entry = m.vodMenu.list[m.vodMenu.sel]
+    if entry.kind = "off" then
+        m.vodSubs = "off"
+    else if entry.kind = "subs" then
+        if textOf(fieldOf(entry, "source", "")) = "sidecar" then
+            m.vodSubs = "sidecar:" + entry.index.ToStr()
+        else
+            m.vodSubs = entry.index.ToStr()
+        end if
+    else if entry.kind = "audio" then
+        m.vodAudio = entry.index
+    else
+        return
+    end if
+    vodTrackApply()
 end sub
 
 sub layoutToast()

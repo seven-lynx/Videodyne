@@ -32,6 +32,8 @@ function apiPaths() as object
         show: "/api/shows/:id"
         place: "/api/ondemand/progress"
         verdict: "/vod/:id/verdict"
+        tracks: "/vod/:id/tracks"
+        hls: "/vod/:id/hls/master.m3u8"
         file: "/vod/:id/file"
         live: "/live/:id/index.m3u8"
         stop: "/live/:id/stop"
@@ -287,6 +289,17 @@ end function
 ' box has more decoders than the browser, so the file is handed over and the node decides (src/vod.js:52-57).
 function apiVodFileUrl(itemId as dynamic) as string
     return apiUrl(apiPath("file", itemId))
+end function
+
+' The file through the HLS door, at a place, with the audio track and the subtitle a viewer picked: the
+' one shape in which a Roku can change either, because it draws no WebVTT sidecar and a progressive file
+' gives it no track menu. `audio` is -1 for the file's own default; `subs` is "off" for none, an embedded
+' stream's index, or "sidecar:<n>" - the two shapes /vod/:id/tracks lists (src/vod.js: startHls).
+function apiVodHlsUrl(itemId as dynamic, at as dynamic, audio as dynamic, subs as string) as string
+    q = "?pos=" + Int(at).ToStr()
+    if Int(audio) >= 0 then q = q + "&audio=" + Int(audio).ToStr()
+    if subs <> "" then q = q + "&subs=" + subs
+    return apiUrl(apiPath("hls", itemId) + q)
 end function
 
 ' Leave one channel, for this viewer only: /live/:id/stop reads no body (src/server.js:812), so the POST
