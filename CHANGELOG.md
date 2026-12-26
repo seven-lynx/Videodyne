@@ -14,8 +14,11 @@ here.
 - **The Roku's guide carries the channel playing under it.** A guide that comes up over a live channel now shows
   the picture in its header window - right for the two Satellite looks, left for the rest - on the one `Video` node
   the channel plays on, moved and resized by one function rather than a second node a Roku scene will not keep. OK
-  on a row still fills the screen, and Back from the chips returns to the whole picture. Not yet proved on a Roku:
-  the build segment 136 hands over is what answers that. Proved by `node --test test/roku-client.test.js`.
+  on a row still fills the screen, and Back from the chips returns to the whole picture. A box that will not resize
+  a playing node gets the full screen back after eight seconds without a frame in the window, the guide preview
+  stays off for that session, and `Settings > Guide preview` turns it off deliberately - the row lives in the
+  device's own registry, not the server's settings. Not yet proved on a Roku: the build segment 136 hands over is what
+  answers that. Proved by `node --test test/roku-client.test.js`.
 
 - **A Plex server says how it stands, and one button rescans both sides.** Setup lists each Plex source with whether it
   answers and over which link, whether the token is still good, when its sections were last read, and how many items
