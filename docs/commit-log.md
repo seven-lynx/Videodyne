@@ -22,6 +22,7 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `e192ce1` | 2026-12-26 | `show: 136-roku-test-build/05-the-band-keyword-compile-fix` | refill the commit log for the Roku package merge and the band's keyword |
 | `66dcd88` | 2026-12-26 | `show: 136-roku-test-build/05-the-band-keyword-compile-fix` | the band's keyword, and a gate for that class |
 | `9402418` | 2026-12-26 | `show: 136-roku-test-build/04-the-package-lives-beside-its-source` | 136-roku-test-build: the Roku package is built into roku/ and ships build 29 (#419) |
 | `5bdaeef` | 2026-12-26 | `show: 07-atrk/04-a3-land` | 07-atrk: Per viewer audio and subtitles - plan (#418) |

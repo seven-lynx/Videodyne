@@ -95,6 +95,11 @@ The Android TV app is the rule (`android/app/src/tv`, `android/app/src/main`):
 The Roku follows that with the setting left out, because its OK is already the Android default: OK on
 a row tunes full screen and the guide steps away (`handleOk()` calls `playerTune(ch.id, true)`), and
 the window is what the viewer sees when they come back to the guide over a channel that is still
-playing - Back from the picture, or OK on the chips' row. Tuning again from the guide always fills the
-screen. Nothing on the Roku turns the preview into a second fullscreen mode; it is the guide's own
-picture, and Back to the picture is one key away.
+playing. **OK over the picture is that way in** (`handleOk()`: a short OK with no guide up sets
+`guideVisible` and draws the guide over the running channel); **Back is not** - `handleOk`'s sibling
+`playerKey()` sends Back to `playerStop()` (`roku/source/keys_player.brs`), which calls `apiStop`, clears
+`playingId`, and leaves a guide with nothing to preview. Back is how a viewer leaves the channel, the
+same as the Android TV app's `TvNav.back(playing)`.
+Tuning again from the guide always fills the screen. Nothing on the Roku turns the preview into a
+second fullscreen mode; it is the guide's own picture, and OK is the one key from the picture back to
+it.
