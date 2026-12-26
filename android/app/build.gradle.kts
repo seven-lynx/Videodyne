@@ -78,6 +78,17 @@ configure<com.android.build.api.dsl.ApplicationExtension> {
         // `BuildConfig` is off by default since AGP 8, and the two preset fields above live in it.
         buildConfig = true
     }
+
+    // #223: the app's one `RestrictedApi` error is suppressed at its call site, not here - the
+    // `@SuppressLint("RestrictedApi")` on `MainActivity.dispatchKeyEvent`
+    // (`src/tv/java/com/videodyne/MainActivity.kt`), because that override is the app's whole input
+    // handling and every remote key reaches `AppVm.onKey` through it. The nineteen warnings are not
+    // this segment's, so only errors fail the run; `:app:lintTvDebug` is run by hand, and no workflow
+    // is added (item 31(h)).
+    lint {
+        abortOnError = true
+        warningsAsErrors = false
+    }
 }
 
 kotlin {
