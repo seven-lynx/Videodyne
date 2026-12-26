@@ -194,6 +194,29 @@ data class ShowPage(
     val seasons: List<Season> = emptyList(),
 )
 
+/**
+ * The series order, as the page draws it: every episode in one flat list, so "the one after this" is an index
+ * rather than a season and an episode a caller has to walk. Pure, so a test can hold the end of a series with
+ * no player in it (`public/ondemand.js:flatEpisodes`/`nextEpisode`).
+ */
+object Episodes {
+    fun flat(show: ShowPage): List<Episode> = show.seasons.flatMap { it.episodes }
+
+    /** The episode after [id] in the page's order, or null at the end, for a film, and for an id not in it. */
+    fun after(show: ShowPage?, id: Int): Episode? {
+        val s = show ?: return null
+        val list = flat(s)
+        val at = list.indexOfFirst { it.id == id }
+        return if (at < 0) null else list.getOrNull(at + 1)
+    }
+
+    /** `S2E1 · Hello, Ms. Cobel`, never a bare "Untitled". */
+    fun name(e: Episode): String {
+        val where = if (e.season != null && e.episode != null) "S${e.season}E${e.episode}" else ""
+        return listOf(where, e.title.ifBlank { "Untitled" }).filter { it.isNotBlank() }.joinToString(" · ")
+    }
+}
+
 /** `GET /vod/:id/verdict`: `direct` fetches the file, `remux` and `transcode` the stream. */
 @Serializable
 data class Verdict(val id: Int = 0, val mode: String = "", val duration: Double? = null)

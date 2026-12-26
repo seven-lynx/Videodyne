@@ -11,6 +11,15 @@ here.
 
 ## [Unreleased]
 
+- **The Android TV app plays a file with the subtitle and audio it was asked for.** A film's info key opens
+  **Subtitles and audio**: **Off**, each subtitle the server can serve as WebVTT, and each audio stream the
+  probe found, all from `GET /vod/:id/tracks` - the same answer the web player's **CC** menu draws. Choosing
+  one re-asks the pipe at the place it left with `audio=` and `subs=off`, so the server's own burn-in cannot
+  cover the chosen line, while a direct file's audio is chosen through the player's track override; the
+  choice a series was watched with carries into its next episode by language and title rather than by index.
+  Proved by `android\gradlew.bat -p android :app:testTvDebugUnitTest`; no file with two audio tracks has
+  been played on a television.
+
 - **The Android TV app's library carries a search.** The grid's chip row ends in **Search**, which opens a pad
   of letters and digits the remote walks; the term travels as the catalog's own `q`, so the grid narrows by
   title, show, genre, cast, plot and year the way the web box does, and an empty answer says **Nothing

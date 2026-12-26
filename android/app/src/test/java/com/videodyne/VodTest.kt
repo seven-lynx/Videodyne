@@ -122,6 +122,24 @@ class VodTest {
     }
 
     @Test
+    fun anEpisodeThatEndsKnowsTheOneAfterIt() {
+        // `public/ondemand.js:nextEpisode`: the series' own order, the flat list the page draws. A film and
+        // the last episode of the last season have no next one, and neither has an id the series does not hold.
+        val show = json.decodeFromString<ShowPage>("""{"id":9,"title":"Severance","seasons":[
+          {"season":1,"episodes":[{"id":41,"title":"Good News About Hell","season":1,"episode":1},
+                                    {"id":42,"title":"Half Loop","season":1,"episode":2}]},
+          {"season":2,"episodes":[{"id":51,"title":"Hello, Ms. Cobel","season":2,"episode":1}]}]}""")
+        assertEquals(3, Episodes.flat(show).size)
+        assertEquals(42, Episodes.after(show, 41)?.id)
+        assertEquals(51, Episodes.after(show, 42)?.id) // the last episode of one season is not the last of the series
+        assertNull(Episodes.after(show, 51))          // the last episode draws nothing
+        assertNull(Episodes.after(show, 999))         // an id the series does not hold is not a door either
+        assertNull(Episodes.after(null, 41))          // a film has no series behind it
+        assertEquals("S2E1 · Hello, Ms. Cobel", Episodes.name(Episodes.after(show, 42)!!))
+        assertEquals("Untitled", Episodes.name(Episode(id = 7)))
+    }
+
+    @Test
     fun aResumeBarDividesOnlyByALengthItHas() {
         assertEquals(0.5, VodRules.fraction(300.0, 600.0), 0.001)
         assertEquals(0.0, VodRules.fraction(300.0, 0.0), 0.0)

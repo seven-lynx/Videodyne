@@ -126,6 +126,7 @@ fun WbtvRoot(vm: AppVm) {
             }
 
             Osd(vm, t, u)
+            if (vm.upNext != null && vm.playingVod != null && !vm.guideVisible) UpNextCard(vm, t, u)
             if (vm.vodMenu && vm.playingVod != null && !vm.guideVisible) VodTracksMenu(vm, t, u)
             val loading = vm.status?.startsWith("Loading") == true
             if (loading) {
@@ -450,6 +451,35 @@ private fun Osd(vm: AppVm, t: WbtvTheme, u: Float) {
                 else if (vm.canSkip) Text("Ads are on air  ·  hold OK to skip them", color = t.dim, fontSize = (12 * u).sp)
                 else Text("Back leaves the channel  ·  OK opens the guide", color = t.dim, fontSize = (12 * u).sp)
             }
+        }
+    }
+}
+
+// ------------------------------------------------------------------ Up next, at the end of an episode
+
+/**
+ * The card an episode draws when it ends: the one after it, and Play now / Cancel. It stands over the stopped
+ * picture and nothing plays by itself, so the card can wait as long as the room is empty.
+ */
+@Composable
+private fun UpNextCard(vm: AppVm, t: WbtvTheme, u: Float) {
+    val next = vm.upNext ?: return
+    Box(Modifier.fillMaxSize().background(Color(0x88000000)), Alignment.Center) {
+        Column(
+            Modifier.fillMaxWidth(0.52f).background(t.panel.copy(alpha = .97f), RoundedCornerShape(8.dp))
+                .border(2.dp, t.frame, RoundedCornerShape(8.dp)).padding(18.dp * u),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text("Up next", color = t.accent, fontSize = (13 * u).sp, fontWeight = FontWeight.Bold)
+            Text(
+                com.videodyne.Episodes.name(next), color = t.txt, fontSize = (21 * u).sp, fontWeight = FontWeight.Bold,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+            Row(Modifier.padding(top = 12.dp * u), horizontalArrangement = Arrangement.spacedBy(10.dp * u)) {
+                TrackCell("Play now", vm.cardSel == 0, t, u)
+                TrackCell("Cancel", vm.cardSel == 1, t, u)
+            }
+            Text("← →  choose  ·  OK  take  ·  Back  keep the stopped picture", color = t.dim, fontSize = (10.5f * u).sp, modifier = Modifier.padding(top = 8.dp * u))
         }
     }
 }

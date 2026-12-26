@@ -161,6 +161,15 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     /** What the next episode keeps: the tracks the choice was made against, and the choice. */
     var vodCarry by mutableStateOf<VodCarry?>(null)
 
+    // ---- the end of an episode: the card that names the one after it -----------------
+    /** The episode after the file on screen, once the series behind it is known. */
+    var vodNext by mutableStateOf<Episode?>(null)
+    /** The card is up over the stopped picture; `cardSel` is Play now (0) or Cancel (1). */
+    var upNext by mutableStateOf<Episode?>(null)
+    var cardSel by mutableIntStateOf(0)
+    /** The item whose end already offered its next one, so a seek back to the end cannot ask twice. */
+    private var nextUpFor: Int? = null
+
     // ---- what this device keeps (`58-anod/a6`) -----------------------------------
     /** The rows the downloads list draws: what is kept, what is still arriving, and why one was refused. */
     var downloads by mutableStateOf(emptyList<Download>())
@@ -303,6 +312,18 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
                     retries = 0; status = null
                     // "behind live" is a live measure: a file's own clock has no edge to be behind
                     if (playingVod == null && baselineOffsetMs == null && playWhenReady) baselineOffsetMs = edgeDistanceMs()
+                }
+                // the end of an episode: a card naming the one after it, over the stopped picture. Nothing
+                // plays by itself - a file is something the viewer asks for - so the card waits for a press.
+                if (state == Player.STATE_ENDED) {
+                    val v = playingVod
+                    val next = vodNext
+                    if (v != null && next != null && nextUpFor != v.item) {
+                        nextUpFor = v.item
+                        upNext = next
+                        cardSel = 0
+                        osdUntil = 0
+                    }
                 }
             }
 
@@ -918,6 +939,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
      * channel to surf and no live edge to return to - a file is its own source (`public/keymap.js` FILM).
      */
     private fun filmKey(code: Int, repeat: Int): Boolean {
+        if (upNext != null) return cardKey(code, repeat)
         if (vodMenu) return trackKey(code, repeat)
         when (code) {
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_SKIP_BACKWARD -> seekBy(-30)
@@ -951,8 +973,32 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         osdUntil = Long.MAX_VALUE
     }
 
-    /** One speed key: the film's rate steps and the banner says where it landed; a pause and a seek keep it. */
-    fun stepSpeed(dir: Int) {
+    /**
+     * The end-of-episode card: Play now takes the next one, Cancel hides the card and keeps the stopped
+     * picture. There is no countdown that starts it - a file is something the viewer asks for.
+     */
+    private fun cardKey(code: Int, repeat: Int): Boolean {
+        when (code) {
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_UP -> cardSel = 0
+            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_DOWN -> cardSel = 1
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
+            KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_MEDIA_PLAY -> if (repeat == 0) takeCard()
+            KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BUTTON_B -> upNext = null
+            KeyEvent.KEYCODE_MEDIA_STOP -> stopFilm()
+            else -> return false
+        }
+        return true
+    }
+
+    /** Play now (the next episode, with this one's voices, line and rate) or Cancel (the stopped picture). */
+    private fun takeCard() {
+        val next = upNext ?: return
+        if (cardSel == 1) { upNext = null; return }
+        upNext = null
+        playVod(next.id, 0.0, Episodes.name(next), carry = VodCarry(vodTracks, vodSel, vodSpeed))
+    }
+
+    /** One speed key: the film's rate steps and the banner says where it landed; a pause and a seek keep it. */    fun stepSpeed(dir: Int) {
         if (playingVod == null) return
         vodSpeed = LiveRules.speedStep(vodSpeed, dir)
         player.setPlaybackSpeed(vodSpeed)
@@ -1475,6 +1521,13 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             vodTracks = tracks
             vodSel = sel
             vodSpeed = carried?.speed ?: 1f
+            // the series behind this file, so its end can name the one after it: the page on screen when there
+            // is one, else the one `GET /api/shows/:id` answers for the item's own show
+            val showId = libDetail?.takeIf { it.id == item }?.showId
+            val series = libSeries?.takeIf { it.id == showId } ?: showId?.let { runCatching { api.series(it) }.getOrNull() }
+            vodNext = Episodes.after(series, item)
+            upNext = null
+            nextUpFor = null
             vodCarry = VodCarry(tracks, sel, vodSpeed)
             vodMenu = false
             lastVodReport = at
@@ -1571,6 +1624,9 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         val v = playingVod ?: return
         reportVod(v, VodRules.position(v.base, player.currentPosition))
         playingVod = null
+        vodNext = null
+        upNext = null
+        nextUpFor = null
         vodResume = null
         player.stop()
         player.clearMediaItems()
