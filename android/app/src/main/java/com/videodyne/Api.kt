@@ -168,17 +168,18 @@ class Api(rawBase: String, val key: String = "") {
     // `request` puts `base` in front of it exactly once. A builder that carried the base too composed
     // `http://host:8420http://host:8420/api/...`, and the URL parser read the port as `8420http`.
 
-    /** `GET /api/ondemand`: one page of the catalogue, narrowed by a rail's scope. */
-    suspend fun ondemand(scope: RailScope = RailScope(), offset: Int = 0, limit: Int = DEFAULT_LIMIT): Catalogue =
-        json.decodeFromString(get(ondemandUrl(scope, offset, limit)))
+    /** `GET /api/ondemand`: one page of the catalogue, narrowed by a rail's scope and a search term. */
+    suspend fun ondemand(scope: RailScope = RailScope(), offset: Int = 0, limit: Int = DEFAULT_LIMIT, q: String = ""): Catalogue =
+        json.decodeFromString(get(ondemandUrl(scope, offset, limit, q)))
 
     /**
      * The catalogue query the web client asks (`public/ondemand.js`), field for field: `sort` always, then
-     * whichever narrowing is set, then the page. A genre is escaped the way the web escapes it, because
-     * `Science Fiction` read back as `Science+Fiction` is a genre no item carries.
+     * the search term, then whichever narrowing is set, then the page. A genre is escaped the way the web
+     * escapes it, because `Science Fiction` read back as `Science+Fiction` is a genre no item carries.
      */
-    fun ondemandUrl(scope: RailScope = RailScope(), offset: Int = 0, limit: Int = DEFAULT_LIMIT): String {
+    fun ondemandUrl(scope: RailScope = RailScope(), offset: Int = 0, limit: Int = DEFAULT_LIMIT, q: String = ""): String {
         val parts = mutableListOf("sort=" + (scope.sort?.takeIf { it.isNotEmpty() } ?: "title"))
+        q.trim().takeIf { it.isNotEmpty() }?.let { parts += "q=" + enc(it) }
         for ((name, value) in listOf("type" to scope.type, "genre" to scope.genre, "year" to scope.year)) {
             value?.takeIf { it.isNotEmpty() }?.let { parts += "$name=${enc(it)}" }
         }
@@ -209,6 +210,12 @@ class Api(rawBase: String, val key: String = "") {
      */
     suspend fun verdict(item: Int): Verdict = json.decodeFromString(get("/vod/$item/verdict"))
 
+    /**
+     * `GET /vod/:id/tracks`: the file's audio and subtitle tracks, from the same cached probe the verdict
+     * was answered from, so the menu costs no second ffprobe (`src/vod.js:tracksFor`).
+     */
+    suspend fun tracks(item: Int): Tracks = json.decodeFromString(get(VodRules.tracksPath(item)))
+
     /** The file itself, for the player and for a download: no key in it, `headers` carries that. */
     fun vodFileUrl(item: Int) = "$base" + VodRules.filePath(item)
 
@@ -233,6 +240,15 @@ class Api(rawBase: String, val key: String = "") {
     fun airingUrl(channelId: Int) = "/api/channels/$channelId/airing"
     fun skipUrl(channelId: Int) = "/api/channels/$channelId/skip"
 
+    /**
+     * `POST /api/channels/:id/next`: cut a music or radio rotation to its next track. A channel is one stream
+     * every viewer shares, so this cuts it for all of them; a `409` is the server saying the track is already
+     * ending, the channel is not a rotation, or nobody is watching.
+     */
+    suspend fun next(channelId: Int): SkipAnswer = json.decodeFromString(request("POST", nextUrl(channelId), "{}"))
+
+    fun nextUrl(channelId: Int) = "/api/channels/$channelId/next"
+
     /** `GET /api/ondemand/progress`: where this viewer stopped in this file, zeroes when nowhere. */
     suspend fun place(viewer: String, item: Int): Place = json.decodeFromString(get(placeUrl(viewer, item)))
 
@@ -255,6 +271,34 @@ class Api(rawBase: String, val key: String = "") {
 
     /** A query value escaped the way `encodeURIComponent` escapes it on the web. */
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
+
+    // ---- the watchlist: the household's saved titles, and the two writes the film page makes ----
+    //
+    // `src/ondemand.js` scopes the list to one viewer and defaults a request that names none to the
+    // household. The television reads and writes that list, so a title saved here is one the web page
+    // shows and the server already folds into a rail on every library screen - no copy is kept on the box.
+
+    /** `GET /api/ondemand/watchlist`: the saved titles, newest first. */
+    suspend fun watchlist(viewer: String = ""): Watchlist = json.decodeFromString(get(watchlistUrl(viewer)))
+
+    fun watchlistUrl(viewer: String = ""): String =
+        "/api/ondemand/watchlist" + (viewer.takeIf { it.isNotEmpty() }?.let { "?viewer=" + enc(it) } ?: "")
+
+    /** `POST /api/ondemand/watchlist`: save one film or episode. Idempotent on the server. */
+    suspend fun addToWatchlist(item: Int, viewer: String = ""): WatchAnswer {
+        val body = buildJsonObject {
+            put("item", item)
+            viewer.takeIf { it.isNotEmpty() }?.let { put("viewer", it) }
+        }
+        return json.decodeFromString(request("POST", watchlistUrl(viewer), body.toString()))
+    }
+
+    /** `DELETE /api/ondemand/watchlist?item=`: forget one title. Idempotent too, so a second press is no error. */
+    suspend fun removeFromWatchlist(item: Int, viewer: String = ""): WatchAnswer =
+        json.decodeFromString(request("DELETE", watchlistItemUrl(item, viewer)))
+
+    fun watchlistItemUrl(item: Int, viewer: String = ""): String =
+        "/api/ondemand/watchlist?item=$item" + (viewer.takeIf { it.isNotEmpty() }?.let { "&viewer=" + enc(it) } ?: "")
 
     companion object {
         /** The page `/api/ondemand` answers unless a caller asks for another (`src/ondemand.js`). */
@@ -357,4 +401,19 @@ class Api(rawBase: String, val key: String = "") {
         private const val CLEARTEXT =
             "That address is on the public internet, so Videodyne won't stream to it unencrypted — the access key would be readable on the way. Use https:// and the address your proxy or tunnel gives you, or the address it has on your own network."
     }
+}
+
+/**
+ * The watchlist's two answers, as rules with no screen in them.
+ *
+ * The list is the server's (`GET /api/ondemand/watchlist`), so whether a film is on it is read from the
+ * answer the page already asked for rather than from a flag the button set. The button says the act it
+ * performs, which is the one thing a viewer needs before pressing it.
+ */
+object WatchRules {
+    /** Is this title on the list the server just answered? */
+    fun saved(list: Watchlist, item: Int): Boolean = list.items.any { it.id == item }
+
+    /** What the film page's button says. */
+    fun label(saved: Boolean): String = if (saved) "Remove from Watchlist" else "Add to Watchlist"
 }

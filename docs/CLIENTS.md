@@ -194,7 +194,12 @@ an AirPlay display could not be run from this Windows machine and remains the ph
   on a live channel stays where it was put - at 1x, not walked back to live - until the viewer returns to live.
   The cursor is a
   rail and a tile in it (`OdNav`), no digit is a channel number while the library is up, and **Back** goes
-  back one page at a time before it goes back to the guide.
+  back one page at a time before it goes back to the guide. A film's page carries **Add to Watchlist**, reading
+  **Remove from Watchlist** on a saved title: either press writes the household's list through
+  `POST` and `DELETE /api/ondemand/watchlist`, and the **Watchlist** rail it feeds is the server's own shelf,
+  read back with the rest of the screen rather than kept on the box. The grid's chip row ends in **Search**,
+  a pad of letters and digits the remote walks (`OdNav.padRows`); the term travels as the catalog's own `q`,
+  and **Nothing matches** is what an empty answer says, with a **Clear** cell putting the shelf back.
 - **The TV keeps films too, and the library opens on them.** The sheet offers **Download** as it does on a
   phone, and **On this device** stands above the server's own shelves: a kept film draws the poster saved
   beside it and plays off the disk with the server off, out of on-demand sessions or out of reach, its tile
@@ -240,12 +245,32 @@ an AirPlay display could not be run from this Windows machine and remains the ph
   break; the press posts `/api/channels/:id/skip` and cuts the break for every viewer of that channel. A
   remote with a next key skips without holding anything. **The phone draws the same pill over the picture**,
   outside its transport, and a tap cuts the break - the same answer, so a phone and a television cannot
-  disagree about whether a break may be cut.
+  disagree about whether a break may be cut. A music or radio rotation adds **Next song** beside it, drawn
+  from the same answer's `canNext`, and a next key - or a held OK while no break is on air - cuts every
+  viewer of that channel to the next track through `POST /api/channels/:id/next`.
 - **The TV app carries no transport bar** - rewind, fast-forward, pause and skip are keys on the remote -
   and its settings screen carries the server's own switches beside the theme, the connection and the
-  subtitle mode. The phone's player draws a transport bar instead; a tap is the only thing that draws
+  subtitle mode. A film's info key opens the file's own **Subtitles and audio** menu: **Off**, each
+  subtitle the server can serve as WebVTT, and each audio stream the probe found, read from
+  `GET /vod/:id/tracks`; choosing a stream re-asks the pipe at the place it left with `audio=` and
+  `subs=off` (a direct file's audio is chosen through the player's own track override), and the choice a
+  series was being watched with carries into its next episode by language and title rather than by index.
+  A film's rewind and fast-forward keys step its rate through 0.5x, 1x, 1.25x, 1.5x and 2x, the banner says
+  the rate, and a pause or a seek keeps it; a live channel's rate is the catch-up band's and never this
+  control's. An episode that ends draws a card naming the one after it, with **Play now** and **Cancel**:
+  Play starts it with the same voices, subtitle and rate, Cancel keeps the stopped picture, and a film or a
+  last episode draws nothing at all (`Episodes.after`). The music and radio channels in the filter stand
+  under the grid on their own band - one box per track at the web's 24 px a minute, from the `trk` list the
+  guide already answers - and Down past the last row puts the cursor on it, where OK opens the card for the
+  half hour that holds the box. A station's picture is the server's own (cover art, now playing, waveform and
+  the next lyric line are encoded into it), and the banner names the track and its art beside it.
+  The phone's player draws a transport bar instead; a tap is the only thing that draws
   it, in the windowed pane and in fullscreen alike, and an up or down swipe in fullscreen steps to the
-  next or previous channel the way the TV's up and down keys do.
+  next or previous channel the way the TV's up and down keys do. Its settings screen carries Setup's two
+  Channel assignment rows as well: a title that fits several channels, and one found in two libraries,
+  each writing its one key through `PUT /api/settings` and re-reading the guide because both move titles
+  between channels. Setup itself - libraries, sources, adverts, channels and tools - stays the web UI's job,
+  which is the one divergence this app keeps (`docs/notes/client-parity-2026-12.md`).
 - **The Roku channel plays the file, never the pipe.** Its `Video` node opens a response that carries a
   length and a Range, and nothing else: the `remux`/`transcode` rungs describe the container a browser can
   open, not what a set-top box decodes. So `/vod/:id/file` is fetched for every rung, the verdict's

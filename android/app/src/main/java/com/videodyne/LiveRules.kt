@@ -55,8 +55,31 @@ object LiveRules {
     fun speed(held: Boolean, wanted: Float): Float =
         if (held) MIN_SPEED else wanted.coerceIn(MIN_SPEED, MAX_SPEED)
 
-    /** The cushion a skipped break waits for: the window must carry this much program past the cut. */
+    /**
+     * The cushion a skipped break waits for: the window must carry this much program past the cut.
+     */
     const val HOP_CUSHION_MS = 12_000L
+
+    /**
+     * The rates a film steps through, the same five the web transport offers (`public/ondemand.js:SPEEDS`).
+     * A live channel never uses them: its rate belongs to the catch-up band above, which exists to close drift
+     * nobody asked for, not to let a viewer run the broadcast fast.
+     */
+    val SPEEDS = listOf(0.5f, 1f, 1.25f, 1.5f, 2f)
+
+    /** The next rate in [dir] (+1 faster, -1 slower), clamped at the ends rather than wrapping 2x to 0.5x. */
+    fun speedStep(current: Float, dir: Int, live: Boolean = false): Float {
+        if (live) return current
+        var at = SPEEDS.indexOf(1f)
+        SPEEDS.forEachIndexed { i, s -> if (kotlin.math.abs(s - current) < kotlin.math.abs(SPEEDS[at] - current)) at = i }
+        return SPEEDS[(at + if (dir < 0) -1 else 1).coerceIn(0, SPEEDS.lastIndex)]
+    }
+
+    /** What the transport says the rate is: `1x`, `1.25x`, `0.5x`. */
+    fun speedLabel(rate: Float): String {
+        val s = if (rate == rate.toInt().toFloat()) rate.toInt().toString() else rate.toString()
+        return s + "x"
+    }
 
     /**
      * Whether a skipped break may be hopped now. `edgeMs` is the playlist window's end, and `cutMs` is the

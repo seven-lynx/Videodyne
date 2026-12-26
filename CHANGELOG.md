@@ -11,6 +11,100 @@ here.
 
 ## [Unreleased]
 
+- **The Android TV app's settings carry Setup's two Channel assignment switches.** A title that fits several
+  channels airs on every one of them or on the one whose tag is rarest, and the same film found in two
+  libraries is kept twice, folded to one copy or folded to the folder copy - both are rows now, each writing
+  its one key through `PUT /api/settings`, and the guide is read again after either because both change what
+  the plan puts on air. Proved by `android\gradlew.bat -p android :app:testTvDebugUnitTest`; not yet walked on
+  a television.
+
+- **The Android TV app offers the next episode when one ends.** The end of an episode draws a card naming the
+  one after it in the series' own order, with **Play now** and **Cancel**: Play starts it with the voices,
+  subtitle and rate the last one played with, and Cancel keeps the stopped picture and puts the card away. A
+  film and the last episode of a series draw nothing, and nothing plays by itself - a file is something the
+  viewer asks for. Proved by `android\gradlew.bat -p android :app:testTvDebugUnitTest`; the card has not been
+  drawn on a television.
+
+- **The Android TV app plays a film at 0.5x, 1x, 1.25x, 1.5x or 2x.** The rewind and fast-forward keys step the
+  five rates, the banner says the rate it is playing at, and a pause, a seek or a source change keeps it.
+  A live channel is untouched: its rate belongs to the catch-up band that closes drift nobody asked for, so
+  the keys seek there and never change how fast the broadcast runs. Proved by
+  `android\gradlew.bat -p android :app:testTvDebugUnitTest`; not yet stepped on a television.
+
+- **The Android TV app plays a file with the subtitle and audio it was asked for.** A film's info key opens
+  **Subtitles and audio**: **Off**, each subtitle the server can serve as WebVTT, and each audio stream the
+  probe found, all from `GET /vod/:id/tracks` - the same answer the web player's **CC** menu draws. Choosing
+  one re-asks the pipe at the place it left with `audio=` and `subs=off`, so the server's own burn-in cannot
+  cover the chosen line, while a direct file's audio is chosen through the player's track override; the
+  choice a series was watched with carries into its next episode by language and title rather than by index.
+  Proved by `android\gradlew.bat -p android :app:testTvDebugUnitTest`; no file with two audio tracks has
+  been played on a television.
+
+- **The Android TV app's library carries a search.** The grid's chip row ends in **Search**, which opens a pad
+  of letters and digits the remote walks; the term travels as the catalog's own `q`, so the grid narrows by
+  title, show, genre, cast, plot and year the way the web box does, and an empty answer says **Nothing
+  matches**. **Clear**, or an empty field, puts the whole shelf back, and Back leaves the pad with the grid
+  as it was. Proved by `android\gradlew.bat -p android :app:testTvDebugUnitTest`; not yet typed on a
+  television.
+
+- **The Android TV app's film page saves a title to the watchlist.** The page carries **Add to Watchlist**, and
+  **Remove from Watchlist** on a title already saved. Either press writes the household's list through
+  `POST` and `DELETE /api/ondemand/watchlist`, the same list the web page reads and writes, so a saved
+  title survives a reinstall of the app and stands in the **Watchlist** rail the server already draws
+  above the shelves; the rails are read again on the way back, so the shelf behind the page shows what
+  was just saved. Proved by `android\gradlew.bat -p android :app:testTvDebugUnitTest`; not yet pressed on a
+  television.
+- **A Roku film's Options lists its audio and subtitle tracks.** Off first, then every subtitle the file
+  carries and every audio stream, from `GET /vod/:id/tracks`; choosing one re-opens the film at the same
+  place through `/vod/:id/hls/master.m3u8`, because a Roku draws no WebVTT sidecar and a progressive file
+  gives it no track menu. The choice is kept for the next episode. The HLS door now honors `audio` and
+  `subs` - `off`, an embedded text track's index, or `sidecar:<n>` - and encodes a file that would have
+  direct-played when a track is asked for, since a copy cannot carry one. Proved by
+  `node --test test/vod.test.js` and `node --test test/roku-client.test.js`; not walked on a Roku.
+
+- **The Android TV app has the library**, so a Fire TV or Google TV box is no longer a guide and nothing
+  else. The toolbar's **On demand** entry turns the guide's own screen into the catalog: a Home screen of
+  rails with the hero above them, **Movies** and **TV Shows** as tabs stepped with rewind and skip, **See
+  all** on the info key for the grid with its four orders and its filters, a film's page with **Play from
+  beginning** or **Resume at 14:02**, and a series with its seasons and episodes. A file is served straight
+  off the disk when the television can play it and remuxed or transcoded when it cannot, and the place you
+  stopped is written every ten seconds - so a film started on the sofa resumes in the browser, and one
+  started in the browser resumes on the sofa. **Back** walks one page at a time before it returns the guide.
+- **A held OK on the TV opens the program's sheet**: poster, `S/E · subtitle`, times, year, certificate,
+  genres, studios, plot and cast, with the actions the server has already agreed to - play from the
+  beginning, resume, or go to the series. A short OK still tunes, and a starter-pack title with no servable
+  file offers no button and says where it can be watched instead.
+- **Skip Ads on the TV**: while an advert break is on air a semi-transparent pill sits in the banner and
+  holding **OK** cuts the break for every television watching that channel. The pill is drawn from the
+  server's own answer, so it cannot appear over a program, over a channel whose advert switch is off, or
+  in the last two seconds of a break.
+- The TV settings screen gains the server's **subtitle mode** (off, foreign speech or always, from the next
+  program), which is the same setting the web UI's `C` key flips.
+
+- **The Android TV app's On demand screen opens the library.** Every question the library asked went out
+  with the server's address on it twice — `http://192.168.8.227:8420http://192.168.8.227:8420/api/…` — so
+  the screen showed `For input string: "8420http"` and no rails. All three ask correctly now — the grid, the
+  rails and the stored place — which also restores resume points: the place a film stopped at is read back
+  instead of failing quietly, so **Resume at 14:02** and Continue watching fill in. A runtime the probe
+  measured as a fraction of a second (`6087.518`) no longer stops the screen from decoding: the app reads
+  whole seconds, and a series sums its episodes whole on the server. A library that cannot be read says why
+  in a sentence — the address it tried, and whether it answered — instead of a message from the decoder.
+- **The guide's toolbar keeps its own buttons on the screen.** A server that offers a channel group adds a
+  chip per group, and past the row's width **On demand** and **Settings** were pushed off the right edge.
+  The chips now take the width that is left and the two buttons keep theirs, with the focused chip scrolled
+  into view.
+- **The channel column is narrower**, so a short channel name no longer leaves a fifth of the screen empty
+  beside it, and the programs gain the difference.
+- **Back in the guide goes up to the filter chips** instead of hiding the guide from wherever the cursor is,
+  so a viewer forty rows down is one press from the chips; one more press from the chips leaves the guide for
+  the picture, and with nothing playing it is the twice-asking exit.
+- The **container installs a named yt-dlp release** — the same one the desktop installer pins — and
+  checks the file against a recorded digest before it runs it. Until now the image took whatever the
+  project's newest release was on the day it was built, so two images a week apart could resolve a music
+  channel differently and neither could say which build it carried. `packaging/versions.json` now holds
+  the release and the two Linux digests, the build reads that row and refuses a file whose digest is not
+  the one recorded, and a newer release cannot reach a channel merely by being newer.
+
 - **A Roku film's Options lists its audio and subtitle tracks.** Off first, then every subtitle the file
   carries and every audio stream, from `GET /vod/:id/tracks`; choosing one re-opens the film at the same
   place through `/vod/:id/hls/master.m3u8`, because a Roku draws no WebVTT sidecar and a progressive file

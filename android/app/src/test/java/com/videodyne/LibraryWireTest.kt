@@ -153,6 +153,81 @@ class LibraryWireTest {
     }
 
     @Test
+    fun theWatchlistDecodesAsTheHouseholdsSavedTitles() {
+        // `GET /api/ondemand/watchlist` (src/ondemand.js): newest save first, a saved thing is a catalogue
+        // title, and `file` says whether the file behind it is still there. A server that answers nothing
+        // decodes as an empty list rather than throwing, because the film page asks before it draws.
+        val text = """{"items":[
+            {"key":"w7","kind":"movie","id":7,"title":"Heat","year":1995,"genres":["Crime"],"runtime":10200,"episodes":0,"newest":0,"posterId":7,"file":true,"added":1764970000},
+            {"key":"w42","kind":"episode","id":42,"title":"Half Loop","showTitle":"Severance","season":1,"episode":2,"year":2022,"genres":[],"runtime":3300,"episodes":0,"newest":0,"posterId":null,"file":false,"added":1764960000}],
+          "total":2}"""
+        val list = json.decodeFromString<Watchlist>(text)
+        assertEquals(2, list.total)
+        assertEquals("Heat", list.items[0].title)
+        assertEquals("Severance", list.items[1].showTitle)
+        assertNull(list.items[1].posterId) // art belongs to the show, which the list does not carry
+        assertEquals(emptyList<CatalogueRow>(), json.decodeFromString<Watchlist>("{}").items)
+        assertTrue(WatchRules.saved(list, 7))
+        assertFalse(WatchRules.saved(list, 8))
+        assertEquals("Remove from Watchlist", WatchRules.label(saved = true))
+        assertEquals("Add to Watchlist", WatchRules.label(saved = false))
+        // the two routes the web page uses: a POST with the item, a DELETE with the item in the query
+        val api = Api("192.168.1.110:8420", "s3cr3t")
+        assertEquals("/api/ondemand/watchlist", api.watchlistUrl())
+        assertEquals("/api/ondemand/watchlist?viewer=abc", api.watchlistUrl("abc"))
+        assertEquals("/api/ondemand/watchlist?item=7", api.watchlistItemUrl(7))
+        assertEquals("/api/ondemand/watchlist?item=7&viewer=abc", api.watchlistItemUrl(7, "abc"))
+        for (url in listOf(api.watchlistUrl(), api.watchlistItemUrl(7))) {
+            assertFalse(url, url.contains("s3cr3t"))
+            assertFalse(url, url.contains("key="))
+        }
+    }
+
+    @Test
+    fun theSearchTermIsSentTheWayTheWebBoxSendsIt() {
+        // `public/ondemand.js:listUrl` puts `q` straight after the sort and before the narrowing, and the
+        // catalog reads it over the title, show title, genres, cast, plot and year (src/ondemand.js:160).
+        val api = Api("192.168.1.110:8420")
+        assertEquals("/api/ondemand?sort=title&q=heat&offset=0&limit=200", api.ondemandUrl(q = "heat"))
+        assertEquals(
+            "/api/ondemand?sort=added&q=Science%20Fiction&type=movie&offset=0&limit=200",
+            api.ondemandUrl(RailScope(type = "movie", sort = "added"), q = "Science Fiction"),
+        )
+        // an empty term is no narrowing at all: the URL a rail's See all asks is the one it always asked
+        assertEquals("/api/ondemand?sort=title&offset=0&limit=200", api.ondemandUrl(q = "   "))
+    }
+
+    @Test
+    fun thePadWalksEveryLetterAndBuildsTheTerm() {
+        // The remote has no keyboard: a grid of letters is what it can type into. Every letter and digit has
+        // a cell, the arrows stay inside the pad rather than wrapping onto a row that is not there, and the
+        // one sentence an empty answer says is the web's own.
+        val cells = OdNav.padRows.flatten()
+        for (ch in "abcdefghijklmnopqrstuvwxyz0123456789".toCharArray()) {
+            assertTrue("the pad cannot type $ch", cells.contains(ch.toString()))
+        }
+        assertTrue(cells.contains("Space"))
+        assertTrue(cells.contains("Del"))
+        assertTrue(cells.contains("Clear"))
+        assertTrue(cells.contains("Search"))
+        // a term is written one cell at a time, and a cell that means something edits it
+        var term = ""
+        for (key in listOf("h", "e", "a", "t", "Space", "2")) term = OdNav.padPress(term, key)
+        assertEquals("heat 2", term)
+        assertEquals("heat ", OdNav.padPress(term, "Del"))
+        assertEquals("", OdNav.padPress(term, "Clear"))
+        assertEquals("heat 2", OdNav.padPress(term, "Search")) // Go keeps the term; the grid asks for it
+        assertTrue(term.isNotBlank())
+        // the cursor stops at the pad's own edges, and a short last row clamps the column instead of leaving it
+        assertEquals(0, OdNav.padStep(SearchPad(0, 0), -1, 0).col)
+        assertEquals(0, OdNav.padStep(SearchPad(0, 0), 0, -1).row)
+        val last = OdNav.padRows.lastIndex
+        assertEquals(last, OdNav.padStep(SearchPad(last, 0), 0, 1).row)
+        assertEquals(OdNav.padRows[last].lastIndex, OdNav.padStep(SearchPad(last, OdNav.padRows[last].lastIndex), 1, 0).col)
+        assertEquals("Nothing matches \"heat\".", OdNav.noMatches("heat"))
+    }
+
+    @Test
     fun aRuntimeThatIsNotWholeDecodesInWholeSeconds() {
         // `items.runtime` is REAL (`src/db.js:40`): the probe stores the 6087.518 seconds ffprobe measured, and
         // a series sums its episodes into 60870.21000000001. Reading either as an Int used to refuse the whole

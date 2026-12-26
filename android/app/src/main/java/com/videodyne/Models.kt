@@ -2,6 +2,11 @@ package com.videodyne
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonPrimitive
 
 @Serializable
 data class Channel(
@@ -32,6 +37,8 @@ data class Programme(
     val rating: Double? = null,
     val mpaa: String? = null,
     val genres: List<String> = emptyList(),
+    // a music or radio programme's track list, as `src/guide.js:guideEntry` answers it: [start, end, title, item]
+    val trk: List<List<JsonElement>> = emptyList(),
 ) {
     fun airsAt(t: Double) = start <= t && end > t
 }
@@ -194,6 +201,111 @@ data class ShowPage(
     val seasons: List<Season> = emptyList(),
 )
 
+/**
+ * The series order, as the page draws it: every episode in one flat list, so "the one after this" is an index
+ * rather than a season and an episode a caller has to walk. Pure, so a test can hold the end of a series with
+ * no player in it (`public/ondemand.js:flatEpisodes`/`nextEpisode`).
+ */
+object Episodes {
+    fun flat(show: ShowPage): List<Episode> = show.seasons.flatMap { it.episodes }
+
+    /** The episode after [id] in the page's order, or null at the end, for a film, and for an id not in it. */
+    fun after(show: ShowPage?, id: Int): Episode? {
+        val s = show ?: return null
+        val list = flat(s)
+        val at = list.indexOfFirst { it.id == id }
+        return if (at < 0) null else list.getOrNull(at + 1)
+    }
+
+    /** `S2E1 · Hello, Ms. Cobel`, never a bare "Untitled". */
+    fun name(e: Episode): String {
+        val where = if (e.season != null && e.episode != null) "S${e.season}E${e.episode}" else ""
+        return listOf(where, e.title.ifBlank { "Untitled" }).filter { it.isNotBlank() }.joinToString(" · ")
+    }
+}
+
+/**
+ * The music band under the guide's grid: every music and radio channel, one box per track on its own scale.
+ *
+ * Pure arithmetic, so a test drives it with no screen (`public/guideband.js` is the web's copy of the same
+ * numbers). The band's window is `now - 15m ... now + 2h`, `trk` is the track list the server already answers
+ * for those channels, and a programme with no list is its own half-hour box so a row is never blank.
+ */
+data class BandTrack(val start: Double, val end: Double, val title: String, val item: Int)
+
+data class BandCell(val program: Int, val at: Double, val title: String, val start: Double, val end: Double)
+
+object MusicBand {
+    /** px per minute on the band's own axis; the grid above stays at its `dpPerMin`.
+     */
+    const val PX = 24.0
+    /** Seconds between the band's axis ticks (15 minutes). */
+    const val TICK = 15.0 * 60
+    /** The band starts 15 minutes before now, and ends two hours after. */
+    const val BEFORE = 15.0 * 60
+    const val AFTER = 2.0 * 3600
+
+    /** music/radio channels, by the same rule the filter chips use (`medium || kind`). */
+    fun medium(c: Channel): String = c.medium?.takeIf { it.isNotBlank() } ?: c.kind
+
+    fun channels(list: List<Channel>): List<Channel> =
+        list.filter { medium(it) == "music" || medium(it) == "radio" }
+
+    /** One programme's track list, read from the `[start, end, title, item]` arrays the guide sends. */
+    fun tracks(p: Programme): List<BandTrack> = p.trk.mapNotNull { row ->
+        if (row.size < 3) return@mapNotNull null
+        val start = row[0].jsonPrimitive.doubleOrNull ?: return@mapNotNull null
+        val end = row[1].jsonPrimitive.doubleOrNull ?: return@mapNotNull null
+        BandTrack(start, end, row[2].jsonPrimitive.contentOrNull.orEmpty(), row.getOrNull(3)?.jsonPrimitive?.intOrNull ?: 0)
+    }
+
+    /**
+     * One programme's boxes across the window: each track clipped to it, dropped when it falls outside, and
+     * the programme's own half-hour box when it carries no list at all.
+     */
+    fun cells(p: Programme, from: Double, to: Double): List<BandCell> {
+        fun box(start: Double, end: Double, title: String, at: Double): BandCell? {
+            val a = maxOf(start, from)
+            val b = minOf(end, to)
+            return if (b > a) BandCell(p.id, at, title, a, b) else null
+        }
+        val list = tracks(p).mapNotNull { box(it.start, it.end, it.title, it.start) }
+        if (list.isNotEmpty()) return list
+        return listOfNotNull(box(p.start, p.end, p.title, p.start))
+    }
+}
+
+/**
+ * The two Channel assignment settings Setup plans by (`docs/SETTINGS.md`), as value and label.
+ *
+ * `channelOverlap` decides whether a title that fits several channels airs on every one of them or on the one
+ * whose tag is rarest, and `duplicateItems` whether the same title in two libraries is kept twice, once, or
+ * once preferring the folder over a media server. Both change what the planner puts on air, so both are read
+ * again rather than left standing on a plan the server has just replaced.
+ */
+object Assignments {
+    val overlap = listOf(
+        "multi" to "Every channel it fits",
+        "single" to "The one whose tag is rarest",
+    )
+    val duplicates = listOf(
+        "keep" to "Keep both copies",
+        "oneCopy" to "Keep one copy",
+        "preferLocal" to "Prefer the folder copy",
+    )
+
+    /** The value in force: the server's own when the list names it, the setting's default when it does not. */
+    fun current(value: String?, options: List<Pair<String, String>>): String =
+        options.firstOrNull { it.first == value }?.first ?: options.first().first
+
+    /** What a row calls one value. */
+    fun label(value: String, options: List<Pair<String, String>>): String =
+        options.firstOrNull { it.first == value }?.second ?: value
+
+    /** Whether writing this key means the guide has a new plan to read. */
+    fun replans(key: String): Boolean = key == "channelOverlap" || key == "duplicateItems"
+}
+
 /** `GET /vod/:id/verdict`: `direct` fetches the file, `remux` and `transcode` the stream. */
 @Serializable
 data class Verdict(val id: Int = 0, val mode: String = "", val duration: Double? = null)
@@ -233,9 +345,25 @@ data class Airing(
     val adsOn: Boolean = false,
     @SerialName("break") val adBreak: AdBreak? = null,
     val canSkip: Boolean = false,
+    /** Whether the next track of a music or radio rotation may be cut (`src/skip.js:airingNow`). */
+    val canNext: Boolean = false,
 )
 
 /** `POST /api/channels/:id/skip`: `seconds` is how much of the break never aired. */
 @Serializable
 data class SkipAnswer(val ok: Boolean = false, val seconds: Double = 0.0)
+
+/**
+ * `GET /api/ondemand/watchlist`: one viewer's saved titles, newest save first.
+ *
+ * A saved thing is a catalogue title - a film is its own item and an episode is listed as itself with its
+ * series beside it - so the rows decode as [CatalogueRow], and `file` rides on the same row the catalogue
+ * already draws. The list is the server's: nothing here is a copy the client keeps.
+ */
+@Serializable
+data class Watchlist(val items: List<CatalogueRow> = emptyList(), val total: Int = 0)
+
+/** `POST` and `DELETE /api/ondemand/watchlist`: the one title, and whether it is on the list now. */
+@Serializable
+data class WatchAnswer(val ok: Boolean = false, val item: Int = 0, val watchlisted: Boolean = false)
 

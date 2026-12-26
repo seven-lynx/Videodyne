@@ -6,6 +6,8 @@ enum class InfoAction(val label: String) {
     RESUME("Resume"),
     DOWNLOAD("Download"),
     SERIES("Go to Series"),
+    WATCH("Add to Watchlist"),
+    UNWATCH("Remove from Watchlist"),
 }
 
 /**
@@ -83,8 +85,12 @@ object InfoActions {
      * disk would be a second copy of it, so it is drawn from that answer rather than from a tap. Saying
      * "not offered here" with null and "offered and already done" with true is why the type is nullable:
      * a call site has to mean one of the two.
+     *
+     * `[watchlisted]` follows the same rule for the household list: null on a surface that does not offer
+     * it - a guide row, the guide's sheet - and the server's own answer on a library page, which decides
+     * the verb the button carries rather than whether one is drawn.
      */
-    fun actions(detail: ItemDetail?, verdict: Verdict?, place: Place?, kept: Boolean? = null): List<InfoAction> {
+    fun actions(detail: ItemDetail?, verdict: Verdict?, place: Place?, kept: Boolean? = null, watchlisted: Boolean? = null): List<InfoAction> {
         val id = detail?.id ?: return emptyList()
         if (id <= 0) return emptyList()
         val out = ArrayList<InfoAction>()
@@ -97,6 +103,9 @@ object InfoActions {
             if (kept == false) out.add(InfoAction.DOWNLOAD)
         }
         if (detail.showId != null) out.add(InfoAction.SERIES)
+        if (watchlisted != null && detail.kind in listOf("movie", "episode")) {
+            out.add(if (watchlisted) InfoAction.UNWATCH else InfoAction.WATCH)
+        }
         return out
     }
 

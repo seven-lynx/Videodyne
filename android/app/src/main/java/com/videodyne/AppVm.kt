@@ -18,8 +18,10 @@ import androidx.lifecycle.viewModelScope
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
@@ -40,7 +42,7 @@ import okhttp3.Headers
 import java.util.UUID
 
 /** Where the D-pad focus is while the guide is open. */
-enum class Zone { GRID, TOOLBAR }
+enum class Zone { GRID, TOOLBAR, BAND }
 
 /**
  * What the screen is showing: the guide, or the library. A mode rather than a page, because the guide is
@@ -123,6 +125,11 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     var libSort by mutableStateOf("title")
     var libFacets by mutableStateOf(Facets())
     var libFilters by mutableStateOf(false)
+    /** The term the grid is asked for, the pad while it is up, and the cursor on it. */
+    var libQ by mutableStateOf("")
+    var libTerm by mutableStateOf("")
+    var libSearch by mutableStateOf(false)
+    var libPad by mutableStateOf(SearchPad())
     var libFrom by mutableStateOf(LibView.RAILS)             // the page Back returns to from a detail
     var libDetail by mutableStateOf<LibItem?>(null)
     var libPlace by mutableStateOf<Place?>(null)
@@ -134,11 +141,40 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     var libHeroPlot by mutableStateOf("")
     var libLoading by mutableStateOf(false)
     var libError by mutableStateOf<String?>(null)
+    /** The household's saved titles, as the server last answered them: the button's verb, never a client copy. */
+    var watchSaved by mutableStateOf<Set<Int>>(emptySet())
 
     // ---- a file on screen, and the advert break that may be skippable ------------
     var playingVod by mutableStateOf<Vod?>(null)
     var canSkip by mutableStateOf(false)
+    /** Whether the rotation on air may be cut to its next track: the server's answer, never a clock of ours. */
+    var canNext by mutableStateOf(false)
     var sheet by mutableStateOf<Sheet?>(null)
+
+    // ---- the music band under the guide: its own cursor and its own scale ----------------
+    var bandCh by mutableIntStateOf(0)
+    var bandCell by mutableIntStateOf(0)
+
+    // ---- the file's own tracks, and the choice the menu makes ---------------------
+    var vodTracks by mutableStateOf<Tracks?>(null)
+    var vodSel by mutableStateOf(TrackSel())
+    var vodMenu by mutableStateOf(false)
+    var vodMenuCol by mutableIntStateOf(0)   // 0 subtitles, 1 audio
+    var vodMenuSub by mutableIntStateOf(0)   // 0 is Off, then one cell per subtitle track
+    var vodMenuAudio by mutableIntStateOf(0)
+    /** The rate a film plays at: 1x until the viewer steps it, and kept through a pause, a seek and the next episode. */
+    var vodSpeed by mutableStateOf(1f)
+    /** What the next episode keeps: the tracks the choice was made against, and the choice. */
+    var vodCarry by mutableStateOf<VodCarry?>(null)
+
+    // ---- the end of an episode: the card that names the one after it -----------------
+    /** The episode after the file on screen, once the series behind it is known. */
+    var vodNext by mutableStateOf<Episode?>(null)
+    /** The card is up over the stopped picture; `cardSel` is Play now (0) or Cancel (1). */
+    var upNext by mutableStateOf<Episode?>(null)
+    var cardSel by mutableIntStateOf(0)
+    /** The item whose end already offered its next one, so a seek back to the end cannot ask twice. */
+    private var nextUpFor: Int? = null
 
     // ---- what this device keeps (`58-anod/a6`) -----------------------------------
     /** The rows the downloads list draws: what is kept, what is still arriving, and why one was refused. */
@@ -283,6 +319,18 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
                     // "behind live" is a live measure: a file's own clock has no edge to be behind
                     if (playingVod == null && baselineOffsetMs == null && playWhenReady) baselineOffsetMs = edgeDistanceMs()
                 }
+                // the end of an episode: a card naming the one after it, over the stopped picture. Nothing
+                // plays by itself - a file is something the viewer asks for - so the card waits for a press.
+                if (state == Player.STATE_ENDED) {
+                    val v = playingVod
+                    val next = vodNext
+                    if (v != null && next != null && nextUpFor != v.item) {
+                        nextUpFor = v.item
+                        upNext = next
+                        cardSel = 0
+                        osdUntil = 0
+                    }
+                }
             }
 
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
@@ -337,10 +385,14 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
                 val id = playingId
                 if (id == null || playingVod != null || api.base.isEmpty()) {
                     if (canSkip) canSkip = false
+                    if (canNext) canNext = false
                     continue
                 }
                 val answer = runCatching { api.airing(id) }.getOrNull()
-                if (playingId == id) canSkip = answer?.canSkip == true
+                if (playingId == id) {
+                    canSkip = answer?.canSkip == true
+                    canNext = answer?.canNext == true
+                }
             }
         }
 
@@ -522,7 +574,15 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         }
         viewModelScope.launch {
             runCatching { api.putSettings(mapOf(key to value)) }
-                .onSuccess { serverSettings = it; settingsNote = "Saved. Changes to ads and announcements re-plan the upcoming schedule." }
+                .onSuccess {
+                    serverSettings = it
+                    settingsNote = "Saved. Changes to ads and announcements re-plan the upcoming schedule."
+                    // both assignment keys decide which channel a title lands on, so the guide is read again
+                    if (Assignments.replans(key)) {
+                        settingsNote = "Saved. The guide is being read again with the new plan."
+                        refresh(false)
+                    }
+                }
                 .onFailure { settingsNote = "Couldn't save: ${it.message}"; loadServerSettings() }
         }
     }
@@ -569,6 +629,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         skipResumeAtMs = 0
         baselineOffsetMs = null
         paused = false; behindSec = 0.0
+        canNext = false
         liveSpeed.held = false
         player.setMediaItem(LiveRules.liveItem(api.liveUrl(channelId, viewer)))
         player.prepare()
@@ -593,6 +654,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         paused = false; behindSec = 0.0
         skipResumeAtMs = 0
         liveSpeed.held = false
+        canNext = false
         playingId?.let { id -> viewModelScope.launch { api.leave(id, viewer) } }
     }
 
@@ -608,6 +670,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         stopStream()
         playingId = null
         canSkip = false
+        canNext = false
     }
 
     /**
@@ -651,7 +714,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
      * place first - that is what lets the same title come back where it was, here or in a browser.
      */
     fun onBackground() {
-        startJob?.cancel(); buffering = false; canSkip = false
+        startJob?.cancel(); buffering = false; canSkip = false; canNext = false
         playingVod?.let { v ->
             val at = VodRules.position(v.base, player.currentPosition)
             stopVod()
@@ -673,11 +736,43 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     fun currentProgramme(ch: Channel?, at: Double = nowSec) = ch?.let { programmes[it.id]?.firstOrNull { p -> p.airsAt(at) } }
     fun nextProgramme(ch: Channel?, at: Double = nowSec) = ch?.let { programmes[it.id]?.firstOrNull { p -> p.start > at } }
 
+    // ---- the music band ----------------------------------------------------------
+    /** The music and radio channels in the filter, by the rule the chips use (`medium || kind`). */
+    fun bandChannels(): List<Channel> = MusicBand.channels(channels)
+
+    /** One channel's boxes across the band's window: every programme's tracks, clipped and in time order. */
+    fun bandCells(ch: Channel): List<BandCell> {
+        val from = nowSec - MusicBand.BEFORE
+        val to = nowSec + MusicBand.AFTER
+        return programmes[ch.id].orEmpty().flatMap { MusicBand.cells(it, from, to) }.sortedBy { it.start }
+    }
+
+    /** Enter the band from the last guide row: the channel there, and the box that is on air now. */
+    fun enterBand() {
+        if (bandChannels().isEmpty()) return
+        bandCh = 0
+        bandCell = bandCells(bandChannels()[0]).indexOfFirst { it.start <= nowSec && it.end > nowSec }.coerceAtLeast(0)
+        zone = Zone.BAND
+    }
+
+    /** One box: the programme that holds that track, tuned to and asked about - the half hour's own card. */
+    fun openBandCell() {
+        val ch = bandChannels().getOrNull(bandCh) ?: return
+        val cell = bandCells(ch).getOrNull(bandCell) ?: return
+        val prog = programmes[ch.id].orEmpty().firstOrNull { it.id == cell.program } ?: return
+        val row = channels.indexOfFirst { it.id == ch.id }
+        if (row >= 0) setSel(Sel(row, prog), snapView = false)
+        zone = Zone.GRID
+        openSheet(prog)
+    }
+
     // ---- keys ------------------------------------------------------------------
     /** @return true if the key was consumed. Called from Activity.dispatchKeyEvent (ACTION_DOWN only). */
     fun onKey(code: Int, repeat: Int): Boolean {
         if (showSettings) return false // the settings screen uses normal focus navigation
         if (sheet != null) return sheetKey(code, repeat) // the sheet over the guide owns Back, OK and the arrows
+        // the music band under the guide has its own cursor: one box per track, one press for its card
+        if (zone == Zone.BAND && mode == Mode.GUIDE && guideVisible) return bandKey(code, repeat)
         if (allChannels.isEmpty() && mode == Mode.GUIDE) {
             return when (code) {
                 KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> { openSettings(); true }
@@ -705,9 +800,10 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_GUIDE, KeyEvent.KEYCODE_TV_DATA_SERVICE ->
                 // a held OK cuts the advert break that is on air: a pill cannot be pressed by a pointer that
                 // does not exist, and the short press has to stay "open the guide" (64-skip S2)
-                if (repeat == 0) openGuide() else if (canSkip) skipAds() else return false
-            // remotes that carry a next key (a Fire TV one does not) skip the break without holding anything
-            KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_PROG_BLUE -> if (canSkip) skipAds() else return false
+                if (repeat == 0) openGuide() else if (canSkip) skipAds() else if (canNext) nextSong() else return false
+            // remotes that carry a next key (a Fire TV one does not) skip the break or take the next track
+            KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_PROG_BLUE ->
+                if (canSkip) skipAds() else if (canNext) nextSong() else return false
             KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SETTINGS -> openSettings()
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> togglePause()
             KeyEvent.KEYCODE_MEDIA_PLAY -> if (paused) togglePause()
@@ -770,6 +866,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
 
     /** The grid: its chips sit above its tiles, and Up from the top line reaches them. */
     private fun gridKey(code: Int, repeat: Int): Boolean {
+        if (libSearch) return padKey(code, repeat)
         val n = libItems.size
         if (libChipZone) {
             val chips = libChips()
@@ -805,9 +902,45 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     }
 
 
+    /**
+     * The search pad: the arrows walk its cells, OK takes the one under the cursor, and Back puts it away with
+     * the grid as it was. Search is the cell that asks the server; a term changed and not asked for is not a
+     * page that moved under the viewer.
+     */
+    private fun padKey(code: Int, repeat: Int): Boolean {
+        when (code) {
+            KeyEvent.KEYCODE_DPAD_LEFT -> libPad = OdNav.padStep(libPad, -1, 0)
+            KeyEvent.KEYCODE_DPAD_RIGHT -> libPad = OdNav.padStep(libPad, 1, 0)
+            KeyEvent.KEYCODE_DPAD_UP -> libPad = OdNav.padStep(libPad, 0, -1)
+            KeyEvent.KEYCODE_DPAD_DOWN -> libPad = OdNav.padStep(libPad, 0, 1)
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
+            KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_MEDIA_PLAY -> if (repeat == 0) padTake()
+            KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BUTTON_B -> libSearch = false
+            KeyEvent.KEYCODE_GUIDE -> leaveLibrary()
+            else -> return false
+        }
+        return true
+    }
+
+    /** One cell pressed: a character, an edit, or the search that reads the grid again. */
+    private fun padTake() {
+        val key = OdNav.padRows.getOrNull(libPad.row)?.getOrNull(libPad.col) ?: return
+        libTerm = OdNav.padPress(libTerm, key)
+        if (key == "Search") {
+            libSearch = false
+            loadGrid(libScope, q = libTerm)
+        }
+    }
+
+    /** The Search row opened: the pad starts on the term already in force. */
+    fun openSearch() {
+        libTerm = libQ
+        libPad = SearchPad(0, 0)
+        libSearch = true
+    }
+
     /** One film or one episode: the actions the server agreed to, in a row. */
-    private fun detailKey(code: Int, repeat: Int): Boolean {
-        val n = libActions.size
+    private fun detailKey(code: Int, repeat: Int): Boolean {        val n = libActions.size
         when (code) {
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_UP -> if (n > 0) libAction = (libAction - 1).coerceIn(0, n - 1)
             KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_DOWN -> if (n > 0) libAction = (libAction + 1).coerceIn(0, n - 1)
@@ -860,19 +993,102 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
      * channel to surf and no live edge to return to - a file is its own source (`public/keymap.js` FILM).
      */
     private fun filmKey(code: Int, repeat: Int): Boolean {
+        if (upNext != null) return cardKey(code, repeat)
+        if (vodMenu) return trackKey(code, repeat)
         when (code) {
-            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_REWIND, KeyEvent.KEYCODE_MEDIA_SKIP_BACKWARD -> seekBy(-30)
-            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD, KeyEvent.KEYCODE_MEDIA_SKIP_FORWARD -> seekBy(30)
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_SKIP_BACKWARD -> seekBy(-30)
+            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_SKIP_FORWARD -> seekBy(30)
+            // the rewind and fast-forward keys step the film's rate through the five the web transport offers;
+            // a live channel never reaches this handler, so its own band is never touched (`LiveRules.SPEEDS`)
+            KeyEvent.KEYCODE_MEDIA_REWIND -> stepSpeed(-1)
+            KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> stepSpeed(1)
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
             KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE ->
                 if (repeat == 0) { togglePause(); osdUntil = if (paused) Long.MAX_VALUE else System.currentTimeMillis() + 4500 }
             KeyEvent.KEYCODE_MEDIA_PLAY -> if (paused) togglePause()
             KeyEvent.KEYCODE_MEDIA_PAUSE -> if (!paused) togglePause()
-            KeyEvent.KEYCODE_INFO, KeyEvent.KEYCODE_BUTTON_Y -> osdUntil = if (paused) Long.MAX_VALUE else System.currentTimeMillis() + 6000
+            // the info key is the file's own menu: what languages it carries, and Off for the subtitles
+            KeyEvent.KEYCODE_INFO, KeyEvent.KEYCODE_BUTTON_Y -> openTracks()
             KeyEvent.KEYCODE_GUIDE, KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BUTTON_B ->
                 if (repeat == 0) { guideVisible = true; libRefreshAfterPlay() } // back to the page it was started from
             KeyEvent.KEYCODE_MEDIA_STOP -> stopFilm()
             KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SETTINGS -> openSettings()
+            else -> return false
+        }
+        return true
+    }
+
+    /** INFO on a film: the menu opens on the choice already in force, Off first on the subtitle side. */    private fun openTracks() {
+        if (playingVod == null) { osdUntil = if (paused) Long.MAX_VALUE else System.currentTimeMillis() + 6000; return }
+        vodMenuCol = 0
+        vodMenuSub = (vodSel.sub?.plus(1) ?: 0).coerceIn(0, (vodTracks?.subs?.size ?: 0))
+        vodMenuAudio = vodSel.audio.coerceAtLeast(0)
+        vodMenu = true
+        osdUntil = Long.MAX_VALUE
+    }
+
+    /**
+     * The end-of-episode card: Play now takes the next one, Cancel hides the card and keeps the stopped
+     * picture. There is no countdown that starts it - a file is something the viewer asks for.
+     */
+    private fun cardKey(code: Int, repeat: Int): Boolean {
+        when (code) {
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_UP -> cardSel = 0
+            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_DOWN -> cardSel = 1
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
+            KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_MEDIA_PLAY -> if (repeat == 0) takeCard()
+            KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BUTTON_B -> upNext = null
+            KeyEvent.KEYCODE_MEDIA_STOP -> stopFilm()
+            else -> return false
+        }
+        return true
+    }
+
+    /** Play now (the next episode, with this one's voices, line and rate) or Cancel (the stopped picture). */
+    private fun takeCard() {
+        val next = upNext ?: return
+        if (cardSel == 1) { upNext = null; return }
+        upNext = null
+        playVod(next.id, 0.0, Episodes.name(next), carry = VodCarry(vodTracks, vodSel, vodSpeed))
+    }
+
+    /** One speed key: the film's rate steps and the banner says where it landed; a pause and a seek keep it. */    fun stepSpeed(dir: Int) {
+        if (playingVod == null) return
+        vodSpeed = LiveRules.speedStep(vodSpeed, dir)
+        player.setPlaybackSpeed(vodSpeed)
+        vodCarry = VodCarry(vodTracks, vodSel, vodSpeed)
+        say("Speed " + LiveRules.speedLabel(vodSpeed))
+        osdUntil = System.currentTimeMillis() + 2500
+    }
+
+    /**
+     * The tracks menu: two columns and a cell each, Off first on the subtitle side. Back closes it with
+     * nothing taken; OK takes the cell and re-asks for the file with that stream, keeping the other choice.
+     */
+    private fun trackKey(code: Int, repeat: Int): Boolean {
+        val subs = (vodTracks?.subs?.size ?: 0) + 1
+        val audio = (vodTracks?.audio?.size ?: 0).coerceAtLeast(1)
+        when (code) {
+            KeyEvent.KEYCODE_DPAD_LEFT -> vodMenuCol = 0
+            KeyEvent.KEYCODE_DPAD_RIGHT -> vodMenuCol = 1
+            KeyEvent.KEYCODE_DPAD_UP -> if (vodMenuCol == 0) vodMenuSub = (vodMenuSub - 1).coerceIn(0, subs - 1) else vodMenuAudio = (vodMenuAudio - 1).coerceIn(0, audio - 1)
+            KeyEvent.KEYCODE_DPAD_DOWN -> if (vodMenuCol == 0) vodMenuSub = (vodMenuSub + 1).coerceIn(0, subs - 1) else vodMenuAudio = (vodMenuAudio + 1).coerceIn(0, audio - 1)
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
+            KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_MEDIA_PLAY -> if (repeat == 0) {
+                if (vodMenuCol == 0) {
+                    vodSel = vodSel.copy(sub = if (vodMenuSub == 0) null else vodMenuSub - 1)
+                    vodMenu = false
+                    osdUntil = System.currentTimeMillis() + 4500
+                    applySubtitle()
+                } else {
+                    vodSel = vodSel.copy(audio = vodMenuAudio)
+                    vodMenu = false
+                    osdUntil = System.currentTimeMillis() + 4500
+                    applyAudio()
+                }
+            }
+            KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BUTTON_B -> { vodMenu = false; osdUntil = System.currentTimeMillis() + 4500 }
+            KeyEvent.KEYCODE_INFO, KeyEvent.KEYCODE_BUTTON_Y -> { vodMenu = false; osdUntil = System.currentTimeMillis() + 4500 }
             else -> return false
         }
         return true
@@ -922,6 +1138,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             InfoAction.RESUME -> playVod(item.id, InfoActions.resumeAt(libPlace, libVerdict), item.title)
             InfoAction.DOWNLOAD -> startDownload(item.id, item.title, libVerdict?.duration ?: 0.0)
             InfoAction.SERIES -> item.showId?.let { goToSeries(it) }
+            InfoAction.WATCH, InfoAction.UNWATCH -> toggleWatchlist(item.id, item.title)
         }
     }
 
@@ -941,6 +1158,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             InfoAction.RESUME -> playVod(s.item, InfoActions.resumeAt(s.place, s.verdict), s.title)
             InfoAction.DOWNLOAD -> startDownload(s.item, s.title, s.verdict?.duration ?: 0.0)
             InfoAction.SERIES -> s.detail?.showId?.let { goToSeries(it) }
+            InfoAction.WATCH, InfoAction.UNWATCH -> toggleWatchlist(s.item, s.title)
         }
     }
 
@@ -958,7 +1176,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         else libRows.getOrNull(libCursor.row)?.items?.getOrNull(libCursor.tile)
 
     /** The chips above the grid, in the order they are drawn and the order the cursor walks them. */
-    fun libChips(): List<LibChip> = OdNav.chips(libScope, libSort, libFacets, libFilters)
+    fun libChips(): List<LibChip> = OdNav.chips(libScope, libSort, libFacets, libFilters, libQ)
 
     /**
      * Enter the library, or come back to the page it was left on: leaving keeps the screen and its cursor,
@@ -969,7 +1187,46 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         guideVisible = true
         sheet = null
         libError = null
+        loadWatchlist()
         if (libView == LibView.RAILS) loadRails() else if (libView == LibView.GRID && libItems.isEmpty()) loadGrid()
+    }
+
+    /** The household's watchlist, asked again whenever a page that offers the button is drawn. */
+    fun loadWatchlist() {
+        if (api.base.isEmpty()) { watchSaved = emptySet(); return }
+        viewModelScope.launch {
+            val list = runCatching { api.watchlist(prefs.viewer) }.getOrNull() ?: return@launch
+            watchSaved = list.items.map { it.id }.toSet()
+        }
+    }
+
+    /**
+     * Save one title, or forget it, then read the list again so the button says what the server now holds.
+     *
+     * The rail is the server's (`src/ondemand.js` folds a Watchlist rail into every library screen), so
+     * nothing is added to a local list: the page is read again and the shelf appears or goes with it.
+     */
+    fun toggleWatchlist(id: Int, title: String) {
+        if (id <= 0) return
+        val save = id !in watchSaved
+        viewModelScope.launch {
+            val answer = runCatching {
+                if (save) api.addToWatchlist(id, prefs.viewer) else api.removeFromWatchlist(id, prefs.viewer)
+            }.getOrNull()
+            if (answer == null) { say("Cannot update the watchlist"); return@launch }
+            watchSaved = if (answer.watchlisted) watchSaved + id else watchSaved - id
+            say((if (answer.watchlisted) "Saved " else "Removed ") + title)
+            // the page's own actions follow the answer; the detail page is one list of chips over one item
+            if (libDetail?.id == id) {
+                libActions = InfoActions.actions(detail, libVerdict, libPlace, kept = downloads.any { it.item == id }, watchlisted = answer.watchlisted)
+                libAction = libAction.coerceIn(0, (libActions.size - 1).coerceAtLeast(0))
+            }
+            // the sheet over a library tile offers the same button; a guide row's sheet never did
+            sheet?.takeIf { it.item == id && it.programme == null }?.let { s ->
+                sheet = s.copy(actions = InfoActions.actions(s.detail, s.verdict, s.place, kept = downloads.any { it.item == id }, watchlisted = answer.watchlisted))
+            }
+            if (libView == LibView.RAILS) loadRails()
+        }
     }
 
     /** Leave for the guide. Every page has already been walked by [libBack], so this is the last step out. */
@@ -1033,17 +1290,19 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     }
 
     /** The grid behind a rail's See all, or the whole shelf when a chip changes the narrowing. */
-    fun loadGrid(scope: RailScope = libScope) {
+    fun loadGrid(scope: RailScope = libScope, q: String = libQ) {
         if (api.base.isEmpty()) return
         val ticket = ++libTicket
         libScope = scope
+        libQ = q.trim()
         libView = LibView.GRID
         libCursor = LibCursor(0, 0)
         libChipZone = false
         libLoading = true
         libError = null
+        val term = libQ
         viewModelScope.launch {
-            val answer = runCatching { api.ondemand(scope, 0, LIB_PAGE) }
+            val answer = runCatching { api.ondemand(scope, 0, LIB_PAGE, term) }
             if (ticket != libTicket) return@launch
             answer.onSuccess { page ->
                 libItems = page.items
@@ -1084,7 +1343,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
                 else -> Unit
             }
             libFrom = LibView.RAILS
-            loadGrid(rail.scope)
+            loadGrid(rail.scope, q = "")
             return
         }
         libChipZone = true // in the grid, INFO opens the chips row
@@ -1108,7 +1367,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             libDetail = LibItem.of(row, detail)
             libPlace = place
             libVerdict = verdict
-            libActions = InfoActions.actions(detail, verdict, place, kept = downloads.any { it.item == id })
+            libActions = InfoActions.actions(detail, verdict, place, kept = downloads.any { it.item == id }, watchlisted = id in watchSaved)
             libAction = 0
             libView = LibView.DETAIL
             libLoading = false
@@ -1144,7 +1403,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             libDetail = LibItem.of(ep, show, detail)
             libPlace = place
             libVerdict = verdict
-            libActions = InfoActions.actions(detail, verdict, place, kept = downloads.any { it.item == ep.id })
+            libActions = InfoActions.actions(detail, verdict, place, kept = downloads.any { it.item == ep.id }, watchlisted = ep.id in watchSaved)
             libAction = 0
             libView = LibView.DETAIL
             libLoading = false
@@ -1189,7 +1448,12 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
                 // already on the top row: move up into the filter chips / Settings button
                 if (up.ch == sel.ch) { zone = Zone.TOOLBAR; toolbarIdx = visibleFilters.indexOf(filter).coerceAtLeast(0) } else setSel(up, false)
             }
-            KeyEvent.KEYCODE_DPAD_DOWN -> setSel(nav.down(sel, now), false)
+            KeyEvent.KEYCODE_DPAD_DOWN -> {
+                val next = nav.down(sel, now)
+                // past the last row is the music band, when the filter holds one
+                if (next.ch == sel.ch && sel.ch >= channels.size - 1 && bandChannels().isNotEmpty()) enterBand()
+                else setSel(next, false)
+            }
             // rewind / fast-forward step through the filter chips from anywhere in the guide (no need to climb to the top row)
             KeyEvent.KEYCODE_MEDIA_REWIND, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> {
                 val list = visibleFilters
@@ -1219,6 +1483,32 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         return true
     }
 
+    /**
+     * The music band's keys: left and right walk the boxes of the channel under the cursor, up and down walk
+     * the channels, OK opens the card for the half hour that holds the box, and Up from the first channel
+     * returns to the last guide row. Back leaves the band the same way.
+     */
+    private fun bandKey(code: Int, repeat: Int): Boolean {
+        val chans = bandChannels()
+        if (chans.isEmpty()) { zone = Zone.GRID; return false }
+        when (code) {
+            KeyEvent.KEYCODE_DPAD_LEFT -> bandCell = (bandCell - 1).coerceAtLeast(0)
+            KeyEvent.KEYCODE_DPAD_RIGHT -> bandCell = (bandCell + 1).coerceAtMost((bandCells(chans[bandCh.coerceIn(0, chans.lastIndex)]).size - 1).coerceAtLeast(0))
+            KeyEvent.KEYCODE_DPAD_DOWN -> if (bandCh < chans.lastIndex) { bandCh++; bandCell = 0 }
+            KeyEvent.KEYCODE_DPAD_UP -> if (bandCh == 0) { zone = Zone.GRID; setSel(Sel((channels.size - 1).coerceAtLeast(0), null), snapView = false) } else { bandCh--; bandCell = 0 }
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
+            KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_MEDIA_PLAY -> if (repeat == 0) openBandCell()
+            KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_GUIDE -> zone = Zone.GRID
+            KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SETTINGS -> openSettings()
+            else -> return false
+        }
+        return true
+    }
+
+    /** A cell's own programme, for the band's box: the one whose span holds the track's start. */
+    fun bandProgramme(ch: Channel, cell: BandCell): Programme? =
+        programmes[ch.id].orEmpty().firstOrNull { it.id == cell.program }
+
     /** Keys while the focus is on the filter chips, the library entry and the Settings button above the guide. */
     private fun toolbarKey(code: Int, repeat: Int): Boolean {
         val filters = visibleFilters
@@ -1245,14 +1535,18 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         if (next == null) { leaveLibrary(); return }
         if (next == LibView.SERIES && libSeries == null) { libView = LibView.RAILS; return }
         libView = next
-        if (next == LibView.RAILS) libCursor = OdNav.clamp(libCursor, libRows, libHero() != null)
+        if (next == LibView.RAILS) {
+            libCursor = OdNav.clamp(libCursor, libRows, libHero() != null)
+            loadRails() // the shelf behind the page is read again, so a saved title is in it on the way back
+        }
     }
 
-    /** A chip: one order, the filters disclosure, or a facet inside it. A facet already on is turned off. */
+    /** A chip: one order, the filters disclosure, a facet inside it, or the search row. A facet already on is turned off. */
     fun applyLibChip(chip: LibChip) {
         when (chip.kind) {
             "sort" -> loadGrid(libScope.copy(sort = chip.value.ifEmpty { "title" }))
             "filters" -> libFilters = !libFilters
+            "search" -> openSearch()
             "type" -> loadGrid(RailScope(type = chip.value.ifEmpty { null }, sort = libSort))
             "genre" -> loadGrid(RailScope(type = libScope.type, sort = libSort, genre = chip.value.takeIf { it != libScope.genre }))
             "year" -> loadGrid(RailScope(type = libScope.type, sort = libSort, year = chip.value.takeIf { it != libScope.year }))
@@ -1277,8 +1571,12 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
      * inside it and no encoder starts, while `remux`/`transcode` is a pipe that begins where it is asked and
      * counts from zero - which is why the offset is kept in [Vod.base]. A channel that was playing is left
      * with `/live/:id/stop` first, because that encoder belongs to it and nothing here needs it.
+     *
+     * The file's tracks are read in the same breath as the verdict, because the menu has to know before a
+     * frame arrives whether a subtitle is drawn and which audio stream plays. `carry` is the previous
+     * episode's choice: a series is watched in order, so the voice and the line should follow it.
      */
-    fun playVod(item: Int, from: Double, title: String = "") {
+    fun playVod(item: Int, from: Double, title: String = "", carry: VodCarry? = null) {
         if (item <= 0 || api.base.isEmpty()) return
         viewModelScope.launch {
             val verdict = libVerdict?.takeIf { it.id == item } ?: runCatching { api.verdict(item) }.getOrNull()
@@ -1292,7 +1590,31 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             val at = from.coerceAtLeast(0.0)
             val pos = at.toInt()
             val name = title.ifEmpty { libDetail?.takeIf { it.id == item }?.title ?: "On demand" }
+            val tracks = runCatching { api.tracks(item) }.getOrNull()
+            // a series is watched in order: a file that sits in the series on screen opens on the choice the
+            // previous episode played with (`public/app.js:odPlay`'s `carry`), matched by what the track is
+            val carried = carry ?: vodCarry?.takeIf { c ->
+                val s = libSeries
+                c.tracks != null && s != null && OdNav.flatEpisodes(s).any { it.id == item }
+            }
+            val sel = when {
+                carried?.tracks != null -> VodRules.carryTracks(carried.tracks, carried.sel, tracks)
+                tracks != null -> TrackSel(tracks.defaults.audio, tracks.defaults.sub)
+                else -> TrackSel()
+            }
             playingVod = Vod(item, name, verdict.mode, VodRules.base(verdict.mode, pos), verdict.duration ?: 0.0)
+            vodTracks = tracks
+            vodSel = sel
+            vodSpeed = carried?.speed ?: 1f
+            // the series behind this file, so its end can name the one after it: the page on screen when there
+            // is one, else the one `GET /api/shows/:id` answers for the item's own show
+            val showId = libDetail?.takeIf { it.id == item }?.showId
+            val series = libSeries?.takeIf { it.id == showId } ?: showId?.let { runCatching { api.series(it) }.getOrNull() }
+            vodNext = Episodes.after(series, item)
+            upNext = null
+            nextUpFor = null
+            vodCarry = VodCarry(tracks, sel, vodSpeed)
+            vodMenu = false
             lastVodReport = at
             status = null
             paused = false
@@ -1302,12 +1624,76 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             canSkip = false
             guideVisible = false
             osdUntil = System.currentTimeMillis() + 4500
-            val url = if (VodRules.direct(verdict.mode)) api.vodFileUrl(item) else api.vodStreamUrl(item, pos)
-            player.setMediaItem(MediaItem.Builder().setUri(url).build())
+            player.setMediaItem(vodItem(item, verdict.mode, pos, tracks, sel))
             if (at > 0 && VodRules.direct(verdict.mode)) player.seekTo((at * 1000).toLong())
             player.prepare()
             player.playWhenReady = true
+            player.setPlaybackSpeed(vodSpeed) // a carried rate is the rate the file starts at
         }
+    }
+
+    /**
+     * One file as the player opens it: the rung the verdict named, the audio stream the menu holds, and the
+     * subtitle as a WebVTT track this client draws itself. A pipe is told `subs=off` so the server's own
+     * burn-in cannot cover the chosen line (`src/vod.js:start`).
+     */
+    private fun vodItem(item: Int, mode: String, pos: Int, tracks: Tracks?, sel: TrackSel): MediaItem {
+        val url = if (VodRules.direct(mode)) api.vodFileUrl(item) else
+            api.base + VodRules.streamPath(item, pos, audio = sel.audio.takeIf { tracks?.audio?.isNotEmpty() == true }, noBurn = tracks != null)
+        val b = MediaItem.Builder().setUri(url)
+        val sub = sel.sub?.let { tracks?.subs?.getOrNull(it) }
+        if (sub != null) {
+            val path = VodRules.subtitlePath(sub, VodRules.base(mode, pos))
+            b.setSubtitleConfigurations(
+                listOf(
+                    MediaItem.SubtitleConfiguration.Builder(Uri.parse(api.base + path))
+                        .setMimeType(MimeTypes.TEXT_VTT)
+                        .setLabel(sub.title.ifBlank { "Subtitles" })
+                        .apply { sub.lang.takeIf { it.isNotBlank() }?.let { setLanguage(it) } }
+                        .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
+                        .build(),
+                ),
+            )
+        }
+        return b.build()
+    }
+
+    /** The menu was closed on a subtitle: the file is opened again at the place it left, with the chosen line. */
+    private fun applySubtitle() {
+        val v = playingVod ?: return
+        val at = VodRules.position(v.base, player.currentPosition)
+        vodCarry = VodCarry(vodTracks, vodSel, vodSpeed)
+        playingVod = v.copy(base = at)
+        val pos = at.toInt()
+        player.setMediaItem(vodItem(v.item, v.mode, pos, vodTracks, vodSel))
+        if (VodRules.direct(v.mode)) player.seekTo((at * 1000).toLong()) else player.seekTo(0)
+        player.prepare()
+        player.playWhenReady = true
+        player.setPlaybackSpeed(vodSpeed) // a source change never resets the chosen rate (S5)
+    }
+
+    /**
+     * The menu was closed on an audio stream. A pipe is asked again for that stream at the place it left; a
+     * direct file is the player's own, so its audio is chosen through the track override rather than by
+     * re-fetching the file (`public/app.js:odPickAudio`).
+     */
+    private fun applyAudio() {
+        val v = playingVod ?: return
+        vodCarry = VodCarry(vodTracks, vodSel, vodSpeed)
+        if (!VodRules.direct(v.mode)) {
+            val at = VodRules.position(v.base, player.currentPosition)
+            playingVod = v.copy(base = at)
+            player.setMediaItem(vodItem(v.item, v.mode, at.toInt(), vodTracks, vodSel))
+            player.prepare()
+            player.playWhenReady = true
+            player.setPlaybackSpeed(vodSpeed)
+            return
+        }
+        val group = player.currentTracks.groups.firstOrNull { it.type == C.TRACK_TYPE_AUDIO }
+        if (group == null || vodSel.audio >= group.length) return
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, vodSel.audio))
+            .build()
     }
 
     /** Where the file is, and how long it is, for the banner: the player's own clock plus the offset it started at. */
@@ -1323,6 +1709,9 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         val v = playingVod ?: return
         reportVod(v, VodRules.position(v.base, player.currentPosition))
         playingVod = null
+        vodNext = null
+        upNext = null
+        nextUpFor = null
         vodResume = null
         player.stop()
         player.clearMediaItems()
@@ -1424,6 +1813,36 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         player.playWhenReady = true
     }
 
+    /**
+     * Cut a music or radio rotation to its next track, for every viewer of the channel.
+     *
+     * The pill was drawn from `canNext` and the server re-reads the same conditions before it acts, so a
+     * track that has ended in the meantime is a refusal with a sentence rather than a schedule rewritten for
+     * nothing. The press is the same hop as a skipped break: the edge read at the press is where the next
+     * track's run begins, and the tick takes the picture there once the window carries a cushion past it.
+     */
+    fun nextSong() {
+        val id = playingId ?: return
+        if (!canNext) return
+        canNext = false
+        val cut = player.duration.takeIf { it != C.TIME_UNSET && player.isCurrentMediaItemLive } ?: 0L
+        viewModelScope.launch {
+            val answer = runCatching { api.next(id) }.getOrNull()
+            val said = when {
+                answer == null -> "Couldn't take the next track"
+                answer.seconds >= 1 -> "Next song: cut ${answer.seconds.toInt()}s"
+                else -> "Next song"
+            }
+            toast = said
+            delay(2500)
+            if (toast == said) toast = null
+            if (answer != null) {
+                skipResumeAtMs = cut // the tick hops once the window carries a cushion past the cut
+                refresh(false)       // the channel's evening moved back with the cut
+            }
+        }
+    }
+
     /** Cut the advert break that is on air. The server decides what may be cut, and cuts it for every viewer. */
     fun skipAds() {
         val id = playingId ?: return
@@ -1491,7 +1910,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             if (sheet?.item != id) return@launch // the viewer moved on before the answer landed
             sheet = Sheet(
                 programme = prog, detail = meta,
-                actions = InfoActions.actions(meta, verdict, place, kept = downloads.any { it.item == id }),
+                actions = InfoActions.actions(meta, verdict, place, kept = downloads.any { it.item == id }, watchlisted = if (prog == null) id in watchSaved else null),
                 refusal = InfoActions.refusal(meta, verdict), place = place, verdict = verdict, row = page(meta),
             )
         }
