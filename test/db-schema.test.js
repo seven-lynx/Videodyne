@@ -31,7 +31,7 @@ test('SCHEMA builds the columns that used to live only in migrate()', () => {
     assert.ok(columns(db, 'channels').includes('medium'));
     // At the end of each block, so a fresh table's order is what migrate() leaves on an old one.
     assert.deepEqual(columns(db, 'libraries').slice(-6), ['channel_group', 'group_mode', 'enabled', 'live_pick', 'antenna', 'genres']);
-    assert.deepEqual(columns(db, 'channels').slice(-6), ['grp', 'network', 'number_locked', 'ads', 'popups', 'medium']);
+    assert.deepEqual(columns(db, 'channels').slice(-6), ['network', 'number_locked', 'ads', 'popups', 'medium', 'source_id']);
     assert.deepEqual(columns(db, 'live_streams').slice(-1), ['medium'], 'a live stream keeps the medium its pack declares, at the end of the block like the ALTER leaves it');
     assert.deepEqual(columns(db, 'shows').slice(-1), ['audio_pref'], 'a show keeps the track the viewer chose, at the end of the block like the ALTER leaves it');
     assert.deepEqual(columns(db, 'items').slice(-4), ['streams', 'provider_ids', 'content_hash', 'missing_since'], 'the stream facts, provider ids, fingerprint and missing marker sit at the end, like the ALTER leaves them');
@@ -51,6 +51,7 @@ test('SCHEMA builds the columns that used to live only in migrate()', () => {
     assert.equal(db.prepare('SELECT ads FROM channels WHERE id=1').get().ads, 1, 'a channel takes advert breaks until its owner says otherwise');
     assert.equal(db.prepare('SELECT popups FROM channels WHERE id=1').get().popups, 1, 'and pop-up facts on its music videos until its owner says otherwise');
     assert.equal(db.prepare('SELECT medium FROM channels WHERE id=1').get().medium, null, 'and no medium: the kind is the medium until a pack declares one');
+    assert.equal(db.prepare('SELECT source_id FROM channels WHERE id=1').get().source_id, null, 'and no source: a channel is the folders\' until a media server built it');
   } finally {
     db.close();
   }

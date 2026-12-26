@@ -77,8 +77,12 @@ const FILTERS = [
   ['network', 'Networks', (c) => mediumOf(c) !== 'radio' && (!!c.network || (c.key || '').startsWith('tv:studio:'))],
   ['genre', 'Genres', (c) => mediumOf(c) !== 'radio' && (c.key || '').includes(':genre:')],
 ];
-// one chip per channel group (set on a library in Setup), added to the fixed ones above
-const filters = () => [...FILTERS, ...[...new Set((S.allChannels || []).map((c) => c.grp).filter(Boolean))].sort((a, b) => a.localeCompare(b)).map((g) => [`g:${g}`, g, (c) => c.grp === g])];
+// one chip per channel group (set on a library in Setup), added to the fixed ones above, then one per media
+// server: a folder guide and a Plex guide can both hold a "Horror", and the source chip is how a viewer asks
+// for one of them (PLEX2/P4)
+const filters = () => [...FILTERS,
+  ...[...new Set((S.allChannels || []).map((c) => c.grp).filter(Boolean))].sort((a, b) => a.localeCompare(b)).map((g) => [`g:${g}`, g, (c) => c.grp === g]),
+  ...[...new Set((S.allChannels || []).map((c) => c.source_name).filter(Boolean))].sort((a, b) => a.localeCompare(b)).map((s) => [`s:${s}`, s, (c) => c.source_name === s])];
 const filterFn = () => (filters().find((f) => f[0] === S.filter) || FILTERS[0])[2];
 
 function applyFilter() {
@@ -215,6 +219,8 @@ async function loadGuide(keepSel = true) {
 }
 
 function progsFor(ch) { return S.epg?.programmes[ch.id] || []; }
+/** A channel's name, with the server it came from on a dim line beneath when there is one (PLEX2/P4). */
+const chanName = (ch) => h('span', { class: 'nm' }, ch.name, ch.source_name ? h('span', { class: 'src' }, ch.source_name) : null);
 function currentOf(ch, t = Date.now() / 1000) { return progsFor(ch).find((p) => p.start <= t && p.end > t); }
 function nextOf(ch, t = Date.now() / 1000) { return progsFor(ch).find((p) => p.start > t); }
 /** A channel is always "on air": between programmes it is showing adverts / the "coming up next" slot, so it can still be tuned. */
@@ -247,7 +253,7 @@ function renderGuide() {
       }, h('div', { class: 't' }, p.title), h('div', { class: 's' }, subline(p))));
     }
     inner.append(h('div', { class: 'row', 'data-ch': ci },
-      h('div', { class: `chan ${S.playing === ch.id ? 'playing' : ''}`, title: `${ch.number ?? ''} ${ch.name}`.trim(), onclick: () => tune(ci) }, h('span', { class: 'num' }, ch.number ?? ''), h('span', { class: 'nm' }, ch.name)), cells));
+      h('div', { class: `chan ${S.playing === ch.id ? 'playing' : ''}`, title: `${ch.number ?? ''} ${ch.name}`.trim(), onclick: () => tune(ci) }, h('span', { class: 'num' }, ch.number ?? ''), chanName(ch)), cells));
   });
   inner.append(h('div', { class: 'nowline', id: 'nowline', style: `left:calc(var(--chw) + ${(now - epgFrom) / 60 * PX}px)` }));
   g.append(inner);
@@ -281,7 +287,7 @@ function renderBand(now) {
       }
     }
     band.append(h('div', { class: 'row', 'data-band': ch.id },
-      h('div', { class: `chan ${S.playing === ch.id ? 'playing' : ''}`, title: `${ch.number ?? ''} ${ch.name}`.trim(), onclick: () => { if (ci >= 0) tune(ci); } }, h('span', { class: 'num' }, ch.number ?? ''), h('span', { class: 'nm' }, ch.name)), cells));
+      h('div', { class: `chan ${S.playing === ch.id ? 'playing' : ''}`, title: `${ch.number ?? ''} ${ch.name}`.trim(), onclick: () => { if (ci >= 0) tune(ci); } }, h('span', { class: 'num' }, ch.number ?? ''), chanName(ch)), cells));
   });
   band.append(h('div', { class: 'bandnowline', id: 'bandnowline', style: `left:calc(var(--chw) + ${(now - bandFrom) / 60 * MUSIC_PX}px)` }));
   return band;

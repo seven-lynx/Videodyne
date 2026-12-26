@@ -62,7 +62,8 @@ CREATE TABLE IF NOT EXISTS channels (
   item_count INTEGER DEFAULT 0, grp TEXT, network TEXT, number_locked INTEGER DEFAULT 0,
   ads INTEGER NOT NULL DEFAULT 1, -- advert breaks on this channel; a custom channel starts at 0
   popups INTEGER NOT NULL DEFAULT 1, -- Pop-Up-Video facts on this channel's music videos (POP/P12)
-  medium TEXT -- what a live channel carries, when its kind cannot say it: music video or radio (CHIP/C1)
+  medium TEXT, -- what a live channel carries, when its kind cannot say it: music video or radio (CHIP/C1)
+  source_id INTEGER -- the media server a channel came from (PLEX2/P4); null for a folder library
 );
 CREATE TABLE IF NOT EXISTS channel_items (
   channel_id INTEGER NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
@@ -272,6 +273,9 @@ export function migrate(db) {
   // a radio station, so the medium sits beside the kind. Display-only - the schedule still reads `kind`, and
   // the guide answers `medium ?? kind`, which is the kind until a pack declares one (CHIP/C1)
   if (!db.prepare('PRAGMA table_info(channels)').all().some((c) => c.name === 'medium')) db.exec('ALTER TABLE channels ADD COLUMN medium TEXT');
+  // the media server a channel was built from (PLEX2/P4): the guide chips it, the tuner names it, and a
+  // channel of a Plex source keeps its number in the 1000s. Null for a folder library
+  if (!db.prepare('PRAGMA table_info(channels)').all().some((c) => c.name === 'source_id')) db.exec('ALTER TABLE channels ADD COLUMN source_id INTEGER');
   // the medium the feed carries, as its pack declares it: `syncLiveChannels` reads it to give a music feed the
   // medium's chip instead of `Signature`, and a stream the owner pasted carries none (CHIP/C2)
   if (!db.prepare('PRAGMA table_info(live_streams)').all().some((c) => c.name === 'medium')) db.exec('ALTER TABLE live_streams ADD COLUMN medium TEXT');

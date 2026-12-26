@@ -99,3 +99,19 @@ test('the playlist and the guide agree on the tuner prefix', async () => {
   assert.equal(/"wbtv\./.test(list.body + epg.body), false, 'no pre-rename channel id survives');
 });
 
+// A lineup that lists both a folder Horror and a Plex Horror shows only names, so the source travels with
+// the channel in both the playlist entry and the guide's channel block (PLEX2/P4).
+test('a channel built from a media server names its source to the tuner', async () => {
+  const app = Fastify();
+  app.get('/api/epg', async () => ({ programmes: {} }));
+  const channels = [{ id: 4, kind: 'movie', name: 'Horror', number: 1000, source_name: 'Plex' }, { id: 5, kind: 'movie', name: 'Horror', number: 310 }];
+  registerIptvOut(app, { prepare: () => ({ all: () => channels }) }, () => null);
+  const list = await app.inject({ url: '/iptv/playlist.m3u' });
+  const epg = await app.inject({ url: '/iptv/epg.xml' });
+  await app.close();
+  assert.match(list.body, /tvg-chno="1000" tvg-name="Horror \(Plex\)"/);
+  assert.match(list.body, /tvg-chno="310" tvg-name="Horror"/);
+  assert.match(epg.body, /<channel id="videodyne\.4"><display-name>Horror<\/display-name><display-name>Plex<\/display-name><display-name>1000<\/display-name>/);
+  assert.match(epg.body, /<channel id="videodyne\.5"><display-name>Horror<\/display-name><display-name>310<\/display-name>/);
+});
+

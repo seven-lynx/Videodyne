@@ -11,6 +11,14 @@ here.
 
 ## [Unreleased]
 
+- **Plex channels sit in a block of their own.** A channel built from a Plex source leaves the local bands
+  for the 1000s - films 1000-1999, television 2000-2999, and a thousand per kind after that - and keeps the
+  plain name of the folder channel it mirrors, so a `Horror` from a folder and a `Horror` from Plex are two
+  entries, not one. The guide shows the server's name on a dim line under the channel and as a chip beside the
+  group chips, and the tuner puts it in `tvg-name` and in a second `<display-name>` so a lineup can tell them
+  apart. `channels.source_id` records the server. Proved by
+  `node --test test/groups.test.js test/channelnames.test.js test/guide-shape.test.js`.
+
 - **A Plex server is read from whichever of its addresses answers.** The account's connection list is
   walked local, then remote, then relay, and a network error or a server error moves on to the next
   address instead of spending every retry on the dead one; the address that answered is kept first for
