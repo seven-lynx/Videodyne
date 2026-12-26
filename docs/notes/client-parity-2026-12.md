@@ -156,7 +156,6 @@ Every Android TV line the audit found is closed in `139-tv-parity-fixes`; the on
 
 ### Android phone
 
-- **Android phone**: Next song beside Skip Ads on a music or radio rotation. Reference `public/app.js`.
 - **Android phone**: the music band under the grid and the radio screen's cover art, now-playing text, waveform and lyrics. Reference `public/app.js`.
 - **Android phone**: the `channelOverlap` and `duplicateItems` switches. Reference `public/app.js` (Setup, Channel assignment).
 

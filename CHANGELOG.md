@@ -11,6 +11,13 @@ here.
 
 ## [Unreleased]
 
+- **The Android phone app offers the next song on a music or radio rotation.** While a track airs with time left
+  the pane draws **Next song** beside the break pill, from the same server answer the television reads, and a tap
+  cuts the channel to its next track for every viewer of it through `POST /api/channels/:id/next`. A server that
+  refuses - the track is already ending, the channel is not a rotation, nobody is watching - says so in a
+  sentence, and a refusal hops nothing. Proved by `android\gradlew.bat -p android :app:testPhoneDebugUnitTest`;
+  not yet tapped on a phone.
+
 - **The Android phone app offers the next episode when one ends.** The end of an episode draws a card naming the
   one after it in the series' own order, with **Play now** and **Cancel**: Play starts it in the same pane with
   the voices, subtitle and rate the last one played with, and Cancel keeps the stopped picture and puts the card

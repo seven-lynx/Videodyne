@@ -324,6 +324,17 @@ private fun PlayerPane(vm: AppVm, t: WbtvTheme, full: Boolean, landscape: Boolea
                     .padding(horizontal = 14.dp, vertical = 6.dp),
             )
         }
+        // a rotation's next track, beside the break pill and under it when both are up: the same server answer
+        // the television draws, a tap cutting the channel to its next track for every viewer
+        if (vm.canNext) {
+            Text(
+                "⏭  Next song", color = t.selTxt, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = if (vm.canSkip) 56.dp else 12.dp, end = 12.dp)
+                    .clip(RoundedCornerShape(50)).background(t.accent.copy(alpha = .82f))
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { vm.nextSong() }
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
+            )
+        }
         if (controls) {
             val film = vm.playingVod
             val ch = vm.allChannels.firstOrNull { it.id == vm.playingId }

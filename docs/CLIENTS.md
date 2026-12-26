@@ -282,7 +282,9 @@ an AirPlay display could not be run from this Windows machine and remains the ph
   source change keep it, and a live channel's rate is the catch-up band's and never the chip's. An episode
   that ends draws a card naming the one after it, with **Play now** and **Cancel**: Play starts it in the same
   pane with the same voices, subtitle and rate, Cancel keeps the stopped picture, and a film or a last episode
-  draws nothing (`Episodes.after`, `UpNext.card`). Its settings
+  draws nothing (`Episodes.after`, `UpNext.card`). A music or radio rotation adds **Next song** beside the
+  break pill, drawn from the same answer's `canNext`, and a tap cuts every viewer of that channel to the next
+  track through `POST /api/channels/:id/next`; a refusal says so and hops nothing. Its settings
   screen carries Setup's two
   Channel assignment rows as well: a title that fits several channels, and one found in two libraries,
   each writing its one key through `PUT /api/settings` and re-reading the guide because both move titles

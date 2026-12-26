@@ -117,6 +117,21 @@ class ApiTest {
         assertEquals(84.0, answer.seconds, 0.0)
     }
 
+    @Test
+    fun theNextSongPillIsTheServersAnswerAndItsPressSaysWhatWasCut() {
+        // `src/skip.js:airingNow`: `canNext` is the whole verdict - a music or radio rotation, a track on air
+        // with time left - so the pill is drawn from it and from nothing the client measured itself.
+        assertTrue(NextSong.offered(json.decodeFromString<Airing>("""{"now":1764979200,"kind":"content","canNext":true}""")))
+        assertFalse(NextSong.offered(json.decodeFromString<Airing>("""{"now":1764979200,"kind":"content"}""")))
+        assertFalse(NextSong.offered(null)) // no answer yet is no pill
+        // what a tap reports: the seconds the cut saved, or the server's refusal - a 409 means the track was
+        // already ending, the channel is not a rotation, or nobody is watching, and none of those cut anything
+        assertEquals("Next song: cut 84s", NextSong.said(SkipAnswer(ok = true, seconds = 84.0)))
+        assertEquals("Next song", NextSong.said(SkipAnswer(ok = true, seconds = 0.0)))
+        assertEquals("The track is already ending", NextSong.said(SkipAnswer(ok = false, seconds = 0.0)))
+        assertEquals("Couldn't take the next track", NextSong.said(null))
+    }
+
     @Test fun aPausedChannelCarriesTheHoldOnItsOwnPlaylist() {
         // the server keeps a viewer for `pauseBufferMinutes` only when the request says so, and a client timer
         // dies with the screen, so the hold has to be the request itself (`src/server.js`)

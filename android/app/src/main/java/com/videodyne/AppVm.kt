@@ -391,7 +391,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
                 val answer = runCatching { api.airing(id) }.getOrNull()
                 if (playingId == id) {
                     canSkip = answer?.canSkip == true
-                    canNext = answer?.canNext == true
+                    canNext = NextSong.offered(answer)
                 }
             }
         }
@@ -1872,15 +1872,12 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         val cut = player.duration.takeIf { it != C.TIME_UNSET && player.isCurrentMediaItemLive } ?: 0L
         viewModelScope.launch {
             val answer = runCatching { api.next(id) }.getOrNull()
-            val said = when {
-                answer == null -> "Couldn't take the next track"
-                answer.seconds >= 1 -> "Next song: cut ${answer.seconds.toInt()}s"
-                else -> "Next song"
-            }
+            val said = NextSong.said(answer)
             toast = said
             delay(2500)
             if (toast == said) toast = null
-            if (answer != null) {
+            // a refusal cut nothing, so the picture is not hopped and the schedule is not read again
+            if (answer?.ok == true) {
                 skipResumeAtMs = cut // the tick hops once the window carries a cushion past the cut
                 refresh(false)       // the channel's evening moved back with the cut
             }
