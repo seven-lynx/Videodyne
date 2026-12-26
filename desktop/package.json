@@ -10,6 +10,7 @@
   "scripts": {
     "start": "electron .",
     "dist:win": "electron-builder --config ../packaging/electron-builder.yml --win portable nsis --publish never",
+    "dist:check": "electron-builder --config ../packaging/electron-builder.check.yml --win nsis --publish never",
     "dist:linux": "electron-builder --config ../packaging/electron-builder.yml --linux AppImage deb rpm --publish never",
     "dist:pi": "electron-builder --config ../packaging/electron-builder.yml --linux deb --arm64 --publish never",
     "dist:store": "electron-builder --config ../packaging/electron-builder.yml --win appx --publish never"

@@ -11,7 +11,8 @@ import { fileURLToPath } from 'node:url';
 // and puts it back after the new files land. These cases read the script as text: they prove the hooks
 // exist, in that order, and that the script never deletes the install root itself. They do not compile a
 // script and cannot - `scripts/installer-bin-check.mjs` is what proves a built installer keeps the
-// directory, and the segment's gate runs it.
+// directory. It is the opt-in command desktop/README.md documents (an install and an update, about ten
+// minutes), not something a commit runs.
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8').replace(/\r\n/g, '\n');
@@ -61,4 +62,13 @@ test('the installer never deletes the install root, because the binaries live in
 test('electron-builder still compiles that script into the installer', () => {
   assert.match(read('packaging/electron-builder.yml'), /^\s+include: \.\.\/packaging\/installer\.nsh$/m,
     'without nsis.include the hooks above are a file no build reads');
+});
+
+test('the README documents the installer check as an opt-in command', () => {
+  const readme = read('desktop/README.md');
+  assert.match(readme, /node scripts\\installer-bin-check\.mjs/, 'the command a reader types');
+  assert.match(readme, /npm --prefix desktop run dist:check/, 'the build it needs, one command');
+  assert.match(readme, /VideodyneCheck/, 'the copy it runs, named so a reader knows which app is being installed');
+  assert.match(readme, /uninstall key/, 'the sentence that says the installed copy\'s registration is not touched');
+  assert.match(readme, /refuses/i, 'and what makes it stop before anything is installed');
 });
