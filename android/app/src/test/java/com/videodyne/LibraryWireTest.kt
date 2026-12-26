@@ -228,6 +228,21 @@ class LibraryWireTest {
     }
 
     @Test
+    fun theWatchlistTheAppsWriteIsTheHouseholds() {
+        // `src/ondemand.js:451`: one household, one list. The rails already draw that list - `rows` folds
+        // `watchlistOf(house)` on every screen - so a client that read and wrote a list filed under its own
+        // install id answered its own button and no shelf anywhere. Both apps write the list the rail draws.
+        assertEquals("house", WatchRules.HOUSEHOLD)
+        val api = Api("192.168.1.110:8420", "s3cr3t")
+        // the route's own default and the household's name are the same list
+        assertEquals("/api/ondemand/watchlist", api.watchlistUrl())
+        assertEquals("/api/ondemand/watchlist?viewer=house", api.watchlistUrl(WatchRules.HOUSEHOLD))
+        assertEquals("/api/ondemand/watchlist?item=7&viewer=house", api.watchlistItemUrl(7, WatchRules.HOUSEHOLD))
+        // and a viewer who names themselves still writes their own list, which is not the shelf
+        assertEquals("/api/ondemand/watchlist?viewer=abc", api.watchlistUrl("abc"))
+    }
+
+    @Test
     fun aRuntimeThatIsNotWholeDecodesInWholeSeconds() {
         // `items.runtime` is REAL (`src/db.js:40`): the probe stores the 6087.518 seconds ffprobe measured, and
         // a series sums its episodes into 60870.21000000001. Reading either as an Int used to refuse the whole

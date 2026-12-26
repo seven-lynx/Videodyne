@@ -11,6 +11,14 @@ here.
 
 ## [Unreleased]
 
+- **The Android phone app's library saves a title to the watchlist.** A film's or an episode's sheet carries
+  **Add to Watchlist**, and **Remove from Watchlist** on a title already saved; either press writes the
+  household's list through `POST` and `DELETE /api/ondemand/watchlist`, and the **Watchlist** rail the server
+  folds above the shelves is read again, so the title is on it on the way back. The list is the household's
+  one list - the same the web library reads and writes - so a title saved on the phone stands in the browser
+  too, and a phone and a television cannot disagree about what is saved. Proved by
+  `android\gradlew.bat -p android :app:testPhoneDebugUnitTest`; not yet pressed on a phone.
+
 - **The Android TV app's settings carry Setup's two Channel assignment switches.** A title that fits several
   channels airs on every one of them or on the one whose tag is rarest, and the same film found in two
   libraries is kept twice, folded to one copy or folded to the folder copy - both are rows now, each writing

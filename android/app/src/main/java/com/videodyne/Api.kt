@@ -411,6 +411,16 @@ class Api(rawBase: String, val key: String = "") {
  * performs, which is the one thing a viewer needs before pressing it.
  */
 object WatchRules {
+    /**
+     * The one list the household shares (`src/ondemand.js:HOUSE_VIEWER`).
+     *
+     * The screens' rails fold this list by default, so a client that filed its saves under its own viewer
+     * id drew a shelf nothing would ever read: the button said saved, and Home showed no title. Both apps
+     * name this viewer explicitly, which is the same list the route defaults to and the same one the web
+     * page reads and writes.
+     */
+    const val HOUSEHOLD = "house"
+
     /** Is this title on the list the server just answered? */
     fun saved(list: Watchlist, item: Int): Boolean = list.items.any { it.id == item }
 

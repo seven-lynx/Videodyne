@@ -214,7 +214,11 @@ an AirPlay display could not be run from this Windows machine and remains the ph
   viewer's stored place), a series opens its page of seasons and episodes (`GET /api/shows/:id`), and an
   episode opens the same sheet. **Back** walks the tab a page at a time and then leaves it (`PhoneNav`), a film
   started from a tile plays in the pane above with its place written every ten seconds, and leaving the tab
-  hands the guide back - so no part of the library stays armed while a channel is on. The grid behind a rail's
+  hands the guide back - so no part of the library stays armed while a channel is on. The sheet of a film or
+  an episode carries **Add to Watchlist**, and **Remove from Watchlist** on one already saved: either press
+  writes the household's list through `POST` and `DELETE /api/ondemand/watchlist`, the same list the web
+  library reads and writes, and the **Watchlist** rail the server folds above the shelves is read again, so
+  the saved title stands in it on the way back. The grid behind a rail's
   **See all** is the one library page a phone does not draw.
 - **A fifth tab keeps films on the device.** **Downloads** is the one screen that asks the server for nothing:
   a film's sheet offers **Download** beside its play chips (drawn from the same `GET /vod/:id/verdict` answer

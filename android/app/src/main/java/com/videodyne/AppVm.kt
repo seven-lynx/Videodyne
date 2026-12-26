@@ -1195,7 +1195,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     fun loadWatchlist() {
         if (api.base.isEmpty()) { watchSaved = emptySet(); return }
         viewModelScope.launch {
-            val list = runCatching { api.watchlist(prefs.viewer) }.getOrNull() ?: return@launch
+            val list = runCatching { api.watchlist(WatchRules.HOUSEHOLD) }.getOrNull() ?: return@launch
             watchSaved = list.items.map { it.id }.toSet()
         }
     }
@@ -1211,7 +1211,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         val save = id !in watchSaved
         viewModelScope.launch {
             val answer = runCatching {
-                if (save) api.addToWatchlist(id, prefs.viewer) else api.removeFromWatchlist(id, prefs.viewer)
+                if (save) api.addToWatchlist(id, WatchRules.HOUSEHOLD) else api.removeFromWatchlist(id, WatchRules.HOUSEHOLD)
             }.getOrNull()
             if (answer == null) { say("Cannot update the watchlist"); return@launch }
             watchSaved = if (answer.watchlisted) watchSaved + id else watchSaved - id

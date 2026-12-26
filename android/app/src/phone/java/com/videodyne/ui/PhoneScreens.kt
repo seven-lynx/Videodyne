@@ -196,6 +196,16 @@ fun PhoneRoot(vm: PhoneAppVm) {
             // the sheet is the view model's, so a held row on the phone and a held OK on the television ask
             // the same question of the same state (`58-anod/a4`)
             vm.sheet?.let { s -> ItemSheet(vm, t, s) }
+            // what the view model just said - a title saved or removed, a rate stepped, a track cut - as one
+            // line over the screen: a tap gets the answer a key on the television gets, in the same words.
+            vm.toast?.let { said ->
+                Text(
+                    said, color = t.selTxt, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 56.dp)
+                        .clip(RoundedCornerShape(8.dp)).background(t.sel.copy(alpha = .92f))
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
         }
     }
 }
