@@ -51,7 +51,56 @@ sub vodPlay(itemId as dynamic, from as dynamic, duration as dynamic, title as st
     ' A film is the whole screen and the guide is not in the way of it, so it opens through the same pair a
     ' channel does: the node is configured while it holds nothing, then given its source.
     playerShut()
-    playerOpen(apiVodFileUrl(id), vodStreamFormat(container), at)
+    url = vodStreamUrl(m.playingVod, at)
+    format = vodStreamFormatOf(m.playingVod)
+    ' The HLS door takes the place in its own query; a file takes it as the node's playStart.
+    startAt = at
+    if format = "hls" then startAt = 0
+    playerOpen(url, format, startAt)
+    render()
+end sub
+
+' Is a track chosen for the film on screen? -1 audio is the file's own default and "off" is no burned
+' subtitle, which is the state every film has over /file; anything else is a choice the file route
+' cannot honour and the HLS door can (src/vod.js: startHls).
+function vodTrackChosen() as boolean
+    return m.vodAudio >= 0 or m.vodSubs <> "off"
+end function
+
+' What the picture is opened through: the file itself when nothing is chosen, because that is the route
+' this channel plays every day, and the HLS door with the audio and subtitle the viewer picked when
+' something is. One function for the first open and every re-open, so the two cannot disagree.
+function vodStreamUrl(v as object, at as dynamic) as string
+    if v = invalid then return ""
+    if not vodTrackChosen() then return apiVodFileUrl(v.item)
+    return apiVodHlsUrl(v.item, at, m.vodAudio, m.vodSubs)
+end function
+
+' The name the node is told the stream is. A chosen track comes back as HLS/fMP4, not as the file's own
+' container, and the node picks its demuxer from this name before it reads a byte.
+function vodStreamFormatOf(v as object) as string
+    if v = invalid then return ""
+    if vodTrackChosen() then return "hls"
+    return vodStreamFormat(v.container)
+end function
+
+' Applying a choice from the menu: the same place in the file, opened again through the door that
+' carries the track. Reopening is what a changed audio or subtitle track costs on a player with one
+' video node.
+sub vodTrackApply()
+    v = m.playingVod
+    if v = invalid then return
+    at = vodPosition()
+    m.vodMenu = invalid
+    if apiBase() = "" then return
+    url = vodStreamUrl(v, at)
+    format = vodStreamFormatOf(v)
+    startAt = at
+    if format = "hls" then startAt = 0
+    playerShut()
+    playerOpen(url, format, startAt)
+    m.buffering = true
+    m.lastReport = at
     render()
 end sub
 

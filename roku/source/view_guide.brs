@@ -303,6 +303,19 @@ sub drawRows(g as object, t as object)
         drawRow(g, t, row, pad, y0 + i * rowH, plateW, rowH)
     end for
     if m.nowX > 0 then mkRect(g, m.nowX, y0, 3, rowH * visible, t.now)
+    ' The band's window is its own, so its "now" is its own too: fifteen minutes of the row are tracks
+    ' that have played, and one line at that mark says where the band's axis begins (guideBandFrom).
+    bandTop = -1
+    bandBottom = -1
+    for i = 0 to visible - 1
+        row = first + i
+        if row >= rows then exit for
+        if guideBandChannel(m.channels[row]) then
+            if bandTop < 0 then bandTop = y0 + i * rowH
+            bandBottom = y0 + i * rowH + rowH
+        end if
+    end for
+    if bandTop >= 0 then mkRect(g, pad + plateW + guideBandBefore() * guideBandPx() / 60, bandTop, 3, bandBottom - bandTop, t.now)
 end sub
 
 sub drawRow(g as object, t as object, row as dynamic, x as dynamic, y as dynamic, plateW as dynamic, rowH as dynamic)
@@ -333,8 +346,102 @@ sub drawRow(g as object, t as object, row as dynamic, x as dynamic, y as dynamic
     nameText = ch.name
     if t.flat then nameText = UCase(nameText)
     mkLine(g, x + 76, y + 2, plateW - 84, rowH - 4, nameText, 20, nameColor)
-    drawRowCells(g, t, ch, row, x + plateW, y, guideWidth() - plateW, rowH)
+    ' A music or radio row is the band's: its own scale, and one box per track rather than one per
+    ' half-hour programme. The plate says which medium the row is on, because the axis under it is no
+    ' longer the ruler's.
+    if guideBandChannel(ch) then
+        drawBandCells(g, t, ch, row, x + plateW, y, guideWidth() - plateW, rowH)
+        mkLine(g, x + 10, y + rowH - lineFor(16) - 4, plateW - 20, lineFor(16), UCase(guideMedium(ch)), 16, numberColor)
+    else
+        drawRowCells(g, t, ch, row, x + plateW, y, guideWidth() - plateW, rowH)
+    end if
 end sub
+
+' The band's scale, the web's own number (public/guideband.js: MUSIC_PX): 24 pixels a minute, so one
+' row holds a little over an hour of tracks across the screen. The grid above stays at the ruler's.
+function guideBandPx() as integer
+    return 24
+end function
+
+' The band's window starts fifteen minutes back - BAND_BEFORE in the web's module - so a viewer sees
+' what has been playing as well as what is next and "now" stands at the same place on every band row.
+function guideBandBefore() as dynamic
+    return 15 * 60
+end function
+
+function guideBandFrom() as dynamic
+    return guideNow() - guideBandBefore()
+end function
+
+' Is any row on screen the band's? The footer says so under the grid, because the axis there is the
+' band's and not the ruler's, and a viewer who is told nothing reads the boxes as the grid's cells.
+function guideBandShown() as boolean
+    for each ch in m.channels
+        if guideBandChannel(ch) then return true
+    end for
+    return false
+end function
+
+' One band row: the tracks of a music or radio programme, one box per track, clipped to the band's
+' window. `trk` is the list the server already answers for these rows - [start, end, title, item]
+' (src/guide.js:41) - and a programme with none of it in the window falls back to its own half-hour box,
+' exactly as the web's bandCells() does, so a row is never blank.
+sub drawBandCells(g as object, t as object, ch as object, row as dynamic, x0 as dynamic, y as dynamic, w as dynamic, rowH as dynamic)
+    from = guideBandFrom()
+    to = from + w / guideBandPx() * 60
+    now = guideNow()
+    for each p in guideProgrammes(ch.id)
+        if p.end < from or p.start > to then continue for
+        trk = fieldOf(p, "trk", invalid)
+        drawn = 0
+        if type(trk) = "roArray" and trk.Count() > 0 then
+            for each x in trk
+                if type(x) = "roArray" and x.Count() > 2 then
+                    drawn = drawn + drawBandBox(g, t, row, p, x[0], x[1], textOf(x[2]), x0, y, w, rowH)
+                end if
+            end for
+        end if
+        if drawn = 0 then
+            drawn = drawBandBox(g, t, row, p, p.start, p.end, textOf(fieldOf(p, "title", "")), x0, y, w, rowH)
+        end if
+    end for
+end sub
+
+' One track on the band: its place from the band's window, its edges clipped to the row, dimmed once it
+' has played, and the one on air edged in the theme's accent. The title is drawn only when the box is
+' wide enough to carry one legibly, which is the same rule the grid's cells keep.
+function drawBandBox(g as object, t as object, row as dynamic, p as dynamic, startS as dynamic, endS as dynamic, title as string, x0 as dynamic, y as dynamic, w as dynamic, rowH as dynamic) as integer
+    from = guideBandFrom()
+    to = from + w / guideBandPx() * 60
+    now = guideNow()
+    at = startS
+    done = endS
+    if at < from then at = from
+    if done > to then done = to
+    if done <= at then return 0
+    left = x0 + (at - from) / 60 * guideBandPx()
+    boxW = (done - at) / 60 * guideBandPx() - 3
+    if boxW < 6 then return 0
+    if left + boxW > x0 + w then boxW = x0 + w - left
+    if boxW < 6 then return 0
+    selected = false
+    if row = m.selRow and m.selProg <> invalid then selected = p.id = m.selProg.id
+    fill = t.cell2
+    textColor = t.txt
+    if p.end <= now then
+        fill = t.past
+        textColor = t.dim
+    end if
+    if selected then
+        fill = t.sel
+        textColor = t.selTxt
+    end if
+    mkRect(g, left, y + 4, boxW, rowH - 8, fill)
+    if selected then mkBorder(g, left, y + 4, boxW, rowH - 8, t.selLine, 3)
+    if not t.flat and startS <= now and endS > now and not selected then mkBorder(g, left, y + 4, boxW, rowH - 8, t.accent, 2)
+    if boxW > 40 then mkLine(g, left + 6, y + 8, boxW - 12, lineFor(18), title, 18, textColor)
+    return 1
+end function
 
 sub drawRowCells(g as object, t as object, ch as object, row as dynamic, x0 as dynamic, y as dynamic, w as dynamic, rowH as dynamic)
     pxPerMin = w / m.spanMin
@@ -404,6 +511,9 @@ sub drawGuideFooter(g as object, t as object)
     end if
     mkLine(g, guidePadX(), y + 4, guideWidth(), lineFor(16), hint, 16, t.dim)
     if m.canSkip and m.playingId > 0 then mkLine(g, guidePadX(), y + 4 + lineFor(16), guideWidth(), lineFor(16), "An advert break is on air on the channel you are watching - hold OK over the picture to cut it.", 16, t.accent)
+    ' The band's rows are on another scale, and the ruler above them is the grid's: without this line a
+    ' viewer reads a track box as a half-hour programme that disagrees with the times above it.
+    if guideBandShown() then mkLine(g, guidePadX(), y + 4 + 2 * lineFor(16), guideWidth(), lineFor(16), "Music and radio rows: one box per track from fifteen minutes back, at 24 pixels a minute.", 16, t.dim)
 end sub
 
 ' The one place the reason is drawn. It used to be drawn twice - here and on the scene's own label - and

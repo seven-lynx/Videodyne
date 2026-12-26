@@ -840,8 +840,14 @@ test('a film is played from the file, because a Roku cannot open the pipe', () =
   assert.doesNotMatch(api, /apiPath\("stream"/, 'the channel asks for the pipe, which its player cannot open');
   assert.doesNotMatch(api, /apiVodUrl\(/, 'apiVodUrl() still chooses between two routes');
   const vod = read('source/vod.brs');
-  assert.match(vod, /playerOpen\(apiVodFileUrl\(id\), vodStreamFormat\(container\), at\)/,
-    'vodPlay() asks for something other than the file, or does not name its container and its start offset');
+  // With no track chosen a film is the file, the container the verdict named and the offset it stopped
+  // at; a chosen track is the same film through the HLS door (the case below).
+  assert.match(vod, /if not vodTrackChosen\(\) then return apiVodFileUrl\(v\.item\)/,
+    'vodPlay() asks for something other than the file when no track is chosen');
+  assert.match(vod, /format = vodStreamFormatOf\(m\.playingVod\)/,
+    'vodPlay() does not name the container the node is told the stream is');
+  assert.match(vod, /playerOpen\(url, format, startAt\)/,
+    'vodPlay() does not hand the node its URL, its format and its start offset');
   assert.match(vod, /^sub vodPlay\([\s\S]*?playerShut\(\)[\s\S]*?playerOpen\(/m,
     'a film is opened on a node that still holds a channel, so the surface is the channel\'s rectangle');
   assert.doesNotMatch(vod, /m\.video\.content =/, 'vodPlay() gives the video node its source behind playerOpen()\'s back');
@@ -1240,4 +1246,243 @@ test('both channel-assignment switches are rows a Roku can reach', () => {
   assert.match(saved, /fieldOf\(ctx, "key", ""\)/, 'the answer cannot tell which of the switches was written');
   assert.match(saved, /if whichKey = "channelOverlap" or whichKey = "duplicateItems" then[\s\S]*guideLoad\(\)/,
     'the guide keeps the plan the server had before the switch was written');
+});
+
+test('an episode that ends offers the next one, and a film or a last episode draws nothing', () => {
+  // The web player counts down **Up next in 10s** with **Play now** and **Cancel** at the end of an
+  // episode, drawn from the series' own order (`public/app.js`). The Roku ended on the last frame with
+  // no card and no way on. The card is built from the series page the episode was opened on - the one
+  // list this channel already holds - so the order it names is the order that page draws
+  // (`src/ondemand.js` orders a series by season, episode, id), and it is drawn over the stopped
+  // picture rather than starting anything: a film, and the last episode of a series, draw nothing.
+  const lib = read('source/library.brs');
+  const body = (name) => {
+    const hit = lib.match(new RegExp(`^(?:sub|function) ${name}\\([^)]*\\)[\\s\\S]*?\\r?\\nend (?:sub|function)`, 'm'));
+    assert.ok(hit, `source/library.brs has no ${name}()`);
+    return hit[0];
+  };
+  const next = body('libUpNext');
+  assert.match(next, /if Int\(fieldOf\(m\.playingVod, "showId", 0\)\) <= 0 then return invalid/,
+    'a film is given a card, and no film has a next episode');
+  assert.match(next, /Int\(fieldOf\(show, "id", 0\)\) <> Int\(fieldOf\(m\.playingVod, "showId", 0\)\)/,
+    'the card names an episode of a series that is not the one playing');
+  assert.match(next, /if season > wasSeason or \(season = wasSeason and number > wasNumber\) then/,
+    'the next episode is chosen by something other than the season and number the route orders by');
+  assert.match(lib, /^function libEpisodeTag\(/m, 'no helper spells S2E3 the way the card names it');
+  assert.match(body('libEpisodeTag'), /return "S" \+ Int\(season\)\.ToStr\(\) \+ "E" \+ Int\(number\)\.ToStr\(\)/,
+    'the card does not name the episode S2E3');
+  // A play from the series page is what stamps the series on the record the player keeps, because
+  // vodPlay() is handed a file and a container and nothing series-shaped (vod.brs).
+  assert.match(read('source/lib_chips.brs').match(/^sub libRunAction\(\)[\s\S]*?\nend sub/m)[0],
+    /vodPlay\(detail\.id, position, duration, detail\.title, container\)\s*\r?\n\s*libMarkEpisode\(detail\)/,
+    'the record of what is playing never learns which episode of which series it is');
+  const mark = body('libMarkEpisode');
+  assert.match(mark, /if Int\(fieldOf\(m\.playingVod, "item", 0\)\) <> Int\(fieldOf\(detail, "id", 0\)\) then return/,
+    'a page that is not the file on screen is stamped onto it');
+  assert.match(mark, /m\.playingVod\.showId = Int\(fieldOf\(detail, "showId", 0\)\)/,
+    'the series of the episode is never kept');
+  // The end of a film is where the card goes up, and the picture is not let go.
+  const player = read('source/player.brs');
+  const settle = player.match(/^sub playerSettle\(\)[\s\S]*?\nend sub/m)[0];
+  assert.match(settle, /if m\.playingVod <> invalid then\s*\r?\n\s*m\.upNext = libUpNext\(\)/,
+    'the player never asks which episode follows the one that just ended');
+  const ended = settle.slice(settle.indexOf('if m.endPending then'));
+  assert.ok(ended.indexOf('m.upNext = libUpNext()') < ended.indexOf('vodStop()'),
+    'the film is stopped and the library painted before the card is considered');
+  assert.match(ended, /if m\.upNext <> invalid then[\s\S]*?render\(\)[\s\S]*?return/,
+    'an episode with a next one leaves the picture for the library instead of drawing the card');
+  assert.doesNotMatch(ended, /vodPlay\(/, 'the next episode starts by itself');
+  for (const name of ['playerInit', 'playerTune', 'playerShut']) {
+    assert.match(player.match(new RegExp(`^(?:sub|function) ${name}\\([\\s\\S]*?\\r?\\nend (?:sub|function)`, 'm'))[0],
+      /m\.upNext = invalid/, `${name}() leaves a card standing over the next picture`);
+  }
+  // The card: what it is, its tag and title, and two buttons, drawn before the banner's own timer.
+  const osd = read('source/view_osd.brs');
+  assert.match(osd, /^sub drawUpNext\(/m, 'source/view_osd.brs has no drawUpNext(), so nothing draws the card');
+  const card = osd.match(/^sub drawUpNext\([\s\S]*?\r?\nend sub/m)[0];
+  assert.match(card, /"Up next"/, 'the card does not say it is the next episode');
+  assert.match(card, /libEpisodeTag\(/, 'the card names the next episode without its season and number');
+  assert.match(card, /labels = \["Play", "X"\]/, 'the card does not carry both buttons');
+  assert.match(card, /Int\(fieldOf\(up, "sel", 0\)\)/, 'the card is drawn with no button under the cursor');
+  const render = osd.match(/^sub renderOsd\(\)[\s\S]*?\r?\nend sub/m)[0];
+  assert.match(render, /if m\.upNext <> invalid then[\s\S]*?drawUpNext\(o, m\.theme\)[\s\S]*?return/,
+    'the card is hidden by the banner\'s five-second window, or drawn under the film\'s own line');
+  // The two buttons: Left and Right choose, OK presses, and Back is the X.
+  const keys = read('source/keys_player.brs');
+  const film = keys.match(/^function filmKey\([\s\S]*?\nend function/m)[0];
+  assert.match(film, /if m\.upNext <> invalid then return upNextKey\(key\)/,
+    'the film\'s keys reach the card only by accident');
+  const upKey = keys.match(/^function upNextKey\([\s\S]*?\nend function/m);
+  assert.ok(upKey, 'source/keys_player.brs has no upNextKey()');
+  assert.match(upKey[0], /m\.upNext\.sel = 1 - m\.upNext\.sel/, 'neither button can be chosen');
+  assert.match(upKey[0], /if key = "back" then[\s\S]*m\.upNext = invalid/,
+    'Back does not keep the stopped picture');
+  assert.match(read('source/keys.brs'), /if m\.upNext <> invalid then\s*\r?\n\s*upNextPress\(\)/,
+    'OK on the card presses nothing');
+  const press = keys.match(/^sub upNextPress\(\)[\s\S]*?\nend sub/m);
+  assert.ok(press, 'source/keys_player.brs has no upNextPress()');
+  assert.match(press[0], /if m\.upNext\.sel = 0 then[\s\S]*libPlayUpNext\(\)/, 'Play on the card does not play it');
+  assert.match(press[0], /m\.upNext = invalid/, 'X leaves the card over the stopped picture');
+  // Play asks the same verdict a page's Play asks before it opens a file, and the answer reaches the
+  // player through the one switch that carries every answer.
+  const play = body('libPlayUpNext');
+  assert.match(play, /netGet\("upNextPlay", apiPath\("verdict", up\.id\)/, 'Play asks for no verdict for the file');
+  assert.match(body('onNetUpNextPlay'), /vodPlay\(id, 0, duration, textOf\(fieldOf\(ctx, "title", ""\)\), container\)/,
+    'the card\'s Play does not open the file the verdict named');
+  assert.match(body('onNetUpNextPlay'), /libMarkEpisode\(ctx\)/, 'the second episode forgets its own series');
+  assert.match(read('source/net.brs'), /if name = "upNextPlay" then onNetUpNextPlay\(answers, ctx\)/,
+    'the verdict for the card\'s Play reaches no handler');
+});
+
+test('music and radio channels draw one box per track on the band\'s own scale', () => {
+  // The web's grid is five px a minute, and the Music band under it is drawn at 24 with one box per song
+  // over `now - 15m ... now + 2h`, a programme with no track list falling back to its own half-hour box
+  // (`public/guideband.js`). The Roku drew a music or radio channel as an ordinary half-hour row. A
+  // television has no room under a filled 1080-pixel grid, so the band is the bottom of the channel list:
+  // the music and radio channels in the filter sort after the others and draw from `trk`, the track list
+  // `/api/epg` already answers for them (`src/guide.js:41`).
+  const guide = read('source/guide.brs');
+  assert.match(guide, /^function guideBandChannel\(ch as object\) as boolean/m,
+    'source/guide.brs has no guideBandChannel(), so the band cannot tell its channels from the grid');
+  assert.match(guide.match(/^function guideBandChannel\([\s\S]*?\nend function/m)[0],
+    /if guideMedium\(ch\) = "music" or guideMedium\(ch\) = "radio" then return true/,
+    'the band asks a question the filter chips would not answer the same way');
+  const apply = guide.match(/^function guideOrdered\([\s\S]*?\nend function/m)[0];
+  assert.match(apply, /if guideBandChannel\(ch\) then\s*\r?\n\s*band\.Push\(ch\)/,
+    'a music or radio channel stays up among the television rows');
+  assert.match(apply, /for each ch in band\s*\r?\n\s*list\.Push\(ch\)/,
+    'the band is collected but never reaches the row list');
+  // The scale is the web's own number, and the window starts fifteen minutes back so the axis reads as
+  // "what has been playing" rather than as a second copy of the grid's three hours.
+  const osd = read('source/view_osd.brs');
+  const draw = read('source/view_guide.brs');
+  assert.match(draw, /^function guideBandPx\(\) as integer\s*\r?\n\s*return 24/m,
+    'the band has no scale of its own, or it is not the 24 px per minute the web draws');
+  assert.match(draw, /^function guideBandBefore\(\) as dynamic\s*\r?\n\s*return 15 \* 60/m,
+    'the band\'s window does not start fifteen minutes back (public/guideband.js: BAND_BEFORE)');
+  assert.match(draw, /^function guideBandFrom\(\) as dynamic/m, 'nothing works out where the band begins');
+  assert.match(draw, /^sub drawBandCells\(/m, 'source/view_guide.brs has no drawBandCells()');
+  const band = draw.match(/^sub drawBandCells\([\s\S]*?\r?\nend sub/m)[0];
+  assert.match(band, /trk = fieldOf\(p, "trk", invalid\)/, 'the band never reads the track list the server sends');
+  assert.match(band, /if type\(trk\) = "roArray" and trk\.Count\(\) > 0 then/,
+    'a programme with no track list is read as one that has one');
+  assert.match(band, /drawBandBox\(/, 'the band draws no box');
+  const box = draw.match(/^function drawBandBox\([\s\S]*?\r?\nend function/m);
+  assert.ok(box, 'source/view_guide.brs has no drawBandBox()');
+  assert.match(box[0], /guideBandPx\(\)/, 'a band box is placed on a scale the band does not name');
+  assert.match(box[0], /if at < from then/, 'a track that has already played is dropped instead of clipped');
+  assert.match(box[0], /if p.end <= now then/, 'a track that has played is drawn as one that is on');
+  assert.match(box[0], /t\.accent/, 'the track playing now has no edge of its own');
+  // The fallback the web keeps: a programme with no tracks is its own half-hour box.
+  assert.match(band, /drawBandBox\(g, t, row, p, p\.start, p\.end, textOf\(fieldOf\(p, "title", ""\)\)/,
+    'a music row with no track list draws nothing at all');
+  // One row's cells are the band's, decided in drawRow() where every row's are.
+  assert.match(draw, /if guideBandChannel\(ch\) then\s*\r?\n\s*drawBandCells\(/, 'a band channel is drawn as a grid row');
+  assert.match(draw, /if guideBandShown\(\) then/, 'nothing says on the screen that these rows are on another scale');
+  // A radio channel's picture is the server's own: the cover art, the now-playing text, the live
+  // waveform and the lyric line are drawn into the encoded stream (src/broadcaster.js:648-683), so this
+  // channel opens the same HLS route as any other and draws nothing of its own over it.
+  const player = read('source/player.brs');
+  assert.doesNotMatch(player, /radioStyle|waveform|drawtext/, 'the player paints a radio look of its own');
+  assert.match(player, /url = apiLiveUrl\(m\.playingId\)/, 'a channel is opened from something but the live route');
+  assert.match(read('source/api.brs'), /function apiLiveUrl\(channelId as dynamic\) as string\s*\r?\n\s*return apiUrl\(apiPath\("live", channelId\)/,
+    'the live URL is not the route every channel shares');
+});
+
+test('a film\'s Options lists its audio and subtitle tracks, and the pick is kept for the next episode', () => {
+  // The web's CC button lists a file's tracks from `GET /vod/:id/tracks` and redraws from the choice
+  // (`public/app.js`). A Roku cannot draw a WebVTT sidecar and cannot choose a track on a progressive
+  // file, so the one door that carries the choice is the HLS master the server now honours (`audio`,
+  // `subs=off`, `subs=<n>`, `subs=sidecar:<n>`; src/vod.js, issue #410). The menu is the Options key on
+  // the film's transport, and its Off entry is where a viewer takes the lines away again.
+  const api = read('source/api.brs');
+  assert.match(api, /tracks: "\/vod\/:id\/tracks"/, 'source/api.brs does not name the tracks route');
+  assert.match(api, /hls: "\/vod\/:id\/hls\/master\.m3u8"/, 'source/api.brs does not name the HLS master');
+  const hls = api.match(/^function apiVodHlsUrl\([\s\S]*?\nend function/m);
+  assert.ok(hls, 'nothing builds the HLS URL a track choice is carried on');
+  assert.match(hls[0], /apiUrl\(apiPath\("hls", itemId\) \+ q\)/,
+    'the track query is appended after the key instead of inside the URL apiUrl() builds');
+  assert.match(hls[0], /"&audio=" \+ Int\(audio\)\.ToStr\(\)/, 'the audio choice never reaches the URL');
+  assert.match(hls[0], /"&subs=" \+ subs/, 'the subtitle choice never reaches the URL');
+  // The player keeps the choice: -1 audio is the file's own default, and "off" is the no-lines state a
+  // film has today because /file draws no sidecar at all.
+  const player = read('source/player.brs');
+  const init = player.match(/^sub playerInit\(\)[\s\S]*?\nend sub/m)[0];
+  assert.match(init, /m\.vodAudio = -1/, 'the player starts with an audio track chosen');
+  assert.match(init, /m\.vodSubs = "off"/, 'the player starts by burning a subtitle');
+  assert.match(init, /m\.vodMenu = invalid/, 'a menu is left standing over the next picture');
+  const menu = player.match(/^sub playerTrackMenu\(\)[\s\S]*?\nend sub/m);
+  assert.ok(menu, 'source/player.brs has no playerTrackMenu(), so Options cannot ask for the tracks');
+  assert.match(menu[0], /netGet\("vodTracks", apiPath\("tracks", v\.item\)/, 'the menu never asks the server for the file\'s tracks');
+  assert.match(player, /^sub onNetVodTracks\(/m, 'source/player.brs has no onNetVodTracks()');
+  const answer = player.match(/^sub onNetVodTracks\([\s\S]*?\nend sub/m)[0];
+  assert.match(answer, /list = \[\{ kind: "off", label: "Off" \}\]/, 'the list has no Off entry, so the lines cannot be taken away');
+  assert.match(answer, /for each s in subs[\s\S]*kind: "subs"/, 'the file\'s subtitle tracks are not listed');
+  assert.match(answer, /for each a in audio[\s\S]*kind: "audio"/, 'the file\'s audio tracks are not listed');
+  assert.match(answer, /m\.vodMenu = \{ list: list, sel: sel \}/, 'the list never reaches the screen');
+  assert.match(player, /^function playerTrackLabel\(/m, 'a track has no name to list it by');
+  assert.match(player, /^function playerTrackIs\(/m, 'the menu cannot say which track is on');
+  assert.match(read('source/net.brs'), /if name = "vodTracks" then onNetVodTracks\(answers, ctx\)/,
+    'the tracks answer reaches no handler');
+  // The choice: Off takes the lines away, a subtitle names the track by the shape the route lists it,
+  // and an audio track is its index. Applying one re-opens the stream - that is the re-open the step
+  // asks for - and the file route is what a film plays through when nothing is chosen.
+  assert.match(player, /^sub vodMenuPress\(\)/m, 'source/player.brs has no vodMenuPress()');
+  const press = player.match(/^sub vodMenuPress\(\)[\s\S]*?\nend sub/m)[0];
+  assert.match(press, /m\.vodSubs = "off"/, 'Off does not take the lines away');
+  assert.match(press, /m\.vodSubs = "sidecar:" \+ entry\.index\.ToStr\(\)/, 'a sidecar is not named the way the route lists it');
+  assert.match(press, /m\.vodSubs = entry\.index\.ToStr\(\)/, 'an embedded subtitle is not named by its index');
+  assert.match(press, /m\.vodAudio = entry\.index/, 'an audio track choice is thrown away');
+  assert.match(press, /vodTrackApply\(\)/, 'a choice never re-opens the stream');
+  const film = read('source/keys_player.brs').match(/^function filmKey\([\s\S]*?\nend function/m)[0];
+  assert.match(film, /if m\.vodMenu <> invalid then return vodMenuKey\(key\)/, 'the menu\'s keys come from the transport');
+  assert.match(film, /if key = "options" then[\s\S]*playerTrackMenu\(\)/, 'Options during a film still only shows the banner');
+  const menuKey = read('source/keys_player.brs').match(/^function vodMenuKey\([\s\S]*?\nend function/m);
+  assert.ok(menuKey, 'source/keys_player.brs has no vodMenuKey()');
+  assert.match(menuKey[0], /m\.vodMenu\.sel = clampInt\(m\.vodMenu\.sel - 1/, 'Up does not move up the list');
+  assert.match(menuKey[0], /if key = "back" then[\s\S]*m\.vodMenu = invalid/, 'Back leaves the menu over the picture');
+  assert.match(read('source/keys.brs'), /if m\.vodMenu <> invalid then\s*\r?\n\s*vodMenuPress\(\)/, 'OK on the menu presses nothing');
+  // What a choice opens: the file route when nothing is chosen, and the HLS door with the pair the
+  // server honours when something is. The next episode opens the same way, which is what "kept" means.
+  const vod = read('source/vod.brs');
+  const chosen = vod.match(/^function vodTrackChosen\(\)[\s\S]*?\nend function/m);
+  assert.ok(chosen, 'source/vod.brs has no vodTrackChosen()');
+  assert.match(chosen[0], /return m\.vodAudio >= 0 or m\.vodSubs <> "off"/, 'a track with no lines counted as no choice');
+  const url = vod.match(/^function vodStreamUrl\([\s\S]*?\nend function/m);
+  assert.ok(url, 'source/vod.brs has no vodStreamUrl()');
+  assert.match(url[0], /if not vodTrackChosen\(\) then return apiVodFileUrl\(v\.item\)/, 'a film with no choice stopped playing from the file');
+  assert.match(url[0], /return apiVodHlsUrl\(v\.item, at, m\.vodAudio, m\.vodSubs\)/, 'a chosen track is not carried on the HLS door');
+  assert.match(vod.match(/^function vodStreamFormatOf\([\s\S]*?\nend function/m)[0], /if vodTrackChosen\(\) then return "hls"/,
+    'the node is told the HLS stream is the file\'s container');
+  assert.match(vod.match(/^sub vodPlay\([\s\S]*?\nend sub/m)[0], /playerOpen\(url, format, startAt\)/,
+    'vodPlay() opens something other than the URL the choice builds');
+  const apply = vod.match(/^sub vodTrackApply\([\s\S]*?\nend sub/m);
+  assert.ok(apply, 'source/vod.brs has no vodTrackApply()');
+  assert.match(apply[0], /playerOpen\(url, format, startAt\)/, 'a choice does not re-open the stream at the place it was');
+  // The menu itself, drawn whole and in one place, over the film's own banner.
+  const osd = read('source/view_osd.brs');
+  assert.match(osd, /^sub drawTrackMenu\(/m, 'source/view_osd.brs has no drawTrackMenu()');
+  const drawn = osd.match(/^sub drawTrackMenu\([\s\S]*?\r?\nend sub/m)[0];
+  assert.match(drawn, /"Subtitles and audio"/, 'the menu has no title a viewer can recognise');
+  assert.match(drawn, /on = idx = menu\.sel/, 'the menu draws no cursor');
+  assert.match(osd.match(/^sub renderOsd\(\)[\s\S]*?\r?\nend sub/m)[0], /if m\.vodMenu <> invalid then[\s\S]*?drawTrackMenu\(o, m\.theme\)[\s\S]*?return/,
+    'the menu is drawn under the banner, or hidden by its timer');
+});
+
+test('the parity audit keeps no Roku gap: what is not built carries its reason instead', () => {
+  // The December audit's `## Gaps` names only a capability with no reason in `docs/CLIENTS.md`; a line
+  // that has one belongs under `## Needs a ruling`, with the reason written down. Every Roku line here is
+  // now either built or ruled on - the film kept on the device is the last, and the ruling is that a
+  // Roku's writable storage is a small volatile cache with no durable home for a film. This case is what
+  // keeps the note from drifting back to a silent gap, the segment's own definition of done.
+  const note = fs.readFileSync(path.join(root, 'docs/notes/client-parity-2026-12.md'), 'utf8');
+  const gaps = note.slice(note.indexOf('## Gaps'), note.indexOf('## Needs a ruling'));
+  assert.ok(gaps.length > 0, 'the audit has no Gaps section, so nothing states where it was measured from');
+  const rokugaps = gaps.split(/\r?\n/).filter((l) => /^\s*-\s+\*\*Roku\*\*/.test(l));
+  assert.deepEqual(rokugaps, [], 'a Roku capability is listed as a gap with no reason');
+  const ruling = note.slice(note.indexOf('## Needs a ruling'));
+  assert.match(ruling, /\*\*Roku\*\*: a film kept on the device/,
+    'the film kept on the device is ruled on nowhere, so its absence has no reason a reader can find');
+  assert.match(ruling, /small\s+volatile cache/, 'the ruling does not say why a Roku keeps no film');
+  assert.match(ruling, /2026-12-25/, 'the ruling carries no date to read the decision against');
 });

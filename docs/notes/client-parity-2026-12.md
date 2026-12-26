@@ -53,12 +53,12 @@ paths it names are under `public/`.
 | The access key as a header on every request (Android and web) and as `?key=` (Roku) | `public/app.js` | `source/api.brs` | `main/java/com/videodyne/Api.kt` | `main/java/com/videodyne/Api.kt` |
 | The watchlist rail and its Add to Watchlist button | `public/app.js` | `source/library.brs` | - gap | - gap |
 | A search box over the library | `public/app.js` | `source/library.brs`, `source/lib_keys.brs` | - gap | - gap |
-| The music band under the grid, on its own 24 px scale | `public/app.js` | - gap | - gap | - gap |
-| The radio screen: cover art, now playing, live waveform, lyrics | `public/app.js` | - gap | - gap | - gap |
+| The music band under the grid, on its own 24 px scale | `public/app.js` | `source/view_guide.brs`, `source/guide.brs` - the band is the bottom of the channel list, since a 1080 grid has no room under it | - gap | - gap |
+| The radio screen: cover art, now playing, live waveform, lyrics | `public/app.js` | `source/player.brs` - the server's own encoded picture, played like any channel | - gap | - gap |
 | Next song beside Skip Ads on a music or radio rotation | `public/app.js` | `source/player.brs`, `source/view_osd.brs` | - gap | - gap |
-| The subtitle and audio menu for the file being played | `public/app.js`, `GET /vod/:id/tracks` | - gap: the settings screen carries `subtitleMode`, not this file's tracks | - gap | - gap |
+| The subtitle and audio menu for the file being played | `public/app.js`, `GET /vod/:id/tracks` | `source/player.brs`, `source/view_osd.brs` - over `/vod/:id/hls/master.m3u8`, which now carries the choice | - gap | - gap |
 | Playback speed, 0.5x to 2x | `public/app.js` | - stated: a `Video` node has no playback rate (the latency-ceiling bullet) | - gap | - gap |
-| Up next in 10s with Play now and Cancel at the end of an episode | `public/app.js` | - gap | - gap | - gap |
+| Up next in 10s with Play now and Cancel at the end of an episode | `public/app.js` | `source/player.brs`, `source/view_osd.brs`, `source/library.brs` - the card stands until it is answered, no countdown | - gap | - gap |
 | The two channel-assignment switches, `channelOverlap` and `duplicateItems` | `public/app.js` (Setup) | `source/settings.brs`, `source/settings_act.brs` | - gap | - gap |
 | Everything the server does before a frame arrives: scan, ad selection, idents, closedown, burned-in subtitles, HDHomeRun, XMLTV, status | `public/app.js` | server; `source/player.brs` plays the result | server; `tv/ui/Screens.kt` plays the result | server; `phone/ui/PhoneScreens.kt` plays the result |
 | Setup: libraries, sources, adverts, channels, tools | `public/app.js` | - stated: setup is the web UI's job | - stated | - stated |
@@ -148,10 +148,6 @@ implementation. None of these has a reason in `docs/CLIENTS.md`.
 
 ### Roku
 
-- **Roku**: keeping a film on the device - the Download action, the On this device rail and the place written back as it plays. Reference `main/java/com/videodyne/DownloadStore.kt` and `phone/ui/PhoneDownloads.kt`.
-- **Roku**: the subtitle and audio menu for the file being played, from `GET /vod/:id/tracks`. Reference `public/app.js`.
-- **Roku**: Up next in 10s, with Play now and Cancel, at the end of an episode. Reference `public/app.js`.
-- **Roku**: the music band under the grid and the radio screen's cover art, now-playing text, waveform and lyrics. Reference `public/app.js`.
 
 ### Android TV
 
@@ -177,8 +173,13 @@ implementation. None of these has a reason in `docs/CLIENTS.md`.
 
 ## Needs a ruling
 
-Two of the cells above are absences no line can close with code alone, and one is a deliberate shape
-whose reason is not written down where a client reads it:
+Two of the cells above are absences no line can close with code alone, one is a deliberate shape whose
+reason is not written down where a client reads it, and one has now been ruled on and stays absent:
+
+- **Roku**: a film kept on the device - the Download action, the On this device rail and the place
+  written back as it plays, which the reference holds in `main/java/com/videodyne/DownloadStore.kt` and
+  `phone/ui/PhoneDownloads.kt`. **Ruled on 2026-12-25**: not built. A Roku's writable storage is a small
+  volatile cache with no durable home for a film, so the gap is accepted rather than closed.
 
 - **Roku**: playback speed. `docs/CLIENTS.md` says a Roku's `Video` node has no playback rate, which is
   also why the channel carries no latency ceiling. If a speed control is wanted on the Roku it is a

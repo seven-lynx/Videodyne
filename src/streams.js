@@ -136,6 +136,28 @@ export function select(file, info, prefs) {
 }
 
 /**
+ * The ASS file to burn for one track a caller named, in the two shapes `/vod/:id/tracks` lists:
+ * `{ source: 'embedded', index }` is a text stream inside the file, `{ source: 'sidecar', file }` is a
+ * `.srt`/`.vtt` beside it. Same contract as `subtitleFile()` - a conversion already running answers
+ * null and is picked up by the next ask - because burning a subtitle always means an ASS file, and the
+ * HLS door has to be able to name the one the viewer picked rather than the server's default.
+ */
+export function trackSubtitle(file, size, pick, convertFn = convert) {
+  try {
+    if (pick.source === 'sidecar') {
+      const out = path.join(dir(), `${key(`${pick.file}|${fs.statSync(pick.file).mtimeMs}`)}.ass`);
+      if (fs.existsSync(out)) return out;
+      convertFn(['-i', pick.file], out);
+      return null;
+    }
+    const out = path.join(dir(), `${key(`${file}|${size}|${pick.index}`)}.ass`);
+    if (fs.existsSync(out)) return out;
+    convertFn(['-i', file, '-map', `0:s:${pick.index}`, '-c:s', 'ass'], out);
+    return null;
+  } catch { return null; }
+}
+
+/**
  * A path as the value of a filter option. An option ends at ':' and a backslash is an escape there, and ffmpeg
  * unescapes twice — once for the graph, once for the option — so a Windows drive letter needs two backslashes:
  * `C:/x` splits at the colon and `C\:/x` still reaches the filter as `C`; only `C\\:/x` survives. Measured on

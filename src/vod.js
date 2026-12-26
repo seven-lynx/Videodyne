@@ -31,7 +31,7 @@ import { cfg } from './config.js';
 import { getSettings } from './db.js';
 import { probe } from './media.js';
 import { globalArgs, heightFor, videoCodec, videoTail } from './hw.js';
-import { choose, filterPath, normLang, select } from './streams.js';
+import { choose, filterPath, normLang, select, trackSubtitle } from './streams.js';
 
 const low = (s) => (typeof s === 'string' ? s.trim().toLowerCase() : '');
 
@@ -428,31 +428,64 @@ export async function start({ db, item, pos = 0, profile = CLIENT_PROFILE, spawn
  * has been fetched; `stopVod()` removes them on a fatal shutdown.
  */
 export async function startHls({ db, item, pos = 0, profile = CLIENT_PROFILE, remote = true, uploadMbps = 0,
-  spawn: sp = spawn, probe: pr = probe, hlsRoot = path.join(cfg.tmpDir, 'vod-hls'), log = console.log } = {}) {
+  spawn: sp = spawn, probe: pr = probe, hlsRoot = path.join(cfg.tmpDir, 'vod-hls'), log = console.log,
+  audio, subs } = {}) {
   if (!item?.real) return { refused: 'no such file' };
   const info = await probeItem(item, pr);
   const settings = getSettings(db);
+  // The pair the master route already accepted: `audio` is the 0-based audio stream the viewer picked,
+  // and `subs` is `off` for none, `<n>` for the file's nth embedded text track, or `sidecar:<n>` for the
+  // nth subtitle file beside it - the two shapes `/vod/:id/tracks` lists (issue #410). Nothing asked
+  // leaves the server's own subtitle setting to decide, as it always did.
+  const pick = info ? hlsSubtitle(info, item.real, subs) : null;
+  const burn = pick ? pick.track : null;
+  const askedAudio = Number.isInteger(Number(audio)) && Number(audio) >= 0
+    && (!info?.audio?.length || Number(audio) < info.audio.length);
   const d = decisionFor(item, info, profile, settings, { remote, uploadMbps, hls: true });
   logDecision(log, item.id, d);
-  if (d.mode === 'direct') return { ...d, direct: true, refused: 'this file plays directly: fetch /vod/:id/file instead' };
+  // A track the viewer chose is something a direct copy cannot honour, so the door encodes the file
+  // rather than answering with the file it cannot add a track to. With nothing chosen, the ladder's own
+  // answer stands: a file that direct-plays is still the file.
+  if (d.mode === 'direct' && !burn && !askedAudio) {
+    return { ...d, direct: true, refused: 'this file plays directly: fetch /vod/:id/file instead' };
+  }
+  if (d.mode === 'direct') log(`[vod] item ${item.id ?? '?'} hls: a chosen track cannot be copied`);
   const cap = Number(settings.vodSessions) || 2;
   if (sessions.size + activeHls() >= cap) {
     return { ...d, refused: `at most ${cap} on-demand stream${cap === 1 ? '' : 's'} can play at once (the "simultaneous on-demand streams" setting): stop one and try again` };
   }
   const at = clampPos(pos, info?.duration);
-  const choice = info ? select(item.real, info, settings) : { audio: 0, subs: null };
+  const defaultChoice = info ? select(item.real, info, settings) : { audio: 0, subs: null };
+  const asked = Number(audio);
+  const audioIndex = Number.isInteger(asked) && asked >= 0 && (!info?.audio?.length || asked < info.audio.length)
+    ? asked : defaultChoice.audio;
+  // A named track is burned, so the file is encoded even when the ladder would have copied it: a remux
+  // with `-c copy` drops the filter and with it the subtitle the viewer asked for.
+  const burnFile = burn ? trackSubtitle(item.real, info?.size || item.size || 0, burn) : (pick ? null : defaultChoice.subs);
+  const forced = d.mode === 'direct';
+  const rung = forced
+    ? ladderRung({ height: info?.height, maxHeight: normalizeProfile(profile).maxHeight, capKbps: uploadCapKbps(settings.uploadMbps) })
+    : d.rung;
+  const out = forced
+    ? { ...d, mode: 'hls', transcodeReason: 'tracks', encode: 'transcode', rung }
+    : d;
+  // A copy cannot carry a filter, so a subtitle the caller wants - chosen, or the server's own setting -
+  // is one more reason to encode; the file to burn may still be converting, and the next ask burns it.
+  const burnWanted = burn ? true : (pick ? false : subtitleWanted(info, settings));
+  const encode = d.encode === 'remux' && !burnWanted ? 'remux' : 'transcode';
   const sid = nextSession++;
   const dir = path.join(hlsRoot, `${item.id ?? 'item'}_${sid}`);
   fs.mkdirSync(dir, { recursive: true });
-  const args = hlsArgs({ real: item.real, pos: at, mode: d.encode === 'remux' ? 'remux' : 'transcode', info,
-    audio: choice.audio, subs: choice.subs, height: d.rung?.height, dir });
+  const args = hlsArgs({ real: item.real, pos: at, mode: encode, info,
+    audio: audioIndex, subs: burnFile, height: rung?.height, dir });
   let child;
   try { child = sp(cfg.ffmpeg, args, { stdio: ['ignore', 'ignore', 'ignore'] }); } catch (e) {
     fs.rmSync(dir, { recursive: true, force: true });
     return { ...d, refused: `could not start the HLS stream: ${e.message}` };
   }
   const h = { sid, itemId: item.id, dir, child, finished: false, startedAt: Date.now(), pos: at,
-    mode: 'hls', transcodeReason: d.transcodeReason, rung: d.rung, uploadCapKbps: d.uploadCapKbps, timer: null };
+    mode: 'hls', transcodeReason: out.transcodeReason, rung, uploadCapKbps: out.uploadCapKbps, timer: null,
+    audio: audioIndex, subtitle: burn ? { ...burn } : null };
   hlsSessions.set(sid, h);
   const done = () => {
     if (h.finished) return;
@@ -465,7 +498,29 @@ export async function startHls({ db, item, pos = 0, profile = CLIENT_PROFILE, re
   };
   child.on('error', done);
   child.on('exit', done);
-  return { ...d, id: sid, dir, pos: at };
+  return { ...out, id: sid, dir, pos: at };
+}
+
+/**
+ * The subtitle the HLS door was asked to burn: `{ track: null }` for `subs=off`, `{ track: {source,
+ * index} }` or `{ track: {source, file} }` for one `/vod/:id/tracks` lists, and null when the caller
+ * named none and the server's own setting decides. A name that is not a track answers null, so the
+ * caller gets the default rather than an encoder started on nothing - the rule an audio index past the
+ * file already follows.
+ */
+function hlsSubtitle(info, real, subs) {
+  const said = low(subs);
+  if (said === '') return null;
+  if (said === 'off') return { track: null };
+  const side = /^sidecar:(\d+)$/.exec(said);
+  if (side) {
+    const f = sidecarsFor(real)[Number(side[1])];
+    return f ? { track: { source: 'sidecar', file: f.file } } : null;
+  }
+  if (!/^\d+$/.test(said)) return null;
+  const sub = info.subs?.[Number(said)];
+  if (!sub || !TEXT_SUBS.has(low(sub.codec))) return null;
+  return { track: { source: 'embedded', index: Number(said) } };
 }
 
 /** Stop every on-demand pipe and HLS session: `stopAll()` at a fatal error must not leave one behind. */
@@ -742,7 +797,9 @@ export function registerVod(app, db, { probe: pr = probe, spawn: sp = spawn, log
   /**
    * `GET /vod/:id/hls/master.m3u8?pos=` - the remote half of the ladder: an HLS/fMP4 stream at the
    * highest rung under the configured upload budget (80% of `uploadMbps`), with the chosen rung
-   * named in the master playlist and the log. A direct answer still points at `/file`.
+   * named in the master playlist and the log. `audio`, `subs` and `profile` are the pipe route's own
+   * parameters, honoured here too: the master playlist names one variant, so a track choice is made
+   * before the encoder starts (issue #410). A direct answer still points at `/file`.
    */
   app.get('/vod/:id/hls/master.m3u8', async (req, reply) => {
     const f = fileFor(db, req.params.id);
@@ -751,6 +808,7 @@ export function registerVod(app, db, { probe: pr = probe, spawn: sp = spawn, log
     const s = await startHls({
       db, item: f, pos: req.query.pos, profile: normalizeProfile(req.query?.profile),
       remote: requestRemote(req), uploadMbps: settings.uploadMbps, probe: pr, spawn: sp, hlsRoot, log,
+      audio: req.query.audio, subs: req.query.subs,
     });
     if (s.refused) {
       const body = { error: s.refused, ...(s.transcodeReason ? { transcodeReason: s.transcodeReason } : {}),
@@ -759,11 +817,14 @@ export function registerVod(app, db, { probe: pr = probe, spawn: sp = spawn, log
     }
     const r = s.rung;
     const width = Math.max(2, Math.round((r.height * 16 / 9) / 2) * 2);
+    // A player that logs in with `?key=` does not pass the key on to what a playlist names, so the
+    // variant line carries it - the rule the live route keeps for each segment line (`src/server.js`).
+    const key = req.query?.key ? `?key=${encodeURIComponent(req.query.key)}` : '';
     const manifest = `#EXTM3U
 #EXT-X-VERSION:7
 #EXT-X-INDEPENDENT-SEGMENTS
 #EXT-X-STREAM-INF:BANDWIDTH=${r.bitrate * 1000},RESOLUTION=${width}x${r.height},NAME="${r.height}p"
-/vod/${req.params.id}/hls/${s.id}/index.m3u8
+/vod/${req.params.id}/hls/${s.id}/index.m3u8${key}
 `;
     return reply.type('application/vnd.apple.mpegurl').header('cache-control', 'no-store').send(manifest);
   });
@@ -779,6 +840,15 @@ export function registerVod(app, db, { probe: pr = probe, spawn: sp = spawn, log
       return name === 'index.m3u8'
         ? reply.code(503).header('retry-after', '1').send({ error: 'the HLS stream is still starting' })
         : reply.code(404).send({ error: 'no such HLS file' });
+    }
+    if (name === 'index.m3u8' && req.query?.key) {
+      // The same rule one level down: the init segment and every fragment are relative names in the
+      // media playlist, and a relative URL drops the query string the player came in with.
+      const k = `?key=${encodeURIComponent(req.query.key)}`;
+      const pl = fs.readFileSync(file, 'utf8')
+        .replace(/URI="(init\.mp4)"/g, `URI="$1${k}"`)
+        .replace(/^(seg\d+\.m4s)$/gm, `$1${k}`);
+      return reply.type('application/vnd.apple.mpegurl').header('cache-control', 'no-store').send(pl);
     }
     return reply.type(name.endsWith('.m3u8') ? 'application/vnd.apple.mpegurl' : 'video/mp4')
       .header('cache-control', 'no-store').send(fs.createReadStream(file));

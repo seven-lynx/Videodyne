@@ -60,6 +60,11 @@ end sub
 
 ' A film's own transport: the arrows scrub, OK pauses, Back leaves the film and keeps the place.
 function filmKey(key as string, press as boolean) as boolean
+    ' A picture that has ended is answered by the card and nothing else: a seek on a file the node has
+    ' finished is a press with nothing to move.
+    if m.upNext <> invalid then return upNextKey(key)
+    ' The track menu owns the arrows while it is up, and Back closes it rather than leaving the film.
+    if m.vodMenu <> invalid then return vodMenuKey(key)
     if key = "left" or key = "rewind" then
         playerSeek(-30)
         return true
@@ -73,8 +78,8 @@ function filmKey(key as string, press as boolean) as boolean
         return true
     end if
     if key = "options" then
-        m.osdUntil = localSeconds() + 6
-        render()
+        ' Options during a film is the file's tracks, the way the web's CC button is.
+        playerTrackMenu()
         return true
     end if
     if key = "back" then
@@ -86,6 +91,55 @@ function filmKey(key as string, press as boolean) as boolean
     end if
     return false
 end function
+
+' The track menu's keys: Up and Down walk it, and Back closes it without changing anything - the rule
+' every dialog in this channel keeps, so a press cannot land on the picture behind it.
+function vodMenuKey(key as string) as boolean
+    if m.vodMenu = invalid then return false
+    if key = "up" then
+        m.vodMenu.sel = clampInt(m.vodMenu.sel - 1, 0, m.vodMenu.list.Count() - 1)
+        render()
+        return true
+    end if
+    if key = "down" then
+        m.vodMenu.sel = clampInt(m.vodMenu.sel + 1, 0, m.vodMenu.list.Count() - 1)
+        render()
+        return true
+    end if
+    if key = "back" then
+        m.vodMenu = invalid
+        render()
+        return true
+    end if
+    return true
+end function
+
+' The card's two buttons, chosen with Left and Right. OK is handled by handleOk() (keys.brs) because a
+' Roku reports it as a press and a release; Back is the X, which keeps the stopped picture where it is.
+function upNextKey(key as string) as boolean
+    if m.upNext = invalid then return false
+    if key = "left" or key = "right" then
+        m.upNext.sel = 1 - m.upNext.sel
+        render()
+        return true
+    end if
+    if key = "back" then
+        m.upNext = invalid
+        render()
+        return true
+    end if
+    return true
+end function
+
+sub upNextPress()
+    if m.upNext = invalid then return
+    if m.upNext.sel = 0 then
+        libPlayUpNext()
+        return
+    end if
+    m.upNext = invalid
+    render()
+end sub
 
 ' A channel number asked for in a dialog, because a Roku remote has no digits (plan D7). The dialog is
 ' closed before the number is used, and its text is read while it is still open - the close is what clears

@@ -15,6 +15,18 @@ sub renderOsd()
         o.visible = false
         return
     end if
+    ' The card at the end of an episode is not a banner: it stands until it is answered, so it is drawn
+    ' before the five-second window below can take it down, and nothing else is drawn under it.
+    if m.vodMenu <> invalid then
+        o.visible = true
+        drawTrackMenu(o, m.theme)
+        return
+    end if
+    if m.upNext <> invalid then
+        o.visible = true
+        drawUpNext(o, m.theme)
+        return
+    end if
     ' The banner is up for a few seconds after a key or a tune, while the picture is starting, and while it
     ' is paused; onTick() calls this once more when that window closes, which is what hides it (a banner left
     ' on screen is a picture a viewer cannot see). Nothing of the node's own state is drawn here any more:
@@ -116,5 +128,68 @@ sub drawVodBanner(o as object, t as object, x as dynamic, y as dynamic, w as dyn
     hint = "Left / Right 30 seconds  -  OK pauses  -  Back leaves the film and keeps the place"
     if m.paused then hint = "OK resumes  -  Left / Right 30 seconds  -  Back leaves the film"
     mkLine(o, x, y + 154, w, lineFor(16), hint, 16, t.dim)
+end sub
+
+' The card over a picture that has ended: the next episode by its own tag and title, and the two
+' buttons the web player calls Play now and Cancel - Play and X here, because the labels are drawn
+' rather than typed and a Roku remote carries no letters. Left and Right choose, OK presses, and Back
+' is the X (keys_player.brs: upNextKey, upNextPress).
+sub drawUpNext(o as object, t as object)
+    up = m.upNext
+    if up = invalid then return
+    w = 1100
+    h = 250
+    x = (1920 - w) / 2
+    y = 620
+    mkRect(o, x, y, w, h, t.panel)
+    mkBorder(o, x, y, w, h, t.frame, 2)
+    mkLine(o, x + 32, y + 22, w - 64, lineFor(22), "Up next", 22, t.accent)
+    line = textOf(fieldOf(up, "title", ""))
+    tag = libEpisodeTag(Int(fieldOf(up, "season", 0)), Int(fieldOf(up, "episode", 0)))
+    if tag <> "" then line = tag + " - " + line
+    mkLine(o, x + 32, y + 72, w - 64, lineFor(30), line, 30, t.txt)
+    labels = ["Play", "X"]
+    bx = x + 32
+    for i = 0 to 1
+        on = i = Int(fieldOf(up, "sel", 0))
+        fill = t.cell
+        if on then fill = t.sel
+        mkRect(o, bx, y + 158, 180, 50, fill)
+        if on then mkBorder(o, bx, y + 158, 180, 50, t.selLine, 3)
+        color = t.txt
+        if on then color = t.selTxt
+        mkLine(o, bx + 18, y + 158, 154, 50, labels[i], 22, color)
+        bx = bx + 196
+    end for
+end sub
+
+' A film's tracks, listed the way its Options asks for them: Off first, then every subtitle the file
+' carries and every audio stream, with the choice in force under the cursor. Nine lines at a time, so a
+' file with more keeps the cursor's own line on the screen.
+sub drawTrackMenu(o as object, t as object)
+    menu = m.vodMenu
+    if menu = invalid then return
+    w = 900
+    h = 540
+    x = (1920 - w) / 2
+    y = 290
+    mkRect(o, x, y, w, h, t.panel)
+    mkBorder(o, x, y, w, h, t.frame, 2)
+    mkLine(o, x + 32, y + 20, w - 64, lineFor(22), "Subtitles and audio", 22, t.accent)
+    rows = 9
+    last = menu.list.Count() - rows
+    if last < 0 then last = 0
+    first = clampInt(menu.sel - 4, 0, last)
+    for i = 0 to rows - 1
+        idx = first + i
+        if idx >= menu.list.Count() then exit for
+        rowY = y + 76 + i * 44
+        on = idx = menu.sel
+        if on then mkRect(o, x + 16, rowY, w - 32, 44, t.sel)
+        color = t.txt
+        if on then color = t.selTxt
+        mkLine(o, x + 32, rowY, w - 64, 44, menu.list[idx].label, 20, color)
+    end for
+    mkLine(o, x + 32, y + h - 48, w - 64, lineFor(16), "Up / Down choose  -  OK applies  -  Back closes", 16, t.dim)
 end sub
 

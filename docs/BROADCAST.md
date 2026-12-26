@@ -69,7 +69,7 @@ or a comma in it is otherwise a filtergraph injection (`textFile`, `:551`).
 
 ## 4. Paths, fonts and the colon rule
 
-`filterPath` (`streams.js:144`) turns a Windows path into something ffmpeg's filter parser can read:
+`filterPath` (`streams.js:166`) turns a Windows path into something ffmpeg's filter parser can read:
 forward slashes, and **every colon doubled**, because ffmpeg unescapes the graph and then the option —
 a drive letter needs two backslashes to survive both passes. A path without a colon is byte-identical,
 so the Linux container is unaffected.

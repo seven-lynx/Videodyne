@@ -304,6 +304,97 @@ function libWatchBody(itemId as dynamic) as string
     return "{" + Chr(34) + "item" + Chr(34) + ":" + Int(itemId).ToStr() + "}"
 end function
 
+' What the player is holding, in the words the series page uses: vodPlay() is handed a file, a container
+' and a start offset (vod.brs), so the series an episode belongs to is stamped here, on the record the
+' player keeps, and only while the file on screen is the one this page started.
+sub libMarkEpisode(detail as dynamic)
+    if detail = invalid or m.playingVod = invalid then return
+    if Int(fieldOf(m.playingVod, "item", 0)) <> Int(fieldOf(detail, "id", 0)) then return
+    m.playingVod.showId = Int(fieldOf(detail, "showId", 0))
+    m.playingVod.season = Int(fieldOf(detail, "season", 0))
+    m.playingVod.episode = Int(fieldOf(detail, "episode", 0))
+end sub
+
+' The episode after the one that just ended, from the series page it was opened on: the first one whose
+' season and number come after its own, which is the order /api/shows/:id answers in
+' (src/ondemand.js:series). A film and the last episode of a series answer invalid, and so does an
+' episode whose series page is no longer in hand - no card, rather than one naming a guess.
+function libUpNext() as dynamic
+    v = m.playingVod
+    if v = invalid then return invalid
+    if Int(fieldOf(m.playingVod, "showId", 0)) <= 0 then return invalid
+    show = m.libSeries
+    if show = invalid then return invalid
+    if Int(fieldOf(show, "id", 0)) <> Int(fieldOf(m.playingVod, "showId", 0)) then return invalid
+    wasSeason = Int(fieldOf(v, "season", 0))
+    wasNumber = Int(fieldOf(v, "episode", 0))
+    best = invalid
+    for each ep in libEpisodes()
+        season = Int(fieldOf(ep, "season", 0))
+        number = Int(fieldOf(ep, "episode", 0))
+        if season > wasSeason or (season = wasSeason and number > wasNumber) then
+            if best = invalid then
+                best = ep
+            else
+                bs = Int(fieldOf(best, "season", 0))
+                bn = Int(fieldOf(best, "episode", 0))
+                if season < bs or (season = bs and number < bn) then best = ep
+            end if
+        end if
+    end for
+    if best = invalid then return invalid
+    return {
+        id: Int(fieldOf(best, "id", 0))
+        title: textOf(fieldOf(best, "title", ""))
+        season: Int(fieldOf(best, "season", 0))
+        episode: Int(fieldOf(best, "episode", 0))
+        showId: Int(fieldOf(v, "showId", 0))
+        sel: 0
+    }
+end function
+
+' S2E3, the tag the series page and the card both name an episode by, and nothing at all for an item
+' that carries no season or number.
+function libEpisodeTag(season as dynamic, number as dynamic) as string
+    if Int(season) <= 0 or Int(number) <= 0 then return ""
+    return "S" + Int(season).ToStr() + "E" + Int(number).ToStr()
+end function
+
+' Play on the card: the verdict says what the file is, exactly as a page's Play asks it, and the answer
+' opens it from the beginning - a next episode is not a resume.
+sub libPlayUpNext()
+    up = m.upNext
+    if up = invalid then return
+    m.upNext = invalid
+    netGet("upNextPlay", apiPath("verdict", up.id), "upNextPlay", {
+        id: up.id
+        title: up.title
+        season: up.season
+        episode: up.episode
+        showId: up.showId
+    })
+end sub
+
+sub onNetUpNextPlay(answers as object, ctx as object)
+    answer = netAnswer(answers, "upNextPlay")
+    id = Int(fieldOf(ctx, "id", 0))
+    if not answer.ok or answer.data = invalid then
+        playerToast("Cannot start the next episode.")
+        render()
+        return
+    end if
+    if textOf(fieldOf(answer.data, "mode", "")) = "" then
+        playerToast("That episode is not playable.")
+        render()
+        return
+    end if
+    container = textOf(fieldOf(answer.data, "container", ""))
+    duration = Int(fieldOf(answer.data, "duration", 0))
+    vodPlay(id, 0, duration, textOf(fieldOf(ctx, "title", "")), container)
+    libMarkEpisode(ctx)
+    render()
+end sub
+
 sub onNetWatchSave(answers as object, ctx as object)
     answer = netAnswer(answers, "watchSave")
     if not answer.ok then

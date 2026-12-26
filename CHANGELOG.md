@@ -11,6 +11,34 @@ here.
 
 ## [Unreleased]
 
+- **A Roku film's Options lists its audio and subtitle tracks.** Off first, then every subtitle the file
+  carries and every audio stream, from `GET /vod/:id/tracks`; choosing one re-opens the film at the same
+  place through `/vod/:id/hls/master.m3u8`, because a Roku draws no WebVTT sidecar and a progressive file
+  gives it no track menu. The choice is kept for the next episode. The HLS door now honors `audio` and
+  `subs` - `off`, an embedded text track's index, or `sidecar:<n>` - and encodes a file that would have
+  direct-played when a track is asked for, since a copy cannot carry one. Proved by
+  `node --test test/vod.test.js` and `node --test test/roku-client.test.js`; not walked on a Roku.
+
+- **The HLS film stream carries the access key into its playlists.** A player that logs in with `?key=`
+  does not pass it on to what a playlist names, so on a server with a password the variant, the init
+  segment and every fragment were refused; the master now names its variant with the key and the media
+  playlist names each of its segments with it, as the live route already did. Proved by
+  `node --test test/vod.test.js`.
+
+- **The Roku's guide draws music and radio channels as a band of tracks.** Those rows now sort after the
+  television ones and place one box per track on the band's own 24-pixels-a-minute scale, starting fifteen
+  minutes back, so what has played, what is on and what comes next read as one line; a program whose
+  track list has not arrived yet draws its half-hour box instead of nothing, and the hint under the grid
+  says the rows are on another scale. A radio station's cover art, now-playing text, live waveform and
+  lyric line are the server's own picture, which this channel plays like any other. Proved by
+  `node --test test/roku-client.test.js`; the band has not been seen on a Roku.
+
+- **The Roku offers the next episode when one ends.** The card names it **S2E3 - Title**, from the series
+  page the episode was opened on, with **Play** and **X**; Play opens the next file through the verdict
+  the server already answers, and X keeps the stopped picture. A film and the last episode of a series
+  draw nothing, and nothing starts by itself. Proved by `node --test test/roku-client.test.js`; the card
+  has not been seen on a Roku.
+
 - **The Roku's settings screen carries Setup's two Channel assignment switches.** A title that fits several
   channels airs on every one of them or on the one whose tag is rarest, and the same film found in two
   libraries is kept twice, folded to one copy or folded to the folder copy - both are rows now, each
