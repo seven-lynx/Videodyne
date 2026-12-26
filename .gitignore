@@ -10,6 +10,9 @@ config/
 
 desktop/node_modules/
 desktop/dist/
+# the installer check's own build: same app, different identity and directory, so a run can never be
+# mistaken for a release artefact (`packaging/electron-builder.check.yml`)
+desktop/dist-check/
 # what packaging/prepare.cjs stages for the installer: node, the server tree, a font (D4)
 packaging/payload/
 # and the dependency pins it renders from desktop/deps.js for the NSIS page (DEPI): generated each pack

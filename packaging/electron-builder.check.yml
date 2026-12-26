@@ -1,0 +1,29 @@
+# The installer check's build (segment 141): the same app packed under its own identity, so that
+# scripts/installer-bin-check.mjs can install, update and uninstall it on a machine where the real copy
+# is installed without either one seeing the other. NSIS derives the uninstall key from UUID.v5(appId)
+# (app-builder-lib/out/targets/nsis/NsisTarget.js:147), so `appId` below is what keeps the two apart;
+# `productName` and `shortcutName` keep the installed folder, the window title and the shortcut names
+# apart as well. Nothing else is restated: `extends` inherits packaging/electron-builder.yml's prepare
+# hook, its NSIS include (the resources/bin preserve hook the check proves), its extra resources and its
+# publish settings. Paths are relative to desktop/, like every key that file holds.
+appId: com.videodyne.desktop.installercheck
+productName: VideodyneCheck
+extends: ../packaging/electron-builder.yml
+
+directories:
+  output: dist-check
+
+# A setup is all the check runs. The portable exe would be a second artefact with no run behind it.
+win:
+  target:
+    - nsis
+
+nsis:
+  shortcutName: VideodyneCheck
+  # No shortcut at all: a shortcut the check creates is a shortcut it has to find and delete, and the
+  # real one carries the real app's name. This is the by-construction half of "the check leaves nothing".
+  createStartMenuShortcut: false
+  createDesktopShortcut: false
+  # A silent install never launches the app; this keeps a double-clicked check installer from doing it.
+  runAfterFinish: false
+  artifactName: VideodyneCheck-Desktop-${version}-win-setup.${ext}
