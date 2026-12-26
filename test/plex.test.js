@@ -32,6 +32,12 @@ const EPISODES = [
   { ratingKey: '2002', type: 'episode', title: 'Second', duration: 1800123, grandparentRatingKey: '1001', grandparentTitle: 'Great Show', parentIndex: 1, index: 2, updatedAt: 112, Media: [{ Part: [{ key: '/library/parts/302/1700000001/second.mkv' }] }] },
   { ratingKey: '2003', type: 'episode', title: 'No part', duration: 1800000, grandparentRatingKey: '1001' }, // nothing to play: skipped
 ];
+const TRACKS = [
+  { ratingKey: '4001', type: 'track', title: 'Neon Rain', grandparentTitle: 'The Static', parentTitle: 'Night Drive', duration: 210000, updatedAt: 500, Genre: [{ tag: 'Rock' }], Media: [{ Part: [{ key: '/library/parts/900/1700000400/neon.mp3' }] }] },
+  { ratingKey: '4002', type: 'track', title: 'Neon Rain (Live)', grandparentTitle: 'The Static', parentTitle: 'Live at the Hall', duration: 240000, updatedAt: 501, Genre: [{ tag: 'Rock' }], Media: [{ Part: [{ key: '/library/parts/901/1700000401/neon-live.mp3' }] }] },
+  { ratingKey: '4003', type: 'track', title: 'Paper Moon', grandparentTitle: 'Velvet Hours', parentTitle: 'Slow Light', duration: 260000, updatedAt: 502, Genre: [{ tag: 'Rock' }], Media: [{ Part: [{ key: '/library/parts/902/1700000402/paper.mp3' }] }] },
+];
+
 const MOVIES = [
   { ratingKey: '101', type: 'movie', title: 'A Film', year: 1999, duration: 5400000, studio: 'Warner Bros.', thumb: '/library/metadata/101/thumb/1', updatedAt: 222, Genre: [{ tag: 'Horror' }], Media: [{ Part: [{ key: '/library/parts/141/1699999999/film.mkv' }] }] },
 ];
@@ -39,7 +45,7 @@ const MOVIES = [
 const jsonRes = (o, code = 200) => ({ ok: code < 400, status: code, json: async () => o });
 const binRes = (b) => ({ ok: true, status: 200, arrayBuffer: async () => b });
 
-function fake({ down = false, episodes = EPISODES, movies = MOVIES, token = 'tok1', sections, collections = [] } = {}) {
+function fake({ down = false, episodes = EPISODES, movies = MOVIES, tracks = TRACKS, token = 'tok1', sections, collections = [] } = {}) {
   const seen = [];
   const f = async (u, opts = {}) => {
     seen.push({ url: u, headers: opts.headers || {} });
@@ -51,6 +57,7 @@ function fake({ down = false, episodes = EPISODES, movies = MOVIES, token = 'tok
       { key: '1', type: 'movie', title: 'Films' }, { key: '2', type: 'show', title: 'Shows' }, { key: '3', type: 'artist', title: 'Music' }] } });
     if (pathname === '/library/sections/2/all') return jsonRes({ MediaContainer: { totalSize: episodes.length, Metadata: episodes } });
     if (pathname === '/library/sections/1/all') return jsonRes({ MediaContainer: { totalSize: movies.length, Metadata: movies } });
+    if (pathname === '/library/sections/3/all') return jsonRes({ MediaContainer: { totalSize: tracks.length, Metadata: tracks } });
     if (pathname === '/library/sections/1/collections') return jsonRes({ MediaContainer: { Metadata: collections.map((c) => ({ ratingKey: c.ratingKey, title: c.title })) } });
     const coll = /^\/library\/sections\/1\/collections\/([^/]+)\/children$/.exec(pathname);
     if (coll) { const c = collections.find((x) => String(x.ratingKey) === coll[1]); return jsonRes({ MediaContainer: { Metadata: c ? c.members : [] } }); }
@@ -67,7 +74,7 @@ const setup = () => {
   const db = openDb(base);
   db.prepare('INSERT INTO sources(kind,name,url,token) VALUES(?,?,?,?)').run('plex', 'Test Plex', PLEX, 'tok1');
   const add = (name, key, type) => Number(db.prepare('INSERT INTO libraries(name,path,type) VALUES(?,?,?)').run(name, `ms://1/${key}`, type).lastInsertRowid);
-  return { db, base, tv: add('Shows', '2', 'tv'), films: add('Films', '1', 'movies') };
+  return { db, base, tv: add('Shows', '2', 'tv'), films: add('Films', '1', 'movies'), music: add('Music', '3', 'radio') };
 };
 const scan = (db, lib, key, doFetch, progress = { files: 0, changed: 0 }) =>
   scanPlex(db, db.prepare('SELECT * FROM libraries WHERE id=?').get(lib), db.prepare('SELECT * FROM sources WHERE id=1').get(), key, progress, { safeRemovals, fetch: doFetch });
@@ -83,13 +90,13 @@ test('the part key is the stored path, and the token lives only in the URL ffmpe
   assert.equal(resolveMedia(db, '/mnt/tv/a.mkv'), '/mnt/tv/a.mkv'); // plain files still pass through
 });
 
-test('a Plex server offers its film and TV sections, and the token never travels in a URL', async () => {
+test('a Plex server offers its film, TV and music sections, and the token never travels in a URL', async () => {
   const f = fake();
   const d = await discoverPlex(PLEX, 'tok1', { doFetch: f });
   assert.equal(d.name, 'Test Plex');
   assert.equal(d.kind, 'plex');
   assert.equal(d.userId, 'abc');
-  assert.deepEqual(d.views, [{ id: '1', name: 'Films', type: 'movies' }, { id: '2', name: 'Shows', type: 'tv' }]); // music dropped
+  assert.deepEqual(d.views, [{ id: '1', name: 'Films', type: 'movies' }, { id: '2', name: 'Shows', type: 'tv' }, { id: '3', name: 'Music', type: 'radio' }]);
   assert.ok(f.seen.every((s) => s.headers['X-Plex-Token'] === 'tok1'), 'the token is a header on every call');
   assert.ok(f.seen.every((s) => !s.url.includes('tok1')), 'and never in a URL');
 });
@@ -101,9 +108,15 @@ test('a wrong token and an unreachable server say which one it was', async () =>
   await assert.rejects(discoverPlex(PLEX, '', { doFetch: fake() }), /Plex token/);
 });
 
-test('a server with only music says so, rather than offering a section it cannot add', async () => {
+test('a server with only music offers that section as radio', async () => {
   const f = fake({ sections: [{ key: '3', type: 'artist', title: 'Music' }] });
-  await assert.rejects(discoverPlex(PLEX, 'tok1', { doFetch: f }), /not supported/);
+  const d = await discoverPlex(PLEX, 'tok1', { doFetch: f });
+  assert.deepEqual(d.views, [{ id: '3', name: 'Music', type: 'radio' }]);
+});
+
+test('a server with no library of any kind still says so', async () => {
+  const f = fake({ sections: [{ key: '4', type: 'photo', title: 'Photos' }] });
+  await assert.rejects(discoverPlex(PLEX, 'tok1', { doFetch: f }), /no film, TV or music/);
 });
 
 test('a TV section becomes a show and its episodes, and a second scan changes nothing', async () => {
@@ -349,6 +362,26 @@ const FIVE = Array.from({ length: 5 }, (_, i) => ({
   ratingKey: `30${i}`, type: 'movie', title: `Slasher ${i + 1}`, year: 1980 + i, duration: 5400000, updatedAt: 300 + i,
   Genre: [{ tag: 'Horror' }], Media: [{ Part: [{ key: `/library/parts/50${i}/1700000200/film${i}.mkv` }] }],
 }));
+
+test('a Plex music section scans into tracks that build a radio station', async () => {
+  const { db, music } = setup();
+  await scan(db, music, '3', fake());
+  const rows = db.prepare("SELECT * FROM items WHERE kind='track' ORDER BY title").all();
+  assert.equal(rows.length, 3, 'every track is stored');
+  assert.equal(rows[0].probed, 1, 'the API duration is trusted');
+  assert.equal(rows[0].artist, 'The Static');
+  assert.equal(rows[0].album, 'Night Drive');
+  assert.equal(rows[0].runtime, 210);
+  assert.equal(rows[0].path, 'ms://1/900/1700000400/neon.mp3');
+  const { inferChannels } = await import('../src/channels.js');
+  inferChannels(db);
+  const radio = db.prepare("SELECT key, auto_name AS name, item_count FROM channels WHERE kind='radio' AND item_count>0").all();
+  assert.ok(radio.length >= 1, 'no radio station was built from the tracks');
+  // and it plays from its part URL, the token in the query and nowhere else
+  const { resolveMedia } = await import('../src/mediaserver.js');
+  assert.equal(resolveMedia(db, rows[0].path), 'http://plex.test:32400/library/parts/900/1700000400/neon.mp3?X-Plex-Token=tok1');
+  db.close();
+});
 
 test('a Plex collection becomes a channel the planner and three rescans leave alone', async () => {
   const doFetch = fake({ movies: [...MOVIES, ...FIVE], collections: [{ ratingKey: '900', title: 'Slasher Night', members: FIVE }] });

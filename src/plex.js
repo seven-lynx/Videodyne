@@ -163,8 +163,8 @@ const SECTION_TYPE = { movie: 'movies', show: 'tv', artist: 'radio' };
 
 /**
  * Check a server and its token; returns what can be added. `views` has the same shape as the Jellyfin answer
- * ({id, name, type}), so Setup needs no Plex branch: only film and TV sections are offered, and a server with
- * neither says so instead of showing sections that cannot be added.
+ * ({id, name, type}), so Setup needs no Plex branch: its film, TV and music sections are all offered - music as a
+ * radio library, the same shape Navidrome produces - and a server with none of them says so.
  */
 export async function discoverPlex(url, token, { doFetch = fetch, clientId, conns } = {}) {
   const src = { url, token: String(token || '').trim(), kind: 'plex', clientId, ...(conns ? { conns } : {}) };
@@ -174,9 +174,9 @@ export async function discoverPlex(url, token, { doFetch = fetch, clientId, conn
   const all = arr((await plexGet(src, '/library/sections', { doFetch }))?.MediaContainer?.Directory);
   if (!all.length) throw new Error('the server has no libraries');
   const views = all
-    .filter((d) => SECTION_TYPE[d.type] === 'movies' || SECTION_TYPE[d.type] === 'tv')
+    .filter((d) => ['movies', 'tv', 'radio'].includes(SECTION_TYPE[d.type]))
     .map((d) => ({ id: String(d.key), name: d.title || '', type: SECTION_TYPE[d.type] }));
-  if (!views.length) throw new Error('this Plex server has no film or TV libraries (music sections are not supported yet)');
+  if (!views.length) throw new Error('this Plex server has no film, TV or music libraries');
   return {
     kind: 'plex', url: src.url,
     name: who.friendlyName || 'Plex', product: 'Plex', version: who.version || '',
@@ -263,9 +263,10 @@ function plexStreams(media, part) {
  */
 export async function scanPlex(db, lib, src, sectionKey, progress = {}, { safeRemovals, fetch: doFetch = fetch } = {}) {
   const tv = lib.type === 'tv';
+  const radio = lib.type === 'radio'; // a music section: tracks, in the shape Navidrome already stores (PLEX2/P8)
   const preferOptimized = !!getSettings(db).plexPreferOptimized;
   const all = await pages(src, `/library/sections/${encodeURIComponent(sectionKey)}/all`, doFetch);
-  const items = all.filter((it) => (tv ? it.type === 'episode' : it.type === 'movie'));
+  const items = all.filter((it) => it.type === (tv ? 'episode' : radio ? 'track' : 'movie'));
   progress.files = items.length;
 
   const existing = new Map(db.prepare('SELECT path,mtime,size FROM items WHERE library_id=?').all(lib.id).map((r) => [r.path, r]));
@@ -321,6 +322,10 @@ export async function scanPlex(db, lib, src, sectionKey, progress = {}, { safeRe
         aired: String(it.originallyAvailableAt || '').slice(0, 10) || null,
         rating: it.audienceRating ?? it.rating ?? null, mpaa: it.contentRating || '',
         studios: it.studio ? [it.studio] : [], genres: genresOf(it), actors: rolesOf(it),
+        // a track's artist and album are the two facts `songKey` and the radio families read; an album artist
+        // outranks a track artist, which is what a compilation's songs are filed under
+        artist: radio ? (it.grandparentTitle || it.originalTitle || '') : null,
+        album: radio ? (it.parentTitle || '') : null,
       };
       const streams = plexStreams(media, part);
       const size = sig([meta, runtime, streams]);
@@ -331,8 +336,8 @@ export async function scanPlex(db, lib, src, sectionKey, progress = {}, { safeRe
       if (!hasArt && it.thumb) want.push({ ns: 'item', id: it.ratingKey, thumb: it.thumb, path: p });
       if (ex && ex.mtime === mtime && ex.size === size) { if (hasArt) setPoster.run(art, p); continue; } // unchanged since the last scan
       progress.changed = (progress.changed || 0) + 1;
-      upsert.run(lib.id, show, tv ? 'episode' : 'movie', p, meta.title, meta.plot, meta.year, meta.season, meta.episode, meta.aired,
-        meta.rating, meta.mpaa, runtime, jsonArr(meta.studios), jsonArr(meta.genres), JSON.stringify(meta.actors), hasArt ? art : null, mtime, size, null, null, streams);
+      upsert.run(lib.id, show, tv ? 'episode' : radio ? 'track' : 'movie', p, meta.title, meta.plot, meta.year, meta.season, meta.episode, meta.aired,
+        meta.rating, meta.mpaa, runtime, jsonArr(meta.studios), jsonArr(meta.genres), JSON.stringify(meta.actors), hasArt ? art : null, mtime, size, meta.artist, meta.album, streams);
     }
   });
 
@@ -374,7 +379,7 @@ async function plexChannels(db, src, lib, sectionKey, tv, doFetch, progress = {}
       try {
         members = arr((await plexGet(src, `/library/sections/${encodeURIComponent(sectionKey)}/collections/${encodeURIComponent(key)}/children`, { doFetch, timeout: 60000 }))?.MediaContainer?.Metadata);
       } catch { /* still a channel, filled on a later scan */ }
-      defs.push({ key: `plex:collection:${key}`, name: c.title || 'Collection', kind: tv ? 'tv' : 'movie', ids: members.map((m) => memberId(src, m, pathId, preferOptimized)).filter((id) => id != null) });
+      defs.push({ key: `plex:collection:${key}`, name: c.title || 'Collection', kind: lib.type === 'radio' ? 'radio' : tv ? 'tv' : 'movie', ids: members.map((m) => memberId(src, m, pathId, preferOptimized)).filter((id) => id != null) });
     }
   } catch { /* no collections on this server, or none this account can read */ }
   try {
@@ -387,7 +392,7 @@ async function plexChannels(db, src, lib, sectionKey, tv, doFetch, progress = {}
         members = arr((await plexGet(src, `/playlists/${encodeURIComponent(key)}/items`, { doFetch, timeout: 60000 }))?.MediaContainer?.Metadata);
       } catch { /* filled on a later scan */ }
       const ids = members.map((m) => memberId(src, m, pathId, preferOptimized)).filter((id) => id != null);
-      if (ids.length) defs.push({ key: `plex:playlist:${key}`, name: p.title || 'Playlist', kind: tv ? 'tv' : 'movie', ids });
+      if (ids.length) defs.push({ key: `plex:playlist:${key}`, name: p.title || 'Playlist', kind: lib.type === 'radio' ? 'radio' : tv ? 'tv' : 'movie', ids });
     }
   } catch { /* no playlists endpoint */ }
   if (defs.length) progress.channels = (progress.channels || 0) + syncPlexChannels(db, src.id, defs);
