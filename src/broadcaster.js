@@ -535,8 +535,9 @@ export class Broadcaster {
     const offset = ad.duration > REEL ? Math.random() * (ad.duration - dur) : 0;
     console.log(`[ch${this.id}] schedule hole of ${gap.toFixed(0)}s filled with ad`);
     // the id, title and level ride along so the timeline names the spot that covers the hole, exactly as
-    // a scheduled block's do (`src/adreview.js` reads both)
-    return { file: ad.file, offset, dur, ad: { id: ad.id, title: ad.title, gain: ad.gain } };
+    // a scheduled block's do (`src/adreview.js` reads both). A media-server spot is resolved here, the way a
+    // scheduled block's file is, and keeps its stored `ms://` address for `contentInfo` (PLEX2/P9)
+    return { file: isRemote(ad.file) ? resolveMedia(this.db, ad.file) : ad.file, stored: ad.file, offset, dur, ad: { id: ad.id, title: ad.title, gain: ad.gain } };
   }
 
   /**

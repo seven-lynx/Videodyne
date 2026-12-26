@@ -32,6 +32,11 @@ const EPISODES = [
   { ratingKey: '2002', type: 'episode', title: 'Second', duration: 1800123, grandparentRatingKey: '1001', grandparentTitle: 'Great Show', parentIndex: 1, index: 2, updatedAt: 112, Media: [{ Part: [{ key: '/library/parts/302/1700000001/second.mkv' }] }] },
   { ratingKey: '2003', type: 'episode', title: 'No part', duration: 1800000, grandparentRatingKey: '1001' }, // nothing to play: skipped
 ];
+const EXTRAS = [
+  { ratingKey: '801', title: 'Trailer', duration: 152000, Media: [{ Part: [{ key: '/library/parts/801/1700000500/trailer.mp4' }] }] },
+  { ratingKey: '802', title: 'Featurette', duration: 300000, Media: [{ Part: [{ key: '/library/parts/802/1700000501/feature.mp4' }] }] },
+];
+
 const TRACKS = [
   { ratingKey: '4001', type: 'track', title: 'Neon Rain', grandparentTitle: 'The Static', parentTitle: 'Night Drive', duration: 210000, updatedAt: 500, Genre: [{ tag: 'Rock' }], Media: [{ Part: [{ key: '/library/parts/900/1700000400/neon.mp3' }] }] },
   { ratingKey: '4002', type: 'track', title: 'Neon Rain (Live)', grandparentTitle: 'The Static', parentTitle: 'Live at the Hall', duration: 240000, updatedAt: 501, Genre: [{ tag: 'Rock' }], Media: [{ Part: [{ key: '/library/parts/901/1700000401/neon-live.mp3' }] }] },
@@ -62,6 +67,7 @@ function fake({ down = false, episodes = EPISODES, movies = MOVIES, tracks = TRA
     const coll = /^\/library\/sections\/1\/collections\/([^/]+)\/children$/.exec(pathname);
     if (coll) { const c = collections.find((x) => String(x.ratingKey) === coll[1]); return jsonRes({ MediaContainer: { Metadata: c ? c.members : [] } }); }
     if (pathname === '/playlists') return jsonRes({ MediaContainer: { Metadata: [] } });
+    if (pathname === '/library/metadata/101/extras') return jsonRes({ MediaContainer: { Metadata: EXTRAS } });
     if (/^\/library\/metadata\/[^/]+\/thumb/.test(pathname)) return binRes(Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
     return jsonRes({}, 404);
   };
@@ -362,6 +368,29 @@ const FIVE = Array.from({ length: 5 }, (_, i) => ({
   ratingKey: `30${i}`, type: 'movie', title: `Slasher ${i + 1}`, year: 1980 + i, duration: 5400000, updatedAt: 300 + i,
   Genre: [{ tag: 'Horror' }], Media: [{ Part: [{ key: `/library/parts/50${i}/1700000200/film${i}.mkv` }] }],
 }));
+
+test('a Plex film\'s trailers become ready adverts that point at the film itself', async () => {
+  const { db, films } = setup();
+  await scan(db, films, '1', fake());
+  const ads = db.prepare('SELECT * FROM ads ORDER BY id').all();
+  assert.equal(ads.length, 2, `one advert per extra, read ${ads.map((a) => a.title)}`);
+  const [trailer, feature] = ads;
+  assert.equal(trailer.status, 'ready');
+  assert.equal(trailer.kind, 'movie');
+  assert.equal(trailer.duration, 152);
+  assert.equal(trailer.title, 'A Film trailer (1999)', 'the year rides in the title, where guessAdYear reads it');
+  assert.equal(trailer.file, 'ms://1/801/1700000500/trailer.mp4', 'the extra\'s own part, addressed like an item');
+  assert.equal(feature.file, 'ms://1/802/1700000501/feature.mp4');
+  assert.equal(fs.existsSync(path.join(dir, 'ads')), false, 'nothing was downloaded');
+  const { adPlayable } = await import('../src/ads.js');
+  assert.equal(adPlayable(trailer.file), true, 'a media-server spot is playable without a file of ours');
+  const { guessAdYear } = await import('../src/daypart.js');
+  assert.equal(guessAdYear(trailer.title), 1999, 'the scheduler dates the spot from its title');
+  // a second scan inserts nothing new: the extras are already rows
+  await scan(db, films, '1', fake());
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM ads').get().n, 2);
+  db.close();
+});
 
 test('a Plex music section scans into tracks that build a radio station', async () => {
   const { db, music } = setup();

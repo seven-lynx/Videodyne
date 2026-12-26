@@ -151,7 +151,7 @@ export function removeAd(db, id, { channel = null, rm = fs.rm } = {}) {
   const ad = db.prepare('SELECT * FROM ads WHERE id=?').get(id);
   if (!ad) return;
   recordAdAction(db, { action: 'removed', ad, channel });
-  if (!ad.library_id && ad.file && !/^https?:\/\//i.test(ad.file)) rm(ad.file, { maxRetries: 5, retryDelay: 100 }, () => {}); // a streamed ad has no file of ours to remove
+  if (!ad.library_id && ad.file && !/^(https?|ms):\/\//i.test(ad.file)) rm(ad.file, { maxRetries: 5, retryDelay: 100 }, () => {}); // a streamed or media-server ad has no file of ours to remove
   db.prepare('UPDATE blocks SET ad_id=NULL WHERE ad_id=?').run(id); // keep the slot; the broadcaster fills it with another ad
   db.prepare('DELETE FROM ads WHERE id=?').run(id);
 }
@@ -232,5 +232,6 @@ export function adPackStatus(db, catalog) {
  */
 export function adPlayable(file) {
   if (typeof file !== 'string' || !file) return false;
-  return /^https?:\/\//i.test(file) ? true : fs.existsSync(file);
+  // `ms://<source>/<part>` is a media-server spot: its bytes live on that server, resolved when it airs (PLEX2/P9)
+  return /^(https?|ms):\/\//i.test(file) ? true : fs.existsSync(file);
 }

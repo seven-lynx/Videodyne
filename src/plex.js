@@ -297,6 +297,7 @@ export async function scanPlex(db, lib, src, sectionKey, progress = {}, { safeRe
   }
 
   const seen = new Set();
+  const trailers = []; // the film items whose extras this scan will read, capped below so a library of thousands is not thousands of requests
   const upsert = db.prepare(`INSERT INTO items
     (library_id,show_id,kind,path,title,plot,year,season,episode,aired,rating,mpaa,runtime,probed,studios,genres,actors,poster,mtime,size,nfo_mtime,artist,album,streams)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,?,?,?,?,NULL,?,?,?)
@@ -333,6 +334,7 @@ export async function scanPlex(db, lib, src, sectionKey, progress = {}, { safeRe
       const ex = existing.get(p);
       const art = coverFile(src.id, it.ratingKey);
       const hasArt = fs.existsSync(art);
+      if (!tv && it.ratingKey && trailers.length < 25) trailers.push({ ratingKey: String(it.ratingKey), title: it.title || '', year: it.year ?? null });
       if (!hasArt && it.thumb) want.push({ ns: 'item', id: it.ratingKey, thumb: it.thumb, path: p });
       if (ex && ex.mtime === mtime && ex.size === size) { if (hasArt) setPoster.run(art, p); continue; } // unchanged since the last scan
       progress.changed = (progress.changed || 0) + 1;
@@ -351,6 +353,7 @@ export async function scanPlex(db, lib, src, sectionKey, progress = {}, { safeRe
   }
   db.prepare('DELETE FROM shows WHERE library_id=? AND id NOT IN (SELECT DISTINCT show_id FROM items WHERE show_id IS NOT NULL)').run(lib.id);
   db.prepare('UPDATE libraries SET last_scan=? WHERE id=?').run(Date.now(), lib.id);
+  if (trailers.length) progress.ads = (progress.ads || 0) + await plexTrailers(db, src, trailers, doFetch);
   await plexChannels(db, src, lib, sectionKey, tv, doFetch, progress, preferOptimized);
   await fetchArt(db, src, lib, want, doFetch);
   progress.link = plexLink(src)?.link ?? null; // which of the server's addresses the scan used, for the owner and the report
@@ -361,6 +364,32 @@ const memberId = (src, member, pathId, preferOptimized) => {
   const ref = partRef(arr(pickMedia(arr(member?.Media), preferOptimized)?.Part)[0]);
   return ref ? pathId.get(`ms://${src.id}/${ref}`) ?? null : null;
 };
+
+/**
+ * Trailers and featurettes a Plex film carries become adverts (PLEX2/P9). The extra's own part is the ad's
+ * `file`, addressed `ms://<source>/<part>` exactly as an item is: nothing is downloaded, the token stays in the
+ * sources row, the scheduler resolves it when the spot airs, and `removeAd` has no file to unlink. The year rides
+ * in the title, which is the only place `daypart.js` `guessAdYear` reads it, so an advert matches the decade of the
+ * programme beside it. Re-reading an item inserts nothing new: `ads.source` is UNIQUE.
+ */
+async function plexTrailers(db, src, films, doFetch) {
+  const ins = db.prepare("INSERT OR IGNORE INTO ads(title, source, file, duration, status, kind) VALUES(?,?,?,?,'ready','movie')");
+  let added = 0;
+  for (const f of films) {
+    let extras = [];
+    try {
+      extras = arr((await plexGet(src, `/library/metadata/${encodeURIComponent(f.ratingKey)}/extras`, { doFetch, timeout: 60000 }))?.MediaContainer?.Metadata);
+    } catch { continue; } // a server that does not answer extras still scans its films
+    for (const x of extras) {
+      const ref = partRef(arr(pickMedia(arr(x.Media), false)?.Part)[0]);
+      const duration = Math.round(Number(x.duration) / 1000) || 0;
+      if (!ref || !(duration > 0) || !x.ratingKey) continue;
+      const year = f.year || x.year || null;
+      added += Number(ins.run(`${f.title} trailer${year ? ` (${year})` : ''}`, `plexextra://${src.id}/${x.ratingKey}`, `ms://${src.id}/${ref}`, duration).changes);
+    }
+  }
+  return added;
+}
 
 /**
  * Collections and playlists as channels (PLEX2/P6). A server that does not answer the endpoint, or answers 404,

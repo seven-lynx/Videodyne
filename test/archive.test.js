@@ -146,6 +146,12 @@ test('a failing archive.org ad is reported, and a streamed ad can be removed', a
   d.prepare("UPDATE ads SET status='ready', file='https://archive.org/download/x/x.mp4' WHERE id=?").run(ad.id);
   removeAd(d, ad.id); // must not try to unlink a URL
   assert.equal(d.prepare('SELECT COUNT(*) n FROM ads').get().n, 0);
+  // a media-server advert is a file on someone else's disk too: its removal has nothing to unlink (PLEX2/P9)
+  d.prepare("INSERT INTO ads(title,source,file,duration,status,kind) VALUES('T','plexextra://1/9','ms://1/801/1700000500/trailer.mp4',60,'ready','movie')").run();
+  const unlinks = [];
+  removeAd(d, d.prepare("SELECT id FROM ads WHERE source='plexextra://1/9'").get().id, { rm: (...a) => unlinks.push(a) });
+  assert.deepEqual(unlinks, [], 'an ms:// advert was handed to fs.rm');
+  assert.equal(d.prepare('SELECT COUNT(*) n FROM ads').get().n, 0);
 });
 
 // AD3 (the ad-break plan): a recorded break is scanned once, at import, for the black spans between its
