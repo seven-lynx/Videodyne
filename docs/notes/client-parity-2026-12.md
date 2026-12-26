@@ -74,9 +74,9 @@ paths it names are under `public/`.
 | [0.7.0] 12-23 | The Android lint tasks pass without a lint workflow. | `manifest` | `../build.gradle.kts` | `../build.gradle.kts` |
 | [0.7.0] 12-23 | The remaining Setup hints and comments name Access. | `source/api.brs`, `source/settings_conn.brs` | `main/java/com/videodyne/Api.kt`, `main/java/com/videodyne/Pairing.kt` | `main/java/com/videodyne/Api.kt`, `main/java/com/videodyne/Pairing.kt` |
 | [0.7.0] 12-23 | The README's On Demand status row names the phone app. | no client file named | no client file named | no client file named |
-| [0.6.4] 12-21 | The Setup screens answer a remote, and the Roku's labels sit in boxes that hold their... | `source/settings.brs` | `tv/ui/Screens.kt` | `phone/ui/PhoneScreens.kt` |
-| [0.6.4] 12-21 | The Android apps say a name lookup failed instead of calling the server unreachable,... | `source/api.brs`, `source/settings_conn.brs` | `tv/java/com/videodyne/ui/Screens.kt`, `main/java/com/videodyne/Api.kt`, `main/java/com/videodyne/AppVm.kt`, `main/java/com/videodyne/Pairing.kt` | `phone/java/com/videodyne/ui/PhoneScreens.kt`, `main/java/com/videodyne/Api.kt`, `main/java/com/videodyne/AppVm.kt`, `main/java/com/videodyne/Pairing.kt` |
-| [0.6.4] 12-21 | A rewound or paused Android channel stays where it was put, and a kept film remembers... | no client file named | `main/java/com/videodyne/DownloadStore.kt`, `tv/ui/Library.kt` | `phone/ui/PhoneDownloads.kt`, `main/java/com/videodyne/DownloadStore.kt` |
+| [0.6.4] 12-21 | The Setup screens answer a remote, and the Roku's labels sit in boxes that hold. | `source/settings.brs` | `tv/ui/Screens.kt` | `phone/ui/PhoneScreens.kt` |
+| [0.6.4] 12-21 | The Android apps say a name lookup failed instead of calling the server. | `source/api.brs`, `source/settings_conn.brs` | `tv/java/com/videodyne/ui/Screens.kt`, `main/java/com/videodyne/Api.kt`, `main/java/com/videodyne/AppVm.kt`, `main/java/com/videodyne/Pairing.kt` | `phone/java/com/videodyne/ui/PhoneScreens.kt`, `main/java/com/videodyne/Api.kt`, `main/java/com/videodyne/AppVm.kt`, `main/java/com/videodyne/Pairing.kt` |
+| [0.6.4] 12-21 | A rewound or paused Android channel stays where it was put, and a kept film. | no client file named | `main/java/com/videodyne/DownloadStore.kt`, `tv/ui/Library.kt` | `phone/ui/PhoneDownloads.kt`, `main/java/com/videodyne/DownloadStore.kt` |
 | [0.6.4] 12-21 | A phone that changes network no longer keeps the answer it got on the old one. | no client file named | no client file named | no client file named |
 | [0.6.4] 12-21 | The client table and four glossary rows name what the tree holds. | no client file named | no client file named | no client file named |
 | [0.6.4] 12-21 | The guide's filters are a Back press away on the Roku. | `source/keys.brs`, `source/view_guide.brs` | `tv/ui/Screens.kt` | `phone/ui/PhoneScreens.kt` |
@@ -84,7 +84,7 @@ paths it names are under `public/`.
 | [0.5.0] 12-14 | Skip Ads is on the phone. | `source/player.brs`, `source/keys.brs` | `tv/ui/Screens.kt` | `phone/java/com/videodyne/ui/PhoneScreens.kt` |
 | [0.5.0] 12-14 | A skipped break ends on the picture on the TV and the phone, not on the spots. | `source/player.brs`, `source/keys.brs` | `tv/ui/Screens.kt` | `phone/ui/PhoneScreens.kt` |
 | [0.5.0] 12-14 | A skipped break ends on the picture on the Roku, not on the spots. | `source/player.brs` | `tv/ui/Screens.kt` | `phone/ui/PhoneScreens.kt` |
-| [0.4.0] 12-12 | The Roku falls back to a preset, and a typed `https://` takes the TLS door. | `source/preset.brs`, `source/api.brs` | `main/java/com/videodyne/Api.kt`, `main/java/com/videodyne/Pairing.kt` | `main/java/com/videodyne/Api.kt`, `main/java/com/videodyne/Pairing.kt` |
+| [0.4.0] 12-12 | The Roku falls back to a preset, and a typed https:// takes the TLS door. | `source/preset.brs`, `source/api.brs` | `main/java/com/videodyne/Api.kt`, `main/java/com/videodyne/Pairing.kt` | `main/java/com/videodyne/Api.kt`, `main/java/com/videodyne/Pairing.kt` |
 | [0.4.0] 12-12 | Skip Ads no longer plays out the rest of the break it just ended. | `source/player.brs`, `source/keys.brs` | `tv/ui/Screens.kt` | `phone/ui/PhoneScreens.kt` |
 | [0.3.0] 12-12 | The desktop app can serve the HTTPS door itself. | no client file named | no client file named | no client file named |
 | [0.3.0] 12-12 | The television lists the films it keeps and plays them with the server off. | `source/library.brs` | `tv/java/com/videodyne/ui/Library.kt`, `main/java/com/videodyne/KeptRail.kt`, `main/java/com/videodyne/AppVm.kt`, `main/java/com/videodyne/Models.kt` | `main/java/com/videodyne/KeptRail.kt`, `main/java/com/videodyne/AppVm.kt`, `main/java/com/videodyne/Models.kt` |
@@ -95,51 +95,51 @@ paths it names are under `public/`.
 | [0.2.0] 12-08 | The Roku channel is a television client, not a channel list. | `source/guide.brs`, `source/view_guide.brs` | `tv/ui/Screens.kt` | `phone/ui/PhoneScreens.kt` |
 | [0.2.0] 12-08 | The Roku channel has the library | `source/library.brs` | `tv/ui/Library.kt` | `phone/ui/PhoneLibrary.kt` |
 | [0.2.0] 12-08 | A Roku joins with a PIN and carries the server's own switches | `source/settings.brs` | `tv/ui/Screens.kt` | `phone/ui/PhoneScreens.kt` |
-| [0.2.0] 12-08 | `roku.zip` is the side-load package - `manifest`, `source/`, `components/` and `image... | `manifest` | `../build.gradle.kts` | `../build.gradle.kts` |
+| [0.2.0] 12-08 | The side-load package is the manifest, source/, components/ and images/. | `manifest` | `../build.gradle.kts` | `../build.gradle.kts` |
 | [0.2.0] 12-08 | The Android TV app has the library | `source/guide.brs`, `source/view_guide.brs` | `tv/ui/Screens.kt` | `phone/ui/PhoneScreens.kt` |
 | [0.2.0] 12-08 | Skip Ads on the TV | `source/player.brs`, `source/keys.brs` | `tv/ui/Screens.kt` | `phone/ui/PhoneScreens.kt` |
-| [0.2.0] 12-08 | The desktop window fits the screen it is on. On a 4K television the guide was drawn a... | `source/guide.brs`, `source/view_guide.brs` | `tv/ui/Screens.kt` | `phone/ui/PhoneScreens.kt` |
+| [0.2.0] 12-08 | The desktop window fits the screen it is on. On a 4K television the guide was drawn. | `source/guide.brs`, `source/view_guide.brs` | `tv/ui/Screens.kt` | `phone/ui/PhoneScreens.kt` |
 | [0.2.0] 12-08 | TV mode | no client file named | no client file named | no client file named |
 | [0.2.0] 12-08 | The television's own remote drives the guide | `source/guide.brs`, `source/view_guide.brs` | `tv/ui/Screens.kt` | `phone/ui/PhoneScreens.kt` |
-| [0.2.0] 12-08 | The guide's **Music Videos** chip, on the web and on Android. It lists every music-vi... | `source/guide.brs`, `source/view_guide.brs` | `tv/ui/Screens.kt` | `phone/ui/PhoneScreens.kt` |
-| [0.2.0] 12-08 | The **Android TV app installs on a Fire TV running Android 7.1**. The floor was `minS... | `manifest` | `../build.gradle.kts` | `../build.gradle.kts` |
-| [0.2.0] 12-08 | **The Roku info bar carried the box's own state and never went away, and On Demand re... | no client file named | no client file named | no client file named |
-| [0.2.0] 12-08 | The Roku channel played a channel's audio over a black screen and then stopped answer... | `components/MainScene.xml` | no client file named | no client file named |
+| [0.2.0] 12-08 | The guide's **Music Videos** chip, on the web and on Android. It lists every. | `source/guide.brs`, `source/view_guide.brs` | `tv/ui/Screens.kt` | `phone/ui/PhoneScreens.kt` |
+| [0.2.0] 12-08 | The **Android TV app installs on a Fire TV running Android 7.1**. The floor was. | `manifest` | `../build.gradle.kts` | `../build.gradle.kts` |
+| [0.2.0] 12-08 | **The Roku info bar carried the box's own state and never went away, and On Demand. | no client file named | no client file named | no client file named |
+| [0.2.0] 12-08 | The Roku channel played a channel's audio over a black screen and then stopped. | `components/MainScene.xml` | no client file named | no client file named |
 | [0.2.0] 12-08 | The Roku guide's chips could not be reached with the remote. | `source/guide.brs`, `source/view_guide.brs` | `tv/ui/Screens.kt` | `phone/ui/PhoneScreens.kt` |
 | [0.2.0] 12-08 | The Roku channel's picture node is inert now, and its start reports itself. | `components/MainScene.xml` | `tv/ui/Library.kt` | `phone/ui/PhoneLibrary.kt` |
 | [0.2.0] 12-08 | The Roku channel froze with its audio still playing. | `manifest` | `../build.gradle.kts` | `../build.gradle.kts` |
-| [0.2.0] 12-08 | The Roku channel opened on a channel nobody picked, and the picture still was not on... | no client file named | no client file named | no client file named |
+| [0.2.0] 12-08 | The Roku channel opened on a channel nobody picked, and the picture still was not. | no client file named | no client file named | no client file named |
 | [0.2.0] 12-08 | The Roku channel played a channel's audio and never its picture. | no client file named | no client file named | no client file named |
 | [0.2.0] 12-08 | Four strings a viewer reads on the Roku spelled program the British way | `source/guide.brs`, `source/view_guide.brs` | `tv/ui/Screens.kt` | `phone/ui/PhoneScreens.kt` |
 | [0.2.0] 12-08 | A Roku spun on a film and then sat there. | `source/library.brs` | `tv/ui/Library.kt` | `phone/ui/PhoneLibrary.kt` |
 | [0.2.0] 12-08 | A Roku refused to change channel during an advert break. | `source/player.brs`, `source/keys.brs` | `tv/ui/Screens.kt` | `phone/ui/PhoneScreens.kt` |
-| [0.2.0] 12-08 | The Roku guide still sat in the middle of the screen, with 96 pixels of nothing on ea... | `source/guide.brs`, `source/view_guide.brs` | `tv/ui/Screens.kt` | `phone/ui/PhoneScreens.kt` |
-| [0.2.0] 12-08 | The Roku guide stopped two-thirds of the way down the screen and clipped every title... | `source/guide.brs`, `source/view_guide.brs` | `tv/ui/Screens.kt` | `phone/ui/PhoneScreens.kt` |
-| [0.2.0] 12-08 | **A Roku listed no channels on a server that had them, and said only that the answer... | no client file named | no client file named | no client file named |
-| [0.2.0] 12-08 | **A Roku that had just connected still said "No server yet", twice, and the top copy... | no client file named | no client file named | no client file named |
+| [0.2.0] 12-08 | The Roku guide still sat in the middle of the screen, with 96 pixels of nothing on. | `source/guide.brs`, `source/view_guide.brs` | `tv/ui/Screens.kt` | `phone/ui/PhoneScreens.kt` |
+| [0.2.0] 12-08 | The Roku guide stopped two-thirds of the way down the screen and clipped every. | `source/guide.brs`, `source/view_guide.brs` | `tv/ui/Screens.kt` | `phone/ui/PhoneScreens.kt` |
+| [0.2.0] 12-08 | **A Roku listed no channels on a server that had them, and said only that the. | no client file named | no client file named | no client file named |
+| [0.2.0] 12-08 | **A Roku that had just connected still said "No server yet", twice, and the top. | no client file named | no client file named | no client file named |
 | [0.2.0] 12-08 | A Roku request that never answered left the screen silent for the rest of the session. | no client file named | no client file named | no client file named |
-| [0.2.0] 12-08 | **A Roku still could not save a server address: the probe asked the transfer for a st... | `source/api.brs`, `source/settings_conn.brs` | `main/java/com/videodyne/Api.kt`, `main/java/com/videodyne/Pairing.kt` | `main/java/com/videodyne/Api.kt`, `main/java/com/videodyne/Pairing.kt` |
+| [0.2.0] 12-08 | **A Roku still could not save a server address: the probe asked the transfer for a. | `source/api.brs`, `source/settings_conn.brs` | `main/java/com/videodyne/Api.kt`, `main/java/com/videodyne/Pairing.kt` | `main/java/com/videodyne/Api.kt`, `main/java/com/videodyne/Pairing.kt` |
 | [0.2.0] 12-08 | A Roku could not reach the server at all: every request was made on the render thread. | `source/net.brs` | no client file named | no client file named |
-| [0.2.0] 12-08 | A Roku could not save a server address at all: the first request threw before it was... | `source/api.brs`, `source/settings_conn.brs` | `main/java/com/videodyne/Api.kt`, `main/java/com/videodyne/Pairing.kt` | `main/java/com/videodyne/Api.kt`, `main/java/com/videodyne/Pairing.kt` |
+| [0.2.0] 12-08 | A Roku could not save a server address at all: the first request threw before it. | `source/api.brs`, `source/settings_conn.brs` | `main/java/com/videodyne/Api.kt`, `main/java/com/videodyne/Pairing.kt` | `main/java/com/videodyne/Api.kt`, `main/java/com/videodyne/Pairing.kt` |
 | [0.2.0] 12-08 | The OK that dismisses a Roku's keyboard no longer re-opens it. | no client file named | no client file named | no client file named |
-| [0.2.0] 12-08 | A Roku typed a server address with `http://` in it and the guide never loaded. | `source/api.brs` | `main/java/com/videodyne/Api.kt`, `main/java/com/videodyne/Pairing.kt` | `main/java/com/videodyne/Api.kt`, `main/java/com/videodyne/Pairing.kt` |
-| [0.2.0] 12-08 | A Roku's settings screen no longer freezes on the keyboard that set the server's addr... | `source/api.brs`, `source/settings_conn.brs` | `main/java/com/videodyne/Api.kt`, `main/java/com/videodyne/Pairing.kt` | `main/java/com/videodyne/Api.kt`, `main/java/com/videodyne/Pairing.kt` |
+| [0.2.0] 12-08 | A Roku typed a server address with http:// in it and the guide never loaded. | `source/api.brs` | `main/java/com/videodyne/Api.kt`, `main/java/com/videodyne/Pairing.kt` | `main/java/com/videodyne/Api.kt`, `main/java/com/videodyne/Pairing.kt` |
+| [0.2.0] 12-08 | A Roku's settings screen no longer freezes on the keyboard that set the server's. | `source/api.brs`, `source/settings_conn.brs` | `main/java/com/videodyne/Api.kt`, `main/java/com/videodyne/Pairing.kt` | `main/java/com/videodyne/Api.kt`, `main/java/com/videodyne/Pairing.kt` |
 | [0.2.0] 12-08 | A Roku whose server works no longer fails on its first tune. | `source/player.brs` | `tv/ui/Screens.kt` | `phone/ui/PhoneScreens.kt` |
 | [0.2.0] 12-08 | A Roku that starts but cannot finish loading says which step failed, and where. | no client file named | no client file named | no client file named |
 | [0.2.0] 12-08 | A Roku that cannot paint says why instead of standing on its splash image. | no client file named | no client file named | no client file named |
-| [0.2.0] 12-08 | The Roku guide's On demand and Settings entries are stops on its strip, not painted l... | `source/guide.brs`, `source/view_guide.brs` | `tv/ui/Screens.kt` | `phone/ui/PhoneScreens.kt` |
+| [0.2.0] 12-08 | The Roku guide's On demand and Settings entries are stops on its strip, not painted. | `source/guide.brs`, `source/view_guide.brs` | `tv/ui/Screens.kt` | `phone/ui/PhoneScreens.kt` |
 | [0.2.0] 12-08 | A Roku with no server yet shows its settings screen instead of the splash screen. | `source/guide.brs`, `source/view_guide.brs` | `tv/ui/Screens.kt` | `phone/ui/PhoneScreens.kt` |
 | [0.2.0] 12-08 | The Android TV app's On demand screen opens the library. | `source/library.brs` | `tv/ui/Library.kt` | `phone/ui/PhoneLibrary.kt` |
-| [0.1.8] 12-06 | A **headless server package** for the Raspberry Pi: `videodyne-server_<version>_arm64... | no client file named | no client file named | no client file named |
-| [0.1.8] 12-06 | A channel started on the phone can be stopped. Its player's transport gains a stop co... | no client file named | no client file named | no client file named |
-| [0.1.8] 12-06 | The phone app plays a landscape window full screen. Its player pane asked for 16:9 of... | no client file named | no client file named | no client file named |
-| [0.1.8] 12-06 | A PIN that works now says so on both Android apps: the phone returns to its channel l... | no client file named | no client file named | no client file named |
+| [0.1.8] 12-06 | A **headless server package** for the Raspberry Pi:. | no client file named | no client file named | no client file named |
+| [0.1.8] 12-06 | A channel started on the phone can be stopped. Its player's transport gains a stop. | no client file named | no client file named | no client file named |
+| [0.1.8] 12-06 | The phone app plays a landscape window full screen. Its player pane asked for 16:9. | no client file named | no client file named | no client file named |
+| [0.1.8] 12-06 | A PIN that works now says so on both Android apps: the phone returns to its channel. | no client file named | no client file named | no client file named |
 | [0.1.8] 12-06 | A fresh install of either Android app opens with an empty **Server address** field, and | `source/api.brs`, `source/settings_conn.brs` | `main/java/com/videodyne/Api.kt`, `main/java/com/videodyne/Pairing.kt` | `main/java/com/videodyne/Api.kt`, `main/java/com/videodyne/Pairing.kt` |
-| [0.1.7] 12-04 | The Android TV banner has a master, so the one image a client loads that nothing coul... | `source/player.brs`, `source/keys.brs` | `tv/ui/Screens.kt` | `phone/ui/PhoneScreens.kt` |
-| [0.1.7] 12-04 | An Android guide no longer asks the server for an item that cannot exist: a live chan... | `source/guide.brs`, `source/view_guide.brs` | `tv/ui/Screens.kt` | `phone/ui/PhoneScreens.kt` |
-| [0.1.5] 12-03 | HTTPS beside the plain LAN port. Point the certificate and key settings at a pair and... | `source/api.brs`, `source/settings_conn.brs` | `main/java/com/videodyne/Api.kt`, `main/java/com/videodyne/Pairing.kt` | `main/java/com/videodyne/Api.kt`, `main/java/com/videodyne/Pairing.kt` |
+| [0.1.7] 12-04 | The Android TV banner has a master, so the one image a client loads that nothing. | `source/player.brs`, `source/keys.brs` | `tv/ui/Screens.kt` | `phone/ui/PhoneScreens.kt` |
+| [0.1.7] 12-04 | An Android guide no longer asks the server for an item that cannot exist: a live. | `source/guide.brs`, `source/view_guide.brs` | `tv/ui/Screens.kt` | `phone/ui/PhoneScreens.kt` |
+| [0.1.5] 12-03 | HTTPS beside the plain LAN port. Point the certificate and key settings at a pair. | `source/api.brs`, `source/settings_conn.brs` | `main/java/com/videodyne/Api.kt`, `main/java/com/videodyne/Pairing.kt` | `main/java/com/videodyne/Api.kt`, `main/java/com/videodyne/Pairing.kt` |
 | [0.1.5] 12-03 | A fifth client: a Roku channel that lists the channels and plays one live (ROKU R1). | `source/player.brs` | `tv/ui/Screens.kt` | `phone/ui/PhoneScreens.kt` |
-| [0.1.5] 12-03 | The Android client: the access key leaves a URL, cleartext stops reaching the interne... | `source/api.brs`, `source/settings_conn.brs` | `main/java/com/videodyne/Api.kt`, `main/java/com/videodyne/Pairing.kt` | `main/java/com/videodyne/Api.kt`, `main/java/com/videodyne/Pairing.kt` |
+| [0.1.5] 12-03 | The Android client: the access key leaves a URL, cleartext stops reaching the. | `source/api.brs`, `source/settings_conn.brs` | `main/java/com/videodyne/Api.kt`, `main/java/com/videodyne/Pairing.kt` | `main/java/com/videodyne/Api.kt`, `main/java/com/videodyne/Pairing.kt` |
 
 ## Gaps
 
