@@ -22,9 +22,10 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
-| `c8ca1ec` | 2026-12-26 | `show: 136-roku-test-build/04-the-package-lives-beside-its-source` | the Roku package is built into roku/ and ships build 29 |
+| `e192ce1` | 2026-12-26 | `show: 136-roku-test-build/05-the-band-keyword-compile-fix` | refill the commit log for the Roku package merge and the band's keyword |
+| `66dcd88` | 2026-12-26 | `show: 136-roku-test-build/05-the-band-keyword-compile-fix` | the band's keyword, and a gate for that class |
+| `9402418` | 2026-12-26 | `show: 136-roku-test-build/04-the-package-lives-beside-its-source` | 136-roku-test-build: the Roku package is built into roku/ and ships build 29 (#419) |
 | `5bdaeef` | 2026-12-26 | `show: 07-atrk/04-a3-land` | 07-atrk: Per viewer audio and subtitles - plan (#418) |
-| `5adc7ce` | 2026-12-26 | `show: 07-atrk/04-a3-land` | A3 land — put the rendition master on the trunk |
 | `f114075` | 2026-12-26 | `show: 77-swp4/09-s9` | 77-swp4: the Android lint gate, and the commit log's missing row (#417) |
 | `76685c2` | 2026-12-26 | `show: 142-commit-log/04-squash-head` | The squash head has its row (#416) |
 | `2455372` | 2026-12-26 | `show: 142-commit-log/01-ledger` | 142-commit-log: The commit log the gate can read, and the lanes can fill (#415) |

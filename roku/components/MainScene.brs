@@ -7,6 +7,7 @@
 ' script functions are not visible from there.
 
 sub init()
+    print "[videodyne] boot: scene"
     m.guide = m.top.findNode("guide")
     m.library = m.top.findNode("library")
     m.settingsLayer = m.top.findNode("settings")
@@ -84,6 +85,7 @@ sub boot()
         return
     end if
     m.bootPhase = "paint"
+    print "[videodyne] boot: first screen"
     print "[videodyne] first frame"
     render()
     m.bootPhase = "guide"

@@ -94,7 +94,15 @@ made in the dashboard.
 
 ## When an install does not take
 
-Six things cost a build, or an hour, if you meet them first at the television:
+Seven things cost a build, or an hour, if you meet them first at the television:
+
+- **A BrightScript keyword used as a variable is a compile error, and a compile error is the splash screen for
+  good.** The scene never runs, so nothing on the channel can say why; the Roku debug console is the only place
+  with the answer, `ERROR compiling pkg:/source/<file>.brs: Syntax Error` and the line. `to`, `step`, `then`,
+  `each`, `end`, `next`, `type`, `dim` and the rest belong to the language, not to this channel - `to` in the
+  music band's two drawing functions is what held build 29 up, and `test/roku-client.test.js` now refuses that
+  class before a package is built. An associative-array key is not a variable, so `dim:`, `type:` and `stop:`
+  stay. The three `[videodyne] boot:` lines say how far a start got: `main`, `scene`, `first screen`.
 
 - **The installer declines a package whose version has not changed**, in one line: `Identical to previous
   version -- not replacing.` Bump `build_version` in `roku/manifest` before every reinstall, or the upload
