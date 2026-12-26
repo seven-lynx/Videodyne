@@ -11,6 +11,13 @@ here.
 
 ## [Unreleased]
 
+- **A Roku build that would not compile no longer reaches the television.** Build 29 used `to` as a variable in
+  the music band's two drawing functions, and `to` is BrightScript's own keyword (`for i = 0 to n`), so the
+  channel failed to compile and Roku held the startup splash on every launch. The variable is `bandTo` now, the
+  Roku suite refuses any keyword in an identifier position before a package is built, and the channel prints
+  `[videodyne] boot: main`, `boot: scene` and `boot: first screen` so the next device log says how far a start
+  got. Build 30.
+
 - **The Roku side-load package is built into `roku\`, beside the source it is made of.** `roku\README.md`
   writes `roku\roku.zip` from inside `roku\`, and `node scripts\roku-package-check.mjs` reads it there, so the
   repository root no longer holds a 2 MB build artifact. Build 29 of the channel adds the watchlist, the

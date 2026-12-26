@@ -101,21 +101,77 @@ test('every server path the channel names is a path the server registers', () =>
     'paths the channel asks for and the server does not register');
 });
 
-test('no BrightScript file uses a reserved word as an identifier, or # as a comment', () => {
-  // `#` starts conditional compilation, so a comment written with it is a compile error; `pos`, `step`,
-  // `next` and `sub` are builtins and keywords, and each was in this channel at least once.
-  const reserved = /\b(pos|step|next)\s*=(?!=)|\bsub\s*=/;
-  const offenders = [];
+test('no BrightScript keyword is used as a variable, and # is never a comment', () => {
+  // A keyword in an identifier position is a compile error, and a compile error is a channel that never
+  // paints: Roku holds the splash screen up and the device log is the only place it says why. Build 29 died
+  // there because the music band's drawBandCells() and drawBandBox() used `to` - the `for i = 0 to n`
+  // keyword - as a variable, at view_guide.brs:391 and :415. `#` is conditional compilation, not a comment.
+  //
+  // Only declaration positions are read: an assignment target, a for / for each / catch variable, a parameter,
+  // and the name of a function or sub. An associative-array key is not one of them - `dim:`, `type:` and
+  // `stop:` have shipped in themes.brs and api.brs for builds - so a key is never a hit.
+  const keywords = new Set([
+    'to', 'step', 'then', 'each', 'in', 'as', 'and', 'or', 'not', 'mod', 'end', 'exit', 'return',
+    'print', 'stop', 'goto', 'dim', 'let', 'next', 'while', 'function', 'sub', 'if', 'else', 'elseif',
+    'for', 'true', 'false', 'invalid', 'run', 'rem', 'line_num', 'box', 'createobject', 'eval',
+    'getglobalaa', 'tab', 'pos', 'type', 'try', 'catch', 'throw', 'continue',
+  ]);
+  // Strings are blanked (a doubled quote stays inside one) and then comments, with offsets and newlines kept.
+  const strip = (src) => {
+    let out = '';
+    let i = 0;
+    while (i < src.length) {
+      if (src[i] === '"') {
+        out += ' ';
+        i++;
+        while (i < src.length) {
+          if (src[i] === '"' && src[i + 1] === '"') { out += '  '; i += 2; continue; }
+          if (src[i] === '"') { out += ' '; i++; break; }
+          out += src[i] === '\n' ? '\n' : ' ';
+          i++;
+        }
+        continue;
+      }
+      if (src[i] === "'") { while (i < src.length && src[i] !== '\n') { out += ' '; i++; } continue; }
+      out += src[i];
+      i++;
+    }
+    return out;
+  };
+  const offenders = new Set();
+  const lineAt = (src, at) => src.slice(0, at).split('\n').length;
+  const note = (file, src, at, word, where) => {
+    if (keywords.has(word.toLowerCase())) offenders.add(`${file}:${lineAt(src, at)}: \`${word}\` as ${where}`);
+  };
+  const scan = [
+    // an assignment target, not a member write (m.x = ) and not a comparison (x = y in an if)
+    { re: /(^|[^A-Za-z0-9_.])([A-Za-z_][A-Za-z0-9_]*)\s*=(?!=)/gm, where: 'an assignment target', at: 2 },
+    { re: /\bfor\s+each\s+([A-Za-z_][A-Za-z0-9_]*)\s+in\b/gi, where: 'a for-each variable', at: 1 },
+    { re: /\bfor\s+([A-Za-z_][A-Za-z0-9_]*)\s*=(?!=)/gi, where: 'a for variable', at: 1 },
+    { re: /\bcatch\s+([A-Za-z_][A-Za-z0-9_]*)/gi, where: 'a catch variable', at: 1 },
+    { re: /\b(?:function|sub)\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(/gi, where: 'a function name', at: 1 },
+  ];
   for (const file of files()) {
     if (!file.endsWith('.brs')) continue;
-    read(file).split(/\r?\n/).forEach((line, i) => {
-      if (/^\s*#/.test(line)) offenders.push(`${file}:${i + 1}: '#' is conditional compilation, not a comment`);
-      // literals are blanked first: `"?pos="` is a query parameter, not an identifier called pos
-      const hit = reserved.exec(line.replace(/"[^"]*"/g, '""'));
-      if (hit) offenders.push(`${file}:${i + 1}: \`${hit[0].trim()}\` - a reserved word as an identifier`);
+    const raw = read(file);
+    const src = strip(raw);
+    raw.split(/\r?\n/).forEach((line, i) => {
+      if (/^\s*#/.test(line)) offenders.add(`${file}:${i + 1}: '#' is conditional compilation, not a comment`);
     });
+    for (const rule of scan) {
+      for (const hit of src.matchAll(rule.re)) {
+        note(file, src, hit.index, hit[rule.at], rule.where);
+      }
+    }
+    for (const hit of src.matchAll(/\b(?:function|sub)\s+[A-Za-z_][A-Za-z0-9_]*\s*\(([^)]*)\)/gi)) {
+      for (const part of hit[1].split(',')) {
+        const name = part.trim().match(/^([A-Za-z_][A-Za-z0-9_]*)/);
+        if (name) note(file, src, hit.index, name[1], 'a parameter name');
+      }
+    }
   }
-  assert.deepEqual(offenders, []);
+  assert.deepEqual([...offenders].sort(), [],
+    'a keyword in an identifier position does not compile, and a channel that does not compile holds the splash screen');
 });
 
 test('the key is concatenated in one place, and no log line carries a URL', () => {

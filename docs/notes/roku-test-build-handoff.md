@@ -1,4 +1,4 @@
-# Side-load build 29 to a Roku
+# Side-load build 30 to a Roku
 
 The package segment 136 builds for the owner's Roku, what the suite and the package check prove about it,
 and the behavior only the television can answer. Read this before side-loading; nothing here is uploaded
@@ -8,86 +8,85 @@ to a Roku and nothing here is published.
 
 `C:\Users\Seito\Github\Videodyne\roku\roku.zip`
 
-sha256 `61219FB7B5F2FC22198D49599B4CB08C5834098874AC644B186F08484A55E9EC`
+sha256 `3EF81ADD0AAEC420918F45E330805847AB64D0179718543A0E3B9E60E3C6FE5B`
 
 The check reads the version out of the `manifest` inside the zip, which is the copy the installer compares:
 
 ```
-roku 0.2 build 29
+roku 0.2 build 30
 ```
 
-Build 29 is one above build 28, the number on `origin/main` and the number the television holds. The
-installer declines a package that is not above the build already installed, so 28 would have been ignored
-with nothing on screen. The zip holds 38 entries, every path written with `/` and the package not inside
-itself, which is the form the installer reads.
+Build 30 is one above build 29, the number on `origin/main`. The installer declines a package that is not
+above the build already installed, so 30 would have been ignored with nothing on screen. The zip holds 38
+entries, every path written with `/` and the package not inside itself, which is the form the installer
+reads.
+
+## The crash build 29 had
+
+Build 29 did not start: the Roku held the startup splash on every launch, and the debug console said
+
+```
+*** ERROR compiling pkg:/source/view_guide.brs: Syntax Error (compile error &h02)
+```
+
+`to` is a BrightScript keyword (`for i = 0 to n`), and the music band's `drawBandCells()` and
+`drawBandBox()` used it as a variable at `view_guide.brs:391`, `:394`, `:415` and `:420`. A compile error
+stops the whole channel before `Main` runs, so no screen can explain it. Build 30 renames the variable
+`bandTo`; that is its first change, and the rest of the tree is build 29's.
+
+BrighterScript 0.73.8 parses the channel on this machine and reported exactly those lines on build 29's
+source (`view_guide.brs:391:5`, `:394:12`, `:394:20`, `:394:38`, `:415:5`, `:420:15`), and reports nothing
+after the rename. That is why the suite now refuses the class: `test/roku-client.test.js` reads every
+script with comments and string literals blanked and fails on a keyword used as an assignment target, a
+`for` / `for each` / `catch` variable, a parameter, or a function name. An associative-array key is not a
+variable, so `dim:`, `type:` and `stop:` stay.
 
 ## Changes
 
-Build 28 carried the guide preview, the work of segment 135 merged as `5737f4a`. This build is the two Roku
-commits on top of it, `6225b72` (#409) and `4c6c2db` (#411):
-
-- **The film page saves a title to the watchlist.** **Add to Watchlist** on a film or a series page, and
-  **Remove from Watchlist** on one already saved; either press writes the household's list through
-  `POST` and `DELETE /api/ondemand/watchlist`, the list the web page reads, so a saved title survives a
-  reinstall and stands in the **Watchlist** rail above the shelves.
-- **The library carries a search.** Up from the first shelf puts the cursor on the library's strip, where
-  **Search** stands beside Home, Movies and TV Shows; its keyboard narrows the grid through the catalog's
-  own `q` - title, show, genre, cast, plot and year - and an empty answer says **Nothing matches**.
-- **The banner offers the next track on a rotation.** **Next song** stands beside **Skip Ads** while a
-  track airs with time left, and a held OK cuts every viewer of that channel to the next track through
-  `POST /api/channels/:id/next`; a press the server refuses says why.
-- **The guide draws music and radio on a band of tracks**, one box per track at 24 pixels a minute, after
-  the television rows, and a station's pane names the track playing and the one after it.
-- **A film's Options lists its audio and subtitle tracks.** Off first, then every subtitle and audio
-  stream the file carries; choosing one re-opens the film at the same place through
-  `/vod/:id/hls/master.m3u8`, and the choice is kept for the next episode.
-- **The next episode is offered when one ends.** The card names it **S2E3 - Title**, with **Play** and
-  **X**, and nothing starts by itself.
-- **Settings carries Setup's two Channel assignment switches.** A title that fits several channels airs on
-  every one of them or on the one whose tag is rarest, and the same film found in two libraries is kept
-  twice, folded to one copy or folded to the folder copy; the guide is read again after either.
-
-The package is the tree at `4c6c2db`, the last commit that touched `roku/`, plus the `build_version` bump;
-`git log --oneline 4c6c2db -- roku` lists every Roku commit it holds.
+- **The compile error is fixed**, which is the whole reason for this build.
+- **Three boot lines** join the startup trail: `[videodyne] boot: main`, `[videodyne] boot: scene` and
+  `[videodyne] boot: first screen`. A splash that never leaves prints only the lines it reached.
+- Everything build 29 added is still here: the watchlist, the library search, the next track, up next, the
+  music band, a film's audio and subtitle tracks, and Setup's two Channel assignment rows.
 
 ## Proven
 
-`node --test test\roku-client.test.js` holds the shape of the channel: that `roku/` is a channel Roku would
-load, that every helper a component calls is a script it includes, that every server path it asks for is a
-route the server registers, that the access key stays in one place, that the launcher art is the size Roku
-asks for, and that the key map in `roku/README.md` is the map the code implements.
+`npx --yes brighterscript` with a no-emit config over `roku/` parses and validates the channel and exits 0;
+on build 29's `view_guide.brs` it exited 1 with the four `to` errors above.
+
+`node --test test\roku-client.test.js` holds the shape of the channel, including the new keyword rule; the
+case fails on build 29's `view_guide.brs` and passes after the rename.
 
 `node scripts\roku-package-check.mjs` holds the package: `roku/roku.zip` exists, its `manifest` equals
 `roku/manifest`, its `build_version` is above `origin/main`'s, and no file under `roku/manifest`,
 `roku/source`, `roku/components` or `roku/images` is newer than the zip.
 
-Neither proves a picture. BrightScript and SceneGraph are not in `npm test`, and no tool here runs them.
+None of these proves a picture. BrightScript and SceneGraph are not run by any tool here; the compile above
+is the one thing a tool can prove about the language.
 
 ## Not proven
 
-- **A picture in the guide's header window.** That a `Video` node already playing accepts a new `width`,
-  `height` and `translation` and keeps painting there. Roku's `Video` reference documents those fields as
-  `READ_WRITE` with no condition, and says nothing about a window being fixed once `content` is set -
-  which is the gap, not a promise.
-- **A held OK.** That holding OK on a guide row fills the screen and releasing it returns the picture to
-  the window without a drop.
-- **The fallback.** That a box which will not resize a playing node is noticed - no frame through the
-  window for eight ticks - and the picture comes back full screen with the preview off for that session.
-- **The seven surfaces this build adds.** The suite proves the button, the label, the route and the
-  setting key exist and are wired; it cannot prove what a press does on the screen. The watchlist rail
-  behind a page just saved, the search keyboard's own layout, a held OK cutting the track, the band's
-  boxes standing against the guide's rows, a track change restarting the film at the place it stopped,
-  the next-episode card, and both assignment switches changing what the guide puts on air wait on the
-  owner's next side-load.
-- **Nothing was installed from this package.** Build 29 has not been uploaded to a Roku, so the build the
-  television holds is still 28.
+- **That build 30 starts on the television.** A compile error is gone, and that is a proof about the source;
+  nothing here has run the channel on the owner's box.
+- **A picture in the guide's header window.** The preview from build 28 is unchanged in this build. Roku's
+  `Video` reference documents `width`, `height` and `translation` as ordinary read-write fields with no
+  condition on when they may be set, and says nothing about a window fixed once `content` is set - which is
+  the gap, not a promise.
+- **The fallback.** That a box which will not resize a playing node is noticed - no frame through the window
+  for eight ticks - and the picture comes back full screen with the preview off for that session.
+- **The seven surfaces build 29 added.** The suite proves the button, the label, the route and the setting key
+  exist and are wired; it cannot prove what a press does on the screen.
+- **Nothing was installed from this package.** The television holds build 29, which does not start.
 
 ## What to watch on the dev console
 
+- `[videodyne] boot: main`, `boot: scene`, `boot: first screen` - how far the start got. A splash with only
+  `main` is a scene that failed to compile or threw in `init()`; with `scene` and no `first screen`, the first
+  `render()` threw before it painted.
 - `[videodyne] preview on <x>,<y> <w>x<h>` - the window the picture was given. A guide over a channel that
   should show the picture and prints no such line put the preview nowhere.
 - `[videodyne] preview off: <reason>` - the fallback or the setting turned it off. The reason is the part to
-  read: `no frame` is the box refusing to paint there, and anything else is the setting.
+  read: a picture that never reached a frame in the window is the box refusing to paint there.
 - `[videodyne] live <n> ...` - one line per second while a picture is open. A number that stops climbing is
   a render loop that stopped, which the remote cannot tell you by itself.
 
@@ -99,5 +98,5 @@ survives a restart and is not the server's setting; the server has no switch for
 ## Going back
 
 Keep this zip until the next build is proven. The installer declines a lower `build_version`, so going back
-to the build the television holds now is not a side-load of an older zip: it needs a package with a number
-above the one installed, which means a new build of the older tree rather than a reinstall of the old file.
+to an older tree is not a side-load of an old zip: it needs a new build of that tree, with a number above the
+one installed.

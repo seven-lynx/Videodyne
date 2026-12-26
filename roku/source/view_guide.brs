@@ -388,10 +388,10 @@ end function
 ' exactly as the web's bandCells() does, so a row is never blank.
 sub drawBandCells(g as object, t as object, ch as object, row as dynamic, x0 as dynamic, y as dynamic, w as dynamic, rowH as dynamic)
     from = guideBandFrom()
-    to = from + w / guideBandPx() * 60
+    bandTo = from + w / guideBandPx() * 60
     now = guideNow()
     for each p in guideProgrammes(ch.id)
-        if p.end < from or p.start > to then continue for
+        if p.end < from or p.start > bandTo then continue for
         trk = fieldOf(p, "trk", invalid)
         drawn = 0
         if type(trk) = "roArray" and trk.Count() > 0 then
@@ -412,12 +412,12 @@ end sub
 ' wide enough to carry one legibly, which is the same rule the grid's cells keep.
 function drawBandBox(g as object, t as object, row as dynamic, p as dynamic, startS as dynamic, endS as dynamic, title as string, x0 as dynamic, y as dynamic, w as dynamic, rowH as dynamic) as integer
     from = guideBandFrom()
-    to = from + w / guideBandPx() * 60
+    bandTo = from + w / guideBandPx() * 60
     now = guideNow()
     at = startS
     done = endS
     if at < from then at = from
-    if done > to then done = to
+    if done > bandTo then done = bandTo
     if done <= at then return 0
     left = x0 + (at - from) / 60 * guideBandPx()
     boxW = (done - at) / 60 * guideBandPx() - 3
