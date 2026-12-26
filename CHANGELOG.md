@@ -11,6 +11,13 @@ here.
 
 ## [Unreleased]
 
+- **The Roku's banner offers the next track on a music or radio station.** While a rotation airs a track
+  with time left, the server's own answer about that channel draws **Next song** beside **Skip Ads**, and a
+  held OK cuts every viewer of that channel to the next track through `POST /api/channels/:id/next`. Both
+  pills read the airing answer - never a clock of the channel's - so a track that is already ending draws
+  nothing, and a press the server refuses says why instead of leaving the old picture playing on. Proved by
+  `node --test test/roku-client.test.js`; the pill has not been pressed on a Roku.
+
 - **The Roku's library carries a search.** Up from the first shelf puts the cursor on the library's strip,
   where **Search** stands beside Home, Movies and TV Shows; its keyboard narrows the grid through the
   catalogue's own `q` - title, show, genre, cast, plot and year, the same term the web box sends - and an

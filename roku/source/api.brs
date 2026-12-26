@@ -21,6 +21,7 @@ function apiPaths() as object
         item: "/api/items/:id"
         airing: "/api/channels/:id/airing"
         skip: "/api/channels/:id/skip"
+        next: "/api/channels/:id/next"
         settings: "/api/settings"
         scan: "/api/scan"
         pair: "/api/pair"

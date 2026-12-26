@@ -233,7 +233,7 @@ Neither line carries a url or a key.
 | Watching | play | pause and resume |
 | Watching | pause / playonly | the two keys a pause-aware channel gets instead of one toggle |
 | Watching | replay | previous channel |
-| Watching | OK | the guide; **held** OK cuts the ad break |
+| Watching | OK | the guide; **held** OK cuts the ad break, then the track on a music or radio rotation |
 | Watching | options (✱) | the banner |
 | Watching | back | leaves the channel for this viewer alone |
 | Library | left / right, up / down | tiles and shelves; **up from the first shelf** puts the cursor in the strip |

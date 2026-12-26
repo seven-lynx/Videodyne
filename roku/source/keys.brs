@@ -151,7 +151,9 @@ sub onHold()
         sheetOpen(m.selProg)
         return
     end if
+    ' A break first, then the track: both read the server's own answer, and neither pill exists without it.
     if m.canSkip then playerSkipAds()
+    if m.canNext then playerNextTrack()
 end sub
 
 ' The guide's own keys: the arrows move, Rewind and Fast-forward step the chips, Options is the sheet,

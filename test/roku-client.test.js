@@ -1184,3 +1184,36 @@ test('the library strips to a search, and the grid answers what the keyboard hol
   assert.match(rail, /if key = "up" and m\.libCursor\.row = 0 then[\s\S]*libStripEnter\(\)/,
     'Up from the first rail does not reach the strip, so the Search row cannot be reached');
 });
+
+test('a music or radio track offers the next song from the server\'s own answer', () => {
+  // The web draws **Next song** beside **Skip Ads** while a rotation airs a track with time left, from
+  // `canNext` in `/api/channels/:id/airing`, and the press cuts every viewer of that channel to the next
+  // track through `POST /api/channels/:id/next` (`public/app.js`). The Roku offered only Skip Ads: its
+  // `onAiring()` read one field of the same answer and its held OK knew one cut.
+  const api = read('source/api.brs');
+  assert.match(api, /next: "\/api\/channels\/:id\/next"/, 'source/api.brs does not name the next-track route');
+  const player = read('source/player.brs');
+  assert.match(player, /m\.canNext = false/, 'the channel starts with a next-track pill it never took down');
+  const airing = player.match(/^sub onNetAiring\([\s\S]*?\nend sub/m)[0];
+  assert.match(airing, /nextTrack = fieldOf\(answer\.data, "canNext", false\)[\s\S]*m\.canNext = nextTrack/,
+    'the next-track pill is drawn from something other than the server\'s own answer');
+  assert.match(player, /^sub playerNextTrack\(\)[\s\S]*?\nend sub/m, 'source/player.brs has no playerNextTrack()');
+  const next = player.match(/^sub playerNextTrack\(\)[\s\S]*?\nend sub/m)[0];
+  assert.match(next, /if m\.playingId = 0 or not m\.canNext then return/, 'a track that is ending can still be cut');
+  assert.match(next, /netPost\("next", apiPath\("next", m\.playingId\), "\{\}", "next", invalid\)/,
+    'the press does not ask the channel for its next track');
+  assert.match(read('source/net.brs'), /if name = "next" then onNetNext\(answers, ctx\)/,
+    'the answer to a next-track press reaches no handler');
+  assert.match(player, /^sub onNetNext\([\s\S]*?\nend sub/m, 'source/player.brs has no onNetNext()');
+  // The pill is drawn only while the server's answer says a track is on air with time left, and it sits
+  // beside Skip Ads rather than over it.
+  const banner = read('source/view_osd.brs').match(/^sub drawLiveBanner\([\s\S]*?\r?\nend sub/m)[0];
+  assert.match(banner, /if m\.canNext then/, 'the banner has no next-track pill');
+  assert.match(banner, /if m\.canSkip then[\s\S]*pillX = pillX \+ pillW \+ 12[\s\S]*if m\.canNext then[\s\S]*mkRect\(o, pillX, y \+ 182, pillW, 44, t\.sel\)/,
+    'the next-track pill does not stand beside the break pill');
+  assert.match(banner, /"Next song   hold OK"/, 'the pill does not say what a held OK does');
+  // A held OK is the one gesture this channel binds: cut the break when there is one, then the track.
+  const keys = read('source/keys.brs').match(/^sub onHold\(\)[\s\S]*?\nend sub/m)[0];
+  assert.match(keys, /if m\.canSkip then playerSkipAds\(\)[\s\S]*if m\.canNext then playerNextTrack\(\)/,
+    'a held OK on a rotation cuts nothing');
+});

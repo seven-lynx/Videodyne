@@ -48,7 +48,7 @@ Measured from the source, not from intent:
 | `GET /vod/:id/stream?pos=` | ✓ | ✓ | ✓ | ✓ | - a Roku's player opens neither a response with no length nor a Range, so the channel plays `/vod/:id/file` for every rung |
 | `GET /live/:id/index.m3u8` + segments | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `POST /live/:id/stop` | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `GET /api/channels/:id/airing`, `POST /api/channels/:id/skip` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `GET /api/channels/:id/airing`, `POST /api/channels/:id/skip`, `POST /api/channels/:id/next` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `GET /api/settings`, `PUT /api/settings` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `GET /api/scan`, `POST /api/scan` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `GET /api/libraries`, `/api/browse`, `/api/sources` | ✓ | ✓ | - setup | - setup | - setup |
@@ -132,7 +132,8 @@ the cursor instead of drawing under them. **A hold is timed**: `onKeyEvent` repo
 repeat count, so a held OK starts a 0.7 s timer, which is how the program sheet and the Skip Ads cut are
 reached. Everything else is the shape above: the chips with their counts, the header with poster, `S/E`,
 times, year, certificate, genres and cast, the banner with a progress bar and "N min left", number entry,
-channel up and down, the previous channel on Replay, and the nine themes as a palette table mirroring
+channel up and down, the previous channel on Replay, the next track of a rotation beside Skip Ads, and the
+nine themes as a palette table mirroring
 `Themes.kt`. Its library is the TV app's: Home, the two tabs, a rail's See all with its four orders and its
 filters, a film's page offering Play from beginning or Resume at mm:ss, and a series with its episodes -
 a file plays on the device's own `Video` node and reports its place every ten seconds, so a film watched
