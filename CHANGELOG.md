@@ -11,6 +11,13 @@ here.
 
 ## [Unreleased]
 
+- **The Android TV app's settings carry Setup's two Channel assignment switches.** A title that fits several
+  channels airs on every one of them or on the one whose tag is rarest, and the same film found in two
+  libraries is kept twice, folded to one copy or folded to the folder copy - both are rows now, each writing
+  its one key through `PUT /api/settings`, and the guide is read again after either because both change what
+  the plan puts on air. Proved by `android\gradlew.bat -p android :app:testTvDebugUnitTest`; not yet walked on
+  a television.
+
 - **The Android TV app offers the next episode when one ends.** The end of an episode draws a card naming the
   one after it in the series' own order, with **Play now** and **Cancel**: Play starts it with the voices,
   subtitle and rate the last one played with, and Cancel keeps the stopped picture and puts the card away. A

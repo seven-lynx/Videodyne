@@ -69,6 +69,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import com.videodyne.AppVm
+import com.videodyne.Assignments
 import com.videodyne.Channel
 import com.videodyne.ChannelFilter
 import com.videodyne.Mode
@@ -751,6 +752,22 @@ private fun SettingsScreen(vm: AppVm, t: WbtvTheme, u: Float) {
                         TvButton("Schedule by time of day:  ${onOff(day)}", day == true, t, u) { vm.setServerSetting("autoDaypart", day != true) }
                         val era = vm.serverBool("eraAds")
                         TvButton("Match ads to the era:  ${onOff(era)}", era == true, t, u) { vm.setServerSetting("eraAds", era != true) }
+                    }
+                    // the two Channel assignment settings Setup plans by: each row writes its one key, and the
+                    // guide is read again because both decide which channel a title lands on
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp * u), verticalAlignment = Alignment.CenterVertically) {
+                        Text("A title that fits several channels:", color = t.dim, fontSize = (13 * u).sp)
+                        val overlap = Assignments.current(vm.serverText("channelOverlap"), Assignments.overlap)
+                        for ((value, label) in Assignments.overlap) {
+                            TvButton(label, overlap == value, t, u) { vm.setServerSetting("channelOverlap", value) }
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp * u), verticalAlignment = Alignment.CenterVertically) {
+                        Text("The same title in two libraries:", color = t.dim, fontSize = (13 * u).sp)
+                        val dup = Assignments.current(vm.serverText("duplicateItems"), Assignments.duplicates)
+                        for ((value, label) in Assignments.duplicates) {
+                            TvButton(label, dup == value, t, u) { vm.setServerSetting("duplicateItems", value) }
+                        }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp * u), verticalAlignment = Alignment.CenterVertically) {
                         Text("Stream size:", color = t.dim, fontSize = (13 * u).sp)

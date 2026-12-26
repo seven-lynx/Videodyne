@@ -266,7 +266,11 @@ an AirPlay display could not be run from this Windows machine and remains the ph
   the next lyric line are encoded into it), and the banner names the track and its art beside it.
   The phone's player draws a transport bar instead; a tap is the only thing that draws
   it, in the windowed pane and in fullscreen alike, and an up or down swipe in fullscreen steps to the
-  next or previous channel the way the TV's up and down keys do.
+  next or previous channel the way the TV's up and down keys do. Its settings screen carries Setup's two
+  Channel assignment rows as well: a title that fits several channels, and one found in two libraries,
+  each writing its one key through `PUT /api/settings` and re-reading the guide because both move titles
+  between channels. Setup itself - libraries, sources, adverts, channels and tools - stays the web UI's job,
+  which is the one divergence this app keeps (`docs/notes/client-parity-2026-12.md`).
 - **The Roku channel plays the file, never the pipe.** Its `Video` node opens a response that carries a
   length and a Range, and nothing else: the `remux`/`transcode` rungs describe the container a browser can
   open, not what a set-top box decodes. So `/vod/:id/file` is fetched for every rung, the verdict's

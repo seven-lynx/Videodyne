@@ -1,6 +1,8 @@
 package com.videodyne
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -30,5 +32,21 @@ class DefaultsTest {
     @Test
     fun aPlainBuildOnANewInstallIsEmpty() {
         assertEquals("", Defaults.kept("", false, ""))
+    }
+
+    @Test
+    fun setupChannelAssignmentIsTwoEnumsAndBothReplanTheGuide() {
+        // `docs/SETTINGS.md`: `channelOverlap` is `multi` | `single`, `duplicateItems` is `keep` | `oneCopy` |
+        // `preferLocal`. A server that has never been written answers the default, not nothing.
+        assertEquals(listOf("multi", "single"), Assignments.overlap.map { it.first })
+        assertEquals(listOf("keep", "oneCopy", "preferLocal"), Assignments.duplicates.map { it.first })
+        assertEquals("multi", Assignments.current(null, Assignments.overlap))
+        assertEquals("oneCopy", Assignments.current("oneCopy", Assignments.duplicates))
+        assertEquals("multi", Assignments.current("bogus", Assignments.overlap))
+        assertEquals("Prefer the folder copy", Assignments.label("preferLocal", Assignments.duplicates))
+        // both decide which channel a title lands on, so both re-read the plan the server has just replaced
+        assertTrue(Assignments.replans("channelOverlap"))
+        assertTrue(Assignments.replans("duplicateItems"))
+        assertFalse(Assignments.replans("adsEnabled"))
     }
 }

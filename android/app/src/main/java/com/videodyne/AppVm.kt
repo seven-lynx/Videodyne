@@ -574,7 +574,15 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         }
         viewModelScope.launch {
             runCatching { api.putSettings(mapOf(key to value)) }
-                .onSuccess { serverSettings = it; settingsNote = "Saved. Changes to ads and announcements re-plan the upcoming schedule." }
+                .onSuccess {
+                    serverSettings = it
+                    settingsNote = "Saved. Changes to ads and announcements re-plan the upcoming schedule."
+                    // both assignment keys decide which channel a title lands on, so the guide is read again
+                    if (Assignments.replans(key)) {
+                        settingsNote = "Saved. The guide is being read again with the new plan."
+                        refresh(false)
+                    }
+                }
                 .onFailure { settingsNote = "Couldn't save: ${it.message}"; loadServerSettings() }
         }
     }

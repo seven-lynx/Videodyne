@@ -275,6 +275,37 @@ object MusicBand {
     }
 }
 
+/**
+ * The two Channel assignment settings Setup plans by (`docs/SETTINGS.md`), as value and label.
+ *
+ * `channelOverlap` decides whether a title that fits several channels airs on every one of them or on the one
+ * whose tag is rarest, and `duplicateItems` whether the same title in two libraries is kept twice, once, or
+ * once preferring the folder over a media server. Both change what the planner puts on air, so both are read
+ * again rather than left standing on a plan the server has just replaced.
+ */
+object Assignments {
+    val overlap = listOf(
+        "multi" to "Every channel it fits",
+        "single" to "The one whose tag is rarest",
+    )
+    val duplicates = listOf(
+        "keep" to "Keep both copies",
+        "oneCopy" to "Keep one copy",
+        "preferLocal" to "Prefer the folder copy",
+    )
+
+    /** The value in force: the server's own when the list names it, the setting's default when it does not. */
+    fun current(value: String?, options: List<Pair<String, String>>): String =
+        options.firstOrNull { it.first == value }?.first ?: options.first().first
+
+    /** What a row calls one value. */
+    fun label(value: String, options: List<Pair<String, String>>): String =
+        options.firstOrNull { it.first == value }?.second ?: value
+
+    /** Whether writing this key means the guide has a new plan to read. */
+    fun replans(key: String): Boolean = key == "channelOverlap" || key == "duplicateItems"
+}
+
 /** `GET /vod/:id/verdict`: `direct` fetches the file, `remux` and `transcode` the stream. */
 @Serializable
 data class Verdict(val id: Int = 0, val mode: String = "", val duration: Double? = null)
