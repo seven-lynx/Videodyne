@@ -27,7 +27,7 @@ here.
 
 - **The Roku's library carries a search.** Up from the first shelf puts the cursor on the library's strip,
   where **Search** stands beside Home, Movies and TV Shows; its keyboard narrows the grid through the
-  catalogue's own `q` - title, show, genre, cast, plot and year, the same term the web box sends - and an
+  catalog's own `q` - title, show, genre, cast, plot and year, the same term the web box sends - and an
   empty answer says **Nothing matches**. **Clear**, or an empty field, puts the whole shelf back. Proved by
   `node --test test/roku-client.test.js`; not yet typed on a Roku.
 

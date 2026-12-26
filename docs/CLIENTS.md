@@ -299,7 +299,7 @@ an AirPlay display could not be run from this Windows machine and remains the ph
   and the **Watchlist** rail it feeds is the household's list read back from the server - the same button
   and the same rail the web page already had, in the library screen this channel already draws.
   Its library's strip carries a **Search** stop beside the three tabs, reached by Up from the first shelf,
-  and the keyboard it opens narrows the grid through the catalogue's own `q`; **Nothing matches** is what
+  and the keyboard it opens narrows the grid through the catalog's own `q`; **Nothing matches** is what
   an empty answer says, and **Clear** (or an empty field) restores the shelf.
   Its settings screen carries the same nine themes, the same server switches - Setup's two Channel assignment
   rows included, so a Roku can send a title to one channel and assign one copy without a browser - and the
