@@ -11,6 +11,13 @@ here.
 
 ## [Unreleased]
 
+- **The Roku side-load package is built into `roku\`, beside the source it is made of.** `roku\README.md`
+  writes `roku\roku.zip` from inside `roku\`, and `node scripts\roku-package-check.mjs` reads it there, so the
+  repository root no longer holds a 2 MB build artifact. Build 29 of the channel adds the watchlist, the
+  library search, the next track, up next, the music band, a film's audio and subtitle tracks, and Setup's
+  two Channel assignment rows. Proved by `node scripts\roku-package-check.mjs` and
+  `node --test test\roku-package-check.test.js`; not yet side-loaded to a Roku.
+
 - **The desktop installer check runs a test copy of the app, never the installed one.** `npm --prefix desktop run
   dist:check` packs `VideodyneCheck` with its own appId, executable name, uninstall key and `desktop\dist-check`
   folder, and `node scripts\installer-bin-check.mjs` installs, updates and uninstalls only that copy. The check no

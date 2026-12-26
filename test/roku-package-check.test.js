@@ -39,12 +39,12 @@ function world({
   ],
   gitStatus = 0,
 } = {}) {
-  const times = new Map([...tree.map(([rel, at]) => [`${ROOT}/${rel}`, at]), [`${ROOT}/roku.zip`, zipMtime]]);
+  const times = new Map([...tree.map(([rel, at]) => [`${ROOT}/${rel}`, at]), [`${ROOT}/roku/roku.zip`, zipMtime]]);
   const texts = new Map([['roku/manifest', treeManifest]]);
 
   return {
     root: ROOT,
-    exists: (p) => slash(p) === `${ROOT}/roku.zip` && zip,
+    exists: (p) => slash(p) === `${ROOT}/roku/roku.zip` && zip,
     readText: (p) => {
       const text = texts.get(slash(p).slice(ROOT.length + 1));
       if (text === undefined) throw new Error(`no such file: ${p}`);
@@ -61,7 +61,7 @@ function world({
     },
     run: (command, args) => {
       if (command === 'tar') {
-        assert.deepEqual(args.map(slash), ['-xOf', `${ROOT}/roku.zip`, 'manifest']);
+        assert.deepEqual(args.map(slash), ['-xOf', `${ROOT}/roku/roku.zip`, 'manifest']);
         return { status: zip ? 0 : 1, stdout: zip ? zipManifest : '', stderr: zip ? '' : 'no such file' };
       }
       if (command === 'git') {
@@ -81,13 +81,13 @@ test('a package built from this tree at a raised build passes and prints its ver
 test('no zip fails and names that, before anything is read out of it', () => {
   const result = checkPackage(world({ zip: false }));
   assert.equal(result.ok, false);
-  assert.match(result.message, /^no roku\.zip at the repository root/);
+  assert.match(result.message, /^no roku\/roku\.zip, so there is no package to check/);
 });
 
 test('a zip whose manifest differs from the tree fails', () => {
   const result = checkPackage(world({ zipManifest: MANIFEST(27) }));
   assert.equal(result.ok, false);
-  assert.match(result.message, /^the manifest inside roku\.zip differs from roku\/manifest/);
+  assert.match(result.message, /^the manifest inside roku\/roku\.zip differs from roku\/manifest/);
 });
 
 test('a build_version that is not above origin/main fails', () => {
@@ -105,5 +105,5 @@ test('a source file newer than the zip fails and names that file', () => {
     ],
   }));
   assert.equal(result.ok, false);
-  assert.match(result.message, /^roku\/source\/player\.brs is newer than roku\.zip, so the package was built before that edit$/);
+  assert.match(result.message, /^roku\/source\/player\.brs is newer than roku\/roku\.zip, so the package was built before that edit$/);
 });

@@ -1,4 +1,4 @@
-// Checks that `roku.zip` is a package of the tree beside it, at a build the television will take.
+// Checks that `roku/roku.zip` is a package of the tree beside it, at a build the television will take.
 //
 // `roku/README.md` step 2 builds the zip and then hands the reader a second, silent task: open the zip,
 // read the `manifest` copy inside it, and compare that number to the one on `origin/main`. A zip built
@@ -8,7 +8,7 @@
 //
 // Four conditions, in the order the reader would hit them, and the first one that fails is the exit:
 //
-//   no `roku.zip` at the repository root;
+//   no `roku/roku.zip` in the channel's own folder;
 //   the `manifest` inside it differs from `roku/manifest`;
 //   its `build_version` is not above `origin/main`'s;
 //   a file under `roku/manifest`, `roku/source`, `roku/components` or `roku/images` is newer than the zip.
@@ -83,27 +83,27 @@ export function checkPackage(ports = {}) {
     files = defaultFiles,
   } = ports;
 
-  const zip = path.join(root, 'roku.zip');
+  const zip = path.join(root, 'roku', 'roku.zip');
   const manifest = path.join(root, 'roku', 'manifest');
 
   if (!exists(zip)) {
-    return { ok: false, message: 'no roku.zip at the repository root, so there is no package to check' };
+    return { ok: false, message: 'no roku/roku.zip, so there is no package to check' };
   }
 
   const packed = run('tar', ['-xOf', zip, 'manifest'], root);
   if (packed.status !== 0) {
-    return { ok: false, message: `tar could not read manifest out of roku.zip: ${(packed.stderr.trim().split(/\r?\n/)[0] || 'no output')}` };
+    return { ok: false, message: `tar could not read manifest out of roku/roku.zip: ${(packed.stderr.trim().split(/\r?\n/)[0] || 'no output')}` };
   }
 
   const tree = readText(manifest);
   if (!same(packed.stdout, tree)) {
-    return { ok: false, message: 'the manifest inside roku.zip differs from roku/manifest, so the package was built before the last edit' };
+    return { ok: false, message: 'the manifest inside roku/roku.zip differs from roku/manifest, so the package was built before the last edit' };
   }
 
   const packedFields = fields(packed.stdout);
   const build = Number(packedFields.build_version);
   if (!Number.isInteger(build)) {
-    return { ok: false, message: 'the manifest inside roku.zip carries no integer build_version, so a Roku cannot tell the builds apart' };
+    return { ok: false, message: 'the manifest inside roku/roku.zip carries no integer build_version, so a Roku cannot tell the builds apart' };
   }
 
   const base = run('git', ['show', 'origin/main:roku/manifest'], root);
@@ -119,7 +119,7 @@ export function checkPackage(ports = {}) {
   const sources = SOURCES.flatMap((rel) => files(path.join(root, rel))).sort();
   const stale = sources.find((file) => mtimeMs(file) > zipTime);
   if (stale) {
-    return { ok: false, message: `${path.relative(root, stale).split(path.sep).join('/')} is newer than roku.zip, so the package was built before that edit` };
+    return { ok: false, message: `${path.relative(root, stale).split(path.sep).join('/')} is newer than roku/roku.zip, so the package was built before that edit` };
   }
 
   return { ok: true, message: `roku ${packedFields.major_version ?? '?'}.${packedFields.minor_version ?? '?'} build ${build}` };
