@@ -1,0 +1,92 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+// `docs/commit-log.md` is the tracked half of the commit rule the plan gate applies: a source
+// commit that no record names is a change nobody can resume, so it has a row here or in its plan's
+// commit log or in the master's section 7. The gate is local-only, so this file is the copy a clone
+// can read - and the one a reviewer sees in the pull request. The rule is asserted here in both
+// directions: a row has to be well formed, and a real source commit without one has to be reported.
+//
+// The suite runs on a checkout that has neither the show nor the plan set, so nothing here reads
+// them. Coverage needs git history; a shallow clone has none, and that case is skipped rather than
+// failed, because a test that cannot see the commits is not evidence about them. The newest commit
+// is exempt: a row cannot be written before the commit exists, and the next commit's refill is
+// where it lands - the same one-commit lag the gate's `--allow-head` names.
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const LOG = path.join(root, 'docs', 'commit-log.md');
+
+// The same source list the gate uses. A commit outside it changes nothing a reader resumes from.
+const SOURCE = ['src', 'public', 'android', 'desktop', 'tools', 'docs',
+  'package.json', 'Dockerfile', 'docker-compose.yml'];
+
+const CLAIM = /^`(?:show|plan): [^`]+`$|^`?no plan: (?:local-only|release|gate-edit|fix-found|hotfix)`?$/;
+const ROW = /^\|\s*`([0-9a-f]{7,40})`\s*\|\s*(\d{4}-\d\d-\d\d)\s*\|([^|]*)\|([^|]*)\|\s*$/;
+
+/** Every row of the log as `{ sha, date, claim, what }`, in file order. */
+export function parseLog(text) {
+  const rows = [];
+  for (const line of text.split('\n')) {
+    const m = ROW.exec(line);
+    if (!m) continue;
+    rows.push({ sha: m[1], date: m[2], claim: m[3].trim(), what: m[4].trim() });
+  }
+  return rows;
+}
+
+/** The commits no row names, matched on a prefix in either direction the way the gate matches. */
+export function rowsMissing(rows, shas) {
+  return shas.filter((sha) => !rows.some((row) => sha.startsWith(row.sha) || row.sha.startsWith(sha)));
+}
+
+function git(...args) {
+  try {
+    return execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  } catch {
+    return null;
+  }
+}
+
+const text = fs.readFileSync(LOG, 'utf8');
+const rows = parseLog(text);
+
+test('every row names a commit, a date, and a claim the gate understands', () => {
+  assert.ok(rows.length > 0, 'the commit log has no rows');
+  const seen = new Set();
+  for (const row of rows) {
+    assert.match(row.sha, /^[0-9a-f]{7,40}$/, `bad sha in ${JSON.stringify(row)}`);
+    assert.ok(!seen.has(row.sha), `${row.sha} has two rows`);
+    seen.add(row.sha);
+    assert.match(row.date, /^\d{4}-\d\d-\d\d$/, `bad date for ${row.sha}`);
+    assert.match(row.claim, CLAIM, `claim for ${row.sha} is not show:, plan: or no plan: <kind>`);
+    assert.ok(row.what.length > 0, `${row.sha} has no reason`);
+  }
+});
+
+test('a source commit with no row is reported missing', () => {
+  // The rule can fail, which is the only reason a green run means anything. The sample is a
+  // synthetic row so the case is proved without a commit to make and throw away.
+  const sample = parseLog('| `0123abc` | 2026-12-26 | `no plan: hotfix` | one change |');
+  assert.equal(sample.length, 1);
+  assert.deepEqual(rowsMissing(sample, ['0123abc']), []);
+  assert.deepEqual(rowsMissing(sample, ['0123abc', '4567890']), ['4567890']);
+  assert.deepEqual(rowsMissing([], ['4567890']), ['4567890']);
+});
+
+test('every source commit since the log begins is in it, but the newest', (t) => {
+  const first = rows[rows.length - 1].sha;
+  // A clean clone can reach the log's first row; Actions' default one-commit fetch cannot.
+  if (git('cat-file', '-e', `${first}^{commit}`) === null) {
+    return t.skip(`history does not reach ${first} on this checkout`);
+  }
+  const listed = git('log', `${first}^..HEAD`, '--format=%h', '--', ...SOURCE);
+  if (listed === null) return t.skip('no git history on this checkout');
+  const commits = listed.split('\n').filter(Boolean);
+  assert.ok(commits.length > 0, `no source commits between ${first} and HEAD - the range is wrong`);
+  const missing = rowsMissing(rows, commits.slice(1));
+  assert.deepEqual(missing, [], `source commits with no row: ${missing.join(', ')}`);
+});
