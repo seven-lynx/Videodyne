@@ -326,8 +326,15 @@ private fun LibGrid(vm: AppVm, t: WbtvTheme, u: Float, modifier: Modifier) {
             Text("  Up  chips  ·  INFO  filters", color = t.dim, fontSize = (10.5f * u).sp)
         }
         when {
+            vm.libSearch -> SearchPanel(vm, t, u)
             vm.libError != null -> Message(vm.libError.orEmpty(), t, u)
-            vm.libItems.isEmpty() -> Message(if (vm.libLoading) "Reading the library…" else "Nothing to show: clear a chip, or add a library in Setup.", t, u)
+            vm.libItems.isEmpty() -> Message(
+                when {
+                    vm.libLoading -> "Reading the library…"
+                    vm.libQ.isNotBlank() -> OdNav.noMatches(vm.libQ)
+                    else -> "Nothing to show: clear a chip, or add a library in Setup."
+                }, t, u,
+            )
             else -> {
                 val lines = vm.libItems.chunked(OdNav.COLS)
                 val state = rememberLazyListState()
@@ -348,10 +355,46 @@ private fun LibGrid(vm: AppVm, t: WbtvTheme, u: Float, modifier: Modifier) {
     }
 }
 
+/**
+ * The search pad: the term as it is being typed, and one cell per key a D-pad can reach (`OdNav.padRows`).
+ * It replaces the grid rather than sitting over it, so no tile is a target while a letter is.
+ */
+@Composable
+private fun SearchPanel(vm: AppVm, t: WbtvTheme, u: Float) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp * u, vertical = 10.dp * u)) {
+        Text("Search the library", color = t.accent, fontSize = (13 * u).sp, fontWeight = FontWeight.Bold)
+        Text(
+            if (vm.libTerm.isEmpty()) "Type with the arrows, then choose Search" else vm.libTerm,
+            color = if (vm.libTerm.isEmpty()) t.dim else t.txt, fontSize = (24 * u).sp, fontWeight = FontWeight.Bold,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(vertical = 6.dp * u),
+        )
+        Spacer(Modifier.height(4.dp * u))
+        OdNav.padRows.forEachIndexed { r, row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp * u), modifier = Modifier.padding(bottom = 4.dp * u)) {
+                row.forEachIndexed { c, key ->
+                    val on = vm.libPad.row == r && vm.libPad.col == c
+                    Box(
+                        Modifier.width((if (key.length == 1) 40f else 74f) .dp * u).height((32f * u).dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(if (on) t.sel else t.cell)
+                            .border(if (on) 2.dp else 1.dp, if (on) t.selLine else t.dim.copy(alpha = .6f), RoundedCornerShape(4.dp)),
+                        Alignment.Center,
+                    ) {
+                        Text(
+                            if (key.length == 1) key.uppercase() else key, color = if (on) t.selTxt else t.txt,
+                            fontSize = (14 * u).sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+                        )
+                    }
+                }
+            }
+        }
+        Text("OK  type  ·  Back  back to the grid", color = t.dim, fontSize = (11 * u).sp, modifier = Modifier.padding(top = 4.dp * u))
+    }
+}
+
 /** One film or one episode, with the actions the server has already agreed to. */
 @Composable
-private fun LibDetail(vm: AppVm, t: WbtvTheme, u: Float, modifier: Modifier) {
-    Column(modifier.fillMaxWidth().background(t.bg).padding(horizontal = 16.dp * u, vertical = 8.dp * u)) {
+private fun LibDetail(vm: AppVm, t: WbtvTheme, u: Float, modifier: Modifier) {    Column(modifier.fillMaxWidth().background(t.bg).padding(horizontal = 16.dp * u, vertical = 8.dp * u)) {
         val item = vm.libDetail
         if (item == null) {
             Message(if (vm.libLoading) "Reading…" else "Nothing here to read", t, u)

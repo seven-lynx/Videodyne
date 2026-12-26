@@ -197,7 +197,9 @@ an AirPlay display could not be run from this Windows machine and remains the ph
   back one page at a time before it goes back to the guide. A film's page carries **Add to Watchlist**, reading
   **Remove from Watchlist** on a saved title: either press writes the household's list through
   `POST` and `DELETE /api/ondemand/watchlist`, and the **Watchlist** rail it feeds is the server's own shelf,
-  read back with the rest of the screen rather than kept on the box.
+  read back with the rest of the screen rather than kept on the box. The grid's chip row ends in **Search**,
+  a pad of letters and digits the remote walks (`OdNav.padRows`); the term travels as the catalog's own `q`,
+  and **Nothing matches** is what an empty answer says, with a **Clear** cell putting the shelf back.
 - **The TV keeps films too, and the library opens on them.** The sheet offers **Download** as it does on a
   phone, and **On this device** stands above the server's own shelves: a kept film draws the poster saved
   beside it and plays off the disk with the server off, out of on-demand sessions or out of reach, its tile

@@ -11,6 +11,25 @@ here.
 
 ## [Unreleased]
 
+- **The Android TV app has the library**, so a Fire TV or Google TV box is no longer a guide and nothing
+  else. The toolbar's **On demand** entry turns the guide's own screen into the catalog: a Home screen of
+  rails with the hero above them, **Movies** and **TV Shows** as tabs stepped with rewind and skip, **See
+  all** on the info key for the grid with its four orders and its filters, a film's page with **Play from
+  beginning** or **Resume at 14:02**, and a series with its seasons and episodes. A file is served straight
+  off the disk when the television can play it and remuxed or transcoded when it cannot, and the place you
+  stopped is written every ten seconds - so a film started on the sofa resumes in the browser, and one
+  started in the browser resumes on the sofa. **Back** walks one page at a time before it returns the guide.
+- **A held OK on the TV opens the program's sheet**: poster, `S/E · subtitle`, times, year, certificate,
+  genres, studios, plot and cast, with the actions the server has already agreed to - play from the
+  beginning, resume, or go to the series. A short OK still tunes, and a starter-pack title with no servable
+  file offers no button and says where it can be watched instead.
+- **Skip Ads on the TV**: while an advert break is on air a semi-transparent pill sits in the banner and
+  holding **OK** cuts the break for every television watching that channel. The pill is drawn from the
+  server's own answer, so it cannot appear over a program, over a channel whose advert switch is off, or
+  in the last two seconds of a break.
+- The TV settings screen gains the server's **subtitle mode** (off, foreign speech or always, from the next
+  program), which is the same setting the web UI's `C` key flips.
+
 - **The Android TV app's On demand screen opens the library.** Every question the library asked went out
   with the server's address on it twice — `http://192.168.8.227:8420http://192.168.8.227:8420/api/…` — so
   the screen showed `For input string: "8420http"` and no rails. All three ask correctly now — the grid, the

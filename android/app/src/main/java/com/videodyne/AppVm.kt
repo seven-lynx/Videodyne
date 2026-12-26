@@ -123,6 +123,11 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     var libSort by mutableStateOf("title")
     var libFacets by mutableStateOf(Facets())
     var libFilters by mutableStateOf(false)
+    /** The term the grid is asked for, the pad while it is up, and the cursor on it. */
+    var libQ by mutableStateOf("")
+    var libTerm by mutableStateOf("")
+    var libSearch by mutableStateOf(false)
+    var libPad by mutableStateOf(SearchPad())
     var libFrom by mutableStateOf(LibView.RAILS)             // the page Back returns to from a detail
     var libDetail by mutableStateOf<LibItem?>(null)
     var libPlace by mutableStateOf<Place?>(null)
@@ -772,6 +777,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
 
     /** The grid: its chips sit above its tiles, and Up from the top line reaches them. */
     private fun gridKey(code: Int, repeat: Int): Boolean {
+        if (libSearch) return padKey(code, repeat)
         val n = libItems.size
         if (libChipZone) {
             val chips = libChips()
@@ -807,9 +813,45 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     }
 
 
+    /**
+     * The search pad: the arrows walk its cells, OK takes the one under the cursor, and Back puts it away with
+     * the grid as it was. Search is the cell that asks the server; a term changed and not asked for is not a
+     * page that moved under the viewer.
+     */
+    private fun padKey(code: Int, repeat: Int): Boolean {
+        when (code) {
+            KeyEvent.KEYCODE_DPAD_LEFT -> libPad = OdNav.padStep(libPad, -1, 0)
+            KeyEvent.KEYCODE_DPAD_RIGHT -> libPad = OdNav.padStep(libPad, 1, 0)
+            KeyEvent.KEYCODE_DPAD_UP -> libPad = OdNav.padStep(libPad, 0, -1)
+            KeyEvent.KEYCODE_DPAD_DOWN -> libPad = OdNav.padStep(libPad, 0, 1)
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
+            KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_MEDIA_PLAY -> if (repeat == 0) padTake()
+            KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BUTTON_B -> libSearch = false
+            KeyEvent.KEYCODE_GUIDE -> leaveLibrary()
+            else -> return false
+        }
+        return true
+    }
+
+    /** One cell pressed: a character, an edit, or the search that reads the grid again. */
+    private fun padTake() {
+        val key = OdNav.padRows.getOrNull(libPad.row)?.getOrNull(libPad.col) ?: return
+        libTerm = OdNav.padPress(libTerm, key)
+        if (key == "Search") {
+            libSearch = false
+            loadGrid(libScope, q = libTerm)
+        }
+    }
+
+    /** The Search row opened: the pad starts on the term already in force. */
+    fun openSearch() {
+        libTerm = libQ
+        libPad = SearchPad(0, 0)
+        libSearch = true
+    }
+
     /** One film or one episode: the actions the server agreed to, in a row. */
-    private fun detailKey(code: Int, repeat: Int): Boolean {
-        val n = libActions.size
+    private fun detailKey(code: Int, repeat: Int): Boolean {        val n = libActions.size
         when (code) {
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_UP -> if (n > 0) libAction = (libAction - 1).coerceIn(0, n - 1)
             KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_DOWN -> if (n > 0) libAction = (libAction + 1).coerceIn(0, n - 1)
@@ -962,7 +1004,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         else libRows.getOrNull(libCursor.row)?.items?.getOrNull(libCursor.tile)
 
     /** The chips above the grid, in the order they are drawn and the order the cursor walks them. */
-    fun libChips(): List<LibChip> = OdNav.chips(libScope, libSort, libFacets, libFilters)
+    fun libChips(): List<LibChip> = OdNav.chips(libScope, libSort, libFacets, libFilters, libQ)
 
     /**
      * Enter the library, or come back to the page it was left on: leaving keeps the screen and its cursor,
@@ -1076,17 +1118,19 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     }
 
     /** The grid behind a rail's See all, or the whole shelf when a chip changes the narrowing. */
-    fun loadGrid(scope: RailScope = libScope) {
+    fun loadGrid(scope: RailScope = libScope, q: String = libQ) {
         if (api.base.isEmpty()) return
         val ticket = ++libTicket
         libScope = scope
+        libQ = q.trim()
         libView = LibView.GRID
         libCursor = LibCursor(0, 0)
         libChipZone = false
         libLoading = true
         libError = null
+        val term = libQ
         viewModelScope.launch {
-            val answer = runCatching { api.ondemand(scope, 0, LIB_PAGE) }
+            val answer = runCatching { api.ondemand(scope, 0, LIB_PAGE, term) }
             if (ticket != libTicket) return@launch
             answer.onSuccess { page ->
                 libItems = page.items
@@ -1127,7 +1171,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
                 else -> Unit
             }
             libFrom = LibView.RAILS
-            loadGrid(rail.scope)
+            loadGrid(rail.scope, q = "")
             return
         }
         libChipZone = true // in the grid, INFO opens the chips row
@@ -1294,11 +1338,12 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** A chip: one order, the filters disclosure, or a facet inside it. A facet already on is turned off. */
+    /** A chip: one order, the filters disclosure, a facet inside it, or the search row. A facet already on is turned off. */
     fun applyLibChip(chip: LibChip) {
         when (chip.kind) {
             "sort" -> loadGrid(libScope.copy(sort = chip.value.ifEmpty { "title" }))
             "filters" -> libFilters = !libFilters
+            "search" -> openSearch()
             "type" -> loadGrid(RailScope(type = chip.value.ifEmpty { null }, sort = libSort))
             "genre" -> loadGrid(RailScope(type = libScope.type, sort = libSort, genre = chip.value.takeIf { it != libScope.genre }))
             "year" -> loadGrid(RailScope(type = libScope.type, sort = libSort, year = chip.value.takeIf { it != libScope.year }))

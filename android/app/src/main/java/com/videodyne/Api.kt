@@ -168,17 +168,18 @@ class Api(rawBase: String, val key: String = "") {
     // `request` puts `base` in front of it exactly once. A builder that carried the base too composed
     // `http://host:8420http://host:8420/api/...`, and the URL parser read the port as `8420http`.
 
-    /** `GET /api/ondemand`: one page of the catalogue, narrowed by a rail's scope. */
-    suspend fun ondemand(scope: RailScope = RailScope(), offset: Int = 0, limit: Int = DEFAULT_LIMIT): Catalogue =
-        json.decodeFromString(get(ondemandUrl(scope, offset, limit)))
+    /** `GET /api/ondemand`: one page of the catalogue, narrowed by a rail's scope and a search term. */
+    suspend fun ondemand(scope: RailScope = RailScope(), offset: Int = 0, limit: Int = DEFAULT_LIMIT, q: String = ""): Catalogue =
+        json.decodeFromString(get(ondemandUrl(scope, offset, limit, q)))
 
     /**
      * The catalogue query the web client asks (`public/ondemand.js`), field for field: `sort` always, then
-     * whichever narrowing is set, then the page. A genre is escaped the way the web escapes it, because
-     * `Science Fiction` read back as `Science+Fiction` is a genre no item carries.
+     * the search term, then whichever narrowing is set, then the page. A genre is escaped the way the web
+     * escapes it, because `Science Fiction` read back as `Science+Fiction` is a genre no item carries.
      */
-    fun ondemandUrl(scope: RailScope = RailScope(), offset: Int = 0, limit: Int = DEFAULT_LIMIT): String {
+    fun ondemandUrl(scope: RailScope = RailScope(), offset: Int = 0, limit: Int = DEFAULT_LIMIT, q: String = ""): String {
         val parts = mutableListOf("sort=" + (scope.sort?.takeIf { it.isNotEmpty() } ?: "title"))
+        q.trim().takeIf { it.isNotEmpty() }?.let { parts += "q=" + enc(it) }
         for ((name, value) in listOf("type" to scope.type, "genre" to scope.genre, "year" to scope.year)) {
             value?.takeIf { it.isNotEmpty() }?.let { parts += "$name=${enc(it)}" }
         }

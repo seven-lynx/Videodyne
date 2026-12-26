@@ -6,6 +6,9 @@ enum class LibView { RAILS, GRID, DETAIL, SERIES }
 /** The cursor over a screen of rails: the rail (or [OdNav.HERO]) and the tile inside it. */
 data class LibCursor(val row: Int = 0, val tile: Int = 0)
 
+/** Where the remote's cursor stands on the library's search pad: a row of cells and a cell in it. */
+data class SearchPad(val row: Int = 0, val col: Int = 0)
+
 /**
  * One film, one episode or one series as a page describes it.
  *
@@ -120,6 +123,41 @@ object OdNav {
     val screens = listOf("home", "movies", "tv")
     val orders = listOf("title" to "A–Z", "year" to "Newest", "genre" to "Genre", "added" to "Recently added")
 
+    /**
+     * The pad a remote types into: every letter and digit, then the four cells that edit the term.
+     *
+     * A television has no keyboard and a text field a D-pad cannot leave is a trap, so the search is the
+     * same grid of cells a Roku keyboard offers. Rows are unequal on purpose - the last one holds the
+     * four words - and [padStep] clamps a column onto the row it lands on rather than inventing a cell.
+     */
+    val padRows: List<List<String>> = listOf(
+        "abcdefg".map { it.toString() },
+        "hijklmn".map { it.toString() },
+        "opqrstu".map { it.toString() },
+        "vwxyz01".map { it.toString() },
+        "2345678".map { it.toString() },
+        listOf("9", "Space", "Del", "Clear", "Search"),
+    )
+
+    /** One step on the pad, kept inside its rows and inside the row's own length. */
+    fun padStep(p: SearchPad, dx: Int, dy: Int): SearchPad {
+        val row = (p.row + dy).coerceIn(0, padRows.lastIndex)
+        val col = (p.col + dx).coerceIn(0, (padRows[row].size - 1).coerceAtLeast(0))
+        return if (dy != 0) SearchPad(row, p.col.coerceIn(0, (padRows[row].size - 1).coerceAtLeast(0))) else SearchPad(row, col)
+    }
+
+    /** What a cell does to the term: one character is typed, the words edit, and Search keeps it. */
+    fun padPress(term: String, key: String): String = when (key) {
+        "Space" -> term + " "
+        "Del" -> if (term.isEmpty()) "" else term.dropLast(1)
+        "Clear" -> ""
+        "Search" -> term
+        else -> term + key
+    }
+
+    /** The sentence an empty answer says, which names the term the way the web's grid does. */
+    fun noMatches(term: String): String = "Nothing matches \"${term.trim()}\"."
+
     /** How many facets a row of chips holds before it stops being a row on a television. */
     private const val GENRES_SHOWN = 8
     private const val YEARS_SHOWN = 6
@@ -209,6 +247,10 @@ object OdNav {
         for (y in facets.year.take(YEARS_SHOWN)) out.add(LibChip(y.year.toString(), "year", y.year.toString(), on = scope.year == y.year.toString()))
         return out
     }
+
+    /** The grid's tools with the search row on the end, whether the filters are open or not. */
+    fun chips(scope: RailScope, sort: String, facets: Facets, filters: Boolean, term: String): List<LibChip> =
+        chips(scope, sort, facets, filters) + LibChip(if (term.isBlank()) "Search" else "Search: " + term.trim(), "search")
 
     /** What the grid's header calls the scope it is showing: `Horror`, `1990s`, `Horror · Films`, `Everything`. */
     fun scopeTitle(scope: RailScope): String {

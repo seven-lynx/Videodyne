@@ -184,6 +184,50 @@ class LibraryWireTest {
     }
 
     @Test
+    fun theSearchTermIsSentTheWayTheWebBoxSendsIt() {
+        // `public/ondemand.js:listUrl` puts `q` straight after the sort and before the narrowing, and the
+        // catalog reads it over the title, show title, genres, cast, plot and year (src/ondemand.js:160).
+        val api = Api("192.168.1.110:8420")
+        assertEquals("/api/ondemand?sort=title&q=heat&offset=0&limit=200", api.ondemandUrl(q = "heat"))
+        assertEquals(
+            "/api/ondemand?sort=added&q=Science%20Fiction&type=movie&offset=0&limit=200",
+            api.ondemandUrl(RailScope(type = "movie", sort = "added"), q = "Science Fiction"),
+        )
+        // an empty term is no narrowing at all: the URL a rail's See all asks is the one it always asked
+        assertEquals("/api/ondemand?sort=title&offset=0&limit=200", api.ondemandUrl(q = "   "))
+    }
+
+    @Test
+    fun thePadWalksEveryLetterAndBuildsTheTerm() {
+        // The remote has no keyboard: a grid of letters is what it can type into. Every letter and digit has
+        // a cell, the arrows stay inside the pad rather than wrapping onto a row that is not there, and the
+        // one sentence an empty answer says is the web's own.
+        val cells = OdNav.padRows.flatten()
+        for (ch in "abcdefghijklmnopqrstuvwxyz0123456789".toCharArray()) {
+            assertTrue("the pad cannot type $ch", cells.contains(ch.toString()))
+        }
+        assertTrue(cells.contains("Space"))
+        assertTrue(cells.contains("Del"))
+        assertTrue(cells.contains("Clear"))
+        assertTrue(cells.contains("Search"))
+        // a term is written one cell at a time, and a cell that means something edits it
+        var term = ""
+        for (key in listOf("h", "e", "a", "t", "Space", "2")) term = OdNav.padPress(term, key)
+        assertEquals("heat 2", term)
+        assertEquals("heat ", OdNav.padPress(term, "Del"))
+        assertEquals("", OdNav.padPress(term, "Clear"))
+        assertEquals("heat 2", OdNav.padPress(term, "Search")) // Go keeps the term; the grid asks for it
+        assertTrue(term.isNotBlank())
+        // the cursor stops at the pad's own edges, and a short last row clamps the column instead of leaving it
+        assertEquals(0, OdNav.padStep(SearchPad(0, 0), -1, 0).col)
+        assertEquals(0, OdNav.padStep(SearchPad(0, 0), 0, -1).row)
+        val last = OdNav.padRows.lastIndex
+        assertEquals(last, OdNav.padStep(SearchPad(last, 0), 0, 1).row)
+        assertEquals(OdNav.padRows[last].lastIndex, OdNav.padStep(SearchPad(last, OdNav.padRows[last].lastIndex), 1, 0).col)
+        assertEquals("Nothing matches \"heat\".", OdNav.noMatches("heat"))
+    }
+
+    @Test
     fun aRuntimeThatIsNotWholeDecodesInWholeSeconds() {
         // `items.runtime` is REAL (`src/db.js:40`): the probe stores the 6087.518 seconds ffprobe measured, and
         // a series sums its episodes into 60870.21000000001. Reading either as an Int used to refuse the whole
