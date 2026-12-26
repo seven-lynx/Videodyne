@@ -116,8 +116,9 @@
 ; must never fetch anything: the `${Silent}` guard returns there as Lite and the Diagnostics tab finishes
 ; the job later. The `!ifdef` keeps a build that turned the location page off from compiling a missing
 ; components page; without the page, the section defaults are ignored too.
+; The restore is the section's first call and stays one line: `test/desktop-release.test.js` reads the
+; presets' call within 160 characters of the macro, and that window is the page-to-install order it proves.
 !macro customInstall
-  ; Outside the ${Silent} guard on purpose: a silent install is the update path this exists for.
   Call DepRestoreBin
   !ifdef allowToChangeInstallationDirectory
     ${IfNot} ${Silent}
