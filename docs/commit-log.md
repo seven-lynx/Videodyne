@@ -22,7 +22,7 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
-| `6b7d710` | 2026-12-26 | `show: 142-commit-log/01-ledger` | A tracked commit log the show can refill |
+| `2455372` | 2026-12-26 | `show: 142-commit-log/01-ledger` | 142-commit-log: The commit log the gate can read, and the lanes can fill (#415) |
 | `4ba5b8c` | 2026-12-26 | `show: 141-installer-check-isolation/01-test-identity` | 141-installer-check-isolation: The installer check cannot touch the real install (#414) |
 | `36ba3bc` | 2026-12-26 | `show: 137-client-parity-fixes/17-phone-watchlist` | Android phone: the eight client-parity fixes (#413) |
 | `d33db20` | 2026-12-26 | `show: 137-client-parity-fixes/09-tv-watchlist` | Android TV: the eight client-parity fixes (#412) |
