@@ -86,8 +86,8 @@ The Android TV app is the rule (`android/app/src/tv`, `android/app/src/main`):
   `guideVisible` is true, and fills the screen otherwise; the theme's `previewRight` puts it on the
   right for the two Satellite looks.
 - OK on a row tunes, and whether the guide steps out of the way is the viewer's setting: `AppVm.kt:1207`
-  passes `fullscreen = autoFullscreen`, which defaults to true (`Prefs.kt:30-32`) and is the row
-  "Go fullscreen when selecting a programme" (`Screens.kt:501`). With it on, a chosen program is full
+  passes `fullscreen = autoFullscreen`, which defaults to true (`Prefs.kt:30-32`) and is the settings row
+  that switches fullscreen-on-select (`Screens.kt:501`). With it on, a chosen program is full
   screen and the guide is gone. With it off, the guide stays up and the program plays in the window.
 - Back from the guide's chips with a channel playing returns to the picture (`TvNav.guideBack`), which
   is how a viewer gets from the window to the whole screen without tuning again.
