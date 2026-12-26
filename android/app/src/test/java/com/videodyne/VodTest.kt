@@ -160,6 +160,26 @@ class VodTest {
     }
 
     @Test
+    fun anEndedEpisodeOffersTheOneAfterItOnceAndOnlyOnce() {
+        // The end of an episode draws a card naming the next one, over the stopped picture. A film and the
+        // last episode of a series draw nothing, and the player reporting ENDED again for a file whose card
+        // was already answered - a seek back to the end, a source re-opened at the same place - does not ask a
+        // second time. Nothing plays by itself: the card waits for the answer it is.
+        val show = json.decodeFromString<ShowPage>(
+            """{"id":9,"title":"Severance","seasons":[
+              {"season":1,"episodes":[{"id":41,"title":"Good News About Hell","season":1,"episode":1},
+                                        {"id":42,"title":"Half Loop","season":1,"episode":2}]}]}""",
+        )
+        val next = Episodes.after(show, 41)!!
+        assertEquals(42, UpNext.card(41, next, null)?.id)
+        assertNull(UpNext.card(41, next, 41))      // the same file does not ask twice
+        assertNull(UpNext.card(41, null, null))    // a film, and the last episode of a series, draw nothing
+        assertNull(UpNext.card(0, next, null))     // and nothing on screen names nothing
+        assertEquals(42, UpNext.card(41, next, 42)?.id) // an offer made for another file does not stand in the way
+        assertNull(UpNext.card(42, Episodes.after(show, 42), 41)) // the last episode names nothing
+    }
+
+    @Test
     fun aResumeBarDividesOnlyByALengthItHas() {
         assertEquals(0.5, VodRules.fraction(300.0, 600.0), 0.001)
         assertEquals(0.0, VodRules.fraction(300.0, 0.0), 0.0)

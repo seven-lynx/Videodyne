@@ -11,6 +11,13 @@ here.
 
 ## [Unreleased]
 
+- **The Android phone app offers the next episode when one ends.** The end of an episode draws a card naming the
+  one after it in the series' own order, with **Play now** and **Cancel**: Play starts it in the same pane with
+  the voices, subtitle and rate the last one played with, and Cancel keeps the stopped picture and puts the card
+  away. A film and the last episode of a series draw nothing, the card is offered once per file however often
+  the player says the file ended, and nothing plays by itself. Proved by
+  `android\gradlew.bat -p android :app:testPhoneDebugUnitTest`; the card has not been drawn on a phone.
+
 - **The Android phone app plays a film at 0.5x, 1x, 1.25x, 1.5x or 2x.** The transport's speed chip says the rate
   in force and one press steps the five rates, coming back round to 0.5x past 2x - a thumb has one direction
   where a remote has two keys. A pause, a seek and a source change keep the rate, and a live channel is

@@ -225,6 +225,19 @@ object Episodes {
 }
 
 /**
+ * The card an episode draws when it ends: the one after it, once.
+ *
+ * A film and the last episode of a series name nothing. The player reports `ENDED` more than once for a file
+ * that was sought back to its end or re-opened at the same place, and a card already answered for that file
+ * must not stand again - `offered` is the item the last card was for, so [card] answers only when it is a
+ * different file. Pure, because nothing here needs a player: the screen draws what this decides.
+ */
+object UpNext {
+    fun card(current: Int, next: Episode?, offered: Int?): Episode? =
+        if (current > 0 && next != null && offered != current) next else null
+}
+
+/**
  * The music band under the guide's grid: every music and radio channel, one box per track on its own scale.
  *
  * Pure arithmetic, so a test drives it with no screen (`public/guideband.js` is the web's copy of the same

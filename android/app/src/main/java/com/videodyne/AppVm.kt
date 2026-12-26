@@ -323,8 +323,8 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
                 // plays by itself - a file is something the viewer asks for - so the card waits for a press.
                 if (state == Player.STATE_ENDED) {
                     val v = playingVod
-                    val next = vodNext
-                    if (v != null && next != null && nextUpFor != v.item) {
+                    val next = UpNext.card(v?.item ?: 0, vodNext, nextUpFor)
+                    if (v != null && next != null) {
                         nextUpFor = v.item
                         upNext = next
                         cardSel = 0
@@ -1078,10 +1078,16 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     }
 
     /** Play now (the next episode, with this one's voices, line and rate) or Cancel (the stopped picture). */
-    private fun takeCard() {
+    private fun takeCard() = takeUpNext(cardSel == 0)
+
+    /**
+     * The card answered: Play starts the next episode in the same pane with this one's tracks and rate, Cancel
+     * puts the card away and keeps the stopped picture. A remote's OK and a thumb's tap both land here.
+     */
+    fun takeUpNext(play: Boolean) {
         val next = upNext ?: return
-        if (cardSel == 1) { upNext = null; return }
         upNext = null
+        if (!play) return
         playVod(next.id, 0.0, Episodes.name(next), carry = VodCarry(vodTracks, vodSel, vodSpeed))
     }
 

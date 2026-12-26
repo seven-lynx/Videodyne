@@ -64,6 +64,7 @@ import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import com.videodyne.AppVm
 import com.videodyne.Channel
+import com.videodyne.Episodes
 import com.videodyne.InfoActions
 import com.videodyne.LibView
 import com.videodyne.LiveRules
@@ -308,6 +309,8 @@ private fun PlayerPane(vm: AppVm, t: WbtvTheme, full: Boolean, landscape: Boolea
         }
         // the file's subtitles and audio, over the picture: a tap takes a row, Close puts the menu away
         if (vm.playingVod != null && vm.vodMenu) TracksMenu(vm, t)
+        // the end of an episode: the one after it, and the two answers. Nothing plays by itself
+        if (vm.playingVod != null && vm.upNext != null) UpNextCard(vm, t)
         // Drawn from the server's own `canSkip` and nothing else, the way the TV banner draws it - a break
         // airing, both advert switches on, and time left - so it never sits over a programme. It lives
         // outside the transport on purpose: a press is wanted while the break plays, not after a tap
@@ -433,7 +436,8 @@ private fun TracksMenu(vm: AppVm, t: WbtvTheme) {
     }
 }
 
-/** One line of the tracks menu: a heading, a choice, or the row that puts it away. */
+/**
+ * One line of the tracks menu: a heading, a choice, or the row that puts it away. */
 @Composable
 private fun MenuRow(text: String, t: WbtvTheme, on: Boolean = false, header: Boolean = false, onClick: (() -> Unit)? = null) {
     Text(
@@ -446,6 +450,46 @@ private fun MenuRow(text: String, t: WbtvTheme, on: Boolean = false, header: Boo
             .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
             .padding(horizontal = 14.dp, vertical = 8.dp),
     )
+}
+
+/**
+ * The card an episode draws when it ends: the one after it, with **Play now** and **Cancel**.
+ *
+ * It stands over the stopped picture and nothing starts by itself - a file is something the viewer asks for -
+ * so the card can wait as long as the room is empty. Play starts the next episode in the same pane with this
+ * one's voices, subtitle and rate; Cancel keeps the stopped picture (`AppVm.takeUpNext`).
+ */
+@Composable
+private fun UpNextCard(vm: AppVm, t: WbtvTheme) {
+    val next = vm.upNext ?: return
+    Column(
+        Modifier.fillMaxSize().padding(20.dp),
+        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(t.panel.copy(alpha = .97f))
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text("Up next", color = t.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text(
+                Episodes.name(next), color = t.txt, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp),
+            )
+            Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    "Play now", color = t.selTxt, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(t.sel)
+                        .clickable { vm.takeUpNext(true) }.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+                Text(
+                    "Cancel", color = t.txt, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(t.cell)
+                        .clickable { vm.takeUpNext(false) }.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
+        }
+    }
 }
 
 /** A transport control made of text: the icon sets are not a dependency here, on purpose. */

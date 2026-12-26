@@ -279,7 +279,10 @@ an AirPlay display could not be run from this Windows machine and remains the ph
   stream the probe found, from the same `GET /vod/:id/tracks` answer the television reads, and a tap on a row
   takes it and re-asks the pipe at the place it left. The speed chip beside it says the rate in force and one
   press steps 0.5x, 1x, 1.25x, 1.5x and 2x, coming back round to 0.5x past the top; a pause, a seek and a
-  source change keep it, and a live channel's rate is the catch-up band's and never the chip's. Its settings
+  source change keep it, and a live channel's rate is the catch-up band's and never the chip's. An episode
+  that ends draws a card naming the one after it, with **Play now** and **Cancel**: Play starts it in the same
+  pane with the same voices, subtitle and rate, Cancel keeps the stopped picture, and a film or a last episode
+  draws nothing (`Episodes.after`, `UpNext.card`). Its settings
   screen carries Setup's two
   Channel assignment rows as well: a title that fits several channels, and one found in two libraries,
   each writing its one key through `PUT /api/settings` and re-reading the guide because both move titles
