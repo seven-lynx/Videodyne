@@ -95,11 +95,23 @@ The Android TV app is the rule (`android/app/src/tv`, `android/app/src/main`):
 The Roku follows that with the setting left out, because its OK is already the Android default: OK on
 a row tunes full screen and the guide steps away (`handleOk()` calls `playerTune(ch.id, true)`), and
 the window is what the viewer sees when they come back to the guide over a channel that is still
-playing. **OK over the picture is that way in** (`handleOk()`: a short OK with no guide up sets
-`guideVisible` and draws the guide over the running channel); **Back is not** - `handleOk`'s sibling
-`playerKey()` sends Back to `playerStop()` (`roku/source/keys_player.brs`), which calls `apiStop`, clears
-`playingId`, and leaves a guide with nothing to preview. Back is how a viewer leaves the channel, the
-same as the Android TV app's `TvNav.back(playing)`.
-Tuning again from the guide always fills the screen. Nothing on the Roku turns the preview into a
-second fullscreen mode; it is the guide's own picture, and OK is the one key from the picture back to
-it.
+playing - **Back from the picture**, or OK on the picture. Neither is a stop: the picture is the same
+node moved into the hole, and no request goes to the server on the way. Tuning again from the guide
+always fills the screen. Nothing on the Roku turns the preview into a second fullscreen mode; it is
+the guide's own picture.
+
+The one place the Roku parts from the Android app is which Back ends the channel. `TvNav.guideBack`
+returns to the picture, so on the television app the pair of Backs reads as a toggle. Here the
+picture's Back opens the guide over the channel (`playerBackToGuide()`) and **the guide's Back ends the
+channel** (`guideKey()` calls `playerStop()`), leaving the viewer on the plain guide. Two Backs then do
+two different things, and the channel has one key that stops it wherever the viewer is; mirroring the
+Android app instead would have left the guide with no key that stops a channel at all.
+
+A press that arrives before the first frame is still a press. The guide opens at once, and the hole's
+fallback clock only runs once the node is playing, so a channel that takes ten seconds to start cannot
+spend those eight ticks before its first frame and turn the preview off for the session
+(`playerWatchHole()`). A held OK over a picture with nothing to skip is a tap, not a hold, for the same
+reason: a busy box reports a slow press as a held one.
+
+The line `[videodyne] back: guide over channel <id>` marks this path in a device log, so a guide that
+shows no window can be told from a Back that never went through it.

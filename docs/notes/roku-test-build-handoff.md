@@ -1,94 +1,110 @@
-# Side-load build 30 to a Roku
+# Side-load build 31 to a Roku
 
-The package segment 136 builds for the owner's Roku, what the suite and the package check prove about it,
+The package this branch builds for the owner's Roku, what the suite and the package check prove about it,
 and the behavior only the television can answer. Read this before side-loading; nothing here is uploaded
 to a Roku and nothing here is published.
 
 ## Package
 
-`C:\Users\Seito\Github\Videodyne\roku\roku.zip`
+`C:\Users\Seito\Github\vd-roku31\roku\roku.zip` - `roku\` in this branch's checkout, beside the source it
+is made of.
 
-sha256 `3EF81ADD0AAEC420918F45E330805847AB64D0179718543A0E3B9E60E3C6FE5B`
+sha256 `CD34F6AFD36CA21473AA5B4F1952A04F971FC940FC94CF6180F409D761DF986F`
 
 The check reads the version out of the `manifest` inside the zip, which is the copy the installer compares:
 
 ```
-roku 0.2 build 30
+roku 0.2 build 31
 ```
 
-Build 30 is one above build 29, the number on `origin/main`. The installer declines a package that is not
-above the build already installed, so 30 would have been ignored with nothing on screen. The zip holds 38
-entries, every path written with `/` and the package not inside itself, which is the form the installer
-reads.
+Build 31 is one above build 30, the number on `origin/main` and the build the television holds. The
+installer declines a package that is not above the build already installed, so 31 is the number that makes
+this one land. The zip holds 38 entries, every path written with `/` and the package not inside itself,
+which is the form the installer reads.
 
-## The crash build 29 had
+## What changed
 
-Build 29 did not start: the Roku held the startup splash on every launch, and the debug console said
+**Back from the picture opens the guide over the channel.** This is the fault of the three, and the reason
+the other two were never seen on the screen. `playerKey()` sent Back to `playerStop()`, which calls
+`apiStop`, clears `playingId` and leaves the guide with nothing playing - so the header window had nothing
+to preview, and build 30's console has no `[videodyne] preview on` line at all, because that path was never
+entered. Back now sets the guide's mode, keeps the channel, selects the row the viewer left, and prints
+`[videodyne] back: guide over channel <id>`. In that guide, Back stops the channel and leaves the plain
+guide: the two Backs then do two different things, and the channel still has a key that ends it. A press
+that lands while the picture is still buffering opens the guide too, and the window's eight-second fallback
+now waits out the buffer instead of spending its ticks before the first frame.
 
-```
-*** ERROR compiling pkg:/source/view_guide.brs: Syntax Error (compile error &h02)
-```
+**The one-second tick no longer aborts.** `[videodyne] tick failed: Type Mismatch. Operator ">=" can't be
+applied to "Invalid" and "Integer"` fired on every tick of a buffer, because `onTick` compared `m.baseline`,
+which is invalid until the first playing frame. Everything after that line in the tick never ran: the
+live-latency measure, the window's fallback, the skip hop and the banner. The node's numbers now read
+through one guard, which answers `invalid` for a field the node has not filled in, and the picture line
+formats them as `-`.
 
-`to` is a BrightScript keyword (`for i = 0 to n`), and the music band's `drawBandCells()` and
-`drawBandBox()` used it as a variable at `view_guide.brs:391`, `:394`, `:415` and `:420`. A compile error
-stops the whole channel before `Main` runs, so no screen can explain it. Build 30 renames the variable
-`bandTo`; that is its first change, and the rest of the tree is build 29's.
+**The live line says what the box reports.** `stream=0x0` came from reading `width` and `height` off
+`streamInfo`, a field that carries neither - Roku's key list for it is `isUnderrun`, `isResume`,
+`measuredBItrate`, `streamBitrate` and `streamUrl`. Both console lines now print the stream's bitrate, the
+segment's own type in words, and a size only for a video segment, because a muxed one has no picture of its
+own.
 
-BrighterScript 0.73.8 parses the channel on this machine and reported exactly those lines on build 29's
-source (`view_guide.brs:391:5`, `:394:12`, `:394:20`, `:394:38`, `:415:5`, `:420:15`), and reports nothing
-after the rename. That is why the suite now refuses the class: `test/roku-client.test.js` reads every
-script with comments and string literals blanked and fails on a keyword used as an assignment target, a
-`for` / `for each` / `catch` variable, a parameter, or a function name. An associative-array key is not a
-variable, so `dim:`, `type:` and `stop:` stay.
+## What the owner presses
 
-## Changes
+1. OK on a guide row, and let the channel play full screen.
+2. **Back.** The guide comes up with the channel still playing in the header window. The console says
+   `[videodyne] back: guide over channel <id>`, then `[videodyne] preview on <x>,<y> <w>x<h>`, and six
+   seconds later `[videodyne] picture hole state=playing ... rect=<the same window>`.
+3. Arrows move the cursor through the guide; the window keeps the channel that was playing, whatever the
+   cursor is on. OK on a row tunes that channel full screen.
+4. **Back again** (once from a row to the filter chips, once from there) stops the channel and leaves the
+   plain guide, with no window.
 
-- **The compile error is fixed**, which is the whole reason for this build.
-- **Three boot lines** join the startup trail: `[videodyne] boot: main`, `[videodyne] boot: scene` and
-  `[videodyne] boot: first screen`. A splash that never leaves prints only the lines it reached.
-- Everything build 29 added is still here: the watchlist, the library search, the next track, up next, the
-  music band, a film's audio and subtitle tracks, and Setup's two Channel assignment rows.
+A guide opened with OK while the banner says `Starting...` is the same path: the window stays dark until
+the first frame arrives, and the fallback does not run while the node is buffering.
 
 ## Proven
 
-`npx --yes brighterscript` with a no-emit config over `roku/` parses and validates the channel and exits 0;
-on build 29's `view_guide.brs` it exited 1 with the four `to` errors above.
+`node scripts\roku-package-check.mjs` prints `roku 0.2 build 31` and exits 0: the zip exists in `roku\`, the
+`manifest` inside it equals `roku\manifest`, its `build_version` is above `origin/main`'s, and no file under
+`roku\manifest`, `roku\source`, `roku\components` or `roku\images` is newer than the zip.
 
-`node --test test\roku-client.test.js` holds the shape of the channel, including the new keyword rule; the
-case fails on build 29's `view_guide.brs` and passes after the rename.
+`node --test test\roku-client.test.js` passes 42 cases. The three changes are held as follows:
 
-`node scripts\roku-package-check.mjs` holds the package: `roku/roku.zip` exists, its `manifest` equals
-`roku/manifest`, its `build_version` is above `origin/main`'s, and no file under `roku/manifest`,
-`roku/source`, `roku/components` or `roku/images` is newer than the zip.
-
-None of these proves a picture. BrightScript and SceneGraph are not run by any tool here; the compile above
-is the one thing a tool can prove about the language.
+- the key handler's Back reaches the guide without `apiStop`, the guide's Back reaches `playerStop()`, the
+  guide's row keys never tune, and the note in `docs\notes\roku-guide-preview.md` says so;
+- `test\roku-brs.mjs` runs the BrightScript of the three guard functions themselves against an invalid
+  `duration`, `position` and `baseline`, a zero window and a real one. With the edge guard removed the case
+  fails with the device's own message: `Type Mismatch. Operator "<=" can't be applied to "Invalid" and
+  "Integer"`. That is a behavior test of the guard and a source check of the tick that calls it;
+- the picture line reads no size off `streamInfo`, prints the segment's type in words, and prints a size
+  only for a video segment. That one is a source check: nothing here has a node to read.
 
 ## Not proven
 
-- **That build 30 starts on the television.** A compile error is gone, and that is a proof about the source;
-  nothing here has run the channel on the owner's box.
-- **A picture in the guide's header window.** The preview from build 28 is unchanged in this build. Roku's
-  `Video` reference documents `width`, `height` and `translation` as ordinary read-write fields with no
-  condition on when they may be set, and says nothing about a window fixed once `content` is set - which is
-  the gap, not a promise.
-- **The fallback.** That a box which will not resize a playing node is noticed - no frame through the window
-  for eight ticks - and the picture comes back full screen with the preview off for that session.
-- **The seven surfaces build 29 added.** The suite proves the button, the label, the route and the setting key
-  exist and are wired; it cannot prove what a press does on the screen.
-- **Nothing was installed from this package.** The television holds build 29, which does not start.
+- **That build 31 starts, or that the window shows.** Nothing here has run the channel on a television, and
+  BrightScript and SceneGraph are not run by any tool in this repository. The guard's arithmetic is the one
+  thing above that a tool executed.
+- **That the box paints a resized, already-playing node.** Still the open question from build 28 and the
+  reason the fallback exists: Roku's `Video` reference documents `width`, `height` and `translation` as
+  ordinary read-write fields with no condition on when they may be set, and says nothing about a window
+  fixed once `content` is set.
+- **The fallback itself.** That a box which refuses the window is noticed - no frame through it for eight
+  ticks while playing - and the picture comes back full screen with the preview off for the session.
+- **Nothing was installed from this package.** The television holds build 30.
 
 ## What to watch on the dev console
 
-- `[videodyne] boot: main`, `boot: scene`, `boot: first screen` - how far the start got. A splash with only
-  `main` is a scene that failed to compile or threw in `init()`; with `scene` and no `first screen`, the first
-  `render()` threw before it painted.
-- `[videodyne] preview on <x>,<y> <w>x<h>` - the window the picture was given. A guide over a channel that
-  should show the picture and prints no such line put the preview nowhere.
-- `[videodyne] preview off: <reason>` - the fallback or the setting turned it off. The reason is the part to
-  read: a picture that never reached a frame in the window is the box refusing to paint there.
-- `[videodyne] live <n> ...` - one line per second while a picture is open. A number that stops climbing is
-  a render loop that stopped, which the remote cannot tell you by itself.
+- `[videodyne] back: guide over channel <id>` - the picture's Back took the new path. A guide with no
+  window and no such line is a Back that never reached it.
+- `[videodyne] preview on <x>,<y> <w>x<h>` - the window the picture was given.
+- `[videodyne] preview off: <reason>` - the fallback or the Settings row turned it off. The reason is the
+  part to read: a picture that never reached a frame in the window is the box refusing to paint there.
+- `[videodyne] picture hole state=playing at=<n> of=<n> rect=... stream=<bitrate> seg=<type> [<w>x<h>]` - six
+  seconds in, what the node opened. `at=-` or `stream=-` is a field the node has not reported; `seg=mux`
+  with no size is a muxed live segment, which has none.
+- `[videodyne] live <n> state=<state> stream=<bitrate> seg=<type> t=<n>` - one line per second while a
+  picture is open. A number that stops climbing is a render loop that stopped.
+- `[videodyne] tick failed: ...` - the tick threw. Build 31 is meant to have none of these while a channel
+  buffers; one that still appears names the operator and the two sides.
 
 ## Turning the preview off
 
@@ -98,5 +114,5 @@ survives a restart and is not the server's setting; the server has no switch for
 ## Going back
 
 Keep this zip until the next build is proven. The installer declines a lower `build_version`, so going back
-to an older tree is not a side-load of an old zip: it needs a new build of that tree, with a number above the
-one installed.
+to an older tree is not a side-load of an old zip: it needs a new build of that tree, with a number above
+the one installed.

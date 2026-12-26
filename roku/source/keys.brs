@@ -155,15 +155,22 @@ end function
 ' A held OK: the sheet over the guide, and the Skip Ads cut over the picture. Nothing else, because a
 ' short OK has to stay "tune" and "open the guide".
 sub onHold()
-    m.okHeld = true
-    if m.sheet <> invalid then return
+    ' A press with nothing to spend is not a hold: a box busy starting a stream reports a slow tap as one,
+    ' and a hold that did nothing swallowed the OK that would have opened the guide. The flag is set only by
+    ' a branch that acts on the press, so that release reaches handleOk() as the tap the viewer meant.
+    if m.sheet <> invalid then
+        m.okHeld = true
+        return
+    end if
     if m.guideVisible and m.mode = "guide" then
+        m.okHeld = true
         sheetOpen(m.selProg)
         return
     end if
-    ' A break first, then the track: both read the server's own answer, and neither pill exists without it.
+    cut = m.canSkip or m.canNext
     if m.canSkip then playerSkipAds()
     if m.canNext then playerNextTrack()
+    if cut then m.okHeld = true
 end sub
 
 ' The guide's own keys: the arrows move, Rewind and Fast-forward step the chips, Options is the sheet,
@@ -253,16 +260,18 @@ function guideKey(key as string, press as boolean) as boolean
     if key = "back" then
         ' TvNav.guideBack: a row sends the cursor up to the filters however far down the list it is, because
         ' climbing to them one row at a time is the long way round. The filters are the top of the guide, so
-        ' Back there leaves it - for the picture when a channel plays, and for the channel itself otherwise.
-        ' A guide with no chips yet (no server, nothing loaded) keeps its old meaning: Back leaves.
+        ' Back there leaves it. A guide with no chips yet (no server, nothing loaded) keeps its old meaning:
+        ' Back leaves.
         if not m.stripFocus and guideStripEnter() then
             render()
             return true
         end if
         m.stripFocus = false
+        ' A channel playing under this guide is what this Back ends, and the viewer is left on the plain
+        ' guide. The picture's own Back is the way into the window (playerBackToGuide), so the two Backs do
+        ' two different things rather than toggling one picture on and off.
         if m.playingId > 0 or m.playingVod <> invalid then
-            m.guideVisible = false
-            render()
+            playerStop()
             return true
         end if
         return false
