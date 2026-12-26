@@ -11,6 +11,13 @@ here.
 
 ## [Unreleased]
 
+- **The desktop installer check runs a test copy of the app, never the installed one.** `npm --prefix desktop run
+  dist:check` packs `VideodyneCheck` with its own appId, executable name, uninstall key and `desktop\dist-check`
+  folder, and `node scripts\installer-bin-check.mjs` installs, updates and uninstalls only that copy. The check no
+  longer exports, deletes or restores a registry entry or a shortcut to get around the copy installed on the
+  machine; it refuses to run against that folder, against a shared appId, or over a running copy. Proved by
+  `node --test test\installer-check-config.test.js` and `node --test test\installer-check-isolation.test.js`.
+
 - **The Android phone app's settings carry Setup's two Channel assignment switches.** A title that fits several
   channels airs on every one of them or on the one whose tag is rarest, and the same film found in two libraries
   is kept twice, folded to one copy or folded to the folder copy - both are rows now, drawn from the one

@@ -1,4 +1,5 @@
-// Proves a built Windows setup keeps the binaries the app fetched into `resources\bin` across an update.
+// Proves a built Windows setup keeps the binaries the app fetched into `resources\bin` across an update,
+// and does it on a copy of the app that shares nothing with the one installed on this machine.
 //
 // The defect (2026-12-25): `Videodyne-Desktop-0.7.1-win-setup.exe --updated /S /D=<install dir>` over an
 // existing install deleted `resources\bin` - ffmpeg, ffprobe, yt-dlp, Piper and its voices. Every install
@@ -6,83 +7,180 @@
 // uninstaller removes the install directory whole (`uninstaller.nsh:169`). `packaging/installer.nsh` now
 // renames `resources\bin` to a sibling before that call and back after the new files land.
 //
-// This runs the real thing and never the copy installed on this machine:
+// The first version of this check proved that by exporting, deleting and restoring the owner's real
+// uninstall key, app key and shortcuts, because its test installer carried the real appId. One run
+// destroyed them. It now runs `packaging/electron-builder.check.yml`'s build instead: appId
+// `com.videodyne.desktop.installercheck`, executable `videodyne-check.exe`, product name
+// `VideodyneCheck`, its own uninstall key in `desktop\dist-check`. NSIS derives that key from
+// `UUID.v5(appId)` (app-builder-lib/out/targets/nsis/NsisTarget.js:147), so the two apps cannot share
+// one, and the installer's own `taskkill /im` names `videodyne-check.exe` rather than the exe a viewer
+// is watching. Nothing here reads, writes or removes a registry key of the installed copy, and no
+// shortcut is copied: the check build creates none (`createStartMenuShortcut: false`).
 //
-//   * both HKCU keys that name an installation are exported to `.reg` files and put back in a `finally`.
-//     The uninstall key is deleted for the run, so no old uninstaller exists to reach the installed app;
-//     the install key stays with its folder pointed at the run's own directory, which is what an update
-//     over an existing copy reads. (An empty InstallLocation makes a silent setup of this build crash in
-//     System.dll's known-folder call on this Windows build - the archived 0.1.0 crash report has the same
-//     fault and offset. Pointing it at the run's own directory avoids a defect that is not this check's.)
-//     The Start Menu and desktop shortcuts are copied and restored the same way;
-//   * it refuses to run while a Videodyne process is alive, because a silent install closes one and a
-//     viewer's stream must never stop for a test;
-//   * everything else happens under one temporary directory, which is removed at the end.
+//   npm --prefix desktop run dist:check      # about five minutes; writes desktop\dist-check
+//   node scripts/installer-bin-check.mjs [--installer <setup.exe>] [--dry-run]
 //
-//   node scripts/installer-bin-check.mjs [--installer <setup.exe>] [--first <older setup.exe>] [--dry-run]
-//
-// `--first` installs an older build into the same temporary directory before the update: that is the
-// owner's own case, an update over a build whose uninstaller knows nothing about this fix. Without it the
-// update is this build over itself. `--dry-run` prints the plan and the keys and shortcuts it would
-// restore, and touches nothing.
+// `--dry-run` prints the plan and touches nothing. The refusals below run before either install: a
+// target directory that is the installed copy's or inside it, a check config whose appId is the real
+// one or absent, a Videodyne process running from the installed copy, or a setup that is not a check
+// build. Each is a construction rather than a caution, because a check that depends on being careful
+// has already failed once.
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const CHECK_APP_ID = 'com.videodyne.desktop.installercheck';
+const CHECK_NAME = 'VideodyneCheck';
+const CHECK_DIST = path.join(ROOT, 'desktop', 'dist-check');
+const REAL_DIST = path.join(ROOT, 'desktop', 'dist');
+const CONFIGS = path.join(ROOT, 'packaging');
 const UNINSTALL_ROOT = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall';
-const NAME = 'Videodyne';
 const MARKER = 'installer-bin-check.marker';
-const KEEP = `${NAME}-bin-keep`;
+// installer.nsh names the sibling it renames resources\bin to after ${PRODUCT_NAME}
+const KEEP = `${CHECK_NAME}-bin-keep`;
+// what packaging/electron-builder.check.yml's artifactName writes, and the only name this check runs
+const CHECK_SETUP = /^VideodyneCheck-.*-win-setup\.exe$/i;
 
 const run = (command, args, options = {}) => {
   const r = spawnSync(command, args, { encoding: 'utf8', windowsHide: true, ...options });
   return { status: typeof r.status === 'number' ? r.status : 1, out: `${r.stdout ?? ''}${r.stderr ?? ''}` };
 };
 
-/** The registry, split the way the installer reads it: uninstall keys name the old copy, the install key
- * holds the folder it went to. */
-function keys() {
-  const found = run('reg', ['query', UNINSTALL_ROOT, '/s', '/f', NAME]);
-  const paths = [...new Set(found.out.match(/^HKEY_[^\r\n]+$/gm) ?? [])];
-  const uninstall = paths.filter((key) => {
-    const value = run('reg', ['query', key, '/v', 'DisplayName']);
-    return new RegExp(`DisplayName\\s+REG_SZ\\s+${NAME}\\b`, 'i').test(value.out);
-  });
-  const install = [...new Set(uninstall.map((key) => `HKCU\\Software\\${key.split('\\').pop()}`))];
-  return { uninstall, install };
+/** Where an installed copy lives for the user running this: the folder the installer's default page names. */
+export function realInstall() {
+  const local = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
+  return path.join(local, 'Programs', 'Videodyne');
 }
 
-function links() {
-  const dirs = [
-    path.join(process.env.APPDATA ?? '', 'Microsoft', 'Windows', 'Start Menu', 'Programs'),
-    path.join(os.homedir(), 'Desktop'),
-  ];
-  const out = [];
-  const walk = (dir, depth) => {
-    let entries;
-    try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return; }
-    for (const e of entries) {
-      const full = path.join(dir, e.name);
-      if (e.isDirectory() && depth > 0) walk(full, depth - 1);
-      else if (/^videodyne\b.*\.lnk$/i.test(e.name)) out.push(full);
+/**
+ * The path with its real spelling, so a junction, a short 8.3 name and a differently cased path all land
+ * on the same string. A path that does not exist yet is resolved through its deepest existing parent.
+ */
+function canonical(target) {
+  const full = path.resolve(target);
+  try {
+    return realpathSync.native(full);
+  } catch {
+    // the directory a run is about to create does not exist yet, so its parent is what can be resolved
+  }
+  const tail = [];
+  let head = full;
+  for (;;) {
+    const up = path.dirname(head);
+    if (up === head) break;
+    tail.unshift(path.basename(head));
+    head = up;
+    try {
+      return path.join(realpathSync.native(head), ...tail);
+    } catch {
+      // keep climbing
     }
+  }
+  return full;
+}
+
+/** Is `dir` the directory `base` names, or somewhere inside it? Case and normalization are not a way out. */
+export function inside(dir, base) {
+  const plain = (value) => {
+    const full = canonical(String(value ?? '')).replace(/[\\/]+$/, '');
+    return process.platform === 'win32' ? full.toLowerCase() : full;
   };
-  for (const dir of dirs) walk(dir, 1);
+  const d = plain(dir);
+  const b = plain(base);
+  return d === b || d.startsWith(`${b}${path.sep}`);
+}
+
+/** The `appId:` a config file sets, or '' when it sets none - in which case an `extends` inherits one. */
+export function appId(file) {
+  try {
+    const found = readFileSync(file, 'utf8').match(/^appId:\s*(\S+)\s*$/m);
+    return found ? found[1] : '';
+  } catch {
+    return '';
+  }
+}
+
+/** The uninstall key NSIS derives from an app id: UUID.v5 over electron-builder's own namespace. */
+export function uninstallGuid(id) {
+  const namespace = Buffer.from('50e065bc313411e69bab38c9862bdaf3', 'hex');
+  const hash = createHash('sha1').update(Buffer.concat([namespace, Buffer.from(id, 'utf8')])).digest();
+  hash[6] = (hash[6] & 0x0f) | 0x50;
+  hash[8] = (hash[8] & 0x3f) | 0x80;
+  const hex = hash.subarray(0, 16).toString('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+}
+
+/** Why the check config may not be installed at all, or '' when it is a different app from the release. */
+export function identityProblem(configDir = CONFIGS) {
+  const real = appId(path.join(configDir, 'electron-builder.yml'));
+  const check = appId(path.join(configDir, 'electron-builder.check.yml'));
+  if (real === '') return 'electron-builder.yml names no appId, so there is no identity to stay apart from';
+  if (check === '') return `electron-builder.check.yml sets no appId, so it inherits the real app id ${real}`;
+  if (check === real) {
+    return `electron-builder.check.yml sets the same app id as the real app (${real}), so a test install would register as the installed copy`;
+  }
+  return '';
+}
+
+/** Why this setup may not be run, or '' when it is a check build from the check build's directory. */
+function installerProblem(file) {
+  if (!CHECK_SETUP.test(path.basename(file))) {
+    return `${file} is not a check build; the name packaging/electron-builder.check.yml gives one starts VideodyneCheck- and ends -win-setup.exe`;
+  }
+  if (inside(file, REAL_DIST)) {
+    return `${file} sits in desktop\\dist beside the release artefacts; the check build is written to desktop\\dist-check by \`npm --prefix desktop run dist:check\``;
+  }
+  return '';
+}
+
+/** Every reason this run must not start, in the words of what is wrong. Empty means it may. */
+export function refusalFor({ dir, real = realInstall(), processPaths = [], configDir = CONFIGS, installer = '' }) {
+  const out = [];
+  const target = String(dir ?? '');
+  if (target === '') out.push('no target directory was named, so there is nothing to install into');
+  else if (inside(target, real)) {
+    out.push(`${target} is the real install directory (${real}) or inside it; this check installs only into a temporary directory of its own`);
+  }
+  for (const process of new Set(processPaths)) {
+    if (inside(process, real)) {
+      out.push(`${process} is running from the real install; close it first - a silent install closes what it finds, and a viewer's stream must not stop for a test`);
+    }
+  }
+  if (installer !== '') {
+    const problem = installerProblem(installer);
+    if (problem !== '') out.push(problem);
+  }
+  const identity = identityProblem(configDir);
+  if (identity !== '') out.push(identity);
   return out;
 }
 
-/** A silent install closes a running app (electron-builder's CHECK_APP_RUNNING), so it must not be running. */
-function running() {
-  const list = run('tasklist', ['/NH']);
-  return list.out.split(/\r?\n/).filter((line) => /^videodyne\.exe\b/i.test(line.trim()));
+/** The paths of Videodyne processes, so a refusal can ask whether one runs from the real install. */
+function processPaths() {
+  const script = "Get-Process videodyne,videodyne-check -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Path";
+  const listed = run('powershell', ['-NoProfile', '-NonInteractive', '-Command', script]);
+  return listed.out.split(/\r?\n/).map((line) => line.trim()).filter((line) => /\.exe$/i.test(line));
+}
+
+/** What one uninstall key holds, or null when the key is not registered. */
+function registration(key) {
+  const value = run('reg', ['query', key]);
+  if (value.status !== 0) return null;
+  const field = (name) => (value.out.match(new RegExp(`${name}\\s+REG_SZ\\s+(.*)`)) ?? [])[1]?.trim() ?? '';
+  return { displayName: field('DisplayName'), installLocation: field('InstallLocation'), uninstall: field('UninstallString') };
 }
 
 function files(dir) {
   let entries;
-  try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return []; }
+  try {
+    entries = readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return [];
+  }
   return entries.flatMap((e) => (e.isDirectory() ? files(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 }
 
@@ -90,139 +188,143 @@ function files(dir) {
  * TEMP can point inside the checkout. `%LOCALAPPDATA%\Temp` is the user's own, outside the tree. */
 function scratch() {
   const local = process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, 'Temp') : '';
-  const inside = (base) => path.resolve(base).startsWith(`${path.resolve(ROOT)}${path.sep}`);
-  for (const base of [local, os.tmpdir()]) if (base && existsSync(base) && !inside(base)) return base;
+  const within = (base) => path.resolve(base).startsWith(`${path.resolve(ROOT)}${path.sep}`);
+  for (const base of [local, os.tmpdir()]) if (base && existsSync(base) && !within(base)) return base;
   return os.tmpdir();
 }
 
 function newest() {
-  const dist = path.join(ROOT, 'desktop', 'dist');
   let entries;
-  try { entries = readdirSync(dist); } catch { return null; }
+  try {
+    entries = readdirSync(CHECK_DIST);
+  } catch {
+    return null;
+  }
   const found = entries
-    .filter((name) => /-win-setup\.exe$/i.test(name))
-    .map((name) => path.join(dist, name))
+    .filter((name) => CHECK_SETUP.test(name))
+    .map((name) => path.join(CHECK_DIST, name))
     .sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
   return found[0] ?? null;
 }
 
 function parse(argv) {
-  const options = { installer: null, first: null, dryRun: false };
+  const options = { installer: null, dryRun: false };
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === '--installer') options.installer = argv[++i];
-    else if (argv[i] === '--first') options.first = argv[++i];
     else if (argv[i] === '--dry-run') options.dryRun = true;
     else throw new Error(`unknown argument ${argv[i]}`);
   }
-  options.installer = path.resolve(options.installer ?? newest() ?? '');
-  if (!existsSync(options.installer)) throw new Error(`no setup executable at ${options.installer}; build one with \`npm --prefix desktop run dist:win\``);
-  if (options.first) {
-    options.first = path.resolve(options.first);
-    if (!existsSync(options.first)) throw new Error(`no older setup executable at ${options.first}`);
+  const chosen = options.installer ?? newest();
+  if (chosen === null || chosen === '') {
+    throw new Error(`no check build in ${CHECK_DIST}; build one with \`npm --prefix desktop run dist:check\``);
+  }
+  options.installer = path.resolve(chosen);
+  if (!existsSync(options.installer)) {
+    throw new Error(`no check build at ${options.installer}; build one with \`npm --prefix desktop run dist:check\``);
   }
   return options;
 }
 
+/** The install key electron-builder writes beside the uninstall key: where the folder and shortcut name live. */
+function installKey(guid) {
+  return `HKCU\\Software\\${guid}`;
+}
+
 function main(argv) {
   const options = parse(argv);
-  const named = keys();
-  const kept = links();
-  const alive = running();
-  const base = path.join(scratch(), `videodyne-bincheck-${process.pid}`);
+  const base = path.join(scratch(), `videodyne-installercheck-${process.pid}`);
   const dir = path.join(base, 'install');
+  const checkGuid = uninstallGuid(CHECK_APP_ID);
+  const realGuid = uninstallGuid(appId(path.join(CONFIGS, 'electron-builder.yml')) || 'com.videodyne.desktop');
+  const uninstallKey = `${UNINSTALL_ROOT}\\${checkGuid}`;
+
+  const refusals = refusalFor({ dir, processPaths: processPaths(), installer: options.installer });
+  if (checkGuid === realGuid) refusals.push('the check app id derives the real uninstall key, so the two apps would share one');
+  for (const reason of refusals) console.error(`refused: ${reason}`);
+  if (refusals.length > 0) return 1;
 
   console.log(`installer ${options.installer}`);
-  if (options.first) console.log(`first     ${options.first}`);
   console.log(`temp      ${dir}`);
-  for (const key of named.uninstall) console.log(`registry  ${key} (exported, deleted for the run, imported back)`);
-  for (const key of named.install) console.log(`registry  ${key} (exported, InstallLocation pointed at the temp install, imported back)`);
-  for (const link of kept) console.log(`shortcut  ${link} (copied, restored)`);
-  if (named.uninstall.length === 0) console.log('registry  no installed copy is registered, so this run starts from nothing');
-  if (alive.length) throw new Error(`Videodyne is running (${alive[0].trim()}); close it first - a silent install closes it, and a viewer's stream must not stop for a test`);
+  console.log(`identity  ${CHECK_NAME}, app id ${CHECK_APP_ID}, uninstall key ${checkGuid}`);
+  console.log(`real      ${realInstall()} and its keys are not read, written or removed; the check build creates no shortcut`);
+  const leftover = registration(uninstallKey);
+  if (leftover) console.log(`registry  ${uninstallKey} is left from an earlier run (${leftover.displayName || 'no display name'}); this run overwrites and removes it`);
   if (options.dryRun) {
     console.log(`would run ${options.installer} /S /D=${dir}`);
     console.log(`then write ${path.join(dir, 'resources', 'bin', MARKER)}`);
     console.log(`then run ${options.installer} --updated /S /D=${dir}`);
+    console.log(`then run ${dir}\\Uninstall videodyne-check.exe /S /currentuser`);
+    console.log(`then remove ${base}`);
     return 0;
   }
 
-  // The backup lives beside the install directory, never inside it: the update runs an uninstaller that
-  // empties that directory, and it took an earlier version of this script's own backups with it.
   mkdirSync(dir, { recursive: true });
-  const backup = path.join(base, '_backup');
-  mkdirSync(backup, { recursive: true });
-  const exported = [];
-  const copied = [];
+  let removed = false;
   try {
-    for (const [i, key] of [...named.uninstall, ...named.install].entries()) {
-      const file = path.join(backup, `key-${i}.reg`);
-      if (run('reg', ['export', key, file, '/y']).status !== 0 || !existsSync(file)) {
-        // A key this script cannot put back is a key it must not delete: the owner's copy stays
-        // registered and the run stops with the reason rather than with a lost entry.
-        throw new Error(`reg export ${key} failed, so nothing was deleted and nothing was installed`);
-      }
-      exported.push({ key, file });
+    const first = run(options.installer, ['/S', `/D=${dir}`], { timeout: 15 * 60 * 1000 });
+    if (first.status !== 0) throw new Error(`${path.basename(options.installer)} exited ${first.status}: ${first.out.trim().split(/\r?\n/).pop()}`);
+
+    // The config says the two apps are apart; the key the installer just wrote is where that becomes a
+    // fact. A build made with -c.appId overridden on the command line would fail here, before the update.
+    const registered = registration(uninstallKey);
+    if (!registered) throw new Error(`the test install registered no key at ${uninstallKey}, so it is not the check build the config describes`);
+    const installLocation = registered.installLocation || registration(installKey(checkGuid))?.installLocation || '';
+    if (path.resolve(installLocation).toLowerCase() !== canonical(dir).toLowerCase()) {
+      throw new Error(`the test install points at ${installLocation || 'no folder'} rather than ${dir}`);
     }
-    for (const [i, link] of kept.entries()) {
-      const file = path.join(backup, `link-${i}-${path.basename(link)}`);
-      cpSync(link, file);
-      copied.push({ link, file });
-    }
-    // The uninstall key is the one the old-version step reads, so it goes. The install key stays, with its
-    // folder moved to the temporary directory: a silent setup whose InstallLocation is empty crashes in
-    // System.dll's known-folder call on this Windows build (the archived 0.1.0 report has the same fault),
-    // and pointing it at the run's own directory asks the installer the question this check is about.
-    for (const key of named.uninstall) run('reg', ['delete', key, '/f']);
-    for (const key of named.install) run('reg', ['add', key, '/v', 'InstallLocation', '/t', 'REG_SZ', '/d', dir, '/f']);
+    const exe = path.join(dir, 'videodyne-check.exe');
+    if (!existsSync(exe)) throw new Error(`${exe} is missing; the check build's executable is not the one the config names`);
+    console.log(`installed ${path.basename(options.installer)} into ${dir}`);
+    console.log(`registry  ${uninstallKey} (${registered.displayName}), InstallLocation ${installLocation}`);
 
     const bin = path.join(dir, 'resources', 'bin');
-    const first = options.first ?? options.installer;
-    const one = run(first, ['/S', `/D=${dir}`], { timeout: 15 * 60 * 1000 });
-    if (one.status !== 0) throw new Error(`${path.basename(first)} exited ${one.status}: ${one.out.trim().split(/\r?\n/).pop()}`);
     mkdirSync(bin, { recursive: true });
     writeFileSync(path.join(bin, MARKER), 'this file must survive an update install\n');
     const before = files(bin).length;
-    console.log(`installed ${path.basename(first)} into ${dir}`);
 
-    const two = run(options.installer, ['--updated', '/S', `/D=${dir}`], { timeout: 15 * 60 * 1000 });
-    if (two.status !== 0) throw new Error(`${path.basename(options.installer)} --updated exited ${two.status}: ${two.out.trim().split(/\r?\n/).pop()}`);
+    const second = run(options.installer, ['--updated', '/S', `/D=${dir}`], { timeout: 15 * 60 * 1000 });
+    if (second.status !== 0) throw new Error(`${path.basename(options.installer)} --updated exited ${second.status}: ${second.out.trim().split(/\r?\n/).pop()}`);
 
     const after = files(bin).length;
     const marker = existsSync(path.join(bin, MARKER)) && readFileSync(path.join(bin, MARKER), 'utf8').startsWith('this file must survive');
-    const leftover = existsSync(path.join(base, KEEP));
+    const kept = existsSync(path.join(base, KEEP));
     console.log(`resources\\bin ${before} file(s) before, ${after} file(s) after`);
-    console.log(`marker ${marker ? 'present' : 'gone'}${leftover ? ', and a keep directory was left beside the install' : ''}`);
+    console.log(`marker ${marker ? 'present' : 'gone'}${kept ? `, and ${KEEP} was left beside the install` : ''}`);
 
     if (!marker) throw new Error(`the update removed ${path.join(bin, MARKER)}; the installer is deleting what the app fetched`);
     if (after < before) throw new Error(`the update left ${after} file(s) in resources\\bin where ${before} were there`);
-    if (leftover) throw new Error(`the update left ${path.join(base, KEEP)} behind instead of restoring it`);
+    if (kept) throw new Error(`the update left ${path.join(base, KEEP)} behind instead of restoring it`);
+
+    removed = uninstall(dir);
+    if (!removed) throw new Error(`the test app did not uninstall; its directory and ${uninstallKey} are still there`);
+    if (registration(uninstallKey)) throw new Error(`the test app left ${uninstallKey} registered after its own uninstaller ran`);
+    console.log(`uninstall removed ${dir} and ${uninstallKey}`);
     return 0;
   } finally {
-    // Anything the run registered points into the temporary directory; the owner's own entries go back.
-    // Every step is attempted whatever the others did: a cleanup that stops at its first failure is how
-    // one of these runs left the installed copy unregistered.
-    try {
-      const now = keys();
-      for (const key of [...now.uninstall, ...now.install]) {
-        const value = run('reg', ['query', key]);
-        if (value.out.includes(base)) run('reg', ['delete', key, '/f']);
-      }
-    } catch { /* the import below is the part that must happen */ }
-    for (const { file } of exported) {
-      if (existsSync(file)) run('reg', ['import', file]);
-    }
-    for (const link of links()) {
-      if (!copied.some((c) => c.link === link)) {
-        try { rmSync(link, { force: true }); } catch { /* a shortcut left behind is not worth an exception */ }
-      }
-    }
-    for (const { link, file } of copied) {
-      if (!existsSync(file)) continue;
-      mkdirSync(path.dirname(link), { recursive: true });
-      cpSync(file, link);
-    }
+    // Only the check app's own uninstaller runs, and only from the temp directory this run created.
+    if (!removed) uninstall(dir);
     rmSync(base, { recursive: true, force: true, maxRetries: 5 });
   }
+}
+
+/** Run the test app's own uninstaller from `dir` and wait for the directory to go; false means it did not. */
+function uninstall(dir) {
+  if (!existsSync(dir)) return true;
+  let found = [];
+  try {
+    found = readdirSync(dir).filter((name) => /^Uninstall .*\.exe$/i.test(name));
+  } catch {
+    return false;
+  }
+  if (found.length !== 1) return false;
+  run(path.join(dir, found[0]), ['/S', '/currentuser'], { timeout: 5 * 60 * 1000 });
+  // NSIS copies its uninstaller to %TEMP% and returns at once; the directory goes when that copy ends.
+  const deadline = Date.now() + 2 * 60 * 1000;
+  while (Date.now() < deadline) {
+    if (!existsSync(dir)) return true;
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000);
+  }
+  return !existsSync(dir);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

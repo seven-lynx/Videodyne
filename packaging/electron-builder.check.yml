@@ -8,6 +8,9 @@
 # publish settings. Paths are relative to desktop/, like every key that file holds.
 appId: com.videodyne.desktop.installercheck
 productName: VideodyneCheck
+# The process name the installer looks for, and the name its own running-app check hands to taskkill.
+# Inheriting `videodyne` would let a test install close the copy a viewer is watching.
+executableName: videodyne-check
 extends: ../packaging/electron-builder.yml
 
 directories:
