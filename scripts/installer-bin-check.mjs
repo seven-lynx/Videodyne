@@ -147,7 +147,7 @@ export function refusalFor({ dir, real = realInstall(), processPaths = [], confi
   }
   for (const process of new Set(processPaths)) {
     if (inside(process, real)) {
-      out.push(`${process} is running from the real install; close it first - a silent install closes what it finds, and a viewer's stream must not stop for a test`);
+      out.push(`${process} is running from the real install; close it first - the check installs and uninstalls a second copy, and the app you are watching is the one it must never close`);
     }
   }
   if (installer !== '') {
