@@ -759,7 +759,7 @@ export function inferChannels(db) {
     const taken = new Set([...existing.values()].map((c) => c.number).filter((n) => n != null));
     const ins = db.prepare('INSERT INTO channels(key,kind,auto_name,number,enabled,item_count,network,source_id) VALUES(?,?,?,?,?,0,?,?)');
     const upd = db.prepare('UPDATE channels SET auto_name=?, item_count=?, kind=?, grp=?, network=?, source_id=? WHERE id=?'); // kind too: a group of films and shows is TV, whatever its first library was
-    db.exec('DELETE FROM channel_items');
+    db.exec('DELETE FROM channel_items WHERE channel_id NOT IN (SELECT id FROM channels WHERE manual=1)');
     const link = db.prepare('INSERT OR IGNORE INTO channel_items(channel_id,item_id) VALUES(?,?)');
 
     const order = [...assign.entries()].sort(([ka, a], [kb, b]) =>
@@ -779,12 +779,45 @@ export function inferChannels(db) {
       upd.run(c.name, c.ids.size, c.kind, top && top[1] * 2 >= c.ids.size ? top[0] : null, c.network, c.mixed ? null : c.src, ch.id);
       for (const id of c.ids) link.run(ch.id, id);
     }
-    for (const [key, ch] of existing) if (!assign.has(key) && !key.startsWith('live:')) upd.run(ch.auto_name, 0, ch.kind, null, ch.network, null, ch.id); // emptied channels (live ones: syncLiveChannels)
+    for (const [key, ch] of existing) if (!assign.has(key) && !key.startsWith('live:') && !ch.manual) upd.run(ch.auto_name, 0, ch.kind, null, ch.network, null, ch.id); // emptied channels (live ones: syncLiveChannels; a Plex collection: syncPlexChannels)
     // the two sets the guide filters on: Custom first, because a pack is a one-channel group as well, and
     // Signature second so a pure pack keeps its own label rather than the custom one
     stampCustom(db);
     stampPicked(db);
     stampSignature(db);
+  });
+}
+
+/**
+ * A Plex collection or playlist is a channel the source defines, not one the planner infers, so it carries
+ * `channels.manual=1` and `inferChannels` leaves it alone (PLEX2/P6). Members are item ids the scan already
+ * stored, so no path is re-resolved here; a collection whose members are all gone keeps its row and number at
+ * `item_count` 0, because the collection still exists in Plex and the owner's number is not ours to recycle.
+ * A channel this creates takes a number from the same media-server bank a Plex channel does.
+ */
+export function syncPlexChannels(db, sourceId, defs) {
+  return tx(db, () => {
+    const taken = new Set(db.prepare('SELECT number FROM channels WHERE number IS NOT NULL').all().map((c) => c.number));
+    const sel = db.prepare('SELECT id FROM channels WHERE key=?');
+    const ins = db.prepare('INSERT INTO channels(key,kind,auto_name,number,enabled,item_count,source_id,manual) VALUES(?,?,?,?,1,?,?,1)');
+    const upd = db.prepare('UPDATE channels SET auto_name=?, kind=?, item_count=?, source_id=?, manual=1 WHERE id=?');
+    const unlink = db.prepare('DELETE FROM channel_items WHERE channel_id=?');
+    const link = db.prepare('INSERT OR IGNORE INTO channel_items(channel_id,item_id) VALUES(?,?)');
+    let made = 0;
+    for (const d of defs) {
+      const ids = [...new Set(d.ids)];
+      let row = sel.get(d.key);
+      if (!row) {
+        const num = allocate(d.name, d.kind, taken, 'plex');
+        taken.add(num);
+        row = { id: Number(ins.run(d.key, d.kind, d.name, num, ids.length, sourceId).lastInsertRowid) };
+        made += 1;
+      }
+      upd.run(d.name, d.kind, ids.length, sourceId, row.id);
+      unlink.run(row.id);
+      for (const id of ids) link.run(row.id, id);
+    }
+    return made;
   });
 }
 
@@ -896,7 +929,7 @@ export function setLibraryEnabled(db, libraryId, on) {
  * logged: a guide that reorders is something the owner should be able to see, not discover.
  *
  * The marker is written straight into `settings` because `setSettings` skips a key that is not in
- * `DEFAULTS` (`db.js:316,394`), which also keeps it out of `/api/settings` - the `starter_seeded`
+ * `DEFAULTS` (`db.js:320,402`), which also keeps it out of `/api/settings` - the `starter_seeded`
  * precedent in `src/starter.js`.
  */
 export function renumberBands(db) {

@@ -31,7 +31,7 @@ test('SCHEMA builds the columns that used to live only in migrate()', () => {
     assert.ok(columns(db, 'channels').includes('medium'));
     // At the end of each block, so a fresh table's order is what migrate() leaves on an old one.
     assert.deepEqual(columns(db, 'libraries').slice(-6), ['channel_group', 'group_mode', 'enabled', 'live_pick', 'antenna', 'genres']);
-    assert.deepEqual(columns(db, 'channels').slice(-6), ['network', 'number_locked', 'ads', 'popups', 'medium', 'source_id']);
+    assert.deepEqual(columns(db, 'channels').slice(-6), ['number_locked', 'ads', 'popups', 'medium', 'source_id', 'manual']);
     assert.deepEqual(columns(db, 'live_streams').slice(-1), ['medium'], 'a live stream keeps the medium its pack declares, at the end of the block like the ALTER leaves it');
     assert.deepEqual(columns(db, 'shows').slice(-1), ['audio_pref'], 'a show keeps the track the viewer chose, at the end of the block like the ALTER leaves it');
     assert.deepEqual(columns(db, 'items').slice(-4), ['streams', 'provider_ids', 'content_hash', 'missing_since'], 'the stream facts, provider ids, fingerprint and missing marker sit at the end, like the ALTER leaves them');
