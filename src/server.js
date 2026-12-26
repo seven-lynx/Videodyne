@@ -32,7 +32,7 @@ import { inferChannels, musicGenres, syncLiveChannels, talkPerTitle, setChannelN
 import { checkStreams, isUrl, isTwitch, previewSource, ensurePickLibrary, parsePick, syncIptvLibrary, installAntenna } from './iptv.js';
 import { loadPlaces, placeByCode } from './places.js';
 import { discover, forgetSource, normalizeUrl, upsertSource } from './mediaserver.js';
-import { discoverPlex, plexClientId } from './plex.js'; import { registerPlexAuth } from './plexauth.js';
+import { discoverPlex, plexClientId, plexHealth } from './plex.js'; import { registerPlexAuth } from './plexauth.js';
 import { subsonicDiscover } from './navidrome.js';
 import { ensureSchedule, ensureChannelSchedule, rescheduleFuture, coverageOf } from './scheduler.js';
 import { probePending } from './media.js';
@@ -575,7 +575,7 @@ registerVod(app, db);
 // What the pop-up cache holds, and the ASS a track would burn (src/popups.js, POP/P11)
 registerPopups(app, db, { W: cfg.width, H: cfg.height });
 // The audio track a channel is broadcasting in, and whether the choice is pinned to its show (src/tracks.js)
-registerTracks(app, db); registerPlexAuth(app, db); // Plex sign-in with a strong pin (src/plexauth.js)
+registerTracks(app, db); registerPlexAuth(app, db, { rescan: (ids) => { void runScan(ids); } }); // Plex sign-in with a strong pin (src/plexauth.js)
 // Station logos from tv-logos, fetched in the background (src/logodl.js)
 registerLogodl(app, db);
 // What this connection actually is: the LAN addresses, the public address on demand and the TLS state above
@@ -693,6 +693,10 @@ app.get('/api/status', async (req) => ({
   // with nothing on it to say why: the count and the last reason are what give that failure a name
   // (`src/youtube.js` `resolveYt`, rendered on Setup > Diagnostics).
   yt: ytResolveStatus(),
+  // How each Plex source stands: a health row per server, read without an error page when one is switched off
+  // or its address stopped answering (src/plex.js `plexHealth`). `POST /api/sources/:id/refresh` is the button
+  // that makes Plex and Videodyne rescan together.
+  plex: await plexHealth(db),
   speechQueue: speechQueue(),
   broadcasters: [...live.values()].filter((b) => !b.stopped).map((b) => ({
     channel: b.id, name: b.chInfo().name, viewers: b.viewers.size, segments: b.segs.length, ageSeconds: Math.round((Date.now() - b.startedAt) / 1000),

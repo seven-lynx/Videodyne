@@ -305,3 +305,87 @@ test('a Jellyfin server at a new address moves its row, and a Plex one keeps the
   assert.deepEqual(JSON.parse(px[0].conns).map((c) => c.uri),
     ['http://192.168.1.9:32400', 'https://relay.plex.direct:32400'], 'the account list is stored as it stands, once');
 });
+
+// ---------------------------------------------------------------------------------------------------------------
+// PLEX2/P10: `/api/status` carries one health row per Plex source, and `POST /api/sources/:id/refresh` asks Plex
+// to rescan the sections installed here and queues Videodyne's own scan behind it. A server that is off is a row
+// that says so, never a thrown route, and the reply to a rescan returns while the scan it started is still going.
+// ---------------------------------------------------------------------------------------------------------------
+const jsonRes = (o, code = 200) => ({ ok: code < 400, status: code, headers: { get: () => 'application/json' }, json: async () => o });
+const plexDb = () => {
+  const db = openDb(fs.mkdtempSync(path.join(dir, 'db-plex10-')));
+  db.prepare('INSERT INTO sources(id,kind,name,url,token,user_id) VALUES(?,?,?,?,?,?)').run(7, 'plex', 'Attic', 'http://192.168.1.20:32400', 'tok1', 'machine-abc');
+  db.prepare('INSERT INTO libraries(id,name,path,type,last_scan) VALUES(?,?,?,?,?)').run(11, 'Attic: Films', 'ms://7/2', 'movies', 1_700_000_000_000);
+  return db;
+};
+
+test('a stopped Plex server is a health row that says why, and the counts need no request', async () => {
+  const { plexHealth } = await import('../src/plex.js');
+  const db = plexDb();
+  db.prepare('INSERT INTO items(library_id,kind,path,title) VALUES(?,?,?,?)').run(11, 'movie', 'ms://7/9', 'A Film');
+  let asked = 0;
+  const doFetch = async () => { asked += 1; throw new TypeError('fetch failed'); };
+  const [row] = await plexHealth(db, { doFetch, ttl: 0 });
+  assert.equal(row.id, 7);
+  assert.equal(row.reachable, false);
+  assert.equal(row.link, null);
+  assert.equal(row.token, true, 'a network failure is not a rejected token');
+  assert.match(row.error, /could not reach/, 'the row carries the reason');
+  assert.equal(row.sections, 1);
+  assert.equal(row.items, 1);
+  assert.equal(row.lastScan, 1_700_000_000_000);
+  assert.equal(asked, 3, 'one address, asked three times, and nothing waited on the database for it');
+  db.close();
+});
+
+test('a Plex source that answers reports its link, its token and its counts', async () => {
+  const { plexHealth } = await import('../src/plex.js');
+  const db = plexDb();
+  const [up] = await plexHealth(db, { doFetch: async () => jsonRes({ MediaContainer: {} }), ttl: 0 });
+  assert.equal(up.reachable, true);
+  assert.equal(up.link, 'direct', 'one typed-in address has no list to rank it');
+  assert.equal(up.error, undefined);
+  const [bad] = await plexHealth(db, { doFetch: async () => jsonRes({}, 401), ttl: 0 });
+  assert.equal(bad.reachable, false);
+  assert.equal(bad.token, false, 'a rejected token is the one failure signing out and in again fixes');
+  assert.match(bad.error, /sign in to Plex again/);
+  db.close();
+});
+
+test('a rescan is asked of Plex and of Videodyne, and the answer does not wait for the scan', async () => {
+  const Fastify = (await import('fastify')).default;
+  const { registerPlexAuth } = await import('../src/plexauth.js');
+  const db = plexDb();
+  const seen = [];
+  const queued = [];
+  const app = Fastify();
+  registerPlexAuth(app, db, {
+    doFetch: async (u) => { seen.push(String(u)); return jsonRes({ MediaContainer: {} }); },
+    rescan: (ids) => { queued.push(ids); return new Promise(() => {}); }, // a scan that never finishes
+  });
+  const r = await app.inject({ method: 'POST', url: '/api/sources/7/refresh' });
+  assert.equal(r.statusCode, 200, 'the reply came back while the scan was still going');
+  const body = r.json();
+  assert.deepEqual(body, { ok: true, sections: ['2'], scanning: 1 });
+  assert.deepEqual(queued, [[11]], 'the library installed for that source is what Videodyne scans');
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0], 'http://192.168.1.20:32400/library/sections/2/refresh');
+  await app.close();
+  db.close();
+});
+
+test('a rescan of a server that will not answer is a sentence, and a library-less source asks nothing', async () => {
+  const Fastify = (await import('fastify')).default;
+  const { registerPlexAuth } = await import('../src/plexauth.js');
+  const db = plexDb();
+  const app = Fastify();
+  registerPlexAuth(app, db, { doFetch: async () => { throw new TypeError('fetch failed'); } });
+  const down = await app.inject({ method: 'POST', url: '/api/sources/7/refresh' });
+  assert.equal(down.statusCode, 502);
+  assert.match(down.json().error, /did not take the rescan: could not reach/);
+  assert.equal((await app.inject({ method: 'POST', url: '/api/sources/9/refresh' })).statusCode, 404);
+  db.prepare('INSERT INTO sources(id,kind,name,url,token) VALUES(?,?,?,?,?)').run(8, 'jellyfin', 'Loft', 'http://10.0.0.5:8096', 'k');
+  assert.equal((await app.inject({ method: 'POST', url: '/api/sources/8/refresh' })).statusCode, 400, 'only a Plex source rescan its own sections');
+  await app.close();
+  db.close();
+});

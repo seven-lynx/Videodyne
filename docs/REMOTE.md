@@ -219,7 +219,7 @@ nothing.
 
 A rule at home is half of that end. Something has to be holding the port, and a rule that admits
 nothing looks exactly like a tunnel that carries nothing until you look. The TLS door listens on the
-same host as the plaintext one (`src/server.js:947`), so a server left on its default `127.0.0.1`
+same host as the plaintext one (`src/server.js:951`), so a server left on its default `127.0.0.1`
 (`src/config.js:127`) answers no tunnel address at all; `VIDEODYNE_HOST=::` gives one dual-stack
 socket, and `Get-NetTCPConnection -LocalPort 8443 -State Listen` names the address it bound and the
 process holding it. In the container the port is the one published rather than the one inside, and the
@@ -421,7 +421,7 @@ page then shows the **access key** an app or a script uses instead of logging in
 
 What the password covers (`src/auth.js:14`): everything under `/api/`, `/live/`, `/iptv/`, `/auto/`,
 `/lineup*`, `/discover.json` and `/device.xml`. What it does not cover: the web UI's own files, served
-from `public/` at `/` (`src/server.js:874`), and `/healthz`. A stranger who reaches the port therefore
+from `public/` at `/` (`src/server.js:878`), and `/healthz`. A stranger who reaches the port therefore
 gets the shell of the page and a `401` on the data behind it - the password protects the library and the
 streams, not the fact that a server is there. A wrong password costs the next attempt 0.6 s, capped at
 3 s, and the delay decays after a quiet minute (`src/auth.js:24-28`): a speed bump, not a defence, which

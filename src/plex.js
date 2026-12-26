@@ -54,6 +54,8 @@ const RETRY_DELAYS = [250, 750]; // ms between attempts: a relay hiccup or one 5
 const BASE_TTL = 10 * 60 * 1000; // how long the address that answered is kept first, so a page-by-page scan learns the walk once
 const bases = new Map(); // source id or url -> { at, url, link, sig }
 const baseKey = (src) => (src?.id != null ? `s${src.id}` : String(src?.url || ''));
+const health = new Map(); // source id -> { at, sig, value }: the last probe `/api/status` reported
+const HEALTH_TTL = 15000;
 
 /** `sources.conns` is JSON text (or an array a caller hands over): [{uri, local, relay}], and a bad row is no list, not a throw. */
 export function parseConns(c) {
@@ -200,6 +202,60 @@ export async function plexCheck(src, o = {}) {
     const error = /rejected the token/.test(e?.message || '') ? 'the token was rejected; sign in to Plex again' : e?.message || String(e);
     return { reachable: false, link: null, ms: Date.now() - started, error };
   }
+}
+
+/**
+ * The health of each Plex source, which is what `/api/status` carries and the Setup row renders: whether the
+ * server answers and over which link, whether its token is still good, when its libraries were last read, how
+ * many items they hold and how many sections are installed here. The counts are the database's and cost no
+ * request; the three that describe the server are a probe, and a stopped server is `reachable: false` with the
+ * reason rather than a thrown route.
+ *
+ * The probe is short and its answer is kept for fifteen seconds, because `/api/status` is read on a six-second
+ * timeout by the desktop shell (`desktop/main.js`): a health row is read from a screen, never waited on. `now`,
+ * `ttl` and `doFetch` are the tests' seams.
+ */
+export async function plexHealth(db, { doFetch = fetch, now = Date.now, timeout = 1500, ttl = HEALTH_TTL } = {}) {
+  const out = [];
+  for (const src of db.prepare("SELECT * FROM sources WHERE kind='plex' ORDER BY id").all()) {
+    const prefix = `ms://${src.id}/`;
+    const libs = db.prepare('SELECT id, last_scan FROM libraries WHERE substr(path,1,length(?))=?')
+      .all(prefix, prefix);
+    const ids = libs.map((l) => l.id);
+    const items = ids.length
+      ? Number(db.prepare(`SELECT COUNT(*) AS n FROM items WHERE library_id IN (${ids.map(() => '?').join(',')})`).get(...ids).n) || 0
+      : 0;
+    const sig = sigOf(src);
+    const hit = health.get(src.id);
+    let chk = hit && hit.sig === sig && now() - hit.at < ttl ? hit.value : null;
+    if (!chk) {
+      chk = await plexCheck(src, { doFetch, now, timeout });
+      health.set(src.id, { at: now(), sig, value: chk });
+    }
+    const token = !/rejected the token|sign in to Plex again/i.test(String(chk.error || ''));
+    out.push({
+      id: src.id, name: src.name,
+      reachable: !!chk.reachable, link: chk.link ?? null, token,
+      lastScan: libs.reduce((t, l) => Math.max(t, Number(l.last_scan) || 0), 0) || null,
+      items, sections: libs.length,
+      ...(chk.reachable ? {} : { error: chk.error || 'the server did not answer' }),
+    });
+  }
+  return out;
+}
+
+/**
+ * Ask Plex to rescan the sections this source has installed here - one `/library/sections/{key}/refresh` per
+ * key. Plex answers before it walks its own disk, so this returns while that walk is still going. A server that
+ * does not answer throws, and the caller turns that into the sentence the button shows.
+ */
+export async function plexRefresh(src, keys, { doFetch = fetch, timeout = 15000 } = {}) {
+  const asked = [];
+  for (const key of arr(keys).filter((k) => k !== '' && k != null)) {
+    await plexGet(src, `/library/sections/${encodeURIComponent(key)}/refresh`, { doFetch, timeout });
+    asked.push(String(key));
+  }
+  return asked;
 }
 
 const PAGE = 500;

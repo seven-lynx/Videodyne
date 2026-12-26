@@ -5,7 +5,7 @@
 //
 // Every request to plex.tv and to the Plex server goes through an injected `fetch` in the tests:
 // no test here reaches the network, exactly as test/plex.test.js injects one.
-import { plexClientId, discoverPlex, rank, plexCheck } from './plex.js';
+import { plexClientId, discoverPlex, rank, plexCheck, plexRefresh } from './plex.js';
 import { upsertSource, forgetSource, getSource, normalizeUrl } from './mediaserver.js';
 
 export const PLEX_TV = 'https://plex.tv';
@@ -99,6 +99,9 @@ export function registerPlexAuth(app, db, o = {}) {
   const doFetch = typeof o.doFetch === 'function' ? o.doFetch : fetch;
   const now = typeof o.now === 'function' ? o.now : Date.now;
   const pins = new Map(); // pin id -> { clientId, code, at, token }
+  // Queues Videodyne's own scan of the libraries a rescan touched. It is the server's to start (`runScan`), so
+  // it arrives as a seam, and it is called without awaiting: the route answers while the scan is still going.
+  const rescan = typeof o.rescan === 'function' ? o.rescan : () => {};
 
   // Which of the server's addresses answers now, and how long it took: `{reachable, link, ms}`, the same walk a
   // scan takes, so Setup reports the address it will use. `link` is `local`, `remote`, `relay` or `direct`.
@@ -107,6 +110,28 @@ export function registerPlexAuth(app, db, o = {}) {
     if (!src) return reply.code(404).send({ error: 'no such source' });
     if (src.kind !== 'plex') return reply.code(400).send({ error: 'only a Plex source reports which address answered; a Jellyfin or Emby source is checked by its scan' });
     return plexCheck(src, { doFetch });
+  });
+
+  // Plex rescans one section at a time, and Videodyne's own scan is a second read of the same server, so one
+  // button does both: Plex is asked to rescan every section this source has installed here, then a scan of those
+  // libraries is queued. The answer returns before that scan finishes - whether one is running is `/api/scan`'s
+  // to say, not this reply's - and a server that will not answer is a sentence, not an error page (PLEX2/P10).
+  app.post('/api/sources/:id/refresh', async (req, reply) => {
+    const src = getSource(db, Number(req.params.id));
+    if (!src) return reply.code(404).send({ error: 'no such source' });
+    if (src.kind !== 'plex') return reply.code(400).send({ error: 'only a Plex source is asked to rescan its own sections; a Jellyfin, Emby or Navidrome source is refreshed by scanning its libraries' });
+    const prefix = `ms://${src.id}/`;
+    const libs = db.prepare('SELECT id, path FROM libraries WHERE substr(path,1,length(?))=?')
+      .all(prefix, prefix);
+    const keys = libs.map((l) => String(l.path).slice(prefix.length)).filter(Boolean);
+    let asked;
+    try {
+      asked = await plexRefresh(src, keys, { doFetch });
+    } catch (e) {
+      return reply.code(502).send({ error: `Plex did not take the rescan: ${String(e?.message || e).split('\n')[0]}` });
+    }
+    if (libs.length) rescan(libs.map((l) => l.id));
+    return { ok: true, sections: asked, scanning: libs.length };
   });
 
   app.post('/api/sources/plex/pin', async (req, reply) => {
