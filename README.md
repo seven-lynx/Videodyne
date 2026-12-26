@@ -333,11 +333,11 @@ Videodyne can read your library two ways, and you can mix them. **Folders are th
 
 **Navidrome (music).** Add it under *Setup > Libraries > Or read libraries from a media server*: enter the address and your Navidrome login. Videodyne keeps a token, not your password. Each album's cover art and the songs' lyrics (time-synced where the server has them) come from Navidrome, which avoids guessing from file tags.
 
-**Plex (TV and films).** Choose *Plex* in the same place, enter the address (port 32400) and paste a token: any Plex media URL carries one as `X-Plex-Token`, and that is the only credential Videodyne needs. It is sent as a header, kept on the Videodyne server and redacted from logs, exactly like a Jellyfin key. Film and TV libraries are supported; music sections say so rather than being added. Audiobookshelf (audiobooks and podcasts) is not supported yet.
+**Plex (TV and films, and music as radio).** Choose *Plex* in the same place and either press **Sign in to Plex** - a code is shown, you enter it at `app.plex.tv/auth`, and the server keeps the token - or paste a token yourself: any Plex media URL carries one as `X-Plex-Token`, and that is the only credential Videodyne needs. It is sent as a header, kept on the Videodyne server and redacted from logs, exactly like a Jellyfin key. Plex lists every address its server answers on - a LAN IP, a `name.plex.direct` host and a relay - so one server stays one source and a scan walks that list, local first, which is what lets a library added at home still be read from somewhere else. Film and TV sections are supported, and inside them a **collection or a playlist becomes a channel of its own**, a **music section becomes radio stations** the way a folder of albums does, and a film's **trailers and featurettes can air as adverts** without being downloaded. Setup lists each Plex source with whether it answers and over which link, whether the token still works, when its sections were last read and how many items they hold, and **Rescan** asks Plex to rescan those sections and reads them again. Audiobookshelf (audiobooks and podcasts) is not supported yet.
 
 ## Use Videodyne in Plex, Jellyfin, TiviMate and other players
 
-Videodyne can act as a TV tuner, so every channel (with its ads and announcements) shows up in the apps you already use.
+Videodyne can act as a TV tuner, so every channel (with its ads and announcements) shows up in the apps you already use. This is the other direction from the paragraph above: reading a Plex library as a *source* and adding Videodyne to Plex as a *tuner* are two separate things, and either one works without the other.
 
 | You want to use | Add this |
 |---|---|
@@ -346,6 +346,8 @@ Videodyne can act as a TV tuner, so every channel (with its ads and announcement
 | **Guide data (XMLTV)** | `http://<server>:8420/iptv/epg.xml` (as far ahead as the schedule is planned, about 14 hours) |
 
 The HDHomeRun emulation serves a normal MPEG-TS stream without re-encoding, so it costs almost no extra CPU on top of the shared channel stream.
+
+Plex, Jellyfin and Emby probe the address for `/discover.json`, `/device.xml` and `/lineup.json` once it is added, and take the guide from `http://<server>:8420/iptv/epg.xml`, so the address is the whole configuration on that side: nothing else is typed in. The handshake answers without a key so a tuner can be added while a password is set, and the lineup URL it hands back carries the key the lineup itself asks for.
 
 ## Android TV app
 
