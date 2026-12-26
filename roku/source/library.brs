@@ -12,7 +12,11 @@ sub libInit()
     m.libRows = []
     m.libCursor = { row: 0, tile: 0 }
     m.libItems = []
-    m.libScope = { sort: "title", type: "", genre: "", year: "" }
+    ' `q` is the search the catalogue route narrows by (src/ondemand.js:browse), so the term the keyboard
+    ' holds travels with the rest of the grid's scope and nowhere else.
+    m.libScope = { sort: "title", type: "", genre: "", year: "", q: "" }
+    m.libStrip = false
+    m.libStripIdx = 0
     m.libFacets = invalid
     m.libDetail = invalid
     m.libPlace = invalid
@@ -109,6 +113,7 @@ sub libLoadGrid()
     if scope.type <> "" then url = url + "&type=" + scope.type
     if scope.genre <> "" then url = url + "&genre=" + libEncode(scope.genre)
     if scope.year <> "" then url = url + "&year=" + scope.year
+    if scope.q <> "" then url = url + "&q=" + libEncode(scope.q)
     m.libView = "grid"
     m.libCursor = { row: 0, tile: 0 }
     m.libChipZone = false

@@ -297,6 +297,9 @@ an AirPlay display could not be run from this Windows machine and remains the ph
   Its library's film page carries **Add to Watchlist**, reading **Remove from Watchlist** on a saved title,
   and the **Watchlist** rail it feeds is the household's list read back from the server - the same button
   and the same rail the web page already had, in the library screen this channel already draws.
+  Its library's strip carries a **Search** stop beside the three tabs, reached by Up from the first shelf,
+  and the keyboard it opens narrows the grid through the catalogue's own `q`; **Nothing matches** is what
+  an empty answer says, and **Clear** (or an empty field) restores the shelf.
   Its settings screen carries the same nine themes, the same server switches and the same PIN pairing as the
   TV app's, because a television is a television. The one thing it does that the TV app does not have to is
   the preview: a channel already playing is moved into the guide's header window on the single `Video` node

@@ -52,7 +52,7 @@ paths it names are under `public/`.
 | Tuning state and retries while a channel starts | `public/app.js` | `source/player.brs` | `main/java/com/videodyne/Retry.kt` | `main/java/com/videodyne/Retry.kt` |
 | The access key as a header on every request (Android and web) and as `?key=` (Roku) | `public/app.js` | `source/api.brs` | `main/java/com/videodyne/Api.kt` | `main/java/com/videodyne/Api.kt` |
 | The watchlist rail and its Add to Watchlist button | `public/app.js` | `source/library.brs` | - gap | - gap |
-| A search box over the library | `public/app.js` | - gap | - gap | - gap |
+| A search box over the library | `public/app.js` | `source/library.brs`, `source/lib_keys.brs` | - gap | - gap |
 | The music band under the grid, on its own 24 px scale | `public/app.js` | - gap | - gap | - gap |
 | The radio screen: cover art, now playing, live waveform, lyrics | `public/app.js` | - gap | - gap | - gap |
 | Next song beside Skip Ads on a music or radio rotation | `public/app.js` | - gap | - gap | - gap |
@@ -149,7 +149,6 @@ implementation. None of these has a reason in `docs/CLIENTS.md`.
 ### Roku
 
 - **Roku**: keeping a film on the device - the Download action, the On this device rail and the place written back as it plays. Reference `main/java/com/videodyne/DownloadStore.kt` and `phone/ui/PhoneDownloads.kt`.
-- **Roku**: a search box over the library. Reference `public/app.js`.
 - **Roku**: the subtitle and audio menu for the file being played, from `GET /vod/:id/tracks`. Reference `public/app.js`.
 - **Roku**: Up next in 10s, with Play now and Cancel, at the end of an episode. Reference `public/app.js`.
 - **Roku**: Next song beside Skip Ads on a music or radio rotation. Reference `public/app.js` (`POST /api/channels/:id/next`).

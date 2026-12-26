@@ -11,6 +11,12 @@ here.
 
 ## [Unreleased]
 
+- **The Roku's library carries a search.** Up from the first shelf puts the cursor on the library's strip,
+  where **Search** stands beside Home, Movies and TV Shows; its keyboard narrows the grid through the
+  catalogue's own `q` - title, show, genre, cast, plot and year, the same term the web box sends - and an
+  empty answer says **Nothing matches**. **Clear**, or an empty field, puts the whole shelf back. Proved by
+  `node --test test/roku-client.test.js`; not yet typed on a Roku.
+
 - **The Roku's film page saves a title to the watchlist.** The page carries **Add to Watchlist**, and
   **Remove from Watchlist** on a title already saved. Either press writes the household's list through
   `POST` and `DELETE /api/ondemand/watchlist`, the same list the web page reads and writes, so a saved

@@ -1152,3 +1152,35 @@ test('a film is saved to the server\'s watchlist from its page, and the rail is 
   assert.match(body('libBack'), /if m\.libSavedDirty and m\.libView = "rails" then[\s\S]*libLoadRails\(\)/,
     'the rails are not re-read, so the rail behind the page misses the title just saved');
 });
+
+test('the library strips to a search, and the grid answers what the keyboard holds', () => {
+  // The web's library carries a search box over the grid, narrowing by title, show, genre, cast, plot and
+  // year through the catalogue's own `q` (`src/ondemand.js:browse`), and says **Nothing matches** when the
+  // answer is empty. A Roku has no text field on a screen: the keyboard is a Dialog, and the row that
+  // opens it is a stop on the library's strip, beside the three tabs.
+  const keys = read('source/lib_keys.brs');
+  assert.match(keys, /^function libStripKey\(/m, 'source/lib_keys.brs has no libStripKey(), so the strip cannot be walked');
+  assert.match(keys, /m\.libStripIdx = clampInt\(m\.libStripIdx \+ 1, 0, 3\)/, 'the strip has no way to move right');
+  assert.match(keys, /^sub askLibSearch\(/m, 'source/lib_keys.brs has no askLibSearch()');
+  const ask = keys.match(/^sub askLibSearch\([\s\S]*?\nend sub/m)[0];
+  assert.match(ask, /CreateObject\("roSGNode", "KeyboardDialog"\)/, 'the search is not a Roku keyboard');
+  assert.match(ask, /dlg\.text = m\.libScope\.q/, 'the keyboard opens empty over a search that is in force');
+  const answer = keys.match(/^sub onLibSearchDialog\([\s\S]*?\nend sub/m);
+  assert.ok(answer, 'source/lib_keys.brs has no onLibSearchDialog()');
+  assert.match(answer[0], /dlg\.close = true/, 'the keyboard is left up, so every key goes to a dialog nobody can see');
+  assert.match(answer[0], /m\.libScope\.q = /, 'what the viewer typed never reaches the grid');
+  assert.match(keys, /^sub libStripOpen\(\)[\s\S]*?m\.libStrip = false[\s\S]*?libOpenScreen\(/m,
+    'a tab chosen from the strip leaves the cursor on it, so the arrows stop moving the shelf');
+  const lib = read('source/library.brs');
+  assert.match(lib, /q: ""/, 'the library scope carries no search term');
+  const grid = lib.match(/^sub libLoadGrid\([\s\S]*?\nend sub/m)[0];
+  assert.match(grid, /if scope\.q <> "" then url = url \+ "&q=" \+ libEncode\(scope\.q\)/,
+    'the grid never sends the term, so the search would narrow nothing');
+  const draw = read('source/view_library.brs');
+  assert.match(draw, /"Search"/, 'the strip has no Search row for a viewer to open');
+  assert.match(draw, /on = i = m\.libStripIdx/, 'the Search row is drawn without the cursor knowing where it is');
+  assert.match(draw, /message = "Nothing matches"/, 'an empty answer says something other than Nothing matches');
+  const rail = read('source/lib_keys.brs').match(/^function libRailKey\([\s\S]*?\nend function/m)[0];
+  assert.match(rail, /if key = "up" and m\.libCursor\.row = 0 then[\s\S]*libStripEnter\(\)/,
+    'Up from the first rail does not reach the strip, so the Search row cannot be reached');
+});
