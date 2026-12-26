@@ -11,6 +11,13 @@ here.
 
 ## [Unreleased]
 
+- **A Plex server says how it stands, and one button rescans both sides.** Setup lists each Plex source with whether it
+  answers and over which link, whether the token is still good, when its sections were last read, and how many items
+  and sections it holds, and the same rows ride in `/api/status` as `plex`. A stopped server reads `not answering` with
+  the reason instead of failing the page. `Rescan` asks Plex to refresh every section added here and then queues
+  Videodyne's own scan of those libraries, returning before that scan finishes. Proved by
+  `node --test test/api-docs.test.js test/mediaserver.test.js`.
+
 - **A Plex film's trailers and featurettes air as adverts.** A film scan now reads `/library/metadata/{id}/extras`
   for up to twenty-five films and turns each extra into a ready `ads` row whose file is the extra's own part,
   addressed `ms://<source>/<part>` like an item: nothing is downloaded and no file appears in `config/ads`. The year

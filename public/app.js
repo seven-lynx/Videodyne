@@ -2168,6 +2168,42 @@ function libTable(libs, reload, poll) {
         h('button', { class: 'sm danger', onclick: async () => { if (confirm(`Remove "${l.name}" from Videodyne? (files are not touched)`)) { await api(`/api/libraries/${l.id}`, { method: 'DELETE' }); reload(); } } }, 'Remove')))));
 }
 
+/** One row per Plex source: whether it answers and over which link, whether the token is still good, when its
+ * sections were last read and what they hold, and the one button that asks Plex to rescan and queues Videodyne's
+ * own scan behind it (`src/plexauth.js`). It reads `/api/status`, so the probe is the one Diagnostics takes
+ * anyway, and a server that is off is a sentence in the row rather than an error page. */
+function plexHealthRows(box, poll) {
+  api('/api/status').then((st) => {
+    const rows = st.plex || [];
+    if (!rows.length) { box.replaceChildren(); return; }
+    const when = (t) => {
+      if (!t) return 'never';
+      const mins = Math.round((Date.now() - t) / 60000);
+      return mins < 1 ? 'just now' : mins < 120 ? `${mins} min ago` : `${Math.round(mins / 60)} h ago`;
+    };
+    const rescan = async (p, b) => {
+      b.disabled = true;
+      try {
+        const r = await api(`/api/sources/${p.id}/refresh`, { method: 'POST', body: {} });
+        b.textContent = r.scanning ? `Asked. ${r.scanning} scanning` : 'Asked';
+        poll();
+      } catch (e) { b.disabled = false; b.textContent = e.message; }
+    };
+    box.replaceChildren(h('h3', {}, 'Your Plex sources'), h('table', {},
+      h('tr', {}, ['Source', 'Server', 'Token', 'Last scan', 'Items', 'Sections', ''].map((t) => h('th', {}, t))),
+      rows.map((p) => h('tr', {},
+        h('td', {}, p.name || `Plex ${p.id}`),
+        h('td', {}, p.reachable
+          ? h('span', { class: 'ok' }, `answering over ${p.link || 'direct'}`)
+          : h('span', { class: 'err' }, `not answering: ${p.error || 'no answer'}`)),
+        h('td', {}, p.token ? h('span', { class: 'ok' }, 'ok') : h('span', { class: 'err' }, 'rejected, sign in again')),
+        h('td', {}, when(p.lastScan)),
+        h('td', {}, String(p.items)),
+        h('td', {}, String(p.sections)),
+        h('td', {}, h('button', { class: 'sm', title: 'Ask Plex to rescan the sections added here, and read them again', onclick: (e) => rescan(p, e.target) }, 'Rescan'))))));
+  }).catch(() => box.replaceChildren());
+}
+
 /** Read libraries from a media server instead of from folders: Jellyfin / Emby (TV, films, music videos), Plex (TV, films) or Navidrome (music, for the radio stations). */
 function addMediaServerForm(onAdded) {
   const kind = h('select', {}, [['jellyfin', 'Jellyfin / Emby (TV, films, music videos)'], ['plex', 'Plex (TV, films)'], ['navidrome', 'Navidrome (music for radio)']].map(([v, l]) => h('option', { value: v }, l)));
@@ -2335,9 +2371,10 @@ function musicChannels(box, reload, poll) {
 async function tabLibraries(body) {
   const status = h('div', {});
   const list = h('div', {});
+  const plexBox = h('div', {});
   const liveBox = h('div', {});
   const scanBox = h('div', {});
-  body.append(status, h('h3', {}, 'Your libraries'), list, scanBox, h('h3', {}, 'Add a library'), addLibraryForm(() => { reload(); poll(); }, ['tv', 'movies', 'music', 'clips', 'radio', 'talk_interviews', 'talk_podcasts', 'talk_audiobooks']),
+  body.append(status, h('h3', {}, 'Your libraries'), list, plexBox, scanBox, h('h3', {}, 'Add a library'), addLibraryForm(() => { reload(); poll(); }, ['tv', 'movies', 'music', 'clips', 'radio', 'talk_interviews', 'talk_podcasts', 'talk_audiobooks']),
     h('h3', {}, 'Or add a YouTube channel'),
     h('p', { class: 'note' }, 'A channel URL, not a folder: its uploads become one channel and play from YouTube, resolved with yt-dlp as they air, so nothing is downloaded. Tick full-length to keep only videos 40 minutes or longer, which turns a highlights feed into a replay channel stored as films. Off until you add one, and the public-domain and Creative Commons uploaders in the Signature guide are the ones its docs recommend.'),
     addYoutubeForm(() => { reload(); poll(); }),
@@ -2369,6 +2406,7 @@ async function tabLibraries(body) {
     const libs = (await api('/api/libraries')).filter((l) => isMediaLib(l) && !isOfferLib(l));
     list.replaceChildren(libTable(libs, reload, poll),
       h('div', { class: 'row2' }, h('button', { onclick: async () => { await api('/api/scan', { method: 'POST', body: {} }); poll(); } }, 'Scan all libraries')));
+    plexHealthRows(plexBox, poll);
     // A live source's streams are tested over the seconds after it is added, so the table redraws itself once more
     // while any of them is still out. `pollTimer` is the scan's own tick, and its first pass clears it, so this asks
     // for one more render instead of holding an interval - the shape the Presentation tab uses for a voice download.
