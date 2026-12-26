@@ -11,6 +11,12 @@ here.
 
 ## [Unreleased]
 
+- **The Android phone app plays a film at 0.5x, 1x, 1.25x, 1.5x or 2x.** The transport's speed chip says the rate
+  in force and one press steps the five rates, coming back round to 0.5x past 2x - a thumb has one direction
+  where a remote has two keys. A pause, a seek and a source change keep the rate, and a live channel is
+  untouched: its rate belongs to the catch-up band that closes drift nobody asked for. Proved by
+  `android\gradlew.bat -p android :app:testPhoneDebugUnitTest`; not yet pressed on a phone.
+
 - **The Android phone app plays a file with the subtitle and audio it was asked for.** A film's transport
   carries a **CC** chip that lists **Off**, each subtitle the server can serve as WebVTT and each audio stream
   the probe found, all from `GET /vod/:id/tracks` - the same answer the web player's menu and the television

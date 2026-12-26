@@ -66,6 +66,7 @@ import com.videodyne.AppVm
 import com.videodyne.Channel
 import com.videodyne.InfoActions
 import com.videodyne.LibView
+import com.videodyne.LiveRules
 import com.videodyne.Mode
 import com.videodyne.Pairing
 import com.videodyne.PhoneAppVm
@@ -380,6 +381,9 @@ private fun PlayerPane(vm: AppVm, t: WbtvTheme, full: Boolean, landscape: Boolea
                     // the file's own subtitles and audio, on the chip the web's transport calls CC: Off, each
                     // subtitle the server can serve, each audio stream the probe found (`GET /vod/:id/tracks`)
                     if (film != null) Glyph("CC", t, on = vm.vodSel.sub != null || vm.vodMenu) { vm.openTracks() }
+                    // the rate it is playing at, beside the clock and the transport: one press steps the five,
+                    // and the chip says where it landed so a film at 1.25x is never a mystery
+                    if (film != null) Glyph(LiveRules.speedLabel(vm.vodSpeed), t, on = vm.vodSpeed != 1f) { vm.cycleSpeed() }
                     Spacer(Modifier.weight(1f))
                     // a landscape window is the whole screen already, so there is no other size to offer
                     if (!landscape) Glyph(if (full) "⤡" else "⤢", t) { onExpand() }

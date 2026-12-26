@@ -70,9 +70,26 @@ object LiveRules {
     /** The next rate in [dir] (+1 faster, -1 slower), clamped at the ends rather than wrapping 2x to 0.5x. */
     fun speedStep(current: Float, dir: Int, live: Boolean = false): Float {
         if (live) return current
+        return SPEEDS[(nearest(current) + if (dir < 0) -1 else 1).coerceIn(0, SPEEDS.lastIndex)]
+    }
+
+    /**
+     * One press of the phone's speed chip: the next rate, and past 2x the bottom of the five.
+     *
+     * A thumb has one direction where a remote has two keys, so a chip that only climbed would sit at 2x with
+     * no way back to 1x short of leaving the film. The rate a live channel plays at is the catch-up band's, so
+     * a live channel is untouched here exactly as it is in [speedStep].
+     */
+    fun speedCycle(current: Float, live: Boolean = false): Float {
+        if (live) return current
+        return SPEEDS[(nearest(current) + 1) % SPEEDS.size]
+    }
+
+    /** Where a step starts: the rate in [SPEEDS] nearest the one in force, a set the five do not hold snapped on. */
+    private fun nearest(current: Float): Int {
         var at = SPEEDS.indexOf(1f)
         SPEEDS.forEachIndexed { i, s -> if (kotlin.math.abs(s - current) < kotlin.math.abs(SPEEDS[at] - current)) at = i }
-        return SPEEDS[(at + if (dir < 0) -1 else 1).coerceIn(0, SPEEDS.lastIndex)]
+        return at
     }
 
     /** What the transport says the rate is: `1x`, `1.25x`, `0.5x`. */

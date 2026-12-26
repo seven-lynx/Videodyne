@@ -1085,12 +1085,27 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         playVod(next.id, 0.0, Episodes.name(next), carry = VodCarry(vodTracks, vodSel, vodSpeed))
     }
 
-    /** One speed key: the film's rate steps and the banner says where it landed; a pause and a seek keep it. */    fun stepSpeed(dir: Int) {
+    /** One speed key: the film's rate steps and the banner says where it landed; a pause and a seek keep it. */
+    fun stepSpeed(dir: Int) {
         if (playingVod == null) return
-        vodSpeed = LiveRules.speedStep(vodSpeed, dir)
-        player.setPlaybackSpeed(vodSpeed)
-        vodCarry = VodCarry(vodTracks, vodSel, vodSpeed)
-        say("Speed " + LiveRules.speedLabel(vodSpeed))
+        setSpeed(LiveRules.speedStep(vodSpeed, dir))
+    }
+
+    /** The phone's one speed chip: forward through the five rates, and past 2x back to 0.5x. */
+    fun cycleSpeed() {
+        if (playingVod == null) return
+        setSpeed(LiveRules.speedCycle(vodSpeed))
+    }
+
+    /**
+     * Put the film at [rate]: the player's own rate, the choice a series' next episode carries, and the one
+     * line the screen says. A pause, a seek and a source change all keep the rate this set.
+     */
+    private fun setSpeed(rate: Float) {
+        vodSpeed = rate
+        player.setPlaybackSpeed(rate)
+        vodCarry = VodCarry(vodTracks, vodSel, rate)
+        say("Speed " + LiveRules.speedLabel(rate))
         osdUntil = System.currentTimeMillis() + 2500
     }
 

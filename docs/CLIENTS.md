@@ -277,7 +277,10 @@ an AirPlay display could not be run from this Windows machine and remains the ph
   next or previous channel the way the TV's up and down keys do. A film's transport carries a **CC** chip
   that opens **Subtitles and audio**: **Off**, each subtitle the server can serve as WebVTT and each audio
   stream the probe found, from the same `GET /vod/:id/tracks` answer the television reads, and a tap on a row
-  takes it and re-asks the pipe at the place it left. Its settings screen carries Setup's two
+  takes it and re-asks the pipe at the place it left. The speed chip beside it says the rate in force and one
+  press steps 0.5x, 1x, 1.25x, 1.5x and 2x, coming back round to 0.5x past the top; a pause, a seek and a
+  source change keep it, and a live channel's rate is the catch-up band's and never the chip's. Its settings
+  screen carries Setup's two
   Channel assignment rows as well: a title that fits several channels, and one found in two libraries,
   each writing its one key through `PUT /api/settings` and re-reading the guide because both move titles
   between channels. Setup itself - libraries, sources, adverts, channels and tools - stays the web UI's job,
