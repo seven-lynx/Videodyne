@@ -178,6 +178,13 @@ that is resolved as it airs (`src/youtube.js`). Each channel the offer creates i
 
 When a password is set, URLs shown in Setup > Access already include `?key=`.
 
+**Plex works in both directions, and they are separate.** The routes under *Settings and ads* above read a Plex server as a
+source: `POST /api/sources/plex/pin`, `GET /api/sources/plex/pin/:id` and `POST /api/sources/plex/claim` sign in,
+`GET /api/sources/:id/check` says which address answers, `POST /api/sources/:id/refresh` rescans, and the scan itself
+reads the sections that were added. The three HDHomeRun routes below are the other direction: Plex, Jellyfin and
+Emby add Videodyne as a Live TV tuner and take its guide from `/iptv/epg.xml`. Neither direction needs the other,
+and no route is shared between them.
+
 **The tuner is added by address, so its handshake is open.** `/discover.json`, `/device.xml` and
 `/lineup_status.json` are what a client asks before it can present anything, and a 401 there is reported
 as *no devices found* rather than as an authorization problem. Those three answer without a key: they

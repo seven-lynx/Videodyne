@@ -55,3 +55,28 @@ test('the API doc lists every library type the server accepts', () => {
   const doc = fs.readFileSync(apiPath, 'utf8');
   assert.deepEqual(types.filter((t) => !doc.includes(`\`${t}\``)), [], 'types the server accepts and docs/API.md does not list');
 });
+
+// Plex is two directions and they are separate (PLEX2/P11): a Plex server read as a source, and Videodyne added
+// to Plex as a Live TV tuner. A reader has to be able to add either one from the doc alone, so the routes that make
+// up each direction are named here by hand - the general comparison above would accept the plan losing a whole
+// direction's routes, because both sides of that comparison can drop together.
+test('both Plex directions are documented: a library read as a source, and the tuner Plex adds', () => {
+  const source = [
+    'POST /api/sources/plex/pin',
+    'GET /api/sources/plex/pin/:id',
+    'POST /api/sources/plex/claim',
+    'GET /api/sources/:id/check',
+    'POST /api/sources/:id/refresh',
+  ];
+  const tuner = [
+    'GET /discover.json',
+    'GET /lineup.json',
+    'GET /device.xml',
+    'GET /iptv/epg.xml',
+  ];
+  for (const route of [...source, ...tuner]) {
+    const [method, pathname] = route.split(' ');
+    assert.ok(documented.includes(`${method} ${norm(pathname)}`), `${route} is not in docs/API.md`);
+    assert.ok(registered.includes(`${method} ${norm(pathname)}`), `${route} is not registered by src/`);
+  }
+});
