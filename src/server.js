@@ -36,7 +36,7 @@ import { discoverPlex, plexClientId, plexHealth } from './plex.js'; import { reg
 import { subsonicDiscover } from './navidrome.js';
 import { ensureSchedule, ensureChannelSchedule, rescheduleFuture, coverageOf } from './scheduler.js';
 import { probePending } from './media.js';
-import { Broadcaster, hideKeys, tuneIn } from './broadcaster.js';
+import { Broadcaster, hideKeys, tuneIn, rewritePlaylist } from './broadcaster.js';
 import { installFatalHandlers } from './fatal.js';
 import { addAdPack, addAdUrls, adPackStatus, processAds, removeAd, removeAdPack } from './ads.js';
 import { AD_PACKS, packById, packSources } from './adpacks/index.js';
@@ -845,16 +845,17 @@ app.get('/live/:id/index.m3u8', async (req, reply) => {
     if (created && b.segs.length < 2) b.leave(req.query.v); // nobody is waiting for this channel any more: do not leave its encoder running
     return reply;
   }
-  let pl = b.playlist();
+  let pl = b.playlist(req.query.r);
   if (!pl) return reply.code(503).send('stream not ready');
-  // players that log in with ?key= do not pass it on to the segments, so add it to each segment line
-  if (req.query.key) pl = pl.replace(/^(r\d+_\d+\.ts)$/gm, `$1?key=${encodeURIComponent(req.query.key)}`);
+  // players that log in with ?key= log the master without it, and a master names its renditions by relative URI:
+  // carry the viewer and key onto those URIs and the key onto every segment line
+  pl = rewritePlaylist(pl, { key: req.query.key, v: req.query.v });
   return reply.header('Cache-Control', 'no-cache').type('application/vnd.apple.mpegurl').send(pl);
 });
 
 app.get('/live/:id/:seg', async (req, reply) => {
   const b = live.get(Number(req.params.id));
-  if (!b || !/^r\d+_\d+\.ts$/.test(req.params.seg)) return reply.code(404).send();
+  if (!b || !/^r\d+_(?:(?:v|a\d+)_)?\d+\.ts$/.test(req.params.seg)) return reply.code(404).send();
   const f = path.join(b.dir, req.params.seg);
   if (!fs.existsSync(f)) return reply.code(404).send();
   return reply.header('Cache-Control', 'no-cache').type('video/mp2t').send(fs.createReadStream(f));

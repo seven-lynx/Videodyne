@@ -385,6 +385,12 @@ here.
   audit findings (one high, three moderate) are gone and `THIRD-PARTY.md` lists the resolved
   versions. No declared dependency or `engines` field changed. Proved by `npm audit` and
   `npm test`.
+
+- **The live HLS playlist now publishes every audio track as a rendition.** Each run writes one
+  video variant and one AAC rendition per audio stream with `var_stream_map`, rendition 0 the track
+  `choose()` picked, and `/live/:id/index.m3u8` is a master playlist whose `EXT-X-MEDIA` entries point
+  at `?r=a0`, `?r=a1` and so on beside the video at `?r=v`; every rendition's segments are trimmed on
+  the same schedule. Proved by `npm test` (`test/live-renditions.test.js`).
 - **Five Signature packs leave the shelf instead of airing as stubs.** `roy-rogers`, `cisco-kid`,
   `annie-oakley`, `one-step-beyond` and `open-movies` cannot reach 15 programmes and 8 hours from the
   public-domain and Creative Commons material the archive holds; their modules, ids and rows stay on

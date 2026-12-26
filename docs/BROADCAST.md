@@ -12,36 +12,38 @@ continuous 4-second-segment HLS feed written to disk, and the HTTP layer only se
 | `LEAD` | 10 s | how far ahead of wall clock the encoder runs, so a slow segment does not starve a player |
 | `WINDOW` | 6 | segments advertised in the live playlist — a 24 s live edge |
 | `streamTime` | seconds produced so far | carried across ffmpeg runs so the channel is one timeline, not one per block |
-| `runNo` | 1, 2, 3 … | each block is its own ffmpeg process writing `r<n>_%05d.ts` into the channel's folder |
+| `runNo` | 1, 2, 3 … | each block is its own ffmpeg process writing `r<n>_%v_%05d.ts` into the channel's folder; `%v` is `v` (video) or `a0`, `a1` … (audio renditions) |
 
 A new run starts for every block — a content slice, an advert, an ident, an announcement — with
 `-output_ts_offset streamTime`, so the segments concatenate into a continuous stream even though each
-one was produced by a different process (`broadcaster.js:814-858`). That is the single most important
+one was produced by a different process (`broadcaster.js:914-965`). That is the single most important
 design decision in the module: it is why an advert can be spliced into a film without re-muxing
 anything.
 
 ## 2. The common encoder settings
 
-Every run ends with the same HLS arguments (`broadcaster.js:828-830`):
+Every run ends with the same HLS arguments (`broadcaster.js:934-938`):
 
 ```
 -f hls -hls_time 4 -hls_list_size 0 -hls_flags independent_segments
--hls_segment_filename <dir>/r<n>_%05d.ts <dir>/r<n>.m3u8
+-hls_segment_filename <dir>/r<n>_%v_%05d.ts
+-var_stream_map "v:0,agroup:aud,name:v a:0,agroup:aud,name:a0,default:yes …"
+<dir>/r<n>_%v.m3u8
 ```
 
-and the same picture pipeline (`encodeArgs`, `broadcaster.js:577-586`):
+and the same picture pipeline (`encodeArgs`, `broadcaster.js:668-677`):
 
 `yadif` (deinterlace) → `scale` + `pad` to `cfg.width × cfg.height` (aspect preserved, black bars) →
 `setsar=1` → `fps=25` → `format=yuv420p`, then the hardware tail when VAAPI is active.
 
 The codec is `videoCodec(4, firstRun ? 'superfast' : cfg.preset)` plus `aac 128k, 48 kHz, stereo`
-(`broadcaster.js:577`). The first run of a channel uses `superfast` deliberately: tune-in latency
+(`broadcaster.js:666`). The first run of a channel uses `superfast` deliberately: tune-in latency
 matters more than the bitrate of the first four seconds.
 
 Input files are read with `-readrate 1 -readrate_initial_burst <n>`: real time, with a burst big enough
 to catch up after a slow seek. A URL input (`ms://` resolved, archive.org, a live source) adds
 `-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5 -rw_timeout 15000000`
-(`broadcaster.js:627,876`), so a dropped connection is ridden out instead of failing the segment.
+(`broadcaster.js:718,984`), so a dropped connection is ridden out instead of failing the segment.
 
 ## 3. The seven things it can put on air
 
@@ -78,9 +80,9 @@ A quote is the one thing it cannot escape (#24): neither one nor two backslashes
 two parsing levels, so a file from outside the channel's own folder is **copied in first**. `stageAsset`
 (`streams.js:149`) writes it into `<this.dir>/assets` under a name hashed from its path, modification
 time and size — a re-uploaded logo is a new copy — and the graph names the copy (`asset`,
-`broadcaster.js:595`). That covers every option carrying a config or media path: `movie=` for the
+`broadcaster.js:690`). That covers every option carrying a config or media path: `movie=` for the
 channel logo, `subtitles=filename=` and `fontsdir=`, and every `drawtext` `fontfile=`
-(`broadcaster.js:500-501,622-623,646,739,752-753,774-775,805`). A copy that fails hands back the
+(`broadcaster.js:591-592,713-714,746,835,839,852-853,874-875,905`). A copy that fails hands back the
 original path, so a staging problem costs the logo, never the channel. What this instance writes itself
 (`captions/*.txt`, the lyrics `.ass`) already lives in that folder and goes straight through `filterPath`.
 
@@ -90,7 +92,7 @@ program still plays, it just has no captions or bug.
 
 ## 5. The loop that decides what plays
 
-`loop` (`broadcaster.js:302` onward) is one `while (!this.stopped)` cycle: ask the schedule for the
+`loop` (`broadcaster.js:393` onward) is one `while (!this.stopped)` cycle: ask the schedule for the
 block at `now + LEAD` (`getBlockAt`, `scheduler.js:662`), then dispatch on `block.kind`:
 
 | Block kind | Played by |
@@ -113,10 +115,17 @@ block's `end`.
 ## 6. The pause / rewind window
 
 The live playlist *is* the window: `windowSegs = max(6, pauseBufferMinutes × 60 / 4)` segments are
-advertised (`broadcaster.js:169`), so with the default ten minutes a player can seek back 150
+advertised (`broadcaster.js:226`), so with the default ten minutes a player can seek back 150
 segments — there is no second playlist and no separate buffer to keep in sync. `playlist()`
-(`:267`) emits the last `windowSegs` entries with `#EXT-X-MEDIA-SEQUENCE`, and a
+(`broadcaster.js:365`) answers the master at `/live/:id/index.m3u8` when the window carries audio
+renditions (`masterPlaylist`, `broadcaster.js:105`): one `EXT-X-MEDIA:TYPE=AUDIO` entry per audio
+stream of the channel, rendition 0 the `choose()` pick (`audioOrder`, `broadcaster.js:89`), beside one
+video `EXT-X-STREAM-INF` that carries the group. Each rendition's media playlist is the same route
+with `?r=v` or `?r=aN`, and emits the last `windowSegs` entries with `#EXT-X-MEDIA-SEQUENCE` and a
 `#EXT-X-DISCONTINUITY` at each run boundary so a player knows the encoder restarted between blocks.
+A run whose file has one audio stream fills every rendition slot with that file, so a switch made
+during a program stays continuous through the ident or advert after it. The trim drops the video
+segment and every rendition's segment on the same schedule (`broadcaster.js:355`).
 
 The players bound their own distance from that edge. The web UI starts three segments behind it and pulls a
 picture back once it is six behind - `SYNC_SEGS` and `DRIFT_SEGS` (`public/app.js`); the Android app opens
@@ -194,7 +203,7 @@ seconds of slate and retry. A YouTube live with separate audio and video is mapp
 
 | Symptom | Cause | Where to look |
 |---|---|---|
-| `[chN] ffmpeg: …` with three stderr lines | the encoder rejected something; the last 1500 chars of stderr are kept | `broadcaster.js:850` |
+| `[chN] ffmpeg: …` with three stderr lines | the encoder rejected something; the last 1500 chars of stderr are kept | `broadcaster.js:958` |
 | `[chN] failed command: …` | the run produced no segments at all — the full command, key-redacted, is logged so it can be reproduced by hand | `:822` |
 | `run N made no segments` in `WBTV_DEBUG` | same, at debug level with the arguments | `:819` |
 | a viewer sees bars and a tone | the slate — nothing playable for that block | `runSlate` |
@@ -217,4 +226,3 @@ A skip makes a claim about the *player* as well as the encoder, and no test can 
 hop above is a seek, so the evidence for it is a press taken on a real break, with the seconds between
 the press and the resumed program read off a stopwatch by whoever pressed. A channel id and a
 `[chN] advert break skipped` line prove the cut; they say nothing about what the picture did.
-
