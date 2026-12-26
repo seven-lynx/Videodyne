@@ -11,6 +11,12 @@ here.
 
 ## [Unreleased]
 
+- **A Plex music library becomes radio stations.** Setup now offers a Plex `artist` section as a radio library, and
+  the scan stores its tracks the way Navidrome already does - part key, artist, album, no season or episode - so
+  `songKey` and the radio families build the genre and decade stations without a branch of their own. A track plays
+  from its part URL with the token in the query and is never probed. A server whose only section is photographs
+  still says it has no film, TV or music library. Proved by `node --test test/plex.test.js test/radiotracks.test.js`.
+
 - **A Plex item is learned at scan time, not by probing it.** The scan now stores each stream's index beside its
   language, title, codec and default/forced flags, keeps `bitrate` and `videoResolution`, and files directors and
   writers in the cast map above the cast. A Plex item with an optimized version beside the original stores that
