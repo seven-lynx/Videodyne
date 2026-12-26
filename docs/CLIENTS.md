@@ -301,8 +301,9 @@ an AirPlay display could not be run from this Windows machine and remains the ph
   Its library's strip carries a **Search** stop beside the three tabs, reached by Up from the first shelf,
   and the keyboard it opens narrows the grid through the catalogue's own `q`; **Nothing matches** is what
   an empty answer says, and **Clear** (or an empty field) restores the shelf.
-  Its settings screen carries the same nine themes, the same server switches and the same PIN pairing as the
-  TV app's, because a television is a television. The one thing it does that the TV app does not have to is
+  Its settings screen carries the same nine themes, the same server switches - Setup's two Channel assignment
+  rows included, so a Roku can send a title to one channel and assign one copy without a browser - and the
+  same PIN pairing as the TV app's, because a television is a television. The one thing it does that the TV app does not have to is
   the preview: a channel already playing is moved into the guide's header window on the single `Video` node
   rather than a second one a Roku scene will not keep, and returned to the whole screen when the guide
   closes. A box that will not resize a playing node gets the full screen instead - the picture goes back

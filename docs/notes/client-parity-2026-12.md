@@ -59,7 +59,7 @@ paths it names are under `public/`.
 | The subtitle and audio menu for the file being played | `public/app.js`, `GET /vod/:id/tracks` | - gap: the settings screen carries `subtitleMode`, not this file's tracks | - gap | - gap |
 | Playback speed, 0.5x to 2x | `public/app.js` | - stated: a `Video` node has no playback rate (the latency-ceiling bullet) | - gap | - gap |
 | Up next in 10s with Play now and Cancel at the end of an episode | `public/app.js` | - gap | - gap | - gap |
-| The two channel-assignment switches, `channelOverlap` and `duplicateItems` | `public/app.js` (Setup) | - gap | - gap | - gap |
+| The two channel-assignment switches, `channelOverlap` and `duplicateItems` | `public/app.js` (Setup) | `source/settings.brs`, `source/settings_act.brs` | - gap | - gap |
 | Everything the server does before a frame arrives: scan, ad selection, idents, closedown, burned-in subtitles, HDHomeRun, XMLTV, status | `public/app.js` | server; `source/player.brs` plays the result | server; `tv/ui/Screens.kt` plays the result | server; `phone/ui/PhoneScreens.kt` plays the result |
 | Setup: libraries, sources, adverts, channels, tools | `public/app.js` | - stated: setup is the web UI's job | - stated | - stated |
 
@@ -152,7 +152,6 @@ implementation. None of these has a reason in `docs/CLIENTS.md`.
 - **Roku**: the subtitle and audio menu for the file being played, from `GET /vod/:id/tracks`. Reference `public/app.js`.
 - **Roku**: Up next in 10s, with Play now and Cancel, at the end of an episode. Reference `public/app.js`.
 - **Roku**: the music band under the grid and the radio screen's cover art, now-playing text, waveform and lyrics. Reference `public/app.js`.
-- **Roku**: the `channelOverlap` and `duplicateItems` switches, so a Roku can send a title to one channel and assign one copy without a browser. Reference `tv/ui/Screens.kt`.
 
 ### Android TV
 

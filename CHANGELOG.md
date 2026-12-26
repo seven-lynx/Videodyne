@@ -11,6 +11,13 @@ here.
 
 ## [Unreleased]
 
+- **The Roku's settings screen carries Setup's two Channel assignment switches.** A title that fits several
+  channels airs on every one of them or on the one whose tag is rarest, and the same film found in two
+  libraries is kept twice, folded to one copy or folded to the folder copy - both are rows now, each
+  writing its one key through `PUT /api/settings`, and the guide is read again after either because both
+  change what the plan puts on air. Proved by `node --test test/roku-client.test.js`; not yet walked on a
+  Roku.
+
 - **The Roku's banner offers the next track on a music or radio station.** While a rotation airs a track
   with time left, the server's own answer about that channel draws **Next song** beside **Skip Ads**, and a
   held OK cuts every viewer of that channel to the next track through `POST /api/channels/:id/next`. Both

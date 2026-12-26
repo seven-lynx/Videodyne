@@ -72,6 +72,11 @@ function settingsRows() as object
         { kind: "bool", key: "signOffEnabled", label: "Closedown overnight", value: onOff(settingsBool("signOffEnabled")) }
         { kind: "bool", key: "autoDaypart", label: "Schedule by time of day", value: onOff(settingsBool("autoDaypart")) }
         { kind: "bool", key: "eraAds", label: "Match ads to the era", value: onOff(settingsBool("eraAds")) }
+        ' The two Channel assignment switches Setup keeps: what the plan does with a title that fits
+        ' several channels, and with the same film found in two libraries. The value is the server's
+        ' own enum (src/db.js:374), because that is what the row writes back.
+        { kind: "overlap", key: "channelOverlap", label: "Fits several channels: multi (all) / single (the rarest tag)", value: settingsText("channelOverlap") }
+        { kind: "copies", key: "duplicateItems", label: "In two libraries: keep / oneCopy / preferLocal", value: settingsText("duplicateItems") }
         { kind: "height", key: "streamHeight", label: "Stream size", value: settingsInt("streamHeight").ToStr() + "p" }
         { kind: "subs", key: "subtitleMode", label: "Subtitles, next program", value: settingsText("subtitleMode") }
         { kind: "scan", label: "Scan the library now", value: "" }

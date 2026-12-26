@@ -1217,3 +1217,27 @@ test('a music or radio track offers the next song from the server\'s own answer'
   assert.match(keys, /if m\.canSkip then playerSkipAds\(\)[\s\S]*if m\.canNext then playerNextTrack\(\)/,
     'a held OK on a rotation cuts nothing');
 });
+
+test('both channel-assignment switches are rows a Roku can reach', () => {
+  // Setup's Channel assignment carries two switches the server plans by - `channelOverlap` (a title that
+  // fits several channels airs on all of them, or on the one whose tag is rarest) and `duplicateItems` (the
+  // same film in two libraries is kept twice, folded to the lowest item id, or folded to the folder copy).
+  // `PUT /api/settings` is the one route, one key per patch (`src/db.js:374` names both enums), and the
+  // guide is re-read after either, because both change what the plan puts on air.
+  const settings = read('source/settings.brs');
+  assert.match(settings, /key: "channelOverlap"/, 'the settings screen has no Channel overlap row');
+  assert.match(settings, /key: "duplicateItems"/, 'the settings screen has no Duplicate titles row');
+  assert.match(settings, /value: settingsText\("channelOverlap"\)/, 'the overlap row shows something other than the server\'s value');
+  assert.match(settings, /value: settingsText\("duplicateItems"\)/, 'the duplicate row shows something other than the server\'s value');
+  const act = read('source/settings_act.brs');
+  assert.match(act, /settingsCycleText\(row\.key, \["multi", "single"\]\)/,
+    'the overlap row does not step the two values the server accepts');
+  assert.match(act, /settingsCycleText\(row\.key, \["keep", "oneCopy", "preferLocal"\]\)/,
+    'the duplicate row does not step the three values the server accepts');
+  assert.match(act, /netPut\("settings", apiPath\("settings", 0\), body, "settingsSave", \{ key: key \}\)/,
+    'the save leaves the row that asked for it unknown');
+  const saved = act.match(/^sub onNetSettingsSave\([\s\S]*?\nend sub/m)[0];
+  assert.match(saved, /fieldOf\(ctx, "key", ""\)/, 'the answer cannot tell which of the switches was written');
+  assert.match(saved, /if whichKey = "channelOverlap" or whichKey = "duplicateItems" then[\s\S]*guideLoad\(\)/,
+    'the guide keeps the plan the server had before the switch was written');
+});
