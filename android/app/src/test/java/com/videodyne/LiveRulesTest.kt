@@ -40,4 +40,25 @@ class LiveRulesTest {
         assertEquals("a picture the viewer placed behind is never slowed below 1x", 1f, LiveRules.speed(held = true, wanted = 0.5f), 0f)
     }
 
+    @Test fun aFilmStepsTheFiveRatesAndEndsWithoutWrapping() {
+        // `public/ondemand.js:SPEEDS`, the same five numbers a browser's transport steps through
+        assertEquals(listOf(0.5f, 1f, 1.25f, 1.5f, 2f), LiveRules.SPEEDS)
+        assertEquals("1x", LiveRules.speedLabel(1f))
+        assertEquals("1.25x", LiveRules.speedLabel(1.25f))
+        assertEquals("0.5x", LiveRules.speedLabel(0.5f))
+        assertEquals("2x", LiveRules.speedLabel(2f))
+        // faster from 1x, and the top is the top: past 2x is not 0.5x
+        assertEquals(1.25f, LiveRules.speedStep(1f, 1), 0f)
+        assertEquals(1.5f, LiveRules.speedStep(1.25f, 1), 0f)
+        assertEquals(2f, LiveRules.speedStep(1.5f, 1), 0f)
+        assertEquals(2f, LiveRules.speedStep(2f, 1), 0f)
+        assertEquals(1f, LiveRules.speedStep(1.25f, -1), 0f)
+        assertEquals(0.5f, LiveRules.speedStep(0.5f, -1), 0f)
+        // a rate the five do not hold snaps to the nearest one before it steps
+        assertEquals(1.25f, LiveRules.speedStep(1.1f, 1), 0f)
+        // a live channel's own rate is the catch-up band's, never this control's (#305)
+        assertEquals(1f, LiveRules.speedStep(1f, 1, live = true), 0f)
+        assertEquals(1.2f, LiveRules.speedStep(1.2f, -1, live = true), 0f)
+    }
+
 }

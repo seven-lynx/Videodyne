@@ -253,6 +253,9 @@ an AirPlay display could not be run from this Windows machine and remains the ph
   `GET /vod/:id/tracks`; choosing a stream re-asks the pipe at the place it left with `audio=` and
   `subs=off` (a direct file's audio is chosen through the player's own track override), and the choice a
   series was being watched with carries into its next episode by language and title rather than by index.
+  A film's rewind and fast-forward keys step its rate through 0.5x, 1x, 1.25x, 1.5x and 2x, the banner says
+  the rate, and a pause or a seek keeps it; a live channel's rate is the catch-up band's and never this
+  control's.
   The phone's player draws a transport bar instead; a tap is the only thing that draws
   it, in the windowed pane and in fullscreen alike, and an up or down swipe in fullscreen steps to the
   next or previous channel the way the TV's up and down keys do.

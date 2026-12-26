@@ -156,6 +156,8 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     var vodMenuCol by mutableIntStateOf(0)   // 0 subtitles, 1 audio
     var vodMenuSub by mutableIntStateOf(0)   // 0 is Off, then one cell per subtitle track
     var vodMenuAudio by mutableIntStateOf(0)
+    /** The rate a film plays at: 1x until the viewer steps it, and kept through a pause, a seek and the next episode. */
+    var vodSpeed by mutableStateOf(1f)
     /** What the next episode keeps: the tracks the choice was made against, and the choice. */
     var vodCarry by mutableStateOf<VodCarry?>(null)
 
@@ -918,8 +920,12 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     private fun filmKey(code: Int, repeat: Int): Boolean {
         if (vodMenu) return trackKey(code, repeat)
         when (code) {
-            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_REWIND, KeyEvent.KEYCODE_MEDIA_SKIP_BACKWARD -> seekBy(-30)
-            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD, KeyEvent.KEYCODE_MEDIA_SKIP_FORWARD -> seekBy(30)
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_SKIP_BACKWARD -> seekBy(-30)
+            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_SKIP_FORWARD -> seekBy(30)
+            // the rewind and fast-forward keys step the film's rate through the five the web transport offers;
+            // a live channel never reaches this handler, so its own band is never touched (`LiveRules.SPEEDS`)
+            KeyEvent.KEYCODE_MEDIA_REWIND -> stepSpeed(-1)
+            KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> stepSpeed(1)
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
             KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE ->
                 if (repeat == 0) { togglePause(); osdUntil = if (paused) Long.MAX_VALUE else System.currentTimeMillis() + 4500 }
@@ -936,14 +942,23 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         return true
     }
 
-    /** INFO on a film: the menu opens on the choice already in force, Off first on the subtitle side. */
-    private fun openTracks() {
+    /** INFO on a film: the menu opens on the choice already in force, Off first on the subtitle side. */    private fun openTracks() {
         if (playingVod == null) { osdUntil = if (paused) Long.MAX_VALUE else System.currentTimeMillis() + 6000; return }
         vodMenuCol = 0
         vodMenuSub = (vodSel.sub?.plus(1) ?: 0).coerceIn(0, (vodTracks?.subs?.size ?: 0))
         vodMenuAudio = vodSel.audio.coerceAtLeast(0)
         vodMenu = true
         osdUntil = Long.MAX_VALUE
+    }
+
+    /** One speed key: the film's rate steps and the banner says where it landed; a pause and a seek keep it. */
+    fun stepSpeed(dir: Int) {
+        if (playingVod == null) return
+        vodSpeed = LiveRules.speedStep(vodSpeed, dir)
+        player.setPlaybackSpeed(vodSpeed)
+        vodCarry = VodCarry(vodTracks, vodSel, vodSpeed)
+        say("Speed " + LiveRules.speedLabel(vodSpeed))
+        osdUntil = System.currentTimeMillis() + 2500
     }
 
     /**
@@ -1459,7 +1474,8 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             playingVod = Vod(item, name, verdict.mode, VodRules.base(verdict.mode, pos), verdict.duration ?: 0.0)
             vodTracks = tracks
             vodSel = sel
-            vodCarry = VodCarry(tracks, sel)
+            vodSpeed = carried?.speed ?: 1f
+            vodCarry = VodCarry(tracks, sel, vodSpeed)
             vodMenu = false
             lastVodReport = at
             status = null
@@ -1474,6 +1490,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             if (at > 0 && VodRules.direct(verdict.mode)) player.seekTo((at * 1000).toLong())
             player.prepare()
             player.playWhenReady = true
+            player.setPlaybackSpeed(vodSpeed) // a carried rate is the rate the file starts at
         }
     }
 
@@ -1507,13 +1524,14 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     private fun applySubtitle() {
         val v = playingVod ?: return
         val at = VodRules.position(v.base, player.currentPosition)
-        vodCarry = VodCarry(vodTracks, vodSel)
+        vodCarry = VodCarry(vodTracks, vodSel, vodSpeed)
         playingVod = v.copy(base = at)
         val pos = at.toInt()
         player.setMediaItem(vodItem(v.item, v.mode, pos, vodTracks, vodSel))
         if (VodRules.direct(v.mode)) player.seekTo((at * 1000).toLong()) else player.seekTo(0)
         player.prepare()
         player.playWhenReady = true
+        player.setPlaybackSpeed(vodSpeed) // a source change never resets the chosen rate (S5)
     }
 
     /**
@@ -1523,13 +1541,14 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
      */
     private fun applyAudio() {
         val v = playingVod ?: return
-        vodCarry = VodCarry(vodTracks, vodSel)
+        vodCarry = VodCarry(vodTracks, vodSel, vodSpeed)
         if (!VodRules.direct(v.mode)) {
             val at = VodRules.position(v.base, player.currentPosition)
             playingVod = v.copy(base = at)
             player.setMediaItem(vodItem(v.item, v.mode, at.toInt(), vodTracks, vodSel))
             player.prepare()
             player.playWhenReady = true
+            player.setPlaybackSpeed(vodSpeed)
             return
         }
         val group = player.currentTracks.groups.firstOrNull { it.type == C.TRACK_TYPE_AUDIO }

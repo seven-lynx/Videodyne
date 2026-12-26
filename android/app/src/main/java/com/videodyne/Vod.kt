@@ -61,8 +61,8 @@ data class Tracks(
 /** The menu's choice: a 0-based audio stream and a 0-based index into [Tracks.subs], null for Off. */
 data class TrackSel(val audio: Int = 0, val sub: Int? = null)
 
-/** What survives one episode into the next: the tracks the choice was made against, and the choice. */
-data class VodCarry(val tracks: Tracks?, val sel: TrackSel)
+/** What survives one episode into the next: the tracks the choice was made against, the choice, and its rate. */
+data class VodCarry(val tracks: Tracks?, val sel: TrackSel, val speed: Float = 1f)
 
 object VodRules {
     /** Under this many seconds a stored place is the beginning, not a resume. */

@@ -395,11 +395,16 @@ private fun Osd(vm: AppVm, t: WbtvTheme, u: Float) {
                         Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(t.accent))
                     }
                     Text(VodRules.clock(at) + " / " + VodRules.clock(dur), color = t.txt, fontSize = (14 * u).sp)
+                    // the rate it is playing at, beside its own clock: a film at 1.25x must say so
+                    Text(
+                        com.videodyne.LiveRules.speedLabel(vm.vodSpeed), color = if (vm.vodSpeed == 1f) t.dim else t.sel,
+                        fontSize = (14 * u).sp, fontWeight = FontWeight.Bold,
+                    )
                 }
                 if (vm.paused) Text("⏸  PAUSED", color = t.sel, fontSize = (16 * u).sp, fontWeight = FontWeight.Bold)
                 Text(
-                    if (vm.paused) "OK resumes  ·  ← →  seek  ·  INFO  subtitles and audio  ·  Back leaves the film"
-                    else "OK pauses  ·  ← →  seek  ·  INFO  subtitles and audio  ·  Back leaves the film",
+                    if (vm.paused) "OK resumes  ·  ← →  seek  ·  ⏪ ⏩  speed  ·  INFO  subtitles and audio  ·  Back leaves the film"
+                    else "OK pauses  ·  ← →  seek  ·  ⏪ ⏩  speed  ·  INFO  subtitles and audio  ·  Back leaves the film",
                     color = t.dim, fontSize = (12 * u).sp,
                 )
             } else {

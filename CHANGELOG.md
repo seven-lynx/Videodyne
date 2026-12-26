@@ -11,6 +11,13 @@ here.
 
 ## [Unreleased]
 
+- **The Android TV app's library carries a search.** The grid's chip row ends in **Search**, which opens a pad
+  of letters and digits the remote walks; the term travels as the catalog's own `q`, so the grid narrows by
+  title, show, genre, cast, plot and year the way the web box does, and an empty answer says **Nothing
+  matches**. **Clear**, or an empty field, puts the whole shelf back, and Back leaves the pad with the grid
+  as it was. Proved by `android\gradlew.bat -p android :app:testTvDebugUnitTest`; not yet typed on a
+  television.
+
 - **The Android TV app's film page saves a title to the watchlist.** The page carries **Add to Watchlist**, and
   **Remove from Watchlist** on a title already saved. Either press writes the household's list through
   `POST` and `DELETE /api/ondemand/watchlist`, the same list the web page reads and writes, so a saved
