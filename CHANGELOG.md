@@ -11,6 +11,14 @@ here.
 
 ## [Unreleased]
 
+- **The Roku's guide shows the channel it is drawn over, and Back is the way in.** Back from the picture of a
+  live channel used to stop it (`playerStop()` -> `apiStop`), so the guide a viewer landed on had nothing
+  playing and the header preview window never appeared. Back now draws the guide over the channel, which
+  keeps playing in that window without a stop, a re-open or a request to the server, and Back again in the
+  guide stops the channel and leaves the plain guide. A press that lands while the picture is still buffering
+  opens the guide too, and the window's fallback timer waits out the buffer instead of turning the preview off
+  for the session. The device log marks the path with `[videodyne] back: guide over channel <id>`. Build 31.
+
 - **A Roku build that would not compile no longer reaches the television.** Build 29 used `to` as a variable in
   the music band's two drawing functions, and `to` is BrightScript's own keyword (`for i = 0 to n`), so the
   channel failed to compile and Roku held the startup splash on every launch. The variable is `bandTo` now, the

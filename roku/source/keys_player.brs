@@ -39,7 +39,9 @@ function playerKey(key as string, press as boolean) as boolean
         return true
     end if
     if key = "back" then
-        playerStop()
+        ' The guide comes up over the channel rather than the channel going away: this is the viewer's way
+        ' from the whole screen into the window (playerBackToGuide, player.brs).
+        playerBackToGuide()
         return true
     end if
     return false

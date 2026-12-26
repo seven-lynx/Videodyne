@@ -358,8 +358,8 @@ test('Back reaches the strip from any row, and the chips keep clear of the two e
   const back = guide[0].slice(at);
   assert.match(back, /if not m\.stripFocus and guideStripEnter\(\) then/,
     'Back from a row does not put the cursor in the strip (TvNav.guideBack sends it to the chips)');
-  assert.ok(back.indexOf('guideStripEnter()') < back.indexOf('m.guideVisible = false'),
-    'Back inside the strip no longer leaves the guide for the picture');
+  assert.ok(back.indexOf('guideStripEnter()') < back.indexOf('playerStop()'),
+    'Back inside the strip never reaches the key that ends the channel');
   assert.match(back, /m\.stripFocus = false/,
     'the strip keeps the cursor after the guide is left, so Back returns onto it');
 
@@ -1170,6 +1170,56 @@ test('a guide preview that never reaches a frame falls back to the full-screen p
   assert.match(settings, /kind: "preview", label: "Guide preview"/, 'there is no Guide preview row');
   const act = read('source/settings_act.brs');
   assert.match(act, /kind = "preview"[\s\S]*apiSave\("previewGuide"/, 'the Guide preview row changes nothing');
+});
+
+test('Back from the picture opens the guide over the channel, and Back in the guide ends it', () => {
+  // The owner's flow, and what segment 135 designed before c352f11 rewrote the note to match the code:
+  // watching a channel, press Back, and the guide comes up with the channel still playing in its header
+  // window. Build 30 sent the picture's Back to playerStop(), which is apiStop, so the guide it landed on
+  // had nothing playing and the window had nothing to show: the device log carries no "preview on" line
+  // and no "picture hole" one either, because the path was never entered.
+  const bodyOf = (file, name) => {
+    const hit = read(file).match(new RegExp(`^(?:sub|function) ${name}[(][^)]*[)][\\s\\S]*?\\r?\\nend (?:sub|function)`, 'm'));
+    assert.ok(hit, `${file} has no ${name}()`);
+    return hit[0].replace(/^\s*'.*$/gm, '');
+  };
+  const key = bodyOf('source/keys_player.brs', 'playerKey');
+  assert.match(key, /if key = "back" then\s*\r?\n\s*playerBackToGuide\(\)/,
+    'the picture\'s Back does not open the guide over the channel');
+  assert.doesNotMatch(key, /playerStop\(\)/,
+    'the picture\'s Back stops the channel, so the guide it opens has nothing to preview');
+  const back = bodyOf('source/player.brs', 'playerBackToGuide');
+  assert.match(back, /if m\.playingVod <> invalid or m\.playingId <= 0 then[\s\S]*?playerStop\(\)[\s\S]*?return[\s\S]*?end if/,
+    'Back over a live channel ends it instead of opening the guide over it');
+  assert.equal([...back.matchAll(/playerStop\(\)/g)].length, 1,
+    'Back over a live channel stops it somewhere other than the film-and-no-channel guard');
+  assert.doesNotMatch(back, /apiStop\(/, 'Back over a live channel frees the encoder under it');
+  assert.match(back, /m\.mode = "guide"/, 'Back leaves the scene in the picture\'s mode');
+  assert.match(back, /m\.guideVisible = true/, 'Back does not bring the guide up');
+  assert.match(back, /guideSelectRow\(m\.selRow\)/, 'Back opens the guide on a row the viewer was not on');
+  assert.match(back, /\[videodyne\] back: guide over channel /,
+    'nothing on the console proves which path a Back took');
+  // The other half: in that guide, Back is the key that ends the channel - not a second toggle back to the
+  // picture, which would leave the guide with no key that stops anything.
+  const guide = bodyOf('source/keys.brs', 'guideKey');
+  const gback = guide.slice(guide.indexOf('if key = "back" then'));
+  assert.match(gback, /playerStop\(\)/, 'Back in the guide over a channel leaves nothing that ends it');
+  assert.doesNotMatch(gback, /m\.guideVisible = false/,
+    'Back in the guide returns to the picture instead of ending the channel');
+  // The cursor is not the channel: stepping the guide changes nothing until OK.
+  assert.doesNotMatch(bodyOf('source/guide_nav.brs', 'guideStepRow'), /playerTune\(/,
+    'stepping the guide tunes the row under the cursor before OK');
+  // A picture that is still starting has not refused the window, so its clock waits; and a box busy
+  // starting a stream reports a slow tap as a hold, which used to spend the press on nothing.
+  assert.match(bodyOf('source/player.brs', 'playerWatchHole'), /if m\.buffering then return/,
+    'the hole\'s fallback clock runs while the picture is still starting, so a slow channel turns the preview off');
+  assert.doesNotMatch(bodyOf('source/keys.brs', 'onHold'), /^sub onHold\(\)\s*\r?\n\s*m\.okHeld = true/m,
+    'a held OK claims every press, so a slow tap on a starting picture opens no guide');
+  // The note is the design, so it says what the code does again.
+  const doc = fs.readFileSync(path.join(root, 'docs', 'notes', 'roku-guide-preview.md'), 'utf8');
+  assert.match(doc, /Back from the picture/, 'the note no longer says the picture\'s Back is the way into the window');
+  assert.match(doc, /guide's Back ends the\s+channel/, 'the note does not say which Back ends a channel');
+  assert.doesNotMatch(doc, /Back is not/, 'the note says Back is not the way into the window');
 });
 
 test('a film is saved to the server\'s watchlist from its page, and the rail is read back', () => {

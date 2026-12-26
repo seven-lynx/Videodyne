@@ -144,6 +144,11 @@ sub playerWatchHole()
         m.holeTicks = 0
         return
     end if
+    ' A picture that is still starting has not refused the window: the clock is for a node that plays and
+    ' paints somewhere else, so it waits out the buffer. A guide opened on a channel that takes ten seconds
+    ' to start would otherwise spend its eight ticks before the first frame and turn the preview off for the
+    ' rest of the session.
+    if m.buffering then return
     m.holeTicks = m.holeTicks + 1
     if m.holeTicks >= 8 then playerPreviewOff("the picture never reached a frame in the hole")
 end sub
@@ -252,8 +257,27 @@ sub playerLast()
     end for
 end sub
 
-' Back over the picture: this viewer leaves, the encoder is freed when nobody else is watching, and the
-' guide comes back on the row the viewer left.
+' Back from the picture of a live channel: the guide comes up over it and the channel keeps playing, in the
+' guide's header window. That is the flow this guide was designed around (docs/notes/roku-guide-preview.md),
+' and it costs no stop and no re-open - render() hands the picture to playerRegroup(), which moves the same
+' node into the hole. A film still leaves through playerStop(), and so does a picture with nothing behind it.
+sub playerBackToGuide()
+    if m.playingVod <> invalid or m.playingId <= 0 then
+        playerStop()
+        return
+    end if
+    m.mode = "guide"
+    m.guideVisible = true
+    guideSelectRow(m.selRow)
+    ' The one line that says which path a Back took, without a url or a key in it: a guide that shows no
+    ' window has to be told from a Back that never reached this function.
+    print "[videodyne] back: guide over channel " + m.playingId.ToStr()
+    render()
+end sub
+
+' The picture let go, and the guide left behind it: the guide's own Back (keys.brs: guideKey) and a channel
+' that has gone off air both land here. The encoder is freed when nobody else is watching, so a viewer who
+' leaves costs the channel nothing but their own place in it.
 sub playerStop()
     if m.playingVod <> invalid then
         vodStop()
