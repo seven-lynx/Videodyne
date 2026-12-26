@@ -148,7 +148,6 @@ implementation. None of these has a reason in `docs/CLIENTS.md`.
 
 ### Roku
 
-- **Roku**: keeping a film on the device - the Download action, the On this device rail and the place written back as it plays. Reference `main/java/com/videodyne/DownloadStore.kt` and `phone/ui/PhoneDownloads.kt`.
 
 ### Android TV
 
@@ -174,8 +173,13 @@ implementation. None of these has a reason in `docs/CLIENTS.md`.
 
 ## Needs a ruling
 
-Two of the cells above are absences no line can close with code alone, and one is a deliberate shape
-whose reason is not written down where a client reads it:
+Two of the cells above are absences no line can close with code alone, one is a deliberate shape whose
+reason is not written down where a client reads it, and one has now been ruled on and stays absent:
+
+- **Roku**: a film kept on the device - the Download action, the On this device rail and the place
+  written back as it plays, which the reference holds in `main/java/com/videodyne/DownloadStore.kt` and
+  `phone/ui/PhoneDownloads.kt`. **Ruled on 2026-12-25**: not built. A Roku's writable storage is a small
+  volatile cache with no durable home for a film, so the gap is accepted rather than closed.
 
 - **Roku**: playback speed. `docs/CLIENTS.md` says a Roku's `Video` node has no playback rate, which is
   also why the channel carries no latency ceiling. If a speed control is wanted on the Roku it is a

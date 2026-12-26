@@ -1468,3 +1468,21 @@ test('a film\'s Options lists its audio and subtitle tracks, and the pick is kep
   assert.match(osd.match(/^sub renderOsd\(\)[\s\S]*?\r?\nend sub/m)[0], /if m\.vodMenu <> invalid then[\s\S]*?drawTrackMenu\(o, m\.theme\)[\s\S]*?return/,
     'the menu is drawn under the banner, or hidden by its timer');
 });
+
+test('the parity audit keeps no Roku gap: what is not built carries its reason instead', () => {
+  // The December audit's `## Gaps` names only a capability with no reason in `docs/CLIENTS.md`; a line
+  // that has one belongs under `## Needs a ruling`, with the reason written down. Every Roku line here is
+  // now either built or ruled on - the film kept on the device is the last, and the ruling is that a
+  // Roku's writable storage is a small volatile cache with no durable home for a film. This case is what
+  // keeps the note from drifting back to a silent gap, the segment's own definition of done.
+  const note = fs.readFileSync(path.join(root, 'docs/notes/client-parity-2026-12.md'), 'utf8');
+  const gaps = note.slice(note.indexOf('## Gaps'), note.indexOf('## Needs a ruling'));
+  assert.ok(gaps.length > 0, 'the audit has no Gaps section, so nothing states where it was measured from');
+  const rokugaps = gaps.split(/\r?\n/).filter((l) => /^\s*-\s+\*\*Roku\*\*/.test(l));
+  assert.deepEqual(rokugaps, [], 'a Roku capability is listed as a gap with no reason');
+  const ruling = note.slice(note.indexOf('## Needs a ruling'));
+  assert.match(ruling, /\*\*Roku\*\*: a film kept on the device/,
+    'the film kept on the device is ruled on nowhere, so its absence has no reason a reader can find');
+  assert.match(ruling, /small\s+volatile cache/, 'the ruling does not say why a Roku keeps no film');
+  assert.match(ruling, /2026-12-25/, 'the ruling carries no date to read the decision against');
+});
