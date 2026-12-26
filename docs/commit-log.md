@@ -1,0 +1,43 @@
+# Commit log
+
+The link between the tree and the plan set: every source commit since this file begins has a row
+here, or in its plan's commit log, or in the master's section 7. A source commit no record names is
+a change nobody can resume - the file, the step that produced it and the plan that still owns it
+are all unreadable - so the plan gate reports it as a failure rather than a missing line.
+
+Coverage begins at `d47b064`, the first squash-merge whose work the show recorded while no plan row
+carried it. Every older commit is claimed by a plan's own commit log or by section 7, which the gate
+still reads.
+
+The rows are generated, never typed from memory: `plan_log.py` folds the show's `done` events, which
+carry each landed sha, and the `* <segment>/<step>:` line a squash body names, into one row per
+source commit. A commit neither of those attributes is printed and the generator exits 1 without
+touching this file, because a claim nobody made is exactly what the rule exists to catch. Run it
+before shipping, and commit the rows with the change; the newest commit is the one row still
+missing, which is what the `--allow-head` exemption in the gate means.
+
+A claim is one of `show: <segment>/<step>`, `plan: <key>` or `no plan: <kind>`, the last from the five
+tokens section 7 defines. A row already here is kept verbatim by a refill, so a kind and a reason a
+person wrote are never overwritten by a subject line.
+
+| Commit | Date | Claim | What |
+|---|---|---|---|
+| `4ba5b8c` | 2026-12-26 | `show: 141-installer-check-isolation/01-test-identity` | 141-installer-check-isolation: The installer check cannot touch the real install (#414) |
+| `36ba3bc` | 2026-12-26 | `show: 137-client-parity-fixes/17-phone-watchlist` | Android phone: the eight client-parity fixes (#413) |
+| `d33db20` | 2026-12-26 | `show: 137-client-parity-fixes/09-tv-watchlist` | Android TV: the eight client-parity fixes (#412) |
+| `4c6c2db` | 2026-12-25 | `show: 137-client-parity-fixes/04-roku-up-next` | Roku: up next, the music band, and a film's audio and subtitle tracks (#411) |
+| `6225b72` | 2026-12-25 | `show: 137-client-parity-fixes/01-roku-watchlist` | Roku: the watchlist, a library search, the next track, and two Channel assignment rows (#409) |
+| `def33ad` | 2026-12-25 | `show: 138-installer-bin/01-bin-preserved` | 138-installer-bin: an update keeps the binaries it downloaded (#408) |
+| `3f0e2e1` | 2026-12-25 | `show: 136-roku-test-build/01-package-check-script` | 136-roku-test-build: Roku build for the owner's hardware test (#407) |
+| `5737f4a` | 2026-12-25 | `show: 135-roku-guide-preview/01-approach-note` | 135-roku-guide-preview: Roku guide preview (#406) |
+| `47868cf` | 2026-12-25 | `show: 134-client-parity-audit/01-parity-matrix` | 134-client-parity-audit: Client parity audit (#405) |
+| `3a14211` | 2026-12-25 | `show: 13-plex2/11-p11` | P11 - document both directions, source and tuner (#404) |
+| `0b69796` | 2026-12-25 | `show: 13-plex2/10-p10` | P10 - report Plex health and ask Plex to rescan (#403) |
+| `f5e189d` | 2026-12-25 | `show: 13-plex2/09-p9` | P9 - use Plex trailers and extras as adverts (#402) |
+| `4087d3d` | 2026-12-25 | `show: 13-plex2/08-p8` | P8 - read Plex music sections as radio stations (#401) |
+| `71eb85a` | 2026-12-25 | `show: 13-plex2/07-p7` | P7 - learn what a Plex item contains at scan time (#400) |
+| `a359b9b` | 2026-12-25 | `show: 13-plex2/06-p6` | P6 - read Plex collections and playlists as channels (#399) |
+| `cf34e35` | 2026-12-25 | `show: 13-plex2/05-p5` | P5 - make channel overlap and duplicate copies user settings (#398) |
+| `ae71a61` | 2026-12-25 | `show: 13-plex2/04-p4` | P4 - put Plex channels in their own numbered block (#397) |
+| `7598884` | 2026-12-25 | `show: 13-plex2/03-p3` | P3 - reach the server from anywhere, and identify it by machine (#396) |
+| `d47b064` | 2026-12-25 | `show: 130-fictional-network-art-regen/01-art-direction` | 130-fictional-network-art-regen: fictional-network-art-regen (#395) |
