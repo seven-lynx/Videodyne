@@ -11,6 +11,13 @@ here.
 
 ## [Unreleased]
 
+- **The Roku's one-second tick finishes what it starts while a channel buffers.** `onTick` compared
+  `m.baseline`, which is invalid until the first playing frame, so every buffering second threw
+  `Type Mismatch. Operator ">=" can't be applied to "Invalid" and "Integer"` and everything after that line
+  in the tick never ran: the live-latency measure, the preview window's fallback, the skip hop and the
+  banner. The node's numbers now read through one guard (`videoNum()`) that answers invalid for a field the
+  node has not filled in, and the picture line formats them as `-` instead of throwing. Build 31.
+
 - **The Roku's guide shows the channel it is drawn over, and Back is the way in.** Back from the picture of a
   live channel used to stop it (`playerStop()` -> `apiStop`), so the guide a viewer landed on had nothing
   playing and the header preview window never appeared. Back now draws the guide over the channel, which

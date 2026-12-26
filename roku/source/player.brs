@@ -139,7 +139,8 @@ end function
 ' the whole screen, the preview is off for the rest of the session, and the console says why.
 sub playerWatchHole()
     if not m.inHole or m.video = invalid or m.holeProven then return
-    if m.video.state = "playing" and m.video.position > 0 then
+    at = videoNum(m.video.position)
+    if m.video.state = "playing" and at <> invalid and at > 0 then
         m.holeProven = true
         m.holeTicks = 0
         return
@@ -311,7 +312,7 @@ sub playerDescribe()
     if m.inHole then where = "hole"
     line = "[videodyne] picture " + where
     line = line + " state=" + textOf(m.video.state)
-    line = line + " at=" + numText(m.video.position) + " of=" + numText(m.video.duration)
+    line = line + " at=" + videoNumText(m.video.position) + " of=" + videoNumText(m.video.duration)
     tr = m.video.translation
     line = line + " rect=" + numText(tr[0]) + "," + numText(tr[1]) + " " + numText(m.video.width) + "x" + numText(m.video.height)
     info = m.video.streamInfo
@@ -444,9 +445,47 @@ end sub
 ' has no wall-clock tags, so window length minus position is the measure (AppVm:494-501).
 function playerEdge() as dynamic
     if m.video = invalid or m.openedUrl = "" then return -1
-    duration = m.video.duration
-    if duration <= 0 then return -1
-    return duration - m.video.position
+    return playerEdgeOf(m.video.duration, m.video.position)
+end function
+
+' A number the node has filled in, or invalid when it has not. `duration`, `position` and `baseline` all
+' answer invalid until the node has a stream, and comparing one is a Type Mismatch - "Operator \">=\" can't
+' be applied to \"Invalid\" and \"Integer\"" - thrown out of the tick, caught there, and printed once a
+' second while the rest of that tick was abandoned. Read through here, a field that is not there yet is a
+' question with no answer rather than an exception.
+function videoNum(v as dynamic) as dynamic
+    if v = invalid then return invalid
+    t = type(v)
+    if t = "Integer" or t = "LongInteger" or t = "Float" or t = "Double" then return v
+    return invalid
+end function
+
+' The same number for the console, or "-" where the node has nothing yet: numText() on invalid is that
+' same Type Mismatch, thrown inside the one line that exists to diagnose a picture.
+function videoNumText(v as dynamic) as string
+    n = videoNum(v)
+    if n = invalid then return "-"
+    return numText(n)
+end function
+
+' Distance from the play head to the live edge from the two numbers the node reports, or -1 when it cannot
+' say yet. No node and no request in it, so the tick can ask on any second of a tune.
+function playerEdgeOf(duration as dynamic, position as dynamic) as dynamic
+    d = videoNum(duration)
+    p = videoNum(position)
+    if d = invalid or p = invalid then return -1
+    if d <= 0 then return -1
+    return d - p
+end function
+
+' How far behind the edge this tune started the viewer is, or invalid when either end is still unknown: the
+' baseline is invalid until the first playing tick fills it, which is every tick of a buffer.
+function playerDrift(edge as dynamic, baseline as dynamic) as dynamic
+    e = videoNum(edge)
+    b = videoNum(baseline)
+    if e = invalid or b = invalid then return invalid
+    if e < 0 or b < 0 then return invalid
+    return e - b
 end function
 
 sub playerTogglePause()
@@ -454,7 +493,8 @@ sub playerTogglePause()
     if m.paused then
         if m.playingVod = invalid and m.pausedAt > 0 then
             behind = localSeconds() - m.pausedAt
-            if behind > 1 then playerSeekTo(m.video.position - behind)
+            at = videoNum(m.video.position)
+            if behind > 1 and at <> invalid then playerSeekTo(at - behind)
         end if
         m.video.control = "play"
         m.paused = false
@@ -483,7 +523,9 @@ sub playerSeek(delta as dynamic)
     if m.playingVod <> invalid then
         ' A file seeks by Range, so a step is the node's own seek. The pipe this channel used to play
         ' restarted at zero for every step, which is why this was two branches with a `base` between them.
-        target = m.video.position + by
+        at = videoNum(m.video.position)
+        if at = invalid then return
+        target = at + by
         if target < 0 then target = 0
         m.video.seek = target
         m.osdUntil = localSeconds() + 5
@@ -495,7 +537,9 @@ sub playerSeek(delta as dynamic)
         playerGoLive()
         return
     end if
-    playerSeekTo(m.video.position + by)
+    at = videoNum(m.video.position)
+    if at = invalid then return
+    playerSeekTo(at + by)
     m.osdUntil = localSeconds() + 5
     render()
 end sub
@@ -511,8 +555,8 @@ end sub
 ' replay of it.
 sub playerGoLive()
     if m.video = invalid or m.playingVod <> invalid or m.playingId = 0 then return
-    duration = m.video.duration
-    if duration > 0 then m.video.seek = duration - 1
+    duration = videoNum(m.video.duration)
+    if duration <> invalid and duration > 0 then m.video.seek = duration - 1
     m.video.control = "play"
     m.paused = false
     m.behindSec = 0
@@ -779,19 +823,20 @@ sub onTick()
         if m.playingTicks = 6 then playerDescribe()
     end if
     if m.playingId > 0 and m.playingVod = invalid then
-        edge = playerEdge()
-        if edge >= 0 and m.baseline >= 0 then
-            behind = edge - m.baseline
-            if behind < 0 then behind = 0
-            m.behindSec = behind
+        ' Both ends read through the guard: the baseline is invalid until the first playing tick fills it,
+        ' and comparing it is the Type Mismatch that used to end every buffering tick on this line.
+        drift = playerDrift(playerEdge(), m.baseline)
+        if drift <> invalid then
+            if drift < 0 then drift = 0
+            m.behindSec = drift
         end if
     end if
     ' A skipped break: move to where the program resumed, once the window carries a cushion of program past
     ' the cut - the same twelve seconds the web player's live sync point holds, so the seek lands on a
     ' buffered picture rather than at the encoder that has gone back to 1x (`public/app.js`, `hopPastBreak`).
     if m.resumeAt > 0 and m.playingVod = invalid and m.video <> invalid then
-        windowMs = m.video.duration
-        if windowMs > 0 and windowMs - m.resumeAt >= 12 then
+        windowMs = videoNum(m.video.duration)
+        if windowMs <> invalid and windowMs > 0 and windowMs - m.resumeAt >= 12 then
             playerSeekTo(m.resumeAt)
             m.resumeAt = 0
             m.paused = false

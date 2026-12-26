@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pngSize } from '../brand/export.mjs';
+import { loadFunctions } from './roku-brs.mjs';
 
 // The Roku channel is BrightScript and SceneGraph, which no tool in `npm test` runs: the suite has no
 // Roku in it, and the only device that could prove a picture belongs to the owner. What a test can
@@ -1158,7 +1159,7 @@ test('a guide preview that never reaches a frame falls back to the full-screen p
   assert.match(body('playerRect'), /m\.previewOn/, 'playerRect() previews even with the switch off');
   const watch = body('playerWatchHole');
   assert.match(watch, /m\.video\.state = "playing"/, 'the hole is called a preview without the node reaching a frame');
-  assert.match(watch, /m\.video\.position > 0/, 'a picture that never moved counts as a picture');
+  assert.match(watch, /at <> invalid and at > 0/, 'a picture that never moved counts as a picture');
   assert.match(watch, /m\.holeTicks >= 8/, 'the fallback can wait forever');
   assert.match(watch, /playerPreviewOff\(/, 'a picture that never reaches a frame is left in the hole');
   const off = body('playerPreviewOff');
@@ -1220,6 +1221,47 @@ test('Back from the picture opens the guide over the channel, and Back in the gu
   assert.match(doc, /Back from the picture/, 'the note no longer says the picture\'s Back is the way into the window');
   assert.match(doc, /guide's Back ends the\s+channel/, 'the note does not say which Back ends a channel');
   assert.doesNotMatch(doc, /Back is not/, 'the note says Back is not the way into the window');
+});
+
+test('the tick survives a Video field the node has not filled in yet', () => {
+  // `[videodyne] tick failed: Type Mismatch. Operator ">=" can't be applied to "Invalid" and "Integer".`,
+  // once a second while a channel buffered. `m.baseline` is invalid until the first playing tick fills it,
+  // and onTick compared it: the catch printed a line and the rest of that tick - the live-latency measure,
+  // the hole's fallback, the skip hop, the banner - never ran. The same class sat in playerDescribe(),
+  // which formatted m.video.position at second six, before the node had one.
+  //
+  // The guard is three functions with no SceneGraph in them, so the suite runs their own BrightScript
+  // (test/roku-brs.mjs) against the values a box reports at each stage: invalid, zero, and a real window.
+  const player = read('source/player.brs');
+  const { playerEdgeOf, playerDrift, videoNum } = loadFunctions(player, ['videoNum', 'playerEdgeOf', 'playerDrift']);
+  assert.equal(videoNum(0), 0, 'videoNum() throws away a number the node did report');
+  assert.equal(videoNum(null), null, 'videoNum() hands an invalid field on as a number');
+  assert.equal(videoNum('12'), null, 'videoNum() reads a string as a number');
+  // A node that has not opened its stream answers invalid to both, which used to throw inside the tick.
+  assert.equal(playerEdgeOf(null, null), -1, 'the edge is measured off a field the node has not filled in');
+  assert.equal(playerEdgeOf(30, null), -1, 'a window with no play head is measured');
+  assert.equal(playerEdgeOf(null, 4), -1, 'a play head with no window is measured');
+  assert.equal(playerEdgeOf(0, 0), -1, 'an empty window is a live edge');
+  assert.equal(playerEdgeOf(30, 10), 20, 'the distance to the live edge is wrong');
+  // The buffering tick itself: the baseline is invalid, and the drift has to answer "not yet".
+  assert.equal(playerDrift(20, null), null, 'the buffering tick still compares an invalid baseline');
+  assert.equal(playerDrift(null, 0), null, 'a drift is measured from a picture with no edge');
+  assert.equal(playerDrift(20, 5), 15, 'the drift behind the tune is wrong');
+  // And where those are read, they are read through the guard: no line of the tick compares a node field.
+  const body = (name) => {
+    const hit = player.match(new RegExp(`^(?:sub|function) ${name}\\([^)]*\\)[\\s\\S]*?\\r?\\nend (?:sub|function)`, 'm'));
+    assert.ok(hit, `source/player.brs has no ${name}()`);
+    return hit[0].replace(/^\s*'.*$/gm, '');
+  };
+  assert.match(body('playerEdge'), /playerEdgeOf\(m\.video\.duration, m\.video\.position\)/,
+    'playerEdge() reads the node itself instead of through the guard');
+  const tick = body('onTick');
+  assert.match(tick, /drift = playerDrift\(playerEdge\(\), m\.baseline\)/, 'the tick does not read the drift through the guard');
+  assert.doesNotMatch(tick, /m\.baseline >= 0/, 'the tick compares a baseline that is invalid until the first frame');
+  assert.doesNotMatch(tick, /m\.video\.duration >/, 'the tick compares a window the node may not have yet');
+  assert.doesNotMatch(tick, /numText\(m\.video\./, 'the tick formats a field the node may not have filled in');
+  assert.doesNotMatch(body('playerDescribe'), /numText\(m\.video\.position\)/, 'the picture line formats a play head the node may not have');
+  assert.match(body('videoNumText'), /if n = invalid then return "-"/, 'the picture line has no answer for a field that is not there');
 });
 
 test('a film is saved to the server\'s watchlist from its page, and the rail is read back', () => {
