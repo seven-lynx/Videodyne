@@ -1,0 +1,132 @@
+// Checks that `roku.zip` is a package of the tree beside it, at a build the television will take.
+//
+// `roku/README.md` step 2 builds the zip and then hands the reader a second, silent task: open the zip,
+// read the `manifest` copy inside it, and compare that number to the one on `origin/main`. A zip built
+// before the last source edit reads exactly like a fix that did nothing, and an install at the same or a
+// lower `build_version` is declined by the Roku with no message about it. Neither the suite nor the
+// channel can see either mistake, because both live in the package rather than in the source.
+//
+// Four conditions, in the order the reader would hit them, and the first one that fails is the exit:
+//
+//   no `roku.zip` at the repository root;
+//   the `manifest` inside it differs from `roku/manifest`;
+//   its `build_version` is not above `origin/main`'s;
+//   a file under `roku/manifest`, `roku/source`, `roku/components` or `roku/images` is newer than the zip.
+//
+// It prints `roku <major>.<minor> build <n>` and exits 0, or prints one sentence and exits 1. No
+// dependency; run from the repository root:
+//
+//   node scripts/roku-package-check.mjs
+//
+// The process runner and the file reads are the injected ports below, so `test/roku-package-check.test.js`
+// reaches every failure without a zip, a git remote or a clock.
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+/** The parts of `roku/` the package is built from; `roku/README.md`'s tar line names the same four. */
+const SOURCES = ['roku/manifest', 'roku/source', 'roku/components', 'roku/images'];
+
+/** `key=value` per line, which is all a Roku manifest is. */
+function fields(text) {
+  const out = {};
+  for (const line of text.split(/\r?\n/)) {
+    const at = line.indexOf('=');
+    if (at > 0) out[line.slice(0, at).trim()] = line.slice(at + 1).trim();
+  }
+  return out;
+}
+
+/** Equal as text, not as bytes: a zip written on Windows may carry CRLF into an LF file. */
+const same = (a, b) => a.replace(/\r\n/g, '\n').trimEnd() === b.replace(/\r\n/g, '\n').trimEnd();
+
+function defaultRun(command, args, cwd) {
+  const result = spawnSync(command, args, { cwd, encoding: 'utf8' });
+  return {
+    status: typeof result.status === 'number' ? result.status : 1,
+    stdout: result.stdout ?? '',
+    stderr: result.error ? String(result.error.message) : (result.stderr ?? ''),
+  };
+}
+
+/** A file is itself; a directory is every file under it, so one port answers both shapes. */
+function defaultFiles(target) {
+  let info;
+  try {
+    info = statSync(target);
+  } catch {
+    return [];
+  }
+  if (!info.isDirectory()) return [target];
+  const out = [];
+  for (const entry of readdirSync(target, { withFileTypes: true })) {
+    const full = path.join(target, entry.name);
+    out.push(...(entry.isDirectory() ? defaultFiles(full) : [full]));
+  }
+  return out;
+}
+
+/**
+ * @param {object} [ports] `{ root, run, exists, readText, mtimeMs, files }`, every one optional.
+ * @returns {{ ok: boolean, message: string }} the version line, or one sentence naming the first failure.
+ */
+export function checkPackage(ports = {}) {
+  const {
+    root = ROOT,
+    run = defaultRun,
+    exists = existsSync,
+    readText = (file) => readFileSync(file, 'utf8'),
+    mtimeMs = (file) => statSync(file).mtimeMs,
+    files = defaultFiles,
+  } = ports;
+
+  const zip = path.join(root, 'roku.zip');
+  const manifest = path.join(root, 'roku', 'manifest');
+
+  if (!exists(zip)) {
+    return { ok: false, message: 'no roku.zip at the repository root, so there is no package to check' };
+  }
+
+  const packed = run('tar', ['-xOf', zip, 'manifest'], root);
+  if (packed.status !== 0) {
+    return { ok: false, message: `tar could not read manifest out of roku.zip: ${(packed.stderr.trim().split(/\r?\n/)[0] || 'no output')}` };
+  }
+
+  const tree = readText(manifest);
+  if (!same(packed.stdout, tree)) {
+    return { ok: false, message: 'the manifest inside roku.zip differs from roku/manifest, so the package was built before the last edit' };
+  }
+
+  const packedFields = fields(packed.stdout);
+  const build = Number(packedFields.build_version);
+  if (!Number.isInteger(build)) {
+    return { ok: false, message: 'the manifest inside roku.zip carries no integer build_version, so a Roku cannot tell the builds apart' };
+  }
+
+  const base = run('git', ['show', 'origin/main:roku/manifest'], root);
+  if (base.status !== 0) {
+    return { ok: false, message: `git could not read origin/main's roku/manifest: ${(base.stderr.trim().split(/\r?\n/)[0] || 'no output')}` };
+  }
+  const baseBuild = Number(fields(base.stdout).build_version);
+  if (Number.isInteger(baseBuild) && build <= baseBuild) {
+    return { ok: false, message: `the package's build_version ${build} is not above origin/main's ${baseBuild}, so the installer would decline it` };
+  }
+
+  const zipTime = mtimeMs(zip);
+  const sources = SOURCES.flatMap((rel) => files(path.join(root, rel))).sort();
+  const stale = sources.find((file) => mtimeMs(file) > zipTime);
+  if (stale) {
+    return { ok: false, message: `${path.relative(root, stale).split(path.sep).join('/')} is newer than roku.zip, so the package was built before that edit` };
+  }
+
+  return { ok: true, message: `roku ${packedFields.major_version ?? '?'}.${packedFields.minor_version ?? '?'} build ${build}` };
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const { ok, message } = checkPackage();
+  (ok ? console.log : console.error)(message);
+  process.exitCode = ok ? 0 : 1;
+}
