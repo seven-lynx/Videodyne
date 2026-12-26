@@ -411,9 +411,41 @@ class Api(rawBase: String, val key: String = "") {
  * performs, which is the one thing a viewer needs before pressing it.
  */
 object WatchRules {
+    /**
+     * The one list the household shares (`src/ondemand.js:HOUSE_VIEWER`).
+     *
+     * The screens' rails fold this list by default, so a client that filed its saves under its own viewer
+     * id drew a shelf nothing would ever read: the button said saved, and Home showed no title. Both apps
+     * name this viewer explicitly, which is the same list the route defaults to and the same one the web
+     * page reads and writes.
+     */
+    const val HOUSEHOLD = "house"
+
     /** Is this title on the list the server just answered? */
     fun saved(list: Watchlist, item: Int): Boolean = list.items.any { it.id == item }
 
     /** What the film page's button says. */
     fun label(saved: Boolean): String = if (saved) "Remove from Watchlist" else "Add to Watchlist"
+}
+
+/**
+ * The next-track pill on a music or radio rotation, as rules with no screen in them.
+ *
+ * The server decides whether a rotation may be cut (`src/skip.js:airingNow` folds a track on air, a music or
+ * radio channel and at least two seconds left into `canNext`), so the pill is drawn from that answer and never
+ * from a clock of the client's. A press re-reads the same conditions on the server, and its `409` is a refusal
+ * with a sentence rather than a schedule rewritten for nothing - a refusal that this says out loud instead of
+ * reporting a cut of nothing.
+ */
+object NextSong {
+    /** Whether the pill is drawn: the server's own answer, and no pill at all before one arrives. */
+    fun offered(airing: Airing?): Boolean = airing?.canNext == true
+
+    /** What a press reports: the seconds the cut saved, or why the server cut nothing. */
+    fun said(answer: SkipAnswer?): String = when {
+        answer == null -> "Couldn't take the next track"
+        !answer.ok -> "The track is already ending"
+        answer.seconds >= 1 -> "Next song: cut ${answer.seconds.toInt()}s"
+        else -> "Next song"
+    }
 }

@@ -214,7 +214,15 @@ an AirPlay display could not be run from this Windows machine and remains the ph
   viewer's stored place), a series opens its page of seasons and episodes (`GET /api/shows/:id`), and an
   episode opens the same sheet. **Back** walks the tab a page at a time and then leaves it (`PhoneNav`), a film
   started from a tile plays in the pane above with its place written every ten seconds, and leaving the tab
-  hands the guide back - so no part of the library stays armed while a channel is on. The grid behind a rail's
+  hands the guide back - so no part of the library stays armed while a channel is on. The sheet of a film or
+  an episode carries **Add to Watchlist**, and **Remove from Watchlist** on one already saved: either press
+  writes the household's list through `POST` and `DELETE /api/ondemand/watchlist`, the same list the web
+  library reads and writes, and the **Watchlist** rail the server folds above the shelves is read again, so
+  the saved title stands in it on the way back. A field over the rails narrows the shelves to the titles it
+  names as it is typed - a title, its show, its genres or its year, every word of the term landing in one of
+  them - says **Nothing matches** when none does, and **Clear** puts every rail back; the field filters what
+  the server sent rather than asking it again, because a phone holds a column of rails and no grid. The grid
+  behind a rail's
   **See all** is the one library page a phone does not draw.
 - **A fifth tab keeps films on the device.** **Downloads** is the one screen that asks the server for nothing:
   a film's sheet offers **Download** beside its play chips (drawn from the same `GET /vod/:id/verdict` answer
@@ -266,10 +274,23 @@ an AirPlay display could not be run from this Windows machine and remains the ph
   the next lyric line are encoded into it), and the banner names the track and its art beside it.
   The phone's player draws a transport bar instead; a tap is the only thing that draws
   it, in the windowed pane and in fullscreen alike, and an up or down swipe in fullscreen steps to the
-  next or previous channel the way the TV's up and down keys do. Its settings screen carries Setup's two
-  Channel assignment rows as well: a title that fits several channels, and one found in two libraries,
-  each writing its one key through `PUT /api/settings` and re-reading the guide because both move titles
-  between channels. Setup itself - libraries, sources, adverts, channels and tools - stays the web UI's job,
+  next or previous channel the way the TV's up and down keys do. A film's transport carries a **CC** chip
+  that opens **Subtitles and audio**: **Off**, each subtitle the server can serve as WebVTT and each audio
+  stream the probe found, from the same `GET /vod/:id/tracks` answer the television reads, and a tap on a row
+  takes it and re-asks the pipe at the place it left. The speed chip beside it says the rate in force and one
+  press steps 0.5x, 1x, 1.25x, 1.5x and 2x, coming back round to 0.5x past the top; a pause, a seek and a
+  source change keep it, and a live channel's rate is the catch-up band's and never the chip's. An episode
+  that ends draws a card naming the one after it, with **Play now** and **Cancel**: Play starts it in the same
+  pane with the same voices, subtitle and rate, Cancel keeps the stopped picture, and a film or a last episode
+  draws nothing (`Episodes.after`, `UpNext.card`). A music or radio rotation adds **Next song** beside the
+  break pill, drawn from the same answer's `canNext`, and a tap cuts every viewer of that channel to the next
+  track through `POST /api/channels/:id/next`; a refusal says so and hops nothing. The music and radio channels
+  stand on a band of their own under the last guide row - one box per track, tapped to tune the channel when it
+  is on air and to open the sheet when it is not - and a station's pane names the track playing and the one after
+  it (`MusicBand.current`/`next`) with the art the track's item carries; the waveform and the lyric line are
+  drawn into the server's own encoded station. Its settings screen carries Setup's two Channel assignment
+  rows as well - a title that fits several channels, and one found in two libraries - each writing its one key
+  through `PUT /api/settings` and re-reading the guide because both move titles between channels. Setup itself - libraries, sources, adverts, channels and tools - stays the web UI's job,
   which is the one divergence this app keeps (`docs/notes/client-parity-2026-12.md`).
 - **The Roku channel plays the file, never the pipe.** Its `Video` node opens a response that carries a
   length and a Range, and nothing else: the `remux`/`transcode` rungs describe the container a browser can

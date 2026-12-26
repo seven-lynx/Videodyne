@@ -323,8 +323,8 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
                 // plays by itself - a file is something the viewer asks for - so the card waits for a press.
                 if (state == Player.STATE_ENDED) {
                     val v = playingVod
-                    val next = vodNext
-                    if (v != null && next != null && nextUpFor != v.item) {
+                    val next = UpNext.card(v?.item ?: 0, vodNext, nextUpFor)
+                    if (v != null && next != null) {
                         nextUpFor = v.item
                         upNext = next
                         cardSel = 0
@@ -391,7 +391,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
                 val answer = runCatching { api.airing(id) }.getOrNull()
                 if (playingId == id) {
                     canSkip = answer?.canSkip == true
-                    canNext = answer?.canNext == true
+                    canNext = NextSong.offered(answer)
                 }
             }
         }
@@ -1018,13 +1018,46 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         return true
     }
 
-    /** INFO on a film: the menu opens on the choice already in force, Off first on the subtitle side. */    private fun openTracks() {
+    /**
+     * INFO on a film, or the CC chip under a thumb: the menu opens on the choice already in force, Off first on
+     * the subtitle side. One entry for both surfaces, so a tap and a key open the same menu on the same state.
+     */
+    fun openTracks() {
         if (playingVod == null) { osdUntil = if (paused) Long.MAX_VALUE else System.currentTimeMillis() + 6000; return }
         vodMenuCol = 0
-        vodMenuSub = (vodSel.sub?.plus(1) ?: 0).coerceIn(0, (vodTracks?.subs?.size ?: 0))
+        vodMenuSub = VodRules.cellForSub(vodSel.sub).coerceIn(0, (vodTracks?.subs?.size ?: 0))
         vodMenuAudio = vodSel.audio.coerceAtLeast(0)
         vodMenu = true
         osdUntil = Long.MAX_VALUE
+    }
+
+    /** The menu put away with nothing taken, which is what Back and the phone's Close row both do. */
+    fun closeTracks() {
+        vodMenu = false
+        osdUntil = if (paused) Long.MAX_VALUE else System.currentTimeMillis() + 4500
+    }
+
+    /**
+     * The subtitle cell taken: Off at 0, then that track, and the file is asked again at the place it left with
+     * the line drawn over the picture. A remote's cursor and a thumb's tap both land here.
+     */
+    fun pickSubtitle(cell: Int) {
+        if (playingVod == null) return
+        vodSel = vodSel.copy(sub = VodRules.subForCell(cell, vodTracks?.subs?.size ?: 0))
+        vodMenu = false
+        osdUntil = System.currentTimeMillis() + 4500
+        applySubtitle()
+    }
+
+    /** The audio row taken: that stream, and the subtitle is left as it was. */
+    fun pickAudio(index: Int) {
+        if (playingVod == null) return
+        val count = vodTracks?.audio?.size ?: 0
+        if (count == 0) return
+        vodSel = vodSel.copy(audio = index.coerceIn(0, count - 1))
+        vodMenu = false
+        osdUntil = System.currentTimeMillis() + 4500
+        applyAudio()
     }
 
     /**
@@ -1045,19 +1078,40 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     }
 
     /** Play now (the next episode, with this one's voices, line and rate) or Cancel (the stopped picture). */
-    private fun takeCard() {
+    private fun takeCard() = takeUpNext(cardSel == 0)
+
+    /**
+     * The card answered: Play starts the next episode in the same pane with this one's tracks and rate, Cancel
+     * puts the card away and keeps the stopped picture. A remote's OK and a thumb's tap both land here.
+     */
+    fun takeUpNext(play: Boolean) {
         val next = upNext ?: return
-        if (cardSel == 1) { upNext = null; return }
         upNext = null
+        if (!play) return
         playVod(next.id, 0.0, Episodes.name(next), carry = VodCarry(vodTracks, vodSel, vodSpeed))
     }
 
-    /** One speed key: the film's rate steps and the banner says where it landed; a pause and a seek keep it. */    fun stepSpeed(dir: Int) {
+    /** One speed key: the film's rate steps and the banner says where it landed; a pause and a seek keep it. */
+    fun stepSpeed(dir: Int) {
         if (playingVod == null) return
-        vodSpeed = LiveRules.speedStep(vodSpeed, dir)
-        player.setPlaybackSpeed(vodSpeed)
-        vodCarry = VodCarry(vodTracks, vodSel, vodSpeed)
-        say("Speed " + LiveRules.speedLabel(vodSpeed))
+        setSpeed(LiveRules.speedStep(vodSpeed, dir))
+    }
+
+    /** The phone's one speed chip: forward through the five rates, and past 2x back to 0.5x. */
+    fun cycleSpeed() {
+        if (playingVod == null) return
+        setSpeed(LiveRules.speedCycle(vodSpeed))
+    }
+
+    /**
+     * Put the film at [rate]: the player's own rate, the choice a series' next episode carries, and the one
+     * line the screen says. A pause, a seek and a source change all keep the rate this set.
+     */
+    private fun setSpeed(rate: Float) {
+        vodSpeed = rate
+        player.setPlaybackSpeed(rate)
+        vodCarry = VodCarry(vodTracks, vodSel, rate)
+        say("Speed " + LiveRules.speedLabel(rate))
         osdUntil = System.currentTimeMillis() + 2500
     }
 
@@ -1075,20 +1129,10 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             KeyEvent.KEYCODE_DPAD_DOWN -> if (vodMenuCol == 0) vodMenuSub = (vodMenuSub + 1).coerceIn(0, subs - 1) else vodMenuAudio = (vodMenuAudio + 1).coerceIn(0, audio - 1)
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
             KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_MEDIA_PLAY -> if (repeat == 0) {
-                if (vodMenuCol == 0) {
-                    vodSel = vodSel.copy(sub = if (vodMenuSub == 0) null else vodMenuSub - 1)
-                    vodMenu = false
-                    osdUntil = System.currentTimeMillis() + 4500
-                    applySubtitle()
-                } else {
-                    vodSel = vodSel.copy(audio = vodMenuAudio)
-                    vodMenu = false
-                    osdUntil = System.currentTimeMillis() + 4500
-                    applyAudio()
-                }
+                if (vodMenuCol == 0) pickSubtitle(vodMenuSub) else pickAudio(vodMenuAudio)
             }
-            KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BUTTON_B -> { vodMenu = false; osdUntil = System.currentTimeMillis() + 4500 }
-            KeyEvent.KEYCODE_INFO, KeyEvent.KEYCODE_BUTTON_Y -> { vodMenu = false; osdUntil = System.currentTimeMillis() + 4500 }
+            KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BUTTON_B -> closeTracks()
+            KeyEvent.KEYCODE_INFO, KeyEvent.KEYCODE_BUTTON_Y -> closeTracks()
             else -> return false
         }
         return true
@@ -1195,7 +1239,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     fun loadWatchlist() {
         if (api.base.isEmpty()) { watchSaved = emptySet(); return }
         viewModelScope.launch {
-            val list = runCatching { api.watchlist(prefs.viewer) }.getOrNull() ?: return@launch
+            val list = runCatching { api.watchlist(WatchRules.HOUSEHOLD) }.getOrNull() ?: return@launch
             watchSaved = list.items.map { it.id }.toSet()
         }
     }
@@ -1211,7 +1255,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         val save = id !in watchSaved
         viewModelScope.launch {
             val answer = runCatching {
-                if (save) api.addToWatchlist(id, prefs.viewer) else api.removeFromWatchlist(id, prefs.viewer)
+                if (save) api.addToWatchlist(id, WatchRules.HOUSEHOLD) else api.removeFromWatchlist(id, WatchRules.HOUSEHOLD)
             }.getOrNull()
             if (answer == null) { say("Cannot update the watchlist"); return@launch }
             watchSaved = if (answer.watchlisted) watchSaved + id else watchSaved - id
@@ -1828,15 +1872,12 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         val cut = player.duration.takeIf { it != C.TIME_UNSET && player.isCurrentMediaItemLive } ?: 0L
         viewModelScope.launch {
             val answer = runCatching { api.next(id) }.getOrNull()
-            val said = when {
-                answer == null -> "Couldn't take the next track"
-                answer.seconds >= 1 -> "Next song: cut ${answer.seconds.toInt()}s"
-                else -> "Next song"
-            }
+            val said = NextSong.said(answer)
             toast = said
             delay(2500)
             if (toast == said) toast = null
-            if (answer != null) {
+            // a refusal cut nothing, so the picture is not hopped and the schedule is not read again
+            if (answer?.ok == true) {
                 skipResumeAtMs = cut // the tick hops once the window carries a cushion past the cut
                 refresh(false)       // the channel's evening moved back with the cut
             }

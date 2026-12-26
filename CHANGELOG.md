@@ -11,6 +11,65 @@ here.
 
 ## [Unreleased]
 
+- **The Android phone app's settings carry Setup's two Channel assignment switches.** A title that fits several
+  channels airs on every one of them or on the one whose tag is rarest, and the same film found in two libraries
+  is kept twice, folded to one copy or folded to the folder copy - both are rows now, drawn from the one
+  description the television draws, each writing its one key through `PUT /api/settings`; the guide is read again
+  after either because both change what the plan puts on air. Proved by
+  `android\gradlew.bat -p android :app:testPhoneDebugUnitTest`; not yet pressed on a phone.
+
+- **The Android phone app draws music and radio on a band of their own.** Under the last guide row the music and
+  radio channels stand on their own band, one box per track rather than one row per half hour - the same
+  `MusicBand` cells, at the web's 24 px a minute, that the television draws - and a tap on a box on air tunes the
+  channel while any other box explains itself in the sheet. A station's pane names the track playing and the one
+  after it, with the art the track's item carries; the picture behind it is the server's own encoded station,
+  which is where the waveform and the lyric line are drawn. Proved by
+  `android\gradlew.bat -p android :app:testPhoneDebugUnitTest`; not yet seen on a phone.
+
+- **The Android phone app offers the next song on a music or radio rotation.** While a track airs with time left
+  the pane draws **Next song** beside the break pill, from the same server answer the television reads, and a tap
+  cuts the channel to its next track for every viewer of it through `POST /api/channels/:id/next`. A server that
+  refuses - the track is already ending, the channel is not a rotation, nobody is watching - says so in a
+  sentence, and a refusal hops nothing. Proved by `android\gradlew.bat -p android :app:testPhoneDebugUnitTest`;
+  not yet tapped on a phone.
+
+- **The Android phone app offers the next episode when one ends.** The end of an episode draws a card naming the
+  one after it in the series' own order, with **Play now** and **Cancel**: Play starts it in the same pane with
+  the voices, subtitle and rate the last one played with, and Cancel keeps the stopped picture and puts the card
+  away. A film and the last episode of a series draw nothing, the card is offered once per file however often
+  the player says the file ended, and nothing plays by itself. Proved by
+  `android\gradlew.bat -p android :app:testPhoneDebugUnitTest`; the card has not been drawn on a phone.
+
+- **The Android phone app plays a film at 0.5x, 1x, 1.25x, 1.5x or 2x.** The transport's speed chip says the rate
+  in force and one press steps the five rates, coming back round to 0.5x past 2x - a thumb has one direction
+  where a remote has two keys. A pause, a seek and a source change keep the rate, and a live channel is
+  untouched: its rate belongs to the catch-up band that closes drift nobody asked for. Proved by
+  `android\gradlew.bat -p android :app:testPhoneDebugUnitTest`; not yet pressed on a phone.
+
+- **The Android phone app plays a file with the subtitle and audio it was asked for.** A film's transport
+  carries a **CC** chip that lists **Off**, each subtitle the server can serve as WebVTT and each audio stream
+  the probe found, all from `GET /vod/:id/tracks` - the same answer the web player's menu and the television
+  draw. A tap re-asks the pipe at the place it left with `audio=` and `subs=off`, so the server's own burn-in
+  cannot cover the chosen line, while a direct file's audio is chosen through the player's track override; the
+  choice a series was watched with carries into its next episode by language and title rather than by index.
+  Proved by `android\gradlew.bat -p android :app:testPhoneDebugUnitTest`; no file with two audio tracks has
+  been played on a phone.
+
+- **The Android phone app's library carries a search field.** A field over the rails narrows the shelves to the
+  titles it names as it is typed - a title, its show, its genres or its year, every word of the term landing in
+  one of them - and an answer nobody carries says **Nothing matches** with the term in it. **Clear** puts every
+  rail back. A phone draws a column of rails and no grid, so the field narrows what the server already sent
+  rather than asking it again. Proved by `android\gradlew.bat -p android :app:testPhoneDebugUnitTest`; not yet
+  typed on a phone.
+
+- **The Android phone app's library saves a title to the watchlist.** A film's or an episode's sheet carries
+  **Add to Watchlist**, and **Remove from Watchlist** on a title already saved; either press writes the
+  household's list through `POST` and `DELETE /api/ondemand/watchlist`, and the **Watchlist** rail the server
+  folds above the shelves is read again, so the title is on it on the way back. The list is the household's
+  one list - the same the web library reads and writes - so a title saved on the phone stands in the browser
+  too, and a phone and a television cannot disagree about what is saved. Proved by
+  `android\gradlew.bat -p android :app:testPhoneDebugUnitTest`; not yet pressed on a phone.
+
 - **The Android TV app's settings carry Setup's two Channel assignment switches.** A title that fits several
   channels airs on every one of them or on the one whose tag is rarest, and the same film found in two
   libraries is kept twice, folded to one copy or folded to the folder copy - both are rows now, each writing

@@ -35,6 +35,21 @@ class DefaultsTest {
     }
 
     @Test
+    fun theAssignmentRowsNameTheirKeysAndTheirChoices() {
+        // Both screens draw the two Channel assignment settings from one description: the key each row writes,
+        // the sentence over it, and the enum values with the words a viewer reads.
+        val rows = Assignments.rows
+        assertEquals(listOf("channelOverlap", "duplicateItems"), rows.map { it.key })
+        assertEquals(Assignments.overlap, rows[0].options)
+        assertEquals(Assignments.duplicates, rows[1].options)
+        assertTrue(rows.all { it.label.isNotBlank() })
+        assertEquals("The one whose tag is rarest", Assignments.label("single", rows[0].options))
+        assertEquals("Keep both copies", Assignments.label("keep", rows[1].options))
+        // each row writes its one key through PUT /api/settings, and both re-plan what the guide puts on air
+        assertTrue(rows.all { Assignments.replans(it.key) })
+    }
+
+    @Test
     fun setupChannelAssignmentIsTwoEnumsAndBothReplanTheGuide() {
         // `docs/SETTINGS.md`: `channelOverlap` is `multi` | `single`, `duplicateItems` is `keep` | `oneCopy` |
         // `preferLocal`. A server that has never been written answers the default, not nothing.

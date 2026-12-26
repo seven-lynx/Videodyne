@@ -61,4 +61,20 @@ class LiveRulesTest {
         assertEquals(1.2f, LiveRules.speedStep(1.2f, -1, live = true), 0f)
     }
 
+    @Test fun oneChipCyclesTheRatesAndWrapsPastTheTop() {
+        // A phone's transport has one speed chip and a thumb has one direction, so the chip steps forward and
+        // comes back round to 0.5x rather than climbing to 2x and stopping there with no way down.
+        assertEquals(1.25f, LiveRules.speedCycle(1f), 0f)
+        assertEquals(1.5f, LiveRules.speedCycle(1.25f), 0f)
+        assertEquals(2f, LiveRules.speedCycle(1.5f), 0f)
+        assertEquals(0.5f, LiveRules.speedCycle(2f), 0f) // past the top is the bottom of the five, not a stop
+        assertEquals(1f, LiveRules.speedCycle(0.5f), 0f)
+        // a rate the five do not hold snaps to the nearest one before it steps, the same way a key does
+        assertEquals(1f, LiveRules.speedCycle(0.4f), 0f)
+        assertEquals(1.25f, LiveRules.speedCycle(1.1f), 0f)
+        // a live channel's rate is the catch-up band's: the chip never changes how fast the broadcast runs
+        assertEquals(1f, LiveRules.speedCycle(1f, live = true), 0f)
+        assertEquals(1.2f, LiveRules.speedCycle(1.2f, live = true), 0f)
+    }
+
 }

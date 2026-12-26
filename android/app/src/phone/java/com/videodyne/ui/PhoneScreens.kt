@@ -12,18 +12,22 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -62,10 +66,14 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import com.videodyne.AppVm
+import com.videodyne.Assignments
 import com.videodyne.Channel
+import com.videodyne.Episodes
 import com.videodyne.InfoActions
 import com.videodyne.LibView
+import com.videodyne.LiveRules
 import com.videodyne.Mode
+import com.videodyne.MusicBand
 import com.videodyne.Pairing
 import com.videodyne.PhoneAppVm
 import com.videodyne.PhoneNav
@@ -196,6 +204,16 @@ fun PhoneRoot(vm: PhoneAppVm) {
             // the sheet is the view model's, so a held row on the phone and a held OK on the television ask
             // the same question of the same state (`58-anod/a4`)
             vm.sheet?.let { s -> ItemSheet(vm, t, s) }
+            // what the view model just said - a title saved or removed, a rate stepped, a track cut - as one
+            // line over the screen: a tap gets the answer a key on the television gets, in the same words.
+            vm.toast?.let { said ->
+                Text(
+                    said, color = t.selTxt, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 56.dp)
+                        .clip(RoundedCornerShape(8.dp)).background(t.sel.copy(alpha = .92f))
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
         }
     }
 }
@@ -294,6 +312,10 @@ private fun PlayerPane(vm: AppVm, t: WbtvTheme, full: Boolean, landscape: Boolea
                     .padding(horizontal = 14.dp, vertical = 6.dp),
             )
         }
+        // the file's subtitles and audio, over the picture: a tap takes a row, Close puts the menu away
+        if (vm.playingVod != null && vm.vodMenu) TracksMenu(vm, t)
+        // the end of an episode: the one after it, and the two answers. Nothing plays by itself
+        if (vm.playingVod != null && vm.upNext != null) UpNextCard(vm, t)
         // Drawn from the server's own `canSkip` and nothing else, the way the TV banner draws it - a break
         // airing, both advert switches on, and time left - so it never sits over a programme. It lives
         // outside the transport on purpose: a press is wanted while the break plays, not after a tap
@@ -304,6 +326,17 @@ private fun PlayerPane(vm: AppVm, t: WbtvTheme, full: Boolean, landscape: Boolea
                 modifier = Modifier.align(Alignment.TopEnd).padding(12.dp)
                     .clip(RoundedCornerShape(50)).background(t.sel.copy(alpha = .78f))
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { vm.skipAds() }
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
+            )
+        }
+        // a rotation's next track, beside the break pill and under it when both are up: the same server answer
+        // the television draws, a tap cutting the channel to its next track for every viewer
+        if (vm.canNext) {
+            Text(
+                "⏭  Next song", color = t.selTxt, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = if (vm.canSkip) 56.dp else 12.dp, end = 12.dp)
+                    .clip(RoundedCornerShape(50)).background(t.accent.copy(alpha = .82f))
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { vm.nextSong() }
                     .padding(horizontal = 14.dp, vertical = 6.dp),
             )
         }
@@ -347,16 +380,42 @@ private fun PlayerPane(vm: AppVm, t: WbtvTheme, full: Boolean, landscape: Boolea
                     Text(VodRules.clock(at) + " / " + VodRules.clock(dur), color = t.dim, fontSize = 10.sp)
                 } else {
                     val cur = vm.currentProgramme(ch)
+                    // a music or radio channel is half an hour of tracks: the pane names the song on air and the
+                    // one after it, with the art the track's item carries. The picture behind it is the
+                    // server's own encoded station, so nothing here paints over that
+                    val rotation = ch != null && (MusicBand.medium(ch) == "music" || MusicBand.medium(ch) == "radio")
+                    val on = if (rotation && cur != null) MusicBand.current(cur, vm.nowSec) else null
+                    val after = if (rotation && cur != null) MusicBand.next(cur, vm.nowSec) else null
                     if (cur != null) {
-                        Text(
-                            cur.title, color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = 4.dp),
-                        )
-                        val frac = ((vm.nowSec - cur.start) / (cur.end - cur.start).coerceAtLeast(1.0)).coerceIn(0.0, 1.0).toFloat()
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (on != null && on.item > 0) {
+                                AsyncImage(
+                                    model = remember(vm.api, on.item) { vm.artRequest(on.item) }, contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.padding(end = 8.dp).size(width = 40.dp, height = 40.dp)
+                                        .clip(RoundedCornerShape(4.dp)).background(Color.Black),
+                                )
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    on?.title ?: cur.title, color = Color.White, fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                )
+                                if (after != null) {
+                                    Text(
+                                        "Next: ${after.title}", color = t.dim, fontSize = 10.sp,
+                                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                        val start = on?.start ?: cur.start
+                        val end = on?.end ?: cur.end
+                        val frac = ((vm.nowSec - start) / (end - start).coerceAtLeast(1.0)).coerceIn(0.0, 1.0).toFloat()
                         Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(3.dp).clip(RoundedCornerShape(50)).background(t.dim.copy(alpha = .4f))) {
                             Box(Modifier.fillMaxWidth(frac).fillMaxSize().background(t.accent))
                         }
-                        Text("${hm(cur.start)}–${hm(cur.end)}", color = t.dim, fontSize = 10.sp)
+                        Text("${hm(start)}–${hm(end)}", color = t.dim, fontSize = 10.sp)
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -364,6 +423,12 @@ private fun PlayerPane(vm: AppVm, t: WbtvTheme, full: Boolean, landscape: Boolea
                     Glyph(if (vm.paused) "▶  Play" else "⏸  Pause", t, on = vm.paused) { vm.togglePause() }
                     Glyph("⏹", t) { onStop() }
                     Glyph("⏩ 30", t) { vm.seekBy(30) }
+                    // the file's own subtitles and audio, on the chip the web's transport calls CC: Off, each
+                    // subtitle the server can serve, each audio stream the probe found (`GET /vod/:id/tracks`)
+                    if (film != null) Glyph("CC", t, on = vm.vodSel.sub != null || vm.vodMenu) { vm.openTracks() }
+                    // the rate it is playing at, beside the clock and the transport: one press steps the five,
+                    // and the chip says where it landed so a film at 1.25x is never a mystery
+                    if (film != null) Glyph(LiveRules.speedLabel(vm.vodSpeed), t, on = vm.vodSpeed != 1f) { vm.cycleSpeed() }
                     Spacer(Modifier.weight(1f))
                     // a landscape window is the whole screen already, so there is no other size to offer
                     if (!landscape) Glyph(if (full) "⤡" else "⤢", t) { onExpand() }
@@ -376,6 +441,97 @@ private fun PlayerPane(vm: AppVm, t: WbtvTheme, full: Boolean, landscape: Boolea
 private fun behindBy(vm: AppVm): String {
     val s = vm.behindSec.toInt()
     return "%d:%02d".format(s / 60, s % 60)
+}
+
+/**
+ * The file's own **Subtitles and audio**, under a thumb.
+ *
+ * The same list the television's menu draws: **Off** first, then every subtitle the server can serve as WebVTT
+ * and every audio stream the probe found, read from `GET /vod/:id/tracks`. A row is the choice - `pickSubtitle`
+ * and `pickAudio` re-ask the pipe at the place it left - so a tap here takes the track a remote's OK would, and
+ * **Close** puts the menu away with nothing taken.
+ */
+@Composable
+private fun TracksMenu(vm: AppVm, t: WbtvTheme) {
+    val tracks = vm.vodTracks
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.Bottom,
+    ) {
+        Column(
+            Modifier.fillMaxWidth().heightIn(max = 300.dp).clip(RoundedCornerShape(10.dp))
+                .background(t.panel.copy(alpha = .97f)).verticalScroll(rememberScrollState())
+                .padding(vertical = 6.dp),
+        ) {
+            MenuRow("Subtitles", t, header = true)
+            MenuRow("Off", t, on = vm.vodSel.sub == null) { vm.pickSubtitle(0) }
+            tracks?.subs?.forEachIndexed { i, s ->
+                MenuRow(VodRules.subLabel(s, i), t, on = vm.vodSel.sub == i) { vm.pickSubtitle(i + 1) }
+            }
+            MenuRow("Audio", t, header = true)
+            if (tracks?.audio.isNullOrEmpty()) MenuRow("The file names no audio stream", t)
+            tracks?.audio?.forEachIndexed { i, a ->
+                MenuRow(VodRules.trackLabel(a), t, on = vm.vodSel.audio == i) { vm.pickAudio(i) }
+            }
+            MenuRow("Close", t) { vm.closeTracks() }
+        }
+    }
+}
+
+/**
+ * One line of the tracks menu: a heading, a choice, or the row that puts it away. */
+@Composable
+private fun MenuRow(text: String, t: WbtvTheme, on: Boolean = false, header: Boolean = false, onClick: (() -> Unit)? = null) {
+    Text(
+        text,
+        color = when { header -> t.accent; on -> t.selTxt; else -> t.txt },
+        fontSize = if (header) 11.sp else 13.sp,
+        fontWeight = if (header || on) FontWeight.Bold else FontWeight.Normal,
+        modifier = Modifier.fillMaxWidth()
+            .then(if (on) Modifier.background(t.sel) else Modifier)
+            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+    )
+}
+
+/**
+ * The card an episode draws when it ends: the one after it, with **Play now** and **Cancel**.
+ *
+ * It stands over the stopped picture and nothing starts by itself - a file is something the viewer asks for -
+ * so the card can wait as long as the room is empty. Play starts the next episode in the same pane with this
+ * one's voices, subtitle and rate; Cancel keeps the stopped picture (`AppVm.takeUpNext`).
+ */
+@Composable
+private fun UpNextCard(vm: AppVm, t: WbtvTheme) {
+    val next = vm.upNext ?: return
+    Column(
+        Modifier.fillMaxSize().padding(20.dp),
+        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(t.panel.copy(alpha = .97f))
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text("Up next", color = t.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text(
+                Episodes.name(next), color = t.txt, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp),
+            )
+            Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    "Play now", color = t.selTxt, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(t.sel)
+                        .clickable { vm.takeUpNext(true) }.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+                Text(
+                    "Cancel", color = t.txt, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(t.cell)
+                        .clickable { vm.takeUpNext(false) }.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
+        }
+    }
 }
 
 /** A transport control made of text: the icon sets are not a dependency here, on purpose. */
@@ -503,7 +659,75 @@ private fun GuideList(vm: AppVm, t: WbtvTheme, modifier: Modifier, onTune: (Int)
     LazyColumn(modifier.fillMaxWidth()) {
         item { ChipRow(vm, t) }
         itemsIndexed(vm.channels, key = { _, c -> c.id }) { i, ch -> GuideRow(vm, t, ch, i, onTune, onInfo) }
+        // the rotations, on a band of their own under the last channel: a box per track rather than a row per
+        // half hour, so a station says what it is playing now and what is next
+        val band = vm.bandChannels()
+        if (band.isNotEmpty()) {
+            item(key = "band-head") {
+                Text(
+                    "Music and radio", color = t.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(start = 12.dp, top = 14.dp, bottom = 2.dp),
+                )
+            }
+            items(band, key = { "band${it.id}" }) { ch -> MusicBandRow(vm, t, ch, onTune, onInfo) }
+        }
         item { Spacer(Modifier.height(20.dp)) }
+    }
+}
+
+/**
+ * One rotation on the band: the channel's name, and its tracks as boxes a thumb flicks sideways.
+ *
+ * The boxes are `MusicBand.cells` - each track clipped to the band's window, a programme with no list falling
+ * back to its own half hour - and a tap keeps the rule the guide rows keep: a box on air tunes the channel, and
+ * any other explains itself in the sheet.
+ */
+@Composable
+private fun MusicBandRow(vm: AppVm, t: WbtvTheme, ch: Channel, onTune: (Int) -> Unit, onInfo: (Programme) -> Unit) {
+    val cells = vm.bandCells(ch)
+    val index = vm.channels.indexOfFirst { it.id == ch.id }
+    Column(Modifier.fillMaxWidth().background(t.panel)) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("${ch.number ?: ""}", color = t.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(50.dp))
+            Text(
+                ch.name, color = t.txt, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+            )
+            if (vm.playingId == ch.id) Text("▶  now", color = t.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        }
+        LazyRow(
+            Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            itemsIndexed(cells, key = { i, cell -> "${cell.program}:$i" }) { _, cell ->
+                val on = cell.start <= vm.nowSec && cell.end > vm.nowSec
+                Column(
+                    Modifier.width(136.dp).clip(RoundedCornerShape(6.dp))
+                        .background(if (on) t.cell2 else t.cell)
+                        .clickable {
+                            val prog = vm.bandProgramme(ch, cell) ?: return@clickable
+                            when {
+                                prog.airsAt(vm.nowSec) && index >= 0 -> onTune(index)
+                                else -> { if (index >= 0) vm.selectForDetail(index, prog); onInfo(prog) }
+                            }
+                        }
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                ) {
+                    Text(
+                        cell.title.ifBlank { "Untitled" }, color = t.txt, fontSize = 12.sp,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(hm(cell.start), color = t.dim, fontSize = 10.sp)
+                }
+            }
+        }
+        if (cells.isEmpty()) {
+            Text("Nothing on this station in the window", color = t.dim, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+        }
     }
 }
 
@@ -719,6 +943,20 @@ private fun PhoneSettings(vm: PhoneAppVm, t: WbtvTheme, modifier: Modifier) {
                 Toggle("Closedown overnight", vm.serverBool("signOffEnabled"), t) { vm.setServerSetting("signOffEnabled", it) }
                 Toggle("Schedule by time of day", vm.serverBool("autoDaypart"), t) { vm.setServerSetting("autoDaypart", it) }
                 Toggle("Match ads to the era", vm.serverBool("eraAds"), t) { vm.setServerSetting("eraAds", it) }
+
+                // Setup's two Channel assignment settings, from the one description both clients draw: a title
+                // that fits several channels, and one found in two libraries. Both decide what the planner puts
+                // on air, so the view model reads the guide again after either
+                Heading("Channel assignment", t)
+                for (row in Assignments.rows) {
+                    val at = Assignments.current(vm.serverText(row.key), row.options)
+                    Text(row.label, color = t.dim, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for ((value, label) in row.options) {
+                            Pill(label, at == value, t) { vm.setServerSetting(row.key, value) }
+                        }
+                    }
+                }
 
                 Heading("Pause and rewind", t)
                 Text(

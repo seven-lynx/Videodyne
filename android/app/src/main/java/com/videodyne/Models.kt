@@ -225,6 +225,19 @@ object Episodes {
 }
 
 /**
+ * The card an episode draws when it ends: the one after it, once.
+ *
+ * A film and the last episode of a series name nothing. The player reports `ENDED` more than once for a file
+ * that was sought back to its end or re-opened at the same place, and a card already answered for that file
+ * must not stand again - `offered` is the item the last card was for, so [card] answers only when it is a
+ * different file. Pure, because nothing here needs a player: the screen draws what this decides.
+ */
+object UpNext {
+    fun card(current: Int, next: Episode?, offered: Int?): Episode? =
+        if (current > 0 && next != null && offered != current) next else null
+}
+
+/**
  * The music band under the guide's grid: every music and radio channel, one box per track on its own scale.
  *
  * Pure arithmetic, so a test drives it with no screen (`public/guideband.js` is the web's copy of the same
@@ -260,6 +273,21 @@ object MusicBand {
     }
 
     /**
+     * The track on air at [at]: the box the clock is inside, or null in a gap and on a programme with no list.
+     *
+     * A rotation names the song rather than the half hour it sits in, and the television's banner and the
+     * phone's pane have to name the same one, so the rule lives here and neither screen keeps its own.
+     */
+    fun current(p: Programme, at: Double): BandTrack? = tracks(p).firstOrNull { at >= it.start && at < it.end }
+
+    /** The track that follows the one on air at [at]: the first that begins where that one ends, or null. */
+    fun next(p: Programme, at: Double): BandTrack? {
+        val list = tracks(p)
+        val on = current(p, at) ?: return list.firstOrNull { it.start > at }
+        return list.firstOrNull { it.start >= on.end - 1 }
+    }
+
+    /**
      * One programme's boxes across the window: each track clipped to it, dropped when it falls outside, and
      * the programme's own half-hour box when it carries no list at all.
      */
@@ -292,6 +320,18 @@ object Assignments {
         "keep" to "Keep both copies",
         "oneCopy" to "Keep one copy",
         "preferLocal" to "Prefer the folder copy",
+    )
+
+    /**
+     * One row of Setup's Channel assignment, as a screen draws it: the key it writes, the sentence above it and
+     * the values it offers with the words a viewer reads. Both clients walk this rather than each keeping its
+     * own copy of the two settings, so a value added here reaches both.
+     */
+    data class Row(val key: String, val label: String, val options: List<Pair<String, String>>)
+
+    val rows: List<Row> = listOf(
+        Row("channelOverlap", "A title that fits several channels:", overlap),
+        Row("duplicateItems", "The same title in two libraries:", duplicates),
     )
 
     /** The value in force: the server's own when the list names it, the setting's default when it does not. */
