@@ -158,6 +158,31 @@ object OdNav {
     /** The sentence an empty answer says, which names the term the way the web's grid does. */
     fun noMatches(term: String): String = "Nothing matches \"${term.trim()}\"."
 
+    /**
+     * The rails a phone shows over a typed term: the same shelves, narrowed to the titles it names.
+     *
+     * A phone draws a column of rails and no grid, so there is nothing for the catalog's `q` to narrow - the
+     * field over the rails narrows what the server already sent. A title matches when every word of the term
+     * stands in its own words (its title, its show, its genres or its year), which is the same set of fields
+     * the web box searches, and a rail left with no title is not drawn rather than drawn empty.
+     */
+    fun shelves(rows: List<Rail>, term: String): List<Rail> {
+        val words = term.trim().lowercase().split(' ').map { it.trim() }.filter { it.isNotEmpty() }
+        if (words.isEmpty()) return rows
+        return rows.mapNotNull { rail ->
+            val kept = rail.items.filter { row -> words.all { word -> haystack(row).contains(word) } }
+            if (kept.isEmpty()) null else rail.copy(items = kept)
+        }
+    }
+
+    /** One title's own words as the field reads them: title, show, genres and year, in lower case. */
+    private fun haystack(row: CatalogueRow): String = listOf(
+        row.title,
+        row.showTitle.orEmpty(),
+        row.genres.joinToString(" "),
+        row.year?.toString().orEmpty(),
+    ).joinToString(" ").lowercase()
+
     /** How many facets a row of chips holds before it stops being a row on a television. */
     private const val GENRES_SHOWN = 8
     private const val YEARS_SHOWN = 6

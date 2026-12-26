@@ -11,6 +11,13 @@ here.
 
 ## [Unreleased]
 
+- **The Android phone app's library carries a search field.** A field over the rails narrows the shelves to the
+  titles it names as it is typed - a title, its show, its genres or its year, every word of the term landing in
+  one of them - and an answer nobody carries says **Nothing matches** with the term in it. **Clear** puts every
+  rail back. A phone draws a column of rails and no grid, so the field narrows what the server already sent
+  rather than asking it again. Proved by `android\gradlew.bat -p android :app:testPhoneDebugUnitTest`; not yet
+  typed on a phone.
+
 - **The Android phone app's library saves a title to the watchlist.** A film's or an episode's sheet carries
   **Add to Watchlist**, and **Remove from Watchlist** on a title already saved; either press writes the
   household's list through `POST` and `DELETE /api/ondemand/watchlist`, and the **Watchlist** rail the server

@@ -21,9 +21,13 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,6 +40,7 @@ import coil.compose.AsyncImage
 import com.videodyne.AppVm
 import com.videodyne.CatalogueRow
 import com.videodyne.Episode
+import com.videodyne.OdNav
 import com.videodyne.Rail
 import com.videodyne.WbtvTheme
 import kotlin.math.roundToInt
@@ -49,25 +54,53 @@ import kotlin.math.roundToInt
  * one sheet (`Sheet`), so a title that can be played here can be played there (`58-anod/a5`).
  */
 
-/** One screen of the library: the shelves `/api/ondemand/rows` folds for it, stacked. */
+/** One screen of the library: the shelves `/api/ondemand/rows` folds for it, stacked, over a search field. */
 @Composable
 fun LibraryRails(vm: AppVm, t: WbtvTheme, modifier: Modifier) {
+    // the term narrows what is already drawn: a phone holds a column of rails and no grid for the catalog's
+    // own `q` to narrow, so the field filters the shelves the server sent (`OdNav.shelves`)
+    var term by remember { mutableStateOf("") }
+    val rows = OdNav.shelves(vm.libRows, term)
     val err = vm.libError
-    if (vm.libRows.isNotEmpty()) {
-        LazyColumn(modifier.fillMaxWidth()) {
-            itemsIndexed(vm.libRows, key = { i, rail -> rail.id.ifEmpty { "rail$i" } }) { _, rail ->
-                if (rail.items.isNotEmpty()) LibraryRail(vm, t, rail)
+    Column(modifier.fillMaxWidth()) {
+        LibrarySearchField(term, t) { term = it }
+        when {
+            rows.isNotEmpty() -> LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
+                itemsIndexed(rows, key = { i, rail -> rail.id.ifEmpty { "rail$i" } }) { _, rail ->
+                    LibraryRail(vm, t, rail)
+                }
+                item { Spacer(Modifier.height(24.dp)) }
             }
-            item { Spacer(Modifier.height(24.dp)) }
+            // a term nobody carries is the sentence the web grid says, naming the term back
+            term.isNotBlank() && !vm.libLoading && err == null ->
+                LibraryEmpty(t, Modifier.weight(1f), OdNav.noMatches(term))
+            vm.libLoading -> LibraryEmpty(t, Modifier.weight(1f), "Reading the library…")
+            // a read that failed is the server's to explain, and its sentence is the one `Api.describe` wrote
+            err != null -> LibraryEmpty(t, Modifier.weight(1f), err) { vm.openLibrary() }
+            else -> LibraryEmpty(t, Modifier.weight(1f), "Nothing in the library yet — add one in the Videodyne web UI")
         }
-    } else if (vm.libLoading) {
-        LibraryEmpty(t, modifier, "Reading the library…")
-    } else if (err != null) {
-        // a read that failed is the server's to explain, and its sentence is the one `Api.describe` wrote
-        LibraryEmpty(t, modifier, err) { vm.openLibrary() }
-    } else {
-        LibraryEmpty(t, modifier, "Nothing in the library yet — add one in the Videodyne web UI")
     }
+}
+
+/**
+ * The field over the rails: one line, a thumb's width, and **Clear** once there is something to clear.
+ * It narrows what is on the screen rather than asking the server, because a phone draws the rails and no grid.
+ */
+@Composable
+private fun LibrarySearchField(term: String, t: WbtvTheme, onTerm: (String) -> Unit) {
+    OutlinedTextField(
+        value = term, onValueChange = onTerm, singleLine = true,
+        placeholder = { Text("Search the library", color = t.dim, fontSize = 13.sp) },
+        trailingIcon = {
+            if (term.isNotEmpty()) {
+                Text(
+                    "Clear", color = t.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable { onTerm("") }.padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+            }
+        },
+        modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 2.dp),
+    )
 }
 
 /** One shelf: its title, and its tiles as one row a thumb flicks. */

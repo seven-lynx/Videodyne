@@ -243,6 +243,37 @@ class LibraryWireTest {
     }
 
     @Test
+    fun thePhoneSearchNarrowsTheRailsToTheTitlesItNames() {
+        // A phone has no grid to narrow with the catalog's `q`, so the field over the rails narrows what is
+        // already drawn: the same words the web box searches - a title, its show, its genres, its year - and
+        // every word of the term has to land in one of them, which is how the catalog reads `q` too.
+        val page = json.decodeFromString<Rows>(
+            """{"screen":"home","rows":[
+              {"id":"added","title":"Recently added","kind":"added","items":[
+                {"key":"m1","kind":"movie","id":1,"title":"Heat","year":1995,"genres":["Crime"]},
+                {"key":"m2","kind":"movie","id":2,"title":"Dune: Part Two","year":2024,"genres":["Science Fiction"]}]},
+              {"id":"tv","title":"TV Shows","kind":"series","items":[
+                {"key":"e9","kind":"episode","id":9,"title":"Half Loop","showTitle":"Severance","season":1,"episode":2}]}]}""",
+        )
+        // no term is no narrowing at all: the rails are the server's, in its order and with its titles
+        assertEquals(2, OdNav.shelves(page.rows, "").size)
+        assertEquals(listOf("Recently added", "TV Shows"), OdNav.shelves(page.rows, "   ").map { it.title })
+        assertEquals(2, OdNav.shelves(page.rows, "").first().items.size)
+        // a title narrows the rails to itself, and a rail left with nothing is not drawn at all
+        val heat = OdNav.shelves(page.rows, "heat")
+        assertEquals(1, heat.size)
+        assertEquals("Heat", heat[0].items.single().title)
+        // an episode is found by its show, and a film by its year or a genre
+        assertEquals("Half Loop", OdNav.shelves(page.rows, "SEVERANCE")[0].items.single().title)
+        assertEquals("Heat", OdNav.shelves(page.rows, "1995")[0].items.single().title)
+        assertEquals("Dune: Part Two", OdNav.shelves(page.rows, "fiction")[0].items.single().title)
+        // every word has to land: one that matches nothing in the same title is no match
+        assertTrue(OdNav.shelves(page.rows, "heat 2001").isEmpty())
+        assertTrue(OdNav.shelves(page.rows, "zzz").isEmpty())
+        assertEquals("Nothing matches \"zzz\".", OdNav.noMatches("zzz"))
+    }
+
+    @Test
     fun aRuntimeThatIsNotWholeDecodesInWholeSeconds() {
         // `items.runtime` is REAL (`src/db.js:40`): the probe stores the 6087.518 seconds ffprobe measured, and
         // a series sums its episodes into 60870.21000000001. Reading either as an Int used to refuse the whole

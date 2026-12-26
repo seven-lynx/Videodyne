@@ -156,7 +156,6 @@ Every Android TV line the audit found is closed in `139-tv-parity-fixes`; the on
 
 ### Android phone
 
-- **Android phone**: a search box over the library. Reference `public/app.js`.
 - **Android phone**: the subtitle and audio menu for the file being played, from `GET /vod/:id/tracks`. Reference `public/app.js`.
 - **Android phone**: playback speed, 0.5x to 2x, kept through a pause. Reference `public/app.js`.
 - **Android phone**: Up next in 10s, with Play now and Cancel, at the end of an episode. Reference `public/app.js`.

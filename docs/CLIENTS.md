@@ -218,7 +218,11 @@ an AirPlay display could not be run from this Windows machine and remains the ph
   an episode carries **Add to Watchlist**, and **Remove from Watchlist** on one already saved: either press
   writes the household's list through `POST` and `DELETE /api/ondemand/watchlist`, the same list the web
   library reads and writes, and the **Watchlist** rail the server folds above the shelves is read again, so
-  the saved title stands in it on the way back. The grid behind a rail's
+  the saved title stands in it on the way back. A field over the rails narrows the shelves to the titles it
+  names as it is typed - a title, its show, its genres or its year, every word of the term landing in one of
+  them - says **Nothing matches** when none does, and **Clear** puts every rail back; the field filters what
+  the server sent rather than asking it again, because a phone holds a column of rails and no grid. The grid
+  behind a rail's
   **See all** is the one library page a phone does not draw.
 - **A fifth tab keeps films on the device.** **Downloads** is the one screen that asks the server for nothing:
   a film's sheet offers **Download** beside its play chips (drawn from the same `GET /vod/:id/verdict` answer
