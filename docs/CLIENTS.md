@@ -39,6 +39,7 @@ Measured from the source, not from intent:
 | `GET /api/art/:id` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `GET /api/ondemand` | ✓ | ✓ | ✓ | - the tab draws rails, and the grid behind a rail's See all is the TV's | ✓ |
 | `GET /api/ondemand/rows` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `GET /api/ondemand/watchlist`, `POST /api/ondemand/watchlist`, `DELETE /api/ondemand/watchlist` | ✓ | ✓ | ✓ | ✓ | ✓ - the film page's button, on the household's list |
 | `GET /api/shows/:id` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `POST /api/ondemand/progress`, `GET /api/ondemand/progress` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `GET /api/ondemand/continue` | ✓ | ✓ | - the Continue shelf is a rail of `/api/ondemand/rows` | - the Continue shelf is a rail of `/api/ondemand/rows` | - the Continue shelf is a rail of `/api/ondemand/rows`, so the one-file read is not asked for |
@@ -293,6 +294,9 @@ an AirPlay display could not be run from this Windows machine and remains the ph
   a held OK opens the sheet over the guide. Two things the remote and the platform force: a Roku remote has
   no digit keys, so number entry is a dialog opened with **Play** (the one input divergence in this table),
   and `channelup`/`channeldown` exist only inside a `TimeGrid`, so the guide is drawn by the channel itself.
+  Its library's film page carries **Add to Watchlist**, reading **Remove from Watchlist** on a saved title,
+  and the **Watchlist** rail it feeds is the household's list read back from the server - the same button
+  and the same rail the web page already had, in the library screen this channel already draws.
   Its settings screen carries the same nine themes, the same server switches and the same PIN pairing as the
   TV app's, because a television is a television. The one thing it does that the TV app does not have to is
   the preview: a channel already playing is moved into the guide's header window on the single `Video` node

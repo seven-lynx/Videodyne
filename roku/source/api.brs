@@ -27,6 +27,7 @@ function apiPaths() as object
         pairStatus: "/api/pair/status"
         rows: "/api/ondemand/rows"
         catalogue: "/api/ondemand"
+        watchlist: "/api/ondemand/watchlist"
         show: "/api/shows/:id"
         place: "/api/ondemand/progress"
         verdict: "/vod/:id/verdict"

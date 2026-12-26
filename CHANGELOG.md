@@ -11,6 +11,14 @@ here.
 
 ## [Unreleased]
 
+- **The Roku's film page saves a title to the watchlist.** The page carries **Add to Watchlist**, and
+  **Remove from Watchlist** on a title already saved. Either press writes the household's list through
+  `POST` and `DELETE /api/ondemand/watchlist`, the same list the web page reads and writes, so a saved
+  title survives a reinstall of the channel and stands in the **Watchlist** rail the server already
+  draws above the shelves; the rails are read again on the way back, so the rail behind the page shows
+  what was just saved. Proved by `node --test test/roku-client.test.js`. Not yet pressed on a Roku: the
+  button and the rail wait on the owner's next sideload.
+
 - **An update stops deleting the tools it downloaded.** Installing a newer build over an existing one deleted
   `resources\bin` - the encoder pair, `yt-dlp`, Piper and its voices - because electron-builder runs the
   previous build's uninstaller before it copies anything, and that uninstaller removes the install folder

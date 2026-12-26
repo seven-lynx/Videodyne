@@ -28,6 +28,7 @@ sub libInit()
     m.libLoading = false
     m.libRetry = 0
     m.libFrom = "rails"
+    m.libSavedDirty = false
 end sub
 
 ' Enter the library, or come back to the page it was left on: leaving keeps the screen and its cursor.
@@ -220,6 +221,7 @@ sub libOpenDetail(itemId as dynamic, row as dynamic)
         { name: "item", method: "GET", path: apiPath("item", id), body: "" }
         { name: "place", method: "GET", path: apiPlaceUrl(apiViewer(), id), body: "" }
         { name: "verdict", method: "GET", path: apiPath("verdict", id), body: "" }
+        { name: "watchlist", method: "GET", path: apiPath("watchlist", 0), body: "" }
     ], "detail", { id: id })
 end sub
 
@@ -253,8 +255,63 @@ sub onNetDetail(answers as object, ctx as object)
     verdictAnswer = netAnswer(answers, "verdict")
     m.libVerdict = invalid
     if verdictAnswer.ok then m.libVerdict = verdictAnswer.data
+    ' Whether this title is saved comes from the server's own list - the household's, the one the web
+    ' reads and writes - rather than from anything this channel remembered.
+    m.libDetail.saved = false
+    savedAnswer = netAnswer(answers, "watchlist")
+    if savedAnswer.ok then m.libDetail.saved = libSavedIn(fieldOf(savedAnswer.data, "items", []), id)
     m.libActions = libActionsFor(m.libVerdict, m.libPlace)
     m.libAction = 0
+    render()
+end sub
+
+' Whether the server's watchlist holds this id: one scan of the list it answered, and false for anything
+' that is not a list, because a page that throws here paints nothing at all.
+function libSavedIn(items as dynamic, itemId as dynamic) as boolean
+    if type(items) <> "roArray" then return false
+    id = Int(itemId)
+    if id <= 0 then return false
+    for each row in items
+        if type(row) = "roAssociativeArray" then
+            if Int(fieldOf(row, "id", 0)) = id then return true
+        end if
+    end for
+    return false
+end function
+
+' Add this title to the household's watchlist, or take it off: the same two calls the web page makes,
+' POST to add and DELETE to remove, so both clients read one list.
+sub libWatchToggle(save as boolean)
+    if m.libDetail = invalid then return
+    id = Int(fieldOf(m.libDetail, "id", 0))
+    if id <= 0 then return
+    if save then
+        netPost("watchSave", apiPath("watchlist", 0), libWatchBody(id), "watchSave", { saved: true })
+    else
+        netFetch([
+            { name: "watchSave", method: "DELETE", path: apiPath("watchlist", 0) + "?item=" + id.ToStr(), body: "" }
+        ], "watchSave", { saved: false })
+    end if
+end sub
+
+' The one field the write carries, in the shape apiSavePlace() builds its body with.
+function libWatchBody(itemId as dynamic) as string
+    return "{" + Chr(34) + "item" + Chr(34) + ":" + Int(itemId).ToStr() + "}"
+end function
+
+sub onNetWatchSave(answers as object, ctx as object)
+    answer = netAnswer(answers, "watchSave")
+    if not answer.ok then
+        playerToast("Cannot update the watchlist (" + answer.error + ").")
+        return
+    end if
+    if m.libDetail = invalid then return
+    m.libDetail.saved = fieldOf(ctx, "saved", false) = true
+    ' The rail behind this page is the server's answer, so it is read again on the way back rather than
+    ' patched here: a list the server drew is not a list the client edits.
+    m.libSavedDirty = true
+    m.libActions = libActionsFor(m.libVerdict, m.libPlace)
+    m.libAction = clampInt(m.libAction, 0, m.libActions.Count() - 1)
     render()
 end sub
 
@@ -326,6 +383,11 @@ sub libBack()
         else
             m.libView = m.libFrom
         end if
+        if m.libSavedDirty and m.libView = "rails" then
+            m.libSavedDirty = false
+            libLoadRails()
+            return
+        end if
         render()
         return
     end if
@@ -352,14 +414,24 @@ function libActionsFor(verdict as dynamic, place as dynamic) as object
     if verdict <> invalid then
         if textOf(fieldOf(verdict, "mode", "")) <> "" then playable = true
     end if
-    if not playable then return out
-    out.Push("play")
-    duration = 0
-    if place <> invalid then duration = Int(fieldOf(place, "duration", 0))
-    if verdict <> invalid and duration <= 0 then duration = Int(fieldOf(verdict, "duration", 0))
-    position = 0
-    if place <> invalid then position = Int(fieldOf(place, "position", 0))
-    if vodResumable(position, duration) then out.Push("resume")
-    if m.libDetail <> invalid and Int(fieldOf(m.libDetail, "showId", 0)) > 0 then out.Push("series")
+    if playable then
+        out.Push("play")
+        duration = 0
+        if place <> invalid then duration = Int(fieldOf(place, "duration", 0))
+        if verdict <> invalid and duration <= 0 then duration = Int(fieldOf(verdict, "duration", 0))
+        position = 0
+        if place <> invalid then position = Int(fieldOf(place, "position", 0))
+        if vodResumable(position, duration) then out.Push("resume")
+        if m.libDetail <> invalid and Int(fieldOf(m.libDetail, "showId", 0)) > 0 then out.Push("series")
+    end if
+    ' Saving is not a servable rung: a title the server cannot play yet can still be kept for later, which
+    ' is the whole point of a list the household keeps.
+    if m.libDetail <> invalid then
+        if fieldOf(m.libDetail, "saved", false) = true then
+            out.Push("unsave")
+        else
+            out.Push("save")
+        end if
+    end if
     return out
 end function

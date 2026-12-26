@@ -51,7 +51,7 @@ paths it names are under `public/`.
 | A beta build that arrives holding the address and the key | not built | `source/preset.brs` | `../build.gradle.kts`, `main/java/com/videodyne/Defaults.kt` | `../build.gradle.kts`, `main/java/com/videodyne/Defaults.kt` |
 | Tuning state and retries while a channel starts | `public/app.js` | `source/player.brs` | `main/java/com/videodyne/Retry.kt` | `main/java/com/videodyne/Retry.kt` |
 | The access key as a header on every request (Android and web) and as `?key=` (Roku) | `public/app.js` | `source/api.brs` | `main/java/com/videodyne/Api.kt` | `main/java/com/videodyne/Api.kt` |
-| The watchlist rail and its Add to Watchlist button | `public/app.js` | - gap | - gap | - gap |
+| The watchlist rail and its Add to Watchlist button | `public/app.js` | `source/library.brs` | - gap | - gap |
 | A search box over the library | `public/app.js` | - gap | - gap | - gap |
 | The music band under the grid, on its own 24 px scale | `public/app.js` | - gap | - gap | - gap |
 | The radio screen: cover art, now playing, live waveform, lyrics | `public/app.js` | - gap | - gap | - gap |
@@ -149,7 +149,6 @@ implementation. None of these has a reason in `docs/CLIENTS.md`.
 ### Roku
 
 - **Roku**: keeping a film on the device - the Download action, the On this device rail and the place written back as it plays. Reference `main/java/com/videodyne/DownloadStore.kt` and `phone/ui/PhoneDownloads.kt`.
-- **Roku**: the watchlist - the Add to Watchlist button and the rail it feeds. Reference `public/app.js` (`/api/ondemand/watchlist`).
 - **Roku**: a search box over the library. Reference `public/app.js`.
 - **Roku**: the subtitle and audio menu for the file being played, from `GET /vod/:id/tracks`. Reference `public/app.js`.
 - **Roku**: Up next in 10s, with Play now and Cancel, at the end of an episode. Reference `public/app.js`.

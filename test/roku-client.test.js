@@ -1109,3 +1109,46 @@ test('a guide preview that never reaches a frame falls back to the full-screen p
   const act = read('source/settings_act.brs');
   assert.match(act, /kind = "preview"[\s\S]*apiSave\("previewGuide"/, 'the Guide preview row changes nothing');
 });
+
+test('a film is saved to the server\'s watchlist from its page, and the rail is read back', () => {
+  // The web's film page carries Add to Watchlist and the Watchlist rail it feeds, both from
+  // `/api/ondemand/watchlist` (`public/app.js`, `odWatchlist`). The Roku drew the same page with neither.
+  // The list is the household's, the one the web reads and writes with no `viewer=`, so a reinstall of the
+  // channel keeps what a viewer saved; the rail itself arrives inside `/api/ondemand/rows` and is drawn by
+  // the rails this channel already has.
+  const api = read('source/api.brs');
+  assert.match(api, /watchlist: "\/api\/ondemand\/watchlist"/,
+    'source/api.brs does not name the watchlist route, so no screen can ask about it');
+  const lib = read('source/library.brs');
+  const body = (name) => {
+    const hit = lib.match(new RegExp(`^(?:sub|function) ${name}\\([^)]*\\)[\\s\\S]*?\\r?\\nend (?:sub|function)`, 'm'));
+    assert.ok(hit, `source/library.brs has no ${name}()`);
+    return hit[0];
+  };
+  assert.match(body('libOpenDetail'), /\{ name: "watchlist", method: "GET", path: apiPath\("watchlist", 0\)/,
+    'the film page never asks the server which titles are saved');
+  const saved = body('libSavedIn');
+  assert.match(saved, /if type\(items\) <> "roArray" then return false/,
+    'libSavedIn() reads a list that may be absent, which is the throw that ends a paint');
+  assert.match(saved, /if Int\(fieldOf\(row, "id", 0\)\) = id then return true/,
+    'a saved title is not matched by the id the server listed');
+  assert.match(body('onNetDetail'), /m\.libDetail\.saved = libSavedIn\(/,
+    'the page keeps no answer about whether this title is saved');
+  const actions = body('libActionsFor');
+  assert.match(actions, /out\.Push\("unsave"\)[\s\S]*out\.Push\("save"\)|out\.Push\("save"\)[\s\S]*out\.Push\("unsave"\)/,
+    'the page offers no watchlist action');
+  const toggle = body('libWatchToggle');
+  assert.match(toggle, /netPost\("watchSave", apiPath\("watchlist", 0\)/,
+    'saving a title is not a POST to the watchlist route');
+  assert.match(toggle, /method: "DELETE"[\s\S]*\?item=/, 'unsaving a title is not the route\'s DELETE');
+  assert.match(body('onNetWatchSave'), /m\.libDetail\.saved = /, 'the answer never reaches the button');
+  assert.match(read('source/net.brs'), /if name = "watchSave" then onNetWatchSave\(answers, ctx\)/,
+    'no answer is routed to the handler that flips the button');
+  assert.match(read('source/net_task.brs'), /if method = "DELETE" then/,
+    'the task answers a DELETE as a GET, so a removal would never leave the device');
+  assert.match(read('source/lib_chips.brs'), /return "Add to Watchlist"/, 'the button has no label');
+  assert.match(read('source/lib_chips.brs'), /return "Remove from Watchlist"/,
+    'a saved title still reads as one that is not saved');
+  assert.match(body('libBack'), /if m\.libSavedDirty and m\.libView = "rails" then[\s\S]*libLoadRails\(\)/,
+    'the rails are not re-read, so the rail behind the page misses the title just saved');
+});

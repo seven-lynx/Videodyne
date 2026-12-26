@@ -27,6 +27,10 @@ function runJobs() as void
                 answers[name] = apiPostJson(path, body)
             else if method = "PUT" then
                 answers[name] = apiPutJson(path, body)
+            else if method = "DELETE" then
+                ' The watchlist is the one route that removes by method, and a removal answered as a GET
+                ' changes nothing while the screen says it did.
+                answers[name] = apiSend("DELETE", path, "")
             else
                 answers[name] = apiGetJson(path)
             end if
