@@ -11,6 +11,13 @@ here.
 
 ## [Unreleased]
 
+- **A Plex film's trailers and featurettes air as adverts.** A film scan now reads `/library/metadata/{id}/extras`
+  for up to twenty-five films and turns each extra into a ready `ads` row whose file is the extra's own part,
+  addressed `ms://<source>/<part>` like an item: nothing is downloaded and no file appears in `config/ads`. The year
+  rides in the title, so the decade match reads it, and re-reading a film inserts nothing new. The scheduler places
+  them like any other spot, the broadcaster resolves the address when it airs, and removing one unlinks nothing,
+  because the bytes are on the Plex server. Proved by `node --test test/plex.test.js test/archive.test.js`.
+
 - **A Plex music library becomes radio stations.** Setup now offers a Plex `artist` section as a radio library, and
   the scan stores its tracks the way Navidrome already does - part key, artist, album, no season or episode - so
   `songKey` and the radio families build the genre and decade stations without a branch of their own. A track plays

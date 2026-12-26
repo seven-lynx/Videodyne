@@ -29,13 +29,13 @@ Every run ends with the same HLS arguments (`broadcaster.js:828-830`):
 -hls_segment_filename <dir>/r<n>_%05d.ts <dir>/r<n>.m3u8
 ```
 
-and the same picture pipeline (`encodeArgs`, `broadcaster.js:576-585`):
+and the same picture pipeline (`encodeArgs`, `broadcaster.js:577-586`):
 
 `yadif` (deinterlace) → `scale` + `pad` to `cfg.width × cfg.height` (aspect preserved, black bars) →
 `setsar=1` → `fps=25` → `format=yuv420p`, then the hardware tail when VAAPI is active.
 
 The codec is `videoCodec(4, firstRun ? 'superfast' : cfg.preset)` plus `aac 128k, 48 kHz, stereo`
-(`broadcaster.js:576`). The first run of a channel uses `superfast` deliberately: tune-in latency
+(`broadcaster.js:577`). The first run of a channel uses `superfast` deliberately: tune-in latency
 matters more than the bitrate of the first four seconds.
 
 Input files are read with `-readrate 1 -readrate_initial_burst <n>`: real time, with a burst big enough
@@ -78,7 +78,7 @@ A quote is the one thing it cannot escape (#24): neither one nor two backslashes
 two parsing levels, so a file from outside the channel's own folder is **copied in first**. `stageAsset`
 (`streams.js:149`) writes it into `<this.dir>/assets` under a name hashed from its path, modification
 time and size — a re-uploaded logo is a new copy — and the graph names the copy (`asset`,
-`broadcaster.js:594`). That covers every option carrying a config or media path: `movie=` for the
+`broadcaster.js:595`). That covers every option carrying a config or media path: `movie=` for the
 channel logo, `subtitles=filename=` and `fontsdir=`, and every `drawtext` `fontfile=`
 (`broadcaster.js:500-501,622-623,646,739,752-753,774-775,805`). A copy that fails hands back the
 original path, so a staging problem costs the logo, never the channel. What this instance writes itself
