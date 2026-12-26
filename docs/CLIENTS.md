@@ -259,7 +259,11 @@ an AirPlay display could not be run from this Windows machine and remains the ph
   the rate, and a pause or a seek keeps it; a live channel's rate is the catch-up band's and never this
   control's. An episode that ends draws a card naming the one after it, with **Play now** and **Cancel**:
   Play starts it with the same voices, subtitle and rate, Cancel keeps the stopped picture, and a film or a
-  last episode draws nothing at all (`Episodes.after`).
+  last episode draws nothing at all (`Episodes.after`). The music and radio channels in the filter stand
+  under the grid on their own band - one box per track at the web's 24 px a minute, from the `trk` list the
+  guide already answers - and Down past the last row puts the cursor on it, where OK opens the card for the
+  half hour that holds the box. A station's picture is the server's own (cover art, now playing, waveform and
+  the next lyric line are encoded into it), and the banner names the track and its art beside it.
   The phone's player draws a transport bar instead; a tap is the only thing that draws
   it, in the windowed pane and in fullscreen alike, and an up or down swipe in fullscreen steps to the
   next or previous channel the way the TV's up and down keys do.

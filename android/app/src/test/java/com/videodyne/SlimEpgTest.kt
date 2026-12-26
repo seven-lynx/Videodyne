@@ -27,6 +27,39 @@ class SlimEpgTest {
     }
 
     @Test
+    fun aMusicEntryCarriesItsTracksAndTheBandDrawsThem() {
+        // `src/guide.js:guideEntry`: a music or radio entry answers `trk` as `[start, end, title, item]` per
+        // track, and the web's band draws one box per song at 24 px a minute over `now - 15m ... now + 2h`,
+        // a programme with no list falling back to its own half-hour box (`public/guideband.js`).
+        val text = """{"now":1000.0,"programmes":{"5":[{"id":77,"item":900,"start":900.0,"end":2700.0,
+          "title":"Midnight Gold","subtitle":"A track","trk":[[900,1080,"Al Green — Let's Stay Together",900],
+                                                              [1080,1320,"Nina Simone — Feeling Good",901]]}]}}"""
+        val p = json.decodeFromString<EpgResponse>(text).programmes["5"]!![0]
+        val tracks = MusicBand.tracks(p)
+        assertEquals(2, tracks.size)
+        assertEquals(1080.0, tracks[1].start, 0.0)
+        assertEquals("Nina Simone — Feeling Good", tracks[1].title)
+        assertEquals(901, tracks[1].item)
+        // a window clips a box that started before it, and drops one that ended before it
+        val cells = MusicBand.cells(p, 1000.0, 2000.0)
+        assertEquals(2, cells.size)
+        assertEquals(1000.0, cells[0].start, 0.0)
+        assertEquals(1080.0, cells[0].end, 0.0)
+        assertEquals(1320.0, cells[1].end, 0.0)
+        // no track list at all is the programme's own half-hour box, never a blank row
+        val bare = json.decodeFromString<Programme>("""{"id":78,"item":901,"start":1200.0,"end":3000.0,"title":"Jazz Hour"}""")
+        assertEquals(1, MusicBand.cells(bare, 1000.0, 4000.0).size)
+        assertEquals(1200.0, MusicBand.cells(bare, 1000.0, 4000.0)[0].start, 0.0)
+        // the band's channels are the medium the filter chips call music and radio, `medium || kind`
+        val chans = listOf(Channel(1, "TV", kind = "tv"), Channel(2, "Radio", kind = "radio"), Channel(3, "Videos", kind = "live", medium = "music"))
+        assertEquals(listOf(2, 3), MusicBand.channels(chans).map { it.id })
+        assertEquals(24.0, MusicBand.PX, 0.0)
+        assertEquals(900.0, MusicBand.BEFORE, 0.0)
+        assertEquals(7200.0, MusicBand.AFTER, 0.0)
+        assertEquals(900.0, MusicBand.TICK, 0.0)
+    }
+
+    @Test
     fun fullEntriesStillDecode() {
         val text = """{"now":1.0,"programmes":{"7":[{"id":1,"item":2,"start":0.0,"end":60.0,"movie":true,"title":"A Film","subtitle":"","season":null,"episode":null,"year":1999,"plot":"Plot","rating":null,"mpaa":"","genres":[]}]}}"""
         val p = json.decodeFromString<EpgResponse>(text).programmes["7"]!![0]

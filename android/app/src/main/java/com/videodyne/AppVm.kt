@@ -42,7 +42,7 @@ import okhttp3.Headers
 import java.util.UUID
 
 /** Where the D-pad focus is while the guide is open. */
-enum class Zone { GRID, TOOLBAR }
+enum class Zone { GRID, TOOLBAR, BAND }
 
 /**
  * What the screen is showing: the guide, or the library. A mode rather than a page, because the guide is
@@ -150,6 +150,10 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     /** Whether the rotation on air may be cut to its next track: the server's answer, never a clock of ours. */
     var canNext by mutableStateOf(false)
     var sheet by mutableStateOf<Sheet?>(null)
+
+    // ---- the music band under the guide: its own cursor and its own scale ----------------
+    var bandCh by mutableIntStateOf(0)
+    var bandCell by mutableIntStateOf(0)
 
     // ---- the file's own tracks, and the choice the menu makes ---------------------
     var vodTracks by mutableStateOf<Tracks?>(null)
@@ -724,11 +728,43 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     fun currentProgramme(ch: Channel?, at: Double = nowSec) = ch?.let { programmes[it.id]?.firstOrNull { p -> p.airsAt(at) } }
     fun nextProgramme(ch: Channel?, at: Double = nowSec) = ch?.let { programmes[it.id]?.firstOrNull { p -> p.start > at } }
 
+    // ---- the music band ----------------------------------------------------------
+    /** The music and radio channels in the filter, by the rule the chips use (`medium || kind`). */
+    fun bandChannels(): List<Channel> = MusicBand.channels(channels)
+
+    /** One channel's boxes across the band's window: every programme's tracks, clipped and in time order. */
+    fun bandCells(ch: Channel): List<BandCell> {
+        val from = nowSec - MusicBand.BEFORE
+        val to = nowSec + MusicBand.AFTER
+        return programmes[ch.id].orEmpty().flatMap { MusicBand.cells(it, from, to) }.sortedBy { it.start }
+    }
+
+    /** Enter the band from the last guide row: the channel there, and the box that is on air now. */
+    fun enterBand() {
+        if (bandChannels().isEmpty()) return
+        bandCh = 0
+        bandCell = bandCells(bandChannels()[0]).indexOfFirst { it.start <= nowSec && it.end > nowSec }.coerceAtLeast(0)
+        zone = Zone.BAND
+    }
+
+    /** One box: the programme that holds that track, tuned to and asked about - the half hour's own card. */
+    fun openBandCell() {
+        val ch = bandChannels().getOrNull(bandCh) ?: return
+        val cell = bandCells(ch).getOrNull(bandCell) ?: return
+        val prog = programmes[ch.id].orEmpty().firstOrNull { it.id == cell.program } ?: return
+        val row = channels.indexOfFirst { it.id == ch.id }
+        if (row >= 0) setSel(Sel(row, prog), snapView = false)
+        zone = Zone.GRID
+        openSheet(prog)
+    }
+
     // ---- keys ------------------------------------------------------------------
     /** @return true if the key was consumed. Called from Activity.dispatchKeyEvent (ACTION_DOWN only). */
     fun onKey(code: Int, repeat: Int): Boolean {
         if (showSettings) return false // the settings screen uses normal focus navigation
         if (sheet != null) return sheetKey(code, repeat) // the sheet over the guide owns Back, OK and the arrows
+        // the music band under the guide has its own cursor: one box per track, one press for its card
+        if (zone == Zone.BAND && mode == Mode.GUIDE && guideVisible) return bandKey(code, repeat)
         if (allChannels.isEmpty() && mode == Mode.GUIDE) {
             return when (code) {
                 KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> { openSettings(); true }
@@ -1404,7 +1440,12 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
                 // already on the top row: move up into the filter chips / Settings button
                 if (up.ch == sel.ch) { zone = Zone.TOOLBAR; toolbarIdx = visibleFilters.indexOf(filter).coerceAtLeast(0) } else setSel(up, false)
             }
-            KeyEvent.KEYCODE_DPAD_DOWN -> setSel(nav.down(sel, now), false)
+            KeyEvent.KEYCODE_DPAD_DOWN -> {
+                val next = nav.down(sel, now)
+                // past the last row is the music band, when the filter holds one
+                if (next.ch == sel.ch && sel.ch >= channels.size - 1 && bandChannels().isNotEmpty()) enterBand()
+                else setSel(next, false)
+            }
             // rewind / fast-forward step through the filter chips from anywhere in the guide (no need to climb to the top row)
             KeyEvent.KEYCODE_MEDIA_REWIND, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> {
                 val list = visibleFilters
@@ -1433,6 +1474,32 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         }
         return true
     }
+
+    /**
+     * The music band's keys: left and right walk the boxes of the channel under the cursor, up and down walk
+     * the channels, OK opens the card for the half hour that holds the box, and Up from the first channel
+     * returns to the last guide row. Back leaves the band the same way.
+     */
+    private fun bandKey(code: Int, repeat: Int): Boolean {
+        val chans = bandChannels()
+        if (chans.isEmpty()) { zone = Zone.GRID; return false }
+        when (code) {
+            KeyEvent.KEYCODE_DPAD_LEFT -> bandCell = (bandCell - 1).coerceAtLeast(0)
+            KeyEvent.KEYCODE_DPAD_RIGHT -> bandCell = (bandCell + 1).coerceAtMost((bandCells(chans[bandCh.coerceIn(0, chans.lastIndex)]).size - 1).coerceAtLeast(0))
+            KeyEvent.KEYCODE_DPAD_DOWN -> if (bandCh < chans.lastIndex) { bandCh++; bandCell = 0 }
+            KeyEvent.KEYCODE_DPAD_UP -> if (bandCh == 0) { zone = Zone.GRID; setSel(Sel((channels.size - 1).coerceAtLeast(0), null), snapView = false) } else { bandCh--; bandCell = 0 }
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
+            KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_MEDIA_PLAY -> if (repeat == 0) openBandCell()
+            KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_GUIDE -> zone = Zone.GRID
+            KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SETTINGS -> openSettings()
+            else -> return false
+        }
+        return true
+    }
+
+    /** A cell's own programme, for the band's box: the one whose span holds the track's start. */
+    fun bandProgramme(ch: Channel, cell: BandCell): Programme? =
+        programmes[ch.id].orEmpty().firstOrNull { it.id == cell.program }
 
     /** Keys while the focus is on the filter chips, the library entry and the Settings button above the guide. */
     private fun toolbarKey(code: Int, repeat: Int): Boolean {

@@ -2,6 +2,11 @@ package com.videodyne
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonPrimitive
 
 @Serializable
 data class Channel(
@@ -32,6 +37,8 @@ data class Programme(
     val rating: Double? = null,
     val mpaa: String? = null,
     val genres: List<String> = emptyList(),
+    // a music or radio programme's track list, as `src/guide.js:guideEntry` answers it: [start, end, title, item]
+    val trk: List<List<JsonElement>> = emptyList(),
 ) {
     fun airsAt(t: Double) = start <= t && end > t
 }
@@ -214,6 +221,57 @@ object Episodes {
     fun name(e: Episode): String {
         val where = if (e.season != null && e.episode != null) "S${e.season}E${e.episode}" else ""
         return listOf(where, e.title.ifBlank { "Untitled" }).filter { it.isNotBlank() }.joinToString(" · ")
+    }
+}
+
+/**
+ * The music band under the guide's grid: every music and radio channel, one box per track on its own scale.
+ *
+ * Pure arithmetic, so a test drives it with no screen (`public/guideband.js` is the web's copy of the same
+ * numbers). The band's window is `now - 15m ... now + 2h`, `trk` is the track list the server already answers
+ * for those channels, and a programme with no list is its own half-hour box so a row is never blank.
+ */
+data class BandTrack(val start: Double, val end: Double, val title: String, val item: Int)
+
+data class BandCell(val program: Int, val at: Double, val title: String, val start: Double, val end: Double)
+
+object MusicBand {
+    /** px per minute on the band's own axis; the grid above stays at its `dpPerMin`.
+     */
+    const val PX = 24.0
+    /** Seconds between the band's axis ticks (15 minutes). */
+    const val TICK = 15.0 * 60
+    /** The band starts 15 minutes before now, and ends two hours after. */
+    const val BEFORE = 15.0 * 60
+    const val AFTER = 2.0 * 3600
+
+    /** music/radio channels, by the same rule the filter chips use (`medium || kind`). */
+    fun medium(c: Channel): String = c.medium?.takeIf { it.isNotBlank() } ?: c.kind
+
+    fun channels(list: List<Channel>): List<Channel> =
+        list.filter { medium(it) == "music" || medium(it) == "radio" }
+
+    /** One programme's track list, read from the `[start, end, title, item]` arrays the guide sends. */
+    fun tracks(p: Programme): List<BandTrack> = p.trk.mapNotNull { row ->
+        if (row.size < 3) return@mapNotNull null
+        val start = row[0].jsonPrimitive.doubleOrNull ?: return@mapNotNull null
+        val end = row[1].jsonPrimitive.doubleOrNull ?: return@mapNotNull null
+        BandTrack(start, end, row[2].jsonPrimitive.contentOrNull.orEmpty(), row.getOrNull(3)?.jsonPrimitive?.intOrNull ?: 0)
+    }
+
+    /**
+     * One programme's boxes across the window: each track clipped to it, dropped when it falls outside, and
+     * the programme's own half-hour box when it carries no list at all.
+     */
+    fun cells(p: Programme, from: Double, to: Double): List<BandCell> {
+        fun box(start: Double, end: Double, title: String, at: Double): BandCell? {
+            val a = maxOf(start, from)
+            val b = minOf(end, to)
+            return if (b > a) BandCell(p.id, at, title, a, b) else null
+        }
+        val list = tracks(p).mapNotNull { box(it.start, it.end, it.title, it.start) }
+        if (list.isNotEmpty()) return list
+        return listOfNotNull(box(p.start, p.end, p.title, p.start))
     }
 }
 

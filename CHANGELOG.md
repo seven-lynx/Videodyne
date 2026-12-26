@@ -11,6 +11,13 @@ here.
 
 ## [Unreleased]
 
+- **The Android TV app offers the next episode when one ends.** The end of an episode draws a card naming the
+  one after it in the series' own order, with **Play now** and **Cancel**: Play starts it with the voices,
+  subtitle and rate the last one played with, and Cancel keeps the stopped picture and puts the card away. A
+  film and the last episode of a series draw nothing, and nothing plays by itself - a file is something the
+  viewer asks for. Proved by `android\gradlew.bat -p android :app:testTvDebugUnitTest`; the card has not been
+  drawn on a television.
+
 - **The Android TV app plays a film at 0.5x, 1x, 1.25x, 1.5x or 2x.** The rewind and fast-forward keys step the
   five rates, the banner says the rate it is playing at, and a pause, a seek or a source change keeps it.
   A live channel is untouched: its rate belongs to the catch-up band that closes drift nobody asked for, so
