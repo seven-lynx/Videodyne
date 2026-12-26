@@ -22,6 +22,8 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `969a861` | 2026-12-26 | `show: 77-swp4/09-s9` | S9 — the Android lint gate, decided and documented (#223) |
+| `76685c2` | 2026-12-26 | `show: 142-commit-log/04-squash-head` | The squash head has its row (#416) |
 | `2455372` | 2026-12-26 | `show: 142-commit-log/01-ledger` | 142-commit-log: The commit log the gate can read, and the lanes can fill (#415) |
 | `4ba5b8c` | 2026-12-26 | `show: 141-installer-check-isolation/01-test-identity` | 141-installer-check-isolation: The installer check cannot touch the real install (#414) |
 | `36ba3bc` | 2026-12-26 | `show: 137-client-parity-fixes/17-phone-watchlist` | Android phone: the eight client-parity fixes (#413) |
