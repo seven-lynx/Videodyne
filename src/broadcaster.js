@@ -6,7 +6,7 @@
 // playable behind, and every command and stderr line passes `hideKeys` before it is logged.
 
 import { spawn } from 'node:child_process';
-import { videoCodec, videoTail, globalArgs } from './hw.js';
+import { videoCodec, videoTail, globalArgs, bitrateFor } from './hw.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { cfg, hideKeys } from './config.js';
@@ -27,6 +27,8 @@ import { isYtPath, playableFor, forgetYt } from './youtube.js';
 import { getBlockAt, ensureChannelSchedule, skipBreak as cutBreak, nextTrack as cutNext } from './scheduler.js';
 
 const SEG_SECONDS = 4;
+const AUDIO_GROUP = 'aud';
+const AUDIO_CODEC_KBPS = 128;
 const probeMemo = new Map(); // file -> { at, info }: remembering what a file contains saves a slow network-share round trip on every tune-in
 async function probeFile(file) {
   const hit = probeMemo.get(file);
@@ -71,6 +73,60 @@ async function serverLyrics(db, stored) {
 // media-server stream URLs carry the API key, token or salt (see `src/config.js`), so they are redacted here too:
 // this module keeps exporting it because the broadcaster is where a URL reaches ffmpeg's command line.
 export { hideKeys };
+
+/** The segments one HLS media playlist lists, in order: `{ dur, file }` for every EXTINF + URI pair. */
+export function parseHlsSegments(text) {
+  const found = [];
+  const lines = String(text ?? '').split('\n');
+  for (let i = 0; i < lines.length - 1; i++) {
+    const m = lines[i].match(/^#EXTINF:([\d.]+)/);
+    if (m && /\.ts\s*$/.test(lines[i + 1])) found.push({ dur: parseFloat(m[1]), file: lines[i + 1].trim() });
+  }
+  return found;
+}
+
+/** The audio streams to publish, chosen track first so rendition 0 is the one `choose()` picked. */
+export function audioOrder(audio = [], picked = 0) {
+  const n = audio.length;
+  if (!n) return [];
+  const first = Number.isInteger(picked) && picked >= 0 && picked < n ? picked : 0;
+  return [first, ...Array.from({ length: n }, (_, i) => i).filter((i) => i !== first)];
+}
+
+/** One video variant plus one AAC rendition per audio stream, the group ffmpeg writes as EXT-X-MEDIA. */
+export function varStreamMap(count = 1) {
+  const n = Math.max(1, Number(count) || 1);
+  const parts = [`v:0,agroup:${AUDIO_GROUP},name:v`];
+  for (let i = 0; i < n; i++) parts.push(`a:${i},agroup:${AUDIO_GROUP},name:a${i}${i === 0 ? ',default:yes' : ''}`);
+  return parts.join(' ');
+}
+
+/** The live master playlist: every audio rendition, then the video variant that carries the group. */
+export function masterPlaylist(tracks = [], { bandwidth = 0, width = 0, height = 0 } = {}) {
+  const list = tracks.length ? tracks : [{ name: 'Default', lang: '' }];
+  const esc = (s) => String(s ?? '').replace(/["\r\n]/g, ' ').trim();
+  const lines = ['#EXTM3U', '#EXT-X-VERSION:3'];
+  list.forEach((t, i) => {
+    const name = esc(t.name || (i === 0 ? 'Default' : `Track ${i + 1}`)) || `Track ${i + 1}`;
+    const lang = t.lang ? `,LANGUAGE="${esc(t.lang)}"` : '';
+    lines.push(`#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="${AUDIO_GROUP}",NAME="${name}"${lang},DEFAULT=${i === 0 ? 'YES' : 'NO'},AUTOSELECT=${i === 0 ? 'YES' : 'NO'},URI="index.m3u8?r=a${i}"`);
+  });
+  const rate = (Number(bandwidth) || 0) + AUDIO_CODEC_KBPS * list.length;
+  lines.push(`#EXT-X-STREAM-INF:BANDWIDTH=${rate * 1000},RESOLUTION=${width}x${height},CODECS="avc1.4d401f,mp4a.40.2",AUDIO="${AUDIO_GROUP}"`, 'index.m3u8?r=v');
+  return lines.join('\n') + '\n';
+}
+
+/** Put the viewer and key on the rendition URIs a master names, and the key on every segment URI. */
+export function rewritePlaylist(text, { key = '', v = '' } = {}) {
+  let out = String(text ?? '');
+  const q = [v && `v=${encodeURIComponent(v)}`, key && `key=${encodeURIComponent(key)}`].filter(Boolean).join('&');
+  if (q) {
+    out = out.replace(/URI="(index\.m3u8\?r=[a-z][a-z0-9]*)"/g, (_, u) => `URI="${u}&${q}"`)
+      .replace(/^(index\.m3u8\?r=[a-z][a-z0-9]*)$/gm, `$1&${q}`);
+  }
+  if (key) out = out.replace(/^(.*\.ts)$/gm, `$1?key=${encodeURIComponent(key)}`);
+  return out;
+}
 
 const PARKED_CAP = 200;  // files the OS is holding: the live window is bounded, so this is slack, not a target
 const PARKED_TRIES = 10; // syncs a parked file is retried in before it is reported and left to the shutdown
@@ -152,7 +208,8 @@ export class Broadcaster {
     this.db = db; this.id = channelId; this.onStop = onStop;
     this.tag = `${channelId}_${++instances}`;
     this.dir = path.join(cfg.tmpDir, 'live', this.tag);
-    this.segs = [];        // { g, file, dur, disc, discBefore }
+    this.segs = [];        // { g, file, dur, audio, disc, discBefore } - file is the video variant, audio[] the renditions
+    this.audioTracks = []; // channel-wide audio rendition metadata: { name, lang }, index = rendition
     this.gCounter = 0; this.discCounter = 0;
     this.runs = []; this.runNo = 0; this.proc = null;
     this.retire = createReaper(); // segments the OS would not release yet: see createReaper
@@ -252,15 +309,42 @@ export class Broadcaster {
   // ---- playlist ---------------------------------------------------------
 
   sync() {
+    const read = (file) => { try { return parseHlsSegments(fs.readFileSync(file, 'utf8')); } catch { return []; } };
     for (const r of this.runs) {
-      let text;
-      try { text = fs.readFileSync(r.playlist, 'utf8'); } catch { continue; }
-      const found = [];
-      const lines = text.split('\n');
-      for (let i = 0; i < lines.length - 1; i++) {
-        const m = lines[i].match(/^#EXTINF:([\d.]+)/);
-        if (m && /\.ts\s*$/.test(lines[i + 1])) found.push({ dur: parseFloat(m[1]), file: lines[i + 1].trim() });
+      if (Array.isArray(r.renditions)) {
+        const found = {};
+        for (const rd of r.renditions) found[rd.key] = read(rd.playlist);
+        const video = found.v || [];
+        if (video.length && !this.segs.length) this.mark('seg1');
+        if (Array.isArray(r.audios)) {
+          for (let i = 0; i < r.audios.length; i++) {
+            const a = r.audios[i] || {};
+            const prev = this.audioTracks[i] || {};
+            this.audioTracks[i] = {
+              name: a.name || prev.name || (i === 0 ? 'Default' : `Track ${i + 1}`),
+              lang: a.lang ?? prev.lang ?? '',
+            };
+          }
+        }
+        if (!this.audioTracks.length) this.audioTracks = [{ name: 'Default', lang: '' }];
+        const akeys = r.renditions.map((rd) => rd.key).filter((k) => k !== 'v');
+        const slots = Math.max(this.audioTracks.length, akeys.length);
+        while (this.audioTracks.length < slots) this.audioTracks.push({ name: `Track ${this.audioTracks.length + 1}`, lang: '' });
+        for (let k = r.count; k < video.length; k++) {
+          const disc = k === 0 && this.gCounter > 0;
+          const audio = Array.from({ length: slots }, (_, i) => {
+            const list = found[`a${i}`] || [];
+            return (list[k] || list[list.length - 1] || found.a0?.[k] || found.a0?.[found.a0.length - 1] || video[k]).file;
+          });
+          this.segs.push({ g: this.gCounter++, file: video[k].file, dur: video[k].dur, audio, disc, discBefore: this.discCounter });
+          if (disc) this.discCounter++;
+          r.produced += video[k].dur;
+        }
+        r.count = video.length;
+        continue;
       }
+      // A run recorded before the master playlist carried one media playlist, and a test fixture still does.
+      const found = read(r.playlist);
       if (found.length && !this.segs.length) this.mark('seg1');
       for (let k = r.count; k < found.length; k++) {
         const disc = k === 0 && this.gCounter > 0;
@@ -273,26 +357,33 @@ export class Broadcaster {
     if (this.segs.length >= 3) this.mark('seg3');
     this.runs = this.runs.filter((r) => !(r.ended && r.synced));
     for (const r of this.runs) if (r.ended) r.synced = true;
-    // drop old segments (and their files); one the OS still holds is parked and retried on the next sync
+    // drop old segments (and every rendition's files); one the OS still holds is parked and retried on the next sync
     while (this.segs.length > this.windowSegs + 6) {
       const old = this.segs.shift();
-      this.retire.drop(path.join(this.dir, old.file));
+      for (const f of new Set([old.file, ...(old.audio || [])])) this.retire.drop(path.join(this.dir, f));
     }
     this.retire.drain();
   }
 
   get ready() { this.sync(); return this.segs.length; }
 
-  playlist() {
+  /** No `kind`: the master when renditions exist, else one media playlist. `'v'` / `'aN'`: that rendition's media playlist. */
+  playlist(kind) {
     this.sync();
     const w = this.segs.slice(-this.windowSegs);
     if (!w.length) return null;
+    if (!kind && w.some((s) => Array.isArray(s.audio) && s.audio.length)) {
+      return masterPlaylist(this.audioTracks, { bandwidth: bitrateFor(cfg.height).kbps, width: cfg.width, height: cfg.height });
+    }
+    const ai = kind && kind !== 'v' ? Number(String(kind).slice(1)) : -1;
+    if (kind && kind !== 'v' && !(Number.isInteger(ai) && ai >= 0)) return null;
     const lines = ['#EXTM3U', '#EXT-X-VERSION:3',
       `#EXT-X-TARGETDURATION:${Math.ceil(Math.max(SEG_SECONDS, ...w.map((s) => s.dur)))}`,
       `#EXT-X-MEDIA-SEQUENCE:${w[0].g}`, `#EXT-X-DISCONTINUITY-SEQUENCE:${w[0].discBefore}`];
     for (const s of w) {
       if (s.disc) lines.push('#EXT-X-DISCONTINUITY');
-      lines.push(`#EXTINF:${s.dur.toFixed(3)},`, s.file);
+      const file = ai >= 0 ? (s.audio?.[ai] ?? s.audio?.[0] ?? s.file) : s.file;
+      lines.push(`#EXTINF:${s.dur.toFixed(3)},`, file);
     }
     return lines.join('\n') + '\n';
   }
@@ -362,7 +453,7 @@ export class Broadcaster {
             ? await this.runPromo(plan, dur, info.hasAudio, burst)
             : ['track', 'talk'].includes(plan.meta?.kind)
               ? await this.runAudio(plan, dur, burst)
-              : await this.runContent(plan.file, plan.offset, dur, info.hasAudio, burst, plan.meta, plan.content ? selectStreams(plan.file, info, { ...getSettings(this.db), audioPref: plan.audioPref }) : null, plan.ad?.gain || 0);
+              : await this.runContent(plan.file, plan.offset, dur, info.hasAudio, burst, plan.meta, plan.content ? selectStreams(plan.file, info, { ...getSettings(this.db), audioPref: plan.audioPref }) : null, plan.ad?.gain || 0, info);
           ok = produced > 0.5;
         }
       }
@@ -605,7 +696,7 @@ export class Broadcaster {
     return stageAsset(dir, file);
   }
 
-  runContent(file, offset, dur, hasAudio, burst, meta, pick = null, gain = 0) {
+  runContent(file, offset, dur, hasAudio, burst, meta, pick = null, gain = 0, info = null) {
     const e = this.encodeArgs();
     let vf = e.vf;
     // preferred-language audio track, and subtitles burned in when the file has no audio in that language (see streams.js)
@@ -640,9 +731,18 @@ export class Broadcaster {
     // filter string is byte-identical to what it was before this existed.
     const quiet = Number(gain) || 0;
     const af = 'aresample=48000:async=1:first_pts=0,aformat=channel_layouts=stereo';
-    args.push('-t', dur.toFixed(3), '-map', '0:v:0', '-map', hasAudio ? `0:a:${pick?.audio || 0}` : '1:a:0',
-      '-vf', this.withBug(vf, e.tail), '-af', quiet ? `volume=${quiet}dB,${af}` : af, ...e.codec);
-    return this.runFfmpeg(args);
+    args.push('-t', dur.toFixed(3), '-map', '0:v:0');
+    const order = hasAudio && info?.audio?.length ? audioOrder(info.audio, pick?.audio ?? 0) : [pick?.audio || 0];
+    if (hasAudio && info?.audio?.length) for (const idx of order) args.push('-map', `0:a:${idx}`);
+    else args.push('-map', hasAudio ? `0:a:${order[0]}` : '1:a:0');
+    args.push('-vf', this.withBug(vf, e.tail), '-af', quiet ? `volume=${quiet}dB,${af}` : af, ...e.codec);
+    const audios = hasAudio && info?.audio?.length
+      ? order.map((idx, i) => {
+        const a = info.audio[idx] || {};
+        return { name: a.title || (a.lang ? String(a.lang).toUpperCase() : `Track ${i + 1}`), lang: a.lang || '' };
+      })
+      : null;
+    return this.runFfmpeg(args, audios ? { audios } : undefined);
   }
 
   /** Filter graph for audio-only programming: cover art, now-playing text and a live waveform. Input 0 = audio, 1 = background, 2 = art. */
@@ -818,7 +918,7 @@ export class Broadcaster {
       '-t', dur.toFixed(2), '-map', '0:v', '-map', '1:a', '-vf', vf + e.tail, ...e.codec]);
   }
 
-  runFfmpeg(inputArgs) {
+  runFfmpeg(inputArgs, opts = {}) {
     return new Promise((resolve) => {
       if (this.stopped) return resolve(0); // stopped while deciding what to play next: never start an encoder nobody will stop
       // One entry per encoded piece, opened at the instant its PTS starts and closed by the same handler that
@@ -829,11 +929,19 @@ export class Broadcaster {
       const entry = piece ? { from: this.streamTime, to: null, planned: Number(piece.planned) || 0, kind: piece.kind || 'content', ad: piece.ad || null } : null;
       if (entry) this.timeline.push(entry);
       const no = ++this.runNo;
-      const run = { no, playlist: path.join(this.dir, `r${no}.m3u8`), count: 0, produced: 0, ended: false };
+      const audios = Array.isArray(opts?.audios) && opts.audios.length ? opts.audios : null;
+      const count = audios ? audios.length : 1;
+      const keys = ['v', ...Array.from({ length: count }, (_, i) => `a${i}`)];
+      const run = {
+        no, renditions: keys.map((key) => ({ key, playlist: path.join(this.dir, `r${no}_${key}.m3u8`) })),
+        count: 0, produced: 0, ended: false, ...(audios ? { audios } : {}),
+      };
       this.runs.push(run);
       const args = [...globalArgs(), ...inputArgs, '-output_ts_offset', this.streamTime.toFixed(3),
         '-f', 'hls', '-hls_time', String(SEG_SECONDS), '-hls_list_size', '0', '-hls_flags', 'independent_segments',
-        '-hls_segment_filename', path.join(this.dir, `r${no}_%05d.ts`), run.playlist];
+        '-hls_segment_filename', path.join(this.dir, `r${no}_%v_%05d.ts`),
+        '-var_stream_map', varStreamMap(count),
+        path.join(this.dir, `r${no}_%v.m3u8`)];
       const p = spawn(cfg.ffmpeg, args, { stdio: ['ignore', 'ignore', 'pipe'] });
       this.proc = p;
       this.dlog(`spawn run ${no}, stopped=${this.stopped}, dirExists=${fs.existsSync(this.dir)}`);
