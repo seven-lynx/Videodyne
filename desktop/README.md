@@ -178,3 +178,32 @@ the installer cannot inherit: plain Node (`payload/bin/node`), the server tree t
 (`src/`, `public/`, `tools/`, `node_modules/`), and a DejaVu font when the machine building it has one. Run
 it on its own with `node packaging/prepare.cjs --check` to see the plan without copying anything - it needs
 `npm ci` at the repository root first, since that is where `node_modules/` comes from.
+
+## Check an installer update
+
+An update over an installed copy has to keep `resources\bin`, the folder setup fetched ffmpeg, ffprobe,
+yt-dlp, Piper and its voices into. A built installer proves it here, on this machine, against a copy of
+the app that is not the one installed:
+
+```sh
+npm --prefix desktop run dist:check     # about five minutes, into desktop\dist-check
+node scripts\installer-bin-check.mjs    # install, update, compare, uninstall
+```
+
+`--dry-run` prints every command the check would run and touches nothing. `--installer <setup.exe>`
+points it at a build made earlier, and only a `VideodyneCheck-` setup is accepted. A full run installs
+twice, so give it about ten minutes.
+
+The app it installs is not this one. `packaging/electron-builder.check.yml` extends the release config and
+changes the identity: appId `com.videodyne.desktop.installercheck`, executable `videodyne-check.exe`,
+product name `VideodyneCheck`, and no Start Menu or desktop shortcut. Windows derives an uninstall key
+from that appId, so the test copy registers under its own key in a temporary folder and cannot see,
+close or replace the copy installed under `%LOCALAPPDATA%\Programs\Videodyne`. Nothing in the run
+exports, deletes or restores a registry entry or a shortcut; it uninstalls the test copy with that copy's
+own uninstaller when it is done. The check refuses to start when its target directory is the installed
+copy's folder or inside it, when the check build carries the real appId, or while a Videodyne process is
+running from the installed copy - close the app first.
+
+`test\installer-bin.test.js` is what a commit runs and what the segment gate holds: it reads
+`packaging\installer.nsh` and fails if the preserve hooks are gone. This check is the opt-in one, for a
+machine with a setup built and ten minutes to spare.

@@ -240,8 +240,6 @@ function main(argv) {
 
   const refusals = refusalFor({ dir, processPaths: processPaths(), installer: options.installer });
   if (checkGuid === realGuid) refusals.push('the check app id derives the real uninstall key, so the two apps would share one');
-  for (const reason of refusals) console.error(`refused: ${reason}`);
-  if (refusals.length > 0) return 1;
 
   console.log(`installer ${options.installer}`);
   console.log(`temp      ${dir}`);
@@ -255,8 +253,12 @@ function main(argv) {
     console.log(`then run ${options.installer} --updated /S /D=${dir}`);
     console.log(`then run ${dir}\\Uninstall videodyne-check.exe /S /currentuser`);
     console.log(`then remove ${base}`);
-    return 0;
   }
+  // The plan is printed before the refusals so a dry run still shows what the run would do; the refusals
+  // are what stops it either way, and a dry run that found one exits 1 rather than being read as a plan.
+  for (const reason of refusals) console.error(`refused: ${reason}`);
+  if (refusals.length > 0) return 1;
+  if (options.dryRun) return 0;
 
   mkdirSync(dir, { recursive: true });
   let removed = false;
