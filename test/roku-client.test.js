@@ -1327,3 +1327,58 @@ test('an episode that ends offers the next one, and a film or a last episode dra
   assert.match(read('source/net.brs'), /if name = "upNextPlay" then onNetUpNextPlay\(answers, ctx\)/,
     'the verdict for the card\'s Play reaches no handler');
 });
+
+test('music and radio channels draw one box per track on the band\'s own scale', () => {
+  // The web's grid is five px a minute, and the Music band under it is drawn at 24 with one box per song
+  // over `now - 15m ... now + 2h`, a programme with no track list falling back to its own half-hour box
+  // (`public/guideband.js`). The Roku drew a music or radio channel as an ordinary half-hour row. A
+  // television has no room under a filled 1080-pixel grid, so the band is the bottom of the channel list:
+  // the music and radio channels in the filter sort after the others and draw from `trk`, the track list
+  // `/api/epg` already answers for them (`src/guide.js:41`).
+  const guide = read('source/guide.brs');
+  assert.match(guide, /^function guideBandChannel\(ch as object\) as boolean/m,
+    'source/guide.brs has no guideBandChannel(), so the band cannot tell its channels from the grid');
+  assert.match(guide.match(/^function guideBandChannel\([\s\S]*?\nend function/m)[0],
+    /if guideMedium\(ch\) = "music" or guideMedium\(ch\) = "radio" then return true/,
+    'the band asks a question the filter chips would not answer the same way');
+  const apply = guide.match(/^function guideOrdered\([\s\S]*?\nend function/m)[0];
+  assert.match(apply, /if guideBandChannel\(ch\) then\s*\r?\n\s*band\.Push\(ch\)/,
+    'a music or radio channel stays up among the television rows');
+  assert.match(apply, /for each ch in band\s*\r?\n\s*list\.Push\(ch\)/,
+    'the band is collected but never reaches the row list');
+  // The scale is the web's own number, and the window starts fifteen minutes back so the axis reads as
+  // "what has been playing" rather than as a second copy of the grid's three hours.
+  const osd = read('source/view_osd.brs');
+  const draw = read('source/view_guide.brs');
+  assert.match(draw, /^function guideBandPx\(\) as integer\s*\r?\n\s*return 24/m,
+    'the band has no scale of its own, or it is not the 24 px per minute the web draws');
+  assert.match(draw, /^function guideBandBefore\(\) as dynamic\s*\r?\n\s*return 15 \* 60/m,
+    'the band\'s window does not start fifteen minutes back (public/guideband.js: BAND_BEFORE)');
+  assert.match(draw, /^function guideBandFrom\(\) as dynamic/m, 'nothing works out where the band begins');
+  assert.match(draw, /^sub drawBandCells\(/m, 'source/view_guide.brs has no drawBandCells()');
+  const band = draw.match(/^sub drawBandCells\([\s\S]*?\r?\nend sub/m)[0];
+  assert.match(band, /trk = fieldOf\(p, "trk", invalid\)/, 'the band never reads the track list the server sends');
+  assert.match(band, /if type\(trk\) = "roArray" and trk\.Count\(\) > 0 then/,
+    'a programme with no track list is read as one that has one');
+  assert.match(band, /drawBandBox\(/, 'the band draws no box');
+  const box = draw.match(/^function drawBandBox\([\s\S]*?\r?\nend function/m);
+  assert.ok(box, 'source/view_guide.brs has no drawBandBox()');
+  assert.match(box[0], /guideBandPx\(\)/, 'a band box is placed on a scale the band does not name');
+  assert.match(box[0], /if at < from then/, 'a track that has already played is dropped instead of clipped');
+  assert.match(box[0], /if p.end <= now then/, 'a track that has played is drawn as one that is on');
+  assert.match(box[0], /t\.accent/, 'the track playing now has no edge of its own');
+  // The fallback the web keeps: a programme with no tracks is its own half-hour box.
+  assert.match(band, /drawBandBox\(g, t, row, p, p\.start, p\.end, textOf\(fieldOf\(p, "title", ""\)\)/,
+    'a music row with no track list draws nothing at all');
+  // One row's cells are the band's, decided in drawRow() where every row's are.
+  assert.match(draw, /if guideBandChannel\(ch\) then\s*\r?\n\s*drawBandCells\(/, 'a band channel is drawn as a grid row');
+  assert.match(draw, /if guideBandShown\(\) then/, 'nothing says on the screen that these rows are on another scale');
+  // A radio channel's picture is the server's own: the cover art, the now-playing text, the live
+  // waveform and the lyric line are drawn into the encoded stream (src/broadcaster.js:648-683), so this
+  // channel opens the same HLS route as any other and draws nothing of its own over it.
+  const player = read('source/player.brs');
+  assert.doesNotMatch(player, /radioStyle|waveform|drawtext/, 'the player paints a radio look of its own');
+  assert.match(player, /url = apiLiveUrl\(m\.playingId\)/, 'a channel is opened from something but the live route');
+  assert.match(read('source/api.brs'), /function apiLiveUrl\(channelId as dynamic\) as string\s*\r?\n\s*return apiUrl\(apiPath\("live", channelId\)/,
+    'the live URL is not the route every channel shares');
+});

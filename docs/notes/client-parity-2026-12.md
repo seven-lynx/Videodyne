@@ -53,8 +53,8 @@ paths it names are under `public/`.
 | The access key as a header on every request (Android and web) and as `?key=` (Roku) | `public/app.js` | `source/api.brs` | `main/java/com/videodyne/Api.kt` | `main/java/com/videodyne/Api.kt` |
 | The watchlist rail and its Add to Watchlist button | `public/app.js` | `source/library.brs` | - gap | - gap |
 | A search box over the library | `public/app.js` | `source/library.brs`, `source/lib_keys.brs` | - gap | - gap |
-| The music band under the grid, on its own 24 px scale | `public/app.js` | - gap | - gap | - gap |
-| The radio screen: cover art, now playing, live waveform, lyrics | `public/app.js` | - gap | - gap | - gap |
+| The music band under the grid, on its own 24 px scale | `public/app.js` | `source/view_guide.brs`, `source/guide.brs` - the band is the bottom of the channel list, since a 1080 grid has no room under it | - gap | - gap |
+| The radio screen: cover art, now playing, live waveform, lyrics | `public/app.js` | `source/player.brs` - the server's own encoded picture, played like any channel | - gap | - gap |
 | Next song beside Skip Ads on a music or radio rotation | `public/app.js` | `source/player.brs`, `source/view_osd.brs` | - gap | - gap |
 | The subtitle and audio menu for the file being played | `public/app.js`, `GET /vod/:id/tracks` | - gap: the settings screen carries `subtitleMode`, not this file's tracks | - gap | - gap |
 | Playback speed, 0.5x to 2x | `public/app.js` | - stated: a `Video` node has no playback rate (the latency-ceiling bullet) | - gap | - gap |
@@ -150,7 +150,6 @@ implementation. None of these has a reason in `docs/CLIENTS.md`.
 
 - **Roku**: keeping a film on the device - the Download action, the On this device rail and the place written back as it plays. Reference `main/java/com/videodyne/DownloadStore.kt` and `phone/ui/PhoneDownloads.kt`.
 - **Roku**: the subtitle and audio menu for the file being played, from `GET /vod/:id/tracks`. Reference `public/app.js`.
-- **Roku**: the music band under the grid and the radio screen's cover art, now-playing text, waveform and lyrics. Reference `public/app.js`.
 
 ### Android TV
 

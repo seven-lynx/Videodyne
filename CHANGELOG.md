@@ -11,6 +11,14 @@ here.
 
 ## [Unreleased]
 
+- **The Roku's guide draws music and radio channels as a band of tracks.** Those rows now sort after the
+  television ones and place one box per track on the band's own 24-pixels-a-minute scale, starting fifteen
+  minutes back, so what has played, what is on and what comes next read as one line; a programme whose
+  track list has not arrived yet draws its half-hour box instead of nothing, and the hint under the grid
+  says the rows are on another scale. A radio station's cover art, now-playing text, live waveform and
+  lyric line are the server's own picture, which this channel plays like any other. Proved by
+  `node --test test/roku-client.test.js`; the band has not been seen on a Roku.
+
 - **The Roku offers the next episode when one ends.** The card names it **S2E3 - Title**, from the series
   page the episode was opened on, with **Play** and **X**; Play opens the next file through the verdict
   the server already answers, and X keeps the stopped picture. A film and the last episode of a series

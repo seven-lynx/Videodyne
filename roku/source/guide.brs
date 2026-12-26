@@ -124,6 +124,14 @@ function guideMedium(ch as object) as string
     return textOf(fieldOf(ch, "kind", "tv"))
 end function
 
+' The two media whose schedules are tracks rather than programmes, and so the two the guide draws on the
+' band's own scale instead of the grid's (view_guide.brs: drawBandCells). One question, asked by the row
+' order here and by the paint there, so a channel cannot sit in the grid while being drawn as a band row.
+function guideBandChannel(ch as object) as boolean
+    if guideMedium(ch) = "music" or guideMedium(ch) = "radio" then return true
+    return false
+end function
+
 ' The fixed chips of Filters.kt plus one per channel group the owner set, in the order the toolbar
 ' draws them. A chip the server has no channel for is dropped, except the one the guide is filtered by.
 function guideChips() as object
@@ -181,19 +189,37 @@ end function
 ' Apply the chip to the full list, and fall back to All when it would empty the guide - the TV app does
 ' the same, so a chip can never leave a viewer looking at nothing.
 sub guideApplyFilter()
-    list = []
-    for each ch in m.allCh
-        if guideMatches(m.filterId, ch) then list.Push(ch)
-    end for
+    list = guideOrdered(m.filterId)
     if list.Count() = 0 and m.filterId <> "all" then
         m.filterId = "all"
         apiSave("filter", "all")
-        list = m.allCh
+        list = guideOrdered("all")
     end if
     m.channels = list
     m.selRow = clampInt(m.selRow, 0, list.Count() - 1)
     guideSelectRow(m.selRow)
 end sub
+
+' The channels a chip keeps, in the order the guide draws them: every other channel as the server sent
+' it, then the band's own (guideBandChannel) in that same order. A television has no room under a filled
+' 1080-pixel grid, so the band is the bottom of the list rather than a strip under the rows.
+function guideOrdered(chipId as string) as object
+    list = []
+    band = []
+    for each ch in m.allCh
+        if guideMatches(chipId, ch) then
+            if guideBandChannel(ch) then
+                band.Push(ch)
+            else
+                list.Push(ch)
+            end if
+        end if
+    end for
+    for each ch in band
+        list.Push(ch)
+    end for
+    return list
+end function
 
 sub guideSetFilter(chipId as string)
     m.filterId = chipId
