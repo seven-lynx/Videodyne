@@ -817,11 +817,14 @@ export function registerVod(app, db, { probe: pr = probe, spawn: sp = spawn, log
     }
     const r = s.rung;
     const width = Math.max(2, Math.round((r.height * 16 / 9) / 2) * 2);
+    // A player that logs in with `?key=` does not pass the key on to what a playlist names, so the
+    // variant line carries it - the rule the live route keeps for each segment line (`src/server.js`).
+    const key = req.query?.key ? `?key=${encodeURIComponent(req.query.key)}` : '';
     const manifest = `#EXTM3U
 #EXT-X-VERSION:7
 #EXT-X-INDEPENDENT-SEGMENTS
 #EXT-X-STREAM-INF:BANDWIDTH=${r.bitrate * 1000},RESOLUTION=${width}x${r.height},NAME="${r.height}p"
-/vod/${req.params.id}/hls/${s.id}/index.m3u8
+/vod/${req.params.id}/hls/${s.id}/index.m3u8${key}
 `;
     return reply.type('application/vnd.apple.mpegurl').header('cache-control', 'no-store').send(manifest);
   });
@@ -837,6 +840,15 @@ export function registerVod(app, db, { probe: pr = probe, spawn: sp = spawn, log
       return name === 'index.m3u8'
         ? reply.code(503).header('retry-after', '1').send({ error: 'the HLS stream is still starting' })
         : reply.code(404).send({ error: 'no such HLS file' });
+    }
+    if (name === 'index.m3u8' && req.query?.key) {
+      // The same rule one level down: the init segment and every fragment are relative names in the
+      // media playlist, and a relative URL drops the query string the player came in with.
+      const k = `?key=${encodeURIComponent(req.query.key)}`;
+      const pl = fs.readFileSync(file, 'utf8')
+        .replace(/URI="(init\.mp4)"/g, `URI="$1${k}"`)
+        .replace(/^(seg\d+\.m4s)$/gm, `$1${k}`);
+      return reply.type('application/vnd.apple.mpegurl').header('cache-control', 'no-store').send(pl);
     }
     return reply.type(name.endsWith('.m3u8') ? 'application/vnd.apple.mpegurl' : 'video/mp4')
       .header('cache-control', 'no-store').send(fs.createReadStream(file));

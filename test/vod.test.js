@@ -41,7 +41,10 @@ function fresh(prefix) {
   /** an item that only has a path: a `yt:` address, a file the scan lost, a file another folder holds */
   const row = (library, p) => Number(db.prepare("INSERT INTO items(library_id,kind,path,title,runtime,probed) VALUES (?,'movie',?,'A Film',0,1)")
     .run(library, p).lastInsertRowid);
-  const done = () => { db.close?.(); fs.rmSync(dir, { recursive: true, force: true }); };
+  // A read stream the route opened can still hold its directory for a moment after the answer was
+  // written, and Windows refuses to remove a tree with a handle in it: retry rather than fail a case
+  // that has already passed its assertions.
+  const done = () => { db.close?.(); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }); };
   return { dir, root, db, lib, put, row, done };
 }
 
@@ -317,6 +320,24 @@ test('the HLS door honours the audio track and the subtitle a viewer picked', as
     assert.deepEqual(c.slice(c.indexOf('-map'), c.indexOf('-map') + 4), ['-map', '0:v:0', '-map', '0:a:0'],
       'an unusable index is mapped instead of falling back to the language choice');
     assert.equal(c.includes('copy'), false, 'the server\'s own subtitle setting no longer reaches the HLS stream');
+
+    // A password puts the key in the query string, and a player does not pass it on to what a playlist
+    // names: the master must carry it on its variant, and the media playlist on its init and every
+    // segment, or the variant and each fragment are refused 401 - the live route's rule, learned here.
+    const keyed = await app.inject({ method: 'GET', url: `/vod/${id}/hls/master.m3u8?remote=1&audio=1&subs=off&key=K3Y` });
+    assert.match(keyed.body, /\/vod\/\d+\/hls\/\d+\/index\.m3u8\?key=K3Y/,
+      'the variant the master names carries no key, so a passworded server refuses it');
+    const sid = Number(/\/hls\/(\d+)\/index\.m3u8/.exec(keyed.body)[1]);
+    const sessionDir = path.join(dir, 'hls', `${id}_${sid}`);
+    fs.mkdirSync(sessionDir, { recursive: true });
+    fs.writeFileSync(path.join(sessionDir, 'index.m3u8'),
+      '#EXTM3U\n#EXT-X-MAP:URI="init.mp4"\n#EXTINF:6.0,\nseg000000.m4s\n#EXTINF:6.0,\nseg000001.m4s\n#EXT-X-ENDLIST\n');
+    const media = await app.inject({ method: 'GET', url: `/vod/${id}/hls/${sid}/index.m3u8?key=K3Y` });
+    assert.match(media.body, /URI="init\.mp4\?key=K3Y"/, 'the init segment a keyed playlist names has no key');
+    assert.match(media.body, /^seg000000\.m4s\?key=K3Y$/m, 'a keyed playlist names a segment with no key');
+    assert.match(media.body, /^seg000001\.m4s\?key=K3Y$/m, 'only the first segment line carries the key');
+    const unkeyed = await app.inject({ method: 'GET', url: `/vod/${id}/hls/${sid}/index.m3u8` });
+    assert.equal(unkeyed.body.includes('key='), false, 'a playlist asked with no key has one written into it');
   } finally { stopVod(); await app.close(); done(); }
 });
 

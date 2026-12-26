@@ -19,6 +19,12 @@ here.
   direct-played when a track is asked for, since a copy cannot carry one. Proved by
   `node --test test/vod.test.js` and `node --test test/roku-client.test.js`; not walked on a Roku.
 
+- **The HLS film stream carries the access key into its playlists.** A player that logs in with `?key=`
+  does not pass it on to what a playlist names, so on a server with a password the variant, the init
+  segment and every fragment were refused; the master now names its variant with the key and the media
+  playlist names each of its segments with it, as the live route already did. Proved by
+  `node --test test/vod.test.js`.
+
 - **The Roku's guide draws music and radio channels as a band of tracks.** Those rows now sort after the
   television ones and place one box per track on the band's own 24-pixels-a-minute scale, starting fifteen
   minutes back, so what has played, what is on and what comes next read as one line; a program whose
