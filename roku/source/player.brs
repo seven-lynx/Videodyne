@@ -15,6 +15,10 @@ sub playerInit()
     m.resumeAt = 0
     m.canSkip = false
     m.canNext = false
+    ' The card at the end of an episode: what library.brs answered about the episode after this one, and
+    ' which of its two buttons is under the cursor. Cleared wherever a picture starts or stops, so it
+    ' never stands over a different film.
+    m.upNext = invalid
     m.retries = 0
     m.buffering = false
     m.bufferTicks = 0
@@ -75,6 +79,7 @@ sub playerTune(channelId as dynamic, fullscreen as boolean)
     m.baseline = invalid
     m.resumeAt = 0
     m.canSkip = false
+    m.upNext = invalid
     m.retries = 0
     m.buffering = true
     m.statusText = ""
@@ -211,6 +216,7 @@ sub playerShut()
     m.openedRect = invalid
     m.openedAt = 0
     m.inHole = false
+    m.upNext = invalid
     m.videoState = ""
 end sub
 
@@ -368,6 +374,14 @@ sub playerSettle()
     if m.endPending then
         m.endPending = false
         if m.playingVod <> invalid then
+            m.upNext = libUpNext()
+            ' An episode with a next one keeps the picture it stopped on and draws the card over it:
+            ' nothing starts by itself, and a film, or the last episode of a series, leaves as it did.
+            if m.upNext <> invalid then
+                m.buffering = false
+                render()
+                return
+            end if
             vodStop()
             m.mode = "library"
             m.guideVisible = true

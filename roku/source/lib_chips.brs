@@ -136,6 +136,7 @@ sub libRunAction()
         position = 0
     end if
     vodPlay(detail.id, position, duration, detail.title, container)
+    libMarkEpisode(detail)
 end sub
 
 ' The label an action is drawn with, and whether it is the one under the cursor.

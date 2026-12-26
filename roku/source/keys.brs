@@ -85,6 +85,11 @@ function handleOk() as boolean
         return true
     end if
     if m.playingVod <> invalid and not m.guideVisible then
+        ' The card over a picture that ended answers its own OK before the transport sees it.
+        if m.upNext <> invalid then
+            upNextPress()
+            return true
+        end if
         playerTogglePause()
         return true
     end if

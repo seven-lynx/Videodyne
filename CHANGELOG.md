@@ -11,6 +11,12 @@ here.
 
 ## [Unreleased]
 
+- **The Roku offers the next episode when one ends.** The card names it **S2E3 - Title**, from the series
+  page the episode was opened on, with **Play** and **X**; Play opens the next file through the verdict
+  the server already answers, and X keeps the stopped picture. A film and the last episode of a series
+  draw nothing, and nothing starts by itself. Proved by `node --test test/roku-client.test.js`; the card
+  has not been seen on a Roku.
+
 - **The Roku's settings screen carries Setup's two Channel assignment switches.** A title that fits several
   channels airs on every one of them or on the one whose tag is rarest, and the same film found in two
   libraries is kept twice, folded to one copy or folded to the folder copy - both are rows now, each

@@ -1241,3 +1241,89 @@ test('both channel-assignment switches are rows a Roku can reach', () => {
   assert.match(saved, /if whichKey = "channelOverlap" or whichKey = "duplicateItems" then[\s\S]*guideLoad\(\)/,
     'the guide keeps the plan the server had before the switch was written');
 });
+
+test('an episode that ends offers the next one, and a film or a last episode draws nothing', () => {
+  // The web player counts down **Up next in 10s** with **Play now** and **Cancel** at the end of an
+  // episode, drawn from the series' own order (`public/app.js`). The Roku ended on the last frame with
+  // no card and no way on. The card is built from the series page the episode was opened on - the one
+  // list this channel already holds - so the order it names is the order that page draws
+  // (`src/ondemand.js` orders a series by season, episode, id), and it is drawn over the stopped
+  // picture rather than starting anything: a film, and the last episode of a series, draw nothing.
+  const lib = read('source/library.brs');
+  const body = (name) => {
+    const hit = lib.match(new RegExp(`^(?:sub|function) ${name}\\([^)]*\\)[\\s\\S]*?\\r?\\nend (?:sub|function)`, 'm'));
+    assert.ok(hit, `source/library.brs has no ${name}()`);
+    return hit[0];
+  };
+  const next = body('libUpNext');
+  assert.match(next, /if Int\(fieldOf\(m\.playingVod, "showId", 0\)\) <= 0 then return invalid/,
+    'a film is given a card, and no film has a next episode');
+  assert.match(next, /Int\(fieldOf\(show, "id", 0\)\) <> Int\(fieldOf\(m\.playingVod, "showId", 0\)\)/,
+    'the card names an episode of a series that is not the one playing');
+  assert.match(next, /if season > wasSeason or \(season = wasSeason and number > wasNumber\) then/,
+    'the next episode is chosen by something other than the season and number the route orders by');
+  assert.match(lib, /^function libEpisodeTag\(/m, 'no helper spells S2E3 the way the card names it');
+  assert.match(body('libEpisodeTag'), /return "S" \+ Int\(season\)\.ToStr\(\) \+ "E" \+ Int\(number\)\.ToStr\(\)/,
+    'the card does not name the episode S2E3');
+  // A play from the series page is what stamps the series on the record the player keeps, because
+  // vodPlay() is handed a file and a container and nothing series-shaped (vod.brs).
+  assert.match(read('source/lib_chips.brs').match(/^sub libRunAction\(\)[\s\S]*?\nend sub/m)[0],
+    /vodPlay\(detail\.id, position, duration, detail\.title, container\)\s*\r?\n\s*libMarkEpisode\(detail\)/,
+    'the record of what is playing never learns which episode of which series it is');
+  const mark = body('libMarkEpisode');
+  assert.match(mark, /if Int\(fieldOf\(m\.playingVod, "item", 0\)\) <> Int\(fieldOf\(detail, "id", 0\)\) then return/,
+    'a page that is not the file on screen is stamped onto it');
+  assert.match(mark, /m\.playingVod\.showId = Int\(fieldOf\(detail, "showId", 0\)\)/,
+    'the series of the episode is never kept');
+  // The end of a film is where the card goes up, and the picture is not let go.
+  const player = read('source/player.brs');
+  const settle = player.match(/^sub playerSettle\(\)[\s\S]*?\nend sub/m)[0];
+  assert.match(settle, /if m\.playingVod <> invalid then\s*\r?\n\s*m\.upNext = libUpNext\(\)/,
+    'the player never asks which episode follows the one that just ended');
+  const ended = settle.slice(settle.indexOf('if m.endPending then'));
+  assert.ok(ended.indexOf('m.upNext = libUpNext()') < ended.indexOf('vodStop()'),
+    'the film is stopped and the library painted before the card is considered');
+  assert.match(ended, /if m\.upNext <> invalid then[\s\S]*?render\(\)[\s\S]*?return/,
+    'an episode with a next one leaves the picture for the library instead of drawing the card');
+  assert.doesNotMatch(ended, /vodPlay\(/, 'the next episode starts by itself');
+  for (const name of ['playerInit', 'playerTune', 'playerShut']) {
+    assert.match(player.match(new RegExp(`^(?:sub|function) ${name}\\([\\s\\S]*?\\r?\\nend (?:sub|function)`, 'm'))[0],
+      /m\.upNext = invalid/, `${name}() leaves a card standing over the next picture`);
+  }
+  // The card: what it is, its tag and title, and two buttons, drawn before the banner's own timer.
+  const osd = read('source/view_osd.brs');
+  assert.match(osd, /^sub drawUpNext\(/m, 'source/view_osd.brs has no drawUpNext(), so nothing draws the card');
+  const card = osd.match(/^sub drawUpNext\([\s\S]*?\r?\nend sub/m)[0];
+  assert.match(card, /"Up next"/, 'the card does not say it is the next episode');
+  assert.match(card, /libEpisodeTag\(/, 'the card names the next episode without its season and number');
+  assert.match(card, /labels = \["Play", "X"\]/, 'the card does not carry both buttons');
+  assert.match(card, /Int\(fieldOf\(up, "sel", 0\)\)/, 'the card is drawn with no button under the cursor');
+  const render = osd.match(/^sub renderOsd\(\)[\s\S]*?\r?\nend sub/m)[0];
+  assert.match(render, /if m\.upNext <> invalid then[\s\S]*?drawUpNext\(o, m\.theme\)[\s\S]*?return/,
+    'the card is hidden by the banner\'s five-second window, or drawn under the film\'s own line');
+  // The two buttons: Left and Right choose, OK presses, and Back is the X.
+  const keys = read('source/keys_player.brs');
+  const film = keys.match(/^function filmKey\([\s\S]*?\nend function/m)[0];
+  assert.match(film, /if m\.upNext <> invalid then return upNextKey\(key\)/,
+    'the film\'s keys reach the card only by accident');
+  const upKey = keys.match(/^function upNextKey\([\s\S]*?\nend function/m);
+  assert.ok(upKey, 'source/keys_player.brs has no upNextKey()');
+  assert.match(upKey[0], /m\.upNext\.sel = 1 - m\.upNext\.sel/, 'neither button can be chosen');
+  assert.match(upKey[0], /if key = "back" then[\s\S]*m\.upNext = invalid/,
+    'Back does not keep the stopped picture');
+  assert.match(read('source/keys.brs'), /if m\.upNext <> invalid then\s*\r?\n\s*upNextPress\(\)/,
+    'OK on the card presses nothing');
+  const press = keys.match(/^sub upNextPress\(\)[\s\S]*?\nend sub/m);
+  assert.ok(press, 'source/keys_player.brs has no upNextPress()');
+  assert.match(press[0], /if m\.upNext\.sel = 0 then[\s\S]*libPlayUpNext\(\)/, 'Play on the card does not play it');
+  assert.match(press[0], /m\.upNext = invalid/, 'X leaves the card over the stopped picture');
+  // Play asks the same verdict a page's Play asks before it opens a file, and the answer reaches the
+  // player through the one switch that carries every answer.
+  const play = body('libPlayUpNext');
+  assert.match(play, /netGet\("upNextPlay", apiPath\("verdict", up\.id\)/, 'Play asks for no verdict for the file');
+  assert.match(body('onNetUpNextPlay'), /vodPlay\(id, 0, duration, textOf\(fieldOf\(ctx, "title", ""\)\), container\)/,
+    'the card\'s Play does not open the file the verdict named');
+  assert.match(body('onNetUpNextPlay'), /libMarkEpisode\(ctx\)/, 'the second episode forgets its own series');
+  assert.match(read('source/net.brs'), /if name = "upNextPlay" then onNetUpNextPlay\(answers, ctx\)/,
+    'the verdict for the card\'s Play reaches no handler');
+});
