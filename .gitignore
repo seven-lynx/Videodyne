@@ -23,7 +23,17 @@ desktop/build/dep-pins.nsh
 __pycache__/
 *.pyc
 
+# beta builds: a package staged for a tester carries the owner's server address and access key, so it is
+# protected like a secret. These shapes never belong in the tree, and neither does the local tooling tree
+# that builds them.
+*-beta.zip
+*-beta.apk
+*-beta.aab
+builds/beta/
+.videodyne-local/
+
 # the side-load package: built from roku/ by the command in roku/README.md, never a source file
+# (a pattern without a slash matches at any depth, so this covers roku/roku.zip as well)
 roku.zip
 # and the staging copy the Roku project's validator writes while it parses the channel
 roku/out/
