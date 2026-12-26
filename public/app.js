@@ -3230,6 +3230,14 @@ async function tabPlayback(body) {
     boolField(s, 'movieStudioChannels', 'Movie studio channels', 'e.g. a Warner Bros. film channel.'),
     numField(s, 'movieStudioMinFilms', 'Films needed for a studio channel', '', { min: 1 }),
     boolField(s, 'movieDecadeChannels', 'Movie decade channels', 'e.g. 1990s Cinema.'),
+    h('div', { class: 'row2' }, h('label', { style: 'width:280px' }, 'A title with two genres'),
+      h('select', { onchange: async (e) => { await put({ channelOverlap: e.target.value }); renderSetup(); } },
+        [['multi', 'Airs on every channel it fits'], ['single', 'Airs on one channel only']].map(([v, l]) => h('option', { value: v, selected: v === s.channelOverlap }, l))),
+      h('span', { class: 'note' }, 'A film tagged Horror and Comedy is on both channels by default. On one channel only, it goes where its tag is rarest, so a small genre keeps it instead of a big one swallowing it.')),
+    h('div', { class: 'row2' }, h('label', { style: 'width:280px' }, 'The same title in two libraries'),
+      h('select', { onchange: async (e) => { await put({ duplicateItems: e.target.value }); renderSetup(); } },
+        [['keep', 'Keep both copies'], ['oneCopy', 'Assign one copy'], ['preferLocal', 'Assign the folder copy']].map(([v, l]) => h('option', { value: v, selected: v === s.duplicateItems }, l))),
+      h('span', { class: 'note' }, 'One copy is assigned and the other keeps its row, so a rescan and a setting changed back both find it again. The folder copy wins over a media server copy when both exist.')),
     h('p', { class: 'note' }, 'Changes rebuild the channels and re-plan everything that has not aired yet. Stream quality is set with environment variables (VIDEODYNE_WIDTH, VIDEODYNE_HEIGHT, VIDEODYNE_CRF).'));
 }
 

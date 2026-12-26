@@ -11,6 +11,15 @@ here.
 
 ## [Unreleased]
 
+- **A title's second channel and a library's second copy are settings.** Setup > Playback gains two rows:
+  a film tagged Horror and Comedy airs on both channels by default, or - with *Airs on one channel only* -
+  on the one whose tag is rarest, read as the lowest total seconds and tie-broken by key so a rescan makes
+  the same choice. The same film found in two libraries is assigned twice by default, or once: *Assign one
+  copy* keeps the copy that was scanned first, *Assign the folder copy* prefers a folder library over a
+  media server. The copy that loses keeps its item row, so a rescan and a setting changed back both find it
+  again. A value outside the two enums is ignored and the previous setting stays. Proved by
+  `node --test test/overlap.test.js test/settings.test.js`.
+
 - **Plex channels sit in a block of their own.** A channel built from a Plex source leaves the local bands
   for the 1000s - films 1000-1999, television 2000-2999, and a thousand per kind after that - and keeps the
   plain name of the folder channel it mirrors, so a `Horror` from a folder and a `Horror` from Plex are two
