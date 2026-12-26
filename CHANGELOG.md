@@ -11,6 +11,15 @@ here.
 
 ## [Unreleased]
 
+- **An update stops deleting the tools it downloaded.** Installing a newer build over an existing one deleted
+  `resources\bin` - the encoder pair, `yt-dlp`, Piper and its voices - because electron-builder runs the
+  previous build's uninstaller before it copies anything, and that uninstaller removes the install folder
+  whole. Setup now sets that directory aside before the old uninstaller runs and renames it back once the new
+  files land, on a silent update (`--updated /S`, which the app's own updater uses) and on the wizard alike, so
+  the presets' skip-if-present checks find what is already there and fetch nothing; an uninstall still removes
+  it, as `docs/ENVIRONMENT.md` says. Proved by `node --test test/installer-bin.test.js` and by a real
+  install-update-install of a built setup in a temporary directory.
+
 - **The Roku's guide carries the channel playing under it.** A guide that comes up over a live channel now shows
   the picture in its header window - right for the two Satellite looks, left for the rest - on the one `Video` node
   the channel plays on, moved and resized by one function rather than a second node a Roku scene will not keep. OK

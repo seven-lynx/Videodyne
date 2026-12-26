@@ -76,6 +76,15 @@
 ; remove the Piper row because there is no build for it (`desktop/deps.js` pins nothing).
 !ifndef BUILD_UNINSTALLER
   !macro customInit
+    ; An install of a newer build runs the *previous* build's uninstaller first (electron-builder's
+    ; installSection.nsh:52), and that uninstaller removes $INSTDIR whole (uninstaller.nsh:169). Nothing
+    ; this build writes can reach a script already installed, so what the app fetched into resources\bin
+    ; leaves the directory before that call and comes back after the new files land (DepRestoreBin, from
+    ; customInstall). A silent install draws no page, which is why this is its hook: `/S` is the update
+    ; path electron-updater and the local-build install both take.
+    ${If} ${Silent}
+      Call DepKeepBin
+    ${EndIf}
     Push $0
     Push $1
     StrCpy $0 0
@@ -108,6 +117,8 @@
 ; the job later. The `!ifdef` keeps a build that turned the location page off from compiling a missing
 ; components page; without the page, the section defaults are ignored too.
 !macro customInstall
+  ; Outside the ${Silent} guard on purpose: a silent install is the update path this exists for.
+  Call DepRestoreBin
   !ifdef allowToChangeInstallationDirectory
     ${IfNot} ${Silent}
       Call DepInstallPicks
@@ -125,8 +136,10 @@
   Var DepInstallSection
 
   ; Set the built-in install section selected again: the components page applies the chosen install
-  ; type's SectionIn lists when it leaves, and that section is in none of them.
+  ; type's SectionIn lists when it leaves, and that section is in none of them. The same leave is the
+  ; last moment before the install section - and so before the old uninstaller - on the interactive path.
   Function DepKeepInstallSection
+    Call DepKeepBin
     Push $0
     SectionGetFlags $DepInstallSection $0
     IntOp $0 $0 | ${SF_SELECTED}
@@ -340,6 +353,44 @@
       Return
     ${EndIf}
     StrCpy $R8 "0"
+  FunctionEnd
+
+  ; Move what the app fetched out of $INSTDIR's way until the old uninstaller has finished. A sibling
+  ; directory, not a temp one: same volume, so this is one rename rather than a 440 MB copy, and it is
+  ; outside the tree the uninstaller deletes.
+  Function DepKeepBin
+    ${IfNot} ${FileExists} "$INSTDIR\resources\bin"
+      Return
+    ${EndIf}
+    ${If} ${FileExists} "$INSTDIR\..\${PRODUCT_NAME}-bin-keep"
+      ; a copy left beside the install by an earlier run is older than the one being kept now
+      RMDir /r "$INSTDIR\..\${PRODUCT_NAME}-bin-keep"
+    ${EndIf}
+    ClearErrors
+    Rename "$INSTDIR\resources\bin" "$INSTDIR\..\${PRODUCT_NAME}-bin-keep"
+    ${If} ${Errors}
+      DetailPrint "Could not set resources\bin aside; the old uninstaller may remove the downloaded tools."
+    ${EndIf}
+  FunctionEnd
+
+  ; Put it back, before the presets run: their skip-if-present checks then find ffmpeg, ffprobe, yt-dlp and
+  ; Piper where they were and fetch nothing. A new install that already has a bin of its own wins - this
+  ; copy was made by an older one.
+  Function DepRestoreBin
+    ${IfNot} ${FileExists} "$INSTDIR\..\${PRODUCT_NAME}-bin-keep"
+      Return
+    ${EndIf}
+    ${If} ${FileExists} "$INSTDIR\resources\bin\*.*"
+      RMDir /r "$INSTDIR\..\${PRODUCT_NAME}-bin-keep"
+      Return
+    ${EndIf}
+    RMDir "$INSTDIR\resources\bin"
+    CreateDirectory "$INSTDIR\resources"
+    ClearErrors
+    Rename "$INSTDIR\..\${PRODUCT_NAME}-bin-keep" "$INSTDIR\resources\bin"
+    ${If} ${Errors}
+      DetailPrint "The downloaded tools sit in $INSTDIR\..\${PRODUCT_NAME}-bin-keep; move them into resources\bin by hand."
+    ${EndIf}
   FunctionEnd
 
   ; The one thing `customInstall` calls: the section flags are the picks, in the order a person would
