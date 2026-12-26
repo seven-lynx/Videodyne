@@ -43,9 +43,10 @@ sub playerInit()
     m.endPending = false
 end sub
 
-' Tune one channel. A chosen program is always watched full screen: the preview in the guide's header is
-' dormant until a live picture is proven on the device, so `fullscreen` is accepted and always taken - the
-' call sites still say what they mean, and when the hole comes back this is the one branch that changes.
+' Tune one channel. A chosen program is always watched full screen - OK on a row is the Android TV app's
+' fullscreen-on-select, which is on by default there - so `fullscreen` is accepted and taken by leaving the
+' guide. The window in the guide's header is what a viewer sees when they come back to it over a channel
+' that is still playing, not a second way to start one.
 sub playerTune(channelId as dynamic, fullscreen as boolean)
     id = Int(channelId)
     if id <= 0 then return
@@ -76,11 +77,30 @@ sub playerTune(channelId as dynamic, fullscreen as boolean)
     render()
 end sub
 
-' Where the picture belongs. The guide's header hole is dormant: the picture is the whole screen, and this
-' is the one function that has to change when the hole comes back.
+' Where the picture belongs. A channel playing under the guide is the guide's own header hole - on the
+' right for the two Satellite looks and on the left otherwise (view_guide.brs: guidePreviewRect) - and
+' everything else is the whole of the screen: a chosen program, a film, and the surface behind no guide at
+' all. This is the one function that answers that question; playerPlace() is the one that applies the answer.
 function playerRect() as object
+    if m.playingId > 0 and m.guideVisible and m.mode = "guide" then return guidePreviewRect(m.theme)
     return [0, 0, 1920, 1080]
 end function
+
+' The one place the picture is moved or resized. Roku's Video reference gives `width` and `height` as
+' READ_WRITE fields of "the video play window" and `translation` comes from Group, so the node a live channel
+' is playing on can be walked into the guide's hole rather than a second node being added - a scene will not
+' keep two (builds 19 and 20 froze on the second one). A resize never re-sets `content`: a node handed its
+' content again is a stop and a re-open, which is why a url already open is placed without being opened.
+sub playerPlace(rect as object)
+    if m.video = invalid or rect = invalid then return
+    m.video.translation = [rect[0], rect[1]]
+    m.video.width = rect[2]
+    m.video.height = rect[3]
+    m.openedRect = rect
+    ' The guide cuts its hole from this flag and nothing else, so the background and the header panel are
+    ' painted around the picture exactly while the picture is in the hole.
+    m.inHole = not (rect[2] = 1920 and rect[3] = 1080)
+end sub
 
 ' The reconciliation between what is on and where the screen wants it, called from render() before the
 ' layers are drawn. A live channel only: a film is opened by vodPlay() and watched on its own screen.
@@ -90,20 +110,32 @@ sub playerRegroup()
         playerShut()
         return
     end if
-    playerOpen(apiLiveUrl(m.playingId), "hls", 0)
+    ' The guide is a screen over the picture, not a reason to stop it: the same url is moved to wherever
+    ' playerRect() says the picture belongs this second, and only a different channel is opened.
+    url = apiLiveUrl(m.playingId)
+    if m.openedUrl = url then
+        playerPlace(playerRect())
+        return
+    end if
+    playerOpen(url, "hls", 0)
 end sub
 
-' The one place the picture is started. Its geometry and its visibility come from MainScene.xml and are never
-' written: the node is the scene's first child and always visible, so an empty one only shows black behind the
-' screens that cover it, and a picture is never started on a surface the compositor was not asked to make
-' (build 22's fault). A url and a rectangle already open are left alone, which makes a re-open loop impossible
-' rather than unlikely, and a picture that never arrives is preceded by two lines the console can be read
-' against: `open` and `opened`.
+' The one place the picture is started. Its visibility comes from MainScene.xml and is never written: the node
+' is the scene's first child and always visible, so an empty one only shows black behind the screens that
+' cover it, and a picture is never started on a surface the compositor was not asked to make (build 22's
+' fault). Its rectangle is placed by playerPlace(), here and on a move. A url already open is left alone,
+' which makes a re-open loop impossible rather than unlikely, and a picture that never arrives is preceded by
+' two lines the console can be read against: `open` and `opened`.
 sub playerOpen(url as string, format as string, startAt as dynamic)
     if m.video = invalid or url = "" then return
-    rect = playerRect()
-    if m.openedUrl = url and playerSameRect(rect) then return
+    ' A url already open is a move, not an open. The rectangle is placed and nothing else happens, which is
+    ' what lets the guide come up over a playing channel without the picture stopping under it.
+    if m.openedUrl = url then
+        playerPlace(playerRect())
+        return
+    end if
     playerShut()
+    rect = playerRect()
     print "[videodyne] open "; textOf(rect[2]); "x"; textOf(rect[3])
     content = CreateObject("roSGNode", "ContentNode")
     content.url = url
@@ -112,19 +144,13 @@ sub playerOpen(url as string, format as string, startAt as dynamic)
     m.video.content = content
     m.video.control = "play"
     m.openedUrl = url
-    m.openedRect = rect
     m.openedAt = localSeconds()
-    m.inHole = false
+    playerPlace(rect)
     m.videoState = ""
     m.pictureTicks = 0
     m.playingTicks = 0
     print "[videodyne] opened"
 end sub
-
-function playerSameRect(rect as object) as boolean
-    if m.openedRect = invalid then return false
-    return m.openedRect[0] = rect[0] and m.openedRect[1] = rect[1] and m.openedRect[2] = rect[2] and m.openedRect[3] = rect[3]
-end function
 
 ' The one place the picture is let go: nothing else in the channel clears a Video node's content, and the node
 ' is never hidden - it is the bottom of the scene and always visible, so an empty one only shows black behind

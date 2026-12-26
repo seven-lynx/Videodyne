@@ -11,6 +11,12 @@ here.
 
 ## [Unreleased]
 
+- **The Roku's guide carries the channel playing under it.** A guide that comes up over a live channel now shows
+  the picture in its header window - right for the two Satellite looks, left for the rest - on the one `Video` node
+  the channel plays on, moved and resized by one function rather than a second node a Roku scene will not keep. OK
+  on a row still fills the screen, and Back from the chips returns to the whole picture. Not yet proved on a Roku:
+  the build segment 136 hands over is what answers that. Proved by `node --test test/roku-client.test.js`.
+
 - **A Plex server says how it stands, and one button rescans both sides.** Setup lists each Plex source with whether it
   answers and over which link, whether the token is still good, when its sections were last read, and how many items
   and sections it holds, and the same rows ride in `/api/status` as `plex`. A stopped server reads `not answering` with

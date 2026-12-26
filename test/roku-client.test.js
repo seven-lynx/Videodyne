@@ -931,15 +931,17 @@ test('the picture is drawn on a plane behind every screen, so a screen may only 
     'the picture watches its own state, so a callback runs inside a state change');
   const open = player.match(/^sub playerOpen\(url as string, format as string, startAt as dynamic\)[\s\S]*?\r?\nend sub/m);
   assert.ok(open, 'source/player.brs has no playerOpen(), so the node is given content in more than one place');
-  const touched = [...(player + read('source/vod.brs')).matchAll(/m\.video\.(translation|width|height|visible)\s*=/g)].map((m) => m[0]);
-  assert.deepEqual(touched, [], 'the picture node is moved, resized or shown by the channel');
+  // Its rectangle is written by playerPlace() alone, because the guide's hole is a rectangle the picture is
+  // moved into; whether it is ever shown or hidden is a separate question, and the answer stays no.
+  const touched = [...(player + read('source/vod.brs')).matchAll(/m\.video\.visible\s*=/g)].map((m) => m[0]);
+  assert.deepEqual(touched, [], 'the picture node is shown or hidden by the channel');
   assert.match(open[0], /m\.video\.content = content[\s\S]*m\.video\.control = "play"/,
     'the picture is not given its content and then played, in that order');
   const shut = player.match(/^sub playerShut\(\)[\s\S]*?\r?\nend sub/m);
   assert.ok(shut, 'source/player.brs has no sub playerShut()');
   assert.match(shut[0], /m\.video\.control = "stop"[\s\S]*m\.video\.content = invalid/,
     'the picture is not stopped and then emptied, which is the only way it is let go');
-  assert.match(open[0], /if m\.openedUrl = url and playerSameRect\(rect\) then return/,
+  assert.match(open[0], /if m\.openedUrl = url then[\s\S]*playerPlace\(playerRect\(\)\)[\s\S]*return/,
     'a picture already open is opened again, which is a re-open loop waiting for a reason');
   const cleared = [...player.matchAll(/m\.video\.content = invalid/g)].length;
   assert.equal(cleared, 1, `content is cleared in ${cleared} places; it belongs to playerShut() alone`);
@@ -1037,4 +1039,42 @@ test('a skipped break ends on the picture, not on the spots the node had fetched
   for (const name of ['playerInit', 'playerTune', 'playerStop', 'playerGoLive']) {
     assert.match(sub(name), /m\.resumeAt = 0/, `${name}() leaves a press armed for the next picture`);
   }
+});
+test('the guide preview is one Video node resized in place by one function', () => {
+  // Segment 135's design (docs/notes/roku-guide-preview.md). Roku's Video reference lists width and height
+  // as READ_WRITE fields of "the video play window", and translation comes from Group, so an already-playing
+  // picture can be moved into the guide's header hole - which is the only way to have a preview, because a
+  // scene will not keep two Video nodes (builds 19 and 20 froze on the second one). One node, one writer, and
+  // a move that never re-sets content.
+  const scene = read('components/MainScene.xml');
+  const videos = [...scene.matchAll(/<Video\b[^>]*>/g)].map((m) => m[0]);
+  assert.equal(videos.length, 1, `the scene declares ${videos.length} Video nodes, and the preview is one of them`);
+  const player = read('source/player.brs');
+  const place = player.match(/^sub playerPlace\([^)]*\)[\s\S]*?\r?\nend sub/m);
+  assert.ok(place, 'source/player.brs has no playerPlace(rect), so the picture has more than one writer');
+  const writes = [...(player + read('source/vod.brs')).matchAll(/m\.video\.(translation|width|height)\s*=/g)];
+  assert.equal(writes.length, 3, `the picture's rectangle is written ${writes.length} times, and it is three fields`);
+  for (const w of writes) {
+    assert.ok(w.index > place.index && w.index < place.index + place[0].length,
+      `${w[0]} is written outside playerPlace(), so the hole and the picture are two copies of one rectangle`);
+  }
+  assert.doesNotMatch(place[0], /\.content\s*=/, 'a resize sets the node content, which is a stop and a re-open');
+  const rect = player.match(/^function playerRect\(\) as object[\s\S]*?\r?\nend function/m);
+  assert.ok(rect, 'source/player.brs has no playerRect()');
+  assert.match(rect[0], /m\.playingId > 0/, 'playerRect() does not ask whether a channel is playing');
+  assert.match(rect[0], /m\.guideVisible/, 'playerRect() does not ask whether the guide is up');
+  assert.match(rect[0], /guidePreviewRect\(/, 'playerRect() never asks the guide where its hole is');
+  assert.match(rect[0], /\[0, 0, 1920, 1080\]/, 'playerRect() has no full-screen answer outside the guide');
+  const open = player.match(/^sub playerOpen\([^)]*\)[\s\S]*?\r?\nend sub/m);
+  assert.ok(open, 'source/player.brs has no playerOpen()');
+  assert.match(open[0], /if m\.openedUrl = url then[\s\S]*playerPlace\(playerRect\(\)\)[\s\S]*return/,
+    'a picture already open is re-opened by a resize instead of being moved');
+  const regroup = player.match(/^sub playerRegroup\(\)[\s\S]*?\r?\nend sub/m);
+  assert.ok(regroup, 'source/player.brs has no playerRegroup()');
+  assert.match(regroup[0], /playerPlace\(playerRect\(\)\)/,
+    'a guide that comes up over a playing channel never moves the picture into its hole');
+  const guide = read('source/view_guide.brs');
+  assert.match(guide, /if m\.inHole then hole = guidePreviewRect\(t\)/, 'the guide cuts its hole whether or not the picture is in it');
+  const placed = player.match(/^sub playerPlace\([^)]*\)[\s\S]*?\r?\nend sub/m);
+  assert.match(placed[0], /m\.inHole = /, 'nothing tells the guide whether the picture is in its hole');
 });
