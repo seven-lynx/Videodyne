@@ -1264,6 +1264,34 @@ test('the tick survives a Video field the node has not filled in yet', () => {
   assert.match(body('videoNumText'), /if n = invalid then return "-"/, 'the picture line has no answer for a field that is not there');
 });
 
+test('the picture line reads fields the Roku Video node actually has', () => {
+  // `stream=0x0 seg=0 0x0` on every live line while the picture played. Roku's Video reference gives
+  // streamInfo's keys as isUnderrun, isResume, measuredBItrate, streamBitrate and streamUrl - there is no
+  // width or height anywhere in it - so a lookup of "width" answered fieldOf()'s own fallback on every box
+  // and every stream, and the line printed a resolution that was never there. streamingSegment does carry
+  // width and height, documented "for video segments", and its segType 0 is a muxed segment: `seg=0 0x0`
+  // was the platform's honest answer for a live HLS mux, not a read that had failed.
+  //
+  // This case is a source check, not a behavior test: the fields are the platform's and nothing here has a
+  // node to read. What it can hold is which field each line reads, and that both lines read it in one place.
+  const player = read('source/player.brs');
+  const body = (name) => {
+    const hit = player.match(new RegExp(`^(?:sub|function) ${name}\\([^)]*\\)[\\s\\S]*?\\r?\\nend (?:sub|function)`, 'm'));
+    assert.ok(hit, `source/player.brs has no ${name}()`);
+    return hit[0].replace(/^\s*'.*$/gm, '');
+  };
+  const stream = body('playerStreamText');
+  const beforeSegment = stream.slice(0, stream.indexOf('streamingSegment'));
+  assert.doesNotMatch(beforeSegment, /"width"|"height"/,
+    'a size is read off streamInfo, which carries none, so the line prints 0x0 on every stream');
+  assert.match(beforeSegment, /streamBitrate/, 'the stream says nothing about itself that the node does report');
+  assert.match(stream, /segTypeStr/, 'the segment is printed as a number rather than as what it holds');
+  assert.match(stream, /segType", 0\)\) = 2[\s\S]*"width"/,
+    'a size is printed for a segment that holds no picture of its own, so a mux reads as a failure');
+  assert.match(body('playerDescribe'), /playerStreamText\(\)/, 'the picture line builds its own stream facts');
+  assert.match(body('playerDebugLine'), /playerStreamText\(\)/, 'the live line builds its own stream facts');
+});
+
 test('a film is saved to the server\'s watchlist from its page, and the rail is read back', () => {
   // The web's film page carries Add to Watchlist and the Watchlist rail it feeds, both from
   // `/api/ondemand/watchlist` (`public/app.js`, `odWatchlist`). The Roku drew the same page with neither.

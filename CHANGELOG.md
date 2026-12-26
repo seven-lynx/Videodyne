@@ -11,6 +11,11 @@ here.
 
 ## [Unreleased]
 
+- **The Roku's live line says what the box actually reports.** `stream=0x0` was a read of `width` and
+  `height` off `streamInfo`, a field that carries neither, so the line printed a resolution that was never
+  there. It now prints the stream's bitrate, the segment's own type in words, and a size only for a video
+  segment, because a muxed one has no picture of its own. Both console lines read it in one place. Build 31.
+
 - **The Roku's one-second tick finishes what it starts while a channel buffers.** `onTick` compared
   `m.baseline`, which is invalid until the first playing frame, so every buffering second threw
   `Type Mismatch. Operator ">=" can't be applied to "Invalid" and "Integer"` and everything after that line

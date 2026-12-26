@@ -315,19 +315,34 @@ sub playerDescribe()
     line = line + " at=" + videoNumText(m.video.position) + " of=" + videoNumText(m.video.duration)
     tr = m.video.translation
     line = line + " rect=" + numText(tr[0]) + "," + numText(tr[1]) + " " + numText(m.video.width) + "x" + numText(m.video.height)
-    info = m.video.streamInfo
-    if info = invalid then
-        line = line + " stream=-"
-    else
-        line = line + " stream=" + numText(fieldOf(info, "width", 0)) + "x" + numText(fieldOf(info, "height", 0))
-    end if
-    seg = m.video.streamingSegment
-    if seg <> invalid then
-        line = line + " seg=" + numText(fieldOf(seg, "segType", -1))
-        line = line + " " + numText(fieldOf(seg, "width", 0)) + "x" + numText(fieldOf(seg, "height", 0))
-    end if
+    line = line + " " + playerStreamText()
     print line
 end sub
+
+' What the node says about the stream and the segment, for both console lines. The bitrate comes out of
+' `streamInfo`, which is the only place it exists. The size comes out of `streamingSegment`, and only for a
+' video segment: Roku's key list for `streamInfo` is isUnderrun, isResume, measuredBItrate, streamBitrate and
+' streamUrl, so a lookup of "width" in it answers its own fallback on every box and every stream - which is
+' what `stream=0x0` on every live line was. A muxed segment (segType 0) carries no picture of its own, so
+' `seg=mux` with no size is the platform's answer for a live HLS mux rather than a read that failed.
+function playerStreamText() as string
+    if m.video = invalid then return "stream=- seg=-"
+    info = m.video.streamInfo
+    if info = invalid then
+        line = "stream=-"
+    else
+        line = "stream=" + numText(fieldOf(info, "streamBitrate", 0))
+    end if
+    seg = m.video.streamingSegment
+    if seg = invalid then return line + " seg=-"
+    kind = textOf(fieldOf(seg, "segTypeStr", ""))
+    if kind = "" then kind = numText(fieldOf(seg, "segType", -1))
+    line = line + " seg=" + kind
+    if Int(fieldOf(seg, "segType", 0)) = 2 then
+        line = line + " " + numText(fieldOf(seg, "width", 0)) + "x" + numText(fieldOf(seg, "height", 0))
+    end if
+    return line
+end function
 
 ' The same facts as one short line, for the banner while the picture is starting: the screen is the only
 ' instrument a picture that never arrives leaves a viewer, and the channel's own state on it is what tells
@@ -335,11 +350,8 @@ end sub
 function playerDebugLine() as string
     if m.video = invalid then return ""
     line = "state=" + textOf(m.video.state)
-    info = m.video.streamInfo
-    if info <> invalid then line = line + "  " + textOf(Int(fieldOf(info, "width", 0))) + "x" + textOf(Int(fieldOf(info, "height", 0)))
-    seg = m.video.streamingSegment
-    if seg <> invalid then line = line + "  seg=" + textOf(Int(fieldOf(seg, "segType", -1)))
-    line = line + "  t=" + textOf(m.pictureTicks)
+    line = line + " " + playerStreamText()
+    line = line + " t=" + textOf(m.pictureTicks)
     return line
 end function
 
