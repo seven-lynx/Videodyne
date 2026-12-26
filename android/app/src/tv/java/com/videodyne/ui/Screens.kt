@@ -126,6 +126,7 @@ fun WbtvRoot(vm: AppVm) {
             }
 
             Osd(vm, t, u)
+            if (vm.vodMenu && vm.playingVod != null && !vm.guideVisible) VodTracksMenu(vm, t, u)
             val loading = vm.status?.startsWith("Loading") == true
             if (loading) {
                 Box(Modifier.fillMaxSize().background(Color.Black), Alignment.Center) {
@@ -397,7 +398,8 @@ private fun Osd(vm: AppVm, t: WbtvTheme, u: Float) {
                 }
                 if (vm.paused) Text("⏸  PAUSED", color = t.sel, fontSize = (16 * u).sp, fontWeight = FontWeight.Bold)
                 Text(
-                    if (vm.paused) "OK resumes  ·  ← →  seek  ·  Back leaves the film" else "OK pauses  ·  ← →  seek  ·  Back leaves the film",
+                    if (vm.paused) "OK resumes  ·  ← →  seek  ·  INFO  subtitles and audio  ·  Back leaves the film"
+                    else "OK pauses  ·  ← →  seek  ·  INFO  subtitles and audio  ·  Back leaves the film",
                     color = t.dim, fontSize = (12 * u).sp,
                 )
             } else {
@@ -444,6 +446,60 @@ private fun Osd(vm: AppVm, t: WbtvTheme, u: Float) {
                 else Text("Back leaves the channel  ·  OK opens the guide", color = t.dim, fontSize = (12 * u).sp)
             }
         }
+    }
+}
+
+// ------------------------------------------------------------------ the file's tracks menu (CC)
+
+/**
+ * The Subtitles/Audio menu over a film: Off first, then every subtitle track on the left and every audio
+ * stream on the right. The remote's arrows move between the two columns and inside one, and OK takes the cell;
+ * `AppVm.trackKey` owns the choice, so a cell here is drawn from state rather than held in itself.
+ */
+@Composable
+private fun VodTracksMenu(vm: AppVm, t: WbtvTheme, u: Float) {
+    val tracks = vm.vodTracks
+    Column(
+        Modifier.fillMaxSize().padding(start = 48.dp * u, end = 48.dp * u, bottom = 120.dp * u),
+        verticalArrangement = Arrangement.Bottom,
+    ) {
+        Column(
+            Modifier.fillMaxWidth(0.62f).background(t.panel.copy(alpha = .96f), RoundedCornerShape(8.dp))
+                .border(2.dp, t.frame, RoundedCornerShape(8.dp)).padding(14.dp * u),
+        ) {
+            Text("Subtitles and audio", color = t.txt, fontSize = (17 * u).sp, fontWeight = FontWeight.Bold)
+            Row(Modifier.padding(top = 8.dp * u), horizontalArrangement = Arrangement.spacedBy(24.dp * u)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp * u)) {
+                    Text("SUBTITLES", color = t.accent, fontSize = (11 * u).sp, fontWeight = FontWeight.Bold)
+                    TrackCell("Off", vm.vodMenuCol == 0 && vm.vodMenuSub == 0, t, u)
+                    tracks?.subs?.forEachIndexed { i, s ->
+                        val label = listOf(s.title, s.lang).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "Track ${i + 1}" }
+                        TrackCell(label, vm.vodMenuCol == 0 && vm.vodMenuSub == i + 1, t, u)
+                    }
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp * u)) {
+                    Text("AUDIO", color = t.accent, fontSize = (11 * u).sp, fontWeight = FontWeight.Bold)
+                    if (tracks == null || tracks.audio.isEmpty()) {
+                        Text("The file names no audio stream", color = t.dim, fontSize = (12 * u).sp)
+                    }
+                    tracks?.audio?.forEachIndexed { i, a ->
+                        TrackCell(com.videodyne.VodRules.trackLabel(a), vm.vodMenuCol == 1 && vm.vodMenuAudio == i, t, u)
+                    }
+                }
+            }
+            Text("◀ ▶  column  ·  ▲ ▼  choose  ·  OK  take  ·  Back  close", color = t.dim, fontSize = (10.5f * u).sp, modifier = Modifier.padding(top = 8.dp * u))
+        }
+    }
+}
+
+@Composable
+private fun TrackCell(label: String, on: Boolean, t: WbtvTheme, u: Float) {
+    Box(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).background(if (on) t.sel else Color.Transparent)
+            .border(if (on) 2.dp else 1.dp, if (on) t.selLine else t.dim.copy(alpha = .45f), RoundedCornerShape(4.dp))
+            .padding(horizontal = 8.dp * u, vertical = 3.dp * u),
+    ) {
+        Text(label, color = if (on) t.selTxt else t.txt, fontSize = (12.5f * u).sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

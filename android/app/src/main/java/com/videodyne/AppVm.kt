@@ -18,8 +18,10 @@ import androidx.lifecycle.viewModelScope
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
@@ -146,6 +148,16 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     var playingVod by mutableStateOf<Vod?>(null)
     var canSkip by mutableStateOf(false)
     var sheet by mutableStateOf<Sheet?>(null)
+
+    // ---- the file's own tracks, and the choice the menu makes ---------------------
+    var vodTracks by mutableStateOf<Tracks?>(null)
+    var vodSel by mutableStateOf(TrackSel())
+    var vodMenu by mutableStateOf(false)
+    var vodMenuCol by mutableIntStateOf(0)   // 0 subtitles, 1 audio
+    var vodMenuSub by mutableIntStateOf(0)   // 0 is Off, then one cell per subtitle track
+    var vodMenuAudio by mutableIntStateOf(0)
+    /** What the next episode keeps: the tracks the choice was made against, and the choice. */
+    var vodCarry by mutableStateOf<VodCarry?>(null)
 
     // ---- what this device keeps (`58-anod/a6`) -----------------------------------
     /** The rows the downloads list draws: what is kept, what is still arriving, and why one was refused. */
@@ -904,6 +916,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
      * channel to surf and no live edge to return to - a file is its own source (`public/keymap.js` FILM).
      */
     private fun filmKey(code: Int, repeat: Int): Boolean {
+        if (vodMenu) return trackKey(code, repeat)
         when (code) {
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_REWIND, KeyEvent.KEYCODE_MEDIA_SKIP_BACKWARD -> seekBy(-30)
             KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD, KeyEvent.KEYCODE_MEDIA_SKIP_FORWARD -> seekBy(30)
@@ -912,11 +925,55 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
                 if (repeat == 0) { togglePause(); osdUntil = if (paused) Long.MAX_VALUE else System.currentTimeMillis() + 4500 }
             KeyEvent.KEYCODE_MEDIA_PLAY -> if (paused) togglePause()
             KeyEvent.KEYCODE_MEDIA_PAUSE -> if (!paused) togglePause()
-            KeyEvent.KEYCODE_INFO, KeyEvent.KEYCODE_BUTTON_Y -> osdUntil = if (paused) Long.MAX_VALUE else System.currentTimeMillis() + 6000
+            // the info key is the file's own menu: what languages it carries, and Off for the subtitles
+            KeyEvent.KEYCODE_INFO, KeyEvent.KEYCODE_BUTTON_Y -> openTracks()
             KeyEvent.KEYCODE_GUIDE, KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BUTTON_B ->
                 if (repeat == 0) { guideVisible = true; libRefreshAfterPlay() } // back to the page it was started from
             KeyEvent.KEYCODE_MEDIA_STOP -> stopFilm()
             KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SETTINGS -> openSettings()
+            else -> return false
+        }
+        return true
+    }
+
+    /** INFO on a film: the menu opens on the choice already in force, Off first on the subtitle side. */
+    private fun openTracks() {
+        if (playingVod == null) { osdUntil = if (paused) Long.MAX_VALUE else System.currentTimeMillis() + 6000; return }
+        vodMenuCol = 0
+        vodMenuSub = (vodSel.sub?.plus(1) ?: 0).coerceIn(0, (vodTracks?.subs?.size ?: 0))
+        vodMenuAudio = vodSel.audio.coerceAtLeast(0)
+        vodMenu = true
+        osdUntil = Long.MAX_VALUE
+    }
+
+    /**
+     * The tracks menu: two columns and a cell each, Off first on the subtitle side. Back closes it with
+     * nothing taken; OK takes the cell and re-asks for the file with that stream, keeping the other choice.
+     */
+    private fun trackKey(code: Int, repeat: Int): Boolean {
+        val subs = (vodTracks?.subs?.size ?: 0) + 1
+        val audio = (vodTracks?.audio?.size ?: 0).coerceAtLeast(1)
+        when (code) {
+            KeyEvent.KEYCODE_DPAD_LEFT -> vodMenuCol = 0
+            KeyEvent.KEYCODE_DPAD_RIGHT -> vodMenuCol = 1
+            KeyEvent.KEYCODE_DPAD_UP -> if (vodMenuCol == 0) vodMenuSub = (vodMenuSub - 1).coerceIn(0, subs - 1) else vodMenuAudio = (vodMenuAudio - 1).coerceIn(0, audio - 1)
+            KeyEvent.KEYCODE_DPAD_DOWN -> if (vodMenuCol == 0) vodMenuSub = (vodMenuSub + 1).coerceIn(0, subs - 1) else vodMenuAudio = (vodMenuAudio + 1).coerceIn(0, audio - 1)
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
+            KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_MEDIA_PLAY -> if (repeat == 0) {
+                if (vodMenuCol == 0) {
+                    vodSel = vodSel.copy(sub = if (vodMenuSub == 0) null else vodMenuSub - 1)
+                    vodMenu = false
+                    osdUntil = System.currentTimeMillis() + 4500
+                    applySubtitle()
+                } else {
+                    vodSel = vodSel.copy(audio = vodMenuAudio)
+                    vodMenu = false
+                    osdUntil = System.currentTimeMillis() + 4500
+                    applyAudio()
+                }
+            }
+            KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BUTTON_B -> { vodMenu = false; osdUntil = System.currentTimeMillis() + 4500 }
+            KeyEvent.KEYCODE_INFO, KeyEvent.KEYCODE_BUTTON_Y -> { vodMenu = false; osdUntil = System.currentTimeMillis() + 4500 }
             else -> return false
         }
         return true
@@ -1368,8 +1425,12 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
      * inside it and no encoder starts, while `remux`/`transcode` is a pipe that begins where it is asked and
      * counts from zero - which is why the offset is kept in [Vod.base]. A channel that was playing is left
      * with `/live/:id/stop` first, because that encoder belongs to it and nothing here needs it.
+     *
+     * The file's tracks are read in the same breath as the verdict, because the menu has to know before a
+     * frame arrives whether a subtitle is drawn and which audio stream plays. `carry` is the previous
+     * episode's choice: a series is watched in order, so the voice and the line should follow it.
      */
-    fun playVod(item: Int, from: Double, title: String = "") {
+    fun playVod(item: Int, from: Double, title: String = "", carry: VodCarry? = null) {
         if (item <= 0 || api.base.isEmpty()) return
         viewModelScope.launch {
             val verdict = libVerdict?.takeIf { it.id == item } ?: runCatching { api.verdict(item) }.getOrNull()
@@ -1383,7 +1444,23 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             val at = from.coerceAtLeast(0.0)
             val pos = at.toInt()
             val name = title.ifEmpty { libDetail?.takeIf { it.id == item }?.title ?: "On demand" }
+            val tracks = runCatching { api.tracks(item) }.getOrNull()
+            // a series is watched in order: a file that sits in the series on screen opens on the choice the
+            // previous episode played with (`public/app.js:odPlay`'s `carry`), matched by what the track is
+            val carried = carry ?: vodCarry?.takeIf { c ->
+                val s = libSeries
+                c.tracks != null && s != null && OdNav.flatEpisodes(s).any { it.id == item }
+            }
+            val sel = when {
+                carried?.tracks != null -> VodRules.carryTracks(carried.tracks, carried.sel, tracks)
+                tracks != null -> TrackSel(tracks.defaults.audio, tracks.defaults.sub)
+                else -> TrackSel()
+            }
             playingVod = Vod(item, name, verdict.mode, VodRules.base(verdict.mode, pos), verdict.duration ?: 0.0)
+            vodTracks = tracks
+            vodSel = sel
+            vodCarry = VodCarry(tracks, sel)
+            vodMenu = false
             lastVodReport = at
             status = null
             paused = false
@@ -1393,12 +1470,73 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             canSkip = false
             guideVisible = false
             osdUntil = System.currentTimeMillis() + 4500
-            val url = if (VodRules.direct(verdict.mode)) api.vodFileUrl(item) else api.vodStreamUrl(item, pos)
-            player.setMediaItem(MediaItem.Builder().setUri(url).build())
+            player.setMediaItem(vodItem(item, verdict.mode, pos, tracks, sel))
             if (at > 0 && VodRules.direct(verdict.mode)) player.seekTo((at * 1000).toLong())
             player.prepare()
             player.playWhenReady = true
         }
+    }
+
+    /**
+     * One file as the player opens it: the rung the verdict named, the audio stream the menu holds, and the
+     * subtitle as a WebVTT track this client draws itself. A pipe is told `subs=off` so the server's own
+     * burn-in cannot cover the chosen line (`src/vod.js:start`).
+     */
+    private fun vodItem(item: Int, mode: String, pos: Int, tracks: Tracks?, sel: TrackSel): MediaItem {
+        val url = if (VodRules.direct(mode)) api.vodFileUrl(item) else
+            api.base + VodRules.streamPath(item, pos, audio = sel.audio.takeIf { tracks?.audio?.isNotEmpty() == true }, noBurn = tracks != null)
+        val b = MediaItem.Builder().setUri(url)
+        val sub = sel.sub?.let { tracks?.subs?.getOrNull(it) }
+        if (sub != null) {
+            val path = VodRules.subtitlePath(sub, VodRules.base(mode, pos))
+            b.setSubtitleConfigurations(
+                listOf(
+                    MediaItem.SubtitleConfiguration.Builder(Uri.parse(api.base + path))
+                        .setMimeType(MimeTypes.TEXT_VTT)
+                        .setLabel(sub.title.ifBlank { "Subtitles" })
+                        .apply { sub.lang.takeIf { it.isNotBlank() }?.let { setLanguage(it) } }
+                        .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
+                        .build(),
+                ),
+            )
+        }
+        return b.build()
+    }
+
+    /** The menu was closed on a subtitle: the file is opened again at the place it left, with the chosen line. */
+    private fun applySubtitle() {
+        val v = playingVod ?: return
+        val at = VodRules.position(v.base, player.currentPosition)
+        vodCarry = VodCarry(vodTracks, vodSel)
+        playingVod = v.copy(base = at)
+        val pos = at.toInt()
+        player.setMediaItem(vodItem(v.item, v.mode, pos, vodTracks, vodSel))
+        if (VodRules.direct(v.mode)) player.seekTo((at * 1000).toLong()) else player.seekTo(0)
+        player.prepare()
+        player.playWhenReady = true
+    }
+
+    /**
+     * The menu was closed on an audio stream. A pipe is asked again for that stream at the place it left; a
+     * direct file is the player's own, so its audio is chosen through the track override rather than by
+     * re-fetching the file (`public/app.js:odPickAudio`).
+     */
+    private fun applyAudio() {
+        val v = playingVod ?: return
+        vodCarry = VodCarry(vodTracks, vodSel)
+        if (!VodRules.direct(v.mode)) {
+            val at = VodRules.position(v.base, player.currentPosition)
+            playingVod = v.copy(base = at)
+            player.setMediaItem(vodItem(v.item, v.mode, at.toInt(), vodTracks, vodSel))
+            player.prepare()
+            player.playWhenReady = true
+            return
+        }
+        val group = player.currentTracks.groups.firstOrNull { it.type == C.TRACK_TYPE_AUDIO }
+        if (group == null || vodSel.audio >= group.length) return
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, vodSel.audio))
+            .build()
     }
 
     /** Where the file is, and how long it is, for the banner: the player's own clock plus the offset it started at. */

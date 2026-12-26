@@ -23,6 +23,47 @@ data class Vod(
     val duration: Double,
 )
 
+/** One audio stream the probe found: `0:a:<index>` is the stream ffmpeg maps. */
+@kotlinx.serialization.Serializable
+data class Track(
+    val index: Int = 0,
+    val lang: String = "",
+    val title: String = "",
+    val codec: String = "",
+    val default: Boolean = false,
+    val forced: Boolean = false,
+)
+
+/** One subtitle a client can draw for itself: a sidecar file or an embedded text stream, both as WebVTT. */
+@kotlinx.serialization.Serializable
+data class SubTrack(
+    val index: Int = 0,
+    val source: String = "",
+    val lang: String = "",
+    val title: String = "",
+    val codec: String = "",
+    val url: String = "",
+)
+
+/** What `streams.select` would have chosen on its own, which is the pair the menu opens on. */
+@kotlinx.serialization.Serializable
+data class TrackDefaults(val audio: Int = 0, val sub: Int? = null)
+
+/** `GET /vod/:id/tracks`: the file's audio and subtitle tracks, from the probe the verdict already paid for. */
+@kotlinx.serialization.Serializable
+data class Tracks(
+    val id: Int = 0,
+    val audio: List<Track> = emptyList(),
+    val subs: List<SubTrack> = emptyList(),
+    val defaults: TrackDefaults = TrackDefaults(),
+)
+
+/** The menu's choice: a 0-based audio stream and a 0-based index into [Tracks.subs], null for Off. */
+data class TrackSel(val audio: Int = 0, val sub: Int? = null)
+
+/** What survives one episode into the next: the tracks the choice was made against, and the choice. */
+data class VodCarry(val tracks: Tracks?, val sel: TrackSel)
+
 object VodRules {
     /** Under this many seconds a stored place is the beginning, not a resume. */
     const val BACK = 5.0
@@ -41,8 +82,56 @@ object VodRules {
     /** The file itself, served straight off the disk. */
     fun filePath(item: Int): String = "/vod/$item/file"
 
-    /** The pipe, asked to begin at `pos` seconds into the file. */
-    fun streamPath(item: Int, pos: Int): String = "/vod/$item/stream?pos=${pos.coerceAtLeast(0)}"
+    /** `GET /vod/:id/tracks`: the menu's two lists, asked before the file starts. */
+    fun tracksPath(item: Int): String = "/vod/$item/tracks"
+
+    /**
+     * The pipe, asked to begin at `pos` seconds into the file. When a menu has chosen an audio stream, the
+     * request names it; `noBurn` adds `subs=off`, which tells the server the client draws the subtitle
+     * itself (`src/vod.js:start`), so a burned-in default cannot cover the chosen line.
+     */
+    fun streamPath(item: Int, pos: Int, audio: Int? = null, noBurn: Boolean = false): String {
+        val q = mutableListOf("pos=${pos.coerceAtLeast(0)}")
+        audio?.let { q += "audio=$it" }
+        if (noBurn) q += "subs=off"
+        return "/vod/$item/stream?" + q.joinToString("&")
+    }
+
+    /**
+     * One subtitle track's address. A pipe restarts its clock at the resume point, so the cues are shifted
+     * back by that offset - the same `?pos=` the web's `<track>` carries (`public/app.js:applySubTrack`).
+     */
+    fun subtitlePath(sub: SubTrack, base: Double): String {
+        val at = if (base > 0) base.toInt() else 0
+        if (at <= 0) return sub.url
+        return sub.url + (if (sub.url.contains('?')) "&" else "?") + "pos=$at"
+    }
+
+    /** What the menu calls one audio stream: `Main · eng`, or `Track 2` when the file names nothing. */
+    fun trackLabel(t: Track): String {
+        val named = listOf(t.title, t.lang).filter { it.isNotBlank() }.joinToString(" · ")
+        return named.ifBlank { "Track ${t.index + 1}" }
+    }
+
+    /**
+     * The choice carried into the next episode, matched by what the track is rather than by its index
+     * (`public/ondemand.js:carryTracks`): a re-encode reorders streams, and the same index would then name a
+     * different voice. A subtitle the next file does not carry reads as Off, never as the wrong line.
+     */
+    fun carryTracks(prev: Tracks?, sel: TrackSel, next: Tracks?): TrackSel {
+        val audio = next?.audio.orEmpty()
+        val was = prev?.audio?.getOrNull(sel.audio)
+        var at = -1
+        if (was != null) at = audio.indexOfFirst { it.lang == was.lang && it.title == was.title }
+        val audioSel = if (at >= 0) at else if (audio.isEmpty()) 0 else sel.audio.coerceIn(0, audio.size - 1)
+        var sub: Int? = null
+        val wasSub = sel.sub?.let { prev?.subs?.getOrNull(it) }
+        if (wasSub != null) {
+            val hit = next?.subs.orEmpty().indexOfFirst { it.source == wasSub.source && it.lang == wasSub.lang && it.title == wasSub.title }
+            if (hit >= 0) sub = hit
+        }
+        return TrackSel(audio = audioSel, sub = sub)
+    }
 
     /** The seconds a film's own place is offset by, for a pipe that was asked to begin at `pos`. */
     fun base(mode: String, pos: Int): Double = if (direct(mode)) 0.0 else pos.coerceAtLeast(0).toDouble()

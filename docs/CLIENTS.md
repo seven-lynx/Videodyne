@@ -248,7 +248,12 @@ an AirPlay display could not be run from this Windows machine and remains the ph
   disagree about whether a break may be cut.
 - **The TV app carries no transport bar** - rewind, fast-forward, pause and skip are keys on the remote -
   and its settings screen carries the server's own switches beside the theme, the connection and the
-  subtitle mode. The phone's player draws a transport bar instead; a tap is the only thing that draws
+  subtitle mode. A film's info key opens the file's own **Subtitles and audio** menu: **Off**, each
+  subtitle the server can serve as WebVTT, and each audio stream the probe found, read from
+  `GET /vod/:id/tracks`; choosing a stream re-asks the pipe at the place it left with `audio=` and
+  `subs=off` (a direct file's audio is chosen through the player's own track override), and the choice a
+  series was being watched with carries into its next episode by language and title rather than by index.
+  The phone's player draws a transport bar instead; a tap is the only thing that draws
   it, in the windowed pane and in fullscreen alike, and an up or down swipe in fullscreen steps to the
   next or previous channel the way the TV's up and down keys do.
 - **The Roku channel plays the file, never the pipe.** Its `Video` node opens a response that carries a

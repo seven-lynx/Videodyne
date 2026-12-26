@@ -1,7 +1,9 @@
 package com.videodyne
 
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -11,6 +13,7 @@ import org.junit.Test
  * so it is held here rather than on a Fire TV that would have to play a real film to prove the same thing.
  */
 class VodTest {
+    private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
 
     @Test
     fun theDirectRungFetchesTheFileAndNeedsNoPosition() {
@@ -64,6 +67,58 @@ class VodTest {
         assertEquals("1:02:03", VodRules.clock(3723.0))
         assertEquals("0:00", VodRules.clock(Double.NaN))
         assertEquals("0:00", VodRules.clock(-5.0))
+    }
+
+    @Test
+    fun aFilesTracksDecodeAndTheMenuAsksThePipeForOne() {
+        // `GET /vod/:id/tracks` (src/vod.js:tracksFor): the audio streams the probe found, the subtitles a
+        // client may draw itself (sidecars first, then embedded text), and the pair the server would have chosen.
+        val text = """{"id":42,
+          "audio":[{"index":0,"lang":"eng","title":"Main","codec":"aac","default":true,"forced":false},
+                    {"index":1,"lang":"fre","title":"Dubbed","codec":"aac","default":false,"forced":false}],
+          "subs":[{"index":0,"source":"sidecar","lang":"eng","title":"Heat.en.srt","codec":"srt","forced":false,"default":false,"url":"/vod/42/subtitles/sidecar/0.vtt"},
+                  {"index":1,"source":"embedded","lang":"eng","title":"English SDH","codec":"subrip","forced":false,"default":false,"url":"/vod/42/subtitles/embedded/1.vtt"}],
+          "defaults":{"audio":0,"sub":0}}"""
+        val tracks = json.decodeFromString<Tracks>(text)
+        assertEquals(2, tracks.audio.size)
+        assertEquals("fre", tracks.audio[1].lang)
+        assertEquals("embedded", tracks.subs[1].source)
+        assertEquals(0, tracks.defaults.audio)
+        assertEquals(0, tracks.defaults.sub)
+        assertEquals("/vod/42/tracks", VodRules.tracksPath(42))
+        // a pipe is re-asked for the chosen audio at the place it left, and `subs=off` says this client draws
+        // the subtitle itself - the one thing that keeps a burned-in default from covering the chosen one
+        assertEquals("/vod/42/stream?pos=600&audio=1&subs=off", VodRules.streamPath(42, 600, audio = 1, noBurn = true))
+        assertEquals("/vod/42/stream?pos=0&audio=0&subs=off", VodRules.streamPath(42, 0, audio = 0, noBurn = true))
+        // a menu can ask for no audio in particular, and then the URL is the one the pipe always took
+        assertEquals("/vod/42/stream?pos=600", VodRules.streamPath(42, 600))
+        // a subtitle is a WebVTT file whose cues a pipe's zero-based clock shifts by the resume point
+        assertEquals("/vod/42/subtitles/sidecar/0.vtt", VodRules.subtitlePath(tracks.subs[0], 0.0))
+        assertEquals("/vod/42/subtitles/sidecar/0.vtt?pos=600", VodRules.subtitlePath(tracks.subs[0], 600.0))
+        assertEquals("Main · eng", VodRules.trackLabel(tracks.audio[0]))
+        assertEquals("Track 2", VodRules.trackLabel(Track(index = 1))) // the web numbers streams from one
+    }
+
+    @Test
+    fun theChoiceCarriesIntoTheNextEpisodeByWhatTheTrackIs() {
+        // `public/ondemand.js:carryTracks`: a re-encode reorders streams, so the choice travels by language
+        // and title rather than by index; a subtitle the next file does not carry reads as Off.
+        val prev = json.decodeFromString<Tracks>("""{"id":1,
+          "audio":[{"index":0,"lang":"eng","title":"Main"},{"index":1,"lang":"fre","title":"Dubbed"}],
+          "subs":[{"index":0,"source":"embedded","lang":"eng","title":"SDH","url":"/vod/1/subtitles/embedded/0.vtt"}],
+          "defaults":{"audio":0,"sub":0}}""")
+        // the next file has the same two audio tracks in the other order, and no subtitle
+        val next = Tracks(
+            id = 2,
+            audio = listOf(Track(0, "fre", "Dubbed"), Track(1, "eng", "Main")),
+            defaults = TrackDefaults(audio = 0, sub = null),
+        )
+        val carried = VodRules.carryTracks(prev, TrackSel(audio = 1, sub = 0), next)
+        assertEquals(0, carried.audio) // Dubbed, found by language and title rather than by index 1
+        assertNull(carried.sub)        // the chosen subtitle is not in the next file: Off, not the wrong track
+        // a next file with no answer at all still yields a playable pair
+        assertEquals(TrackSel(0, null), VodRules.carryTracks(prev, TrackSel(1, 0), null))
+        assertEquals(TrackSel(1, null), VodRules.carryTracks(prev, TrackSel(1, 0), Tracks(id = 3, audio = listOf(Track(0, "eng"), Track(1, "deu")))))
     }
 
     @Test

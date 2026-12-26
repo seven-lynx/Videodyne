@@ -210,6 +210,12 @@ class Api(rawBase: String, val key: String = "") {
      */
     suspend fun verdict(item: Int): Verdict = json.decodeFromString(get("/vod/$item/verdict"))
 
+    /**
+     * `GET /vod/:id/tracks`: the file's audio and subtitle tracks, from the same cached probe the verdict
+     * was answered from, so the menu costs no second ffprobe (`src/vod.js:tracksFor`).
+     */
+    suspend fun tracks(item: Int): Tracks = json.decodeFromString(get(VodRules.tracksPath(item)))
+
     /** The file itself, for the player and for a download: no key in it, `headers` carries that. */
     fun vodFileUrl(item: Int) = "$base" + VodRules.filePath(item)
 

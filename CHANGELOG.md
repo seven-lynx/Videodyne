@@ -11,6 +11,21 @@ here.
 
 ## [Unreleased]
 
+- **The Android TV app's film page saves a title to the watchlist.** The page carries **Add to Watchlist**, and
+  **Remove from Watchlist** on a title already saved. Either press writes the household's list through
+  `POST` and `DELETE /api/ondemand/watchlist`, the same list the web page reads and writes, so a saved
+  title survives a reinstall of the app and stands in the **Watchlist** rail the server already draws
+  above the shelves; the rails are read again on the way back, so the shelf behind the page shows what
+  was just saved. Proved by `android\gradlew.bat -p android :app:testTvDebugUnitTest`; not yet pressed on a
+  television.
+- **A Roku film's Options lists its audio and subtitle tracks.** Off first, then every subtitle the file
+  carries and every audio stream, from `GET /vod/:id/tracks`; choosing one re-opens the film at the same
+  place through `/vod/:id/hls/master.m3u8`, because a Roku draws no WebVTT sidecar and a progressive file
+  gives it no track menu. The choice is kept for the next episode. The HLS door now honors `audio` and
+  `subs` - `off`, an embedded text track's index, or `sidecar:<n>` - and encodes a file that would have
+  direct-played when a track is asked for, since a copy cannot carry one. Proved by
+  `node --test test/vod.test.js` and `node --test test/roku-client.test.js`; not walked on a Roku.
+
 - **The Android TV app has the library**, so a Fire TV or Google TV box is no longer a guide and nothing
   else. The toolbar's **On demand** entry turns the guide's own screen into the catalog: a Home screen of
   rails with the hero above them, **Movies** and **TV Shows** as tabs stepped with rewind and skip, **See
