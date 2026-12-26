@@ -148,7 +148,7 @@ start two probes of the same file.
 
 ## 5. The lifetime of one channel
 
-1. A viewer asks for `/live/:id/index.m3u8` (`server.js:817`). If no `Broadcaster` (`broadcaster.js:144`) exists for that
+1. A viewer asks for `/live/:id/index.m3u8` (`server.js:817`). If no `Broadcaster` (`broadcaster.js:150`) exists for that
    channel, the request waits 250 ms and then for a cold-start slot — at most
    `MAX_COLD_STARTS = 3` channels may be spinning up at once (`server.js:814-823`), so surfing does
    not start six encoders.

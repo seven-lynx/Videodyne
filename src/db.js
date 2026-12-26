@@ -360,6 +360,8 @@ const DEFAULTS = {
                           // whose tag is rarest (single): one home per title, chosen the same way on every plan
   duplicateItems: 'keep', // the same film in two libraries: keep both copies, or assign one - the lowest item id
                           // (oneCopy) or the folder library rather than a media server (preferLocal)
+  plexPreferOptimized: false, // scanPlex reads a Plex item's optimized version when the server offers one beside the
+                          // original: smaller, and the relay link can actually keep up with it (D10)
 };
 // ---- settings are validated on the way in AND on the way out, so one bad value (a blank box, "0", NaN) can never reach the scheduler
 const RANGES = {

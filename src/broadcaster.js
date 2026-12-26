@@ -45,6 +45,12 @@ export async function contentInfo(db, stored, file, probeFn = probeFile) {
   if (isRemote(stored)) {
     const info = storedStreamInfo(db, stored);
     if (info) return info;
+    // A media-server row with no stored facts is still not a local file: probing its URL reads a relay hiccup as a
+    // file with no audio, and the programme airs silent. Assume sound and let ffmpeg take the file's default track,
+    // which is the one a viewer would hear in Plex, and keep the runtime so a block is not cut short (PLEX2/P7).
+    let duration = 0;
+    try { duration = Number(db.prepare('SELECT runtime FROM items WHERE path=?').get(stored)?.runtime) || 0; } catch { /* no such row */ }
+    return { duration, size: 0, hasVideo: true, hasAudio: true, vcodec: '', acodec: '', audio: [], subs: [] };
   }
   return probeFn(file);
 }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { normLang, choose, select, subtitleFilter, filterPath, stageAsset, announceVolume } from '../src/streams.js';
+import { normLang, choose, select, subtitleFile, subtitleFilter, filterPath, stageAsset, announceVolume } from '../src/streams.js';
 
 const A = (lang, title = '') => ({ lang, title });
 const S = (lang, codec = 'subrip', extra = {}) => ({ lang, codec, title: '', forced: false, ...extra });
@@ -143,6 +143,34 @@ test('the subtitle filter names the staged copy and the folder the staged font s
     assert.equal(graph, `subtitles=filename=${filterPath(stageAsset(into, file))}:fontsdir=${filterPath(into)}:`);
     assert.ok(!graph.includes("'"), 'no quote reaches the filename or the fonts directory');
     assert.ok(style.startsWith("'FontName=DejaVu Sans,FontSize="), 'the family still comes from the real font file');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+// A media-server item is an address inside a file, not a folder: there is no sidecar beside it, and asking for a
+// directory listing of a URL can only fail. Its subtitle is a stream of the file itself, extracted by index from
+// the same URL ffmpeg will read, so a Plex airing burns in the track Plex would have shown (PLEX2/P7).
+test('a remote subtitle is burned in from the item itself, never from a sidecar', () => {
+  const url = 'https://plex.test/library/parts/141/1699999999/film.mkv?X-Plex-Token=tok';
+  const info = { size: 0, audio: [{ lang: 'jpn', codec: 'aac', default: true, index: 1 }], subs: [{ lang: 'eng', codec: 'subrip', forced: false, index: 3 }] };
+  const calls = [];
+  const file = subtitleFile(url, 0, { sub: 0, pref: 'eng' }, info, (args, out) => { calls.push([args, out]); });
+  assert.equal(file, null, 'the extraction was started, not finished');
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0][0], ['-i', url, '-map', '0:s:0', '-c:s', 'ass'], 'the file itself is the source, by its subtitle index');
+});
+
+test('a local file still prefers the sidecar beside it', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-sub-side-'));
+  try {
+    const film = path.join(dir, 'Film.mkv');
+    const srt = path.join(dir, 'Film.eng.srt');
+    fs.writeFileSync(film, '');
+    fs.writeFileSync(srt, '');
+    const calls = [];
+    subtitleFile(film, 0, { sub: null, pref: 'eng' }, {}, (args, out) => { calls.push([args, out]); });
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0][0][0], '-i');
+    assert.equal(calls[0][0][1], srt, 'the sidecar is what an extraction for a folder file reads');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
