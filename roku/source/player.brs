@@ -36,6 +36,11 @@ sub playerInit()
     m.openedRect = invalid
     m.openedAt = 0
     m.inHole = false
+    ' The preview is on unless the owner turned it off, and the row that does it is the Settings screen's
+    ' (settings.brs). It is read once here and changed there, so one value decides for the session.
+    m.previewOn = apiSetting("previewGuide") <> "off"
+    m.holeTicks = 0
+    m.holeProven = false
     m.videoState = ""
     m.pictureTicks = 0
     m.paintPending = false
@@ -82,7 +87,7 @@ end sub
 ' everything else is the whole of the screen: a chosen program, a film, and the surface behind no guide at
 ' all. This is the one function that answers that question; playerPlace() is the one that applies the answer.
 function playerRect() as object
-    if m.playingId > 0 and m.guideVisible and m.mode = "guide" then return guidePreviewRect(m.theme)
+    if m.previewOn and m.playingId > 0 and m.guideVisible and m.mode = "guide" then return guidePreviewRect(m.theme)
     return [0, 0, 1920, 1080]
 end function
 
@@ -93,6 +98,7 @@ end function
 ' content again is a stop and a re-open, which is why a url already open is placed without being opened.
 sub playerPlace(rect as object)
     if m.video = invalid or rect = invalid then return
+    if playerSameRect(rect) then return
     m.video.translation = [rect[0], rect[1]]
     m.video.width = rect[2]
     m.video.height = rect[3]
@@ -100,6 +106,44 @@ sub playerPlace(rect as object)
     ' The guide cuts its hole from this flag and nothing else, so the background and the header panel are
     ' painted around the picture exactly while the picture is in the hole.
     m.inHole = not (rect[2] = 1920 and rect[3] = 1080)
+    if m.inHole then
+        ' The window is only a preview once a frame has been seen through it, so the tick is told to watch,
+        ' and the line is what a test session is read back by (no url, no key).
+        m.holeTicks = 0
+        m.holeProven = false
+        print "[videodyne] preview on " + numText(rect[0]) + "," + numText(rect[1]) + " " + numText(rect[2]) + "x" + numText(rect[3])
+    end if
+end sub
+
+function playerSameRect(rect as object) as boolean
+    if m.openedRect = invalid then return false
+    return m.openedRect[0] = rect[0] and m.openedRect[1] = rect[1] and m.openedRect[2] = rect[2] and m.openedRect[3] = rect[3]
+end function
+
+' A picture placed in the guide's hole is only a preview if a frame arrives in it. A node the box will not
+' resize keeps playing its audio where nothing can see it, which is where builds 17 and 20 left a viewer, and
+' nothing in the node's own state says so. Eight seconds of the one-second tick, and the picture is put back on
+' the whole screen, the preview is off for the rest of the session, and the console says why.
+sub playerWatchHole()
+    if not m.inHole or m.video = invalid or m.holeProven then return
+    if m.video.state = "playing" and m.video.position > 0 then
+        m.holeProven = true
+        m.holeTicks = 0
+        return
+    end if
+    m.holeTicks = m.holeTicks + 1
+    if m.holeTicks >= 8 then playerPreviewOff("the picture never reached a frame in the hole")
+end sub
+
+' The fallback, and it is the session's, not the registry's: a box that misbehaved once does not get to decide
+' for the owner the next time the channel starts. The Settings row is the one that remembers.
+sub playerPreviewOff(reason as string)
+    m.previewOn = false
+    m.holeTicks = 0
+    m.holeProven = false
+    print "[videodyne] preview off: " + reason
+    playerPlace(playerRect())
+    render()
 end sub
 
 ' The reconciliation between what is on and where the screen wants it, called from render() before the
@@ -510,6 +554,8 @@ sub onTick()
     ' The picture is polled and its consequences applied here, so nothing of ours runs inside a video state
     ' callback. A state the poll saw is a flag; these three lines are the only ones that act on it.
     playerPoll()
+    ' A picture put in the guide's hole has to show a frame there, or it goes back to the whole screen.
+    playerWatchHole()
     if m.paintPending then
         m.paintPending = false
         render()

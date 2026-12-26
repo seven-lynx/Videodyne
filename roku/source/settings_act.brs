@@ -17,6 +17,18 @@ sub settingsActivate(row as dynamic)
         render()
         return
     end if
+    if kind = "preview" then
+        ' The device's own switch, in the registry rather than the server's settings: one Roku's box is not
+        ' another's, and the row has to work with no channel playing.
+        m.previewOn = not m.previewOn
+        if m.previewOn then
+            apiSave("previewGuide", "on")
+        else
+            apiSave("previewGuide", "off")
+        end if
+        render()
+        return
+    end if
     if kind = "scan" then
         netPost("scan", apiPath("scan", 0), "{}", "scan", invalid)
         return

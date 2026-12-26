@@ -1078,3 +1078,34 @@ test('the guide preview is one Video node resized in place by one function', () 
   const placed = player.match(/^sub playerPlace\([^)]*\)[\s\S]*?\r?\nend sub/m);
   assert.match(placed[0], /m\.inHole = /, 'nothing tells the guide whether the picture is in its hole');
 });
+
+test('a guide preview that never reaches a frame falls back to the full-screen picture', () => {
+  // A box that will not resize a playing node leaves the audio where nothing can see it - builds 17 and 20.
+  // So the preview proves itself: the hole needs a playing picture with a position past zero inside eight
+  // seconds, or the picture goes back to the whole screen, the preview stays off for the session, and the
+  // console says which it was. The switch is a row of its own, on by default, because the owner is the only
+  // one who can see a box misbehave.
+  const player = read('source/player.brs');
+  const body = (name) => {
+    const hit = player.match(new RegExp(`^(?:sub|function) ${name}\\([^)]*\\)[\\s\\S]*?\\r?\\nend (?:sub|function)`, 'm'));
+    assert.ok(hit, `source/player.brs has no ${name}()`);
+    return hit[0];
+  };
+  assert.match(body('playerInit'), /m\.previewOn = apiSetting\("previewGuide"\) <> "off"/,
+    'the preview has no switch, so a box that misbehaves cannot be talked out of it from the remote');
+  assert.match(body('playerRect'), /m\.previewOn/, 'playerRect() previews even with the switch off');
+  const watch = body('playerWatchHole');
+  assert.match(watch, /m\.video\.state = "playing"/, 'the hole is called a preview without the node reaching a frame');
+  assert.match(watch, /m\.video\.position > 0/, 'a picture that never moved counts as a picture');
+  assert.match(watch, /m\.holeTicks >= 8/, 'the fallback can wait forever');
+  assert.match(watch, /playerPreviewOff\(/, 'a picture that never reaches a frame is left in the hole');
+  const off = body('playerPreviewOff');
+  assert.match(off, /m\.previewOn = false/, 'the fallback leaves the preview on for the next guide');
+  assert.match(off, /\[videodyne\] preview off: /, 'nothing says on the console why the preview stopped');
+  assert.match(body('onTick'), /playerWatchHole\(\)/, 'the tick never checks the picture it placed');
+  assert.match(player, /\[videodyne\] preview on /, 'a moved picture leaves no line to read a test session against');
+  const settings = read('source/settings.brs');
+  assert.match(settings, /kind: "preview", label: "Guide preview"/, 'there is no Guide preview row');
+  const act = read('source/settings_act.brs');
+  assert.match(act, /kind = "preview"[\s\S]*apiSave\("previewGuide"/, 'the Guide preview row changes nothing');
+});

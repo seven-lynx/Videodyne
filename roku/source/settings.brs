@@ -61,6 +61,7 @@ function settingsRows() as object
     t = m.theme
     out = [
         { kind: "theme", label: "Theme", value: t.label }
+        { kind: "preview", label: "Guide preview", value: onOff(m.previewOn) }
         { kind: "heading", label: "Server  (these change Videodyne itself, for every screen)", value: "" }
         { kind: "bool", key: "adsEnabled", label: "Ad breaks", value: onOff(settingsBool("adsEnabled")) }
         { kind: "bool", key: "promosEnabled", label: "Coming up next announcements", value: onOff(settingsBool("promosEnabled")) }
