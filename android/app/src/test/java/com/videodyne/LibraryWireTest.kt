@@ -153,6 +153,37 @@ class LibraryWireTest {
     }
 
     @Test
+    fun theWatchlistDecodesAsTheHouseholdsSavedTitles() {
+        // `GET /api/ondemand/watchlist` (src/ondemand.js): newest save first, a saved thing is a catalogue
+        // title, and `file` says whether the file behind it is still there. A server that answers nothing
+        // decodes as an empty list rather than throwing, because the film page asks before it draws.
+        val text = """{"items":[
+            {"key":"w7","kind":"movie","id":7,"title":"Heat","year":1995,"genres":["Crime"],"runtime":10200,"episodes":0,"newest":0,"posterId":7,"file":true,"added":1764970000},
+            {"key":"w42","kind":"episode","id":42,"title":"Half Loop","showTitle":"Severance","season":1,"episode":2,"year":2022,"genres":[],"runtime":3300,"episodes":0,"newest":0,"posterId":null,"file":false,"added":1764960000}],
+          "total":2}"""
+        val list = json.decodeFromString<Watchlist>(text)
+        assertEquals(2, list.total)
+        assertEquals("Heat", list.items[0].title)
+        assertEquals("Severance", list.items[1].showTitle)
+        assertNull(list.items[1].posterId) // art belongs to the show, which the list does not carry
+        assertEquals(emptyList<CatalogueRow>(), json.decodeFromString<Watchlist>("{}").items)
+        assertTrue(WatchRules.saved(list, 7))
+        assertFalse(WatchRules.saved(list, 8))
+        assertEquals("Remove from Watchlist", WatchRules.label(saved = true))
+        assertEquals("Add to Watchlist", WatchRules.label(saved = false))
+        // the two routes the web page uses: a POST with the item, a DELETE with the item in the query
+        val api = Api("192.168.1.110:8420", "s3cr3t")
+        assertEquals("/api/ondemand/watchlist", api.watchlistUrl())
+        assertEquals("/api/ondemand/watchlist?viewer=abc", api.watchlistUrl("abc"))
+        assertEquals("/api/ondemand/watchlist?item=7", api.watchlistItemUrl(7))
+        assertEquals("/api/ondemand/watchlist?item=7&viewer=abc", api.watchlistItemUrl(7, "abc"))
+        for (url in listOf(api.watchlistUrl(), api.watchlistItemUrl(7))) {
+            assertFalse(url, url.contains("s3cr3t"))
+            assertFalse(url, url.contains("key="))
+        }
+    }
+
+    @Test
     fun aRuntimeThatIsNotWholeDecodesInWholeSeconds() {
         // `items.runtime` is REAL (`src/db.js:40`): the probe stores the 6087.518 seconds ffprobe measured, and
         // a series sums its episodes into 60870.21000000001. Reading either as an Int used to refuse the whole

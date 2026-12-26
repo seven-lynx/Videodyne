@@ -51,7 +51,7 @@ paths it names are under `public/`.
 | A beta build that arrives holding the address and the key | not built | `source/preset.brs` | `../build.gradle.kts`, `main/java/com/videodyne/Defaults.kt` | `../build.gradle.kts`, `main/java/com/videodyne/Defaults.kt` |
 | Tuning state and retries while a channel starts | `public/app.js` | `source/player.brs` | `main/java/com/videodyne/Retry.kt` | `main/java/com/videodyne/Retry.kt` |
 | The access key as a header on every request (Android and web) and as `?key=` (Roku) | `public/app.js` | `source/api.brs` | `main/java/com/videodyne/Api.kt` | `main/java/com/videodyne/Api.kt` |
-| The watchlist rail and its Add to Watchlist button | `public/app.js` | `source/library.brs` | - gap | - gap |
+| The watchlist rail and its Add to Watchlist button | `public/app.js` | `source/library.brs` | `tv/ui/Library.kt`, `main/java/com/videodyne/Api.kt` | - gap |
 | A search box over the library | `public/app.js` | `source/library.brs`, `source/lib_keys.brs` | - gap | - gap |
 | The music band under the grid, on its own 24 px scale | `public/app.js` | `source/view_guide.brs`, `source/guide.brs` - the band is the bottom of the channel list, since a 1080 grid has no room under it | - gap | - gap |
 | The radio screen: cover art, now playing, live waveform, lyrics | `public/app.js` | `source/player.brs` - the server's own encoded picture, played like any channel | - gap | - gap |
@@ -151,7 +151,6 @@ implementation. None of these has a reason in `docs/CLIENTS.md`.
 
 ### Android TV
 
-- **Android TV**: the watchlist - the Add to Watchlist button and its rail. Reference `public/app.js`.
 - **Android TV**: a search box over the library. Reference `public/app.js`.
 - **Android TV**: the subtitle and audio menu for the file being played, from `GET /vod/:id/tracks`. Reference `public/app.js`.
 - **Android TV**: playback speed, 0.5x to 2x, kept through a pause. Reference `public/app.js`.

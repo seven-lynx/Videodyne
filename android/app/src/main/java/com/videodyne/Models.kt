@@ -239,3 +239,17 @@ data class Airing(
 @Serializable
 data class SkipAnswer(val ok: Boolean = false, val seconds: Double = 0.0)
 
+/**
+ * `GET /api/ondemand/watchlist`: one viewer's saved titles, newest save first.
+ *
+ * A saved thing is a catalogue title - a film is its own item and an episode is listed as itself with its
+ * series beside it - so the rows decode as [CatalogueRow], and `file` rides on the same row the catalogue
+ * already draws. The list is the server's: nothing here is a copy the client keeps.
+ */
+@Serializable
+data class Watchlist(val items: List<CatalogueRow> = emptyList(), val total: Int = 0)
+
+/** `POST` and `DELETE /api/ondemand/watchlist`: the one title, and whether it is on the list now. */
+@Serializable
+data class WatchAnswer(val ok: Boolean = false, val item: Int = 0, val watchlisted: Boolean = false)
+

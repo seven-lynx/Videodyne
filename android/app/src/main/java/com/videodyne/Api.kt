@@ -256,6 +256,34 @@ class Api(rawBase: String, val key: String = "") {
     /** A query value escaped the way `encodeURIComponent` escapes it on the web. */
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 
+    // ---- the watchlist: the household's saved titles, and the two writes the film page makes ----
+    //
+    // `src/ondemand.js` scopes the list to one viewer and defaults a request that names none to the
+    // household. The television reads and writes that list, so a title saved here is one the web page
+    // shows and the server already folds into a rail on every library screen - no copy is kept on the box.
+
+    /** `GET /api/ondemand/watchlist`: the saved titles, newest first. */
+    suspend fun watchlist(viewer: String = ""): Watchlist = json.decodeFromString(get(watchlistUrl(viewer)))
+
+    fun watchlistUrl(viewer: String = ""): String =
+        "/api/ondemand/watchlist" + (viewer.takeIf { it.isNotEmpty() }?.let { "?viewer=" + enc(it) } ?: "")
+
+    /** `POST /api/ondemand/watchlist`: save one film or episode. Idempotent on the server. */
+    suspend fun addToWatchlist(item: Int, viewer: String = ""): WatchAnswer {
+        val body = buildJsonObject {
+            put("item", item)
+            viewer.takeIf { it.isNotEmpty() }?.let { put("viewer", it) }
+        }
+        return json.decodeFromString(request("POST", watchlistUrl(viewer), body.toString()))
+    }
+
+    /** `DELETE /api/ondemand/watchlist?item=`: forget one title. Idempotent too, so a second press is no error. */
+    suspend fun removeFromWatchlist(item: Int, viewer: String = ""): WatchAnswer =
+        json.decodeFromString(request("DELETE", watchlistItemUrl(item, viewer)))
+
+    fun watchlistItemUrl(item: Int, viewer: String = ""): String =
+        "/api/ondemand/watchlist?item=$item" + (viewer.takeIf { it.isNotEmpty() }?.let { "&viewer=" + enc(it) } ?: "")
+
     companion object {
         /** The page `/api/ondemand` answers unless a caller asks for another (`src/ondemand.js`). */
         private const val DEFAULT_LIMIT = 200
@@ -357,4 +385,19 @@ class Api(rawBase: String, val key: String = "") {
         private const val CLEARTEXT =
             "That address is on the public internet, so Videodyne won't stream to it unencrypted — the access key would be readable on the way. Use https:// and the address your proxy or tunnel gives you, or the address it has on your own network."
     }
+}
+
+/**
+ * The watchlist's two answers, as rules with no screen in them.
+ *
+ * The list is the server's (`GET /api/ondemand/watchlist`), so whether a film is on it is read from the
+ * answer the page already asked for rather than from a flag the button set. The button says the act it
+ * performs, which is the one thing a viewer needs before pressing it.
+ */
+object WatchRules {
+    /** Is this title on the list the server just answered? */
+    fun saved(list: Watchlist, item: Int): Boolean = list.items.any { it.id == item }
+
+    /** What the film page's button says. */
+    fun label(saved: Boolean): String = if (saved) "Remove from Watchlist" else "Add to Watchlist"
 }

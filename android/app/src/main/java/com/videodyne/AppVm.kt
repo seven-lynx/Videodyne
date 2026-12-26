@@ -134,6 +134,8 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     var libHeroPlot by mutableStateOf("")
     var libLoading by mutableStateOf(false)
     var libError by mutableStateOf<String?>(null)
+    /** The household's saved titles, as the server last answered them: the button's verb, never a client copy. */
+    var watchSaved by mutableStateOf<Set<Int>>(emptySet())
 
     // ---- a file on screen, and the advert break that may be skippable ------------
     var playingVod by mutableStateOf<Vod?>(null)
@@ -922,6 +924,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             InfoAction.RESUME -> playVod(item.id, InfoActions.resumeAt(libPlace, libVerdict), item.title)
             InfoAction.DOWNLOAD -> startDownload(item.id, item.title, libVerdict?.duration ?: 0.0)
             InfoAction.SERIES -> item.showId?.let { goToSeries(it) }
+            InfoAction.WATCH, InfoAction.UNWATCH -> toggleWatchlist(item.id, item.title)
         }
     }
 
@@ -941,6 +944,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             InfoAction.RESUME -> playVod(s.item, InfoActions.resumeAt(s.place, s.verdict), s.title)
             InfoAction.DOWNLOAD -> startDownload(s.item, s.title, s.verdict?.duration ?: 0.0)
             InfoAction.SERIES -> s.detail?.showId?.let { goToSeries(it) }
+            InfoAction.WATCH, InfoAction.UNWATCH -> toggleWatchlist(s.item, s.title)
         }
     }
 
@@ -969,7 +973,46 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         guideVisible = true
         sheet = null
         libError = null
+        loadWatchlist()
         if (libView == LibView.RAILS) loadRails() else if (libView == LibView.GRID && libItems.isEmpty()) loadGrid()
+    }
+
+    /** The household's watchlist, asked again whenever a page that offers the button is drawn. */
+    fun loadWatchlist() {
+        if (api.base.isEmpty()) { watchSaved = emptySet(); return }
+        viewModelScope.launch {
+            val list = runCatching { api.watchlist(prefs.viewer) }.getOrNull() ?: return@launch
+            watchSaved = list.items.map { it.id }.toSet()
+        }
+    }
+
+    /**
+     * Save one title, or forget it, then read the list again so the button says what the server now holds.
+     *
+     * The rail is the server's (`src/ondemand.js` folds a Watchlist rail into every library screen), so
+     * nothing is added to a local list: the page is read again and the shelf appears or goes with it.
+     */
+    fun toggleWatchlist(id: Int, title: String) {
+        if (id <= 0) return
+        val save = id !in watchSaved
+        viewModelScope.launch {
+            val answer = runCatching {
+                if (save) api.addToWatchlist(id, prefs.viewer) else api.removeFromWatchlist(id, prefs.viewer)
+            }.getOrNull()
+            if (answer == null) { say("Cannot update the watchlist"); return@launch }
+            watchSaved = if (answer.watchlisted) watchSaved + id else watchSaved - id
+            say((if (answer.watchlisted) "Saved " else "Removed ") + title)
+            // the page's own actions follow the answer; the detail page is one list of chips over one item
+            if (libDetail?.id == id) {
+                libActions = InfoActions.actions(detail, libVerdict, libPlace, kept = downloads.any { it.item == id }, watchlisted = answer.watchlisted)
+                libAction = libAction.coerceIn(0, (libActions.size - 1).coerceAtLeast(0))
+            }
+            // the sheet over a library tile offers the same button; a guide row's sheet never did
+            sheet?.takeIf { it.item == id && it.programme == null }?.let { s ->
+                sheet = s.copy(actions = InfoActions.actions(s.detail, s.verdict, s.place, kept = downloads.any { it.item == id }, watchlisted = answer.watchlisted))
+            }
+            if (libView == LibView.RAILS) loadRails()
+        }
     }
 
     /** Leave for the guide. Every page has already been walked by [libBack], so this is the last step out. */
@@ -1108,7 +1151,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             libDetail = LibItem.of(row, detail)
             libPlace = place
             libVerdict = verdict
-            libActions = InfoActions.actions(detail, verdict, place, kept = downloads.any { it.item == id })
+            libActions = InfoActions.actions(detail, verdict, place, kept = downloads.any { it.item == id }, watchlisted = id in watchSaved)
             libAction = 0
             libView = LibView.DETAIL
             libLoading = false
@@ -1144,7 +1187,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             libDetail = LibItem.of(ep, show, detail)
             libPlace = place
             libVerdict = verdict
-            libActions = InfoActions.actions(detail, verdict, place, kept = downloads.any { it.item == ep.id })
+            libActions = InfoActions.actions(detail, verdict, place, kept = downloads.any { it.item == ep.id }, watchlisted = ep.id in watchSaved)
             libAction = 0
             libView = LibView.DETAIL
             libLoading = false
@@ -1245,7 +1288,10 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         if (next == null) { leaveLibrary(); return }
         if (next == LibView.SERIES && libSeries == null) { libView = LibView.RAILS; return }
         libView = next
-        if (next == LibView.RAILS) libCursor = OdNav.clamp(libCursor, libRows, libHero() != null)
+        if (next == LibView.RAILS) {
+            libCursor = OdNav.clamp(libCursor, libRows, libHero() != null)
+            loadRails() // the shelf behind the page is read again, so a saved title is in it on the way back
+        }
     }
 
     /** A chip: one order, the filters disclosure, or a facet inside it. A facet already on is turned off. */
@@ -1491,7 +1537,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             if (sheet?.item != id) return@launch // the viewer moved on before the answer landed
             sheet = Sheet(
                 programme = prog, detail = meta,
-                actions = InfoActions.actions(meta, verdict, place, kept = downloads.any { it.item == id }),
+                actions = InfoActions.actions(meta, verdict, place, kept = downloads.any { it.item == id }, watchlisted = if (prog == null) id in watchSaved else null),
                 refusal = InfoActions.refusal(meta, verdict), place = place, verdict = verdict, row = page(meta),
             )
         }
