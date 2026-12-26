@@ -94,7 +94,7 @@ made in the dashboard.
 
 ## When an install does not take
 
-Five things cost a build, or an hour, if you meet them first at the television:
+Six things cost a build, or an hour, if you meet them first at the television:
 
 - **The installer declines a package whose version has not changed**, in one line: `Identical to previous
   version -- not replacing.` Bump `build_version` in `roku/manifest` before every reinstall, or the upload
@@ -111,6 +111,10 @@ Five things cost a build, or an hour, if you meet them first at the television:
 - **The dev console replays the last session's log when it connects**, so an error from a build you have
   already replaced arrives looking live. Connect while no channel is launching and the console prints its
   beacon line alone: that is the clean read.
+- **A preview that falls back is the build giving up on that box, not an install that failed.** The picture
+  returns to the full screen after eight seconds without a frame in the guide's window, the preview stays off
+  until the channel is started again, and the dev console prints `[videodyne] preview off: ...`. The guide, the
+  picture and the remote are all still there; **Settings ▸ Guide preview** is the row that keeps it off.
 - **A channel that stays on the splash image is saying nothing on purpose.** Roku holds the splash up until
   the scene paints, so a build that never paints has thrown on the way up; from 0.2.6 it also writes the
   reason on screen as `Videodyne could not start: …`. A sentence there means the fault is in the channel's
@@ -152,15 +156,16 @@ Five things cost a build, or an hour, if you meet them first at the television:
   on the dev console, then ten tick lines, say where a picture that never arrives stopped. From 0.2.12 build
   21 the guide's chips are reachable with the remote - Up from the first channel puts the cursor in the strip,
   Left and Right walk it, Down comes back to the grid - so On demand and Settings can be opened without
-  holding OK over a row. The picture node is inert: its rectangle and visibility come from `MainScene.xml`
-  and the channel only ever hands it a source, a chosen program always fills the screen, and the dev console
+  holding OK over a row. The picture node's visibility comes from `MainScene.xml` and the channel never
+  writes it; its rectangle is placed by `playerPlace()` alone, full screen or the guide's header hole. A
+  chosen program always fills the screen, and the dev console
   carries the node's state, the segment type and the stream's own size once a second and on every remote
   press, which is what tells a live channel that never paints from a box that is still starting. From 0.2.12 build
   23 the picture node is the scene's first child and always visible: its empty black sits under the guide,
   the library and the settings rows, so no screen is hidden to keep it off them, and it is never toggled -
   which is what keeps a `Video` node from being shown only after it is handed content, the way build 22
-  played a channel's audio over a black screen. Its geometry comes from `MainScene.xml` and the channel
-  writes it nothing but `content` and `control`. The one-second tick, the airing and retry timers and the
+  played a channel's audio over a black screen. The channel writes it `content` and `control` and, since
+  0.2.12 build 28, its rectangle through `playerPlace()`. The one-second tick, the airing and retry timers and the
   network observer are wrapped like the key handler already was, so a throw there prints
   `[videodyne] <name> failed: ...` and the remote keeps answering instead of the channel freezing with its
   audio still playing. A paint that throws still prints its message and its line and picks up the scene's
@@ -178,6 +183,35 @@ Five things cost a build, or an hour, if you meet them first at the television:
   the chips take the width that is left of On demand and Settings - they drew under the two before, and a
   cursor past the last drawn chip had no highlight anywhere - with the bar scrolling to the chip under the
   cursor. Back on a guide with no server yet still leaves the channel.
+
+## Guide preview
+
+The guide shows the channel that is playing in its header, the way the web UI and both Android apps do, and
+it is the same `Video` node the channel plays on: there is one, it is never hidden, and it is moved and
+resized rather than replaced. The window sits at the top of the header - on the right for the two Satellite
+looks, on the left for the other seven, because those two put their title bar above it - and the guide's
+background and header panel are painted around it, so nothing covers the picture.
+
+What a viewer sees:
+
+- the picture stays in the window while the guide is up over the channel, and comes back to it when the
+guide closes;
+- OK on a row watches a program full screen and the guide steps out of the way, as the Android TV app's
+fullscreen-on-select does by default;
+- Back on the guide with a channel playing returns to the whole picture.
+
+**Settings ▸ Guide preview: ON / OFF** turns it off, and that row is on the device's own registry, not the
+server's settings - one Roku's box is not another's. It is ON until it is turned off, and it works with no
+channel playing.
+
+The dev console says which way it went:
+
+- `[videodyne] preview on <x>,<y> <w>x<h>` each time the picture is moved into the window, so a test session
+  can be read back;
+- `[videodyne] preview off: <reason>` when the window never showed a frame and the picture was put back on
+  the whole screen.
+
+Neither line carries a url or a key.
 
 ## The remote
 

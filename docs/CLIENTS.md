@@ -9,12 +9,12 @@ Five ways to watch, one server. Everything a client needs comes from the HTTP AP
 | Android TV / Fire TV | `android/`, the `tv` flavor | Kotlin, Jetpack Compose, Media3 | 1137 in `src/tv` + 3200 shared | ExoPlayer |
 | Android (phone) | `android/`, the `phone` flavor | Kotlin, Jetpack Compose, Media3 | 1129 in `src/phone` + 3200 shared | ExoPlayer |
 | Desktop | `desktop/`, packaged for Windows, Linux and Raspberry Pi OS | Electron shell + Node supervisor (`embedded.js`, `supervisor.js`) | 964 (818 `main.js`, 65 supervisor, 56 `preload.js`, 25 `connect.html`) | the web UI in a `BrowserWindow` |
-| Roku | `roku/` | BrightScript + SceneGraph, no build step and no bundler | 4641 in `source/` (27 files) + 217 in `components/`, and a 12-line manifest | the device's own `Video` node, on the broadcaster's HLS and on the library's own files |
+| Roku | `roku/` | BrightScript + SceneGraph, no build step and no bundler | 4725 in `source/` (27 files) + 218 in `components/`, and a 12-line manifest | the device's own `Video` node, on the broadcaster's HLS and on the library's own files |
 
 The Android figures are `(Get-ChildItem <dir> -Recurse -Filter *.kt | Get-Content | Measure-Object -Line).Lines`
 over `src/tv`, `src/phone` and `src/main`, read on 2026-12-17; `src/test` is 1144 more and is not a client.
 The Roku and web figures are the same expression over `roku/source`, `roku/components` and `public/`, read
-on 2026-12-17.
+on 2026-12-17, and the Roku's read again on 2026-12-26.
 
 The web UI is also the setup screen: channels, libraries, presentation, playback, ads, access and
 diagnostics all live in it. Every other client carries a settings screen for the server's switches - a phone,
@@ -102,6 +102,10 @@ Every client implements the same shape, because they render the same `/api/epg` 
   kind, which is the kind until a pack declares one — so a live music station is a music channel in all
   three guides, and a station answers neither Networks nor Genres;
 - **pause and rewind** inside the server's window, with a "return to live" action;
+- a **preview** of the channel that is playing, in the guide's header while the guide is up - on the right
+  for the two Satellite looks and on the left for the rest, the same window in all of them. OK on a row takes
+  the picture full screen and the guide steps out of the way; Back on the guide while a channel plays comes
+  back to it. A client that cannot draw the picture in that window shows the whole screen instead;
 - an info banner with a progress bar, "N min left", what is next, and how far behind live the viewer is (in fullscreen the info key folds the poster, title and a two-line description of what is airing into that same banner); the state word is the picture's, not the element's — **Tuning…** until a channel's first frame, **Loading…** for a film, **Buffering…** when a picture that has played is waiting, **Paused** only for the viewer's own press (the web and both Android apps; the Roku's banner stays up through the same wait);
 - **channel surfing**: number entry, channel up/down, last channel;
 - nine themes (Classic, Vintage, 90s, Modern, Aero, Teletext, Synthwave, and two Satellite looks).
@@ -290,7 +294,13 @@ an AirPlay display could not be run from this Windows machine and remains the ph
   no digit keys, so number entry is a dialog opened with **Play** (the one input divergence in this table),
   and `channelup`/`channeldown` exist only inside a `TimeGrid`, so the guide is drawn by the channel itself.
   Its settings screen carries the same nine themes, the same server switches and the same PIN pairing as the
-  TV app's, because a television is a television.
+  TV app's, because a television is a television. The one thing it does that the TV app does not have to is
+  the preview: a channel already playing is moved into the guide's header window on the single `Video` node
+  rather than a second one a Roku scene will not keep, and returned to the whole screen when the guide
+  closes. A box that will not resize a playing node gets the full screen instead - the picture goes back
+  there after eight seconds without a frame in the window, the preview stays off for the session, and the
+  dev console prints `[videodyne] preview off: ...` with the reason. **Settings ▸ Guide preview** is the row
+  that turns it off for good, on a device's own registry rather than the server's switches.
 - **A client feature is a server feature only if the API grows.** Adding a control to one client means
   a route in `docs/API.md` and a note in this table; anything else is presentation.
 - **The desktop app installs what it is missing, at setup time or later.** The Windows installer asks
