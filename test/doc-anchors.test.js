@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 // no symbol is only ever held to the blank-line rule - so the correction carries a name beside its number.
 //
 // A name counts in either of the two shapes the tree writes it: in backticks (`pickFiller`,
-// `broadcaster.js:520`) or in parentheses straight after the number (`main.js:565-568 (startEmbedded)`).
+// `broadcaster.js:526`) or in parentheses straight after the number (`main.js:565-568 (startEmbedded)`).
 // Nothing read the second shape until #270, and `packaging/prepare.cjs` cited `startEmbedded` at a line
 // inside another function for as long as that line was not blank.
 //

@@ -104,19 +104,23 @@ function convert(args, out) {
  * The ASS file to burn in for this choice, or null when it is not ready yet (an extraction is started and later airings use it).
  * Always a file inside the config folder with a plain name, so nothing in a media path can break a filter string.
  */
-export function subtitleFile(file, size, choice, info) {
+export function subtitleFile(file, size, choice, info, convertFn = convert) {
   try {
-    const side = sidecar(file, choice.pref);
+    // A media-server item is an address, not a path (`ms://1/141/...`, an https URL): there is no folder beside it to
+    // hold a sidecar, and asking one for a directory listing is a read that cannot succeed. Its subtitle is a stream
+    // inside the file itself and is extracted by that stream's index (PLEX2/P7).
+    const address = /^[a-z][\w+.-]*:\/\//i.test(String(file));
+    const side = address ? null : sidecar(file, choice.pref);
     if (side) {
       const out = path.join(dir(), `${key(`${side}|${fs.statSync(side).mtimeMs}`)}.ass`);
       if (fs.existsSync(out)) return out;
-      convert(['-i', side], out);
+      convertFn(['-i', side], out);
       return null;
     }
     if (choice.sub == null) return null;
     const out = path.join(dir(), `${key(`${file}|${size}|${choice.sub}`)}.ass`);
     if (fs.existsSync(out)) return out;
-    convert(['-i', file, '-map', `0:s:${choice.sub}`, '-c:s', 'ass'], out);
+    convertFn(['-i', file, '-map', `0:s:${choice.sub}`, '-c:s', 'ass'], out);
     return null;
   } catch { return null; }
 }

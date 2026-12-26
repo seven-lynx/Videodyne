@@ -82,7 +82,7 @@ framework, no bundler, ever.
 A `file.js:N` is a citation and the suite checks it: `test/doc-anchors.test.js` holds every one in
 `docs/`, the README and the four code trees to the module it names — the line exists, it is not blank,
 and a sentence that names a symbol may not point outside it, in backticks (`pickFiller`,
-`broadcaster.js:520`) or in parentheses after the number (`main.js:565-568 (startEmbedded)`). So name
+`broadcaster.js:526`) or in parentheses after the number (`main.js:565-568 (startEmbedded)`). So name
 the symbol first and let the number follow; a bare number with nothing beside it is the one that
 goes stale while every test stays green, which is how eight anchors came to point at blank lines (#36).
 Adding a note to the top of a module moves every anchor below it: the documents move in that commit.

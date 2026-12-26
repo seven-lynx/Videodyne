@@ -128,10 +128,15 @@ test('a TV section becomes a show and its episodes, and a second scan changes no
   assert.equal(facts.hasVideo, true);
   assert.deepEqual(facts.audio.map((a) => [a.lang, a.codec, a.default]), [['eng', 'aac', true], ['jpn', 'aac', false]]);
   assert.deepEqual(facts.subs.map((s) => [s.lang, s.codec]), [['eng', 'subrip']]);
+  assert.deepEqual(facts.audio.map((a) => a.index), [1, 2], 'each stream keeps Plex\'s own index, so a remote subtitle names the stream Plex does');
+  assert.equal(facts.subs[0].index, 3);
   assert.equal(facts.bitrate, 8000);
   assert.equal(facts.videoResolution, '1080');
-  assert.equal(eps[1].streams, null, 'a part with no Stream list stores no facts, so the broadcaster still probes');
-  assert.deepEqual(JSON.parse(eps[0].actors), [{ name: 'Actor', role: 'Hero' }]);
+  assert.equal(eps[1].streams, null, 'a part with no Stream list stores no facts, and the broadcaster then assumes sound rather than probing the URL');
+  assert.deepEqual(JSON.parse(eps[0].actors), [
+    { name: 'Director', role: 'Director' },
+    { name: 'Actor', role: 'Hero' },
+  ], 'a director joins the cast map above the cast');
   assert.ok(fs.existsSync(path.join(dir, 'covers', 'plex_1_2001.jpg')), 'the poster was downloaded');
   assert.ok(eps[0].poster.endsWith('plex_1_2001.jpg'));
   assert.ok(f.seen.some((s) => /X-Plex-Container-Start=0&X-Plex-Container-Size=500$/.test(s.url)), 'the library is read a page at a time');
@@ -381,6 +386,52 @@ test('a collection emptied in Plex keeps its channel at zero rather than vanishi
   await scan(db, films, '1', empty);
   const row = db.prepare("SELECT number, item_count FROM channels WHERE key='plex:collection:900'").get();
   assert.deepEqual({ ...row }, { number: num, item_count: 0 });
+  db.close();
+});
+
+// A Plex item often lists an optimized version as a second Media entry. With `plexPreferOptimized` on, the scan
+// stores that one, because a relay link can keep up with it; off, it stores what Plex itself would play (D10,
+// PLEX2/P7).
+const TWO_VERSIONS = [{
+  ratingKey: '77', type: 'movie', title: 'Two Versions', year: 2001, duration: 5400000, updatedAt: 400,
+  Genre: [{ tag: 'Horror' }],
+  Media: [
+    { bitrate: 20000, videoResolution: '1080', Part: [{ key: '/library/parts/700/1700000300/original.mkv' }] },
+    { optimizedForStreaming: 1, bitrate: 4000, videoResolution: '720', Part: [{ key: '/library/parts/701/1700000301/optimized.mkv' }] },
+  ],
+}];
+
+test('"plexPreferOptimized" stores the optimized version, and off stores the original', async () => {
+  const { db, films } = setup();
+  const paths = () => db.prepare('SELECT path FROM items ORDER BY path').all().map((r) => r.path);
+  await scan(db, films, '1', fake({ movies: TWO_VERSIONS }));
+  assert.deepEqual(paths(), ['ms://1/700/1700000300/original.mkv']);
+  const { setSettings } = await import('../src/db.js');
+  setSettings(db, { plexPreferOptimized: true });
+  await scan(db, films, '1', fake({ movies: TWO_VERSIONS }));
+  assert.ok(paths().includes('ms://1/701/1700000301/optimized.mkv'), `the optimized version was not stored: ${paths()}`);
+  db.close();
+});
+
+// The silent-programme failure this closes: a media-server row with no stored facts used to be probed over HTTP, and a
+// relay hiccup read as "no audio". The broadcaster now answers from the row, or assumes sound, and never probes a URL
+// (PLEX2/P7). A local file still takes the probe it always did.
+test('a media-server row never reaches ffprobe, and a local file still does', async () => {
+  const { contentInfo } = await import('../src/broadcaster.js');
+  const { db, films } = setup();
+  db.prepare(`INSERT INTO items(library_id,kind,path,title,runtime,probed,streams)
+    VALUES (?,'movie','ms://1/141/1699999999/film.mkv','A Film',5400,1,?)`)
+    .run(films, JSON.stringify({ audio: [{ lang: 'eng', codec: 'aac', default: true }], subs: [], hasAudio: true, hasVideo: true }));
+  const probes = [];
+  const probed = async (f) => { probes.push(f); return { hasAudio: false, audio: [], subs: [] }; };
+  const stored = await contentInfo(db, 'ms://1/141/1699999999/film.mkv', 'http://plex.test/library/parts/141/1699999999/film.mkv', probed);
+  assert.equal(stored.hasAudio, true, 'the stored facts answer, not a probe');
+  assert.equal(stored.duration, 5400);
+  const bare = await contentInfo(db, 'ms://1/999/1700000999/bare.mkv', 'http://plex.test/library/parts/999/1700000999/bare.mkv', probed);
+  assert.equal(bare.hasAudio, true, 'a row with no facts is assumed to carry sound');
+  assert.deepEqual(probes, [], 'no media-server URL was probed');
+  await contentInfo(db, '/media/films/a film.mkv', '/media/films/a film.mkv', probed);
+  assert.deepEqual(probes, ['/media/films/a film.mkv'], 'a local file is still probed');
   db.close();
 });
 

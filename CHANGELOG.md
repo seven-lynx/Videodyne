@@ -11,6 +11,15 @@ here.
 
 ## [Unreleased]
 
+- **A Plex item is learned at scan time, not by probing it.** The scan now stores each stream's index beside its
+  language, title, codec and default/forced flags, keeps `bitrate` and `videoResolution`, and files directors and
+  writers in the cast map above the cast. A Plex item with an optimized version beside the original stores that
+  one when `plexPreferOptimized` is on, which a relay link can keep up with. The broadcaster answers a media-server
+  row from those facts and never runs ffprobe against its URL - a row with no facts is assumed to carry sound
+  rather than airing silent - while a local file is probed exactly as before. A Plex subtitle is burned in from the
+  item's own stream by index; the sidecar search is only for folder files. Proved by
+  `node --test test/plex.test.js test/streams.test.js`.
+
 - **A Plex collection or playlist becomes a channel.** The scan now reads `/library/sections/{key}/collections`
   and `/playlists`, and every member already stored becomes a channel of that source: `plex:collection:<id>`
   or `plex:playlist:<id>`, taking a number from the same 1000s block a Plex channel does. The channel carries

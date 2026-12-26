@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { cfg } from './config.js';
-import { tx } from './db.js';
+import { tx, getSettings } from './db.js';
 import { syncPlexChannels } from './channels.js';
 
 const arr = (x) => (Array.isArray(x) ? x : x ? [x] : []);
@@ -220,8 +220,23 @@ async function pages(src, query, doFetch) {
 }
 
 const genresOf = (it) => arr(it.Genre).map((g) => g.tag).filter(Boolean);
-const rolesOf = (it) => arr(it.Role).map((r) => ({ name: r.tag || '', role: r.role || '' })).filter((r) => r.name).slice(0, 15);
+// The cast map Plex hands over, with the two credits a film page shows above the cast: a director and a writer
+// are not roles an actor was given, so they carry the credit as their role (PLEX2/P7).
+const rolesOf = (it) => [
+  ...arr(it.Director).map((d) => ({ name: d.tag || '', role: 'Director' })),
+  ...arr(it.Writer).map((w) => ({ name: w.tag || '', role: 'Writer' })),
+  ...arr(it.Role).map((r) => ({ name: r.tag || '', role: r.role || '' })),
+].filter((r) => r.name).slice(0, 15);
 const jsonArr = (a) => JSON.stringify(a || []);
+
+/**
+ * Which of an item's `Media` entries the scan stores. An optimized version sits beside the original as another
+ * entry, and a relay link can keep up with it where the original is too big, so the owner can ask for it (D10);
+ * with the setting off, and for an item Plex has not optimized, the first entry is what Plex would play.
+ */
+const pickMedia = (list, preferOptimized) => (preferOptimized
+  ? list.find((m) => m.optimizedForStreaming || m.proxyType || /optimized/i.test(String(m.title || m.version || ''))) || list[0]
+  : list[0]);
 
 /** Plex `Media[].Part[].Stream[]` -> the facts `media.probe` answers, stored on `items.streams`; null when absent. */
 function plexStreams(media, part) {
@@ -229,7 +244,9 @@ function plexStreams(media, part) {
   if (!streams.length) return null;
   const kind = (s) => Number(s.streamType) || ({ video: 1, audio: 2, subtitle: 3 }[String(s.streamType || s.type || '').toLowerCase()] || 0);
   const pick = (t) => streams.filter((s) => kind(s) === t).map((s) => ({
+    index: Number(s.index) || 0, // Plex's own stream index, kept so a remote subtitle names the same stream Plex does
     lang: s.language || '', title: s.title || '', default: !!s.default, forced: !!s.forced, codec: s.codec || '',
+    ...(t === 3 && s.key ? { key: String(s.key) } : {}),
   }));
   const audio = pick(2), video = streams.find((s) => kind(s) === 1);
   const facts = { audio, subs: pick(3), hasAudio: audio.length > 0, hasVideo: !!video,
@@ -246,6 +263,7 @@ function plexStreams(media, part) {
  */
 export async function scanPlex(db, lib, src, sectionKey, progress = {}, { safeRemovals, fetch: doFetch = fetch } = {}) {
   const tv = lib.type === 'tv';
+  const preferOptimized = !!getSettings(db).plexPreferOptimized;
   const all = await pages(src, `/library/sections/${encodeURIComponent(sectionKey)}/all`, doFetch);
   const items = all.filter((it) => (tv ? it.type === 'episode' : it.type === 'movie'));
   progress.files = items.length;
@@ -288,7 +306,7 @@ export async function scanPlex(db, lib, src, sectionKey, progress = {}, { safeRe
 
   tx(db, () => {
     for (const it of items) {
-      const media = arr(it.Media)[0];
+      const media = pickMedia(arr(it.Media), preferOptimized);
       const part = arr(media?.Part)[0];
       const ref = partRef(part);
       const runtime = Math.round(Number(it.duration) / 1000) || 0;
@@ -328,14 +346,14 @@ export async function scanPlex(db, lib, src, sectionKey, progress = {}, { safeRe
   }
   db.prepare('DELETE FROM shows WHERE library_id=? AND id NOT IN (SELECT DISTINCT show_id FROM items WHERE show_id IS NOT NULL)').run(lib.id);
   db.prepare('UPDATE libraries SET last_scan=? WHERE id=?').run(Date.now(), lib.id);
-  await plexChannels(db, src, lib, sectionKey, tv, doFetch, progress);
+  await plexChannels(db, src, lib, sectionKey, tv, doFetch, progress, preferOptimized);
   await fetchArt(db, src, lib, want, doFetch);
   progress.link = plexLink(src)?.link ?? null; // which of the server's addresses the scan used, for the owner and the report
 }
 
 /** The `ms://` path a collection or playlist member would have been stored under, resolved to its item id. */
-const memberId = (src, member, pathId) => {
-  const ref = partRef(arr(arr(member?.Media)[0]?.Part)[0]);
+const memberId = (src, member, pathId, preferOptimized) => {
+  const ref = partRef(arr(pickMedia(arr(member?.Media), preferOptimized)?.Part)[0]);
   return ref ? pathId.get(`ms://${src.id}/${ref}`) ?? null : null;
 };
 
@@ -344,7 +362,7 @@ const memberId = (src, member, pathId) => {
  * leaves no channel and does not fail the scan: the films are already stored, and the next scan asks again. A
  * collection that cannot be read this time is still created, so its number and name are the same after it fills.
  */
-async function plexChannels(db, src, lib, sectionKey, tv, doFetch, progress = {}) {
+async function plexChannels(db, src, lib, sectionKey, tv, doFetch, progress = {}, preferOptimized = false) {
   const pathId = new Map(db.prepare('SELECT path, id FROM items WHERE library_id=?').all(lib.id).map((r) => [r.path, r.id]));
   const defs = [];
   try {
@@ -356,7 +374,7 @@ async function plexChannels(db, src, lib, sectionKey, tv, doFetch, progress = {}
       try {
         members = arr((await plexGet(src, `/library/sections/${encodeURIComponent(sectionKey)}/collections/${encodeURIComponent(key)}/children`, { doFetch, timeout: 60000 }))?.MediaContainer?.Metadata);
       } catch { /* still a channel, filled on a later scan */ }
-      defs.push({ key: `plex:collection:${key}`, name: c.title || 'Collection', kind: tv ? 'tv' : 'movie', ids: members.map((m) => memberId(src, m, pathId)).filter((id) => id != null) });
+      defs.push({ key: `plex:collection:${key}`, name: c.title || 'Collection', kind: tv ? 'tv' : 'movie', ids: members.map((m) => memberId(src, m, pathId, preferOptimized)).filter((id) => id != null) });
     }
   } catch { /* no collections on this server, or none this account can read */ }
   try {
@@ -368,7 +386,7 @@ async function plexChannels(db, src, lib, sectionKey, tv, doFetch, progress = {}
       try {
         members = arr((await plexGet(src, `/playlists/${encodeURIComponent(key)}/items`, { doFetch, timeout: 60000 }))?.MediaContainer?.Metadata);
       } catch { /* filled on a later scan */ }
-      const ids = members.map((m) => memberId(src, m, pathId)).filter((id) => id != null);
+      const ids = members.map((m) => memberId(src, m, pathId, preferOptimized)).filter((id) => id != null);
       if (ids.length) defs.push({ key: `plex:playlist:${key}`, name: p.title || 'Playlist', kind: tv ? 'tv' : 'movie', ids });
     }
   } catch { /* no playlists endpoint */ }

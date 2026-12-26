@@ -128,8 +128,9 @@ test('item paths never contain the key; it is added only when a stream URL is ne
 });
 
 // #30: a remote item's stream facts come from the scan, so a failed probe over HTTP can no longer make
-// `hasAudio` false and air the program silent. The fallback stays for rows scanned before the column existed.
-test('#30: stored stream facts answer an ms:// airing without probing, and absent facts still probe', async () => {
+// `hasAudio` false and air the program silent. A row scanned before the column existed is assumed to carry sound
+// rather than probed (PLEX2/P7): the same failure, reached by the other road.
+test('#30: stored stream facts answer an ms:// airing, a row without them is not probed, and a local file still is', async () => {
   const { db } = setup();
   const facts = JSON.stringify({ audio: [{ lang: 'eng', title: 'English', default: true, forced: false, codec: 'aac' }], subs: [], hasAudio: true, hasVideo: true, vcodec: 'h264', acodec: 'aac' });
   db.prepare('INSERT INTO items(library_id,kind,path,title,runtime,probed,streams) VALUES(?,?,?,?,?,1,?)')
@@ -143,10 +144,10 @@ test('#30: stored stream facts answer an ms:// airing without probing, and absen
   assert.equal(info.audio[0].lang, 'eng');
   assert.equal(info.duration, 1800, 'the duration comes from the stored runtime');
   const fallback = await contentInfo(db, 'ms://1/e2', 'http://127.0.0.1:1/Videos/e2/stream', probeFn);
-  assert.equal(probed, 1, 'a remote item with no stored facts still probes');
-  assert.equal(fallback.hasAudio, false);
+  assert.equal(probed, 0, 'a remote row with no facts is not probed: a relay hiccup would read as no audio');
+  assert.equal(fallback.hasAudio, true, 'so it is assumed to carry sound');
   const local = await contentInfo(db, '/media/tv/local.mkv', '/media/tv/local.mkv', probeFn);
-  assert.equal(probed, 2, 'a local file still probes exactly as before');
+  assert.equal(probed, 1, 'a local file still probes exactly as before');
   assert.equal(local.hasAudio, false);
 });
 

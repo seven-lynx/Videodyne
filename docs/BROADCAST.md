@@ -29,13 +29,13 @@ Every run ends with the same HLS arguments (`broadcaster.js:828-830`):
 -hls_segment_filename <dir>/r<n>_%05d.ts <dir>/r<n>.m3u8
 ```
 
-and the same picture pipeline (`encodeArgs`, `broadcaster.js:570-579`):
+and the same picture pipeline (`encodeArgs`, `broadcaster.js:576-585`):
 
 `yadif` (deinterlace) → `scale` + `pad` to `cfg.width × cfg.height` (aspect preserved, black bars) →
 `setsar=1` → `fps=25` → `format=yuv420p`, then the hardware tail when VAAPI is active.
 
 The codec is `videoCodec(4, firstRun ? 'superfast' : cfg.preset)` plus `aac 128k, 48 kHz, stereo`
-(`broadcaster.js:575`). The first run of a channel uses `superfast` deliberately: tune-in latency
+(`broadcaster.js:576`). The first run of a channel uses `superfast` deliberately: tune-in latency
 matters more than the bitrate of the first four seconds.
 
 Input files are read with `-readrate 1 -readrate_initial_burst <n>`: real time, with a burst big enough
@@ -69,7 +69,7 @@ or a comma in it is otherwise a filtergraph injection (`textFile`, `:551`).
 
 ## 4. Paths, fonts and the colon rule
 
-`filterPath` (`streams.js:140`) turns a Windows path into something ffmpeg's filter parser can read:
+`filterPath` (`streams.js:144`) turns a Windows path into something ffmpeg's filter parser can read:
 forward slashes, and **every colon doubled**, because ffmpeg unescapes the graph and then the option —
 a drive letter needs two backslashes to survive both passes. A path without a colon is byte-identical,
 so the Linux container is unaffected.
@@ -90,7 +90,7 @@ program still plays, it just has no captions or bug.
 
 ## 5. The loop that decides what plays
 
-`loop` (`broadcaster.js:296` onward) is one `while (!this.stopped)` cycle: ask the schedule for the
+`loop` (`broadcaster.js:302` onward) is one `while (!this.stopped)` cycle: ask the schedule for the
 block at `now + LEAD` (`getBlockAt`, `scheduler.js:662`), then dispatch on `block.kind`:
 
 | Block kind | Played by |

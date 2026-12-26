@@ -6,7 +6,7 @@ Everything a user toggles lives in the `settings` table, one row per key, and ev
 
 ## How a value is stored, validated and read
 
-`fitSetting` (`db.js:375-393`) is the single gate, applied on the way in *and* on the way out:
+`fitSetting` (`db.js:377-395`) is the single gate, applied on the way in *and* on the way out:
 
 | Declared type | Accepted | Rejected |
 |---|---|---|
@@ -14,7 +14,7 @@ Everything a user toggles lives in the `settings` table, one row per key, and ev
 | number | finite, coerced; clamped to `RANGES`, or restricted to `ENUMS` when the key has one | `null`, `''`, a boolean, `NaN` |
 | string | a member of `ENUMS` when the key has one; `HH:MM` for the two times | anything else |
 
-`setSettings` ignores a value it cannot use rather than writing a default over it (`db.js:402-411`),
+`setSettings` ignores a value it cannot use rather than writing a default over it (`db.js:404-413`),
 and `getSettings` re-fits each stored row, so a hand-edited bad value cannot reach the scheduler. A key
 that is not in `DEFAULTS` is not a setting: it is ignored on write and on read.
 
@@ -65,6 +65,7 @@ that is not in `DEFAULTS` is not a setting: it is ignored on write and on read.
 | `movieDecadeChannels` | `true` | bool | one channel per decade | `channels.js` |
 | `channelOverlap` | `multi` | `multi` \| `single` | a title with two genres airs on every channel it fits, or on the one whose tag is rarest | `channels.js` |
 | `duplicateItems` | `keep` | `keep` \| `oneCopy` \| `preferLocal` | the same title in two libraries is assigned twice, once (the first scanned), or once preferring a folder over a media server | `channels.js` |
+| `plexPreferOptimized` | `false` | bool | a Plex item with an optimized version beside the original stores the optimized one, which a relay link can keep up with | `plex.js` |
 
 ## Three rows that are not settings
 
