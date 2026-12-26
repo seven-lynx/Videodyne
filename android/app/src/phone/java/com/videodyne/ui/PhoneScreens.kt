@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -304,6 +305,8 @@ private fun PlayerPane(vm: AppVm, t: WbtvTheme, full: Boolean, landscape: Boolea
                     .padding(horizontal = 14.dp, vertical = 6.dp),
             )
         }
+        // the file's subtitles and audio, over the picture: a tap takes a row, Close puts the menu away
+        if (vm.playingVod != null && vm.vodMenu) TracksMenu(vm, t)
         // Drawn from the server's own `canSkip` and nothing else, the way the TV banner draws it - a break
         // airing, both advert switches on, and time left - so it never sits over a programme. It lives
         // outside the transport on purpose: a press is wanted while the break plays, not after a tap
@@ -374,6 +377,9 @@ private fun PlayerPane(vm: AppVm, t: WbtvTheme, full: Boolean, landscape: Boolea
                     Glyph(if (vm.paused) "▶  Play" else "⏸  Pause", t, on = vm.paused) { vm.togglePause() }
                     Glyph("⏹", t) { onStop() }
                     Glyph("⏩ 30", t) { vm.seekBy(30) }
+                    // the file's own subtitles and audio, on the chip the web's transport calls CC: Off, each
+                    // subtitle the server can serve, each audio stream the probe found (`GET /vod/:id/tracks`)
+                    if (film != null) Glyph("CC", t, on = vm.vodSel.sub != null || vm.vodMenu) { vm.openTracks() }
                     Spacer(Modifier.weight(1f))
                     // a landscape window is the whole screen already, so there is no other size to offer
                     if (!landscape) Glyph(if (full) "⤡" else "⤢", t) { onExpand() }
@@ -386,6 +392,56 @@ private fun PlayerPane(vm: AppVm, t: WbtvTheme, full: Boolean, landscape: Boolea
 private fun behindBy(vm: AppVm): String {
     val s = vm.behindSec.toInt()
     return "%d:%02d".format(s / 60, s % 60)
+}
+
+/**
+ * The file's own **Subtitles and audio**, under a thumb.
+ *
+ * The same list the television's menu draws: **Off** first, then every subtitle the server can serve as WebVTT
+ * and every audio stream the probe found, read from `GET /vod/:id/tracks`. A row is the choice - `pickSubtitle`
+ * and `pickAudio` re-ask the pipe at the place it left - so a tap here takes the track a remote's OK would, and
+ * **Close** puts the menu away with nothing taken.
+ */
+@Composable
+private fun TracksMenu(vm: AppVm, t: WbtvTheme) {
+    val tracks = vm.vodTracks
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.Bottom,
+    ) {
+        Column(
+            Modifier.fillMaxWidth().heightIn(max = 300.dp).clip(RoundedCornerShape(10.dp))
+                .background(t.panel.copy(alpha = .97f)).verticalScroll(rememberScrollState())
+                .padding(vertical = 6.dp),
+        ) {
+            MenuRow("Subtitles", t, header = true)
+            MenuRow("Off", t, on = vm.vodSel.sub == null) { vm.pickSubtitle(0) }
+            tracks?.subs?.forEachIndexed { i, s ->
+                MenuRow(VodRules.subLabel(s, i), t, on = vm.vodSel.sub == i) { vm.pickSubtitle(i + 1) }
+            }
+            MenuRow("Audio", t, header = true)
+            if (tracks?.audio.isNullOrEmpty()) MenuRow("The file names no audio stream", t)
+            tracks?.audio?.forEachIndexed { i, a ->
+                MenuRow(VodRules.trackLabel(a), t, on = vm.vodSel.audio == i) { vm.pickAudio(i) }
+            }
+            MenuRow("Close", t) { vm.closeTracks() }
+        }
+    }
+}
+
+/** One line of the tracks menu: a heading, a choice, or the row that puts it away. */
+@Composable
+private fun MenuRow(text: String, t: WbtvTheme, on: Boolean = false, header: Boolean = false, onClick: (() -> Unit)? = null) {
+    Text(
+        text,
+        color = when { header -> t.accent; on -> t.selTxt; else -> t.txt },
+        fontSize = if (header) 11.sp else 13.sp,
+        fontWeight = if (header || on) FontWeight.Bold else FontWeight.Normal,
+        modifier = Modifier.fillMaxWidth()
+            .then(if (on) Modifier.background(t.sel) else Modifier)
+            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+    )
 }
 
 /** A transport control made of text: the icon sets are not a dependency here, on purpose. */

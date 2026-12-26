@@ -1018,13 +1018,46 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         return true
     }
 
-    /** INFO on a film: the menu opens on the choice already in force, Off first on the subtitle side. */    private fun openTracks() {
+    /**
+     * INFO on a film, or the CC chip under a thumb: the menu opens on the choice already in force, Off first on
+     * the subtitle side. One entry for both surfaces, so a tap and a key open the same menu on the same state.
+     */
+    fun openTracks() {
         if (playingVod == null) { osdUntil = if (paused) Long.MAX_VALUE else System.currentTimeMillis() + 6000; return }
         vodMenuCol = 0
-        vodMenuSub = (vodSel.sub?.plus(1) ?: 0).coerceIn(0, (vodTracks?.subs?.size ?: 0))
+        vodMenuSub = VodRules.cellForSub(vodSel.sub).coerceIn(0, (vodTracks?.subs?.size ?: 0))
         vodMenuAudio = vodSel.audio.coerceAtLeast(0)
         vodMenu = true
         osdUntil = Long.MAX_VALUE
+    }
+
+    /** The menu put away with nothing taken, which is what Back and the phone's Close row both do. */
+    fun closeTracks() {
+        vodMenu = false
+        osdUntil = if (paused) Long.MAX_VALUE else System.currentTimeMillis() + 4500
+    }
+
+    /**
+     * The subtitle cell taken: Off at 0, then that track, and the file is asked again at the place it left with
+     * the line drawn over the picture. A remote's cursor and a thumb's tap both land here.
+     */
+    fun pickSubtitle(cell: Int) {
+        if (playingVod == null) return
+        vodSel = vodSel.copy(sub = VodRules.subForCell(cell, vodTracks?.subs?.size ?: 0))
+        vodMenu = false
+        osdUntil = System.currentTimeMillis() + 4500
+        applySubtitle()
+    }
+
+    /** The audio row taken: that stream, and the subtitle is left as it was. */
+    fun pickAudio(index: Int) {
+        if (playingVod == null) return
+        val count = vodTracks?.audio?.size ?: 0
+        if (count == 0) return
+        vodSel = vodSel.copy(audio = index.coerceIn(0, count - 1))
+        vodMenu = false
+        osdUntil = System.currentTimeMillis() + 4500
+        applyAudio()
     }
 
     /**
@@ -1075,20 +1108,10 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             KeyEvent.KEYCODE_DPAD_DOWN -> if (vodMenuCol == 0) vodMenuSub = (vodMenuSub + 1).coerceIn(0, subs - 1) else vodMenuAudio = (vodMenuAudio + 1).coerceIn(0, audio - 1)
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
             KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_MEDIA_PLAY -> if (repeat == 0) {
-                if (vodMenuCol == 0) {
-                    vodSel = vodSel.copy(sub = if (vodMenuSub == 0) null else vodMenuSub - 1)
-                    vodMenu = false
-                    osdUntil = System.currentTimeMillis() + 4500
-                    applySubtitle()
-                } else {
-                    vodSel = vodSel.copy(audio = vodMenuAudio)
-                    vodMenu = false
-                    osdUntil = System.currentTimeMillis() + 4500
-                    applyAudio()
-                }
+                if (vodMenuCol == 0) pickSubtitle(vodMenuSub) else pickAudio(vodMenuAudio)
             }
-            KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BUTTON_B -> { vodMenu = false; osdUntil = System.currentTimeMillis() + 4500 }
-            KeyEvent.KEYCODE_INFO, KeyEvent.KEYCODE_BUTTON_Y -> { vodMenu = false; osdUntil = System.currentTimeMillis() + 4500 }
+            KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BUTTON_B -> closeTracks()
+            KeyEvent.KEYCODE_INFO, KeyEvent.KEYCODE_BUTTON_Y -> closeTracks()
             else -> return false
         }
         return true

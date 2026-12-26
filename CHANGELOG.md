@@ -11,6 +11,15 @@ here.
 
 ## [Unreleased]
 
+- **The Android phone app plays a file with the subtitle and audio it was asked for.** A film's transport
+  carries a **CC** chip that lists **Off**, each subtitle the server can serve as WebVTT and each audio stream
+  the probe found, all from `GET /vod/:id/tracks` - the same answer the web player's menu and the television
+  draw. A tap re-asks the pipe at the place it left with `audio=` and `subs=off`, so the server's own burn-in
+  cannot cover the chosen line, while a direct file's audio is chosen through the player's track override; the
+  choice a series was watched with carries into its next episode by language and title rather than by index.
+  Proved by `android\gradlew.bat -p android :app:testPhoneDebugUnitTest`; no file with two audio tracks has
+  been played on a phone.
+
 - **The Android phone app's library carries a search field.** A field over the rails narrows the shelves to the
   titles it names as it is typed - a title, its show, its genres or its year, every word of the term landing in
   one of them - and an answer nobody carries says **Nothing matches** with the term in it. **Clear** puts every

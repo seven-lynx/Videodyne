@@ -274,7 +274,10 @@ an AirPlay display could not be run from this Windows machine and remains the ph
   the next lyric line are encoded into it), and the banner names the track and its art beside it.
   The phone's player draws a transport bar instead; a tap is the only thing that draws
   it, in the windowed pane and in fullscreen alike, and an up or down swipe in fullscreen steps to the
-  next or previous channel the way the TV's up and down keys do. Its settings screen carries Setup's two
+  next or previous channel the way the TV's up and down keys do. A film's transport carries a **CC** chip
+  that opens **Subtitles and audio**: **Off**, each subtitle the server can serve as WebVTT and each audio
+  stream the probe found, from the same `GET /vod/:id/tracks` answer the television reads, and a tap on a row
+  takes it and re-asks the pipe at the place it left. Its settings screen carries Setup's two
   Channel assignment rows as well: a title that fits several channels, and one found in two libraries,
   each writing its one key through `PUT /api/settings` and re-reading the guide because both move titles
   between channels. Setup itself - libraries, sources, adverts, channels and tools - stays the web UI's job,

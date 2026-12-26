@@ -114,6 +114,27 @@ object VodRules {
     }
 
     /**
+     * What the menu calls one subtitle: its title and language, or its place in the list. A phone draws the
+     * same rows a remote walks, so a subtitle is named by the same rule on both surfaces.
+     */
+    fun subLabel(s: SubTrack, at: Int): String =
+        listOf(s.title, s.lang).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "Track ${at + 1}" }
+
+    /**
+     * The menu's subtitle cell a choice sits on: **Off** is 0, then one cell per track.
+     *
+     * A remote moves a cursor across the cells and a thumb taps one, and both have to mean the same track, so
+     * the arithmetic between a cell and a choice lives here rather than in either screen.
+     */
+    fun cellForSub(sub: Int?): Int = (sub ?: -1) + 1
+
+    /** The choice a subtitle cell names: Off at 0, then the track, clamped onto the list the file has. */
+    fun subForCell(cell: Int, count: Int): Int? = when {
+        cell <= 0 || count <= 0 -> null
+        else -> (cell - 1).coerceAtMost(count - 1)
+    }
+
+    /**
      * The choice carried into the next episode, matched by what the track is rather than by its index
      * (`public/ondemand.js:carryTracks`): a re-encode reorders streams, and the same index would then name a
      * different voice. A subtitle the next file does not carry reads as Off, never as the wrong line.

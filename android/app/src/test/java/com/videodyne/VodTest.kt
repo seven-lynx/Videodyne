@@ -140,6 +140,26 @@ class VodTest {
     }
 
     @Test
+    fun theMenuNumbersOffAsTheFirstSubtitleCellAndNamesEachTrack() {
+        // The web's CC menu lists Off, then the subtitles, and a phone draws the same list as rows a thumb
+        // taps, so the cell a tap lands on has to mean the same track a remote's cursor would take.
+        assertEquals(0, VodRules.cellForSub(null))
+        assertEquals(1, VodRules.cellForSub(0))
+        assertEquals(3, VodRules.cellForSub(2))
+        assertNull(VodRules.subForCell(0, 3))   // Off
+        assertEquals(0, VodRules.subForCell(1, 3))
+        assertEquals(2, VodRules.subForCell(3, 3))
+        // a file that names no subtitle, or a cell past the list, is Off and the last track - never an index
+        // the player would have to refuse
+        assertNull(VodRules.subForCell(2, 0))
+        assertEquals(2, VodRules.subForCell(9, 3))
+        // the two labels the rows carry: a subtitle by its title and language, an audio stream the same way
+        assertEquals("English SDH · eng", VodRules.subLabel(SubTrack(title = "English SDH", lang = "eng"), 0))
+        assertEquals("Track 2", VodRules.subLabel(SubTrack(), 1))
+        assertEquals("Track 2", VodRules.trackLabel(Track(index = 1)))
+    }
+
+    @Test
     fun aResumeBarDividesOnlyByALengthItHas() {
         assertEquals(0.5, VodRules.fraction(300.0, 600.0), 0.001)
         assertEquals(0.0, VodRules.fraction(300.0, 0.0), 0.0)
