@@ -22,6 +22,7 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `3c977b9` | 2026-12-27 | `show: 152-music-only/01-music-only-chips` | fix/web-guide: a station chip draws its own page |
 | `afefb5a` | 2026-12-27 | `no plan: gate-edit` | docs: commit-log rows for the station-page commits |
 | `243b745` | 2026-12-27 | `show: 152-music-only/01-music-only-chips` | fix/android-phone-guide: a station chip draws station rows, not a band |
 | `c051b9c` | 2026-12-27 | `show: 152-music-only/01-music-only-chips` | fix/android-guide: a station answers only Music Videos and Radio |
