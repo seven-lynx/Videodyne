@@ -489,14 +489,27 @@ function updateTray() {
   ]));
 }
 
-// The tray's own image. `assets/tray.png` is 32x32 and part of the package (`files:` in
+// The tray's own image, in two sizes. `assets/tray.png` is 32x32 and `assets/tray@2x.png` is the same
+// drawing at 64, so a 200 percent taskbar asks for the second rather than stretching the first - the
+// glyph keeps its shape between the two. Both are part of the package (`files:` in
 // packaging/electron-builder.yml), which `build/icon.png` is deliberately not: `build/` is the
 // buildResources directory, so the icon there names the .exe's icon and never reaches app.asar. Reading
-// it with `fs` rather than nativeImage.createFromPath is what makes it work inside the asar too.
+// them with `fs` rather than nativeImage.createFromPath is what makes it work inside the asar too.
 function trayImage() {
   const size = process.platform === 'darwin' ? 22 : 16;
+  const scaled = (name, px) => nativeImage.createFromBuffer(fs.readFileSync(path.join(__dirname, 'assets', name))).resize({ width: px, height: px });
   try {
-    return nativeImage.createFromBuffer(fs.readFileSync(path.join(__dirname, 'assets', 'tray.png'))).resize({ width: size, height: size });
+    const one = scaled('tray.png', size);
+    // `addRepresentation` is how one image carries both: the tray then picks the 2x buffer on a display
+    // that asks for it, and a display that does not never sees it.
+    const pair = nativeImage.createEmpty();
+    pair.addRepresentation({ scaleFactor: 1, width: size, height: size, buffer: one.toPNG() });
+    try {
+      pair.addRepresentation({ scaleFactor: 2, width: size * 2, height: size * 2, buffer: scaled('tray@2x.png', size * 2).toPNG() });
+    } catch {
+      // a package from before the pair: the 32 px drawing still draws, a little softer on a 200 percent taskbar
+    }
+    return pair.isEmpty() ? one : pair;
   } catch {
     // a source tree that predates the asset: the big icon still reads once scaled down
     try { return nativeImage.createFromPath(path.join(__dirname, 'build', 'icon.png')).resize({ width: size, height: size }); } catch { return null; }
