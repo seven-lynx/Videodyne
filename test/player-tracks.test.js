@@ -110,6 +110,12 @@ test('the audio list reads the same instance the subtitle list does, and shares 
   assert.match(web, /hls\.audioTrack = i;/, 'and the switch is hls.audioTrack');
 });
 
+test('a panel over the picture stands the banner\'s progress line down, so nothing under it is covered', () => {
+  assert.match(web, /classList\.toggle\('menuopen', filmMenu \|\| !!subs \|\| liveMenu\)/, 'the player is not marked while a panel is open');
+  const css = fs.readFileSync(new URL('../public/style.css', import.meta.url), 'utf8');
+  assert.match(css, /\.player\.menuopen \.osd \.prog[^}]*display: none/, 'the banner progress line stays under the panel');
+});
+
 test('the panel is sized to the picture: three tracks fit a laptop pane, nine scroll in it', () => {
   assert.equal(panelFits(200, 3), true, '1366x768 gives the panel 136px, and 28px rows make four rows 136');
   assert.equal(panelFits(200, 9), false, 'a long list scrolls inside the panel rather than off the picture');

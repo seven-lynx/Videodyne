@@ -1999,6 +1999,8 @@ function paintTransport() {
     if (key !== trkMenuKey) { trkMenuKey = key; menu.replaceChildren(audioMenu(audio)); }
   } else trkMenuKey = '';
   menu.classList.toggle('show', filmMenu || !!subs || liveMenu);
+  // while a panel is over the picture its own rows must not be covered by the banner progress line
+  $('#player').classList.toggle('menuopen', filmMenu || !!subs || liveMenu);
   if (!film && !live) return;
   transportEls.play.textContent = video.paused ? '▶' : '⏸';
   transportEls.play.title = video.paused ? 'Play (Space)' : 'Pause (Space)';

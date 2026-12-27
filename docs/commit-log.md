@@ -22,6 +22,9 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `a5b75d7` | 2026-12-27 | `show: 150-subtitle-list/01-web` | feat/web-subtitle-list: the hints and the docs call the subtitle control a list |
+| `afcd140` | 2026-12-27 | `show: 150-subtitle-list/01-web` | brand: the key strip labels C for what it does |
+| `fda0600` | 2026-12-27 | `show: 150-subtitle-list/01-web` | feat/web-subtitle-list: the audio list shares the subtitle list's dependency, and a test says so |
 | `7333cb7` | 2026-12-27 | `show: 150-subtitle-list/01-web` | feat/web-subtitle-list: the audio list shares the subtitle list's dependency, and a test says so |
 | `6575381` | 2026-12-27 | `show: 150-subtitle-list/01-web` | feat/web-subtitle-list: the list fits a laptop pane |
 | `00a582f` | 2026-12-27 | `show: 150-subtitle-list/01-web` | feat/web-subtitle-list: the list fits a laptop pane |
