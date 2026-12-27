@@ -249,6 +249,22 @@ class Api(rawBase: String, val key: String = "") {
 
     fun nextUrl(channelId: Int) = "/api/channels/$channelId/next"
 
+    /**
+     * `POST /api/channels/:id/track`: the language this channel sounds in from now on. A series keeps it for
+     * its next episode and answers `saved: "show"`; a film answers `once` and stores nothing (`src/tracks.js`,
+     * the web client's own call in `public/app.js`).
+     */
+    suspend fun track(channelId: Int, lang: String): TrackAnswer {
+        val body = trackJson(lang) ?: throw IllegalArgumentException("track: an audio language")
+        return json.decodeFromString(request("POST", trackUrl(channelId), body))
+    }
+
+    /** `DELETE /api/channels/:id/track`: forget the language a press wrote, which is the undo of `once`. */
+    suspend fun forgetTrack(channelId: Int): TrackAnswer =
+        json.decodeFromString(request("DELETE", trackUrl(channelId)))
+
+    fun trackUrl(channelId: Int) = "/api/channels/$channelId/track"
+
     /** `GET /api/ondemand/progress`: where this viewer stopped in this file, zeroes when nowhere. */
     suspend fun place(viewer: String, item: Int): Place = json.decodeFromString(get(placeUrl(viewer, item)))
 
@@ -303,6 +319,17 @@ class Api(rawBase: String, val key: String = "") {
     companion object {
         /** The page `/api/ondemand` answers unless a caller asks for another (`src/ondemand.js`). */
         private const val DEFAULT_LIMIT = 200
+
+        /**
+         * The body `POST /api/channels/:id/track` reads, built here so a test holds it without a socket:
+         * `{"track":"spa"}`. A row with no language is null - the server picks by language and refuses a blank
+         * one with a 400, so a track that only has a title is heard and never posted
+         * (`public/player-tracks.js:trackBody`).
+         */
+        fun trackJson(lang: String?): String? {
+            val want = lang?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+            return buildJsonObject { put("track", want) }.toString()
+        }
 
         /**
          * Read the address a viewer typed. The owner's own network (`10.`, `192.168.`, `172.16-31.`, `169.254.`,

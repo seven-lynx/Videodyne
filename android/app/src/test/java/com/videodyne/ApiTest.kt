@@ -221,6 +221,27 @@ class ApiTest {
         assertTrue(Api.describe(noName, "https://dvr.example.com:8420").contains("dvr.example.com couldn't be looked up"))
     }
 
+    @Test
+    fun theTrackPressPostsTheLanguageInTheBodyTheRouteReads() {
+        // `src/tracks.js` reads `{"track":"..."}` and refuses a blank one with a 400, so a row that carries only
+        // a title is a switch that is heard and never posted (`public/player-tracks.js:trackBody`).
+        assertEquals("""{"track":"spa"}""", Api.trackJson("spa"))
+        assertEquals("""{"track":"eng"}""", Api.trackJson(" eng "))
+        assertNull("a row with no language is never posted", Api.trackJson(""))
+        assertNull(Api.trackJson("   "))
+        assertNull(Api.trackJson(null))
+
+        // the two answers: a series keeps the language, a film says nothing was stored, and DELETE says whether
+        // a stored choice was there to forget
+        assertEquals("show", json.decodeFromString<TrackAnswer>("""{"track":"spa","saved":"show"}""").saved)
+        assertEquals("once", json.decodeFromString<TrackAnswer>("""{"track":"spa","saved":"once"}""").saved)
+        assertEquals(true, json.decodeFromString<TrackAnswer>("""{"forgotten":true}""").forgotten)
+
+        val api = Api("192.168.1.110:8420", "s3cr3t")
+        assertEquals("/api/channels/7/track", api.trackUrl(7))
+        assertTrue("the key still travels as a header", !api.trackUrl(7).contains("s3cr3t"))
+    }
+
     @Test fun theSentenceNamesTheAddress() {
         assertTrue(Api.describe(ConnectException("Connection refused"), "https://dvr.example.com:8420").contains("https://dvr.example.com:8420"))
         assertTrue(Api.describe(ConnectException("Connection refused")).contains("the server"))
