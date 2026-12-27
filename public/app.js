@@ -1222,7 +1222,7 @@ function guardDrift() {
 }
 /** Safari and iOS play HLS in the element itself; hls.js is only the fallback where the browser cannot. */
 const nativeHls = () => !!(video.canPlayType && video.canPlayType('application/vnd.apple.mpegurl'));
-let subsRetry = null; // the one re-read of a master that carried no subtitle renditions yet: see tune()
+let subsPoll = null; // the poll of a master that carried no subtitle renditions yet: see tune()
 async function tune(ci) {
   const ch = S.channels[ci];
   if (!ch) return;
@@ -1250,10 +1250,18 @@ async function tune(ci) {
       wantPlay();
       // The master is generated per request and a channel that has just started publishes its subtitle
       // renditions a second or two after the first fetch - the extraction runs at the run's start. hls.js
-      // reads the multivariant playlist once, so without this second read a viewer who tunes at the top of
-      // a programme is told "not available" for the whole hour while the renditions are on air.
-      if (!hls.subtitleTracks?.length && !subsRetry) {
-        subsRetry = setTimeout(() => { subsRetry = null; if (S.hls === hls) hls.loadSource(url); }, 8000);
+      // reads the multivariant playlist once, so the page re-reads it until the group appears: every three
+      // seconds, ten tries, then it stops. A single timed re-read cannot know when the extraction finished.
+      if (!hls.subtitleTracks?.length && !subsPoll) {
+        let tries = 0;
+        const look = () => {
+          subsPoll = null;
+          if (S.hls !== hls || hls.subtitleTracks?.length || tries >= 10) return;
+          tries++;
+          hls.loadSource(url);
+          subsPoll = setTimeout(look, 3000);
+        };
+        subsPoll = setTimeout(look, 3000);
       }
     });
     hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, () => { if (S.hls === hls) paintTransport(); }); // the A list exists from here
@@ -1283,7 +1291,7 @@ function leave() {
   viewerBehind = false; // a fresh instance tunes in at the edge, with the drift guard armed
   liveUrl = ''; // the channel being left is not the one a pause holds open
   S.hls?.destroy(); S.hls = null;
-  clearTimeout(subsRetry); subsRetry = null; // a re-read of the master belongs to the channel being left
+  clearTimeout(subsPoll); subsPoll = null; // a re-read of the master belongs to the channel being left
   if (odTrackEl) { odTrackEl.remove(); odTrackEl = null; }
   tracksOpen = false;
   subsOpen = false;

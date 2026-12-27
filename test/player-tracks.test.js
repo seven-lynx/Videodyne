@@ -116,7 +116,9 @@ test('the page imports the decisions instead of keeping a second copy', () => {
   assert.match(web, /hls\.audioTrack = i;/, 'the switch is not hls.js\'s own');
   assert.match(web, /api\(`\/api\/channels\/\$\{S\.playing\}\/track`, \{ method: 'POST', body \}\)/, 'a press is heard and never stored');
   assert.match(web, /const back = undoAction\(p\);/, 'the undo is decided here, not by the page');
-  assert.match(web, /say\('Subtitles: not available on this channel'\)/, 'a channel with no subtitle rendition says so');
+  assert.match(web, /tries >= 10/, 'the master is re-read until the subtitle group appears, not once');
+  assert.match(web, /subsPoll = setTimeout\(look, 3000\)/, 'the re-read is a poll every three seconds');
+  assert.doesNotMatch(web, /subsRetry/, 'a single timed re-read cannot know when the extraction finished');
   assert.doesNotMatch(web, /cycleSubtitles|nextSubtitle/, 'the cycle is gone, not merely unreferenced');
   assert.doesNotMatch(web, /\.\s*subtitleTracks\s*=\s*\[/, 'nothing invents a live subtitle rendition');
 });
