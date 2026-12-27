@@ -22,15 +22,10 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
-| `fe5807b` | 2026-12-26 | `show: 146-live-folder/01-sweep` | S1 - sweep a stopped run's live folder, and retry a held one |
+| `bb5890b` | 2026-12-26 | `show: 07-atrk/07-a4` | A4 - the audio switch and the subtitle cycle on the web player |
+| `8514ec2` | 2026-12-26 | `show: 146-live-folder/01-sweep` | 146-live-folder: Live folders a stopped run leaves behind (#424) |
 | `7bda573` | 2026-12-26 | `show: 144-roku-build31/04-build-31-and-hand-it-over` | Roku build 31: the guide's window, and the tick that aborted (#422) |
-| `e2bc9ab` | 2026-12-26 | `show: 144-roku-build31/04-build-31-and-hand-it-over` | build 31 carries the guide window and the tick fix |
-| `7931afb` | 2026-12-26 | `show: 144-roku-build31/03-the-picture-line-reads-fields-the-node-has` | the picture line reads fields the node has |
-| `401d084` | 2026-12-26 | `show: 144-roku-build31/02-the-tick-survives-a-field-the-node-has-not-filled` | the tick survives a field the node has not filled |
-| `52e9f47` | 2026-12-26 | `show: 144-roku-build31/01-back-opens-the-guide-over-the-channel` | Back from the picture opens the guide over the channel |
 | `4e5989b` | 2026-12-26 | `show: 136-roku-test-build/05-the-band-keyword-compile-fix` | 136-roku-test-build: Roku build 30 - the compile fix for build 29's splash (#421) |
-| `e192ce1` | 2026-12-26 | `show: 136-roku-test-build/05-the-band-keyword-compile-fix` | refill the commit log for the Roku package merge and the band's keyword |
-| `66dcd88` | 2026-12-26 | `show: 136-roku-test-build/05-the-band-keyword-compile-fix` | the band's keyword, and a gate for that class |
 | `9402418` | 2026-12-26 | `show: 136-roku-test-build/04-the-package-lives-beside-its-source` | 136-roku-test-build: the Roku package is built into roku/ and ships build 29 (#419) |
 | `5bdaeef` | 2026-12-26 | `show: 07-atrk/04-a3-land` | 07-atrk: Per viewer audio and subtitles - plan (#418) |
 | `f114075` | 2026-12-26 | `show: 77-swp4/09-s9` | 77-swp4: the Android lint gate, and the commit log's missing row (#417) |
