@@ -94,6 +94,11 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     var playingId by mutableStateOf<Int?>(null)
     var guideVisible by mutableStateOf(true)
     var showSettings by mutableStateOf(false)
+    /**
+     * The address prompt is up because this install has never asked. It is a state of the screen, not a
+     * look at `server`: a viewer who skipped the prompt and opens Settings later gets the plain screen.
+     */
+    var firstRun by mutableStateOf(false)
     /** The server just joined by a PIN or a key. Read by both settings screens, and by the phone to leave. */
     var justConnected by mutableStateOf<String?>(null)
     /**
@@ -405,7 +410,19 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             }
         }
 
-        if (api.base.isEmpty()) showSettings = true else viewModelScope.launch { refresh(true) }
+        // The address prompt belongs to the very first start of an install, not to every start that has
+        // no server: the flag is kept before the screen opens, so Back on it lands on the guide and the
+        // next launch does not ask again (FirstRun.asks). A configured server is read as before.
+        val ask = FirstRun.asks(api.base, prefs.firstRunSeen)
+        if (!prefs.firstRunSeen) prefs.firstRunSeen = true
+        if (ask) {
+            firstRun = true
+            showSettings = true
+        } else if (api.base.isEmpty()) {
+            status = "No server yet — open Settings when you want to add one."
+        } else {
+            viewModelScope.launch { refresh(true) }
+        }
     }
 
     /** A poster request for the current server. Coil sends the access key as a header, so the image URL carries none. */
@@ -510,7 +527,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     }
 
     // ---- connection / settings -----------------------------------------------------
-    fun openSettings() { showSettings = true; loadServerSettings() }
+    fun openSettings() { firstRun = false; showSettings = true; loadServerSettings() }
 
     fun connect(newServer: String, newKey: String, onResult: (String?) -> Unit) = viewModelScope.launch {
         val candidate = Api(newServer, newKey.trim())
@@ -533,6 +550,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             http.setDefaultRequestProperties(authHeaders(candidate.key))
         }
         showSettings = false
+        firstRun = false
         connected = candidate.base
         justConnected = candidate.base // recorded before the caller is told, so the screen can say it worked
         onResult(null)

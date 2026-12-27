@@ -61,6 +61,15 @@ function apiSetting(name as string) as string
     return ""
 end function
 
+' Whether this start should ask for a server: only a start with no address that has never asked. The
+' boot writes `firstRunSeen` once per install, so a viewer who skips the address is not asked again; the
+' guide's own row and the Settings chip are the way back into the screen when one is wanted (keys.brs).
+function firstRunAsk() as boolean
+    if apiBase() <> "" then return false
+    if apiSetting("firstRunSeen") <> "" then return false
+    return true
+end function
+
 sub apiSave(name as string, value as string)
     section = CreateObject("roRegistrySection", "videodyne")
     section.Write(name, value)

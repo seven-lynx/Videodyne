@@ -201,6 +201,10 @@ Seven things cost a build, or an hour, if you meet them first at the television:
   that it is a first run - type the address, then pair this device with the PIN from **Setup > Access >
   Pair a device**, or type the access key. Build 31 opened on Theme: its first OK changed the theme, and
   the address and the PIN were both off the screen, so a fresh install looked like one with nothing to set.
+  From build 34 that screen belongs to the install's first start alone: the boot keeps `firstRunSeen` in the
+  registry before it opens, so a viewer who backs out without an address lands on the guide next time - with
+  the no-server sentence on it, OK opening Settings - and is never asked again. A saved address still opens
+  the guide, and a build with a baked server asks nothing.
 
 ## Guide preview
 

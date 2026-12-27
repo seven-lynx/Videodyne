@@ -97,14 +97,58 @@ test('the first-run screen says to type the address, and names the way to the PI
   assert.match(draw, /192\.168\./, 'the first-run prompt does not show the shape of an address');
 });
 
-test('a first run with no server says so on the console before it opens Settings', () => {
+test('the boot asks for a server on the first start, and the console says so', () => {
   // The next device log has to prove the path without a rebuild. The boot already prints one line per
   // stage it passes; the decision that sends a fresh channel to Settings is the one it did not print.
   const scene = code(read('components/MainScene.brs'));
   const boot = scene.match(/^sub boot\(\)[\s\S]*?\nend sub/m);
   assert.ok(boot, 'components/MainScene.brs has no sub boot()');
-  assert.match(boot[0], /if apiBase\(\) = "" then[\s\S]*\[videodyne\] first run: no server[\s\S]*settingsOpen\(\)/,
-    'the boot reaches Settings without a console line that says it was a first run');
+  assert.match(boot[0], /ask = firstRunAsk\(\)[\s\S]*apiSave\("firstRunSeen", "1"\)[\s\S]*if ask then[\s\S]*\[videodyne\] first run: no server[\s\S]*settingsOpen\(\)/,
+    'the boot reaches Settings without a saved first-run flag and a console line that says it was a first run');
+  assert.match(boot[0], /no server: setup was asked before/,
+    'a later start with no server has no console line, so the guide it lands on cannot be told from a boot that stopped');
+});
+
+test('the address prompt is asked once, and a later start lands on the guide', () => {
+  // The owner's report: every launch pulled up the address box. The flag is written by the first start
+  // and read by the second; the registry stub is what a restart is (a new roRegistrySection over the
+  // same store), so this walks the two starts the television makes.
+  const api = read('source/api.brs');
+  const preset = read('source/preset.brs');
+  for (const name of ['apiSetting', 'apiBase', 'firstRunAsk']) {
+    assert.match(api, new RegExp(`^function ${name}\\(`, 'm'), `source/api.brs has no function ${name}()`);
+  }
+  for (const name of ['presetServer', 'presetKey']) {
+    assert.match(preset, new RegExp(`^function ${name}\\(`, 'm'), `source/preset.brs has no function ${name}()`);
+  }
+  const reg = registry();
+  const brs = loadFunctions([api, preset], ['apiSetting', 'apiNormalise', 'apiHasPort', 'apiIsHttps', 'apiBase', 'apiHost', 'firstRunAsk', 'presetServer', 'presetKey'], {
+    CreateObject: (type, name) => {
+      assert.equal(type, 'roRegistrySection', `api.brs makes a ${type} for a registry read`);
+      return reg.section(name);
+    },
+  });
+
+  // Start one: no address, no flag - the boot asks, then keeps the flag.
+  assert.equal(brs.firstRunAsk(), true, 'a fresh install with no server is not asked for an address');
+  reg.section('videodyne').Write('firstRunSeen', '1');
+
+  // Start two: still no address, the flag is kept - the guide, not the box.
+  assert.equal(brs.firstRunAsk(), false, 'the address prompt comes back on the next start');
+
+  // The flag never stands in front of a real address, and a build with a preset still asks nobody.
+  reg.section('videodyne').Write('server', 'http://192.168.1.110:8420');
+  assert.equal(brs.firstRunAsk(), false, 'a saved address is asked for anyway');
+});
+
+test('a start that already has an address never asks, flag or no flag', () => {
+  const api = read('source/api.brs');
+  const preset = read('source/preset.brs');
+  const brs = loadFunctions([api, preset], ['firstRunAsk', 'apiBase', 'apiSetting', 'apiNormalise', 'apiHasPort', 'apiIsHttps', 'presetServer', 'presetKey'], {
+    CreateObject: () => ({ Exists: () => true, Read: () => 'http://192.168.1.110:8420', Write: () => true, Flush: () => true }),
+  });
+  assert.equal(brs.apiBase(), 'http://192.168.1.110:8420');
+  assert.equal(brs.firstRunAsk(), false, 'a configured channel is sent to Settings at start');
 });
 
 test('the address a viewer types is resolved, kept, and read back by the next launch', () => {

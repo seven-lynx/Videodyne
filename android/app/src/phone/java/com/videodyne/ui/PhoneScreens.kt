@@ -857,7 +857,7 @@ private fun ItemSheet(vm: AppVm, t: WbtvTheme, s: Sheet) {
 
 @Composable
 private fun PhoneSettings(vm: PhoneAppVm, t: WbtvTheme, modifier: Modifier) {
-    val first = vm.server.isBlank()
+    val first = vm.firstRun
     var address by remember { mutableStateOf(vm.server) }
     var pin by remember { mutableStateOf("") }
     var byHand by remember { mutableStateOf(false) }
@@ -916,7 +916,7 @@ private fun PhoneSettings(vm: PhoneAppVm, t: WbtvTheme, modifier: Modifier) {
             ) { Text(if (busy) "Connecting…" else if (first) "Connect" else "Save address", color = t.txt) }
         }
 
-        if (!first) {
+        if (vm.server.isNotBlank()) {
             Heading("Appearance", t)
             for (row in Themes.chunked(3)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

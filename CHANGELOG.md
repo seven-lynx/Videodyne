@@ -11,6 +11,20 @@ here.
 
 ## [Unreleased]
 
+- **The server address is a first-run question, not a launch screen.** Every client that has no address
+  opened its settings screen on every start: the Roku's boot sent a channel to Settings whenever
+  `apiBase()` was empty, and the TV and phone apps opened it whenever `apiBase` was empty in `AppVm.init`,
+  so closing and reopening the app pulled up the same address box. Each client now keeps a first-run flag
+  the first time it starts - `firstRunSeen` in the Roku's registry and in the Android app's preferences,
+  `askedServer` in the desktop profile - and the prompt is shown once. After that a viewer with no server
+  lands on the guide, where OK (Roku) or the Settings row/tab (TV, phone) opens the screen deliberately.
+  On the Roku and the two Android apps that is the whole screen; the included channels are the server's
+  starter packs, so they arrive with an address and not before. The desktop is the client that carries
+  them: a finished profile with no address now starts its embedded server and the starter channels instead
+  of the connect page, and **Videodyne > Change server...** opens it on purpose. The PIN pairing is
+  unchanged. Proved by `node --test test/roku-first-run.test.js test/android-first-run.test.js
+  test/desktop-wizard.test.js` and the two Android JVM flavors.
+
 - **The desktop's tray icon is the mark, drawn for the taskbar.** The old tile-sized image is gone: the
   tray now carries `tray.png` at 32 px with `tray@2x.png` beside it at 64, the same drawing at exactly twice
   the size, so the glyph keeps its shape on a 100 and a 200 percent taskbar instead of one being a stretched

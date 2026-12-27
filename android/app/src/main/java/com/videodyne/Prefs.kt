@@ -27,6 +27,15 @@ class Prefs(context: Context) {
         get() = sp.getString("theme", "classic") ?: "classic"
         set(v) = sp.edit { putString("theme", v) }
 
+    /**
+     * Whether this install has already been asked for a server address. Written on the first start, so
+     * the prompt is shown once and a viewer who skipped it is never asked again; opening Settings by
+     * hand is the way back (AppVm.firstRun is the screen's own state, not this flag).
+     */
+    var firstRunSeen: Boolean
+        get() = sp.getBoolean("firstRunSeen", false)
+        set(v) = sp.edit { putBoolean("firstRunSeen", v) }
+
     var autoFullscreen: Boolean
         get() = sp.getBoolean("autoFullscreen", true)
         set(v) = sp.edit { putBoolean("autoFullscreen", v) }
