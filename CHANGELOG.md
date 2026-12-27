@@ -20,6 +20,11 @@ here.
   two scales never sit one above the other. Proved by `com.videodyne.ChannelFilterTest`,
   `com.videodyne.GuideLayoutTest` and `com.videodyne.MusicGuideTest`.
 
+- **The Android phone guide follows the same chip rule.** A station answers only Music Videos and Radio,
+  the pinned "Music and radio" band under the channel list is gone, and a station chip draws the station
+  rows alone - one box per track on the band's window, with no channel row above them. Proved by
+  `com.videodyne.ChannelFilterTest` and `com.videodyne.PhoneNavTest`.
+
 - **Subtitles are a list, not a cycle.** `V` used to step through the tracks one press at a time; it now
   opens the list the owner asked for - Off first, then every track the source carries, the one in force
   marked - and clicking a row takes it. The transport's CC control opens the same list on a live channel,
