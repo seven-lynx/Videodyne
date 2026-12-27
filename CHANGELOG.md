@@ -11,6 +11,12 @@ here.
 
 ## [Unreleased]
 
+- **The Android TV and Fire TV station page's now line stands on the clock.** The line is drawn with a pixel
+  offset, and it was handed the box scale's dp x, so on a density-2 screen it sat at half its place - about
+  seven and a half minutes behind the clock above it. `MusicBand.nowPx` crosses the density once, the column's
+  scroll is subtracted in pixels, and the same crossing places the scroll that follows the focused box.
+  Proved by `MusicGuideTest` and `test/guide-chips-android-tv.test.js`.
+
 - **The Android TV guide has one page for television and one for music.** A music or radio station now
   answers only the Music Videos and Radio chips: All channels, TV, Movies, Live, Networks, Genres and every
   server group chip reject it, and there is no new Music chip. The pinned band under the grid is gone - the

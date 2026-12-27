@@ -10,8 +10,8 @@ import org.junit.Test
  *
  * A station chip draws its rows at `MusicBand`'s 24 px a minute, never on the television grid's 30-minute
  * ruler, and the page's one now line must fall inside the box on air on every row. The line is drawn once
- * over the whole rows column, so its x is `MusicBand.nowX` and the boxes are `MusicBand.x` minus the same
- * scroll - the two cannot disagree on one page.
+ * over the whole rows column, so its x is `MusicBand.nowPx` and the boxes are `MusicBand.x` minus the same
+ * scroll - the two cannot disagree on one page, and the line crosses the screen's density exactly once.
  */
 class MusicGuideTest {
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
@@ -58,6 +58,20 @@ class MusicGuideTest {
         assertEquals(360f, MusicBand.nowX(now, from, px, 0f), 0.01f)
         assertEquals(60f, MusicBand.nowX(now, from, px, 300f), 0.01f)
         assertEquals(-840f, MusicBand.nowX(now, from, px, 1200f), 0.01f)
+    }
+
+    @Test
+    fun theNowLineIsPlacedInScreenPixelsAtTheScreenSDensity() {
+        // The boxes and the ruler are dp, and Compose crosses the density for them. The line is an IntOffset,
+        // which is px, and it used to be handed the dp x directly: at density 2 it sat at half its x - seven
+        // and a half minutes behind a clock at 24 px a minute, which is what the owner saw on the Fire TV.
+        assertEquals(360f, MusicBand.nowPx(now, from, px, 1f, 0), 0.01f)
+        assertEquals(720f, MusicBand.nowPx(now, from, px, 2f, 0), 0.01f)
+        assertEquals(540f, MusicBand.nowPx(now, from, px, 1.5f, 0), 0.01f)
+        // the scroll is already px, so it is subtracted once and not scaled
+        assertEquals(420f, MusicBand.nowPx(now, from, px, 2f, 300), 0.01f)
+        // a tick at the same wall time is at the same x in px as the line, so the clock above it reads true
+        assertEquals(MusicBand.x(now, from, px) * 2f, MusicBand.nowPx(now, from, px, 2f, 0), 0.01f)
     }
 
     @Test

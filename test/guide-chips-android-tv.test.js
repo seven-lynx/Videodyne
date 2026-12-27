@@ -37,3 +37,19 @@ test('the TV guide draws the station page and reserves no band', () => {
   assert.equal(/bandRows|bandVisible|bandHeight/.test(layout), false, 'the TV layout still reserves a band');
   assert.match(layout, /return GuidePlan\(rows, free \/ rows\)/, 'the rows do not fill the area');
 });
+
+test('the station page\'s now line and its channel number share the units of what they sit on', () => {
+  // The line is an IntOffset, which is pixels, and the boxes beside it are dp: handing the line its dp x
+  // put it at half its place on a density-2 screen, about seven and a half minutes behind the clock. The
+  // number is the one text on a plate that may not truncate; the name is.
+  const models = read('android/app/src/main/java/com/videodyne/Models.kt');
+  assert.match(models, /fun nowPx\(now: Double, from: Double, px: Float, density: Float, scrollPx: Int\): Float/, 'the page has no now line in screen pixels');
+  assert.match(models, /x\(now, from, px\) \* density - scrollPx/, 'the now line does not cross the density exactly once');
+  const tv = read('android/app/src/tv/java/com/videodyne/ui/Screens.kt');
+  assert.match(tv, /IntOffset\(MusicBand\.nowPx\(vm\.nowSec, from, px, density, scroll\.value\)/, 'the station page draws its now line without the screen density');
+  assert.equal(/IntOffset\(MusicBand\.nowX\(/.test(tv), false, 'the station page hands a dp x to a pixel offset again');
+  const plate = tv.match(/private fun StationPlate\([\s\S]*?\n}/)[0];
+  assert.match(plate, /"\$\{ch\.number \?: ""\}"[\s\S]*?widthIn\(min = \(28 \* u\)\.dp\)/, 'the number is not given its own width before the name');
+  assert.equal(/widthIn\(max|width\(\d+\.dp\)/.test(plate), false, 'a fixed width can cut the number');
+  assert.match(plate, /overflow = TextOverflow\.Ellipsis/, 'the name has no way to give way to the number');
+});

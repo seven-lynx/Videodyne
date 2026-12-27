@@ -272,6 +272,17 @@ object MusicBand {
     /** The page's now line inside a tracks column scrolled by [scroll] dp. */
     fun nowX(now: Double, from: Double, px: Float, scroll: Float): Float = x(now, from, px) - scroll
 
+    /**
+     * The page's now line in screen pixels, which is what an `IntOffset` takes: its dp x on the band's
+     * scale at [density] px per dp, less the column's scroll, which is already px.
+     *
+     * The boxes and the ruler are placed with `.dp` and Compose crosses the density for them; the line was
+     * placed with a bare `IntOffset(nowX)`, so at density 2 it sat at half its x - about seven and a half
+     * minutes behind the clock. One helper makes the crossing once, where a test can read it.
+     */
+    fun nowPx(now: Double, from: Double, px: Float, density: Float, scrollPx: Int): Float =
+        x(now, from, px) * density - scrollPx
+
     /** One programme's track list, read from the `[start, end, title, item]` arrays the guide sends. */
     fun tracks(p: Programme): List<BandTrack> = p.trk.mapNotNull { row ->
         if (row.size < 3) return@mapNotNull null

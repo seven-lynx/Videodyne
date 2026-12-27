@@ -59,6 +59,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -262,13 +263,14 @@ private fun Chip(text: String, active: Boolean, focused: Boolean, t: WbtvTheme, 
  *
  * This page never sits under the channel grid: a station chip draws it, and a channel chip draws the grid.
  * That is why one red now line is enough - it is the only one on screen and it is drawn once, over every
- * station row, at `MusicBand.nowX`'s single x.
+ * station row, at `MusicBand.nowPx`'s single x.
  */
 @Composable
 private fun MusicPage(vm: AppVm, t: WbtvTheme, u: Float, modifier: Modifier) {
     val chans = vm.bandChannels()
     if (chans.isEmpty()) return
     val chW = (152f * u).dp
+    val density = LocalDensity.current.density
     val from = vm.nowSec - MusicBand.BEFORE
     val px = (MusicBand.PX * u).toFloat()          // dp per minute on the page's own axis
     val total = ((MusicBand.BEFORE + MusicBand.AFTER) / 60.0 * px).toFloat()
@@ -285,7 +287,7 @@ private fun MusicPage(vm: AppVm, t: WbtvTheme, u: Float, modifier: Modifier) {
         LaunchedEffect(vm.bandCh, vm.bandCell) {
             val ch = chans.getOrNull(vm.bandCh) ?: return@LaunchedEffect
             val cell = vm.bandCells(ch).getOrNull(vm.bandCell) ?: return@LaunchedEffect
-            runCatching { scroll.animateScrollTo((xOf(cell.start) - 140f).coerceAtLeast(0f).toInt()) }
+            runCatching { scroll.animateScrollTo(((xOf(cell.start) - 140f) * density).coerceAtLeast(0f).toInt()) }
         }
         // the station window: the rows the page has, walking with a cursor that would leave them
         val top = GuideLayout.stationWindow(rows, chans.size, vm.bandCh)
@@ -330,9 +332,10 @@ private fun MusicPage(vm: AppVm, t: WbtvTheme, u: Float, modifier: Modifier) {
                         }
                     }
                 }
-                // one now line, over every station row; its x follows the same scroll as the boxes
+                // one now line, over every station row; its x follows the same scroll as the boxes, and it
+                // crosses the screen's density once because IntOffset is pixels, not dp
                 Box(
-                    Modifier.offset { IntOffset(MusicBand.nowX(vm.nowSec, from, px, scroll.value.toFloat()).roundToInt(), 0) }
+                    Modifier.offset { IntOffset(MusicBand.nowPx(vm.nowSec, from, px, density, scroll.value).roundToInt(), 0) }
                         .width(2.dp).fillMaxHeight().background(t.now),
                 )
             }
