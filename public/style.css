@@ -123,6 +123,19 @@ button, input, select, textarea { font: inherit; color: inherit; text-transform:
 .skipbtn:hover, .skipbtn:focus-visible { opacity: 1; background: rgba(0, 0, 0, .8); }
 .player:fullscreen .skipbar { bottom: 92px; }
 .player:fullscreen .skipbtn { font-size: 1.4em; padding: 8px 22px; }
+/* The audio switch's answer (A4): one line beside the picture, with the Undo a wrong press needs. It sits on
+the side Skip Ads does not use, and it is a plate rather than a line in the banner so a press does not move
+the banner's own text. */
+.audiotoast { position: absolute; left: 16px; bottom: 66px; z-index: 6; display: none; align-items: center; gap: 10px;
+  max-width: min(560px, 70vw); padding: 6px 8px 6px 14px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .28);
+  background: rgba(0, 0, 0, .68); color: #fff; font-size: .9em; }
+.audiotoast.show { display: flex; }
+.audiotoast-msg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.audiotoast-undo { flex: 0 0 auto; padding: 3px 12px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .45);
+  background: transparent; color: #fff; font-weight: 700; cursor: pointer; }
+.audiotoast-undo:hover, .audiotoast-undo:focus-visible { border-color: var(--accent); }
+.player:fullscreen .audiotoast { bottom: 92px; font-size: 1em; }
+.player:fullscreen.fs-idle .audiotoast { opacity: 0; pointer-events: none; }
 /* Next up (N1): the card an episode draws when it ends, over the bottom-left of the picture - the side Skip
    Ads does not use, since that one only ever appears on a channel. On the same kind of plate, above the OSD
    and the CRT texture (2), below the setup dialog (50), and it steps out of the way with the transport: the

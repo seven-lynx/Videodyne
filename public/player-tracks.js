@@ -1,0 +1,82 @@
+// The player's audio and subtitle choices, as decisions a test can reach.
+//
+// `public/app.js` reads the document as it loads, so it cannot be imported and a decision inside it is one no
+// test can reach (the `public/keymap.js` precedent). Everything here is a fact about a list and a press:
+//
+//   audio        the tracks a channel offers. The master playlist lists one `EXT-X-MEDIA` per audio stream
+//                (`docs/BROADCAST.md` section 6), and hls.js hands them over as `audioTracks`, switched with
+//                `audioTrack`; a browser that plays HLS itself exposes the element's own `video.audioTracks`.
+//                The choice is also posted to `POST /api/channels/:id/track` (A2): a series keeps the language
+//                for its next episode, a film answers `once` and stores nothing.
+//   subtitles    a cycle rather than a menu, because a remote has no menu: off, then the first available
+//                track, then the next, and off again after the last. Order and wrap-around are the whole of
+//                the cycle, so they live here.
+//
+// The undo is the part worth reading twice. The route answers with the state it found, not the state it left:
+// `saved: "show"` means the show already had a language, so the press overwrote a row and the undo puts that
+// language back; `saved: "once"` on a series means the press wrote the row, so forgetting it is exact. A film
+// stores nothing either way, so its undo only moves the picture back.
+
+/**
+ * The audio renditions as one list: `{ index, name, lang }`, numbered in the order the master lists them,
+ * which is the order hls.js and `hls.audioTrack` use. `name` is the stream's title from the probe - the
+ * broadcaster writes `Default` and `Track N` itself when a file carries no titles - and a track with neither
+ * still gets a number, because a menu row nobody can name is still a row a viewer needs.
+ */
+export function audioRows(tracks = []) {
+  return tracks.map((t, index) => ({
+    index,
+    name: String(t?.name ?? '').trim() || `Track ${index + 1}`,
+    lang: String(t?.lang ?? '').trim(),
+  }));
+}
+
+/** What a menu row and the toast say: the title, and the language code when the probe found one. */
+export function audioLabel(row) {
+  if (!row) return '';
+  return [row.name, row.lang].filter(Boolean).join(' · ');
+}
+
+/**
+ * The body a press posts. A track with no language is a title alone: the server picks by language, and a
+ * `null` here is a switch that is heard and nothing more - the picture changes, no row is written.
+ */
+export function trackBody(row) {
+  return row?.lang ? { track: row.lang } : null;
+}
+
+/**
+ * What undoing a press owes the server: `null` for nothing, or the call to make. `movie` says the piece on
+ * air is a film, `saved` is the route's answer to the press, and `before` is the row the picture was on.
+ */
+export function undoAction({ movie = false, saved = 'once', before = null } = {}) {
+  if (movie) return null; // a film's choice belonged to this viewing, and nothing recorded it
+  if (saved === 'show') {
+    const body = trackBody(before);
+    return body ? { method: 'POST', body } : null; // put back the language the show was already set to
+  }
+  return { method: 'DELETE' }; // this press wrote the show's first choice: forgetting it is the undo
+}
+
+/**
+ * The next press of the subtitle cycle: `null` is off, `0` is the first track, and `count` is how many the
+ * source has. Off enables the first; the last one wraps to off; a list of none stays off; and a selection the
+ * source no longer has - a track that vanished between two episodes - starts again rather than landing on an
+ * index that names nothing.
+ */
+export function nextSubtitle(current, count) {
+  if (!Number.isInteger(count) || count < 1) return null;
+  if (current == null || !Number.isInteger(current) || current < 0 || current >= count) return 0;
+  return current + 1 < count ? current + 1 : null;
+}
+
+/** What the banner says after a press: off, or the track's own words. */
+export function subtitleLabel(row) {
+  const words = row ? [row.title || row.name, row.lang].filter(Boolean).join(' · ') : '';
+  return words ? `Subtitles: ${words}` : 'Subtitles: on';
+}
+
+/** The renditions a source lists, as the cycle counts them: `{ title, lang }` from either shape. */
+export function subtitleRows(tracks = []) {
+  return tracks.map((t) => ({ title: String(t?.title ?? t?.name ?? '').trim(), lang: String(t?.lang ?? '').trim() }));
+}

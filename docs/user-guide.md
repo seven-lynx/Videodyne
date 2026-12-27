@@ -360,6 +360,12 @@ items rows carry title, year, season, episode, runtime, probed, studios/genres
 - **Connect a player.** Add an HDHomeRun tuner at http://<server>:8420 to
   Plex/Jellyfin/Emby, or point TiviMate/VLC/Kodi at /iptv/playlist.m3u
   (README.md "Use Videodyne in Plex...").
+- **Switch the sound or the subtitles while watching (web).** With a channel on, `A` lists the audio
+tracks its file carries and the row you take is heard on the next segment; on a series the language is
+stored and its next episode starts on it, a film's choice lasts for that viewing, and `U` (or Undo on the
+message) puts the last switch back. `V` cycles this player's subtitles - off, each track the file carries,
+off again - and the banner names the one you landed on; a channel that carries no subtitle rendition says
+so, and `C` is the server's own subtitle mode, from the next program.
 - **Tidy music videos.** mvtool audit -> fix --apply -> undo (tools/README.md).
 - **Recovery.** Copy videodyne.db with its -wal/-shm files to back up; restore by
   dropping the config dir and restarting (OPERATIONS.md "Backup and restore").

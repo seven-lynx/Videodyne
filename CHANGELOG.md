@@ -11,6 +11,18 @@ here.
 
 ## [Unreleased]
 
+- **A channel's audio can be switched while it plays, and the choice is remembered where it should be.**
+  The live master playlist advertises one rendition per audio stream, and the web player now reads them: **A**
+  lists the tracks a channel carries, hls.js switches on the next segment, and the language is posted to
+  `POST /api/channels/:id/track` so a series starts its next episode on it - a film answers `once` and stores
+  nothing, so the next film is back on the server's language. The answer sits beside the picture with
+  **Undo** (**U** or a click): the picture goes back and, on a series, so does the language the press
+  replaced. **V** cycles the subtitles the player itself draws - off, the first track the file carries, the
+  next, and off again after the last - with a one-line label each press; a channel's subtitles are burned in at
+  encode time and its master carries no subtitle rendition, so the key says that there. Neither key fires while
+  typing in the library's search box. Proved by `node --test test/player-tracks.test.js` and
+  `test/keymap.test.js`; nobody has pressed either key in a browser here.
+
 - **The Roku package check passes on the shipped package, and still refuses a stale or unbumped one.**
   `scripts\roku-package-check.mjs` compared the zip's `build_version` to `origin/main`'s, so the check
   failed the moment the package it describes merged: main was then the package. It now passes when the

@@ -117,7 +117,18 @@ changing the channel, Enter inside the card watches that program, `Esc` closes i
 browsing while it is open. It has keyboard control that reads like a set-top box's remote (in fullscreen
 `↑`/`↓` change channel and `←`/`→` rewind or fast-forward; with the guide on screen all four arrows browse
 it; `−`/`+` volume, `,`/`.` seek, Enter, 0–9, Space, `S` to stop watching, `C` for subtitles, `L`, `F`, `G`,
-`[` `]`) and an optional fullscreen-on-select mode.
+`[` `]`, `A` for the audio tracks a channel carries and `V` to cycle this player's own subtitle tracks) and an
+optional fullscreen-on-select mode.
+
+A live channel's audio is the picture's own list: `A` opens the renditions the master playlist advertises,
+the chosen one is heard on the next segment, and the language is posted to `POST /api/channels/:id/track` so a
+series starts its next episode on it - a film answers `once` and stores nothing. The answer appears beside the
+picture with an **Undo** (`U` or a click), which puts the picture back and, on a series, the language the press
+replaced; a press that wrote a series' first choice is undone by forgetting it. `V` cycles the subtitles the
+player itself draws: off, the first track, the next, and off again after the last, with a one-line label for
+each press and no layout shift. A channel's subtitles are burned in at encode time and the live master carries
+no subtitle rendition, so `V` says so there instead of promising a track; `C` stays the server's own subtitle
+mode, from the next program.
 
 The Roku channel draws the same seven things from the same `/api/epg` answer, with one difference its
 remote forces and one the platform adds. **No digit keys**: a Roku remote has `up down left right OK
