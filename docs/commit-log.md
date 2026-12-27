@@ -22,6 +22,11 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `946eb39` | 2026-12-27 | `show: 90-beta/07-fresh-packages` | chore(roku): build 37, so a package of this tree is the one that installs |
+| `e727d29` | 2026-12-27 | `show: 90-beta/07-fresh-packages` | desktop: the tray carries a 2x drawing for a 200 percent taskbar |
+| `0504f61` | 2026-12-27 | `show: 90-beta/07-fresh-packages` | brand: the tray mark at 32 and 64, from one master |
+| `e215e17` | 2026-12-27 | `no plan: hotfix` | brand: the TV banner carries the orange mark and the wordmark (#445) |
+| `8c9af30` | 2026-12-27 | `show: 150-subtitle-list/03-roku` | feat/roku-subtitle-list: a channel's Options opens its tracks as a list (#435) |
 | `c83f4cc` | 2026-12-27 | `no plan: hotfix` | brand: keep the 640x360 TV banner, which is 320x180 dp in nodpi |
 | `b8c83d7` | 2026-12-27 | `show: chore/roku-lf-pin` | chore/roku-lf-pin: pin the Roku sources to LF, and hold the package to the blobs (#430) |
 | `af0494f` | 2026-12-27 | `no plan: gate-edit` | 150-subtitle-list/04-merge-base: main is merged in, and the log keeps both sides |

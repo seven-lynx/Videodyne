@@ -11,6 +11,13 @@ here.
 
 ## [Unreleased]
 
+- **The desktop's tray icon is the mark, drawn for the taskbar.** The old tile-sized image is gone: the
+  tray now carries `tray.png` at 32 px with `tray@2x.png` beside it at 64, the same drawing at exactly twice
+  the size, so the glyph keeps its shape on a 100 and a 200 percent taskbar instead of one being a stretched
+  copy of the other. The navy tile is dropped - the taskbar supplies the ground - and the cream bar and the
+  yellow bar are the small-size mark's own. `Images/Assets/13.png` is the master and `node brand/export.mjs`
+  owns both copies, so the two can no longer be saved by hand out of step with the rest of the icon set.
+
 - **A Roku picks its subtitles from a list, as the web does.** Options over a channel now opens the same
   list a film's Options opens: Off first, then every subtitle rendition and every audio stream the channel
   carries, the one in force marked ON, moved with Up and Down and taken with OK; Back closes it without

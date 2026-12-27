@@ -29,6 +29,11 @@ two 1024 px icons that shipped 60 KB heavier than their master are the reason. A
 one is the master, byte for byte. The step-by-step is
 [`DEVELOPMENT.md` §3](DEVELOPMENT.md#3-five-checklists), "Replace a brand asset".
 
+One master is the larger half of a pair. The desktop's tray is two drawings of the same mark,
+`desktop/assets/tray.png` at 32 px and `desktop/assets/tray@2x.png` at 64, and the master is
+[`Images/Assets/13.png`](../Images/Assets/13.png), the 2x one: a taskbar asks for either size, and a master
+taken from the small drawing would have to stretch to make the large one.
+
 ## The repository's About card
 
 The About card on the repository page is the one identity surface that lives outside this tree, so

@@ -47,8 +47,15 @@ test('the tray image ships in the package that loads it', () => {
   const block = (/^files:\n((?:\s+- .*\n|\s*# .*\n)+)/m.exec(yml) || [, ''])[1];
   assert.match(block, /^\s+- assets\/\*\*\/\*$/m, 'assets/ is part of the app');
   assert.ok(fs.existsSync(path.join(ROOT, 'desktop', 'assets', 'tray.png')), 'and the image is in the tree');
-  assert.match(read('desktop/main.js'), /createFromBuffer\(fs\.readFileSync\(path\.join\(__dirname, 'assets', 'tray\.png'\)\)\)/,
+  assert.ok(fs.existsSync(path.join(ROOT, 'desktop', 'assets', 'tray@2x.png')), 'and the 2x drawing beside it');
+  const main = read('desktop/main.js');
+  assert.match(main, /createFromBuffer\(fs\.readFileSync\(path\.join\(__dirname, 'assets', name\)\)\)/,
     'read through fs: nativeImage.createFromPath does not reach inside an asar');
+  for (const name of ['tray.png', 'tray@2x.png']) {
+    assert.ok(main.includes(`scaled('${name}'`), `${name} is read by the shell`);
+  }
+  assert.match(main, /addRepresentation\(\{ scaleFactor: 2, width: size \* 2, height: size \* 2,/,
+    'the 2x drawing is a representation, so a 200 percent taskbar gets it rather than a stretched 32');
 });
 
 test('Escape leaves whatever fullscreen the shell is in', () => {
