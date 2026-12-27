@@ -395,6 +395,31 @@ test('Back reaches the strip from any row, and the chips keep clear of the two e
     `build ${manifest.build_version} predates the filters on Back, and a package at that number is declined`);
 });
 
+test('a station row shows its whole number and truncates only the name', () => {
+  // A radio station's number is four digits (4931), and the plate kept a fixed 62 px for it at 22 px
+  // MediumSystemFont - so the number was cut to "4..." on nearly every station row while the name sat in
+  // a box of its own. The widest number on the page now sizes the column, and the name is the one text
+  // allowed to run out of room.
+  const draw = read('source/view_guide.brs');
+  const width = draw.match(/^function guideNumberWidth\(\) as integer\s*\r?\n([\s\S]*?)\r?\nend function/m);
+  assert.ok(width, 'source/view_guide.brs has no guideNumberWidth(), so the number column is a literal');
+  assert.match(width[1], /return 15 \* widest \+ 14/,
+    'the number column does not grow with the widest number it has to hold');
+  const row = draw.match(/^sub drawRow\([\s\S]*?\r?\nend sub/m)[0];
+  assert.match(row, /numW = guideNumberWidth\(\)/,
+    'the row draws the number in a width of its own instead of the page\'s column');
+  const number = row.match(/mkLine\(g, x \+ 10, y \+ 2, numW, rowH - 4, ch\.number\.ToStr\(\)/);
+  assert.ok(number, 'the number is not drawn first, at the column the page measured');
+  const name = row.match(/mkLine\(g, x \+ 10 \+ numW \+ 6, y \+ 2, plateW - numW - 26,/);
+  assert.ok(name, 'the name is not placed after the number and given what is left');
+  // A four-digit number, the widest a station carries, fits the column it asks for, and the name still
+  // has a box on a 240 px plate. 15 px is what 22 px MediumSystemFont draws a digit at.
+  const widest = 4;
+  const numW = 15 * widest + 14;
+  assert.ok(numW >= widest * 15, 'the number column is narrower than the digits it holds');
+  assert.ok(240 - numW - 26 > 60, `the name is left ${240 - numW - 26} px beside a four-digit number`);
+});
+
 test('the scene paints before it asks for anything, and a start-up that throws says why', () => {
   // Roku holds the splash screen up until a scene paints its first frame, so anything slow on the way up
   // - a stored address that no longer answers is the one that bites - is a channel that looks like it
@@ -1513,25 +1538,30 @@ test('an episode that ends offers the next one, and a film or a last episode dra
 test('music and radio channels draw one box per track on the band\'s own scale', () => {
   // The web's grid is five px a minute, and the Music band under it is drawn at 24 with one box per song
   // over `now - 15m ... now + 2h`, a programme with no track list falling back to its own half-hour box
-  // (`public/guideband.js`). The Roku drew a music or radio channel as an ordinary half-hour row. A
-  // television has no room under a filled 1080-pixel grid, so the band is the bottom of the channel list:
-  // the music and radio channels in the filter sort after the others and draw from `trk`, the track list
-  // `/api/epg` already answers for them (`src/guide.js:41`).
+  // (`public/guideband.js`). The Roku drew a music or radio channel as an ordinary half-hour row, then as a
+  // band at the bottom of the channel list. Now the two station chips draw a page of their own and every
+  // other chip rejects a station, so the station rows are the whole list and draw from `trk`, the track
+  // list `/api/epg` already answers for them (`src/guide.js:41`).
   const guide = read('source/guide.brs');
   assert.match(guide, /^function guideBandChannel\(ch as object\) as boolean/m,
     'source/guide.brs has no guideBandChannel(), so the band cannot tell its channels from the grid');
   assert.match(guide.match(/^function guideBandChannel\([\s\S]*?\nend function/m)[0],
     /if guideMedium\(ch\) = "music" or guideMedium\(ch\) = "radio" then return true/,
     'the band asks a question the filter chips would not answer the same way');
+  // A station is not moved to the bottom of a mixed list: it has a page of its own, and every other chip
+  // rejects it. So guideOrdered is one filter and the station page is the whole list.
   const apply = guide.match(/^function guideOrdered\([\s\S]*?\nend function/m)[0];
-  assert.match(apply, /if guideBandChannel\(ch\) then\s*\r?\n\s*band\.Push\(ch\)/,
-    'a music or radio channel stays up among the television rows');
-  assert.match(apply, /for each ch in band\s*\r?\n\s*list\.Push\(ch\)/,
-    'the band is collected but never reaches the row list');
+  assert.equal(/band\.Push/.test(apply), false, 'a station is still moved under the television rows');
+  assert.match(guide, /^function guideStationPage\(\) as boolean\s*\r?\n\s*return m\.filterId = "music" or m\.filterId = "radio"/m,
+    'the guide has no station page');
+  assert.match(guide, /if chipId = "all" then return not guideBandChannel\(ch\)/,
+    'All still lists a station');
   // The scale is the web's own number, and the window starts fifteen minutes back so the axis reads as
   // "what has been playing" rather than as a second copy of the grid's three hours.
   const osd = read('source/view_osd.brs');
   const draw = read('source/view_guide.brs');
+  assert.match(draw, /if guideStationPage\(\) then\s*\r?\n\s*from = guideBandFrom\(\)/,
+    'the station page still draws the grid\'s half-hour ruler over its rows');
   assert.match(draw, /^function guideBandPx\(\) as integer\s*\r?\n\s*return 24/m,
     'the band has no scale of its own, or it is not the 24 px per minute the web draws');
   assert.match(draw, /^function guideBandBefore\(\) as dynamic\s*\r?\n\s*return 15 \* 60/m,
@@ -1554,7 +1584,15 @@ test('music and radio channels draw one box per track on the band\'s own scale',
     'a music row with no track list draws nothing at all');
   // One row's cells are the band's, decided in drawRow() where every row's are.
   assert.match(draw, /if guideBandChannel\(ch\) then\s*\r?\n\s*drawBandCells\(/, 'a band channel is drawn as a grid row');
-  assert.match(draw, /if guideBandShown\(\) then/, 'nothing says on the screen that these rows are on another scale');
+  // The page no longer explains its box size under the hint: the owner read that line as a caption instead
+  // of a key hint, and the page is right without it.
+  const footer = draw.match(/^sub drawGuideFooter\([\s\S]*?\r?\nend sub/m)[0];
+  assert.doesNotMatch(footer, /one box per track|pixels a minute|box size/i,
+    'the station page\'s footer explains its box size again');
+  // The now line is a wall time on the band's own scale, so it lands where the ruler's clock says.
+  const ruler = draw.match(/^sub drawRuler\([\s\S]*?\r?\nend sub/m)[0];
+  assert.match(ruler, /if guideStationPage\(\) then[\s\S]*?m\.nowX = x0 \+ guideBandBefore\(\) \* px \/ 60/,
+    'the station page\'s now line is not the band\'s 15-minute mark on a px-per-minute scale');
   // A radio channel's picture is the server's own: the cover art, the now-playing text, the live
   // waveform and the lyric line are drawn into the encoded stream (src/broadcaster.js:648-683), so this
   // channel opens the same HLS route as any other and draws nothing of its own over it.
