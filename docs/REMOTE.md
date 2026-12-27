@@ -491,7 +491,7 @@ the worst case and watch the first hour of a new setup. Four things follow from 
 - **Changing `streamHeight` waits for the channel.** It applies the next time a channel starts, and a
   channel that already has a viewer keeps its encoder until the last one leaves.
 - **Expect to be seconds behind live.** Segments are four seconds and the playlist advertises six
-  (`src/broadcaster.js:29,56`), so a tune-in takes a moment and the picture sits roughly 10-20 seconds
+  (`src/broadcaster.js:30,56`), so a tune-in takes a moment and the picture sits roughly 10-20 seconds
   behind the channel's clock. That is the pause window doing its job, not a fault.
 - **Leaving the app stops your encoder.** The phone calls `/live/:id/stop` on the way out, and the server
   stops encoding 25 s after the last viewer leaves. Closing a browser tab hard may not send it, so a

@@ -31,7 +31,7 @@ Every run ends with the same HLS arguments (`broadcaster.js:934-938`):
 <dir>/r<n>_%v.m3u8
 ```
 
-and the same picture pipeline (`encodeArgs`, `broadcaster.js:730-739`):
+and the same picture pipeline (`encodeArgs`, `broadcaster.js:787-796`):
 
 `yadif` (deinterlace) → `scale` + `pad` to `cfg.width × cfg.height` (aspect preserved, black bars) →
 `setsar=1` → `fps=25` → `format=yuv420p`, then the hardware tail when VAAPI is active.
@@ -71,7 +71,7 @@ or a comma in it is otherwise a filtergraph injection (`textFile`, `:551`).
 
 ## 4. Paths, fonts and the colon rule
 
-`filterPath` (`streams.js:166`) turns a Windows path into something ffmpeg's filter parser can read:
+`filterPath` (`streams.js:229`) turns a Windows path into something ffmpeg's filter parser can read:
 forward slashes, and **every colon doubled**, because ffmpeg unescapes the graph and then the option —
 a drive letter needs two backslashes to survive both passes. A path without a colon is byte-identical,
 so the Linux container is unaffected.
@@ -92,7 +92,7 @@ program still plays, it just has no captions or bug.
 
 ## 5. The loop that decides what plays
 
-`loop` (`broadcaster.js:455` onward) is one `while (!this.stopped)` cycle: ask the schedule for the
+`loop` (`broadcaster.js:507` onward) is one `while (!this.stopped)` cycle: ask the schedule for the
 block at `now + LEAD` (`getBlockAt`, `scheduler.js:662`), then dispatch on `block.kind`:
 
 | Block kind | Played by |
@@ -118,14 +118,27 @@ The live playlist *is* the window: `windowSegs = max(6, pauseBufferMinutes × 60
 advertised (`broadcaster.js:226`), so with the default ten minutes a player can seek back 150
 segments — there is no second playlist and no separate buffer to keep in sync. `playlist()`
 (`broadcaster.js:365`) answers the master at `/live/:id/index.m3u8` when the window carries audio
-renditions (`masterPlaylist`, `broadcaster.js:105`): one `EXT-X-MEDIA:TYPE=AUDIO` entry per audio
-stream of the channel, rendition 0 the `choose()` pick (`audioOrder`, `broadcaster.js:89`), beside one
+renditions (`masterPlaylist`, `broadcaster.js:107`): one `EXT-X-MEDIA:TYPE=AUDIO` entry per audio
+stream of the channel, rendition 0 the `choose()` pick (`audioOrder`, `broadcaster.js:91`), beside one
 video `EXT-X-STREAM-INF` that carries the group. Each rendition's media playlist is the same route
 with `?r=v` or `?r=aN`, and emits the last `windowSegs` entries with `#EXT-X-MEDIA-SEQUENCE` and a
 `#EXT-X-DISCONTINUITY` at each run boundary so a player knows the encoder restarted between blocks.
 A run whose file has one audio stream fills every rendition slot with that file, so a switch made
 during a program stays continuous through the ident or advert after it. The trim drops the video
 segment and every rendition's segment on the same schedule (`broadcaster.js:355`).
+
+The master also carries the file's own **subtitle** tracks: one `EXT-X-MEDIA:TYPE=SUBTITLES` entry per
+text track - a sidecar beside the video, and every embedded text stream the probe saw, never a bitmap a
+browser could not draw - grouped as `subs` and named by the same `SUBTITLES="subs"` on the video variant
+(`masterPlaylist`, `broadcaster.js:107`). A list of one is one entry; a file with no text track leaves the
+master exactly as it was. Each subtitle rendition's media playlist is the video's own schedule with `.vtt`
+files in place of the `.ts` ones, and each file holds the cues that are on screen inside its segment - the
+window counted from the run's first frame, so a cue and the picture it belongs to cross a run boundary
+together (`writeSubs`, `broadcaster.js:484`). The track is extracted once to the config folder and cut in
+Node (`src/webvtt.js`), so there is no second ffmpeg per segment; a piece with no text track - an ident, an
+advert, a music video - answers a one-line empty WebVTT for every slot, which is what stops the last
+program's line from being drawn over what comes next. The web player's `V` key cycles these, and a
+player that was handed only the master finds them by itself (`hls.subtitleTracks`).
 
 The players bound their own distance from that edge. The web UI starts three segments behind it and pulls a
 picture back once it is six behind - `SYNC_SEGS` and `DRIFT_SEGS` (`public/app.js`); the Android app opens
@@ -203,7 +216,7 @@ seconds of slate and retry. A YouTube live with separate audio and video is mapp
 
 | Symptom | Cause | Where to look |
 |---|---|---|
-| `[chN] ffmpeg: …` with three stderr lines | the encoder rejected something; the last 1500 chars of stderr are kept | `broadcaster.js:958` |
+| `[chN] ffmpeg: …` with three stderr lines | the encoder rejected something; the last 1500 chars of stderr are kept | `broadcaster.js:1098` |
 | `[chN] failed command: …` | the run produced no segments at all — the full command, key-redacted, is logged so it can be reproduced by hand | `:822` |
 | `run N made no segments` in `WBTV_DEBUG` | same, at debug level with the arguments | `:819` |
 | a viewer sees bars and a tone | the slate — nothing playable for that block | `runSlate` |

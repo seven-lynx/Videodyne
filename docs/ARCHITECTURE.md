@@ -130,12 +130,12 @@ growing another responsibility.
 | 3 | `server.js:87` | `initAuth` — the gate, then the six `/api/auth/*` routes |
 | 4 | `server.js:168-872` | the library, channel, schedule, settings, ad, promo and live routes |
 | 5 | `server.js:571-588`, `server.js:867`, `server.js:873` | `registerGuide`, `registerOnDemand`, `registerVod`, `registerPopups`, `registerTracks`, `registerLogodl`, `registerNetwork`, `registerSkip` and `registerIptvOut` — the modules that own their routes |
-| 6 | `server.js:875-876` | static: `public/` at `/`, `hls.js` at `/vendor/` |
+| 6 | `server.js:879-880` | static: `public/` at `/`, `hls.js` at `/vendor/` |
 | 7 | `server.js:901-902` | creates the tmp dir and **deletes `live/` inside it from the previous run** |
 | 8 | `server.js:914` | `ensureStarterPacks` — on a first boot only, the starter packs and their channels, before the bind |
 | 9 | `server.js:939` | listens on `cfg.host:PORT` — `127.0.0.1` unless `VIDEODYNE_HOST` (`config.js:127`) says otherwise; a bind failure is the one fatal error |
 | 10 | `server.js:983-990` | `detectHw`, `probeFilters`, first `ensureSchedule`, resume `processAds`, prune the TTS cache |
-| 11 | `server.js:994` | a scan 20 s after boot when `scanOnStartup` is on and a library exists |
+| 11 | `server.js:998` | a scan 20 s after boot when `scanOnStartup` is on and a library exists |
 
 Two self-tests run before the bind and report through `GET /api/status`: `sqliteProbe` opens a
 throw-away database (`server.js:882`, `db.js:177-184`) and exits 1 if the runtime cannot, and
@@ -171,7 +171,7 @@ start two probes of the same file.
 | What | Period | Where |
 |---|---|---|
 | schedule top-up | 10 min | `server.js:987` → `ensureSchedule` |
-| auto-scan check | 60 s | `server.js:994-999` |
+| auto-scan check | 60 s | `server.js:998-1003` |
 | TTS cache prune (3 days) | 6 h | `server.js:989` → `tts.js:248` |
 | certificate re-read | 60 s | `server.js:979` → `tls.js rereadTls`, so a renewal needs no restart |
 | narration/stream pre-warm | 15 s | `broadcaster.js:266` |

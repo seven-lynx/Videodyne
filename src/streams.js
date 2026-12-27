@@ -65,6 +65,69 @@ export function choose(info, prefs) {
   return { audio: ai, sub: sub === -1 ? null : sub, pref, used, spoken };
 }
 
+// ---- the live subtitle renditions (A6) -------------------------------------------------------------------------------------
+// The live master publishes one `EXT-X-MEDIA:TYPE=SUBTITLES` entry per text track of the file that is airing,
+// and each of those renditions answers WebVTT cut on the video's own segment boundaries (`src/webvtt.js`).
+// The tracks are the same two shapes the file's own menu lists: a sidecar beside the video, and an embedded
+// text stream the probe already sees. Extraction is the burn-in path's cost (the whole file is read once),
+// so it goes to the same config folder, one at a time, and a run that asks before it is ready offers fewer
+// renditions rather than waiting for a big file.
+
+/** Every sidecar a rendition could publish: `.srt`, `.vtt` and the ASS family, with the language its name carries. */
+export function subtitleSources(file, info) {
+  const out = [];
+  try {
+    const d = path.dirname(file), base = path.parse(file).name.toLowerCase();
+    for (const n of fs.readdirSync(d).sort()) {
+      if (!/\.(srt|vtt|ass|ssa)$/i.test(n) || !n.toLowerCase().startsWith(base)) continue;
+      const mid = n.slice(base.length, n.length - path.extname(n).length).toLowerCase().split('.').filter(Boolean);
+      out.push({ name: n, lang: mid.map(normLang).find(Boolean) || '', pick: { source: 'sidecar', file: path.join(d, n) } });
+    }
+  } catch { /* no folder to list: an address, or a file that is gone */ }
+  (info?.subs || []).forEach((s, i) => {
+    if (!TEXT_SUBS.has(String(s.codec || '').toLowerCase())) return; // a bitmap a browser could not draw is not a rendition
+    out.push({ name: s.title || `Subtitle ${out.length + 1}`, lang: s.lang || '', pick: { source: 'embedded', index: i } });
+  });
+  return out;
+}
+
+const vttPending = new Map(); // cache file -> promise, so two runs cannot extract the same track twice
+let vttRunning = 0;
+
+/**
+ * One subtitle track as WebVTT text, or null while it is still being extracted.
+ *
+ * `wait` is milliseconds a caller may spend waiting for an extraction it just started (a run starting has a
+ * second or two of slack; the warm loop has minutes). The file is cached in the config folder under a hash of
+ * the source and its mtime, so a rescanned library and a restarted server reuse it.
+ */
+export async function webvttFor(file, src, size, pick, wait = 0) {
+  const from = pick?.source === 'sidecar' ? pick.file : file;
+  if (!from) return null;
+  let stamp = 0;
+  try { stamp = fs.statSync(from).mtimeMs; } catch { return null; }
+  const out = path.join(dir(), `${key(`${from}|${stamp}|${pick.source === 'sidecar' ? 'sidecar' : pick.index}`)}.vtt`);
+  try { return fs.readFileSync(out, 'utf8'); } catch { /* not extracted yet */ }
+  if (!vttPending.has(out)) {
+    if (vttRunning >= 1) return null; // one whole-file read at a time, as the burn-in path has it
+    vttRunning++;
+    fs.mkdirSync(dir(), { recursive: true });
+    const args = src === 'sidecar'
+      ? ['-nostdin', '-v', 'error', '-y', '-i', from, '-f', 'webvtt', out]
+      : ['-nostdin', '-v', 'error', '-y', '-i', from, '-map', `0:s:${pick.index}`, '-c:s', 'webvtt', '-f', 'webvtt', out];
+    const p = run(cfg.ffmpeg, args, { timeout: 30 * 60 * 1000 })
+      .then((r) => {
+        if (r.code !== 0) { try { fs.rmSync(out, { force: true }); } catch { /* ignore */ } }
+      })
+      .catch(() => {})
+      .finally(() => { vttRunning--; vttPending.delete(out); });
+    vttPending.set(out, p);
+  }
+  if (wait <= 0) return null;
+  await Promise.race([vttPending.get(out), new Promise((r) => setTimeout(r, wait))]);
+  try { return fs.readFileSync(out, 'utf8'); } catch { return null; }
+}
+
 // ---- subtitle files ---------------------------------------------------------------------------------------------------------
 const dir = () => path.join(cfg.configDir, 'subs');
 const key = (s) => crypto.createHash('md5').update(s).digest('hex');
