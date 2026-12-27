@@ -29,11 +29,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.videodyne.AppVm
+import com.videodyne.Clock
 import com.videodyne.InfoActions
 import com.videodyne.WbtvTheme
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /*
  * The sheet over the guide.
@@ -43,8 +41,6 @@ import java.util.Locale
  * outside its own shelf and a file deleted since the scan all answer 404 to `/vod/:id/verdict`, so those get
  * a sentence instead of a button that would fail. Keys stay in `AppVm.onKey`, so nothing here is focusable.
  */
-
-private val sheetTime = SimpleDateFormat("HH:mm", Locale.getDefault())
 
 @Composable
 fun SheetOverlay(vm: AppVm, t: WbtvTheme, u: Float) {
@@ -72,8 +68,7 @@ fun SheetOverlay(vm: AppVm, t: WbtvTheme, u: Float) {
                     // a guide row airs between two times; a sheet asked about a library tile draws no airing at all
                     val start = s.start
                     val end = s.end
-                    val airs = if (start != null && end != null)
-                        sheetTime.format(Date((start * 1000).toLong())) + "–" + sheetTime.format(Date((end * 1000).toLong()))
+                    val airs = if (start != null && end != null) Clock.range(start, end)
                     else null
                     val meta = listOfNotNull(
                         airs,

@@ -11,6 +11,14 @@ here.
 
 ## [Unreleased]
 
+- **Every time in the Android apps is 12-hour, whatever the device is set to.** The TV guide and the phone
+  wrote `21:30` on the ruler, in the music band, on the header clock, in the info sheet and down the phone's
+  guide, each screen with its own `HH:mm` formatter, and that pattern follows the device's 24-hour setting. One
+  `Clock` now writes every time: `h:mm a`, no leading zero, English AM/PM pinned so the device's language cannot
+  change the text, and a range that names its meridiem once (`9:40–10:41 PM`) unless it crosses noon or
+  midnight. The phone's guide time column widened to 62 dp so `10:30 PM` fits. Proved by
+  `com.videodyne.ClockTest`, including midnight, noon and a device in an Arabic locale.
+
 - **The Android TV guide's music band sits in rows of its own, drawn like the grid.** The band used to take
   whatever height the channel grid left, so the last row was cut by its top edge and read as an overlay on
   the channels, and its boxes were smaller and shaped differently from the guide's cells. The band's axis and

@@ -68,6 +68,7 @@ import coil.compose.AsyncImage
 import com.videodyne.AppVm
 import com.videodyne.Assignments
 import com.videodyne.Channel
+import com.videodyne.Clock
 import com.videodyne.Episodes
 import com.videodyne.InfoActions
 import com.videodyne.LibView
@@ -86,9 +87,6 @@ import com.videodyne.WbtvTheme
 import com.videodyne.themeById
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /*
  * The phone app.
@@ -101,9 +99,6 @@ import java.util.Locale
  * Nothing here reads `vm.onKey`: on a phone the only key is Back, and Back is handled where it means
  * something (leave the full-screen player, close the sheet) — the rest is a tap.
  */
-
-private val timeFmt = SimpleDateFormat("HH:mm", Locale.getDefault())
-private fun hm(sec: Double) = timeFmt.format(Date((sec * 1000).toLong()))
 
 /** The five panes the bottom bar switches between. */
 private enum class Tab(val label: String, val glyph: String) {
@@ -415,7 +410,7 @@ private fun PlayerPane(vm: AppVm, t: WbtvTheme, full: Boolean, landscape: Boolea
                         Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(3.dp).clip(RoundedCornerShape(50)).background(t.dim.copy(alpha = .4f))) {
                             Box(Modifier.fillMaxWidth(frac).fillMaxSize().background(t.accent))
                         }
-                        Text("${hm(start)}–${hm(end)}", color = t.dim, fontSize = 10.sp)
+                        Text(Clock.range(start, end), color = t.dim, fontSize = 10.sp)
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -617,11 +612,11 @@ private fun ChannelCard(vm: AppVm, t: WbtvTheme, ch: Channel, index: Int, onTune
                         .background(t.dim.copy(alpha = .35f)),
                 ) { Box(Modifier.fillMaxWidth(frac).fillMaxSize().background(t.accent)) }
                 Text(
-                    "${hm(cur.start)}–${hm(cur.end)}  ·  $left min left",
+                    "${Clock.range(cur.start, cur.end)}  ·  $left min left",
                     color = t.dim, fontSize = 11.sp, modifier = Modifier.padding(top = 3.dp),
                 )
             } else if (next != null) {
-                Text("Next ${hm(next.start)}  ${next.title}", color = t.dim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("Next ${Clock.hm(next.start)}  ${next.title}", color = t.dim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         if (cur != null) {
@@ -721,7 +716,7 @@ private fun MusicBandRow(vm: AppVm, t: WbtvTheme, ch: Channel, onTune: (Int) -> 
                         cell.title.ifBlank { "Untitled" }, color = t.txt, fontSize = 12.sp,
                         maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
-                    Text(hm(cell.start), color = t.dim, fontSize = 10.sp)
+                    Text(Clock.hm(cell.start), color = t.dim, fontSize = 10.sp)
                 }
             }
         }
@@ -770,7 +765,8 @@ private fun GuideRow(vm: AppVm, t: WbtvTheme, ch: Channel, index: Int, onTune: (
                         .background(if (live) t.cell2 else t.cell).padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("${hm(p.start)}", color = if (live) t.accent else t.dim, fontSize = 12.sp, modifier = Modifier.width(50.dp))
+                    // "10:30 PM" is wider than "22:30": the column carries the meridiem without wrapping
+                    Text("${Clock.hm(p.start)}", color = if (live) t.accent else t.dim, fontSize = 12.sp, modifier = Modifier.width(62.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
                             p.title, color = if (past) t.dim else t.txt, fontSize = 13.sp, maxLines = 1,
@@ -819,7 +815,7 @@ private fun ItemSheet(vm: AppVm, t: WbtvTheme, s: Sheet) {
                         if (s.sub.isNotBlank()) Text(s.sub, color = t.accent, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         val meta = listOfNotNull(
                             // a guide row airs between two times; a library tile airs at none, so it draws none
-                            if (start != null && end != null) "${hm(start)}–${hm(end)}" else null,
+                    if (start != null && end != null) Clock.range(start, end) else null,
                             s.year?.toString(),
                             s.mpaa?.ifBlank { null },
                             s.genres.take(3).joinToString(", ").ifBlank { null },

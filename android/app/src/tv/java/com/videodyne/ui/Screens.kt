@@ -72,6 +72,7 @@ import com.videodyne.AppVm
 import com.videodyne.Assignments
 import com.videodyne.Channel
 import com.videodyne.ChannelFilter
+import com.videodyne.Clock
 import com.videodyne.GuideLayout
 import com.videodyne.Mode
 import com.videodyne.MusicBand
@@ -84,12 +85,8 @@ import com.videodyne.WbtvTheme
 import com.videodyne.Zone
 import com.videodyne.themeById
 import kotlinx.coroutines.delay
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
-private val timeFmt = SimpleDateFormat("HH:mm", Locale.getDefault())
-private fun hm(sec: Double) = timeFmt.format(Date((sec * 1000).toLong()))
+// every time of day on this screen is `Clock.hm`; `clock` below is a duration (minutes:seconds), not a clock
 private fun clock(s: Double) = "%d:%02d".format((s / 60).toInt(), (s % 60).toInt())
 
 @Composable
@@ -166,10 +163,9 @@ private fun PlayerSurface(vm: AppVm, modifier: Modifier) {
 
 @Composable
 private fun TitleBar(vm: AppVm, t: WbtvTheme, u: Float, modifier: Modifier) {
-    val fmt = remember { SimpleDateFormat("EEE d MMM  HH:mm", Locale.getDefault()) }
     Row(modifier.fillMaxWidth().background(t.panel).padding(horizontal = 18.dp * u), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(22.dp * u)) {
         Text("Videodyne", color = t.accent, fontSize = (17 * u).sp, fontWeight = FontWeight.Black)
-        Text(fmt.format(Date((vm.nowSec * 1000).toLong())), color = t.txt, fontSize = (14 * u).sp)
+        Text(Clock.stamp(vm.nowSec), color = t.txt, fontSize = (14 * u).sp)
         Text(vm.filter.label.uppercase(), color = t.txt, fontSize = (19 * u).sp, fontWeight = FontWeight.Bold)
     }
 }
@@ -197,7 +193,7 @@ private fun Header(vm: AppVm, t: WbtvTheme, u: Float, pvW: Float, modifier: Modi
                     }
                     val tag = when { p.airsAt(vm.nowSec) -> "NOW"; p.end <= vm.nowSec -> "EARLIER"; else -> "NEXT" }
                     val genres = (d?.genres ?: p.genres).take(3).joinToString(", ")
-                    val meta = listOfNotNull(tag, "${ch?.number ?: ""} ${ch?.name ?: ""}".trim(), "${hm(p.start)}–${hm(p.end)}", p.year?.toString(), p.mpaa?.ifBlank { null }, genres.ifBlank { null }).joinToString("  ·  ")
+                    val meta = listOfNotNull(tag, "${ch?.number ?: ""} ${ch?.name ?: ""}".trim(), Clock.range(p.start, p.end), p.year?.toString(), p.mpaa?.ifBlank { null }, genres.ifBlank { null }).joinToString("  ·  ")
                     Text(meta, color = t.dim, fontSize = (12 * u).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.height(3.dp * u))
                     Text(d?.plot?.ifBlank { null } ?: p.plot.orEmpty(), color = t.txt, fontSize = (13 * u).sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
@@ -205,7 +201,7 @@ private fun Header(vm: AppVm, t: WbtvTheme, u: Float, pvW: Float, modifier: Modi
                 }
             } else Text(ch?.name ?: "", color = t.txt, fontSize = (22 * u).sp, fontWeight = FontWeight.Bold)
         }
-        if (!t.previewRight) Text(hm(vm.nowSec), color = t.sel, fontSize = (22 * u).sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.TopEnd).padding(14.dp * u))
+        if (!t.previewRight) Text(Clock.hm(vm.nowSec), color = t.sel, fontSize = (22 * u).sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.TopEnd).padding(14.dp * u))
     }
 }
 
@@ -299,7 +295,7 @@ private fun MusicBandStrip(vm: AppVm, t: WbtvTheme, u: Float, chW: Dp, rows: Int
                     var tick = kotlin.math.ceil(from / MusicBand.TICK) * MusicBand.TICK
                     while (tick < from + MusicBand.BEFORE + MusicBand.AFTER) {
                         Text(
-                            hm(tick), color = rulerTxt, fontSize = (12 * u).sp, fontWeight = FontWeight.Bold,
+                            Clock.hm(tick), color = rulerTxt, fontSize = (12 * u).sp, fontWeight = FontWeight.Bold,
                             maxLines = 1, softWrap = false,
                             modifier = Modifier.offset(x = xOf(tick).dp).padding(top = 3.dp * u, start = 2.dp * u),
                         )
@@ -315,7 +311,7 @@ private fun MusicBandStrip(vm: AppVm, t: WbtvTheme, u: Float, chW: Dp, rows: Int
                             val now = !past && cell.start <= vm.nowSec
                             val on = vm.zone == Zone.BAND && vm.bandCh == top + i && vm.bandCell == j
                             BandBox(
-                                t, u, x = xOf(cell.start), w = w, title = cell.title, at = hm(cell.start),
+                                t, u, x = xOf(cell.start), w = w, title = cell.title, at = Clock.hm(cell.start),
                                 selected = on, past = past, live = now,
                             )
                         }
@@ -462,7 +458,7 @@ private fun TimeRuler(vm: AppVm, u: Float, chW: Dp, headH: Dp, dpPerMin: Float, 
             var tick = (((vm.epgFrom + viewRel) / 1800).toLong() * 1800).toDouble()
             while (tick < vm.epgFrom + viewRel + AppVm.SPAN_MIN * 60 + 1800) {
                 val x = ((tick - vm.epgFrom - viewRel) / 60.0 * dpPerMin).toFloat()
-                if (x > -40) Text("| " + hm(tick), color = rulerTxt, fontSize = (12 * u).sp, fontWeight = FontWeight.Bold, modifier = Modifier.offset(x = x.dp).padding(top = 3.dp * u))
+                if (x > -40) Text("| " + Clock.hm(tick), color = rulerTxt, fontSize = (12 * u).sp, fontWeight = FontWeight.Bold, modifier = Modifier.offset(x = x.dp).padding(top = 3.dp * u))
                 tick += 1800
             }
         }
@@ -603,11 +599,11 @@ private fun Osd(vm: AppVm, t: WbtvTheme, u: Float) {
                         Box(Modifier.weight(1f).height((8f * u).dp).clip(RoundedCornerShape(50)).background(t.dim.copy(alpha = .35f))) {
                             Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(t.accent))
                         }
-                        Text("$left min left  ·  until ${hm(end)}", color = t.txt, fontSize = (14 * u).sp)
+                        Text("$left min left  ·  until ${Clock.hm(end)}", color = t.txt, fontSize = (14 * u).sp)
                     }
                 } else Text("Adverts and announcements", color = t.txt, fontSize = (16 * u).sp, fontWeight = FontWeight.Bold)
-                if (nextTrk != null) Text("Next: ${nextTrk.title}   (${hm(nextTrk.start)})", color = t.dim, fontSize = (14 * u).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                else if (next != null) Text("Next: ${next.title}   (${hm(next.start)})", color = t.dim, fontSize = (14 * u).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (nextTrk != null) Text("Next: ${nextTrk.title}   (${Clock.hm(nextTrk.start)})", color = t.dim, fontSize = (14 * u).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                else if (next != null) Text("Next: ${next.title}   (${Clock.hm(next.start)})", color = t.dim, fontSize = (14 * u).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (vm.canSkip) {
                     // the pill is drawn only from the server's own `canSkip`: a break airing, both advert
                     // switches on, and at least two seconds left - so it is never drawn over a programme
