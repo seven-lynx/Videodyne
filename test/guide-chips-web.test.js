@@ -38,3 +38,16 @@ test('the web guide draws a station page instead of the grid, and the pinned ban
   const css = read('public/style.css');
   assert.match(css, /\.band\.musicpage \{ margin-top: 0; border-top: 0; \}/, 'the station page keeps the pinned band\'s margin and rule');
 });
+
+test('a station row keeps its whole number and gives way in the name', () => {
+  // Roku cut a four-digit station to "4..." because its number column was a fixed 62 px. The web's number
+  // has a floor and no ceiling, and the name is the box that clamps and ellipsizes, so the number reads
+  // whole on a row whose name is too long.
+  const css = read('public/style.css');
+  const num = css.match(/\.chan \.num \{[^}]*\}/)[0];
+  assert.match(num, /min-width: 2\.1em/, 'the number has no floor of its own');
+  assert.equal(num.replace(/min-width/g, '').includes('width'), false, 'a fixed width can cut the number');
+  const name = css.match(/\.chan \.nm \{[^}]*\}/)[0];
+  assert.match(name, /overflow: hidden/, 'the name cannot give way to the number');
+  assert.match(name, /-webkit-line-clamp: 2/, 'the name has no clamp');
+});
