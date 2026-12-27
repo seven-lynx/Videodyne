@@ -11,6 +11,16 @@ here.
 
 ## [Unreleased]
 
+- **A Roku channel with no server opens on the address, and says how to join.** Build 31's first run put the
+  cursor on Theme, so the first OK changed the theme, while Server address, Access key and the PIN row sat
+  below the eleven rows the settings screen draws - a fresh install showed a list of switches for a server
+  nobody had, and neither saved an address nor offered to pair. The connection rows now lead the list, the
+  screen opens on Server address, and it says in words that this is a first run: type `192.168.1.110`, then
+  pair with the eight characters from **Setup > Access > Pair a device** or type the access key. The dev
+  console prints `[videodyne] first run: no server`, `[videodyne] settings opened`, `[videodyne] server saved
+  <host>` and `[videodyne] pair status <code>` along that path, and never the key. Build 33. Proved by
+  `node --test test\roku-first-run.test.js`, which runs the channel's own address and registry functions.
+
 - **A live channel's subtitle tracks are on the master playlist, cut on the picture's own boundaries.** The
   master carried one `EXT-X-MEDIA` per audio stream and nothing else, so a channel's subtitles could only be
   pixels burned in at encode time and a player had no track to switch to. It now lists one `TYPE=SUBTITLES`

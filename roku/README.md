@@ -38,7 +38,8 @@ TV app, side-loaded onto a Roku in developer mode. No build step: `manifest`, `s
    door `8443` instead, `:port` is only for a server that answers on another one, and `http://` or
    `https://` in front is fine in any letter case - and either the access key from
    **Setup ▸ Access** or the eight characters the server shows in **Setup ▸ Access ▸ Pair a
-   device** (the settings screen has a row for each). The address is asked for before it is kept: an address
+   device** (the settings screen has a row for each). A channel with no address opens on that screen, with
+   the cursor on **Server address**, and says it is a first run. The address is asked for before it is kept: an address
    that does not answer says so on the screen, and nothing is stored.
 
 The address and the key are kept in the channel's own registry. **Forget this server and its key** in
@@ -190,7 +191,12 @@ Seven things cost a build, or an hour, if you meet them first at the television:
   the strip from any row, and one more Back leaves it for the picture, the hint under the grid names it, and
   the chips take the width that is left of On demand and Settings - they drew under the two before, and a
   cursor past the last drawn chip had no highlight anywhere - with the bar scrolling to the chip under the
-  cursor. Back on a guide with no server yet still leaves the channel.
+  cursor. Back on a guide with no server yet still leaves the channel. From 0.2.13 build 33 a channel with
+  no address opens Settings on **Server address** instead of on **Theme**, the connection rows lead the
+  list rather than sitting eighteen rows below the eleven the screen draws, and the screen says in words
+  that it is a first run - type the address, then pair this device with the PIN from **Setup > Access >
+  Pair a device**, or type the access key. Build 31 opened on Theme: its first OK changed the theme, and
+  the address and the PIN were both off the screen, so a fresh install looked like one with nothing to set.
 
 ## Guide preview
 

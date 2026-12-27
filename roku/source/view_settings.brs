@@ -8,7 +8,16 @@ sub renderSettings()
     t = m.theme
     mkRect(g, 0, 0, 1920, 1080, t.bg)
     mkLine(g, 96, 24, 900, 52, "Settings", 34, t.txt)
-    mkLine(g, 96, 80, 1728, 34, "These sit beside the videodyne web UI: the server's own switches are the same ones, for every screen.", 18, t.dim)
+    ' The first screen a channel with no server shows is this one, so it says what to do in the words a
+    ' viewer reads once: the shape of an address, and the door on the server the eight characters come from.
+    ' Build 31 drew the switches for a server nobody had, and no sentence that named either the address or the
+    ' PIN.
+    fresh = apiBase() = ""
+    if fresh then
+        mkLine(g, 96, 80, 1728, 34, "First run: no server yet. Press OK on Server address - 192.168.1.110 is enough - then pair this device or type the key.", 18, t.accent)
+    else
+        mkLine(g, 96, 80, 1728, 34, "These sit beside the videodyne web UI: the server's own switches are the same ones, for every screen.", 18, t.dim)
+    end if
     rows = settingsRows()
     if rows.Count() = 0 then return
     visible = 11
@@ -42,5 +51,9 @@ sub renderSettings()
     hint = "Up / Down a row  -  OK changes it  -  Back leaves"
     if m.settingsNote <> "" then hint = m.settingsNote
     mkLine(g, 96, 930, 1728, 34, hint, 18, t.dim)
-    mkLine(g, 96, 966, 1728, 34, "Theme, fullscreen, the server's switches, a rescan, the address, the key and a PIN all live here.", 18, t.dim)
+    if fresh then
+        mkLine(g, 96, 966, 1728, 34, "The PIN is eight characters on the server: Setup > Access > Pair a device.", 18, t.accent)
+    else
+        mkLine(g, 96, 966, 1728, 34, "Theme, fullscreen, the server's switches, a rescan, the address, the key and a PIN all live here.", 18, t.dim)
+    end if
 end sub

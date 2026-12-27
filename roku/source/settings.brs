@@ -15,10 +15,23 @@ end sub
 sub settingsOpen()
     m.mode = "settings"
     m.guideVisible = true
-    m.setIdx = 0
+    m.setIdx = settingsOpenRow()
+    host = apiHost(apiBase())
+    if host = "" then
+        print "[videodyne] settings opened: no server yet"
+    else
+        print "[videodyne] settings opened: server " + host
+    end if
     settingsLoad()
     render()
 end sub
+
+' The row the screen opens on: the address, which settingsRows() keeps first under its own heading. Not
+' Theme, which is where a channel with no server landed in build 31 - its first OK changed the theme, and the
+' address and the PIN were both below the eleven rows the screen draws.
+function settingsOpenRow() as integer
+    return 1
+end function
 
 sub settingsClose()
     m.mode = "guide"
@@ -38,7 +51,7 @@ end sub
 sub settingsLoad()
     if apiBase() = "" then
         m.serverSettings = invalid
-        m.settingsNote = "No server yet. Set the address first."
+        m.settingsNote = "No server yet. Set the address first, then pair this device."
         return
     end if
     netGet("settings", apiPath("settings", 0), "settings", invalid)
@@ -60,6 +73,15 @@ end sub
 function settingsRows() as object
     t = m.theme
     out = [
+        ' Connection first: this is the screen a channel with no server opens on, and these four rows are the
+        ' only ones it can use. They sat below eighteen server switches until build 33 - off the eleven rows
+        ' the screen draws, so a fresh install showed a list of switches and no address and no PIN.
+        { kind: "heading", label: "Connection", value: "" }
+        { kind: "address", label: "Server address", value: apiNormalise(apiSetting("server")) }
+        { kind: "pair", label: "Pair this device with the PIN on the server's screen", value: "" }
+        { kind: "key", label: "Access key", value: settingsKeyState() }
+        { kind: "forget", label: "Forget this server and its key", value: "" }
+        { kind: "heading", label: "This device", value: "" }
         { kind: "theme", label: "Theme", value: t.label }
         { kind: "preview", label: "Guide preview", value: onOff(m.previewOn) }
         { kind: "heading", label: "Server  (these change Videodyne itself, for every screen)", value: "" }
@@ -80,11 +102,6 @@ function settingsRows() as object
         { kind: "height", key: "streamHeight", label: "Stream size", value: settingsInt("streamHeight").ToStr() + "p" }
         { kind: "subs", key: "subtitleMode", label: "Subtitles, next program", value: settingsText("subtitleMode") }
         { kind: "scan", label: "Scan the library now", value: "" }
-        { kind: "heading", label: "Connection", value: "" }
-        { kind: "address", label: "Server address", value: apiNormalise(apiSetting("server")) }
-        { kind: "forget", label: "Forget this server and its key", value: "" }
-        { kind: "key", label: "Access key", value: settingsKeyState() }
-        { kind: "pair", label: "Pair this device with the PIN on the server's screen", value: "" }
         { kind: "close", label: "Close", value: "" }
     ]
     return out
@@ -136,6 +153,9 @@ sub settingsMove(delta as dynamic)
         if idx > rows.Count() - 1 then idx = rows.Count() - 1
         if rows[idx].kind <> "heading" then exit for
     end for
+    ' Up from the first control has nowhere to go but the heading above it, and a heading is text: the cursor
+    ' parks on the first control instead, so a press of Up never leaves it on a row OK does nothing to.
+    if rows[idx].kind = "heading" then idx = settingsOpenRow()
     m.setIdx = idx
     render()
 end sub

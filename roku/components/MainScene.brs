@@ -80,6 +80,9 @@ sub boot()
         m.bootPhase = "settings"
         m.statusText = guideNoServerText()
         print "[videodyne] first frame"
+        ' The one decision a channel with no address makes, on the console: a television that shows the wrong
+        ' screen is then told apart from one that never reached this branch.
+        print "[videodyne] first run: no server"
         render()
         settingsOpen()
         return
