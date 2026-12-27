@@ -93,6 +93,13 @@ test('both shapes a renderer gives are one shape to the cycle', () => {
   assert.deepEqual(subtitleRows([{ name: 'Deutsch', lang: 'ger' }]), [{ title: 'Deutsch', lang: 'ger' }], 'the live renditions carry name');
 });
 
+test('the audio list reads the same instance the subtitle list does, and shares its dependency', () => {
+  // `liveAudio()` reads `S.hls.audioTracks` (public/app.js:1456-1464): a browser that took the element path had
+  // no instance at all, so the audio switcher was as dead as the subtitle list until hls.js was preferred.
+  assert.match(web, /const hls = S\.hls;\s*if \(hls\?\.audioTracks\?\.length\)/, 'the audio list no longer reads hls.audioTracks');
+  assert.match(web, /hls\.audioTrack = i;/, 'and the switch is hls.audioTrack');
+});
+
 test('the panel is sized to the picture: three tracks fit a laptop pane, nine scroll in it', () => {
   assert.equal(panelFits(200, 3), true, '1366x768 gives the panel 136px, and 28px rows make four rows 136');
   assert.equal(panelFits(200, 9), false, 'a long list scrolls inside the panel rather than off the picture');
