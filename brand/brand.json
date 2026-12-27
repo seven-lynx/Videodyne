@@ -110,6 +110,14 @@
       "master": "Images/Assets/12.png",
       "copies": [{ "to": "android/app/src/main/res/drawable-nodpi/banner.png" }],
       "usedBy": []
+    },
+    "tray": {
+      "master": "Images/Assets/13.png",
+      "copies": [
+        { "to": "desktop/assets/tray.png", "width": 32 },
+        { "to": "desktop/assets/tray@2x.png" }
+      ],
+      "usedBy": ["desktop/main.js"]
     }
   }
 }
