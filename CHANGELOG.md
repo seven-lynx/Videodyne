@@ -23,6 +23,57 @@ here.
   byte. **The package beside these sources must be rebuilt from them before it is side-loaded**: until it is,
   the check reports the first entry that differs, which is that rebuild's job.
 
+- **Every client's icon is the orange family.** Android gains an adaptive launcher icon - a foreground,
+  a background and a monochrome layer for themed icons at mdpi through xxxhdpi, with the pre-26 square
+  in each bucket - so a launcher mask composes the mark inside the safe circle instead of cropping one
+  bitmap. Roku's two home-screen posters, the Windows `.ico` at 16, 24, 32, 48 and 256, the web favicon
+  and the two PWA icons are the same drawing, and `node brand/export.mjs` still owns every copy. The
+  Android TV banner stays the 640x360 drawable it was: `drawable-nodpi` draws raw pixels, so that file is
+  the 320x180 dp the leanback slot wants, and the 320x180 file this change first shipped would have drawn
+  at half size with the wordmark missing. Nothing was installed on a device: the proof is file-level.
+
+- **The Android TV and Fire TV station page's now line stands on the clock.** The line is drawn with a pixel
+  offset, and it was handed the box scale's dp x, so on a density-2 screen it sat at half its place - about
+  seven and a half minutes behind the clock above it. `MusicBand.nowPx` crosses the density once, the column's
+  scroll is subtracted in pixels, and the same crossing places the scroll that follows the focused box.
+  Proved by `MusicGuideTest` and `test/guide-chips-android-tv.test.js`.
+
+- **The Android TV guide has one page for television and one for music.** A music or radio station now
+  answers only the Music Videos and Radio chips: All channels, TV, Movies, Live, Networks, Genres and every
+  server group chip reject it, and there is no new Music chip. The pinned band under the grid is gone - the
+  channel rows fill the area below the ruler, each stretched so the last one ends at the bottom edge, so no
+  row is cut and no dead gap is left. A station chip draws the station page on its own 24 px a minute with
+  15-minute ticks and one red now line across every shown row; a television chip never draws that page, so
+  two scales never sit one above the other. Proved by `com.videodyne.ChannelFilterTest`,
+  `com.videodyne.GuideLayoutTest` and `com.videodyne.MusicGuideTest`.
+
+- **The Android phone guide follows the same chip rule.** A station answers only Music Videos and Radio,
+  the pinned "Music and radio" band under the channel list is gone, and a station chip draws the station
+  rows alone - one box per track on the band's window, with no channel row above them. Proved by
+  `com.videodyne.ChannelFilterTest` and `com.videodyne.PhoneNavTest`.
+
+- **The web guide and the desktop window that opens it draw a station page, not a pinned band.** All
+  channels, TV, Movies, Live, Networks, Genres, every server group and every media-server source reject a
+  station; Music Videos and Radio draw a full page at the band's own 24 px a minute with 15-minute ticks
+  and one now line. The desktop client is a window around this web UI, so it follows with no code of its
+  own. Proved by `node --test test/guide-band.test.js` and `test/guide-chips-web.test.js`.
+
+- **The Roku channel measures a key press in a perf build.** A package built with the `perf` build constant
+  prints one line per key press to the developer console - the surface, the chip under the cursor, the
+  handler time, the paint it caused, the nodes under the guide and the total - plus one split of the guide's
+  chips, header, ruler, rows and footer, and one line for the boot. The release manifest defines no
+  constant, so a shipped channel prints none of it. Proved by `test/roku-perf.test.js`.
+
+- **The Roku station page keeps its key hint and shows each channel's whole number.** The line under the
+  hint that explained the box size is gone, and a station row's number column now grows with the widest
+  number on the page, so a four-digit station reads `4931` rather than `4...` while the name is the only
+  text that truncates. Proved by `test/roku-client.test.js` and `test/station-explainer.test.js`.
+
+- **The Roku guide draws a station page on the band's axis.** All, TV, Movies, Live, Networks, Genres and
+  every group chip reject a station; Music Videos and Radio draw only station rows, under a 15-minute
+  axis at 24 px a minute, with one now line across every row. Proved by `test/guide-chips-roku.test.js` and
+  `test/roku-client.test.js`.
+
 - **Subtitles are a list, not a cycle.** `V` used to step through the tracks one press at a time; it now
   opens the list the owner asked for - Off first, then every track the source carries, the one in force
   marked - and clicking a row takes it. The transport's CC control opens the same list on a live channel,

@@ -5,6 +5,13 @@ import org.junit.Test
 
 class PhoneNavTest {
 
+    // A station chip draws station rows, and every other chip draws the channel list: the phone never puts
+    // a pinned music band under the channels, and never puts channel rows above the stations.
+    @Test fun aStationChipDrawsStationRowsAndEveryOtherChipDrawsChannels() {
+        assertEquals(PhoneNav.Rows.STATIONS, PhoneNav.rows(true))
+        assertEquals(PhoneNav.Rows.CHANNELS, PhoneNav.rows(false))
+    }
+
     @Test fun aFullscreenPlayerCollapsesFirst() {
         assertEquals(PhoneNav.Back.COLLAPSE, PhoneNav.back(playing = true, expanded = true, landscape = false))
     }

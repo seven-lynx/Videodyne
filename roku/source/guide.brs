@@ -171,52 +171,65 @@ end function
 ' Filters.kt, predicate for predicate. `clips` and interviews sit with TV; a live stream is one kind and
 ' either medium, so the chips that decide a medium ask `guideMedium` and Radio keeps its own chip.
 function guideMatches(chipId as string, ch as object) as boolean
-    if chipId = "all" then return true
-    if chipId = "tv" then return ch.kind = "tv" or ch.kind = "clips"
-    if chipId = "movie" then return ch.kind = "movie"
+    ' A station answers Music Videos and Radio and nothing else: not All, not Live, not a group. The rule
+    ' is one expression, so a chip cannot forget it and put a station back on the television page.
+    if chipId = "all" then return not guideBandChannel(ch)
+    if chipId = "tv" then return not guideBandChannel(ch) and (ch.kind = "tv" or ch.kind = "clips")
+    if chipId = "movie" then return not guideBandChannel(ch) and ch.kind = "movie"
     if chipId = "music" then return guideMedium(ch) = "music"
     if chipId = "radio" then return guideMedium(ch) = "radio"
-    if chipId = "live" then return ch.kind = "live"
-    if chipId = "network" then return Left(ch.key, 10) = "tv:studio:"
+    if chipId = "live" then return not guideBandChannel(ch) and ch.kind = "live"
+    if chipId = "network" then return not guideBandChannel(ch) and Left(ch.key, 10) = "tv:studio:"
     if chipId = "genre" then
-        if guideMedium(ch) = "radio" then return false
+        if guideBandChannel(ch) then return false
         return Instr(1, ch.key, ":genre:") > 0
     end if
-    if Left(chipId, 2) = "g:" then return ch.grp = Mid(chipId, 3)
+    if Left(chipId, 2) = "g:" then return not guideBandChannel(ch) and ch.grp = Mid(chipId, 3)
     return true
 end function
 
-' Apply the chip to the full list, and fall back to All when it would empty the guide - the TV app does
-' the same, so a chip can never leave a viewer looking at nothing.
+' Does the guide draw the station page? The two station chips do; every other chip draws the grid.
+function guideStationPage() as boolean
+    return m.filterId = "music" or m.filterId = "radio"
+end function
+
+' The name of the chip the guide is filtered by, for the axis corner.
+function guideFilterLabel() as string
+    for each chip in m.chips
+        if chip.id = m.filterId then return chip.label
+    end for
+    return "Stations"
+end function
+
+' Apply the chip to the full list, and fall back to a page that holds a channel when it would empty the
+' guide: All first, then a station page. The old fallback put the unfiltered list back, which would now
+' put the stations back under All.
 sub guideApplyFilter()
     list = guideOrdered(m.filterId)
     if list.Count() = 0 and m.filterId <> "all" then
-        m.filterId = "all"
-        apiSave("filter", "all")
-        list = guideOrdered("all")
+        nextId = "all"
+        if guideOrdered("all").Count() = 0 then
+            if guideOrdered("music").Count() > 0 then
+                nextId = "music"
+            else if guideOrdered("radio").Count() > 0 then
+                nextId = "radio"
+            end if
+        end if
+        m.filterId = nextId
+        apiSave("filter", nextId)
+        list = guideOrdered(nextId)
     end if
     m.channels = list
     m.selRow = clampInt(m.selRow, 0, list.Count() - 1)
     guideSelectRow(m.selRow)
 end sub
 
-' The channels a chip keeps, in the order the guide draws them: every other channel as the server sent
-' it, then the band's own (guideBandChannel) in that same order. A television has no room under a filled
-' 1080-pixel grid, so the band is the bottom of the list rather than a strip under the rows.
+' The channels a chip keeps, in the order the server sent them. A station page holds stations only, and a
+' television page holds no station, so there is no band to move to the bottom of the list.
 function guideOrdered(chipId as string) as object
     list = []
-    band = []
     for each ch in m.allCh
-        if guideMatches(chipId, ch) then
-            if guideBandChannel(ch) then
-                band.Push(ch)
-            else
-                list.Push(ch)
-            end if
-        end if
-    end for
-    for each ch in band
-        list.Push(ch)
+        if guideMatches(chipId, ch) then list.Push(ch)
     end for
     return list
 end function

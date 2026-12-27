@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The launcher mask crops the outer 18 dp, so the foreground keeps the mark inside the 66 dp safe
+     circle and the background is a flat navy: together they are the same drawing the square frames
+     carry. `monochrome` is the layer Android 13 tints for themed icons; on older releases it is
+     ignored, which is why this file stays at v26 rather than needing a second v33 copy. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@mipmap/ic_launcher_background" />
+    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+    <monochrome android:drawable="@mipmap/ic_launcher_monochrome" />
+</adaptive-icon>

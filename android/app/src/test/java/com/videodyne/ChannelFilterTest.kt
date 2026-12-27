@@ -20,32 +20,60 @@ class ChannelFilterTest {
         // and the medium answers when it and the kind disagree: this row was built from music-video
         // items before its pack declared it radio
         Channel(10, "Blocks Radio", 810, "music", "radio:genre:hip", null, "radio"),
+        // a server group that holds a station: the group chip is not a door back onto the television page
+        Channel(11, "Sunbird", 500, "live", "sunbird", "Music", "music"),
     )
 
     private fun ids(f: ChannelFilter) = channels.filter(f.test).map { it.id }
 
-    @Test fun eachChipSelectsTheRightChannels() {
-        assertEquals((1..10).toList(), ids(ChannelFilter.ALL))
+    @Test
+    fun eachChipSelectsTheRightChannels() {
+        // All is the television page: the five video channels, and neither station nor group station
+        assertEquals(listOf(1, 2, 3, 4, 5), ids(ChannelFilter.ALL))
         assertEquals(listOf(1, 2), ids(ChannelFilter.TV))
         assertEquals(listOf(3, 4, 5), ids(ChannelFilter.MOVIES))
         assertEquals(listOf(1), ids(ChannelFilter.NETWORKS))
-        assertEquals(listOf(2, 3, 6), ids(ChannelFilter.GENRES)) // genre channels of every video kind, and never a station
+        assertEquals(listOf(2, 3), ids(ChannelFilter.GENRES)) // genre channels of every video kind, and never a station
     }
 
-    @Test fun theMusicVideosChipListsTheVideoChannelsAndNotTheStations() {
+    @Test
+    fun aStationAnswersOnlyTheMusicVideosAndRadioChips() {
         assertEquals("Music Videos", ChannelFilter.MUSIC.label)
-        assertEquals(listOf(6, 8), ids(ChannelFilter.MUSIC))
+        assertEquals(listOf(6, 8, 11), ids(ChannelFilter.MUSIC))
         assertEquals(listOf(7, 9, 10), ids(ChannelFilter.RADIO))
+        // Live is how a channel arrives, not what it carries: a live music stream is still a station
+        assertEquals(emptyList<Int>(), ids(ChannelFilter.LIVE))
+        assertEquals(emptyList<Int>(), ids(ChannelFilter.group("Music")))
     }
 
-    @Test fun aLiveStreamAnswersTheMediumAndLiveIsItsOwnChip() {
-        // a live pack's channel has no kind that says what it carries, so the medium does: and when the
-        // two disagree the medium wins, because the kind is only what the library it was built from says
-        assertEquals(listOf(8, 9), ids(ChannelFilter.LIVE)) // how the channel arrives, not what it carries
-        assertEquals(false, ids(ChannelFilter.MUSIC).contains(10))
+    @Test
+    fun everyChipExceptTheTwoStationChipsRejectsAStation() {
+        val stations = channels.filter { MusicBand.isMusic(it) }
+        assertEquals(6, stations.size)
+        for (f in ChannelFilter.entries) {
+            if (f == ChannelFilter.MUSIC || f == ChannelFilter.RADIO) continue
+            assertEquals("${f.id} listed a station", emptyList<Int>(), stations.filter(f.test).map { it.id })
+        }
+        val group = ChannelFilter.group("Music")
+        assertEquals(emptyList<Int>(), stations.filter(group.test).map { it.id })
     }
 
-    @Test fun savedIdsMapBackAndUnknownFallsBackToAll() {
+    @Test
+    fun theChipForAChannelIsWhereThatChannelIsListed() {
+        // a station lands on its own chip, and the chip's own test accepts it; nothing else does
+        for (c in channels) {
+            val f = ChannelFilter.forChannel(c)
+            assertEquals("${c.name} was not listed by ${f.id}", true, f.test(c))
+            if (MusicBand.isMusic(c)) assertEquals(true, f == ChannelFilter.MUSIC || f == ChannelFilter.RADIO)
+            else assertEquals(ChannelFilter.ALL, f)
+        }
+        assertEquals(ChannelFilter.MUSIC, ChannelFilter.forChannel(channels[5]))
+        assertEquals(ChannelFilter.RADIO, ChannelFilter.forChannel(channels[9]))
+        assertEquals(ChannelFilter.ALL, ChannelFilter.forChannel(channels[0]))
+    }
+
+    @Test
+    fun savedIdsMapBackAndUnknownFallsBackToAll() {
         for (f in ChannelFilter.entries) assertEquals(f, ChannelFilter.byId(f.id))
         assertEquals(ChannelFilter.group("Stand Up"), ChannelFilter.byId("g:Stand Up"))
         assertEquals(ChannelFilter.ALL, ChannelFilter.byId("nonsense"))

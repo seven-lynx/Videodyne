@@ -22,6 +22,11 @@ object PhoneNav {
     /** Which way a vertical swipe turns the channel. */
     enum class Flip { NONE, NEXT, PREV }
 
+    /** What a guide page draws: a station chip its own rows, every other chip the channel rows. */
+    enum class Rows { CHANNELS, STATIONS }
+
+    fun rows(stationPage: Boolean): Rows = if (stationPage) Rows.STATIONS else Rows.CHANNELS
+
     /**
      * [dy] is the drag's accumulated travel in pixels, positive downward as Compose reports it, and
      * [threshold] is the shortest drag that counts as a swipe: an upward drag (`dy <= -threshold`) is

@@ -34,6 +34,7 @@ export const PINNED = [
   'roku/source/main.brs',
   'roku/source/net.brs',
   'roku/source/net_task.brs',
+  'roku/source/perf.brs',
   'roku/source/player.brs',
   'roku/source/preset.brs',
   'roku/source/settings.brs',

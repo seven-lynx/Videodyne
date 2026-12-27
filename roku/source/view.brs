@@ -4,6 +4,7 @@
 
 ' Which layer is up, then only that layer is rebuilt.
 sub render()
+    perfRenderBegin()
     ' A paint that throws used to leave the last frame up for good with nothing said about it. It is caught
     ' here, printed with the line it came from, and put on the scene's own plain label once per distinct
     ' message - a black screen with no sentence on it is the failure this build exists to make impossible.
@@ -21,6 +22,7 @@ sub render()
             end if
         end if
     end try
+    perfRenderEnd()
 end sub
 
 sub renderNow()

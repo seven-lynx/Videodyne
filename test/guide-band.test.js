@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MUSIC_PX, BAND_TICK, bandChannels, bandCells } from '../public/guideband.js';
+import { MUSIC_PX, BAND_TICK, BAND_BEFORE, BAND_AFTER, bandChannels, bandCells, isStation, isStationPage, musicX, musicNowX } from '../public/guideband.js';
 
 // The band under the guide's grid is its own 24 px/min scale with 15-minute ticks; the pure
 // arithmetic lives in public/guideband.js, so these cases need no DOM.
@@ -8,6 +8,36 @@ import { MUSIC_PX, BAND_TICK, bandChannels, bandCells } from '../public/guideban
 test('the band scale is 24 px per minute and its ticks are 15 minutes', () => {
   assert.equal(MUSIC_PX, 24);
   assert.equal(BAND_TICK, 900);
+});
+
+test('only the Music Videos and Radio chips draw the station page', () => {
+  assert.equal(isStationPage('music'), true);
+  assert.equal(isStationPage('radio'), true);
+  for (const id of ['all', 'tv', 'movie', 'live', 'network', 'genre', 'g:Music', 's:Plex']) {
+    assert.equal(isStationPage(id), false, `${id} drew the station page`);
+  }
+  assert.equal(isStation({ kind: 'music' }), true);
+  assert.equal(isStation({ kind: 'live', medium: 'radio' }), true);
+  assert.equal(isStation({ kind: 'live' }), false);
+  assert.equal(isStation({ kind: 'tv' }), false);
+});
+
+test('the now line is one x and falls inside the on-air box on every row', () => {
+  const from = 1000;
+  const now = 1900; // fifteen minutes into the window
+  const entries = [
+    { id: 1, start: 1700, end: 2600, title: 'A', trk: [[1700, 2000, 'Track A', 1], [2000, 2300, 'Track B', 2]] },
+    { id: 2, start: 1800, end: 2100, title: 'B' },
+  ];
+  for (const e of entries) {
+    const cells = bandCells(e, from, from + BAND_BEFORE + BAND_AFTER, MUSIC_PX);
+    const on = cells.find((c) => c.start <= now && c.end > now);
+    assert.ok(on, `no box on air for ${e.id}`);
+    const line = musicNowX(now, from, MUSIC_PX);
+    assert.ok(line >= on.left && line <= on.left + on.width, `${e.id}: line ${line} outside ${on.left}..${on.left + on.width}`);
+  }
+  assert.equal(musicNowX(now, from, MUSIC_PX), 360);
+  assert.equal(musicX(now, from, MUSIC_PX), 360);
 });
 
 test('bandChannels picks music and radio by mediumOf and nothing else', () => {

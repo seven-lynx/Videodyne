@@ -59,6 +59,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -85,6 +86,7 @@ import com.videodyne.WbtvTheme
 import com.videodyne.Zone
 import com.videodyne.themeById
 import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 
 // every time of day on this screen is `Clock.hm`; `clock` below is a duration (minutes:seconds), not a clock
 private fun clock(s: Double) = "%d:%02d".format((s / 60).toInt(), (s % 60).toInt())
@@ -251,79 +253,92 @@ private fun Chip(text: String, active: Boolean, focused: Boolean, t: WbtvTheme, 
     }
 }
 
-// ------------------------------------------------------------------ the music band under the grid
+// ------------------------------------------------------------------ the station page
 
 /**
- * The music and radio channels under the guide's grid: their own axis, one box per track, and the box on air
- * at the right of the plate. It is the web's band (`public/guideband.js`) at the same 24 px a minute, scrolled
- * to the box the remote is on; the arrow keys and the OK that opens the card are `AppVm.bandKey`'s.
+ * The music and radio page: every station on the chip, its own axis at 24 px a minute with 15-minute
+ * ticks, one box per track, and the box on air at the right of the plate. It is the web's band
+ * (`public/guideband.js`) with the television's plate and boxes; the arrow keys and the OK that opens the
+ * card are `AppVm.bandKey`'s.
  *
- * It occupies rows the grid's viewport never reaches (`GuideLayout`), and it draws the grid's own plate, boxes,
- * type and focus ring, so the two halves of the screen are one guide rather than a strip pasted under one.
+ * This page never sits under the channel grid: a station chip draws it, and a channel chip draws the grid.
+ * That is why one red now line is enough - it is the only one on screen and it is drawn once, over every
+ * station row, at `MusicBand.nowPx`'s single x.
  */
 @Composable
-private fun MusicBandStrip(vm: AppVm, t: WbtvTheme, u: Float, chW: Dp, rows: Int, rulerTxt: Color) {
+private fun MusicPage(vm: AppVm, t: WbtvTheme, u: Float, modifier: Modifier) {
     val chans = vm.bandChannels()
-    if (chans.isEmpty() || rows <= 0) return
+    if (chans.isEmpty()) return
+    val chW = (152f * u).dp
+    val density = LocalDensity.current.density
     val from = vm.nowSec - MusicBand.BEFORE
-    val px = (MusicBand.PX * u).toFloat()          // dp per minute on the band's own axis
+    val px = (MusicBand.PX * u).toFloat()          // dp per minute on the page's own axis
     val total = ((MusicBand.BEFORE + MusicBand.AFTER) / 60.0 * px).toFloat()
     val scroll = rememberScrollState()
-    val headH = (GuideLayout.BAND_HEAD * u).dp
+    val headH = (GuideLayout.MUSIC_HEAD * u).dp
     val rowH = (GuideLayout.ROW * u).dp
-    fun xOf(at: Double) = ((at - from) / 60.0 * px).toFloat()
-    // keep the box the cursor is on in view without moving the plate
-    LaunchedEffect(vm.zone, vm.bandCh, vm.bandCell) {
-        if (vm.zone != Zone.BAND) return@LaunchedEffect
-        val ch = chans.getOrNull(vm.bandCh) ?: return@LaunchedEffect
-        val cell = vm.bandCells(ch).getOrNull(vm.bandCell) ?: return@LaunchedEffect
-        runCatching { scroll.animateScrollTo((xOf(cell.start) - 140f).coerceAtLeast(0f).toInt()) }
-    }
-    // the station window: the rows the band has, walking with a cursor that would leave them
-    val top = GuideLayout.stationWindow(rows, chans.size, vm.bandCh)
-    Row(Modifier.fillMaxWidth().height(headH + rowH * rows).background(t.panel)) {
-        Column(Modifier.width(chW).fillMaxHeight()) {
-            Box(Modifier.height(headH).fillMaxWidth().background(t.head), Alignment.CenterStart) {
-                Text("  MUSIC", color = rulerTxt, fontSize = (11 * u).sp, fontWeight = FontWeight.Bold, maxLines = 1)
-            }
-            for (i in 0 until rows) {
-                val ch = chans.getOrNull(top + i)
-                // an empty row keeps the rhythm when the band holds fewer stations than rows
-                if (ch == null) Box(Modifier.height(rowH).fillMaxWidth())
-                else StationPlate(ch, on = vm.zone == Zone.BAND && vm.bandCh == top + i, playing = vm.playingId == ch.id, t, u, rowH)
-            }
+    val rulerTxt = if (t.rulerTxt != Color.Unspecified) t.rulerTxt else t.dim
+    fun xOf(at: Double) = MusicBand.x(at, from, px)
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val capacity = GuideLayout.musicRows(maxHeight.value, u)
+        val rows = minOf(capacity, chans.size)
+        if (rows <= 0) return@BoxWithConstraints
+        // keep the box the cursor is on in view without moving the plate
+        LaunchedEffect(vm.bandCh, vm.bandCell) {
+            val ch = chans.getOrNull(vm.bandCh) ?: return@LaunchedEffect
+            val cell = vm.bandCells(ch).getOrNull(vm.bandCell) ?: return@LaunchedEffect
+            runCatching { scroll.animateScrollTo(((xOf(cell.start) - 140f) * density).coerceAtLeast(0f).toInt()) }
         }
-        Box(Modifier.weight(1f).fillMaxHeight()) {
-            Column(Modifier.fillMaxHeight().horizontalScroll(scroll).width(total.dp)) {
-                Box(Modifier.height(headH).fillMaxWidth().background(t.head)) {
-                    var tick = kotlin.math.ceil(from / MusicBand.TICK) * MusicBand.TICK
-                    while (tick < from + MusicBand.BEFORE + MusicBand.AFTER) {
-                        Text(
-                            Clock.hm(tick), color = rulerTxt, fontSize = (12 * u).sp, fontWeight = FontWeight.Bold,
-                            maxLines = 1, softWrap = false,
-                            modifier = Modifier.offset(x = xOf(tick).dp).padding(top = 3.dp * u, start = 2.dp * u),
-                        )
-                        tick += MusicBand.TICK
-                    }
+        // the station window: the rows the page has, walking with a cursor that would leave them
+        val top = GuideLayout.stationWindow(rows, chans.size, vm.bandCh)
+        Row(Modifier.fillMaxWidth().height(headH + rowH * rows).background(t.panel)) {
+            Column(Modifier.width(chW).fillMaxHeight()) {
+                Box(Modifier.height(headH).fillMaxWidth().background(t.head), Alignment.CenterStart) {
+                    Text("  " + vm.filter.label.uppercase(), color = rulerTxt, fontSize = (11 * u).sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
                 for (i in 0 until rows) {
-                    val ch = chans.getOrNull(top + i) ?: continue
-                    Box(Modifier.height(rowH).fillMaxWidth()) {
-                        vm.bandCells(ch).forEachIndexed { j, cell ->
-                            val w = ((cell.end - cell.start) / 60.0 * px).coerceAtLeast(4.0)
-                            val past = cell.end <= vm.nowSec
-                            val now = !past && cell.start <= vm.nowSec
-                            val on = vm.zone == Zone.BAND && vm.bandCh == top + i && vm.bandCell == j
-                            BandBox(
-                                t, u, x = xOf(cell.start), w = w, title = cell.title, at = Clock.hm(cell.start),
-                                selected = on, past = past, live = now,
+                    val ch = chans.getOrNull(top + i)
+                    // an empty row keeps the rhythm when the page holds fewer stations than rows
+                    if (ch == null) Box(Modifier.height(rowH).fillMaxWidth())
+                    else StationPlate(ch, on = vm.bandCh == top + i, playing = vm.playingId == ch.id, t, u, rowH)
+                }
+            }
+            Box(Modifier.weight(1f).fillMaxHeight()) {
+                Column(Modifier.fillMaxHeight().horizontalScroll(scroll).width(total.dp)) {
+                    Box(Modifier.height(headH).fillMaxWidth().background(t.head)) {
+                        var tick = kotlin.math.ceil(from / MusicBand.TICK) * MusicBand.TICK
+                        while (tick < from + MusicBand.BEFORE + MusicBand.AFTER) {
+                            Text(
+                                Clock.hm(tick), color = rulerTxt, fontSize = (12 * u).sp, fontWeight = FontWeight.Bold,
+                                maxLines = 1, softWrap = false,
+                                modifier = Modifier.offset(x = xOf(tick).dp).padding(top = 3.dp * u, start = 2.dp * u),
                             )
+                            tick += MusicBand.TICK
+                        }
+                    }
+                    for (i in 0 until rows) {
+                        val ch = chans.getOrNull(top + i) ?: continue
+                        Box(Modifier.height(rowH).fillMaxWidth()) {
+                            vm.bandCells(ch).forEachIndexed { j, cell ->
+                                val w = ((cell.end - cell.start) / 60.0 * px).coerceAtLeast(4.0)
+                                val past = cell.end <= vm.nowSec
+                                val now = !past && cell.start <= vm.nowSec
+                                val on = vm.bandCh == top + i && vm.bandCell == j
+                                BandBox(
+                                    t, u, x = xOf(cell.start), w = w, title = cell.title, at = Clock.hm(cell.start),
+                                    selected = on, past = past, live = now,
+                                )
+                            }
                         }
                     }
                 }
+                // one now line, over every station row; its x follows the same scroll as the boxes, and it
+                // crosses the screen's density once because IntOffset is pixels, not dp
+                Box(
+                    Modifier.offset { IntOffset(MusicBand.nowPx(vm.nowSec, from, px, density, scroll.value).roundToInt(), 0) }
+                        .width(2.dp).fillMaxHeight().background(t.now),
+                )
             }
-            // the band's now line, over every row
-            Box(Modifier.offset(x = xOf(vm.nowSec).dp).width(2.dp).fillMaxHeight().background(t.now))
         }
     }
 }
@@ -400,14 +415,17 @@ private fun cellBorder(t: WbtvTheme, selected: Boolean, live: Boolean): Modifier
 
 @Composable
 private fun Guide(vm: AppVm, t: WbtvTheme, u: Float, totalW: Dp, modifier: Modifier) {
+    // a station chip and a television chip are two different pages: they never share a scale or a ruler
+    if (vm.musicPage) {
+        MusicPage(vm, t, u, modifier)
+        return
+    }
     val chW = (152f * u).dp   // the plate: a number and a name, not a fifth of the screen
-    val rowH = (GuideLayout.ROW * u).dp
     val headH = (GuideLayout.RULER * u).dp
     val dpPerMin = (totalW - chW).value / AppVm.SPAN_MIN.toFloat()
     val viewRel = animateFloatAsState(((vm.viewStart - vm.epgFrom)).toFloat(), tween(220), label = "scroll") // a State: read it late
     val listState = rememberLazyListState()
     val rulerTxt = if (t.rulerTxt != Color.Unspecified) t.rulerTxt else t.dim
-    val bands = vm.bandChannels()
 
     // keep the selected row on screen
     LaunchedEffect(vm.sel.ch, vm.channels.size) {
@@ -424,30 +442,24 @@ private fun Guide(vm: AppVm, t: WbtvTheme, u: Float, totalW: Dp, modifier: Modif
 
     Column(modifier.fillMaxWidth().background(t.bg)) {
         TimeRuler(vm, u, chW, headH, dpPerMin, viewRel, t, rulerTxt)
-        // the screen below the ruler is divided before it is drawn: the band's rows first, then whole channel
-        // rows, and never a row the band's edge would cut (`GuideLayout`)
+        // the rows fill everything under the ruler: no band is reserved, and each row stretches so the
+        // last one ends at the bottom edge (`GuideLayout.plan`)
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val plan = GuideLayout.plan(maxHeight.value, vm.channels.size, bands.size, u)
-            Column(Modifier.fillMaxSize()) {
-                Box(Modifier.fillMaxWidth().height(rowH * plan.gridRows)) {
-                    LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
-                        itemsIndexed(vm.channels, key = { _, c -> c.id }) { i, ch ->
-                            ChannelRow(vm, t, u, ch, i, chW, rowH, dpPerMin, viewRel)
-                        }
+            // this box is already below the ruler, and plan's area includes it: hand it the whole guide area
+            val plan = GuideLayout.plan(maxHeight.value + GuideLayout.RULER * u, vm.channels.size, u)
+            val rowH = plan.rowH.dp
+            Box(Modifier.fillMaxWidth().height(rowH * plan.gridRows)) {
+                LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+                    itemsIndexed(vm.channels, key = { _, c -> c.id }) { i, ch ->
+                        ChannelRow(vm, t, u, ch, i, chW, rowH, dpPerMin, viewRel)
                     }
-                    // "now" marker: positioned and shown/hidden in the layout/draw phase, never by recomposing
-                    val nowX = { ((vm.nowSec - vm.epgFrom - viewRel.value) / 60.0 * dpPerMin).toFloat() }
-                    Box(
-                        Modifier.offset { IntOffset((chW + nowX().dp).roundToPx(), 0) }.width(2.dp).fillMaxHeight()
-                            .graphicsLayer { alpha = if (nowX() >= 0f) 1f else 0f }.background(t.now),
-                    )
                 }
-                Spacer(Modifier.weight(1f))
-                if (plan.bandVisible) {
-                    // the divider the band sits under, in the frame's own colour
-                    Box(Modifier.fillMaxWidth().height((GuideLayout.RULE * u).dp).background(t.frame))
-                    MusicBandStrip(vm, t, u, chW, plan.bandRows, rulerTxt)
-                }
+                // "now" marker: positioned and shown/hidden in the layout/draw phase, never by recomposing
+                val nowX = { ((vm.nowSec - vm.epgFrom - viewRel.value) / 60.0 * dpPerMin).toFloat() }
+                Box(
+                    Modifier.offset { IntOffset((chW + nowX().dp).roundToPx(), 0) }.width(2.dp).fillMaxHeight()
+                        .graphicsLayer { alpha = if (nowX() >= 0f) 1f else 0f }.background(t.now),
+                )
             }
         }
     }

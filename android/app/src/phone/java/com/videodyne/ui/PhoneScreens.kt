@@ -653,18 +653,12 @@ private fun GuideList(vm: AppVm, t: WbtvTheme, modifier: Modifier, onTune: (Int)
     if (vm.allChannels.isEmpty()) { EmptyState(vm, t, modifier); return }
     LazyColumn(modifier.fillMaxWidth()) {
         item { ChipRow(vm, t) }
-        itemsIndexed(vm.channels, key = { _, c -> c.id }) { i, ch -> GuideRow(vm, t, ch, i, onTune, onInfo) }
-        // the rotations, on a band of their own under the last channel: a box per track rather than a row per
-        // half hour, so a station says what it is playing now and what is next
-        val band = vm.bandChannels()
-        if (band.isNotEmpty()) {
-            item(key = "band-head") {
-                Text(
-                    "Music and radio", color = t.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(start = 12.dp, top = 14.dp, bottom = 2.dp),
-                )
-            }
-            items(band, key = { "band${it.id}" }) { ch -> MusicBandRow(vm, t, ch, onTune, onInfo) }
+        // A station chip is a page of its own: its rows carry one box per track on the band's window, and no
+        // channel row sits above them. Every other chip is the channel list, with no band pinned under it.
+        if (PhoneNav.rows(vm.musicPage) == PhoneNav.Rows.STATIONS) {
+            items(vm.channels, key = { it.id }) { ch -> MusicBandRow(vm, t, ch, onTune, onInfo) }
+        } else {
+            itemsIndexed(vm.channels, key = { _, c -> c.id }) { i, ch -> GuideRow(vm, t, ch, i, onTune, onInfo) }
         }
         item { Spacer(Modifier.height(20.dp)) }
     }

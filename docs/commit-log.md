@@ -22,6 +22,19 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `78d67db` | 2026-12-27 | `no plan: gate-edit` | chore/roku-lf-pin: main is merged in, and the changelog keeps both entries |
+| `44e47b3` | 2026-12-27 | `no plan: hotfix` | brand: the approved orange icon set, in every client's icon slot (#442) |
+| `bc98762` | 2026-12-27 | `show: 154-roku-perf/01-perf-instrument` | 154-roku-perf: Roku key-press baseline (#441) |
+| `061a9eb` | 2026-12-27 | `show: 152-music-only/01-music-only-chips` | fix/roku-guide: a station chip draws the band's axis (#439) |
+| `027cdc3` | 2026-12-27 | `show: 152-music-only/01-music-only-chips` | fix/web-guide: a station chip draws its own page (#438) |
+| `f6fb06d` | 2026-12-27 | `show: 152-music-only/01-music-only-chips` | fix/android-guide: music only under Music Videos and Radio (#437) |
+| `ce5d963` | 2026-12-27 | `show: 154-roku-perf/01-perf-instrument` | perf-instrument |
+| `1119482` | 2026-12-27 | `show: 152-music-only/01-music-only-chips` | fix/roku-guide: a station chip draws the band's axis |
+| `3c977b9` | 2026-12-27 | `show: 152-music-only/01-music-only-chips` | fix/web-guide: a station chip draws its own page |
+| `afefb5a` | 2026-12-27 | `no plan: gate-edit` | docs: commit-log rows for the station-page commits |
+| `243b745` | 2026-12-27 | `show: 152-music-only/01-music-only-chips` | fix/android-phone-guide: a station chip draws station rows, not a band |
+| `c051b9c` | 2026-12-27 | `show: 152-music-only/01-music-only-chips` | fix/android-guide: a station answers only Music Videos and Radio |
+| `caa3e55` | 2026-12-27 | `no plan: gate-edit` | docs: commit-log rows for the badge count commit |
 | `f8c3ddf` | 2026-12-27 | `show: 131-badge-count/03-fold-again` | badges: the published count follows the fold after 147 closes |
 | `e14a750` | 2026-12-27 | `no plan: gate-edit` | docs: commit-log rows for the Android track menu commits |
 | `0c25942` | 2026-12-27 | `show: 149-android-tracks/01-menu` | the menu keeps one cursor, not four fields |

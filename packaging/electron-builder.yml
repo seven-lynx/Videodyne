@@ -11,8 +11,10 @@ executableName: videodyne
 copyright: Copyright © 2026 Videodyne
 
 directories:
-  # `build/` is where the icon lives (desktop/build/icon.png, 444 KB, brand-only per L1); electron-builder
-  # finds it by that name and derives the .ico from it, which is why no `icon:` key is set below.
+  # `build/` is where the icons live: `desktop/build/icon.png` is the 1024 source Linux reads for its
+  # hicolor set, and `desktop/build/icon.ico` the five-frame Windows file `win.icon` below names. The
+  # .ico ships rather than being derived, because a derived one carries a single frame resampled up and
+  # down, and the 16 px tray frame is its own drawing.
   buildResources: build
   output: dist
 
@@ -71,6 +73,10 @@ win:
   target:
     - portable
     - nsis
+  # The window, the installer and the portable exe take the same five-frame file: 16, 24, 32, 48 and
+  # 256, each drawn on its own grid. Without the key electron-builder derives one from `icon.png`, and a
+  # single frame resampled to 16 px loses the guide bars.
+  icon: build/icon.ico
 
 # #53: one `artifactName` gave the portable exe and the installer the same file, so a release page kept only
 # the last upload. Both keep the `Videodyne-Desktop-` prefix .github/workflows/desktop.yml:37,41 globs,
