@@ -128,7 +128,7 @@ fun WbtvRoot(vm: AppVm) {
 
             Osd(vm, t, u)
             if (vm.upNext != null && vm.playingVod != null && !vm.guideVisible) UpNextCard(vm, t, u)
-            if (vm.vodMenu && vm.playingVod != null && !vm.guideVisible) VodTracksMenu(vm, t, u)
+            if (vm.vodMenu && !vm.guideVisible && (vm.playingVod != null || vm.playingId != null)) VodTracksMenu(vm, t, u)
             val loading = vm.status?.startsWith("Loading") == true
             if (loading) {
                 Box(Modifier.fillMaxSize().background(Color.Black), Alignment.Center) {
@@ -142,7 +142,11 @@ fun WbtvRoot(vm: AppVm) {
                 Text("Tuning…", color = Color.White, fontSize = (16 * u).sp, modifier = Modifier.align(Alignment.Center).background(Color(0x99000000), RoundedCornerShape(8.dp)).padding(horizontal = 16.dp, vertical = 8.dp))
             }
             vm.toast?.let {
-                Text(it, color = Color.White, fontSize = (16 * u).sp, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 48.dp * u).background(Color(0xCC000000), RoundedCornerShape(8.dp)).padding(12.dp))
+                Text(
+                    if (vm.menuUndo != null) it + "  ·  Back undoes" else it,
+                    color = Color.White, fontSize = (16 * u).sp,
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 48.dp * u).background(Color(0xCC000000), RoundedCornerShape(8.dp)).padding(12.dp),
+                )
             }
             if (vm.showSettings) SettingsScreen(vm, t, u)
             vm.sheet?.let { SheetOverlay(vm, t, u) }
@@ -672,13 +676,15 @@ private fun UpNextCard(vm: AppVm, t: WbtvTheme, u: Float) {
 // ------------------------------------------------------------------ the file's tracks menu (CC)
 
 /**
- * The Subtitles/Audio menu over a film: Off first, then every subtitle track on the left and every audio
- * stream on the right. The remote's arrows move between the two columns and inside one, and OK takes the cell;
- * `AppVm.trackKey` owns the choice, so a cell here is drawn from state rather than held in itself.
+ * The Subtitles/Audio menu over the picture: Off first, then every subtitle track on the left and every audio
+ * stream on the right. A film's rows come from `GET /vod/:id/tracks` and a channel's from the renditions its
+ * master lists, and both are the same `LiveTracks.TrackRows`, so this is one look and not two. The remote's
+ * arrows move between the two columns and inside one, and OK takes the cell; `AppVm.trackKey` owns the choice,
+ * so a cell here is drawn from state rather than held in itself.
  */
 @Composable
 private fun VodTracksMenu(vm: AppVm, t: WbtvTheme, u: Float) {
-    val tracks = vm.vodTracks
+    val rows = vm.menuRows
     Column(
         Modifier.fillMaxSize().padding(start = 48.dp * u, end = 48.dp * u, bottom = 120.dp * u),
         verticalArrangement = Arrangement.Bottom,
@@ -691,19 +697,15 @@ private fun VodTracksMenu(vm: AppVm, t: WbtvTheme, u: Float) {
             Row(Modifier.padding(top = 8.dp * u), horizontalArrangement = Arrangement.spacedBy(24.dp * u)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp * u)) {
                     Text("SUBTITLES", color = t.accent, fontSize = (11 * u).sp, fontWeight = FontWeight.Bold)
-                    TrackCell("Off", vm.vodMenuCol == 0 && vm.vodMenuSub == 0, t, u)
-                    tracks?.subs?.forEachIndexed { i, s ->
-                        val label = listOf(s.title, s.lang).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "Track ${i + 1}" }
-                        TrackCell(label, vm.vodMenuCol == 0 && vm.vodMenuSub == i + 1, t, u)
+                    rows.subs.forEachIndexed { i, s ->
+                        TrackCell(s.label, rows.col == 0 && rows.at == i, t, u)
                     }
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp * u)) {
                     Text("AUDIO", color = t.accent, fontSize = (11 * u).sp, fontWeight = FontWeight.Bold)
-                    if (tracks == null || tracks.audio.isEmpty()) {
-                        Text("The file names no audio stream", color = t.dim, fontSize = (12 * u).sp)
-                    }
-                    tracks?.audio?.forEachIndexed { i, a ->
-                        TrackCell(com.videodyne.VodRules.trackLabel(a), vm.vodMenuCol == 1 && vm.vodMenuAudio == i, t, u)
+                    if (rows.audio.isEmpty()) Text("No audio streams are listed", color = t.dim, fontSize = (12 * u).sp)
+                    rows.audio.forEachIndexed { i, a ->
+                        TrackCell(a.label, rows.col == 1 && rows.at == i, t, u)
                     }
                 }
             }

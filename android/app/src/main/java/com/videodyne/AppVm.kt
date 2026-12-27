@@ -159,9 +159,15 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     var vodTracks by mutableStateOf<Tracks?>(null)
     var vodSel by mutableStateOf(TrackSel())
     var vodMenu by mutableStateOf(false)
-    var vodMenuCol by mutableIntStateOf(0)   // 0 subtitles, 1 audio
-    var vodMenuSub by mutableIntStateOf(0)   // 0 is Off, then one cell per subtitle track
-    var vodMenuAudio by mutableIntStateOf(0)
+    /**
+     * The open track menu as one value (`LiveTracks.TrackRows`): a film's own streams and a live channel's
+     * master renditions are the same two columns to a viewer. [menuLive] says which source built them, so a
+     * take goes to the file's probe choice or to a Media3 track override.
+     */
+    var menuRows by mutableStateOf(TrackRows())
+    var menuLive by mutableStateOf(false)
+    /** The live audio pick the banner offers to put back, until its line goes away. */
+    var menuUndo by mutableStateOf<TrackUndo?>(null)
     /** The rate a film plays at: 1x until the viewer steps it, and kept through a pause, a seek and the next episode. */
     var vodSpeed by mutableStateOf(1f)
     /** What the next episode keeps: the tracks the choice was made against, and the choice. */
@@ -605,6 +611,8 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         val ch = channels.getOrNull(index) ?: return
         if (playingVod != null) stopVod()   // a channel replaces the file: the place is written before the source is dropped
         if (playingId != ch.id) {
+            vodMenu = false // a menu over the channel it was opened on is not a menu over the next one
+            menuUndo = null
             lastChannelId = playingId
             stopStream()
             playingId = ch.id
@@ -666,6 +674,8 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     fun stopWatching() {
         startJob?.cancel()
         buffering = false
+        vodMenu = false
+        menuUndo = null
         if (playingVod != null) stopVod()
         stopStream()
         playingId = null
@@ -790,6 +800,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
 
     private fun playerKey(code: Int, repeat: Int): Boolean {
         val idx = playingIndex()
+        if (vodMenu) return trackKey(code, repeat) // the track menu over a channel owns the keys while it is open
         when (code) {
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_PAGE_UP -> if (repeat == 0 || repeat % 4 == 0) tune(wrap(idx + 1))
             KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_DOWN -> if (repeat == 0 || repeat % 4 == 0) tune(wrap(idx - 1))
@@ -804,7 +815,10 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             // remotes that carry a next key (a Fire TV one does not) skip the break or take the next track
             KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_PROG_BLUE ->
                 if (canSkip) skipAds() else if (canNext) nextSong() else return false
-            KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SETTINGS -> openSettings()
+            // the info key on a live channel is the track menu, the way it is the file's on a film; a remote
+            // that sends SETTINGS instead still gets the settings screen
+            KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SETTINGS ->
+                if (LiveTracks.menuKey(code, live = true, open = false) == LiveTracks.MenuAction.Open) openLiveTracks() else openSettings()
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> togglePause()
             KeyEvent.KEYCODE_MEDIA_PLAY -> if (paused) togglePause()
             KeyEvent.KEYCODE_MEDIA_PAUSE -> if (!paused) togglePause()
@@ -813,7 +827,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             // a remote that has a stop key leaves the channel the way Back does; a Fire TV remote has none
             KeyEvent.KEYCODE_MEDIA_STOP -> stopAndShowGuide()
             KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BUTTON_B ->
-                if (TvNav.back(playingId != null || playingVod != null) == TvNav.Back.STOP) stopAndShowGuide() else return exitPrompt()
+                if (undoTrack()) true else if (TvNav.back(playingId != null || playingVod != null) == TvNav.Back.STOP) stopAndShowGuide() else return exitPrompt()
             else -> return false
         }
         return true
@@ -1023,12 +1037,55 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
      * the subtitle side. One entry for both surfaces, so a tap and a key open the same menu on the same state.
      */
     fun openTracks() {
-        if (playingVod == null) { osdUntil = if (paused) Long.MAX_VALUE else System.currentTimeMillis() + 6000; return }
-        vodMenuCol = 0
-        vodMenuSub = VodRules.cellForSub(vodSel.sub).coerceIn(0, (vodTracks?.subs?.size ?: 0))
-        vodMenuAudio = vodSel.audio.coerceAtLeast(0)
+        if (playingVod == null) {
+            openLiveTracks()
+            return
+        }
+        menuLive = false
+        val t = vodTracks
+        menuRows = LiveTracks.open(
+            audio = t?.audio?.map { it.title to it.lang } ?: emptyList(),
+            audioOn = vodSel.audio,
+            subs = t?.subs?.map { it.title to it.lang } ?: emptyList(),
+            subOn = vodSel.sub,
+        )
+        keep(menuRows)
         vodMenu = true
         osdUntil = Long.MAX_VALUE
+    }
+
+    /**
+     * The info key on a live channel: the master's audio renditions and the subtitles it carries, as the same
+     * two-column menu a film opens (`LiveTracks`). Nothing is asked of the server to draw it - Media3 read both
+     * lists out of the playlist already playing - and a pick is a track override, so the picture never blinks.
+     */
+    fun openLiveTracks() {
+        if (playingId == null) {
+            osdUntil = if (paused) Long.MAX_VALUE else System.currentTimeMillis() + 6000
+            return
+        }
+        val (audio, audioOn) = liveTracks(C.TRACK_TYPE_AUDIO)
+        if (audio.isEmpty()) {
+            say("This channel hasn't reported its tracks yet")
+            return
+        }
+        menuLive = true
+        val (subs, subOn) = liveTracks(C.TRACK_TYPE_TEXT)
+        menuRows = LiveTracks.open(audio, audioOn, subs, subOn)
+        keep(menuRows)
+        vodMenu = true
+        menuUndo = null
+        osdUntil = Long.MAX_VALUE
+    }
+
+    /** One kind of rendition the playlist carries, and the one in force: the rows the menu draws. */
+    private fun liveTracks(type: Int): Pair<List<Pair<String?, String?>>, Int?> {
+        val groups = player.currentTracks.groups.filter { it.type == type }
+        val rows = groups.map { g ->
+            val f = if (g.mediaTrackGroup.length > 0) g.mediaTrackGroup.getFormat(0) else null
+            (f?.label ?: f?.language) to f?.language
+        }
+        return rows to groups.indexOfFirst { it.isSelected }.takeIf { it >= 0 }
     }
 
     /** The menu put away with nothing taken, which is what Back and the phone's Close row both do. */
@@ -1058,6 +1115,74 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         vodMenu = false
         osdUntil = System.currentTimeMillis() + 4500
         applyAudio()
+    }
+
+    /**
+     * A subtitle cell taken on a live channel: Off clears the player's text choice and a track overrides it, so
+     * the lines come from the master's own rendition. Nothing is posted - a subtitle is this viewing's, and the
+     * server's burn-in is not the client's to change (unlike the audio language, which a series keeps).
+     */
+    fun pickLiveSub(cell: Int) {
+        if (playingId == null || !menuLive) return
+        val row = menuRows.subs.getOrNull(cell) ?: return
+        vodMenu = false
+        osdUntil = System.currentTimeMillis() + 4500
+        LiveTracks.apply(LiveTracks.Choice.Sub(cell, row), liveSink)
+        say(if (cell <= 0) "Subtitles Off" else "Subtitles ${row.label}")
+    }
+
+    /**
+     * An audio row taken on a live channel: the rendition plays at once through a track override, and the
+     * language goes to the server so the next episode sounds the same. The answer says whether a series keeps
+     * it (`show`) or nothing was stored (`once`), and the banner offers the undo the route allows.
+     */
+    fun pickLiveAudio(index: Int) {
+        if (playingId == null || !menuLive) return
+        val row = menuRows.audio.getOrNull(index) ?: return
+        val beforeIndex = menuRows.audio.indexOfFirst { it.on }.takeIf { it >= 0 }
+        val before = beforeIndex?.let { menuRows.audio[it].lang }?.takeIf { it.isNotBlank() }
+        vodMenu = false
+        osdUntil = System.currentTimeMillis() + 4500
+        LiveTracks.apply(LiveTracks.Choice.Audio(index, row), liveSink)
+        val lang = LiveTracks.trackBody(row.lang)
+        val channel = playingId ?: return
+        val shown = row.copy(on = true)
+        if (lang == null) {
+            say("Audio ${shown.label}") // heard here, and nothing the server could store
+            return
+        }
+        viewModelScope.launch {
+            runCatching { api.track(channel, lang) }.onSuccess { ans ->
+                say(LiveTracks.says(shown, ans.saved), 6000)
+                offerUndo(TrackUndo(channel, ans.saved, before, beforeIndex))
+            }.onFailure { say("Audio ${shown.label} - couldn't save the choice", 5000) }
+        }
+    }
+
+    /**
+     * The live audio pick's undo: the picture goes back to the row that was playing, and the server is told what
+     * it was told before - the old language put back if a series stored it, or the first choice forgotten.
+     */
+    fun undoTrack(): Boolean {
+        val u = menuUndo ?: return false
+        menuUndo = null
+        u.beforeIndex?.let { liveSink.chooseAudio(it) }
+        viewModelScope.launch {
+            runCatching {
+                when (LiveTracks.undo(u.saved, u.before)) {
+                    LiveTracks.Undo.Post -> api.track(u.channel, u.before!!)
+                    LiveTracks.Undo.Delete -> api.forgetTrack(u.channel)
+                    LiveTracks.Undo.None -> Unit
+                }
+            }
+        }
+        say(if (u.before != null) "Audio ${u.before} put back" else "Audio choice forgotten")
+        return true
+    }
+
+    private fun offerUndo(u: TrackUndo) {
+        menuUndo = u
+        viewModelScope.launch { delay(6000); if (menuUndo === u) menuUndo = null }
     }
 
     /**
@@ -1116,27 +1241,74 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * The tracks menu: two columns and a cell each, Off first on the subtitle side. Back closes it with
-     * nothing taken; OK takes the cell and re-asks for the file with that stream, keeping the other choice.
+     * The tracks menu: two columns and a cell each, Off first on the subtitle side. The key's meaning comes from
+     * `LiveTracks.menuKey`, so a film and a channel cannot read one press two ways; Back closes it with nothing
+     * taken, and OK takes the cell - the file's own streams, or the master's renditions.
      */
     private fun trackKey(code: Int, repeat: Int): Boolean {
-        val subs = (vodTracks?.subs?.size ?: 0) + 1
-        val audio = (vodTracks?.audio?.size ?: 0).coerceAtLeast(1)
-        when (code) {
-            KeyEvent.KEYCODE_DPAD_LEFT -> vodMenuCol = 0
-            KeyEvent.KEYCODE_DPAD_RIGHT -> vodMenuCol = 1
-            KeyEvent.KEYCODE_DPAD_UP -> if (vodMenuCol == 0) vodMenuSub = (vodMenuSub - 1).coerceIn(0, subs - 1) else vodMenuAudio = (vodMenuAudio - 1).coerceIn(0, audio - 1)
-            KeyEvent.KEYCODE_DPAD_DOWN -> if (vodMenuCol == 0) vodMenuSub = (vodMenuSub + 1).coerceIn(0, subs - 1) else vodMenuAudio = (vodMenuAudio + 1).coerceIn(0, audio - 1)
-            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
-            KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_MEDIA_PLAY -> if (repeat == 0) {
-                if (vodMenuCol == 0) pickSubtitle(vodMenuSub) else pickAudio(vodMenuAudio)
+        val action = LiveTracks.menuKey(code, menuLive, open = true)
+        if (action == LiveTracks.MenuAction.Take && repeat != 0) return true // a held OK is one take
+        return when (val m = LiveTracks.step(menuRows, action)) {
+            LiveTracks.Move.Closed -> { closeTracks(); true }
+            is LiveTracks.Move.Held -> { keep(m.rows); true }
+            is LiveTracks.Move.Taken -> {
+                keep(m.rows)
+                when (val c = m.choice) {
+                    is LiveTracks.Choice.Sub -> if (menuLive) pickLiveSub(c.cell) else pickSubtitle(c.cell)
+                    is LiveTracks.Choice.Audio -> if (menuLive) pickLiveAudio(c.index) else pickAudio(c.index)
+                }
+                true
             }
-            KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BUTTON_B -> closeTracks()
-            KeyEvent.KEYCODE_INFO, KeyEvent.KEYCODE_BUTTON_Y -> closeTracks()
-            else -> return false
         }
-        return true
     }
+
+    /** The menu's cursor, kept in the one value the screens draw. */
+    private fun keep(rows: TrackRows) {
+        menuRows = rows
+    }
+
+    /**
+     * A tap on one row of the open menu: the same take a remote's OK makes, by column and row, so a row under a
+     * thumb and a row under a cursor can never choose two different tracks.
+     */
+    fun tapMenu(col: Int, at: Int) {
+        val rows = menuRows.copy(col = col, at = at)
+        val c = LiveTracks.choice(rows) ?: return
+        keep(rows)
+        when (c) {
+            is LiveTracks.Choice.Sub -> if (menuLive) pickLiveSub(c.cell) else pickSubtitle(c.cell)
+            is LiveTracks.Choice.Audio -> if (menuLive) pickLiveAudio(c.index) else pickAudio(c.index)
+        }
+    }
+
+    /**
+     * The one place a Media3 track choice is made for a channel: the audio rendition a row names, or the text
+     * rendition - and Off is the text type disabled, not an index. `LiveTracks.apply` decides what to ask for.
+     */
+    private inner class LiveSink : LiveAudioSink {
+        private fun groups(type: Int) = player.currentTracks.groups.filter { it.type == type }
+
+        override fun chooseAudio(index: Int) {
+            val g = groups(C.TRACK_TYPE_AUDIO).getOrNull(index) ?: return
+            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                .setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, 0))
+                .build()
+        }
+
+        override fun chooseSubtitle(index: Int?) {
+            val b = player.trackSelectionParameters.buildUpon()
+            player.trackSelectionParameters = if (index == null) {
+                b.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).clearOverridesOfType(C.TRACK_TYPE_TEXT).build()
+            } else {
+                val g = groups(C.TRACK_TYPE_TEXT).getOrNull(index) ?: return
+                b.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                    .setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, 0))
+                    .build()
+            }
+        }
+    }
+
+    private val liveSink: LiveAudioSink = LiveSink()
 
     /** OK on a rail, or on the hero's first button (which plays it rather than reading about it). */
     private fun enter() {
@@ -1751,6 +1923,8 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     /** Stop the file and drop its source; its place is written before the source goes. */
     fun stopVod() {
         val v = playingVod ?: return
+        vodMenu = false
+        menuUndo = null
         reportVod(v, VodRules.position(v.base, player.currentPosition))
         playingVod = null
         vodNext = null
@@ -1959,6 +2133,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
 
     private fun openGuide() {
         guideVisible = true
+        vodMenu = false // the menu belongs to the picture, and the guide is over it
         zone = Zone.GRID
         val idx = playingIndex().takeIf { it >= 0 } ?: sel.ch
         nowSec = serverClock.now()
