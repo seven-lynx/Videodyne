@@ -22,6 +22,7 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `78d67db` | 2026-12-27 | `no plan: gate-edit` | chore/roku-lf-pin: main is merged in, and the changelog keeps both entries |
 | `44e47b3` | 2026-12-27 | `no plan: hotfix` | brand: the approved orange icon set, in every client's icon slot (#442) |
 | `bc98762` | 2026-12-27 | `show: 154-roku-perf/01-perf-instrument` | 154-roku-perf: Roku key-press baseline (#441) |
 | `061a9eb` | 2026-12-27 | `show: 152-music-only/01-music-only-chips` | fix/roku-guide: a station chip draws the band's axis (#439) |
@@ -58,6 +59,7 @@ person wrote are never overwritten by a subject line.
 | `694bb6e` | 2026-12-27 | `no plan: gate-edit` | docs: commit-log rows for the Android band, clock and desktop guide commits |
 | `c3a9ff7` | 2026-12-27 | `show: feat/web-guide-rows` | fewer, taller channel rows on the desktop guide |
 | `68935eb` | 2026-12-27 | `show: fix/android-guide` | the phone's band takes the phone guide's own type |
+| `98614ba` | 2026-12-26 | `show: chore/roku-lf-pin` | chore/roku-lf-pin: pin roku sources to LF, and hold the package to the blobs |
 | `9f88a7c` | 2026-12-26 | `show: fix/android-clock` | one 12-hour formatter for every time both apps draw |
 | `a355c15` | 2026-12-26 | `show: fix/android-guide` | the music band gets its own rows, in the guide's style |
 | `f2a6107` | 2026-12-26 | `show: 25-roku/25-roku-first-run` | S1 - a fresh channel opens on the server address (#429) |
