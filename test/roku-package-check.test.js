@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { checkPackage } from '../scripts/roku-package-check.mjs';
+import { checkPackage, documentedTvBuild } from '../scripts/roku-package-check.mjs';
 
 // `roku/README.md` hands the reader a build and then a second, silent step: open the zip, read the
 // `manifest` copy inside it, and compare that number to the one on `origin/main`. A package built before
@@ -38,6 +38,7 @@ function world({
     ['roku/images/icon_hd.png', 1000],
   ],
   gitStatus = 0,
+  tvBuild = 26,
 } = {}) {
   const times = new Map([...tree.map(([rel, at]) => [`${ROOT}/${rel}`, at]), [`${ROOT}/roku/roku.zip`, zipMtime]]);
   const texts = new Map([['roku/manifest', treeManifest]]);
@@ -50,6 +51,7 @@ function world({
       if (text === undefined) throw new Error(`no such file: ${p}`);
       return text;
     },
+    tvBuild: () => tvBuild,
     mtimeMs: (p) => {
       const at = times.get(slash(p));
       if (at === undefined) throw new Error(`no such file: ${p}`);
@@ -90,10 +92,38 @@ test('a zip whose manifest differs from the tree fails', () => {
   assert.match(result.message, /^the manifest inside roku\/roku\.zip differs from roku\/manifest/);
 });
 
-test('a build_version that is not above origin/main fails', () => {
-  const result = checkPackage(world({ treeManifest: MANIFEST(27), zipManifest: MANIFEST(27), originManifest: MANIFEST(27) }));
+// Changed 2026-12-26 with #421's package on main: a zip whose manifest equals main's is the
+// shipped package, not a stale one. The old assertion refused exactly that state. A zip below
+// main is the failure this case was reaching for, and it has its own test below.
+test('a zip whose manifest equals origin/main is the shipped package and passes', () => {
+  const result = checkPackage(world({ treeManifest: MANIFEST(31), zipManifest: MANIFEST(31), originManifest: MANIFEST(31) }));
+  assert.deepEqual(result, { ok: true, message: 'roku 0.2 build 31' });
+});
+
+test('a zip older than origin/main fails', () => {
+  const result = checkPackage(world({ treeManifest: MANIFEST(30), zipManifest: MANIFEST(30), originManifest: MANIFEST(31) }));
   assert.equal(result.ok, false);
-  assert.match(result.message, /^the package's build_version 27 is not above origin\/main's 27/);
+  assert.match(result.message, /^the package's build_version 30 is below origin\/main's 31/);
+});
+
+test('a new bump at or below the build the television holds fails', () => {
+  const result = checkPackage(world({ treeManifest: MANIFEST(32), zipManifest: MANIFEST(32), originManifest: MANIFEST(31), tvBuild: 32 }));
+  assert.equal(result.ok, false);
+  assert.match(result.message, /^the package's build_version 32 is not above the build the television holds \(32\), so the installer would decline it$/);
+});
+
+test('a new bump above the build the television holds passes', () => {
+  const result = checkPackage(world({ treeManifest: MANIFEST(32), zipManifest: MANIFEST(32), originManifest: MANIFEST(31), tvBuild: 31 }));
+  assert.deepEqual(result, { ok: true, message: 'roku 0.2 build 32' });
+});
+
+test('the documented television build is the number nearest the phrase that names it', () => {
+  assert.equal(
+    documentedTvBuild('Build 31 is one above build 30, the number on `origin/main` and the build the television holds.'),
+    30,
+  );
+  assert.equal(documentedTvBuild('The television holds build 32.'), 32);
+  assert.ok(Number.isNaN(documentedTvBuild('Nothing here names a build.')));
 });
 
 test('a source file newer than the zip fails and names that file', () => {

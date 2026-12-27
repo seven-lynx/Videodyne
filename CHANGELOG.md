@@ -11,6 +11,13 @@ here.
 
 ## [Unreleased]
 
+- **The Roku package check passes on the shipped package, and still refuses a stale or unbumped one.**
+  `scripts\roku-package-check.mjs` compared the zip's `build_version` to `origin/main`'s, so the check
+  failed the moment the package it describes merged: main was then the package. It now passes when the
+  zip's manifest equals main's, fails when the zip is below main, and for a new bump above main reads the
+  build the television holds from `docs\notes\roku-test-build-handoff.md` and fails if the bump is not above
+  it. A source newer than the zip still fails. Proved by `node --test test\roku-package-check.test.js`.
+
 - **The Roku's live line says what the box actually reports.** `stream=0x0` was a read of `width` and
   `height` off `streamInfo`, a field that carries neither, so the line printed a resolution that was never
   there. It now prints the stream's bitrate, the segment's own type in words, and a size only for a video
