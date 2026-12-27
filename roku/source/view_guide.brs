@@ -227,7 +227,25 @@ sub drawRuler(g as object, t as object)
     x0 = pad + plateW
     w = guideWidth() - plateW
     mkRect(g, pad, y, guideWidth(), h, t.head)
-    mkLine(g, pad + 12, y, plateW - 16, lineFor(16), "CHANNEL", 16, t.rulerTxt)
+    corner = "CHANNEL"
+    if guideStationPage() then corner = UCase(guideFilterLabel())
+    mkLine(g, pad + 12, y, plateW - 16, lineFor(16), corner, 16, t.rulerTxt)
+    ' A station page has no grid above its rows, so its axis is the band's: 15-minute ticks from fifteen
+    ' minutes back, at 24 pixels a minute. Drawing the grid's half-hour ruler over it would put two scales
+    ' on one page, which is the thing this page exists to avoid.
+    if guideStationPage() then
+        from = guideBandFrom()
+        px = guideBandPx()
+        tick = Int(from / 900) * 900
+        while tick < from + w / px * 60
+            at = x0 + (tick - from) / 60 * px
+            if at >= x0 and at < x0 + w - 60 then mkLine(g, at + 4, y, 96, lineFor(16), "| " + clockText(tick), 16, t.rulerTxt)
+            tick = tick + 900
+        end while
+        ' one now line for every shown row: the station page's now is always fifteen minutes into its axis
+        m.nowX = x0 + guideBandBefore() * px / 60
+        return
+    end if
     pxPerMin = w / m.spanMin
     tick = Int(m.viewStart / 1800) * 1800
     while tick < m.viewStart + m.spanMin * 60
@@ -302,20 +320,10 @@ sub drawRows(g as object, t as object)
         if row >= rows then exit for
         drawRow(g, t, row, pad, y0 + i * rowH, plateW, rowH)
     end for
+    ' One red line across every shown row. On a station page drawRuler put it at the band's fifteen-minute
+    ' mark; on a television page it is the grid's own now. No second line is drawn over a band, because a
+    ' page no longer holds both kinds of row.
     if m.nowX > 0 then mkRect(g, m.nowX, y0, 3, rowH * visible, t.now)
-    ' The band's window is its own, so its "now" is its own too: fifteen minutes of the row are tracks
-    ' that have played, and one line at that mark says where the band's axis begins (guideBandFrom).
-    bandTop = -1
-    bandBottom = -1
-    for i = 0 to visible - 1
-        row = first + i
-        if row >= rows then exit for
-        if guideBandChannel(m.channels[row]) then
-            if bandTop < 0 then bandTop = y0 + i * rowH
-            bandBottom = y0 + i * rowH + rowH
-        end if
-    end for
-    if bandTop >= 0 then mkRect(g, pad + plateW + guideBandBefore() * guideBandPx() / 60, bandTop, 3, bandBottom - bandTop, t.now)
 end sub
 
 sub drawRow(g as object, t as object, row as dynamic, x as dynamic, y as dynamic, plateW as dynamic, rowH as dynamic)

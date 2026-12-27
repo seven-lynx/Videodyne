@@ -37,6 +37,11 @@ here.
   and one now line. The desktop client is a window around this web UI, so it follows with no code of its
   own. Proved by `node --test test/guide-band.test.js` and `test/guide-chips-web.test.js`.
 
+- **The Roku guide draws a station page on the band's axis.** All, TV, Movies, Live, Networks, Genres and
+  every group chip reject a station; Music Videos and Radio draw only station rows, under a 15-minute
+  axis at 24 px a minute, with one now line across every row. Proved by `test/guide-chips-roku.test.js` and
+  `test/roku-client.test.js`.
+
 - **Subtitles are a list, not a cycle.** `V` used to step through the tracks one press at a time; it now
   opens the list the owner asked for - Off first, then every track the source carries, the one in force
   marked - and clicking a row takes it. The transport's CC control opens the same list on a live channel,

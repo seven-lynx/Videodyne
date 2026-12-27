@@ -1513,25 +1513,30 @@ test('an episode that ends offers the next one, and a film or a last episode dra
 test('music and radio channels draw one box per track on the band\'s own scale', () => {
   // The web's grid is five px a minute, and the Music band under it is drawn at 24 with one box per song
   // over `now - 15m ... now + 2h`, a programme with no track list falling back to its own half-hour box
-  // (`public/guideband.js`). The Roku drew a music or radio channel as an ordinary half-hour row. A
-  // television has no room under a filled 1080-pixel grid, so the band is the bottom of the channel list:
-  // the music and radio channels in the filter sort after the others and draw from `trk`, the track list
-  // `/api/epg` already answers for them (`src/guide.js:41`).
+  // (`public/guideband.js`). The Roku drew a music or radio channel as an ordinary half-hour row, then as a
+  // band at the bottom of the channel list. Now the two station chips draw a page of their own and every
+  // other chip rejects a station, so the station rows are the whole list and draw from `trk`, the track
+  // list `/api/epg` already answers for them (`src/guide.js:41`).
   const guide = read('source/guide.brs');
   assert.match(guide, /^function guideBandChannel\(ch as object\) as boolean/m,
     'source/guide.brs has no guideBandChannel(), so the band cannot tell its channels from the grid');
   assert.match(guide.match(/^function guideBandChannel\([\s\S]*?\nend function/m)[0],
     /if guideMedium\(ch\) = "music" or guideMedium\(ch\) = "radio" then return true/,
     'the band asks a question the filter chips would not answer the same way');
+  // A station is not moved to the bottom of a mixed list: it has a page of its own, and every other chip
+  // rejects it. So guideOrdered is one filter and the station page is the whole list.
   const apply = guide.match(/^function guideOrdered\([\s\S]*?\nend function/m)[0];
-  assert.match(apply, /if guideBandChannel\(ch\) then\s*\r?\n\s*band\.Push\(ch\)/,
-    'a music or radio channel stays up among the television rows');
-  assert.match(apply, /for each ch in band\s*\r?\n\s*list\.Push\(ch\)/,
-    'the band is collected but never reaches the row list');
+  assert.equal(/band\.Push/.test(apply), false, 'a station is still moved under the television rows');
+  assert.match(guide, /^function guideStationPage\(\) as boolean\s*\r?\n\s*return m\.filterId = "music" or m\.filterId = "radio"/m,
+    'the guide has no station page');
+  assert.match(guide, /if chipId = "all" then return not guideBandChannel\(ch\)/,
+    'All still lists a station');
   // The scale is the web's own number, and the window starts fifteen minutes back so the axis reads as
   // "what has been playing" rather than as a second copy of the grid's three hours.
   const osd = read('source/view_osd.brs');
   const draw = read('source/view_guide.brs');
+  assert.match(draw, /if guideStationPage\(\) then\s*\r?\n\s*from = guideBandFrom\(\)/,
+    'the station page still draws the grid\'s half-hour ruler over its rows');
   assert.match(draw, /^function guideBandPx\(\) as integer\s*\r?\n\s*return 24/m,
     'the band has no scale of its own, or it is not the 24 px per minute the web draws');
   assert.match(draw, /^function guideBandBefore\(\) as dynamic\s*\r?\n\s*return 15 \* 60/m,
