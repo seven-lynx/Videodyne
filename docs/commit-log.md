@@ -22,6 +22,7 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `ddcba65` | 2026-12-27 | `show: 150-subtitle-list/01-web` | the list takes the keyboard, and the guide behind it holds still |
 | `392e19f` | 2026-12-27 | `show: 150-subtitle-list/01-web` | import the row label the panel reads |
 | `14dc91a` | 2026-12-27 | `show: 150-subtitle-list/01-web` | hls.js is used wherever it can be, the element only where it cannot |
 | `88005bc` | 2026-12-27 | `show: 150-subtitle-list/01-web` | poll the master until the subtitle group appears |
