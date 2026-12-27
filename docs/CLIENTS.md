@@ -20,8 +20,10 @@ The web UI is also the setup screen: channels, libraries, presentation, playback
 diagnostics all live in it. Every other client carries a settings screen for the server's switches - a phone,
 a Fire TV box or a Roku can turn the adverts off without a browser. The Roku channel asks once for the
 server address and then joins either with the access key or with the eight characters the server shows in
-**Setup ▸ Access ▸ Pair a device**, and keeps both in its own registry (`roku/source/api.brs`). A pairing
-hands the client a key of its own and leaves a row in **Setup ▸ Access ▸ Paired devices**; when that row is
+**Setup ▸ Access ▸ Pair a device**, and keeps both in its own registry (`roku/source/api.brs`); a channel
+with no address opens on that screen, with the cursor on **Server address**, and the same list holds the
+pairing row. A pairing hands the client a key of its own and leaves a row in **Setup ▸ Access ▸ Paired
+devices**; when that row is
 removed, the client's next request is a `401` and it pairs again - nothing else changes for it, because a
 refused key has always meant exactly that. A client that knows its own model sends it as the pairing's
 `name` (Android's `Build.MODEL`, Roku's `roDeviceInfo.GetModel()`), so the row reads the set's name

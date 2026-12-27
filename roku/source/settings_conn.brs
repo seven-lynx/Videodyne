@@ -126,6 +126,8 @@ sub onNetAddress(answers as object, ctx as object)
         return
     end if
     apiSave("server", resolved)
+    ' The line the next device log proves the save with: the host alone, never the URL and never the key.
+    print "[videodyne] server saved " + apiHost(resolved)
     settingsReconnect()
 end sub
 
@@ -146,7 +148,7 @@ end sub
 ' named without a round trip.
 sub settingsPair(pin as string)
     if apiBase() = "" then
-        m.settingsNote = "Enter the server address first, then come back to the PIN."
+        m.settingsNote = "Enter the server address first, then come back to the PIN. On the server open Setup > Access > Pair a device."
         render()
         return
     end if
@@ -179,10 +181,12 @@ sub onNetPairStatus(answers as object, ctx as object)
         return
     end if
     if fieldOf(status.data, "open", false) <> true then
+        print "[videodyne] pair status " + textOf(status.code) + " open=no"
         m.settingsNote = "No pairing is open. On the server open Setup > Access > Pair a device, then type the eight characters it shows."
         render()
         return
     end if
+    print "[videodyne] pair status " + textOf(status.code) + " open=yes"
     typed = textOf(fieldOf(ctx, "pin", ""))
     model = CreateObject("roDeviceInfo").GetModel()
     if model = invalid then model = ""

@@ -7,10 +7,13 @@
 // SceneGraph at all.
 //
 // The subset is deliberately narrow, and it throws on anything else rather than skipping it: `if ... then
-// return x`, `if ... then` blocks with `end if`, `return`, `x = expr`, `or`, `and`, `not`, the six
-// comparison operators, `+ - * /`, parentheses, numbers, strings, `invalid`, `true`, `false`, `type()`
-// and calls to the functions loaded here. A rewrite into anything wider fails the test loudly, which is
-// what keeps this from quietly proving nothing.
+// return x` and any other single statement after `then`, `if ... then` blocks with `end if`, the `else` and
+// `else if` chain that shares one `end if`, `while ... end while`, `return`, `x = expr`, `or`, `and`, `not`,
+// the six comparison operators, `+ - * /`, parentheses, numbers, strings, `invalid`, `true`, `false`,
+// `type()`, members and method calls (`section.Read(name)`), the string methods a value carries, the
+// scope's own `Len`, `Left`, `Right`, `Mid`, `Instr`, `LCase`, `UCase`, `Int` and `Val`, and calls to the
+// functions loaded here. A rewrite into anything wider fails the test loudly, which is what keeps this
+// from quietly proving nothing.
 //
 // Two BrightScript rules are modelled because the fault was one of them:
 //   - `invalid = 0` and `invalid = invalid` are comparisons, not errors;
@@ -85,7 +88,7 @@ function tokenize(source) {
       i += 2;
       continue;
     }
-    if ('=<>+-*/(),'.includes(c)) {
+    if ('=<>+-*/(),.'.includes(c)) {
       tokens.push({ kind: 'op', text: c, value: c });
       i++;
       continue;
@@ -103,22 +106,43 @@ function expression(tokens) {
   const isOp = (text) => peek() && peek().kind === 'op' && peek().value === text;
   const isWord = (text) => peek() && peek().kind === 'id' && peek().value === text;
 
+  // An atom, then whatever the postfix operators make of it: `section.Read(name)` is a member of `section`
+  // called with one argument, and the registry read in api.brs is only runnable with member calls.
   function primary() {
     const token = take();
     if (!token) throw new SyntaxError('expression ended early');
-    if (token.kind === 'num') return { kind: 'num', value: token.value };
-    if (token.kind === 'str') return { kind: 'str', value: token.value };
-    if (token.kind === 'id') {
+    let node;
+    if (token.kind === 'num') node = { kind: 'num', value: token.value };
+    else if (token.kind === 'str') node = { kind: 'str', value: token.value };
+    else if (token.kind === 'op' && token.value === '(') {
+      node = comparison();
+      expect(')');
+    } else if (token.kind === 'op' && token.value === '-') node = { kind: 'neg', of: primary() };
+    else if (token.kind !== 'id') throw new SyntaxError(`unexpected ${JSON.stringify(token.text)} in an expression`);
+    else {
       const word = token.value.toLowerCase();
-      if (word === 'invalid') return { kind: 'invalid' };
-      if (word === 'true') return { kind: 'bool', value: true };
-      if (word === 'false') return { kind: 'bool', value: false };
-      if (word === 'not') return { kind: 'not', of: primary() };
-      if (word === 'type') {
+      if (word === 'invalid') node = { kind: 'invalid' };
+      else if (word === 'true') node = { kind: 'bool', value: true };
+      else if (word === 'false') node = { kind: 'bool', value: false };
+      else if (word === 'not') node = { kind: 'not', of: primary() };
+      else if (word === 'type') {
         expect('(');
         const of = comparison();
         expect(')');
-        return { kind: 'type', of };
+        node = { kind: 'type', of };
+      } else node = { kind: 'var', name: token.value };
+    }
+    return postfix(node);
+  }
+
+  function postfix(node) {
+    for (;;) {
+      if (isOp('.')) {
+        take();
+        const name = take();
+        if (!name || name.kind !== 'id') throw new SyntaxError('a member read has no name');
+        node = { kind: 'member', of: node, name: name.value };
+        continue;
       }
       if (isOp('(')) {
         take();
@@ -134,17 +158,11 @@ function expression(tokens) {
           }
         }
         expect(')');
-        return { kind: 'call', name: token.value, args };
+        node = { kind: 'call', callee: node, args };
+        continue;
       }
-      return { kind: 'var', name: token.value };
+      return node;
     }
-    if (token.kind === 'op' && token.value === '(') {
-      const inner = comparison();
-      expect(')');
-      return inner;
-    }
-    if (token.kind === 'op' && token.value === '-') return { kind: 'neg', of: primary() };
-    throw new SyntaxError(`unexpected ${JSON.stringify(token.text)} in an expression`);
   }
 
   function expect(text) {
@@ -205,45 +223,87 @@ function expression(tokens) {
 /** The lines of a function body, comments removed, blanks dropped, each parsed into a statement. */
 function statements(lines) {
   let at = 0;
-  const block = (stopAt) => {
+
+  // The condition of an `if` or `while`: everything between the keyword and `then`, or the whole line.
+  const condOf = (line, from) => {
+    const thenAt = line.tokens.findIndex((t, i) => i >= from && t.kind === 'id' && t.value.toLowerCase() === 'then');
+    if (thenAt >= 0) return expression(line.tokens.slice(from, thenAt));
+    if (line.head === 'if') throw new SyntaxError(`no then in ${JSON.stringify(line.text)}`);
+    return expression(line.tokens.slice(from));
+  };
+
+  // Statements up to (and not past) one of `stops`. A block never consumes its own terminator, because
+  // `else` and `else if` share one `end if` with the `if` they belong to.
+  const block = (stops) => {
     const out = [];
     while (at < lines.length) {
-      const { head, tokens, text } = lines[at];
-      if (head === 'end if') {
-        at++;
-        return out;
-      }
-      if (head === 'else' || head === 'elseif') throw new SyntaxError(`unsupported statement: ${text}`);
+      const line = lines[at];
+      if (stops.includes(line.head)) return { body: out, stop: line.head };
       at++;
-      if (head === 'if') {
-        const thenAt = tokens.findIndex((t) => t.kind === 'id' && t.value.toLowerCase() === 'then');
-        if (thenAt < 0) throw new SyntaxError(`no then in ${JSON.stringify(text)}`);
-        const cond = expression(tokens.slice(1, thenAt));
-        const rest = tokens.slice(thenAt + 1);
-        if (rest.length > 0) {
-          if (!(rest[0].kind === 'id' && rest[0].value.toLowerCase() === 'return')) {
-            throw new SyntaxError(`unsupported single-line if: ${JSON.stringify(text)}`);
-          }
-          out.push({ kind: 'if', cond, body: [{ kind: 'return', of: expression(rest.slice(1)) }] });
-          continue;
-        }
-        out.push({ kind: 'if', cond, body: block('end if') });
-        continue;
-      }
-      if (head === 'return') {
-        out.push({ kind: 'return', of: expression(tokens.slice(1)) });
-        continue;
-      }
-      if (tokens[1] && tokens[1].kind === 'op' && tokens[1].value === '=') {
-        out.push({ kind: 'assign', name: tokens[0].value, of: expression(tokens.slice(2)) });
-        continue;
-      }
-      throw new SyntaxError(`unsupported statement: ${JSON.stringify(text)}`);
+      out.push(statement(line));
     }
-    if (stopAt === null) return out;
-    throw new SyntaxError('a block was never closed with end if');
+    if (stops.length === 0) return { body: out, stop: null };
+    throw new SyntaxError('a block was never closed with end if or end while');
   };
-  return block(null);
+
+  // `if`, the `else if` chain under it, and the one `end if` that closes the whole chain. Only the
+  // outermost `if` consumes it; a nested one returns before it, so an `else if` is a chain and not a
+  // second block.
+  const ifChain = (line, from, consumeEnd) => {
+    const node = { kind: 'if', cond: condOf(line, from), body: null, alt: null };
+    const first = block(['end if', 'else']);
+    node.body = first.body;
+    if (first.stop === 'else') {
+      const elseLine = lines[at];
+      const rest = elseLine.tokens.slice(1);
+      at++;
+      if (rest.length > 0 && rest[0].kind === 'id' && rest[0].value.toLowerCase() === 'if') {
+        node.alt = [ifChain(elseLine, 2, false)];
+      } else {
+        node.alt = block(['end if']).body;
+      }
+    }
+    if (consumeEnd) {
+      if (at >= lines.length || lines[at].head !== 'end if') {
+        throw new SyntaxError('a block was never closed with end if');
+      }
+      at++;
+    }
+    return node;
+  };
+
+  const statement = (line) => {
+    const { head, tokens, text } = line;
+    if (head === 'if') {
+      const thenAt = tokens.findIndex((t) => t.kind === 'id' && t.value.toLowerCase() === 'then');
+      if (thenAt < 0) throw new SyntaxError(`no then in ${JSON.stringify(text)}`);
+      const rest = tokens.slice(thenAt + 1);
+      if (rest.length === 0) return ifChain(line, 1, true);
+      // A single-line `if ... then x = ...` or `then return ...`: one statement, and no `end if`.
+      return {
+        kind: 'if',
+        cond: expression(tokens.slice(1, thenAt)),
+        body: [statement({ text, tokens: rest, head: rest[0].value.toLowerCase() })],
+        alt: null,
+      };
+    }
+    if (head === 'while') {
+      const node = { kind: 'while', cond: condOf(line, 1), body: null };
+      const loop = block(['end while']);
+      node.body = loop.body;
+      at++;
+      return node;
+    }
+    if (head === 'return') return { kind: 'return', of: expression(tokens.slice(1)) };
+    if (tokens[1] && tokens[1].kind === 'op' && tokens[1].value === '=') {
+      return { kind: 'assign', name: tokens[0].value, of: expression(tokens.slice(2)) };
+    }
+    throw new SyntaxError(`unsupported statement: ${JSON.stringify(text)}`);
+  };
+
+  const top = block([]);
+  if (at < lines.length) throw new SyntaxError(`unsupported statement: ${JSON.stringify(lines[at].text)}`);
+  return top.body;
 }
 
 function typeName(value) {
@@ -280,8 +340,10 @@ export function evaluate(node, scope, functions) {
     case 'invalid':
       return INVALID;
     case 'var':
-      if (!Object.prototype.hasOwnProperty.call(scope, node.name)) throw new ReferenceError(`${node.name} is not set`);
-      return scope[node.name];
+      if (Object.prototype.hasOwnProperty.call(scope, node.name)) return scope[node.name];
+      // A loaded function is callable by name, which is how one guard calls the next.
+      if (Object.prototype.hasOwnProperty.call(functions, node.name)) return functions[node.name];
+      throw new ReferenceError(`${node.name} is not set`);
     case 'neg':
       return -evaluate(node.of, scope, functions);
     case 'not':
@@ -305,9 +367,11 @@ export function evaluate(node, scope, functions) {
       const right = evaluate(node.right, scope, functions);
       return node.op === 'and' ? Boolean(left && right) : Boolean(left || right);
     }
+    case 'member':
+      return member(evaluate(node.of, scope, functions), node.name);
     case 'call': {
-      const fn = functions[node.name];
-      if (!fn) throw new ReferenceError(`${node.name}() is not one of the functions loaded here`);
+      const fn = evaluate(node.callee, scope, functions);
+      if (typeof fn !== 'function') throw new ReferenceError(`${shown(node.callee)}() is not one of the functions loaded here`);
       return fn(...node.args.map((arg) => evaluate(arg, scope, functions)));
     }
     default:
@@ -315,43 +379,89 @@ export function evaluate(node, scope, functions) {
   }
 }
 
+/** How a member call reads in a failure, without dumping the object it was read off. */
+function shown(node) {
+  if (node.kind === 'var') return node.name;
+  if (node.kind === 'member') return `${shown(node.of)}.${node.name}`;
+  return `(${node.kind})`;
+}
+
+// A BrightScript string's own methods, reached through the dot the source writes. They are the handful the
+// address functions use; anything else is refused rather than answered undefined.
+const STRING_METHODS = {
+  trim: (s) => s.trim(),
+  lcase: (s) => s.toLowerCase(),
+  ucase: (s) => s.toUpperCase(),
+  replace: (s, from, to) => s.split(from).join(to),
+  tostr: (s) => s,
+  len: (s) => s.length,
+  left: (s, n) => s.slice(0, n),
+  right: (s, n) => s.slice(s.length - n),
+  mid: (s, start, count) => (count === undefined ? s.slice(start - 1) : s.substr(start - 1, count)),
+};
+
+/** A member of a value: a string's own method, or a method of the object a test handed in. */
+function member(base, name) {
+  const lower = String(name).toLowerCase();
+  if (typeof base === 'string') {
+    const fn = STRING_METHODS[lower];
+    if (!fn) throw new ReferenceError(`a string has no method ${name}()`);
+    return (...args) => fn(base, ...args);
+  }
+  if (base && typeof base === 'object' && typeof base[name] === 'function') return base[name].bind(base);
+  throw new TypeError(`a member of ${typeName(base)} cannot be read: ${name}`);
+}
+
 function run(body, params, args, functions) {
   const scope = {};
   params.forEach((name, i) => {
     scope[name] = i < args.length ? args[i] : INVALID;
   });
-  for (const statement of body) {
-    if (statement.kind === 'assign') {
-      scope[statement.name] = evaluate(statement.of, scope, functions);
-      continue;
-    }
-    if (statement.kind === 'if') {
-      if (evaluate(statement.cond, scope, functions)) return finish(statement.body, scope, functions);
-      continue;
-    }
-    if (statement.kind === 'return') return evaluate(statement.of, scope, functions);
-  }
-  return INVALID;
+  const done = each(body, scope, functions);
+  return done.value;
 }
 
-function finish(body, scope, functions) {
+/** Statements in order, stopping at the first `return`; `{ done, value }`. */
+function each(body, scope, functions) {
   for (const statement of body) {
-    if (statement.kind === 'return') return evaluate(statement.of, scope, functions);
     if (statement.kind === 'assign') {
       scope[statement.name] = evaluate(statement.of, scope, functions);
       continue;
     }
-    if (statement.kind === 'if' && evaluate(statement.cond, scope, functions)) return finish(statement.body, scope, functions);
+    if (statement.kind === 'return') return { done: true, value: evaluate(statement.of, scope, functions) };
+    if (statement.kind === 'if') {
+      const branch = evaluate(statement.cond, scope, functions) ? statement.body : statement.alt;
+      if (!branch) continue;
+      const inner = each(branch, scope, functions);
+      if (inner.done) return inner;
+      continue;
+    }
+    if (statement.kind === 'while') {
+      // A guard, so a BrightScript loop that never ends here fails the case instead of the suite.
+      for (let i = 0; i < 100000; i++) {
+        if (!evaluate(statement.cond, scope, functions)) break;
+        const inner = each(statement.body, scope, functions);
+        if (inner.done) return inner;
+        if (i === 99999) throw new Error('a while loop ran 100000 times without ending');
+      }
+      continue;
+    }
+    throw new SyntaxError(`unsupported statement node ${statement.kind}`);
   }
-  return INVALID;
+  return { done: false, value: INVALID };
 }
 
 /**
  * The named functions of one `.brs` file, callable from JavaScript. `invalid` crosses the boundary as
  * `null`, which is the only place this file's value model shows.
+ *
+ * `extra` is what the file is not: the builtins a scope would otherwise supply, such as `CreateObject`,
+ * and the two string functions every BrightScript scope carries (`Len`, `Left`, `Mid`, `Instr`, `LCase`).
+ * A source may be a string or an array of them, because `api.brs` asks `preset.brs` for its answers and a
+ * function can only call what was loaded beside it.
  */
-export function loadFunctions(source, names) {
-  const clean = stripComments(source);
+export function loadFunctions(source, names, extra = {}) {
+  const clean = stripComments(Array.isArray(source) ? source.join('\n') : source);
   const found = {};
   for (const name of names) {
     const at = clean.search(new RegExp(`^function ${name}\\(`, 'm'));
@@ -371,14 +481,36 @@ export function loadFunctions(source, names) {
       .map((line) => ({
         text: line,
         tokens: tokenize(line),
-        head: /^end\s+if$/i.test(line) ? 'end if' : line.split(/\s+/)[0].toLowerCase(),
+        head: /^end\s+if$/i.test(line) ? 'end if' : /^end\s+while$/i.test(line) ? 'end while' : line.split(/\s+/)[0].toLowerCase(),
       }))
       .filter((line) => line.tokens.length > 0);
     found[name] = { body: statements(lines), params };
   }
-  const functions = {};
+  const functions = { ...SCOPE_BUILTINS, ...extra };
   for (const [name, { body, params }] of Object.entries(found)) {
     functions[name] = (...args) => run(body, params, args, functions);
   }
   return functions;
 }
+
+// The two things a BrightScript scope gives a script without a CreateObject: the string functions the
+// address code reads text with, and nothing else. A name outside this table is an error, not a stub.
+const SCOPE_BUILTINS = {
+  Len: (s) => String(s).length,
+  Left: (s, n) => String(s).slice(0, n),
+  Right: (s, n) => String(s).slice(String(s).length - n),
+  Mid: (s, start, count) => (count === undefined
+    ? String(s).slice(start - 1)
+    : String(s).substr(start - 1, count)),
+  Instr: (start, haystack, needle) => {
+    const at = String(haystack).indexOf(String(needle), start - 1);
+    return at < 0 ? 0 : at + 1;
+  },
+  LCase: (s) => String(s).toLowerCase(),
+  UCase: (s) => String(s).toUpperCase(),
+  Int: (n) => Math.trunc(Number(n)),
+  Val: (s) => {
+    const m = /^\s*[-+]?\d*\.?\d+/.exec(String(s));
+    return m ? Number(m[0]) : 0;
+  },
+};

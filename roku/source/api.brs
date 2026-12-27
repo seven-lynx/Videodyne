@@ -124,6 +124,21 @@ function apiBase() as string
     return apiNormalise(apiSetting("server"))
 end function
 
+' The address without its scheme, port or path - the form a console line may carry. A device log is a file a
+' tester photographs and sends on, so the line that says a server was saved names the host and nothing
+' else: the port is the build's own business, and the key is never in apiBase() to begin with. Answers empty
+' for an address that does not parse, so a line never ends in a bare "saved ".
+function apiHost(base as string) as string
+    rest = base.Trim()
+    at = Instr(1, rest, "://")
+    if at > 0 then rest = Mid(rest, at + 3)
+    slash = Instr(1, rest, "/")
+    if slash > 0 then rest = Left(rest, slash - 1)
+    colon = Instr(1, rest, ":")
+    if colon > 0 then rest = Left(rest, colon - 1)
+    return rest
+end function
+
 ' One id per Roku, so leaving a channel on this device is a viewer leaving and not a channel stopping:
 ' broadcaster.leave() only stops the encoder when the last viewer has gone (src/broadcaster.js:147-150).
 function apiViewer() as string
