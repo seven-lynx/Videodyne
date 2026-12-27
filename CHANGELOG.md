@@ -16,7 +16,9 @@ here.
   in each bucket - so a launcher mask composes the mark inside the safe circle instead of cropping one
   bitmap. Roku's two home-screen posters, the Windows `.ico` at 16, 24, 32, 48 and 256, the web favicon
   and the two PWA icons are the same drawing, and `node brand/export.mjs` still owns every copy. The
-  Android TV banner is the 320x180 frame. Nothing was installed on a device: the proof is file-level.
+  Android TV banner stays the 640x360 drawable it was: `drawable-nodpi` draws raw pixels, so that file is
+  the 320x180 dp the leanback slot wants, and the 320x180 file this change first shipped would have drawn
+  at half size with the wordmark missing. Nothing was installed on a device: the proof is file-level.
 
 - **The Android TV and Fire TV station page's now line stands on the clock.** The line is drawn with a pixel
   offset, and it was handed the box scale's dp x, so on a density-2 screen it sat at half its place - about

@@ -51,8 +51,10 @@ test('the pre-26 square is in the same buckets, at the launcher sizes', () => {
   }
 });
 
-test('the TV banner is the 320x180 drawable both leanback manifests name', () => {
-  assert.deepEqual(size('android/app/src/main/res/drawable-nodpi/banner.png'), { width: 320, height: 180 });
+test('the TV banner is a 640x360 drawable, the 320x180 dp the leanback manifests name', () => {
+  // drawable-nodpi draws raw pixels, so on a density-2 television (1080p) the 640x360 file is the
+  // 320x180 dp the Android TV banner slot wants. A 320x180 file here draws at half the intended size.
+  assert.deepEqual(size('android/app/src/main/res/drawable-nodpi/banner.png'), { width: 640, height: 360 });
   assert.match(read('android/app/src/tv/AndroidManifest.xml').toString(), /android:banner="@drawable\/banner"/);
 });
 
