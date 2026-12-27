@@ -107,11 +107,26 @@ test('the keys are the page\'s, and they do not fire where a viewer is typing', 
   assert.deepEqual(press('c', { fullscreen: true }), { action: 'subtitles', step: undefined }, 'C stays the server\'s subtitle mode');
 });
 
+test('a track menu owns four keys and the guide behind it does not move', () => {
+  assert.deepEqual(press('ArrowUp', { menu: true, fullscreen: true }), { action: 'menu-step', step: -1 });
+  assert.deepEqual(press('ArrowDown', { menu: true }), { action: 'menu-step', step: 1 }, 'the guide up, a channel in the window');
+  assert.deepEqual(press('Enter', { menu: true }), { action: 'menu-take', step: 0 });
+  assert.deepEqual(press('Escape', { menu: true }), { action: 'menu-close', step: 0 });
+  for (const key of ['ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', ' ', 'g', 'l']) {
+    assert.equal(press(key, { menu: true, fullscreen: true }), null, `${key} must not reach the picture or the guide behind the menu`);
+  }
+  assert.equal(press('ArrowDown', { menu: true, typing: true }), null, 'and a text field still keeps its own keys');
+});
+
 test('the page imports the decisions instead of keeping a second copy', () => {
   assert.match(web, /import \{ audioRows, audioLabel, trackBody, undoAction, subtitleMenu, subtitleRowLabel, subtitleLabel, subtitleRows \} from '\.\/player-tracks\.js';/,
     'the page no longer imports the audio and subtitle decisions');
   assert.match(web, /case 'audio': toggleAudioMenu\(\); break;/, 'A is mapped to nothing the page dispatches');
   assert.match(web, /case 'subtitles-list': openSubtitleList\(\); break;/, 'V is mapped to nothing the page dispatches');
+  assert.match(web, /case 'menu-step': \{/, 'the menu does not walk its rows');
+  assert.match(web, /case 'menu-take': \{/, 'the menu has no way to take a row');
+  assert.match(web, /case 'menu-close': subsOpen = false;/, 'Escape does not close the menu');
+  assert.match(web, /menu: subsOpen,/, 'the handler does not tell the resolver the menu is up');
   assert.match(web, /case 'undo-audio': undoAudio\(\); break;/);
   assert.match(web, /hls\.audioTrack = i;/, 'the switch is not hls.js\'s own');
   assert.match(web, /api\(`\/api\/channels\/\$\{S\.playing\}\/track`, \{ method: 'POST', body \}\)/, 'a press is heard and never stored');

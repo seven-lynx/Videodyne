@@ -22,6 +22,8 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `392e19f` | 2026-12-27 | `show: 150-subtitle-list/01-web` | import the row label the panel reads |
+| `14dc91a` | 2026-12-27 | `show: 150-subtitle-list/01-web` | hls.js is used wherever it can be, the element only where it cannot |
 | `88005bc` | 2026-12-27 | `show: 150-subtitle-list/01-web` | poll the master until the subtitle group appears |
 | `81fa16e` | 2026-12-27 | `show: 150-subtitle-list/01-web` | subtitles are a list, not a cycle |
 | `694bb6e` | 2026-12-27 | `no plan: gate-edit` | docs: commit-log rows for the Android band, clock and desktop guide commits |

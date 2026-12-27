@@ -63,6 +63,19 @@ export const SHARED = Object.freeze({
 });
 
 /**
+ * A track menu over the picture: the subtitle list, and the audio list when it opens. Its four keys are its
+ * own while it is up, so the guide behind it cannot move - the arrows walk its rows, Enter takes the row the
+ * highlight is on, and Escape puts the menu away and leaves the picture playing. Rows CLAMP at the ends, the
+ * way a list of three reads: Off is the top, the last track the bottom, and a press past either does nothing.
+ */
+export const MENU = Object.freeze({
+  ArrowUp: ['menu-step', -1],
+  ArrowDown: ['menu-step', 1],
+  Enter: ['menu-take', 0],
+  Escape: ['menu-close', 0],
+});
+
+/**
  * While a programme card is up (K2) two keys are its own: `Enter` watches the programme it describes -
  * the control the guide row used to carry - and `Escape` puts it away. Everything else falls through to
  * the tables above, so the arrows still browse and the card follows the selection it opened on.
@@ -162,6 +175,11 @@ export function resolveKey(key, ctx = {}) {
     return own ? { action: own[0], step: own[1] } : null;
   }
   if (ctx.modal) return null; // a dialog without the focus walk owns its own keys
+  // A track menu over the picture answers four keys and swallows the rest, so nothing moves behind it.
+  if (ctx.menu) {
+    const own = MENU[key];
+    return own ? { action: own[0], step: own[1] } : null;
+  }
   // A resume prompt or a next-episode countdown claims the confirmation pair first (S5): Enter answers it,
   // Escape is the other answer, and the film's own keys resume once the card is gone.
   if (ctx.prompt) {

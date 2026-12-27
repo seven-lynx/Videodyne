@@ -1484,6 +1484,7 @@ async function toggleSubtitles() {
 let audioPick = null; // the switch the toast's Undo puts back: { channel, before, movie, saved }
 let audioToastEl = null, audioToastTimer;
 let subsOpen = false; // the subtitle list, a panel of its own beside the audio list
+let subsAt = 0; // the row the menu's highlight is on: 0 is Off, then the tracks in order
 let trkMenuKey = ''; // what the live panel last drew, so a timeupdate repaint rebuilds nothing
 
 /** The renditions the live picture offers, or null where the browser exposes none. */
@@ -1608,6 +1609,8 @@ function openSubtitleList() {
   }
   if (S.playing == null) { say('Subtitles: nothing playing'); return; }
   if (!liveSubs()) { say('Subtitles: not available on this channel'); return; }
+  const src = liveSubs();
+  subsAt = Math.max(0, subtitleMenu(src.rows, src.at).findIndex((row) => row.on));
   subsOpen = !subsOpen; tracksOpen = false; paintTransport();
 }
 
@@ -1625,7 +1628,7 @@ function pickSubtitle(index) {
 function subtitlePanel(src) {
   return h('div', { class: 'trkmenu' }, h('div', { class: 'trkcol' },
     h('h4', {}, 'Subtitles'),
-    ...subtitleMenu(src.rows, src.at).map((row) => h('button', { class: `trk ${row.on ? 'on' : ''}`, onclick: () => pickSubtitle(row.index) }, row.label))));
+    ...subtitleMenu(src.rows, src.at).map((row, i) => h('button', { class: `trk ${row.on ? 'on' : ''} ${i === subsAt ? 'sel' : ''}`, onclick: () => pickSubtitle(row.index) }, row.label))));
 }
 
 // ---- the player's info box: channel or film, what's on, the buttons, and pause/rewind state. It owns the
@@ -2118,6 +2121,7 @@ addEventListener('keydown', (e) => {
     nextup: nextUpOpen, // the next-episode countdown answers Enter/x/Escape (S5)
     ondemand: S.mode === 'ondemand', // the grid, its detail pages and the series page (OND O6)
     film: !!S.playingVod, // a file is playing: the arrows are its transport, not the library's (ODPL A4)
+    menu: subsOpen, // the subtitle list is up: its four keys are its own and the guide behind it cannot move
   });
   if (!act) return;
   // A browser that refused sound left the picture muted and said so. The next key gives it back - except the
@@ -2154,6 +2158,20 @@ addEventListener('keydown', (e) => {
     case 'stop': stopPlaying(); break;
     case 'subtitles': toggleSubtitles(); break;
     case 'subtitles-list': openSubtitleList(); break;
+    case 'menu-step': {
+      // clamp, never wrap: Off is the top of the list and the last track its bottom
+      const count = subtitleMenu(liveSubs()?.rows ?? [], null).length;
+      subsAt = Math.max(0, Math.min(count - 1, subsAt + act.step));
+      trkMenuKey = ''; // the highlight moved, so the panel is redrawn
+      paintTransport();
+      break;
+    }
+    case 'menu-take': {
+      const row = subtitleMenu(liveSubs()?.rows ?? [], null)[subsAt];
+      if (row) pickSubtitle(row.index);
+      break;
+    }
+    case 'menu-close': subsOpen = false; trkMenuKey = ''; paintTransport(); break;
     case 'audio': toggleAudioMenu(); break;
     case 'undo-audio': undoAudio(); break;
     case 'speed': odSetSpeed(act.step); break;
