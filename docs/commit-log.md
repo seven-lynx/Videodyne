@@ -22,12 +22,18 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
-| `cc9fa99` | 2026-12-27 | `show: 150-subtitle-list/01-web` | Merge pull request #433 from seven-lynx/feat/subtitle-list |
+| `0c25942` | 2026-12-27 | `show: 149-android-tracks/01-menu` | the menu keeps one cursor, not four fields |
+| `f244a32` | 2026-12-27 | `show: 149-android-tracks/01-menu` | a gate that refuses "cycle" about subtitles |
+| `66bd31a` | 2026-12-27 | `show: 149-android-tracks/01-menu` | one menu for a film and for a channel, drawn from the same rows |
+| `6166661` | 2026-12-27 | `show: 149-android-tracks/01-menu` | the info key on a channel opens the track menu, and a pick reaches the player |
+| `4091d2d` | 2026-12-27 | `show: 149-android-tracks/01-menu` | the audio language has its route, and its body has a test |
+| `e525134` | 2026-12-27 | `show: 149-android-tracks/01-menu` | the menu's cursor and its take, as one tested decision |
+| `39e6705` | 2026-12-27 | `show: 149-android-tracks/01-menu` | the info key's decision, as a table |
+| `9f3821a` | 2026-12-27 | `show: 149-android-tracks/01-menu` | the track menu's rows and its undo, as one tested decision |
 | `5c47bd4` | 2026-12-27 | `show: 150-subtitle-list/01-web` | the banner's progress line stands down under an open panel |
 | `a5b75d7` | 2026-12-27 | `show: 150-subtitle-list/01-web` | feat/web-subtitle-list: the hints and the docs call the subtitle control a list |
 | `afcd140` | 2026-12-27 | `show: 150-subtitle-list/01-web` | brand: the key strip labels C for what it does |
 | `fda0600` | 2026-12-27 | `show: 150-subtitle-list/01-web` | feat/web-subtitle-list: the audio list shares the subtitle list's dependency, and a test says so |
-| `7333cb7` | 2026-12-27 | `show: 150-subtitle-list/01-web` | feat/web-subtitle-list: the audio list shares the subtitle list's dependency, and a test says so |
 | `6575381` | 2026-12-27 | `show: 150-subtitle-list/01-web` | feat/web-subtitle-list: the list fits a laptop pane |
 | `00a582f` | 2026-12-27 | `show: 150-subtitle-list/01-web` | feat/web-subtitle-list: the list fits a laptop pane |
 | `ddcba65` | 2026-12-27 | `show: 150-subtitle-list/01-web` | the list takes the keyboard, and the guide behind it holds still |
