@@ -180,6 +180,38 @@ test('a live folder a stopped run left behind is swept when the channel starts i
   }
 });
 
+// The sweep is only safe because a channel's own folder is skipped and the name has to carry the channel's
+// id: channel 1 must not reach channel 10's folder, and 10's live run must outlive 1's tune-in.
+test('the sweep leaves this run\'s folder and another channel\'s folder alone', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-sweep-scope-'));
+  const db = openDb(dir);
+  try {
+    const live = path.join(dir, 'live');
+    const stale = path.join(live, '1_1');
+    const otherChannel = path.join(live, '10_1');
+    const mine = path.join(live, '1_2');
+    for (const p of [stale, otherChannel]) {
+      fs.mkdirSync(p, { recursive: true });
+      fs.writeFileSync(path.join(p, 'r1_00000.ts'), 'x');
+    }
+    const b = new Broadcaster(db, 1);
+    b.dir = mine;
+    b.loop = async () => { /* this case measures the folders, not the schedule */ };
+    fs.mkdirSync(mine, { recursive: true });
+    b.start();
+    try {
+      assert.equal(fs.existsSync(stale), false, 'the stopped run of this channel is swept');
+      assert.equal(fs.existsSync(otherChannel), true, 'a channel whose id merely starts with this one is untouched');
+      assert.equal(fs.existsSync(mine), true, 'the folder this run starts in is untouched');
+    } finally {
+      b.stop();
+    }
+  } finally {
+    db.close?.();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 // One removal attempt is the bug: the Windows handle can outlive `maxRetries` by a moment, and the failure
 // was final. The injected rm is the removal the class uses, so the retry is held without a real lock.
 test('a folder the OS holds at the first stop attempt is retried before it is called left behind', async () => {
