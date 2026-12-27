@@ -8,9 +8,9 @@
 //                `audioTrack`; a browser that plays HLS itself exposes the element's own `video.audioTracks`.
 //                The choice is also posted to `POST /api/channels/:id/track` (A2): a series keeps the language
 //                for its next episode, a film answers `once` and stores nothing.
-//   subtitles    a cycle rather than a menu, because a remote has no menu: off, then the first available
-//                track, then the next, and off again after the last. Order and wrap-around are the whole of
-//                the cycle, so they live here.
+//   subtitles    a list rather than a cycle, because the owner asked for a control that opens one: Off
+//                first, then every track the source carries, the one in force marked. The rows are built
+//                here so the shape is a test rather than a screenshot.
 //
 // The undo is the part worth reading twice. The route answers with the state it found, not the state it left:
 // `saved: "show"` means the show already had a language, so the press overwrote a row and the undo puts that
@@ -59,15 +59,44 @@ export function undoAction({ movie = false, saved = 'once', before = null } = {}
 }
 
 /**
- * The next press of the subtitle cycle: `null` is off, `0` is the first track, and `count` is how many the
- * source has. Off enables the first; the last one wraps to off; a list of none stays off; and a selection the
- * source no longer has - a track that vanished between two episodes - starts again rather than landing on an
- * index that names nothing.
+ * The list a subtitle button opens: `Off` first, then every track the source carries, with the one in force
+ * marked. `current` is the index the player is drawing, or `null` for off; a `current` the source no longer
+ * has - a track that vanished between two episodes - marks nothing, because nothing is being drawn.
  */
-export function nextSubtitle(current, count) {
-  if (!Number.isInteger(count) || count < 1) return null;
-  if (current == null || !Number.isInteger(current) || current < 0 || current >= count) return 0;
-  return current + 1 < count ? current + 1 : null;
+export function subtitleMenu(rows = [], current = null) {
+  const on = Number.isInteger(current) && current >= 0 && current < rows.length ? current : null;
+  return [
+    { index: null, label: 'Off', on: on === null },
+    ...rows.map((row, i) => ({ index: i, label: subtitleRowLabel(row), on: i === on })),
+  ];
+}
+
+/** One row of a track menu, and its title line: the measures the panel's own height is built from. */
+export const PANEL_ROW = 34;
+/** The row a short picture gets: three tracks and Off have to fit a 1366x768 pane. */
+export const PANEL_ROW_SHORT = 28;
+/** Below this pane height the rows tighten, because a laptop pane is smaller than a television's. */
+export const PANEL_SHORT = 260;
+export const PANEL_HEAD = 24;
+/** The picture's bottom edge the panel clears: the transport's own height and a little air. */
+export const PANEL_INSET = 64;
+
+/** The row height this pane gets. */
+export const panelRow = (paneHeight) => ((Number(paneHeight) || 0) < PANEL_SHORT ? PANEL_ROW_SHORT : PANEL_ROW);
+
+/**
+ * How tall the panel may be in a picture [paneHeight] tall: the pane less the transport's edge. A list that
+ * needs more than this scrolls inside the panel rather than running off the picture.
+ */
+export const panelLimit = (paneHeight) => Math.max(PANEL_HEAD + panelRow(paneHeight), (Number(paneHeight) || 0) - PANEL_INSET);
+
+/** Whether [rows] tracks plus the Off row fit without scrolling, at the row height this pane gets. */
+export const panelFits = (paneHeight, rows) => PANEL_HEAD + panelRow(paneHeight) * (Number(rows) + 1) <= panelLimit(paneHeight);
+
+/** A row's own words, without the `Subtitles:` prefix the banner adds. */
+export function subtitleRowLabel(row) {
+  const words = row ? [row.title || row.name, row.lang].filter(Boolean).join(' · ') : '';
+  return words || 'Subtitles';
 }
 
 /** What the banner says after a press: off, or the track's own words. */

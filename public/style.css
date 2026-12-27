@@ -314,6 +314,9 @@ textarea { width: 100%; min-height: 80px; }
 .osd .l.now { color: var(--txt); font-weight: 700; margin-top: 4px; font-size: 1.05em; }
 /* the window's own clock: a live channel has no transport in a window, so the box keeps its bar there */
 .osd .prog { display: flex; align-items: center; gap: 12px; margin: 7px 0 3px; }
+/* A track panel sits over the bottom of the picture, where the banner's own "N min left - until HH:MM" line
+   is: while it is open that line stands down, so nothing under the panel is covered. */
+.player.menuopen .osd .prog, .player.menuopen .osd .prog + .l { display: none; }
 .osd .prog .bar { flex: 1; height: 9px; border-radius: 5px; background: rgba(255, 255, 255, .2); overflow: hidden; }
 .osd .prog .bar i { display: block; height: 100%; background: var(--accent); border-radius: 5px; }
 .osd .prog span { color: var(--txt); font-size: .9em; white-space: nowrap; }
@@ -558,12 +561,16 @@ textarea { width: 100%; min-height: 80px; }
 .ttrack i { display: block; height: 100%; width: 0; background: var(--sel); }
 .ttime { flex: 0 0 auto; font-size: .76em; color: var(--dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* the Subtitles/Audio menu (S4): one panel over the picture, opened by the CC button on the transport */
-.trkmenuwrap { position: absolute; right: 14px; bottom: 58px; z-index: 7; display: none; max-height: 60%; overflow: auto; padding: 10px; border-radius: 12px; background: color-mix(in srgb, var(--cell2) 96%, transparent); border: 1px solid var(--frame); }
+.trkmenuwrap { position: absolute; right: 14px; bottom: 58px; z-index: 7; display: none; max-height: calc(100% - 64px); overflow: auto; padding: 10px; border-radius: 12px; background: color-mix(in srgb, var(--cell2) 96%, transparent); border: 1px solid var(--frame); }
 .trkmenuwrap.show { display: block; }
 .trkmenu { display: flex; gap: 18px; align-items: flex-start; }
 .trkcol { display: flex; flex-direction: column; gap: 4px; min-width: 140px; }
 .trkcol h4 { margin: 0 0 4px; font-size: .78em; letter-spacing: .04em; text-transform: uppercase; color: var(--dim); }
 .trk { text-align: left; padding: 5px 8px; border-radius: 8px; font-size: .88em; white-space: nowrap; }
+/* A short picture: 1366x768 gives the panel an eighth of a television's room, so its rows tighten to hold
+   Off and three tracks without a scrollbar. */
+.trkmenu.short .trk { padding: 3px 8px; font-size: .82em; }
+.trk.sel { outline: 2px solid var(--sel-line); }
 .trk.on { border-color: var(--accent); color: var(--sel); }
 .player:fullscreen .transport { bottom: 18px; padding: 8px 14px; gap: 10px; }
 .player:fullscreen .trkmenuwrap { right: 24px; bottom: 72px; }

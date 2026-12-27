@@ -22,6 +22,18 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `a5b75d7` | 2026-12-27 | `show: 150-subtitle-list/01-web` | feat/web-subtitle-list: the hints and the docs call the subtitle control a list |
+| `afcd140` | 2026-12-27 | `show: 150-subtitle-list/01-web` | brand: the key strip labels C for what it does |
+| `fda0600` | 2026-12-27 | `show: 150-subtitle-list/01-web` | feat/web-subtitle-list: the audio list shares the subtitle list's dependency, and a test says so |
+| `7333cb7` | 2026-12-27 | `show: 150-subtitle-list/01-web` | feat/web-subtitle-list: the audio list shares the subtitle list's dependency, and a test says so |
+| `6575381` | 2026-12-27 | `show: 150-subtitle-list/01-web` | feat/web-subtitle-list: the list fits a laptop pane |
+| `00a582f` | 2026-12-27 | `show: 150-subtitle-list/01-web` | feat/web-subtitle-list: the list fits a laptop pane |
+| `ddcba65` | 2026-12-27 | `show: 150-subtitle-list/01-web` | the list takes the keyboard, and the guide behind it holds still |
+| `392e19f` | 2026-12-27 | `show: 150-subtitle-list/01-web` | import the row label the panel reads |
+| `14dc91a` | 2026-12-27 | `show: 150-subtitle-list/01-web` | hls.js is used wherever it can be, the element only where it cannot |
+| `88005bc` | 2026-12-27 | `show: 150-subtitle-list/01-web` | poll the master until the subtitle group appears |
+| `81fa16e` | 2026-12-27 | `show: 150-subtitle-list/01-web` | subtitles are a list, not a cycle |
+| `694bb6e` | 2026-12-27 | `no plan: gate-edit` | docs: commit-log rows for the Android band, clock and desktop guide commits |
 | `c3a9ff7` | 2026-12-27 | `show: feat/web-guide-rows` | fewer, taller channel rows on the desktop guide |
 | `68935eb` | 2026-12-27 | `show: fix/android-guide` | the phone's band takes the phone guide's own type |
 | `9f88a7c` | 2026-12-26 | `show: fix/android-clock` | one 12-hour formatter for every time both apps draw |

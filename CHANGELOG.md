@@ -11,6 +11,13 @@ here.
 
 ## [Unreleased]
 
+- **Subtitles are a list, not a cycle.** `V` used to step through the tracks one press at a time; it now
+  opens the list the owner asked for - Off first, then every track the source carries, the one in force
+  marked - and clicking a row takes it. The transport's CC control opens the same list on a live channel,
+  where the master's renditions are the rows; a film keeps the Subtitles/Audio menu it already had. The list
+  is built by one function, `subtitleMenu`, with tests for an empty source, one track, many, Off in force, a
+  track in force and one that vanished. Proved by `node --test test/player-tracks.test.js`.
+
 - **Every time in the Android apps is 12-hour, whatever the device is set to.** The TV guide and the phone
   wrote `21:30` on the ruler, in the music band, on the header clock, in the info sheet and down the phone's
   guide, each screen with its own `HH:mm` formatter, and that pattern follows the device's 24-hour setting. One
