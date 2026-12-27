@@ -1273,6 +1273,20 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     }
 
     /**
+     * A tap on one row of the open menu: the same take a remote's OK makes, by column and row, so a row under a
+     * thumb and a row under a cursor can never choose two different tracks.
+     */
+    fun tapMenu(col: Int, at: Int) {
+        val rows = menuRows.copy(col = col, at = at)
+        val c = LiveTracks.choice(rows) ?: return
+        keep(rows)
+        when (c) {
+            is LiveTracks.Choice.Sub -> if (menuLive) pickLiveSub(c.cell) else pickSubtitle(c.cell)
+            is LiveTracks.Choice.Audio -> if (menuLive) pickLiveAudio(c.index) else pickAudio(c.index)
+        }
+    }
+
+    /**
      * The one place a Media3 track choice is made for a channel: the audio rendition a row names, or the text
      * rendition - and Off is the text type disabled, not an index. `LiveTracks.apply` decides what to ask for.
      */
