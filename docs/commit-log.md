@@ -22,6 +22,10 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `c3a9ff7` | 2026-12-27 | `show: feat/web-guide-rows` | fewer, taller channel rows on the desktop guide |
+| `68935eb` | 2026-12-27 | `show: fix/android-guide` | the phone's band takes the phone guide's own type |
+| `9f88a7c` | 2026-12-26 | `show: fix/android-clock` | one 12-hour formatter for every time both apps draw |
+| `a355c15` | 2026-12-26 | `show: fix/android-guide` | the music band gets its own rows, in the guide's style |
 | `f2a6107` | 2026-12-26 | `show: 25-roku/25-roku-first-run` | S1 - a fresh channel opens on the server address (#429) |
 | `f4d39e3` | 2026-12-26 | `show: 07-atrk/09-live-subtitle-renditions` | 07-atrk: Per viewer audio and subtitles - plan (#428) |
 | `e1bf038` | 2026-12-26 | `show: 07-atrk/07-a4` | 07-atrk: Per viewer audio and subtitles - plan (#427) |
