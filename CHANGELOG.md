@@ -11,6 +11,26 @@ here.
 
 ## [Unreleased]
 
+- **The Android TV and Fire TV station page's now line stands on the clock.** The line is drawn with a pixel
+  offset, and it was handed the box scale's dp x, so on a density-2 screen it sat at half its place - about
+  seven and a half minutes behind the clock above it. `MusicBand.nowPx` crosses the density once, the column's
+  scroll is subtracted in pixels, and the same crossing places the scroll that follows the focused box.
+  Proved by `MusicGuideTest` and `test/guide-chips-android-tv.test.js`.
+
+- **The Android TV guide has one page for television and one for music.** A music or radio station now
+  answers only the Music Videos and Radio chips: All channels, TV, Movies, Live, Networks, Genres and every
+  server group chip reject it, and there is no new Music chip. The pinned band under the grid is gone - the
+  channel rows fill the area below the ruler, each stretched so the last one ends at the bottom edge, so no
+  row is cut and no dead gap is left. A station chip draws the station page on its own 24 px a minute with
+  15-minute ticks and one red now line across every shown row; a television chip never draws that page, so
+  two scales never sit one above the other. Proved by `com.videodyne.ChannelFilterTest`,
+  `com.videodyne.GuideLayoutTest` and `com.videodyne.MusicGuideTest`.
+
+- **The Android phone guide follows the same chip rule.** A station answers only Music Videos and Radio,
+  the pinned "Music and radio" band under the channel list is gone, and a station chip draws the station
+  rows alone - one box per track on the band's window, with no channel row above them. Proved by
+  `com.videodyne.ChannelFilterTest` and `com.videodyne.PhoneNavTest`.
+
 - **Subtitles are a list, not a cycle.** `V` used to step through the tracks one press at a time; it now
   opens the list the owner asked for - Off first, then every track the source carries, the one in force
   marked - and clicking a row takes it. The transport's CC control opens the same list on a live channel,

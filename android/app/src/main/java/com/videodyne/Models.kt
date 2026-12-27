@@ -238,10 +238,10 @@ object UpNext {
 }
 
 /**
- * The music band under the guide's grid: every music and radio channel, one box per track on its own scale.
+ * The station page: every music and radio channel, one box per track on its own scale.
  *
  * Pure arithmetic, so a test drives it with no screen (`public/guideband.js` is the web's copy of the same
- * numbers). The band's window is `now - 15m ... now + 2h`, `trk` is the track list the server already answers
+ * numbers). The page's window is `now - 15m ... now + 2h`, `trk` is the track list the server already answers
  * for those channels, and a programme with no list is its own half-hour box so a row is never blank.
  */
 data class BandTrack(val start: Double, val end: Double, val title: String, val item: Int)
@@ -261,8 +261,27 @@ object MusicBand {
     /** music/radio channels, by the same rule the filter chips use (`medium || kind`). */
     fun medium(c: Channel): String = c.medium?.takeIf { it.isNotBlank() } ?: c.kind
 
-    fun channels(list: List<Channel>): List<Channel> =
-        list.filter { medium(it) == "music" || medium(it) == "radio" }
+    /** A music or radio channel: a page of its own, never a row under another chip. */
+    fun isMusic(c: Channel): Boolean = medium(c) == "music" || medium(c) == "radio"
+
+    fun channels(list: List<Channel>): List<Channel> = list.filter { isMusic(it) }
+
+    /** Where a time sits on the music page, in dp from the left edge of its tracks column. */
+    fun x(at: Double, from: Double, px: Float): Float = ((at - from) / 60.0 * px).toFloat()
+
+    /** The page's now line inside a tracks column scrolled by [scroll] dp. */
+    fun nowX(now: Double, from: Double, px: Float, scroll: Float): Float = x(now, from, px) - scroll
+
+    /**
+     * The page's now line in screen pixels, which is what an `IntOffset` takes: its dp x on the band's
+     * scale at [density] px per dp, less the column's scroll, which is already px.
+     *
+     * The boxes and the ruler are placed with `.dp` and Compose crosses the density for them; the line was
+     * placed with a bare `IntOffset(nowX)`, so at density 2 it sat at half its x - about seven and a half
+     * minutes behind the clock. One helper makes the crossing once, where a test can read it.
+     */
+    fun nowPx(now: Double, from: Double, px: Float, density: Float, scrollPx: Int): Float =
+        x(now, from, px) * density - scrollPx
 
     /** One programme's track list, read from the `[start, end, title, item]` arrays the guide sends. */
     fun tracks(p: Programme): List<BandTrack> = p.trk.mapNotNull { row ->
