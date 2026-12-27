@@ -23,6 +23,52 @@ here.
   byte. **The package beside these sources must be rebuilt from them before it is side-loaded**: until it is,
   the check reports the first entry that differs, which is that rebuild's job.
 
+- **Subtitles are a list, not a cycle.** `V` used to step through the tracks one press at a time; it now
+  opens the list the owner asked for - Off first, then every track the source carries, the one in force
+  marked - and clicking a row takes it. The transport's CC control opens the same list on a live channel,
+  where the master's renditions are the rows; a film keeps the Subtitles/Audio menu it already had. The list
+  is built by one function, `subtitleMenu`, with tests for an empty source, one track, many, Off in force, a
+  track in force and one that vanished. Proved by `node --test test/player-tracks.test.js`.
+
+- **The Android apps open the audio and subtitle list on a channel from the info key.** The info key on a
+  live picture used to open settings, which is the one place a viewer never wanted it; it now opens the same
+  two columns a film opens - the audio and subtitle renditions the channel's master lists for what is
+  airing, Off first on the subtitle side, the one in force marked. An audio row switches the track at once
+  through the player's own override and posts its language to `POST /api/channels/:id/track`, so a series
+  keeps the language for its next episode, and the banner offers the undo the answer allows: the old
+  language put back, or the first choice forgotten. A subtitle row is the player's text override and is
+  never posted, Back closes the menu with nothing taken, and the phone reaches the same list from its CC
+  chip. There is no cycle key anywhere. Proved by `com.videodyne.LiveTracksTest` and
+  `com.videodyne.ApiTest`; the picture on a device is still owed.
+
+- **Every time in the Android apps is 12-hour, whatever the device is set to.** The TV guide and the phone
+  wrote `21:30` on the ruler, in the music band, on the header clock, in the info sheet and down the phone's
+  guide, each screen with its own `HH:mm` formatter, and that pattern follows the device's 24-hour setting. One
+  `Clock` now writes every time: `h:mm a`, no leading zero, English AM/PM pinned so the device's language cannot
+  change the text, and a range that names its meridiem once (`9:40–10:41 PM`) unless it crosses noon or
+  midnight. The phone's guide time column widened to 62 dp so `10:30 PM` fits. Proved by
+  `com.videodyne.ClockTest`, including midnight, noon and a device in an Arabic locale.
+
+- **The Android TV guide's music band sits in rows of its own, drawn like the grid.** The band used to take
+  whatever height the channel grid left, so the last row was cut by its top edge and read as an overlay on
+  the channels, and its boxes were smaller and shaped differently from the guide's cells. The band's axis and
+  station rows are now reserved first, the grid draws whole rows only, a rule separates the two, and the band
+  reuses the grid's channel plate, cell shape, border, colors and focus ring while keeping its own 24 px a
+  minute, 15-minute ticks and nowline. More stations than rows scroll as a window that follows the cursor.
+  The phone's band takes its guide row's header type and box corner for the same reason.
+  Proved by `com.videodyne.GuideLayoutTest` at 1080p and 720p.
+
+- **The desktop guide shows fewer, taller channel rows, so a title has room around it.** The grid drew 58px
+  rows, twelve of them at 1080p, and a title sat 4px inside its cell - close enough to the row above and the
+  row below that the guide read as a wall of text. A row is 78px now, with the title 17px (up from the 15px
+  it inherited) and 10px of padding inside the cell, so the same screen shows nine rows at 1080p and five at
+  1366x768, and the letters sit clear of their neighbours. The rows still touch: no gap, no margin, and the
+  2px inset inside a row is the one it always had. The grid still scrolls, keyboard focus still lands on a
+  cell, and the now-line still tracks the clock. Proved by `node --test test/guide-row.test.js`, which pins
+  the height, the padding and the title's size, and by captures of the running guide at 1366x768 and
+  1920x1080 before and after the change.
+
+
 - **A Roku channel with no server opens on the address, and says how to join.** Build 31's first run put the
   cursor on Theme, so the first OK changed the theme, while Server address, Access key and the PIN row sat
   below the eleven rows the settings screen draws - a fresh install showed a list of switches for a server

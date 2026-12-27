@@ -22,6 +22,33 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `e14a750` | 2026-12-27 | `no plan: gate-edit` | docs: commit-log rows for the Android track menu commits |
+| `0c25942` | 2026-12-27 | `show: 149-android-tracks/01-menu` | the menu keeps one cursor, not four fields |
+| `f244a32` | 2026-12-27 | `show: 149-android-tracks/01-menu` | a gate that refuses "cycle" about subtitles |
+| `66bd31a` | 2026-12-27 | `show: 149-android-tracks/01-menu` | one menu for a film and for a channel, drawn from the same rows |
+| `6166661` | 2026-12-27 | `show: 149-android-tracks/01-menu` | the info key on a channel opens the track menu, and a pick reaches the player |
+| `4091d2d` | 2026-12-27 | `show: 149-android-tracks/01-menu` | the audio language has its route, and its body has a test |
+| `e525134` | 2026-12-27 | `show: 149-android-tracks/01-menu` | the menu's cursor and its take, as one tested decision |
+| `39e6705` | 2026-12-27 | `show: 149-android-tracks/01-menu` | the info key's decision, as a table |
+| `9f3821a` | 2026-12-27 | `show: 149-android-tracks/01-menu` | the track menu's rows and its undo, as one tested decision |
+| `5c47bd4` | 2026-12-27 | `show: 150-subtitle-list/01-web` | the banner's progress line stands down under an open panel |
+| `a5b75d7` | 2026-12-27 | `show: 150-subtitle-list/01-web` | feat/web-subtitle-list: the hints and the docs call the subtitle control a list |
+| `afcd140` | 2026-12-27 | `show: 150-subtitle-list/01-web` | brand: the key strip labels C for what it does |
+| `fda0600` | 2026-12-27 | `show: 150-subtitle-list/01-web` | feat/web-subtitle-list: the audio list shares the subtitle list's dependency, and a test says so |
+| `6575381` | 2026-12-27 | `show: 150-subtitle-list/01-web` | feat/web-subtitle-list: the list fits a laptop pane |
+| `00a582f` | 2026-12-27 | `show: 150-subtitle-list/01-web` | feat/web-subtitle-list: the list fits a laptop pane |
+| `ddcba65` | 2026-12-27 | `show: 150-subtitle-list/01-web` | the list takes the keyboard, and the guide behind it holds still |
+| `392e19f` | 2026-12-27 | `show: 150-subtitle-list/01-web` | import the row label the panel reads |
+| `14dc91a` | 2026-12-27 | `show: 150-subtitle-list/01-web` | hls.js is used wherever it can be, the element only where it cannot |
+| `88005bc` | 2026-12-27 | `show: 150-subtitle-list/01-web` | poll the master until the subtitle group appears |
+| `81fa16e` | 2026-12-27 | `show: 150-subtitle-list/01-web` | subtitles are a list, not a cycle |
+| `694bb6e` | 2026-12-27 | `no plan: gate-edit` | docs: commit-log rows for the Android band, clock and desktop guide commits |
+| `c3a9ff7` | 2026-12-27 | `show: feat/web-guide-rows` | fewer, taller channel rows on the desktop guide |
+| `68935eb` | 2026-12-27 | `show: fix/android-guide` | the phone's band takes the phone guide's own type |
+| `98614ba` | 2026-12-26 | `show: chore/roku-lf-pin` | chore/roku-lf-pin: pin roku sources to LF, and hold the package to the blobs |
+| `9f88a7c` | 2026-12-26 | `show: fix/android-clock` | one 12-hour formatter for every time both apps draw |
+| `a355c15` | 2026-12-26 | `show: fix/android-guide` | the music band gets its own rows, in the guide's style |
+| `f2a6107` | 2026-12-26 | `show: 25-roku/25-roku-first-run` | S1 - a fresh channel opens on the server address (#429) |
 | `f4d39e3` | 2026-12-26 | `show: 07-atrk/09-live-subtitle-renditions` | 07-atrk: Per viewer audio and subtitles - plan (#428) |
 | `e1bf038` | 2026-12-26 | `show: 07-atrk/07-a4` | 07-atrk: Per viewer audio and subtitles - plan (#427) |
 | `8514ec2` | 2026-12-26 | `show: 146-live-folder/01-sweep` | 146-live-folder: Live folders a stopped run leaves behind (#424) |

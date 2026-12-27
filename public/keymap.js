@@ -55,11 +55,24 @@ export const SHARED = Object.freeze({
   g: ['guide'], G: ['guide'],
   s: ['stop'], S: ['stop'],
   c: ['subtitles'], C: ['subtitles'],
-  v: ['subtitles-cycle'], V: ['subtitles-cycle'], // the key VLC gives the same list: off, each track, off again
+  v: ['subtitles-list'], V: ['subtitles-list'], // a subtitle button's list: Off, then each track, one marked
   a: ['audio'], A: ['audio'], // the channel's own audio tracks (the choice is stored on a series, A2)
   u: ['undo-audio'], U: ['undo-audio'], // the last audio switch, while its message is still up
   m: ['mute'], M: ['mute'],
   i: ['info'], I: ['info'],
+});
+
+/**
+ * A track menu over the picture: the subtitle list, and the audio list when it opens. Its four keys are its
+ * own while it is up, so the guide behind it cannot move - the arrows walk its rows, Enter takes the row the
+ * highlight is on, and Escape puts the menu away and leaves the picture playing. Rows CLAMP at the ends, the
+ * way a list of three reads: Off is the top, the last track the bottom, and a press past either does nothing.
+ */
+export const MENU = Object.freeze({
+  ArrowUp: ['menu-step', -1],
+  ArrowDown: ['menu-step', 1],
+  Enter: ['menu-take', 0],
+  Escape: ['menu-close', 0],
 });
 
 /**
@@ -112,7 +125,7 @@ export const ONDEMAND = Object.freeze({
  * here (a filter is a predicate over a channel), nor `,`/`.`'s channel step, nor the info card, and `G`
  * is, because leaving the library for the guide is the one thing a viewer will press.
  */
-const GRID_SHARED = new Set(['volume', 'seek', 'pause', 'stop', 'subtitles', 'subtitles-cycle', 'audio', 'undo-audio', 'fullscreen', 'mute', 'guide']);
+const GRID_SHARED = new Set(['volume', 'seek', 'pause', 'stop', 'subtitles', 'subtitles-list', 'audio', 'undo-audio', 'fullscreen', 'mute', 'guide']);
 
 /**
  * A file playing (ODPL D9). The arrows scrub the film instead of moving a selection behind it, and OK is
@@ -162,6 +175,11 @@ export function resolveKey(key, ctx = {}) {
     return own ? { action: own[0], step: own[1] } : null;
   }
   if (ctx.modal) return null; // a dialog without the focus walk owns its own keys
+  // A track menu over the picture answers four keys and swallows the rest, so nothing moves behind it.
+  if (ctx.menu) {
+    const own = MENU[key];
+    return own ? { action: own[0], step: own[1] } : null;
+  }
   // A resume prompt or a next-episode countdown claims the confirmation pair first (S5): Enter answers it,
   // Escape is the other answer, and the film's own keys resume once the card is gone.
   if (ctx.prompt) {

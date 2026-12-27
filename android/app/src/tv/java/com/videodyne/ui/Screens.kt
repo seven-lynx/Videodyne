@@ -72,6 +72,8 @@ import com.videodyne.AppVm
 import com.videodyne.Assignments
 import com.videodyne.Channel
 import com.videodyne.ChannelFilter
+import com.videodyne.Clock
+import com.videodyne.GuideLayout
 import com.videodyne.Mode
 import com.videodyne.MusicBand
 import com.videodyne.Pairing
@@ -83,12 +85,8 @@ import com.videodyne.WbtvTheme
 import com.videodyne.Zone
 import com.videodyne.themeById
 import kotlinx.coroutines.delay
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
-private val timeFmt = SimpleDateFormat("HH:mm", Locale.getDefault())
-private fun hm(sec: Double) = timeFmt.format(Date((sec * 1000).toLong()))
+// every time of day on this screen is `Clock.hm`; `clock` below is a duration (minutes:seconds), not a clock
 private fun clock(s: Double) = "%d:%02d".format((s / 60).toInt(), (s % 60).toInt())
 
 @Composable
@@ -130,7 +128,7 @@ fun WbtvRoot(vm: AppVm) {
 
             Osd(vm, t, u)
             if (vm.upNext != null && vm.playingVod != null && !vm.guideVisible) UpNextCard(vm, t, u)
-            if (vm.vodMenu && vm.playingVod != null && !vm.guideVisible) VodTracksMenu(vm, t, u)
+            if (vm.vodMenu && !vm.guideVisible && (vm.playingVod != null || vm.playingId != null)) VodTracksMenu(vm, t, u)
             val loading = vm.status?.startsWith("Loading") == true
             if (loading) {
                 Box(Modifier.fillMaxSize().background(Color.Black), Alignment.Center) {
@@ -144,7 +142,11 @@ fun WbtvRoot(vm: AppVm) {
                 Text("Tuning…", color = Color.White, fontSize = (16 * u).sp, modifier = Modifier.align(Alignment.Center).background(Color(0x99000000), RoundedCornerShape(8.dp)).padding(horizontal = 16.dp, vertical = 8.dp))
             }
             vm.toast?.let {
-                Text(it, color = Color.White, fontSize = (16 * u).sp, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 48.dp * u).background(Color(0xCC000000), RoundedCornerShape(8.dp)).padding(12.dp))
+                Text(
+                    if (vm.menuUndo != null) it + "  ·  Back undoes" else it,
+                    color = Color.White, fontSize = (16 * u).sp,
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 48.dp * u).background(Color(0xCC000000), RoundedCornerShape(8.dp)).padding(12.dp),
+                )
             }
             if (vm.showSettings) SettingsScreen(vm, t, u)
             vm.sheet?.let { SheetOverlay(vm, t, u) }
@@ -165,10 +167,9 @@ private fun PlayerSurface(vm: AppVm, modifier: Modifier) {
 
 @Composable
 private fun TitleBar(vm: AppVm, t: WbtvTheme, u: Float, modifier: Modifier) {
-    val fmt = remember { SimpleDateFormat("EEE d MMM  HH:mm", Locale.getDefault()) }
     Row(modifier.fillMaxWidth().background(t.panel).padding(horizontal = 18.dp * u), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(22.dp * u)) {
         Text("Videodyne", color = t.accent, fontSize = (17 * u).sp, fontWeight = FontWeight.Black)
-        Text(fmt.format(Date((vm.nowSec * 1000).toLong())), color = t.txt, fontSize = (14 * u).sp)
+        Text(Clock.stamp(vm.nowSec), color = t.txt, fontSize = (14 * u).sp)
         Text(vm.filter.label.uppercase(), color = t.txt, fontSize = (19 * u).sp, fontWeight = FontWeight.Bold)
     }
 }
@@ -196,7 +197,7 @@ private fun Header(vm: AppVm, t: WbtvTheme, u: Float, pvW: Float, modifier: Modi
                     }
                     val tag = when { p.airsAt(vm.nowSec) -> "NOW"; p.end <= vm.nowSec -> "EARLIER"; else -> "NEXT" }
                     val genres = (d?.genres ?: p.genres).take(3).joinToString(", ")
-                    val meta = listOfNotNull(tag, "${ch?.number ?: ""} ${ch?.name ?: ""}".trim(), "${hm(p.start)}–${hm(p.end)}", p.year?.toString(), p.mpaa?.ifBlank { null }, genres.ifBlank { null }).joinToString("  ·  ")
+                    val meta = listOfNotNull(tag, "${ch?.number ?: ""} ${ch?.name ?: ""}".trim(), Clock.range(p.start, p.end), p.year?.toString(), p.mpaa?.ifBlank { null }, genres.ifBlank { null }).joinToString("  ·  ")
                     Text(meta, color = t.dim, fontSize = (12 * u).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.height(3.dp * u))
                     Text(d?.plot?.ifBlank { null } ?: p.plot.orEmpty(), color = t.txt, fontSize = (13 * u).sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
@@ -204,7 +205,7 @@ private fun Header(vm: AppVm, t: WbtvTheme, u: Float, pvW: Float, modifier: Modi
                 }
             } else Text(ch?.name ?: "", color = t.txt, fontSize = (22 * u).sp, fontWeight = FontWeight.Bold)
         }
-        if (!t.previewRight) Text(hm(vm.nowSec), color = t.sel, fontSize = (22 * u).sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.TopEnd).padding(14.dp * u))
+        if (!t.previewRight) Text(Clock.hm(vm.nowSec), color = t.sel, fontSize = (22 * u).sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.TopEnd).padding(14.dp * u))
     }
 }
 
@@ -256,88 +257,137 @@ private fun Chip(text: String, active: Boolean, focused: Boolean, t: WbtvTheme, 
  * The music and radio channels under the guide's grid: their own axis, one box per track, and the box on air
  * at the right of the plate. It is the web's band (`public/guideband.js`) at the same 24 px a minute, scrolled
  * to the box the remote is on; the arrow keys and the OK that opens the card are `AppVm.bandKey`'s.
+ *
+ * It occupies rows the grid's viewport never reaches (`GuideLayout`), and it draws the grid's own plate, boxes,
+ * type and focus ring, so the two halves of the screen are one guide rather than a strip pasted under one.
  */
 @Composable
-private fun MusicBandStrip(vm: AppVm, t: WbtvTheme, u: Float, chW: Dp) {
+private fun MusicBandStrip(vm: AppVm, t: WbtvTheme, u: Float, chW: Dp, rows: Int, rulerTxt: Color) {
     val chans = vm.bandChannels()
-    if (chans.isEmpty()) return
-    val rows = chans.size.coerceAtMost(6)
+    if (chans.isEmpty() || rows <= 0) return
     val from = vm.nowSec - MusicBand.BEFORE
     val px = (MusicBand.PX * u).toFloat()          // dp per minute on the band's own axis
     val total = ((MusicBand.BEFORE + MusicBand.AFTER) / 60.0 * px).toFloat()
     val scroll = rememberScrollState()
-    val headH = 20f * u
-    val rowH = 22f * u
+    val headH = (GuideLayout.BAND_HEAD * u).dp
+    val rowH = (GuideLayout.ROW * u).dp
+    fun xOf(at: Double) = ((at - from) / 60.0 * px).toFloat()
     // keep the box the cursor is on in view without moving the plate
     LaunchedEffect(vm.zone, vm.bandCh, vm.bandCell) {
         if (vm.zone != Zone.BAND) return@LaunchedEffect
         val ch = chans.getOrNull(vm.bandCh) ?: return@LaunchedEffect
         val cell = vm.bandCells(ch).getOrNull(vm.bandCell) ?: return@LaunchedEffect
-        val x = ((cell.start - from) / 60.0 * px).toFloat()
-        runCatching { scroll.animateScrollTo((x - 140f).coerceAtLeast(0f).toInt()) }
+        runCatching { scroll.animateScrollTo((xOf(cell.start) - 140f).coerceAtLeast(0f).toInt()) }
     }
-    Row(Modifier.fillMaxWidth().height((headH + rowH * rows).dp).background(t.panel)) {
+    // the station window: the rows the band has, walking with a cursor that would leave them
+    val top = GuideLayout.stationWindow(rows, chans.size, vm.bandCh)
+    Row(Modifier.fillMaxWidth().height(headH + rowH * rows).background(t.panel)) {
         Column(Modifier.width(chW).fillMaxHeight()) {
-            Box(Modifier.height(headH.dp).fillMaxWidth(), Alignment.CenterStart) {
-                Text("  MUSIC", color = t.accent, fontSize = (11 * u).sp, fontWeight = FontWeight.Bold)
+            Box(Modifier.height(headH).fillMaxWidth().background(t.head), Alignment.CenterStart) {
+                Text("  MUSIC", color = rulerTxt, fontSize = (11 * u).sp, fontWeight = FontWeight.Bold, maxLines = 1)
             }
-            chans.take(rows).forEachIndexed { i, ch ->
-                val on = vm.zone == Zone.BAND && vm.bandCh == i
-                Box(
-                    Modifier.height(rowH.dp).fillMaxWidth()
-                        .background(if (on) t.sel else Color.Transparent)
-                        .padding(horizontal = 6.dp * u), Alignment.CenterStart,
-                ) {
-                    Text(
-                        "${ch.number ?: ""} ${ch.name}", color = if (on) t.selTxt else t.txt,
-                        fontSize = (10.5f * u).sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                }
+            for (i in 0 until rows) {
+                val ch = chans.getOrNull(top + i)
+                // an empty row keeps the rhythm when the band holds fewer stations than rows
+                if (ch == null) Box(Modifier.height(rowH).fillMaxWidth())
+                else StationPlate(ch, on = vm.zone == Zone.BAND && vm.bandCh == top + i, playing = vm.playingId == ch.id, t, u, rowH)
             }
         }
         Box(Modifier.weight(1f).fillMaxHeight()) {
-            Column(Modifier.horizontalScroll(scroll).width(total.dp)) {
-                Box(Modifier.height(headH.dp).fillMaxWidth()) {
+            Column(Modifier.fillMaxHeight().horizontalScroll(scroll).width(total.dp)) {
+                Box(Modifier.height(headH).fillMaxWidth().background(t.head)) {
                     var tick = kotlin.math.ceil(from / MusicBand.TICK) * MusicBand.TICK
                     while (tick < from + MusicBand.BEFORE + MusicBand.AFTER) {
                         Text(
-                            hm(tick), color = t.dim, fontSize = (9.5f * u).sp,
-                            modifier = Modifier.offset(x = ((tick - from) / 60.0 * px).toFloat().dp)
-                                .padding(top = 2.dp * u, start = 2.dp * u),
+                            Clock.hm(tick), color = rulerTxt, fontSize = (12 * u).sp, fontWeight = FontWeight.Bold,
+                            maxLines = 1, softWrap = false,
+                            modifier = Modifier.offset(x = xOf(tick).dp).padding(top = 3.dp * u, start = 2.dp * u),
                         )
                         tick += MusicBand.TICK
                     }
                 }
-                chans.take(rows).forEachIndexed { i, ch ->
-                    Box(Modifier.height(rowH.dp).fillMaxWidth()) {
+                for (i in 0 until rows) {
+                    val ch = chans.getOrNull(top + i) ?: continue
+                    Box(Modifier.height(rowH).fillMaxWidth()) {
                         vm.bandCells(ch).forEachIndexed { j, cell ->
-                            val x = (cell.start - from) / 60.0 * px
                             val w = ((cell.end - cell.start) / 60.0 * px).coerceAtLeast(4.0)
-                            val now = cell.start <= vm.nowSec && cell.end > vm.nowSec
-                            val on = vm.zone == Zone.BAND && vm.bandCh == i && vm.bandCell == j
-                            Box(
-                                Modifier.offset(x = x.toFloat().dp).width((w - 1.0).toFloat().dp).fillMaxHeight().padding(vertical = 1.dp * u)
-                                    .clip(RoundedCornerShape(3.dp))
-                                    .background(if (on) t.sel else if (cell.end <= vm.nowSec) t.past else if (now) t.cell else t.cell2)
-                                    .then(
-                                        if (on) Modifier.border(2.dp, t.selLine, RoundedCornerShape(3.dp))
-                                        else if (now) Modifier.border(1.dp, t.accent.copy(alpha = .7f), RoundedCornerShape(3.dp)) else Modifier,
-                                    ),
-                            ) {
-                                Text(
-                                    cell.title, color = if (on) t.selTxt else if (cell.end <= vm.nowSec) t.dim else t.txt,
-                                    fontSize = (9.5f * u).sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(horizontal = 3.dp * u, vertical = 1.dp * u),
-                                )
-                            }
+                            val past = cell.end <= vm.nowSec
+                            val now = !past && cell.start <= vm.nowSec
+                            val on = vm.zone == Zone.BAND && vm.bandCh == top + i && vm.bandCell == j
+                            BandBox(
+                                t, u, x = xOf(cell.start), w = w, title = cell.title, at = Clock.hm(cell.start),
+                                selected = on, past = past, live = now,
+                            )
                         }
                     }
                 }
             }
             // the band's now line, over every row
-            Box(Modifier.offset(x = ((vm.nowSec - from) / 60.0 * px).toFloat().dp).width(2.dp).fillMaxHeight().background(t.now))
+            Box(Modifier.offset(x = xOf(vm.nowSec).dp).width(2.dp).fillMaxHeight().background(t.now))
         }
     }
+}
+
+/**
+ * One station on the band's plate: the number and the name in the grid's channel column, down to the
+ * gradient it is drawn on and the way the cursor marks it.
+ */
+@Composable
+private fun StationPlate(ch: Channel, on: Boolean, playing: Boolean, t: WbtvTheme, u: Float, rowH: Dp) {
+    val labelBg = when {
+        on -> Brush.horizontalGradient(listOf(t.sel, t.sel))
+        playing -> Brush.horizontalGradient(listOf(t.play1, t.play2))
+        else -> Brush.horizontalGradient(listOf(t.chan1, t.chan2))
+    }
+    Row(
+        Modifier.height(rowH).fillMaxWidth().padding(vertical = if (t.flat) 2.dp else 0.dp).background(labelBg)
+            .padding(horizontal = 8.dp * u),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp * u),
+    ) {
+        Text(
+            "${ch.number ?: ""}", color = if (on) t.selTxt else if (t.flat) t.txt else t.sel,
+            fontWeight = FontWeight.Bold, fontSize = (15 * u).sp, maxLines = 1, softWrap = false,
+            modifier = Modifier.widthIn(min = (28 * u).dp),
+        )
+        Text(
+            if (t.flat) ch.name.uppercase() else ch.name, color = if (on) t.selTxt else t.txt,
+            fontSize = (12.5f * u).sp, lineHeight = (14f * u).sp,
+            fontWeight = if (t.flat) FontWeight.ExtraBold else FontWeight.Normal,
+            maxLines = 2, overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** One track's box on the band: the grid's cell, with the time it started where a cell carries its episode. */
+@Composable
+private fun BandBox(t: WbtvTheme, u: Float, x: Float, w: Double, title: String, at: String, selected: Boolean, past: Boolean, live: Boolean) {
+    val gap = cellGap(t)
+    Box(
+        Modifier.offset(x = x.dp).width((w - gap).coerceAtLeast(2.0).toFloat().dp).fillMaxHeight().padding(vertical = 2.dp)
+            .clip(cellShape(t)).background(cellFill(t, selected, past))
+            .then(cellBorder(t, selected, live && !t.flat)),
+    ) {
+        Column(Modifier.padding(start = 6.dp * u, end = 4.dp, top = 2.dp * u)) {
+            Text(title.ifBlank { "Untitled" }, color = cellTxt(t, selected, past), fontWeight = FontWeight.Bold, fontSize = (12.5f * u).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(at, color = cellSub(t, selected), fontSize = (10.5f * u).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+// one vocabulary for a box on the guide, so the band's boxes are the grid's boxes
+private fun cellShape(t: WbtvTheme) = if (t.flat) RectangleShape else RoundedCornerShape(3.dp)
+private fun cellGap(t: WbtvTheme) = if (t.flat) 3f else 2f
+private fun cellFill(t: WbtvTheme, selected: Boolean, past: Boolean): Brush = when {
+    selected -> Brush.verticalGradient(listOf(t.sel, t.sel))
+    past -> Brush.verticalGradient(listOf(t.past, t.past))
+    else -> Brush.verticalGradient(listOf(t.cell, t.cell2))
+}
+private fun cellTxt(t: WbtvTheme, selected: Boolean, past: Boolean): Color = if (selected) t.selTxt else if (past) t.dim else t.txt
+private fun cellSub(t: WbtvTheme, selected: Boolean): Color = if (selected) t.selTxt.copy(alpha = .75f) else t.dim
+private fun cellBorder(t: WbtvTheme, selected: Boolean, live: Boolean): Modifier = when {
+    selected -> Modifier.border(2.dp, t.selLine, cellShape(t))
+    live -> Modifier.border(2.dp, t.accent.copy(alpha = .6f), cellShape(t))
+    else -> Modifier
 }
 
 // ------------------------------------------------------------------ guide grid
@@ -351,12 +401,13 @@ private fun MusicBandStrip(vm: AppVm, t: WbtvTheme, u: Float, chW: Dp) {
 @Composable
 private fun Guide(vm: AppVm, t: WbtvTheme, u: Float, totalW: Dp, modifier: Modifier) {
     val chW = (152f * u).dp   // the plate: a number and a name, not a fifth of the screen
-    val rowH = (46f * u).dp
-    val headH = (24f * u).dp
+    val rowH = (GuideLayout.ROW * u).dp
+    val headH = (GuideLayout.RULER * u).dp
     val dpPerMin = (totalW - chW).value / AppVm.SPAN_MIN.toFloat()
     val viewRel = animateFloatAsState(((vm.viewStart - vm.epgFrom)).toFloat(), tween(220), label = "scroll") // a State: read it late
     val listState = rememberLazyListState()
     val rulerTxt = if (t.rulerTxt != Color.Unspecified) t.rulerTxt else t.dim
+    val bands = vm.bandChannels()
 
     // keep the selected row on screen
     LaunchedEffect(vm.sel.ch, vm.channels.size) {
@@ -373,21 +424,32 @@ private fun Guide(vm: AppVm, t: WbtvTheme, u: Float, totalW: Dp, modifier: Modif
 
     Column(modifier.fillMaxWidth().background(t.bg)) {
         TimeRuler(vm, u, chW, headH, dpPerMin, viewRel, t, rulerTxt)
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
-                itemsIndexed(vm.channels, key = { _, c -> c.id }) { i, ch ->
-                    ChannelRow(vm, t, u, ch, i, chW, rowH, dpPerMin, viewRel)
+        // the screen below the ruler is divided before it is drawn: the band's rows first, then whole channel
+        // rows, and never a row the band's edge would cut (`GuideLayout`)
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val plan = GuideLayout.plan(maxHeight.value, vm.channels.size, bands.size, u)
+            Column(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxWidth().height(rowH * plan.gridRows)) {
+                    LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+                        itemsIndexed(vm.channels, key = { _, c -> c.id }) { i, ch ->
+                            ChannelRow(vm, t, u, ch, i, chW, rowH, dpPerMin, viewRel)
+                        }
+                    }
+                    // "now" marker: positioned and shown/hidden in the layout/draw phase, never by recomposing
+                    val nowX = { ((vm.nowSec - vm.epgFrom - viewRel.value) / 60.0 * dpPerMin).toFloat() }
+                    Box(
+                        Modifier.offset { IntOffset((chW + nowX().dp).roundToPx(), 0) }.width(2.dp).fillMaxHeight()
+                            .graphicsLayer { alpha = if (nowX() >= 0f) 1f else 0f }.background(t.now),
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                if (plan.bandVisible) {
+                    // the divider the band sits under, in the frame's own colour
+                    Box(Modifier.fillMaxWidth().height((GuideLayout.RULE * u).dp).background(t.frame))
+                    MusicBandStrip(vm, t, u, chW, plan.bandRows, rulerTxt)
                 }
             }
-            // "now" marker: positioned and shown/hidden in the layout/draw phase, never by recomposing
-            val nowX = { ((vm.nowSec - vm.epgFrom - viewRel.value) / 60.0 * dpPerMin).toFloat() }
-            Box(
-                Modifier.offset { IntOffset((chW + nowX().dp).roundToPx(), 0) }.width(2.dp).fillMaxHeight()
-                    .graphicsLayer { alpha = if (nowX() >= 0f) 1f else 0f }.background(t.now),
-            )
         }
-        // the music and radio channels, on their own band: one box per song at its own scale
-        if (vm.bandChannels().isNotEmpty()) MusicBandStrip(vm, t, u, chW)
     }
 }
 
@@ -400,7 +462,7 @@ private fun TimeRuler(vm: AppVm, u: Float, chW: Dp, headH: Dp, dpPerMin: Float, 
             var tick = (((vm.epgFrom + viewRel) / 1800).toLong() * 1800).toDouble()
             while (tick < vm.epgFrom + viewRel + AppVm.SPAN_MIN * 60 + 1800) {
                 val x = ((tick - vm.epgFrom - viewRel) / 60.0 * dpPerMin).toFloat()
-                if (x > -40) Text("| " + hm(tick), color = rulerTxt, fontSize = (12 * u).sp, fontWeight = FontWeight.Bold, modifier = Modifier.offset(x = x.dp).padding(top = 3.dp * u))
+                if (x > -40) Text("| " + Clock.hm(tick), color = rulerTxt, fontSize = (12 * u).sp, fontWeight = FontWeight.Bold, modifier = Modifier.offset(x = x.dp).padding(top = 3.dp * u))
                 tick += 1800
             }
         }
@@ -448,16 +510,15 @@ private fun ChannelRow(vm: AppVm, t: WbtvTheme, u: Float, ch: Channel, index: In
 private fun Cell(vm: AppVm, t: WbtvTheme, u: Float, p: Programme, selected: Boolean, w: Float, clipPad: Float, epgFrom: Double, dpPerMin: Float, viewRel: State<Float>) {
     val past by remember(p) { derivedStateOf { p.end <= vm.nowSec } }
     val live by remember(p) { derivedStateOf { p.airsAt(vm.nowSec) } }
-    val shape = if (t.flat) RectangleShape else RoundedCornerShape(3.dp)
-    val bg = when { selected -> Brush.verticalGradient(listOf(t.sel, t.sel)); past -> Brush.verticalGradient(listOf(t.past, t.past)); else -> Brush.verticalGradient(listOf(t.cell, t.cell2)) }
-    val txt = if (selected) t.selTxt else if (past) t.dim else t.txt
-    val sub = if (selected) t.selTxt.copy(alpha = .75f) else t.dim
-    val gap = if (t.flat) 3f else 2f
+    val shape = cellShape(t)
+    val txt = cellTxt(t, selected, past)
+    val sub = cellSub(t, selected)
+    val gap = cellGap(t)
     Box(
         Modifier.offset { IntOffset((((p.start - epgFrom - viewRel.value) / 60.0 * dpPerMin).toFloat() + gap / 2).dp.roundToPx(), 0) }
             .width((w - gap).coerceAtLeast(2f).dp).fillMaxHeight().padding(vertical = 2.dp)
-            .clip(shape).background(bg)
-            .then(if (selected) Modifier.border(2.dp, t.selLine, shape) else if (live && !t.flat) Modifier.border(2.dp, t.accent.copy(alpha = .6f), shape) else Modifier),
+            .clip(shape).background(cellFill(t, selected, past))
+            .then(cellBorder(t, selected, live && !t.flat)),
     ) {
         Column(Modifier.padding(start = (6f * u + clipPad.coerceAtLeast(0f)).dp, end = 4.dp, top = 2.dp * u)) {
             Text(p.title, color = txt, fontWeight = FontWeight.Bold, fontSize = (12.5f * u).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -542,11 +603,11 @@ private fun Osd(vm: AppVm, t: WbtvTheme, u: Float) {
                         Box(Modifier.weight(1f).height((8f * u).dp).clip(RoundedCornerShape(50)).background(t.dim.copy(alpha = .35f))) {
                             Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(t.accent))
                         }
-                        Text("$left min left  ·  until ${hm(end)}", color = t.txt, fontSize = (14 * u).sp)
+                        Text("$left min left  ·  until ${Clock.hm(end)}", color = t.txt, fontSize = (14 * u).sp)
                     }
                 } else Text("Adverts and announcements", color = t.txt, fontSize = (16 * u).sp, fontWeight = FontWeight.Bold)
-                if (nextTrk != null) Text("Next: ${nextTrk.title}   (${hm(nextTrk.start)})", color = t.dim, fontSize = (14 * u).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                else if (next != null) Text("Next: ${next.title}   (${hm(next.start)})", color = t.dim, fontSize = (14 * u).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (nextTrk != null) Text("Next: ${nextTrk.title}   (${Clock.hm(nextTrk.start)})", color = t.dim, fontSize = (14 * u).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                else if (next != null) Text("Next: ${next.title}   (${Clock.hm(next.start)})", color = t.dim, fontSize = (14 * u).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (vm.canSkip) {
                     // the pill is drawn only from the server's own `canSkip`: a break airing, both advert
                     // switches on, and at least two seconds left - so it is never drawn over a programme
@@ -615,13 +676,15 @@ private fun UpNextCard(vm: AppVm, t: WbtvTheme, u: Float) {
 // ------------------------------------------------------------------ the file's tracks menu (CC)
 
 /**
- * The Subtitles/Audio menu over a film: Off first, then every subtitle track on the left and every audio
- * stream on the right. The remote's arrows move between the two columns and inside one, and OK takes the cell;
- * `AppVm.trackKey` owns the choice, so a cell here is drawn from state rather than held in itself.
+ * The Subtitles/Audio menu over the picture: Off first, then every subtitle track on the left and every audio
+ * stream on the right. A film's rows come from `GET /vod/:id/tracks` and a channel's from the renditions its
+ * master lists, and both are the same `LiveTracks.TrackRows`, so this is one look and not two. The remote's
+ * arrows move between the two columns and inside one, and OK takes the cell; `AppVm.trackKey` owns the choice,
+ * so a cell here is drawn from state rather than held in itself.
  */
 @Composable
 private fun VodTracksMenu(vm: AppVm, t: WbtvTheme, u: Float) {
-    val tracks = vm.vodTracks
+    val rows = vm.menuRows
     Column(
         Modifier.fillMaxSize().padding(start = 48.dp * u, end = 48.dp * u, bottom = 120.dp * u),
         verticalArrangement = Arrangement.Bottom,
@@ -634,19 +697,15 @@ private fun VodTracksMenu(vm: AppVm, t: WbtvTheme, u: Float) {
             Row(Modifier.padding(top = 8.dp * u), horizontalArrangement = Arrangement.spacedBy(24.dp * u)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp * u)) {
                     Text("SUBTITLES", color = t.accent, fontSize = (11 * u).sp, fontWeight = FontWeight.Bold)
-                    TrackCell("Off", vm.vodMenuCol == 0 && vm.vodMenuSub == 0, t, u)
-                    tracks?.subs?.forEachIndexed { i, s ->
-                        val label = listOf(s.title, s.lang).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "Track ${i + 1}" }
-                        TrackCell(label, vm.vodMenuCol == 0 && vm.vodMenuSub == i + 1, t, u)
+                    rows.subs.forEachIndexed { i, s ->
+                        TrackCell(s.label, rows.col == 0 && rows.at == i, t, u)
                     }
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp * u)) {
                     Text("AUDIO", color = t.accent, fontSize = (11 * u).sp, fontWeight = FontWeight.Bold)
-                    if (tracks == null || tracks.audio.isEmpty()) {
-                        Text("The file names no audio stream", color = t.dim, fontSize = (12 * u).sp)
-                    }
-                    tracks?.audio?.forEachIndexed { i, a ->
-                        TrackCell(com.videodyne.VodRules.trackLabel(a), vm.vodMenuCol == 1 && vm.vodMenuAudio == i, t, u)
+                    if (rows.audio.isEmpty()) Text("No audio streams are listed", color = t.dim, fontSize = (12 * u).sp)
+                    rows.audio.forEachIndexed { i, a ->
+                        TrackCell(a.label, rows.col == 1 && rows.at == i, t, u)
                     }
                 }
             }

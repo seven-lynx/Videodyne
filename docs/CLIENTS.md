@@ -119,16 +119,15 @@ changing the channel, Enter inside the card watches that program, `Esc` closes i
 browsing while it is open. It has keyboard control that reads like a set-top box's remote (in fullscreen
 `↑`/`↓` change channel and `←`/`→` rewind or fast-forward; with the guide on screen all four arrows browse
 it; `−`/`+` volume, `,`/`.` seek, Enter, 0–9, Space, `S` to stop watching, `C` for subtitles, `L`, `F`, `G`,
-`[` `]`, `A` for the audio tracks a channel carries and `V` to cycle this player's own subtitle tracks) and an
+`[` `]`, `A` for the audio tracks a channel carries and `V` for this player's subtitle list) and an
 optional fullscreen-on-select mode.
 
 A live channel's audio is the picture's own list: `A` opens the renditions the master playlist advertises,
 the chosen one is heard on the next segment, and the language is posted to `POST /api/channels/:id/track` so a
 series starts its next episode on it - a film answers `once` and stores nothing. The answer appears beside the
 picture with an **Undo** (`U` or a click), which puts the picture back and, on a series, the language the press
-replaced; a press that wrote a series' first choice is undone by forgetting it. `V` cycles the subtitles the
-player itself draws: off, the first track, the next, and off again after the last, with a one-line label for
-each press and no layout shift. The live master carries one `TYPE=SUBTITLES` rendition per text track of the
+replaced; a press that wrote a series' first choice is undone by forgetting it. `V` opens the subtitles the player itself draws as a list: Off first, then every track the source carries,
+the one in force marked, and a row taken switches the picture. The live master carries one `TYPE=SUBTITLES` rendition per text track of the
 file airing - a sidecar beside it and every embedded text stream - each cut into WebVTT on the video's own
 segment boundaries, so `V` cycles a channel's tracks as it cycles a film's, and a piece with no text track (an
 ident, an advert) draws nothing. `C` stays the server's own subtitle mode, from the next program.
@@ -277,6 +276,12 @@ an AirPlay display could not be run from this Windows machine and remains the ph
   `GET /vod/:id/tracks`; choosing a stream re-asks the pipe at the place it left with `audio=` and
   `subs=off` (a direct file's audio is chosen through the player's own track override), and the choice a
   series was being watched with carries into its next episode by language and title rather than by index.
+  A channel's info key opens the same two columns without asking the server to draw them: the rows are the
+  audio and subtitle renditions the master playlist lists for what is airing, an audio row plays at once
+  through the player's track override and posts its language to `POST /api/channels/:id/track`, and the
+  banner offers the undo the answer allows - the old language put back when a series stored it, the first
+  choice forgotten when nothing was stored. A subtitle row is the player's own text override and is never
+  posted, Off clears it, and Back closes the menu with nothing taken.
   A film's rewind and fast-forward keys step its rate through 0.5x, 1x, 1.25x, 1.5x and 2x, the banner says
   the rate, and a pause or a seek keeps it; a live channel's rate is the catch-up band's and never this
   control's. An episode that ends draws a card naming the one after it, with **Play now** and **Cancel**:
@@ -288,10 +293,12 @@ an AirPlay display could not be run from this Windows machine and remains the ph
   the next lyric line are encoded into it), and the banner names the track and its art beside it.
   The phone's player draws a transport bar instead; a tap is the only thing that draws
   it, in the windowed pane and in fullscreen alike, and an up or down swipe in fullscreen steps to the
-  next or previous channel the way the TV's up and down keys do. A film's transport carries a **CC** chip
-  that opens **Subtitles and audio**: **Off**, each subtitle the server can serve as WebVTT and each audio
-  stream the probe found, from the same `GET /vod/:id/tracks` answer the television reads, and a tap on a row
-  takes it and re-asks the pipe at the place it left. The speed chip beside it says the rate in force and one
+  next or previous channel the way the TV's up and down keys do. A film's or a channel's transport carries
+  a **CC** chip that opens **Subtitles and audio**: **Off**, each subtitle the source carries and each audio
+  stream it lists, from the same answer the television reads - `GET /vod/:id/tracks` for a film, the master's
+  renditions for a channel - and a tap on a row takes it; a film re-asks the pipe at the place it left, and a
+  channel switches the player's own track, posting only the audio language, with the same undo the television
+  offers. The speed chip beside it says the rate in force and one
   press steps 0.5x, 1x, 1.25x, 1.5x and 2x, coming back round to 0.5x past the top; a pause, a seek and a
   source change keep it, and a live channel's rate is the catch-up band's and never the chip's. An episode
   that ends draws a card naming the one after it, with **Play now** and **Cancel**: Play starts it in the same
