@@ -22,6 +22,9 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `243b745` | 2026-12-27 | `show: 152-music-only/01-music-only-chips` | fix/android-phone-guide: a station chip draws station rows, not a band |
+| `c051b9c` | 2026-12-27 | `show: 152-music-only/01-music-only-chips` | fix/android-guide: a station answers only Music Videos and Radio |
+| `caa3e55` | 2026-12-27 | `no plan: gate-edit` | docs: commit-log rows for the badge count commit |
 | `f8c3ddf` | 2026-12-27 | `show: 131-badge-count/03-fold-again` | badges: the published count follows the fold after 147 closes |
 | `e14a750` | 2026-12-27 | `no plan: gate-edit` | docs: commit-log rows for the Android track menu commits |
 | `0c25942` | 2026-12-27 | `show: 149-android-tracks/01-menu` | the menu keeps one cursor, not four fields |
