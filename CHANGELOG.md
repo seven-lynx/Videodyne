@@ -37,6 +37,11 @@ here.
   and one now line. The desktop client is a window around this web UI, so it follows with no code of its
   own. Proved by `node --test test/guide-band.test.js` and `test/guide-chips-web.test.js`.
 
+- **The Roku station page keeps its key hint and shows each channel's whole number.** The line under the
+  hint that explained the box size is gone, and a station row's number column now grows with the widest
+  number on the page, so a four-digit station reads `4931` rather than `4...` while the name is the only
+  text that truncates. Proved by `test/roku-client.test.js` and `test/station-explainer.test.js`.
+
 - **The Roku guide draws a station page on the band's axis.** All, TV, Movies, Live, Networks, Genres and
   every group chip reject a station; Music Videos and Radio draw only station rows, under a 15-minute
   axis at 24 px a minute, with one now line across every row. Proved by `test/guide-chips-roku.test.js` and

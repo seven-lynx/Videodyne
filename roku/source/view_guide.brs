@@ -350,10 +350,11 @@ sub drawRow(g as object, t as object, row as dynamic, x as dynamic, y as dynamic
         numberColor = t.selTxt
         nameColor = t.selTxt
     end if
-    mkLine(g, x + 10, y + 2, 62, rowH - 4, ch.number.ToStr(), 22, numberColor)
+    numW = guideNumberWidth()
+    mkLine(g, x + 10, y + 2, numW, rowH - 4, ch.number.ToStr(), 22, numberColor)
     nameText = ch.name
     if t.flat then nameText = UCase(nameText)
-    mkLine(g, x + 76, y + 2, plateW - 84, rowH - 4, nameText, 20, nameColor)
+    mkLine(g, x + 10 + numW + 6, y + 2, plateW - numW - 26, rowH - 4, nameText, 20, nameColor)
     ' A music or radio row is the band's: its own scale, and one box per track rather than one per
     ' half-hour programme. The plate says which medium the row is on, because the axis under it is no
     ' longer the ruler's.
@@ -381,13 +382,17 @@ function guideBandFrom() as dynamic
     return guideNow() - guideBandBefore()
 end function
 
-' Is any row on screen the band's? The footer says so under the grid, because the axis there is the
-' band's and not the ruler's, and a viewer who is told nothing reads the boxes as the grid's cells.
-function guideBandShown() as boolean
+' The width the number column keeps for every row. A station's number is four digits (4931), and 22 px
+' MediumSystemFont draws a digit at about 15 px, so a fixed 62 px box cut it to "4..." while the name kept
+' its own room. The widest number on the page decides the column; the name takes what is left and is the
+' only text allowed to truncate.
+function guideNumberWidth() as integer
+    widest = 1
     for each ch in m.channels
-        if guideBandChannel(ch) then return true
+        n = Len(ch.number.ToStr())
+        if n > widest then widest = n
     end for
-    return false
+    return 15 * widest + 14
 end function
 
 ' One band row: the tracks of a music or radio programme, one box per track, clipped to the band's
@@ -519,9 +524,6 @@ sub drawGuideFooter(g as object, t as object)
     end if
     mkLine(g, guidePadX(), y + 4, guideWidth(), lineFor(16), hint, 16, t.dim)
     if m.canSkip and m.playingId > 0 then mkLine(g, guidePadX(), y + 4 + lineFor(16), guideWidth(), lineFor(16), "An advert break is on air on the channel you are watching - hold OK over the picture to cut it.", 16, t.accent)
-    ' The band's rows are on another scale, and the ruler above them is the grid's: without this line a
-    ' viewer reads a track box as a half-hour programme that disagrees with the times above it.
-    if guideBandShown() then mkLine(g, guidePadX(), y + 4 + 2 * lineFor(16), guideWidth(), lineFor(16), "Music and radio rows: one box per track from fifteen minutes back, at 24 pixels a minute.", 16, t.dim)
 end sub
 
 ' The one place the reason is drawn. It used to be drawn twice - here and on the scene's own label - and
