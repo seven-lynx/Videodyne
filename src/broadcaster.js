@@ -151,7 +151,8 @@ export function reapViewers({ viewers, paused = new Map(), now = Date.now(), idl
  * program still has the file open, and by then the segment has already left the playlist - so nothing would
  * ever ask again and the live folder would grow for the life of the channel. Park it, try again on the next
  * sync, and say so once when it never comes free: a leak nobody logged is a leak nobody can see. The folder
- * is removed when the channel stops, which is the backstop for a file that outlives every retry.
+ * is removed after the encoder reports close, one more time if the OS still holds it, and any folder a stopped
+ * run left is swept when the channel next tunes in.
  */
 export function createReaper({ rm = (file) => fs.rmSync(file, { force: true }), cap = PARKED_CAP, tries = PARKED_TRIES, log = (msg) => console.error(msg) } = {}) {
   const parked = new Map(); // file -> drain attempts still owed
@@ -215,6 +216,11 @@ export class Broadcaster {
     this.retire = createReaper(); // segments the OS would not release yet: see createReaper
     // start's wipe of this.dir: injected by a test, because a folder a player still holds cannot be made on demand
     this.rm = (d) => fs.rmSync(d, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+    // How long stop() waits for the encoder to report close before it tries the folder anyway, and how long
+    // a folder the OS still holds is left before one more attempt. A test shortens both.
+    this.stopHoldMs = 2000;
+    this.stopDelayMs = 500;
+    this.stopRetryMs = 5000;
     this.streamTime = 0; this.stopped = false;
     this.skipTo = 0; // set by skipBreak(): the instant the loop should carry on from after a cut break
     // What the picture was at a media time, one entry per encoded piece and in the same clock the player's
@@ -251,6 +257,7 @@ export class Broadcaster {
     // folder still will not go take the next number instead of throwing - a folder that cannot be cleaned must not
     // cost the channel.
     if (!clearLiveFolder(this.dir, { rm: this.rm, id: this.id })) this.nextFolder();
+    this.sweepSiblings();
     fs.mkdirSync(this.dir, { recursive: true });
     const kind = this.db.prepare('SELECT kind FROM channels WHERE id=?').get(this.id)?.kind;
     (kind === 'live' ? this.loopLive() : this.loop()).catch((e) => console.error(`[ch${this.id}] broadcaster crashed`, e));
@@ -291,6 +298,54 @@ export class Broadcaster {
 
   dlog(...a) { if (process.env.VIDEODYNE_DEBUG || process.env.WBTV_DEBUG) console.log(`[bc ${this.tag}]`, ...a); }
 
+  /** A timer that does not keep the process alive on its own; a test can still await its effect. */
+  defer(fn, ms) {
+    const timer = setTimeout(fn, ms);
+    timer.unref?.();
+    return timer;
+  }
+
+  /**
+   * Remove this run's folder. A handle the OS still holds is retried once after `stopRetryMs` before the
+   * folder is called left behind: a single attempt is what let a 40 MB folder survive build 31's proof.
+   */
+  removeFolder() {
+    try {
+      this.rm(this.dir);
+      return;
+    } catch (err) {
+      if (err?.code !== 'EBUSY' && err?.code !== 'EPERM') {
+        console.error(`[ch${this.id}] live ${this.dir} could not be removed (${err?.code || err})`);
+        return;
+      }
+    }
+    this.defer(() => {
+      try { this.rm(this.dir); }
+      catch (err) { console.error(`[ch${this.id}] live folder ${this.dir} left behind: ${err?.code || err}`); }
+    }, this.stopRetryMs);
+  }
+
+  /**
+   * The channel's other live folders, from instances that have stopped: this is the backstop the one-shot
+   * stop removal could not be. `tuneIn` keeps one Broadcaster per channel, so a sibling is never live; a
+   * folder still held is skipped rather than reported, because the stop that owns it owes the retry.
+   */
+  sweepSiblings() {
+    const parent = path.dirname(this.dir);
+    const mine = path.basename(this.dir);
+    let entries;
+    try { entries = fs.readdirSync(parent, { withFileTypes: true }); } catch { return; }
+    for (const entry of entries) {
+      if (!entry.isDirectory() || entry.name === mine || !entry.name.startsWith(`${this.id}_`)) continue;
+      try { this.rm(path.join(parent, entry.name)); }
+      catch (err) {
+        if (err?.code !== 'EBUSY' && err?.code !== 'EPERM') {
+          console.error(`[ch${this.id}] stale live folder ${path.join(parent, entry.name)} could not be removed (${err?.code || err})`);
+        }
+      }
+    }
+  }
+
   stop() {
     if (this.stopped) return;
     this.dlog('stop', String(new Error().stack).split('\n').slice(2, 4).join(' <- ').replace(/\s+/g, ' '));
@@ -298,11 +353,18 @@ export class Broadcaster {
     this.timeline = []; // a stopped channel is on nothing: `watching` answers no advert rather than a stale one
     clearInterval(this.reaper); clearInterval(this.warmTimer);
     try { this.proc?.kill('SIGKILL'); } catch { /* gone */ }
-    // the folder is the backstop for a file no retry could free: it must not throw out of a timer
-    setTimeout(() => {
-      try { fs.rmSync(this.dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }); }
-      catch (err) { console.error(`[ch${this.id}] live folder ${this.dir} left behind: ${err?.code || err}`); }
-    }, 500);
+    // The encoder is what holds the segment files open. Delete only after it reports close, with a cap for a
+    // child that never reports; a folder that survives the retry is swept when the channel next tunes in.
+    const remove = () => this.removeFolder();
+    const child = this.proc;
+    if (child && child.exitCode == null && typeof child.once === 'function') {
+      let done = false;
+      const go = () => { if (!done) { done = true; remove(); } };
+      child.once('close', go);
+      this.defer(go, this.stopHoldMs);
+    } else {
+      this.defer(remove, this.stopDelayMs);
+    }
     this.onStop?.(this.id);
   }
 

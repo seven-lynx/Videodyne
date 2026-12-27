@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -144,6 +145,99 @@ test('a live folder the OS will not release is left behind and the channel start
     } finally {
       b2.stop();
     }
+  } finally {
+    db.close?.();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// The observed leak: a run stopped while the OS held one of its files, the single removal attempt logged the
+// failure, and the next tune-in took a new folder number and never looked at the old one. The folder sat at 89
+// files and 40 MB. A stopped instance is never in `live` (tuneIn keeps one broadcaster per channel), so the
+// siblings a start sees are exactly the folders its predecessors left.
+test('a live folder a stopped run left behind is swept when the channel starts in its next folder', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-sweep-'));
+  const db = openDb(dir);
+  try {
+    const live = path.join(dir, 'live');
+    const stale = path.join(live, '1_1');
+    fs.mkdirSync(stale, { recursive: true });
+    fs.writeFileSync(path.join(stale, 'r1_00000.ts'), 'x');
+    const b = new Broadcaster(db, 1);
+    b.dir = path.join(live, '1_2');
+    b.loop = async () => { /* this case measures the folder, not the schedule */ };
+    b.stopDelayMs = 0;
+    b.start();
+    try {
+      assert.equal(fs.existsSync(stale), false, 'the stopped run\'s folder is gone');
+      assert.equal(fs.existsSync(b.dir), true, 'the channel still starts in its own folder');
+    } finally {
+      b.stop();
+    }
+  } finally {
+    db.close?.();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// One removal attempt is the bug: the Windows handle can outlive `maxRetries` by a moment, and the failure
+// was final. The injected rm is the removal the class uses, so the retry is held without a real lock.
+test('a folder the OS holds at the first stop attempt is retried before it is called left behind', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-retry-'));
+  const db = openDb(dir);
+  try {
+    const b = new Broadcaster(db, 1);
+    b.dir = path.join(dir, 'live', '1_1');
+    fs.mkdirSync(b.dir, { recursive: true });
+    fs.writeFileSync(path.join(b.dir, 'r1_00000.ts'), 'x');
+    b.proc = null;
+    b.stopDelayMs = 0;
+    b.stopRetryMs = 10;
+    let attempts = 0;
+    b.rm = () => {
+      attempts++;
+      if (attempts === 1) throw Object.assign(new Error('still open'), { code: 'EPERM' });
+      fs.rmSync(b.dir, { recursive: true, force: true });
+    };
+    b.stop();
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    assert.equal(attempts, 2, 'the held folder is attempted a second time');
+    assert.equal(fs.existsSync(b.dir), false, 'the second attempt removed it');
+  } finally {
+    db.close?.();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// The direct cause: stop() deleted 500 ms after SIGKILL, while the encoder was the program holding the files.
+// Waiting for its close is the event that says the handles are gone; the cap covers a child that never reports.
+test('stop removes the folder only after the encoder reports close', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-close-'));
+  const db = openDb(dir);
+  try {
+    const b = new Broadcaster(db, 1);
+    b.dir = path.join(dir, 'live', '1_1');
+    fs.mkdirSync(b.dir, { recursive: true });
+    fs.writeFileSync(path.join(b.dir, 'r1_00000.ts'), 'x');
+    const child = new EventEmitter();
+    child.exitCode = null;
+    child.kill = () => { /* the close event is what this case measures */ };
+    b.proc = child;
+    b.stopDelayMs = 0;
+    b.stopHoldMs = 80;
+    b.stopRetryMs = 10;
+    let open = true;
+    b.rm = () => {
+      if (open) throw Object.assign(new Error('still open'), { code: 'EPERM' });
+      fs.rmSync(b.dir, { recursive: true, force: true });
+    };
+    b.stop();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal(fs.existsSync(b.dir), true, 'the folder is not removed while the encoder may hold it');
+    open = false;
+    child.emit('close');
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    assert.equal(fs.existsSync(b.dir), false, 'the close event is what lets the removal proceed');
   } finally {
     db.close?.();
     fs.rmSync(dir, { recursive: true, force: true });

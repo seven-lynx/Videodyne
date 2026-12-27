@@ -17,6 +17,12 @@ here.
   zip's manifest equals main's, fails when the zip is below main, and for a new bump above main reads the
   build the television holds from `docs\notes\roku-test-build-handoff.md` and fails if the bump is not above
   it. A source newer than the zip still fails. Proved by `node --test test\roku-package-check.test.js`.
+- **A stopped channel's live folder is reclaimed on Windows.** `stop()` killed ffmpeg, waited 500 ms, and
+  made one folder removal; a handle that outlived that window left the folder behind for good, because the
+  next tune-in took a new folder number and never looked at the old one. A proof run left 89 files and 40 MB
+  this way. The removal now waits for the encoder's `close`, retries a held folder once, and the next
+  tune-in sweeps this channel's other folders. Proved by `node --test test\livecleanup.test.js`, and by a
+  held handle that reproduces `left behind: EPERM` and is reclaimed on the next tune-in.
 
 - **The Roku's live line says what the box actually reports.** `stream=0x0` was a read of `width` and
   `height` off `streamInfo`, a field that carries neither, so the line printed a resolution that was never
