@@ -55,6 +55,9 @@ export const SHARED = Object.freeze({
   g: ['guide'], G: ['guide'],
   s: ['stop'], S: ['stop'],
   c: ['subtitles'], C: ['subtitles'],
+  v: ['subtitles-cycle'], V: ['subtitles-cycle'], // the key VLC gives the same list: off, each track, off again
+  a: ['audio'], A: ['audio'], // the channel's own audio tracks (the choice is stored on a series, A2)
+  u: ['undo-audio'], U: ['undo-audio'], // the last audio switch, while its message is still up
   m: ['mute'], M: ['mute'],
   i: ['info'], I: ['info'],
 });
@@ -109,7 +112,7 @@ export const ONDEMAND = Object.freeze({
  * here (a filter is a predicate over a channel), nor `,`/`.`'s channel step, nor the info card, and `G`
  * is, because leaving the library for the guide is the one thing a viewer will press.
  */
-const GRID_SHARED = new Set(['volume', 'seek', 'pause', 'stop', 'subtitles', 'fullscreen', 'mute', 'guide']);
+const GRID_SHARED = new Set(['volume', 'seek', 'pause', 'stop', 'subtitles', 'subtitles-cycle', 'audio', 'undo-audio', 'fullscreen', 'mute', 'guide']);
 
 /**
  * A file playing (ODPL D9). The arrows scrub the film instead of moving a selection behind it, and OK is

@@ -11,6 +11,10 @@ title. `-` means the client does not have it; every such cell has a line under `
 says `stated` and quotes the reason `docs/CLIENTS.md` already gives. A reason that document does not
 state is a gap, not a divergence.
 
+The last two rows were added 2026-12-26 with `07-atrk/07-a4`, after the owner put the audio switcher on
+every client and asked for a subtitle-cycle key: the web is the first implementation, and the three
+client lines under `## Gaps` name the files each will touch. The rest of this page is the 2026-12-25 audit.
+
 Paths are shortened: `source/` is `roku/source/`, `components/` is `roku/components/`, `tv/`, `phone/`
 and `main/` are the three `android/app/src/` source sets, and `../build.gradle.kts` is
 `android/app/build.gradle.kts`.
@@ -57,6 +61,8 @@ paths it names are under `public/`.
 | The radio screen: cover art, now playing, live waveform, lyrics | `public/app.js` | `source/player.brs` - the server's own encoded picture, played like any channel | `tv/ui/Screens.kt` (the banner; the picture is the server's) | - gap |
 | Next song beside Skip Ads on a music or radio rotation | `public/app.js` | `source/player.brs`, `source/view_osd.brs` | `tv/ui/Screens.kt`, `main/java/com/videodyne/Api.kt` | - gap |
 | The subtitle and audio menu for the file being played | `public/app.js`, `GET /vod/:id/tracks` | `source/player.brs`, `source/view_osd.brs` - over `/vod/:id/hls/master.m3u8`, which now carries the choice | `tv/ui/Screens.kt`, `main/java/com/videodyne/Vod.kt` | - gap |
+| A channel's audio tracks switched while it plays, the language stored on the series, and the undo | `public/app.js`, `public/player-tracks.js`, `POST /api/channels/:id/track` | - gap | - gap | - gap |
+| A key that cycles this player's own subtitle tracks: off, each track, off again | `public/app.js`, `public/player-tracks.js` | - gap | - gap | - gap |
 | Playback speed, 0.5x to 2x | `public/app.js` | - stated: a `Video` node has no playback rate (the latency-ceiling bullet) | `main/java/com/videodyne/LiveRules.kt`, `tv/ui/Screens.kt` | - gap |
 | Up next in 10s with Play now and Cancel at the end of an episode | `public/app.js` | `source/player.brs`, `source/view_osd.brs`, `source/library.brs` - the card stands until it is answered, no countdown | `tv/ui/Screens.kt`, `main/java/com/videodyne/Models.kt` | - gap |
 | The two channel-assignment switches, `channelOverlap` and `duplicateItems` | `public/app.js` (Setup) | `source/settings.brs`, `source/settings_act.brs` | `tv/ui/Screens.kt`, `main/java/com/videodyne/Models.kt` | - gap |
@@ -148,13 +154,27 @@ implementation. None of these has a reason in `docs/CLIENTS.md`.
 
 ### Roku
 
+- **A channel's audio switch and the subtitle cycle.** The keys are `roku/source/keys_player.brs` (one case
+a remote can reach), the renditions to switch are already in the master the channel plays over
+(`roku/source/player.brs` knows the playlist and its `?r=` renditions), the language post is `roku/source/api.brs`,
+and the label belongs in `roku/source/view_osd.brs` beside the banner the channel already draws. The reference
+is `public/player-tracks.js`.
 
 ### Android TV
 
+- **A channel's audio switch and the subtitle cycle.** `main/java/com/videodyne/AppVm.kt` holds `onKey` and the
+player's state, `tv/ui/Screens.kt` draws the list over the picture and the banner's one line, and the language
+is posted through the `Api` class the file already uses; a film's own menu in the same two files is the shape
+to follow (`vodMenuCol`, `vodMenuAudio`). The reference is `public/player-tracks.js`.
+
 Every Android TV line the audit found is closed in `139-tv-parity-fixes`; the one it keeps is stated in
-`docs/CLIENTS.md`.
+`docs/CLIENTS.md`. The two rows this page gained on 2026-12-26 are not among them.
 
 ### Android phone
+
+- **A channel's audio switch and the subtitle cycle.** `main/java/com/videodyne/AppVm.kt` for the state and the
+post, `phone/ui/PhoneScreens.kt` for the pane's own list and label - the phone draws a transport bar rather
+than keys, so the cycle is a chip there. The reference is `public/player-tracks.js`.
 
 Every Android phone line the audit found is closed in `140-phone-parity-fixes`; the one it keeps - the grid
 behind a rail's **See all** - is stated in `docs/CLIENTS.md`.

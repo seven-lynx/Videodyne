@@ -2,6 +2,7 @@ import { resolveKey, VOLUME_STEP } from './keymap.js'; // the key table and the 
 import { playLabel, fmtClock } from './playstate.js'; // the badge's one word, from the two facts the element cannot say
 import * as od from './ondemand.js'; // the library view: the grid, its detail pages and the series page
 import { MUSIC_PX, BAND_TICK, BAND_BEFORE, BAND_AFTER, bandChannels, bandCells } from './guideband.js'; // the Music band's own scale
+import { audioRows, audioLabel, trackBody, undoAction, nextSubtitle, subtitleLabel, subtitleRows } from './player-tracks.js'; // the audio list and the subtitle cycle
 
 // replaceChildren stringifies null/arrays; make it behave like h() children
 const _rc = Element.prototype.replaceChildren;
@@ -1245,6 +1246,7 @@ async function tune(ci) {
     S.hls = hls;
     hls.loadSource(url); hls.attachMedia(video);
     hls.on(Hls.Events.MANIFEST_PARSED, () => wantPlay());
+    hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, () => { if (S.hls === hls) paintTransport(); }); // the A list exists from here
     hls.on(Hls.Events.LEVEL_UPDATED, () => { if (S.hls === hls) hopPastBreak(); }); // a skipped break: see resumeAt
     hls.on(Hls.Events.ERROR, (_, d) => {
       if (!d.fatal || S.hls !== hls) return; // not this channel any more
@@ -1274,6 +1276,7 @@ function leave() {
   if (odTrackEl) { odTrackEl.remove(); odTrackEl = null; }
   tracksOpen = false;
   trackMenuEl?.classList.remove('show');
+  audioPick = null; hideAudioToast(); // the toast described the picture we are leaving
   resumePrompt = null; paintResumePrompt();
   hideNextUp(); nextUpFor = null; // an offer belongs to the stop that ended, not to what plays next (N1)
 }
@@ -1445,6 +1448,132 @@ async function toggleSubtitles() {
   try { await put({ subtitleMode: next }); } catch (e) { say(`Subtitles: ${e.message}`); return; }
   say(next === 'off' ? 'Subtitles off (the whole server), from the next program'
     : `Subtitles ${next === 'always' ? 'always' : 'only when the audio is not your language'} (the whole server), from the next program`);
+}
+
+// ---- the audio switch on a live channel (A): the master lists every track the channel carries (see
+// "The pause / rewind window" in docs/BROADCAST.md), so the menu is the picture's own list and hls.js does the
+// switching. The press also tells the server which language the viewer wants (A2): a series keeps it for its
+// next episode, and a film answers `once` and stores nothing.
+let audioPick = null; // the switch the toast's Undo puts back: { channel, before, movie, saved }
+let audioToastEl = null, audioToastTimer;
+let trkMenuKey = ''; // what the live audio panel last drew, so a timeupdate repaint rebuilds nothing
+
+/** The renditions the live picture offers, or null where the browser exposes none. */
+function liveAudio() {
+  const hls = S.hls;
+  if (hls?.audioTracks?.length) {
+    return { rows: audioRows(hls.audioTracks), at: hls.audioTrack, set: (i) => { hls.audioTrack = i; } };
+  }
+  const own = video.audioTracks;
+  if (own?.length) {
+    const list = [...own];
+    return {
+      rows: audioRows(list.map((t) => ({ name: t.label, lang: t.language }))),
+      at: list.findIndex((t) => t.enabled),
+      set: (i) => { list.forEach((t, k) => { t.enabled = k === i; }); },
+    };
+  }
+  return null;
+}
+
+/** `A`: the tracks the picture carries, in the master's own order. A film's audio is the CC menu's. */
+function toggleAudioMenu() {
+  if (S.playingVod) { say("A film's audio is in the CC menu"); return; }
+  if (S.playing == null) return;
+  const a = liveAudio();
+  if (!a) { say('Audio: this browser lists no tracks'); return; }
+  if (a.rows.length < 2) { say(`Audio: ${audioLabel(a.rows[0])}, the only track`); return; }
+  tracksOpen = !tracksOpen;
+  paintTransport();
+}
+
+/** The live channel's audio list, in the same panel a film's Subtitles/Audio menu uses. */
+function audioMenu(a) {
+  return h('div', { class: 'trkmenu' }, h('div', { class: 'trkcol' },
+    h('h4', {}, 'Audio'),
+    ...a.rows.map((r) => h('button', { class: `trk ${r.index === a.at ? 'on' : ''}`, onclick: () => pickAudio(r.index) }, audioLabel(r)))));
+}
+
+/** A row taken: switch the picture, then tell the server; the toast carries the undo. */
+async function pickAudio(index) {
+  const a = liveAudio();
+  const row = a?.rows[index];
+  if (!row) return;
+  const before = a.rows[a.at] || null;
+  a.set(index);
+  tracksOpen = false;
+  paintTransport();
+  // A track with no language is a title alone: there is nothing the server could store or compare.
+  const body = trackBody(row);
+  if (!body) { say(`Audio: ${audioLabel(row)}`); return; }
+  const movie = !!currentOf(playingChannel(), Date.now() / 1000 - behindSec())?.movie;
+  try {
+    const r = await api(`/api/channels/${S.playing}/track`, { method: 'POST', body });
+    audioPick = { channel: S.playing, before, movie, saved: r.saved };
+    audioToast(`Audio: ${audioLabel(row)} · ${r.saved === 'show' ? 'saved for this series' : 'this program only'}`);
+  } catch (e) {
+    say(`Audio: ${audioLabel(row)} · ${e.message}`); // the picture switched; only the save was refused
+  }
+}
+
+/** The press's answer beside the picture, with the Undo a wrong one needs (`U` or a click). */
+function audioToast(text) {
+  if (!audioToastEl) {
+    audioToastEl = h('div', { class: 'audiotoast', role: 'status' },
+      h('span', { class: 'audiotoast-msg' }),
+      h('button', { class: 'audiotoast-undo', onclick: () => undoAudio() }, 'Undo'));
+    $('#player').append(audioToastEl);
+  }
+  audioToastEl.firstChild.textContent = text;
+  audioToastEl.classList.add('show');
+  clearTimeout(audioToastTimer);
+  audioToastTimer = setTimeout(hideAudioToast, 8000);
+}
+function hideAudioToast() { clearTimeout(audioToastTimer); audioToastEl?.classList.remove('show'); }
+
+/** `U`, or the toast's own button: the picture goes back, and the server's answer with it. */
+function undoAudio() {
+  const p = audioPick;
+  if (!p) return;
+  audioPick = null;
+  hideAudioToast();
+  const a = liveAudio();
+  if (a && p.channel === S.playing) a.set(p.before ? p.before.index : Math.max(0, a.at || 0));
+  const back = undoAction(p);
+  if (back) api(`/api/channels/${p.channel}/track`, { method: back.method, body: back.body }).catch(() => {});
+  say(`Audio: ${p.before ? audioLabel(p.before) : 'undone'}`);
+  paintTransport();
+}
+
+// ---- the subtitle cycle (V, the key VLC gives the same list): off, then each track the source carries, then
+// off again. A film's tracks come from `GET /vod/:id/tracks` and the page draws the one it chose; a channel's
+// are the master's SUBTITLES renditions, which the live path does not write yet - so the press says that
+// rather than promising a track nothing carries. Nothing is stored: the plan answers Q3 with "audio only",
+// and the choice still carries into the next episode through `carryTracks`.
+function liveSubs() {
+  const h = S.hls;
+  if (!h?.subtitleTracks?.length) return null;
+  return {
+    rows: subtitleRows(h.subtitleTracks),
+    at: h.subtitleTrack >= 0 ? h.subtitleTrack : null,
+    set: (i) => { h.subtitleTrack = i == null ? -1 : i; h.subtitleDisplay = i != null; },
+  };
+}
+function cycleSubtitles() {
+  if (S.playingVod) {
+    const rows = subtitleRows(S.playingVod.tracks?.subs || []);
+    if (!rows.length) { say('Subtitles: none in this file'); return; }
+    const at = nextSubtitle(S.playingVod.sel?.sub ?? null, rows.length);
+    odPickSub(at);
+    say(at == null ? 'Subtitles: off' : subtitleLabel(rows[at]));
+    return;
+  }
+  if (S.playing == null) { say('Subtitles: nothing playing'); return; }
+  const live = liveSubs();
+  if (!live) { say('Subtitles: not available on this channel'); return; }
+  const at = nextSubtitle(live.at, live.rows.length);
+  live.set(at);
+  say(at == null ? 'Subtitles: off' : subtitleLabel(live.rows[at]));
 }
 
 // ---- the player's info box: channel or film, what's on, the buttons, and pause/rewind state. It owns the
@@ -1797,10 +1926,18 @@ function paintTransport() {
   const el = transportBar(), film = !!S.playingVod, live = S.playing != null;
   el.classList.toggle('show', (film || live) && (!!document.fullscreenElement || film));
   const menu = trackMenu();
-  const showMenu = tracksOpen && film && !!S.playingVod?.tracks;
-  if (!film) tracksOpen = false;
-  if (showMenu) menu.replaceChildren(od.tracksMenu(h, S.playingVod.tracks, S.playingVod.sel, odTracksFx()));
-  menu.classList.toggle('show', showMenu);
+  const filmMenu = tracksOpen && film && !!S.playingVod?.tracks;
+  const audio = tracksOpen && live && !film ? liveAudio() : null;
+  const liveMenu = !!audio && audio.rows.length > 1;
+  if (!film && !live) tracksOpen = false;
+  if (filmMenu) {
+    trkMenuKey = '';
+    menu.replaceChildren(od.tracksMenu(h, S.playingVod.tracks, S.playingVod.sel, odTracksFx()));
+  } else if (liveMenu) {
+    const key = `${audio.at}|${audio.rows.map(audioLabel).join('|')}`; // a new run can carry another set of tracks
+    if (key !== trkMenuKey) { trkMenuKey = key; menu.replaceChildren(audioMenu(audio)); }
+  } else trkMenuKey = '';
+  menu.classList.toggle('show', filmMenu || liveMenu);
   if (!film && !live) return;
   transportEls.play.textContent = video.paused ? '▶' : '⏸';
   transportEls.play.title = video.paused ? 'Play (Space)' : 'Pause (Space)';
@@ -1960,6 +2097,9 @@ addEventListener('keydown', (e) => {
     case 'guide': if (S.mode === 'ondemand') setMode('guide'); else exitFullscreen(); break;
     case 'stop': stopPlaying(); break;
     case 'subtitles': toggleSubtitles(); break;
+    case 'subtitles-cycle': cycleSubtitles(); break;
+    case 'audio': toggleAudioMenu(); break;
+    case 'undo-audio': undoAudio(); break;
     case 'speed': odSetSpeed(act.step); break;
     case 'next-episode': if (nextUpOpen) startNextEpisode(); break;
     case 'cancel-next': cancelNextUp(); break;
@@ -1985,6 +2125,14 @@ addEventListener('keydown', (e) => {
 // A rail's page is measured from the window, so a resize re-measures instead of waiting for the next key
 // press to notice the posters no longer fit (ODPL A1).
 addEventListener('resize', () => { if (S.mode === 'ondemand' && S.ond.view === 'rails') renderGuide(); });
+
+// The keyboard strip under the guide names the keys this page answers, and `public/index.html` is brand-owned
+// (the transport is built here for the same reason), so the two keys this page adds are drawn beside it.
+const keyStrip = $('footer.keys');
+if (keyStrip) {
+  const quit = $('#tvExit');
+  for (const [key, word] of [['A', 'audio'], ['V', 'subs cycle']]) keyStrip.insertBefore(h('span', {}, h('b', {}, key), ` ${word}`), quit);
+}
 
 // clock + periodic refresh
 setInterval(() => {
