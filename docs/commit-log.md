@@ -22,6 +22,8 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `88005bc` | 2026-12-27 | `show: 150-subtitle-list/01-web` | poll the master until the subtitle group appears |
+| `81fa16e` | 2026-12-27 | `show: 150-subtitle-list/01-web` | subtitles are a list, not a cycle |
 | `694bb6e` | 2026-12-27 | `no plan: gate-edit` | docs: commit-log rows for the Android band, clock and desktop guide commits |
 | `c3a9ff7` | 2026-12-27 | `show: feat/web-guide-rows` | fewer, taller channel rows on the desktop guide |
 | `68935eb` | 2026-12-27 | `show: fix/android-guide` | the phone's band takes the phone guide's own type |

@@ -1221,7 +1221,14 @@ function guardDrift() {
   h.config.maxLiveSyncPlaybackRate = viewerBehind ? 1 : DRIFT_RATE;
 }
 /** Safari and iOS play HLS in the element itself; hls.js is only the fallback where the browser cannot. */
-const nativeHls = () => !!(video.canPlayType && video.canPlayType('application/vnd.apple.mpegurl'));
+/**
+ * hls.js wherever it can be, the element only where it cannot (iOS has no MediaSource). `canPlayType` alone is
+ * the wrong test: Chrome 161 answers "maybe" for `application/vnd.apple.mpegurl` and then plays the stream
+ * through its own demuxer with no track list at all - no audio renditions to switch, no subtitles to list. A
+ * browser that only *claims* to support HLS was taking the picture away from hls.js, which is where the lists
+ * come from.
+ */
+const nativeHls = () => !window.Hls?.isSupported?.() && !!(video.canPlayType && video.canPlayType('application/vnd.apple.mpegurl'));
 let subsPoll = null; // the poll of a master that carried no subtitle renditions yet: see tune()
 async function tune(ci) {
   const ch = S.channels[ci];

@@ -116,7 +116,8 @@ test('the page imports the decisions instead of keeping a second copy', () => {
   assert.match(web, /hls\.audioTrack = i;/, 'the switch is not hls.js\'s own');
   assert.match(web, /api\(`\/api\/channels\/\$\{S\.playing\}\/track`, \{ method: 'POST', body \}\)/, 'a press is heard and never stored');
   assert.match(web, /const back = undoAction\(p\);/, 'the undo is decided here, not by the page');
-  assert.match(web, /tries >= 10/, 'the master is re-read until the subtitle group appears, not once');
+  assert.match(web, /const nativeHls = \(\) => !window\.Hls\?\.isSupported\?\.\(\) && !!\(video\.canPlayType/, 'hls.js is used wherever it can be, and the element only where it cannot');
+  assert.doesNotMatch(web, /const nativeHls = \(\) => !!\(video\.canPlayType/, 'a bare canPlayType is not the test: Chrome 161 answers maybe for the mpegurl type and then has no track list at all');
   assert.match(web, /subsPoll = setTimeout\(look, 3000\)/, 'the re-read is a poll every three seconds');
   assert.doesNotMatch(web, /subsRetry/, 'a single timed re-read cannot know when the extraction finished');
   assert.doesNotMatch(web, /cycleSubtitles|nextSubtitle/, 'the cycle is gone, not merely unreferenced');
