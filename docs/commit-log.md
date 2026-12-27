@@ -22,6 +22,7 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `e14a750` | 2026-12-27 | `no plan: gate-edit` | docs: commit-log rows for the Android track menu commits |
 | `0c25942` | 2026-12-27 | `show: 149-android-tracks/01-menu` | the menu keeps one cursor, not four fields |
 | `f244a32` | 2026-12-27 | `show: 149-android-tracks/01-menu` | a gate that refuses "cycle" about subtitles |
 | `66bd31a` | 2026-12-27 | `show: 149-android-tracks/01-menu` | one menu for a film and for a channel, drawn from the same rows |
