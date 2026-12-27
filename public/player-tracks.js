@@ -71,6 +71,28 @@ export function subtitleMenu(rows = [], current = null) {
   ];
 }
 
+/** One row of a track menu, and its title line: the measures the panel's own height is built from. */
+export const PANEL_ROW = 34;
+/** The row a short picture gets: three tracks and Off have to fit a 1366x768 pane. */
+export const PANEL_ROW_SHORT = 28;
+/** Below this pane height the rows tighten, because a laptop pane is smaller than a television's. */
+export const PANEL_SHORT = 260;
+export const PANEL_HEAD = 24;
+/** The picture's bottom edge the panel clears: the transport's own height and a little air. */
+export const PANEL_INSET = 64;
+
+/** The row height this pane gets. */
+export const panelRow = (paneHeight) => ((Number(paneHeight) || 0) < PANEL_SHORT ? PANEL_ROW_SHORT : PANEL_ROW);
+
+/**
+ * How tall the panel may be in a picture [paneHeight] tall: the pane less the transport's edge. A list that
+ * needs more than this scrolls inside the panel rather than running off the picture.
+ */
+export const panelLimit = (paneHeight) => Math.max(PANEL_HEAD + panelRow(paneHeight), (Number(paneHeight) || 0) - PANEL_INSET);
+
+/** Whether [rows] tracks plus the Off row fit without scrolling, at the row height this pane gets. */
+export const panelFits = (paneHeight, rows) => PANEL_HEAD + panelRow(paneHeight) * (Number(rows) + 1) <= panelLimit(paneHeight);
+
 /** A row's own words, without the `Subtitles:` prefix the banner adds. */
 export function subtitleRowLabel(row) {
   const words = row ? [row.title || row.name, row.lang].filter(Boolean).join(' · ') : '';

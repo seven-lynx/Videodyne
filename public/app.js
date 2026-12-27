@@ -2,7 +2,7 @@ import { resolveKey, VOLUME_STEP } from './keymap.js'; // the key table and the 
 import { playLabel, fmtClock } from './playstate.js'; // the badge's one word, from the two facts the element cannot say
 import * as od from './ondemand.js'; // the library view: the grid, its detail pages and the series page
 import { MUSIC_PX, BAND_TICK, BAND_BEFORE, BAND_AFTER, bandChannels, bandCells } from './guideband.js'; // the Music band's own scale
-import { audioRows, audioLabel, trackBody, undoAction, subtitleMenu, subtitleRowLabel, subtitleLabel, subtitleRows } from './player-tracks.js'; // the audio list and the subtitle list
+import { audioRows, audioLabel, trackBody, undoAction, subtitleMenu, subtitleRowLabel, subtitleLabel, subtitleRows, panelLimit, panelRow } from './player-tracks.js'; // the audio list and the subtitle list
 
 // replaceChildren stringifies null/arrays; make it behave like h() children
 const _rc = Element.prototype.replaceChildren;
@@ -1626,7 +1626,9 @@ function pickSubtitle(index) {
 
 /** The list itself, in the same panel the audio list uses: every row a button, the one in force marked. */
 function subtitlePanel(src) {
-  return h('div', { class: 'trkmenu' }, h('div', { class: 'trkcol' },
+  // the panel is sized from the picture it sits in, and a short pane gets the tighter row it can hold
+  const pane = $('#player')?.clientHeight || 0;
+  return h('div', { class: `trkmenu ${pane < 260 ? 'short' : ''}`, style: `max-height:${pane ? Math.round(panelLimit(pane)) : 160}px` }, h('div', { class: 'trkcol' },
     h('h4', {}, 'Subtitles'),
     ...subtitleMenu(src.rows, src.at).map((row, i) => h('button', { class: `trk ${row.on ? 'on' : ''} ${i === subsAt ? 'sel' : ''}`, onclick: () => pickSubtitle(row.index) }, row.label))));
 }

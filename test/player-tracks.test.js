@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
   audioRows, audioLabel, trackBody, undoAction, subtitleMenu, subtitleRowLabel, subtitleLabel, subtitleRows,
+  panelFits, panelLimit, panelRow, PANEL_HEAD, PANEL_ROW, PANEL_ROW_SHORT,
 } from '../public/player-tracks.js';
 import { resolveKey } from '../public/keymap.js';
 
@@ -92,6 +93,17 @@ test('both shapes a renderer gives are one shape to the cycle', () => {
   assert.deepEqual(subtitleRows([{ name: 'Deutsch', lang: 'ger' }]), [{ title: 'Deutsch', lang: 'ger' }], 'the live renditions carry name');
 });
 
+test('the panel is sized to the picture: three tracks fit a laptop pane, nine scroll in it', () => {
+  assert.equal(panelFits(200, 3), true, '1366x768 gives the panel 136px, and 28px rows make four rows 136');
+  assert.equal(panelFits(200, 9), false, 'a long list scrolls inside the panel rather than off the picture');
+  assert.equal(panelRow(200), PANEL_ROW_SHORT);
+  assert.equal(panelRow(400), PANEL_ROW, 'a television pane keeps the taller rows');
+  assert.equal(panelFits(400, 3), true);
+  assert.equal(panelFits(200, 1), true);
+  assert.equal(panelLimit(200), 136);
+  assert.equal(panelLimit(0), PANEL_HEAD + PANEL_ROW_SHORT, 'a pane of nothing still leaves one row readable');
+});
+
 test('the keys are the page\'s, and they do not fire where a viewer is typing', () => {
   assert.deepEqual(press('a', { fullscreen: true }), { action: 'audio', step: undefined });
   assert.deepEqual(press('A', { fullscreen: true }), { action: 'audio', step: undefined });
@@ -119,7 +131,7 @@ test('a track menu owns four keys and the guide behind it does not move', () => 
 });
 
 test('the page imports the decisions instead of keeping a second copy', () => {
-  assert.match(web, /import \{ audioRows, audioLabel, trackBody, undoAction, subtitleMenu, subtitleRowLabel, subtitleLabel, subtitleRows \} from '\.\/player-tracks\.js';/,
+  assert.match(web, /import \{ audioRows, audioLabel, trackBody, undoAction, subtitleMenu, subtitleRowLabel, subtitleLabel, subtitleRows, panelLimit, panelRow \} from '\.\/player-tracks\.js';/,
     'the page no longer imports the audio and subtitle decisions');
   assert.match(web, /case 'audio': toggleAudioMenu\(\); break;/, 'A is mapped to nothing the page dispatches');
   assert.match(web, /case 'subtitles-list': openSubtitleList\(\); break;/, 'V is mapped to nothing the page dispatches');
