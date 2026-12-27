@@ -6,12 +6,19 @@
 // lower `build_version` is declined by the Roku with no message about it. Neither the suite nor the
 // channel can see either mistake, because both live in the package rather than in the source.
 //
-// Four conditions, in the order the reader would hit them, and the first one that fails is the exit:
+// Five conditions, in the order the reader would hit them, and the first one that fails is the exit:
 //
 //   no `roku/roku.zip` in the channel's own folder;
 //   the `manifest` inside it differs from `roku/manifest`;
-//   its `build_version` is not above `origin/main`'s;
+//   its `build_version` is below `origin/main`'s, so the package predates the one main ships;
+//   it is a new bump (above `origin/main`) that is not above the build the television holds;
 //   a file under `roku/manifest`, `roku/source`, `roku/components` or `roku/images` is newer than the zip.
+//
+// A zip whose `build_version` equals `origin/main`'s is the shipped package, not a stale one: the
+// build the television holds cannot be known from a version alone, because a staging copy raises
+// it without merging. `docs/notes/roku-test-build-handoff.md` is that record, and it is read only
+// for a bump above main. There is no Roku tag family to read instead (`git tag -l "roku*"` is
+// empty), so the note is the source.
 //
 // It prints `roku <major>.<minor> build <n>` and exits 0, or prints one sentence and exits 1. No
 // dependency; run from the repository root:
@@ -69,8 +76,20 @@ function defaultFiles(target) {
   return out;
 }
 
+/** The build the television is documented to hold, or NaN when no note says. */
+export function documentedTvBuild(text) {
+  const after = /the television holds build\s+(\d+)/i.exec(text);
+  if (after) return Number(after[1]);
+  const at = text.search(/the build the television holds/i);
+  if (at >= 0) {
+    const before = [...text.slice(0, at).matchAll(/build\s+(\d+)/gi)];
+    if (before.length > 0) return Number(before[before.length - 1][1]);
+  }
+  return Number.NaN;
+}
+
 /**
- * @param {object} [ports] `{ root, run, exists, readText, mtimeMs, files }`, every one optional.
+ * @param {object} [ports] `{ root, run, exists, readText, mtimeMs, files, tvBuild }`, every one optional.
  * @returns {{ ok: boolean, message: string }} the version line, or one sentence naming the first failure.
  */
 export function checkPackage(ports = {}) {
@@ -81,7 +100,15 @@ export function checkPackage(ports = {}) {
     readText = (file) => readFileSync(file, 'utf8'),
     mtimeMs = (file) => statSync(file).mtimeMs,
     files = defaultFiles,
+    tvBuild,
   } = ports;
+  const tv = tvBuild ?? (() => {
+    try {
+      return documentedTvBuild(readText(path.join(root, 'docs', 'notes', 'roku-test-build-handoff.md')));
+    } catch {
+      return Number.NaN;
+    }
+  });
 
   const zip = path.join(root, 'roku', 'roku.zip');
   const manifest = path.join(root, 'roku', 'manifest');
@@ -111,8 +138,16 @@ export function checkPackage(ports = {}) {
     return { ok: false, message: `git could not read origin/main's roku/manifest: ${(base.stderr.trim().split(/\r?\n/)[0] || 'no output')}` };
   }
   const baseBuild = Number(fields(base.stdout).build_version);
-  if (Number.isInteger(baseBuild) && build <= baseBuild) {
-    return { ok: false, message: `the package's build_version ${build} is not above origin/main's ${baseBuild}, so the installer would decline it` };
+  if (Number.isInteger(baseBuild)) {
+    if (build < baseBuild) {
+      return { ok: false, message: `the package's build_version ${build} is below origin/main's ${baseBuild}, so the package was built before the one main ships` };
+    }
+    if (build > baseBuild) {
+      const held = tv();
+      if (Number.isInteger(held) && build <= held) {
+        return { ok: false, message: `the package's build_version ${build} is not above the build the television holds (${held}), so the installer would decline it` };
+      }
+    }
   }
 
   const zipTime = mtimeMs(zip);
