@@ -11,6 +11,13 @@ here.
 
 ## [Unreleased]
 
+- **Every client's icon is the orange family.** Android gains an adaptive launcher icon - a foreground,
+  a background and a monochrome layer for themed icons at mdpi through xxxhdpi, with the pre-26 square
+  in each bucket - so a launcher mask composes the mark inside the safe circle instead of cropping one
+  bitmap. Roku's two home-screen posters, the Windows `.ico` at 16, 24, 32, 48 and 256, the web favicon
+  and the two PWA icons are the same drawing, and `node brand/export.mjs` still owns every copy. The
+  Android TV banner is the 320x180 frame. Nothing was installed on a device: the proof is file-level.
+
 - **The Android TV and Fire TV station page's now line stands on the clock.** The line is drawn with a pixel
   offset, and it was handed the box scale's dp x, so on a density-2 screen it sat at half its place - about
   seven and a half minutes behind the clock above it. `MusicBand.nowPx` crosses the density once, the column's
