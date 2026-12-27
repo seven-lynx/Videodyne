@@ -1,1 +1,7 @@
-﻿{ "rootDir": ".", "files": ["manifest", "source/**/*", "components/**/*"], "sourceMap": false, "createPackage": false }
+{
+  "rootDir": ".",
+  "files": ["manifest", "source/**/*", "components/**/*"],
+  "sourceMap": false,
+  "createPackage": false,
+  "diagnosticFilters": [{ "src": "source/perf.brs", "codes": [1090] }]
+}

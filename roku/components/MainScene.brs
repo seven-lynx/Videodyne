@@ -8,6 +8,7 @@
 
 sub init()
     print "[videodyne] boot: scene"
+    perfBootBegin()
     m.guide = m.top.findNode("guide")
     m.library = m.top.findNode("library")
     m.settingsLayer = m.top.findNode("settings")
@@ -58,6 +59,7 @@ sub init()
     catch e
         bootFail(e)
     end try
+    perfBootEnd()
 end sub
 
 ' The way up: the remote's timers, the first frame, then the guide. The order is the point - the scene
@@ -157,5 +159,5 @@ end sub
 ' The remote, through the one dispatcher in keys.brs. Every key is consumed here rather than by a child
 ' node, which is why nothing in this channel takes focus but the scene.
 function onKeyEvent(key as string, press as boolean) as boolean
-    return handleKey(key, press)
+    return perfKey(key, press)
 end function
