@@ -18,6 +18,69 @@ here.
   cursor. The rows are the renditions the picture's own player reports, so a channel whose piece has no
   text track lists no subtitle row. Proved by `node --test test/roku-client.test.js`.
 
+- **Roku sources are pinned to LF, so a package packed on any clone is the package that was tested.** Eight
+  files under `roku/` were committed with CRLF while the tested zip held LF, so `tar` on a Windows clone packed
+  bytes the tested package never had - eight of thirty-five entries differed, `preset.brs` among them, and
+  nothing in the suite or the channel said so. A tracked `.gitattributes` now pins every text file under
+  `roku/` (`text eol=lf`), the four images `binary`, and leaves `android/` alone because `gradlew.bat` is a
+  batch file. The eight blobs were renormalized in this commit; their first bytes and their last differ and
+  nothing else does, so `manifest` still reads `build_version=33`. `test/roku-lf.test.js` holds the pin - every
+  pinned file answers `lf` to `git check-attr` and carries no CR byte on disk - and
+  `scripts/roku-package-check.mjs` now refuses a zip whose entries differ from the committed blobs, byte for
+  byte. **The package beside these sources must be rebuilt from them before it is side-loaded**: until it is,
+  the check reports the first entry that differs, which is that rebuild's job.
+
+- **Every client's icon is the orange family.** Android gains an adaptive launcher icon - a foreground,
+  a background and a monochrome layer for themed icons at mdpi through xxxhdpi, with the pre-26 square
+  in each bucket - so a launcher mask composes the mark inside the safe circle instead of cropping one
+  bitmap. Roku's two home-screen posters, the Windows `.ico` at 16, 24, 32, 48 and 256, the web favicon
+  and the two PWA icons are the same drawing, and `node brand/export.mjs` still owns every copy. The
+  Android TV banner stays the 640x360 drawable it was: `drawable-nodpi` draws raw pixels, so that file is
+  the 320x180 dp the leanback slot wants, and the 320x180 file this change first shipped would have drawn
+  at half size with the wordmark missing. Nothing was installed on a device: the proof is file-level.
+
+- **The Android TV and Fire TV station page's now line stands on the clock.** The line is drawn with a pixel
+  offset, and it was handed the box scale's dp x, so on a density-2 screen it sat at half its place - about
+  seven and a half minutes behind the clock above it. `MusicBand.nowPx` crosses the density once, the column's
+  scroll is subtracted in pixels, and the same crossing places the scroll that follows the focused box.
+  Proved by `MusicGuideTest` and `test/guide-chips-android-tv.test.js`.
+
+- **The Android TV guide has one page for television and one for music.** A music or radio station now
+  answers only the Music Videos and Radio chips: All channels, TV, Movies, Live, Networks, Genres and every
+  server group chip reject it, and there is no new Music chip. The pinned band under the grid is gone - the
+  channel rows fill the area below the ruler, each stretched so the last one ends at the bottom edge, so no
+  row is cut and no dead gap is left. A station chip draws the station page on its own 24 px a minute with
+  15-minute ticks and one red now line across every shown row; a television chip never draws that page, so
+  two scales never sit one above the other. Proved by `com.videodyne.ChannelFilterTest`,
+  `com.videodyne.GuideLayoutTest` and `com.videodyne.MusicGuideTest`.
+
+- **The Android phone guide follows the same chip rule.** A station answers only Music Videos and Radio,
+  the pinned "Music and radio" band under the channel list is gone, and a station chip draws the station
+  rows alone - one box per track on the band's window, with no channel row above them. Proved by
+  `com.videodyne.ChannelFilterTest` and `com.videodyne.PhoneNavTest`.
+
+- **The web guide and the desktop window that opens it draw a station page, not a pinned band.** All
+  channels, TV, Movies, Live, Networks, Genres, every server group and every media-server source reject a
+  station; Music Videos and Radio draw a full page at the band's own 24 px a minute with 15-minute ticks
+  and one now line. The desktop client is a window around this web UI, so it follows with no code of its
+  own. Proved by `node --test test/guide-band.test.js` and `test/guide-chips-web.test.js`.
+
+- **The Roku channel measures a key press in a perf build.** A package built with the `perf` build constant
+  prints one line per key press to the developer console - the surface, the chip under the cursor, the
+  handler time, the paint it caused, the nodes under the guide and the total - plus one split of the guide's
+  chips, header, ruler, rows and footer, and one line for the boot. The release manifest defines no
+  constant, so a shipped channel prints none of it. Proved by `test/roku-perf.test.js`.
+
+- **The Roku station page keeps its key hint and shows each channel's whole number.** The line under the
+  hint that explained the box size is gone, and a station row's number column now grows with the widest
+  number on the page, so a four-digit station reads `4931` rather than `4...` while the name is the only
+  text that truncates. Proved by `test/roku-client.test.js` and `test/station-explainer.test.js`.
+
+- **The Roku guide draws a station page on the band's axis.** All, TV, Movies, Live, Networks, Genres and
+  every group chip reject a station; Music Videos and Radio draw only station rows, under a 15-minute
+  axis at 24 px a minute, with one now line across every row. Proved by `test/guide-chips-roku.test.js` and
+  `test/roku-client.test.js`.
+
 - **Subtitles are a list, not a cycle.** `V` used to step through the tracks one press at a time; it now
   opens the list the owner asked for - Off first, then every track the source carries, the one in force
   marked - and clicking a row takes it. The transport's CC control opens the same list on a live channel,
@@ -40,7 +103,7 @@ here.
   wrote `21:30` on the ruler, in the music band, on the header clock, in the info sheet and down the phone's
   guide, each screen with its own `HH:mm` formatter, and that pattern follows the device's 24-hour setting. One
   `Clock` now writes every time: `h:mm a`, no leading zero, English AM/PM pinned so the device's language cannot
-  change the text, and a range that names its meridiem once (`9:40–10:41 PM`) unless it crosses noon or
+  change the text, and a range that names its meridiem once (`9:40â€“10:41 PM`) unless it crosses noon or
   midnight. The phone's guide time column widened to 62 dp so `10:30 PM` fits. Proved by
   `com.videodyne.ClockTest`, including midnight, noon and a device in an Arabic locale.
 
@@ -62,6 +125,7 @@ here.
   cell, and the now-line still tracks the clock. Proved by `node --test test/guide-row.test.js`, which pins
   the height, the padding and the title's size, and by captures of the running guide at 1366x768 and
   1920x1080 before and after the change.
+
 
 - **A Roku channel with no server opens on the address, and says how to join.** Build 31's first run put the
   cursor on Theme, so the first OK changed the theme, while Server address, Access key and the PIN row sat
@@ -270,7 +334,7 @@ here.
   off the disk when the television can play it and remuxed or transcoded when it cannot, and the place you
   stopped is written every ten seconds - so a film started on the sofa resumes in the browser, and one
   started in the browser resumes on the sofa. **Back** walks one page at a time before it returns the guide.
-- **A held OK on the TV opens the program's sheet**: poster, `S/E · subtitle`, times, year, certificate,
+- **A held OK on the TV opens the program's sheet**: poster, `S/E Â· subtitle`, times, year, certificate,
   genres, studios, plot and cast, with the actions the server has already agreed to - play from the
   beginning, resume, or go to the series. A short OK still tunes, and a starter-pack title with no servable
   file offers no button and says where it can be watched instead.
@@ -282,13 +346,13 @@ here.
   program), which is the same setting the web UI's `C` key flips.
 
 - **The Android TV app's On demand screen opens the library.** Every question the library asked went out
-  with the server's address on it twice — `http://192.168.8.227:8420http://192.168.8.227:8420/api/…` — so
-  the screen showed `For input string: "8420http"` and no rails. All three ask correctly now — the grid, the
-  rails and the stored place — which also restores resume points: the place a film stopped at is read back
+  with the server's address on it twice â€” `http://192.168.8.227:8420http://192.168.8.227:8420/api/â€¦` â€” so
+  the screen showed `For input string: "8420http"` and no rails. All three ask correctly now â€” the grid, the
+  rails and the stored place â€” which also restores resume points: the place a film stopped at is read back
   instead of failing quietly, so **Resume at 14:02** and Continue watching fill in. A runtime the probe
   measured as a fraction of a second (`6087.518`) no longer stops the screen from decoding: the app reads
   whole seconds, and a series sums its episodes whole on the server. A library that cannot be read says why
-  in a sentence — the address it tried, and whether it answered — instead of a message from the decoder.
+  in a sentence â€” the address it tried, and whether it answered â€” instead of a message from the decoder.
 - **The guide's toolbar keeps its own buttons on the screen.** A server that offers a channel group adds a
   chip per group, and past the row's width **On demand** and **Settings** were pushed off the right edge.
   The chips now take the width that is left and the two buttons keep theirs, with the focused chip scrolled
@@ -298,7 +362,7 @@ here.
 - **Back in the guide goes up to the filter chips** instead of hiding the guide from wherever the cursor is,
   so a viewer forty rows down is one press from the chips; one more press from the chips leaves the guide for
   the picture, and with nothing playing it is the twice-asking exit.
-- The **container installs a named yt-dlp release** — the same one the desktop installer pins — and
+- The **container installs a named yt-dlp release** â€” the same one the desktop installer pins â€” and
   checks the file against a recorded digest before it runs it. Until now the image took whatever the
   project's newest release was on the day it was built, so two images a week apart could resolve a music
   channel differently and neither could say which build it carried. `packaging/versions.json` now holds
@@ -688,16 +752,16 @@ here.
 ### Added
 
 - **The end of an episode offers the one after it.** When an episode played in the browser reaches its end, a
-  card over the picture names what comes next — `S2E3 · Title` — with **Play**, which starts it at 0:00, and
+  card over the picture names what comes next â€” `S2E3 Â· Title` â€” with **Play**, which starts it at 0:00, and
   **X**. The next one is the neighbour in the series' own order, so a season boundary is the next season's
   first episode and the last episode of the last season draws nothing; a film draws nothing either, and
   nothing plays by itself. `public/ondemand.js`, `public/app.js`, `public/style.css`. Proved by
   `test/ondemand-view.test.js`.
 
 - **The advert on air can be screened from Setup > Diagnostics.** While a channel plays, the tab names the
-  spot this window's own picture is on — its channel, how long it has been running and the level it airs at,
-  with a pause leaving it on the spot you stopped on — and offers two presses. **Quieter** takes 3 dB off that
-  spot for every future airing, down to −24 dB; **Remove from the pool** takes it off every channel's breaks
+  spot this window's own picture is on â€” its channel, how long it has been running and the level it airs at,
+  with a pause leaving it on the spot you stopped on â€” and offers two presses. **Quieter** takes 3 dB off that
+  spot for every future airing, down to âˆ’24 dB; **Remove from the pool** takes it off every channel's breaks
   and deletes the file, behind a confirm. Both apply from the spot's next airing, so nothing is downloaded and
   nothing is re-encoded, and both are written to `ad_actions` with the title, the source and the channel, where
   the row outlives the spot. The picture is read from the channel's own encoder, so the panel follows what is
@@ -751,7 +815,7 @@ here.
   `test/setup-dialog.test.js`.
 
 - **An empty channel says why it is empty.** A channel with nothing in it drew a bare `0`, and four different
-  faults produced it: a stream the health pass found dead (`stream down since …`), a source you switched off
+  faults produced it: a stream the health pass found dead (`stream down since â€¦`), a source you switched off
   (`library off`), a source scanned but never probed (`every item unprobed`), and a source with nothing
   scanned into it (`nothing scanned in its genres`). Setup > Channels now carries the sentence in the Items
   cell, Diagnostics repeats the last one under Right now, and `GET /api/channels?all=1` publishes it as `why`
@@ -788,7 +852,7 @@ here.
   `node scripts/badges.mjs --check` and `test/badge.test.js` prove the committed entry and its six
   images agree. `scripts/badges.mjs`, `test/badge.test.js`.
 
-- **The Android apps say a name lookup failed instead of calling the server unreachable, and the tick only confirms a connection that worked.** `Api.describe` now names an `UnknownHostException` ahead of its catch-all, giving the hostname and saying this network could not look it up; the guide's load error now uses that same sentence rather than building one from the raw throwable. The settings confirmation reads the server a successful request reached, not the saved address, so a device that has never reached its server shows no `✓ Connected to` line. `android/app/src/main/java/com/videodyne/Api.kt`, `AppVm.kt`, `Pairing.kt`, `android/app/src/tv/java/com/videodyne/ui/Screens.kt`, `android/app/src/phone/java/com/videodyne/ui/PhoneScreens.kt`, `docs/CONNECT.md`, `docs/REMOTE.md`. Proved by `ApiTest` and `PairingTest` on the JVM and `test/android-pair-confirm.test.js`.
+- **The Android apps say a name lookup failed instead of calling the server unreachable, and the tick only confirms a connection that worked.** `Api.describe` now names an `UnknownHostException` ahead of its catch-all, giving the hostname and saying this network could not look it up; the guide's load error now uses that same sentence rather than building one from the raw throwable. The settings confirmation reads the server a successful request reached, not the saved address, so a device that has never reached its server shows no `âœ“ Connected to` line. `android/app/src/main/java/com/videodyne/Api.kt`, `AppVm.kt`, `Pairing.kt`, `android/app/src/tv/java/com/videodyne/ui/Screens.kt`, `android/app/src/phone/java/com/videodyne/ui/PhoneScreens.kt`, `docs/CONNECT.md`, `docs/REMOTE.md`. Proved by `ApiTest` and `PairingTest` on the JVM and `test/android-pair-confirm.test.js`.
 
 - **A renewed certificate is served without restarting the server.** The pair was read once at start-up, so a
   renewal that replaced both files in place left the HTTPS door serving the old certificate - and
@@ -865,7 +929,7 @@ here.
   scan accepts the line the pre-flight names; remove the parenthesized form and the case fails. The eight
   `src/db.js` citations #297 lists were read against the file: seven land where they say, and
   `docs/ARCHITECTURE.md`'s schema range now ends on the schema's own closing line, not two lines past it.
-  `docs/DEVELOPMENT.md` §4 states the second shape. `test/doc-anchors.test.js`, `docs/DEVELOPMENT.md`,
+  `docs/DEVELOPMENT.md` Â§4 states the second shape. `test/doc-anchors.test.js`, `docs/DEVELOPMENT.md`,
   `docs/ARCHITECTURE.md`.
 
 - **The reference pages point at the code that does what they describe.** Twenty-six of the thirty-three
@@ -897,7 +961,7 @@ here.
   channel's first `yt:` resolve is cold, and a first piece that produced nothing fell straight through to
   the SMPTE bars and their 1 kHz tone - which is why the three playlist rotations opened on a test card and
   started about ten seconds later. A channel that has not put a frame on air yet now shows a dark card with
-  its number and name and "Tuning in…", silent, while the failed address is resolved again behind it; the
+  its number and name and "Tuning inâ€¦", silent, while the failed address is resolved again behind it; the
   test card still answers a failure after the channel has aired, and a channel that keeps failing cold. The
   live path, closedown and every client are unchanged. `src/broadcaster.js`, `src/youtube.js`. Proved by
   `test/tune-in-card.test.js` and `test/youtube.test.js`.
@@ -928,7 +992,7 @@ here.
   the picture behind the edge and comes back once the picture has played its way to it, so a picture that loses
   ground on a slow link is still recovered and a picture the viewer moved is never. The 1.2x the docs promised
   for closing that gap is hls.js's low-latency mode only, which this playlist is not, so the web's lever is the
-  ceiling alone. `public/app.js` (`guardDrift`), `docs/BROADCAST.md` §6, proved by `test/player-live.test.js`.
+  ceiling alone. `public/app.js` (`guardDrift`), `docs/BROADCAST.md` Â§6, proved by `test/player-live.test.js`.
 
 ## [0.5.0] - 2026-12-14
 
@@ -952,11 +1016,11 @@ here.
 
 ### Fixed
 
-- **The banner says "Tuning…" instead of "Paused" while a channel is coming in.** Switching to a cold
+- **The banner says "Tuningâ€¦" instead of "Paused" while a channel is coming in.** Switching to a cold
   channel, or landing on one that is in an ad break, showed **Paused** until the first frame arrived,
   because the badge read the video element alone - and an element waiting for its stream is paused. The
-  banner now names the wait: **Tuning…** until a channel's first frame, **Loading…** for a film,
-  **Buffering…** when a picture that has played is waiting, and **Paused** only for the viewer's own
+  banner now names the wait: **Tuningâ€¦** until a channel's first frame, **Loadingâ€¦** for a film,
+  **Bufferingâ€¦** when a picture that has played is waiting, and **Paused** only for the viewer's own
   press. `public/app.js`, `public/playstate.js`, `docs/FEATURES.md`, `docs/CLIENTS.md`. Proved by
   `test/playstate.test.js`.
 - **A paused channel is kept for the pause buffer, not 25 seconds.** `pauseBufferMinutes` says "how long you
@@ -1036,8 +1100,8 @@ a stopwatch on the TV and the phone.
 ### Fixed
 
 - **Skip Ads no longer plays out the rest of the break it just ended.** The server cuts the break on the
-  channel the instant the button is pressed, but a player keeps the advert fragments it already holds — it
-  sits three target durations behind the live edge, and further behind if its picture has drifted — so a
+  channel the instant the button is pressed, but a player keeps the advert fragments it already holds â€” it
+  sits three target durations behind the live edge, and further behind if its picture has drifted â€” so a
   press still showed ten, twenty or thirty seconds of spots before the program came back. The web player now
   hops to the resumed program as soon as the playlist carries it: one rebuffer, and the press lands where it
   says it does. `public/app.js`, `docs/BROADCAST.md`, `docs/FEATURES.md`. Proved by pressing it on a real
@@ -1045,7 +1109,7 @@ a stopwatch on the TV and the phone.
   behavior until they make the same hop.
 - **The HTTPS switch can reach the pair it asks for.** Turning on **Serve HTTPS too** named two files under
   the profile's `tls` folder and offered no way to put them there: the folder sits inside `%APPDATA%`, which
-  Explorer hides, and the paths were text fields. **Choose…** beside each path opens the shell's own file
+  Explorer hides, and the paths were text fields. **Chooseâ€¦** beside each path opens the shell's own file
   dialog, and **Open the tls folder** creates that folder and reveals it, so a pair dropped in is the default
   the switch already reads. A pick or a typed path now restarts the server only when the pair or port it
   would be handed actually changed, instead of once per field - with no pair yet, nothing restarts and
@@ -1054,7 +1118,7 @@ a stopwatch on the TV and the phone.
 - **Two pages still said the desktop app had no HTTPS door.** `docs/CONNECT.md` and `docs/REMOTE.md` sent a
   desktop household to the container for a certificate after the window learned to serve `8443` itself, which
   is where a reader looking for the folder to put the pair in was being sent. Both now name the switch on
-  **Setup ▸ Access** and the profile's `tls` folder.
+  **Setup â–¸ Access** and the profile's `tls` folder.
 
 ## [0.3.0] - 2026-12-12
 
@@ -1063,7 +1127,7 @@ a stopwatch on the TV and the phone.
 - **The free name follows the address on its own.** A DDNS name that stops pointing at the house is the
   failure a 90-day certificate hides until it lapses, and the fix was a second tool on a timer. Set
   `VIDEODYNE_DDNS_HOST` and `VIDEODYNE_DDNS_TOKEN` and the server tells DuckDNS the new address once, when
-  a look on **Setup ▸ Access** records that the public address changed - never for a look that found the
+  a look on **Setup â–¸ Access** records that the public address changed - never for a look that found the
   same one, and never on a timer. The line it logs names the provider, the name and the outcome, and never
   the token or the URL that carried it; leaving either value empty is a documented "off", not an error.
   `src/network.js` (`updateName`, `followName`), `src/config.js`, `docs/ENVIRONMENT.md`, `.env.example`.
@@ -1071,7 +1135,7 @@ a stopwatch on the TV and the phone.
 
 - **The desktop app can serve the HTTPS door itself.** The window supervises its own server, so a household
   that wanted a certificate had to quit the app and run the server by hand - and the phone then met
-  `https://<name>:8443` with nothing listening. **Setup ▸ Access** carries the switch, the two paths
+  `https://<name>:8443` with nothing listening. **Setup â–¸ Access** carries the switch, the two paths
   (defaulting to the profile's own `tls` folder) and the port; the app hands the pair to the server it
   supervises and restarts it, and the certificate's subject and expiry stay on the row above, read from
   `/api/status`. A pair it cannot read leaves the switch off and names the missing file instead of
@@ -1086,8 +1150,8 @@ a stopwatch on the TV and the phone.
   container recreate keeps. An unknown name is a `404`, one that already resolves is a `409` with the
   path it found, and a platform with no pinned build is a `501` that says to use the package manager. The
   digest is checked before a byte is unpacked, an install never restarts a live stream, and the binary is
-  picked up by the next piece that starts. **Setup ▸ Diagnostics** draws the button beside each missing row
-  and **Setup ▸ Presentation** draws it beside the sentence that says announcements are off, each saying the
+  picked up by the next piece that starts. **Setup â–¸ Diagnostics** draws the button beside each missing row
+  and **Setup â–¸ Presentation** draws it beside the sentence that says announcements are off, each saying the
   size before it is pressed. `src/tools.js` (`registerTools`), `src/config.js` (the four install
   directories), `src/server.js`, `public/app.js`, `docs/API.md`. Proved by `test/tools-routes.test.js` and
   `test/setup-tools-buttons.test.js`.
@@ -1152,7 +1216,7 @@ a stopwatch on the TV and the phone.
   `android/app/src/phone`, `android/app/src/main`. Proved by the Kotlin suite (`InfoActionsTest`,
   `PhoneNavTest`), 90 tests in 13 classes per debug flavor.
 - **A long press on the phone opens the program's sheet.** The sheet the television draws on a held OK is one
-  gesture away on a guide row or on an On now card: poster, `S/E · subtitle`, times, year, certificate,
+  gesture away on a guide row or on an On now card: poster, `S/E Â· subtitle`, times, year, certificate,
   genres, studios, plot and cast, with the actions the server has already agreed to as chips - **Play from
   beginning**, **Resume at 14:02** when a place is stored, and **Go to Series** for an episode. A title no
   channel can serve offers no chip and says where it can be watched instead, and a tap still tunes. A film
@@ -1160,7 +1224,7 @@ a stopwatch on the TV and the phone.
   leaves it with its place written. `android/app/src/phone`, `android/app/src/main`. Proved by the Kotlin
   suite (`InfoActionsTest`, `PhoneNavTest`), 91 tests in 13 classes per debug flavor.
 - **Setup > Channels says how far behind each channel is.** The Items cell carries the shows that have
-  no airing in the planned window as a second number - `120 · 3 waiting` - with the sentence behind it
+  no airing in the planned window as a second number - `120 Â· 3 waiting` - with the sentence behind it
   in the cell's own tooltip, so a channel working through a library larger than its window shows what it
   still owes instead of looking like it has nothing left. `GET /api/channels` answers `shows` and
   `waiting` per row out of one grouped query, and a channel with nothing to air answers neither rather
@@ -1302,7 +1366,7 @@ a stopwatch on the TV and the phone.
   the Roku resumes in the browser.
 - **A Roku joins with a PIN and carries the server's own switches**: the settings screen holds the nine
   themes, fullscreen-on-select, the advert, announcement, rescan, pause-buffer, stream-size and subtitle
-  rows, a library rescan, the address, the access key, and the eight characters from **Setup ▸ Network ▸
+  rows, a library rescan, the address, the access key, and the eight characters from **Setup â–¸ Network â–¸
   Pair a device**.
 - `roku.zip` is the side-load package - `manifest`, `source/`, `components/` and `images/` at its root, with
   the launcher poster and the splash screens at Roku's own sizes - built with `tar`, whose entry names are
@@ -1315,7 +1379,7 @@ a stopwatch on the TV and the phone.
   off the disk when the television can play it and remuxed or transcoded when it cannot, and the place you
   stopped is written every ten seconds - so a film started on the sofa resumes in the browser, and one
   started in the browser resumes on the sofa. **Back** walks one page at a time before it returns the guide.
-- **A held OK on the TV opens the program's sheet**: poster, `S/E · subtitle`, times, year, certificate,
+- **A held OK on the TV opens the program's sheet**: poster, `S/E Â· subtitle`, times, year, certificate,
   genres, studios, plot and cast, with the actions the server has already agreed to - play from the
   beginning, resume, or go to the series. A short OK still tunes, and a starter-pack title with no servable
   file offers no button and says where it can be watched instead.
@@ -1328,7 +1392,7 @@ a stopwatch on the TV and the phone.
 
 - The desktop window fits the screen it is on. On a 4K television the guide was drawn at half the size
   it was designed at - rows, chips, clocks and the footer all too small to read from a sofa - so the
-  page is now zoomed to the 1080p layout it is built for, and **Videodyne ▸ Fit the screen (1080p)**
+  page is now zoomed to the 1080p layout it is built for, and **Videodyne â–¸ Fit the screen (1080p)**
   turns that off for a viewer who wants the smaller one. The type is still drawn at the panel's own
   resolution, because this is a layout scale and not a stretched picture, and a 1080p screen is
   untouched. The app cannot change the display mode itself: on a Raspberry Pi that is `raspi-config`,
@@ -1633,18 +1697,18 @@ a stopwatch on the TV and the phone.
   version 0.2.5.
 - **A Roku with no server yet shows its settings screen instead of the splash screen.** The guide drew its
   header from the channel row under the cursor, and there is no such row until an address is set, so reading
-  a field of it aborted the scene's start-up and the channel sat on the splash image for good — on every
+  a field of it aborted the scene's start-up and the channel sat on the splash image for good â€” on every
   first install. The empty guide now draws **No channels yet**, the status sentence is no longer painted
   across the settings rows it was telling the viewer to walk, and **OK** opens that screen, which is what
   the sentence promised and the only way back into it after Back. The channel is version 0.2.4.
 - **The Android TV app's On demand screen opens the library.** Every question the library asked went out
-  with the server's address on it twice — `http://192.168.8.227:8420http://192.168.8.227:8420/api/…` — so
-  the screen showed `For input string: "8420http"` and no rails. All three ask correctly now — the grid, the
-  rails and the stored place — which also restores resume points: the place a film stopped at is read back
+  with the server's address on it twice â€” `http://192.168.8.227:8420http://192.168.8.227:8420/api/â€¦` â€” so
+  the screen showed `For input string: "8420http"` and no rails. All three ask correctly now â€” the grid, the
+  rails and the stored place â€” which also restores resume points: the place a film stopped at is read back
   instead of failing quietly, so **Resume at 14:02** and Continue watching fill in. A runtime the probe
   measured as a fraction of a second (`6087.518`) no longer stops the screen from decoding: the app reads
   whole seconds, and a series sums its episodes whole on the server. A library that cannot be read says why
-  in a sentence — the address it tried, and whether it answered — instead of a message from the decoder.
+  in a sentence â€” the address it tried, and whether it answered â€” instead of a message from the decoder.
 - **The guide's toolbar keeps its own buttons on the screen.** A server that offers a channel group adds a
   chip per group, and past the row's width **On demand** and **Settings** were pushed off the right edge.
   The chips now take the width that is left and the two buttons keep theirs, with the focused chip scrolled
@@ -1654,7 +1718,7 @@ a stopwatch on the TV and the phone.
 - **Back in the guide goes up to the filter chips** instead of hiding the guide from wherever the cursor is,
   so a viewer forty rows down is one press from the chips; one more press from the chips leaves the guide for
   the picture, and with nothing playing it is the twice-asking exit.
-- The **container installs a named yt-dlp release** — the same one the desktop installer pins — and
+- The **container installs a named yt-dlp release** â€” the same one the desktop installer pins â€” and
   checks the file against a recorded digest before it runs it. Until now the image took whatever the
   project's newest release was on the day it was built, so two images a week apart could resolve a music
   channel differently and neither could say which build it carried. `packaging/versions.json` now holds
@@ -1668,15 +1732,15 @@ a stopwatch on the TV and the phone.
 - A **headless server package** for the Raspberry Pi: `videodyne-server_<version>_arm64.deb`, with an
   amd64 build beside it. It installs the server, the web UI and a Node runtime of its own under
   `/usr/lib/videodyne`, creates a `videodyne` system account, and ships a systemd unit that starts it at
-  boot and restarts it if it stops — so a Pi with no screen is the box behind the televisions. `ffmpeg`
+  boot and restarts it if it stops â€” so a Pi with no screen is the box behind the televisions. `ffmpeg`
   and the fonts the channel graphics need come from the distribution, `apt remove` keeps your database and
   settings, and `apt purge` is the one command that deletes them. A Pi with a screen is better served by
   the app package below, which is the same server in a window.
 
 - A **Raspberry Pi build** of the desktop app: `Videodyne-Desktop-<version>-linux-arm64.deb`, the same
   window and the same embedded server, packaged for Raspberry Pi OS Trixie 64-bit. It installs as an
-  ordinary package — a launcher under **Sound & Video**, the `videodyne` command, `Depends: ffmpeg` from the
-  distribution — rather than as a kiosk or a service, and closing its window keeps the guide on air for
+  ordinary package â€” a launcher under **Sound & Video**, the `videodyne` command, `Depends: ffmpeg` from the
+  distribution â€” rather than as a kiosk or a service, and closing its window keeps the guide on air for
   everything on the LAN. It is built on an arm64 host, because the server the app carries needs an aarch64
   Node inside the package. Diagnostics on that machine installs the same pinned yt-dlp and Piper builds as
   the other platforms, so YouTube downloads and announcements work there too.
@@ -1710,7 +1774,7 @@ a stopwatch on the TV and the phone.
   log, wherever the server runs - and the two things that are not a support channel, a public issue
   for a security problem and the coffee button.
 
-- Rhino's own themed 24/7 stations can be added as live channels: **Rhino · The 70s Station** joins the
+- Rhino's own themed 24/7 stations can be added as live channels: **Rhino Â· The 70s Station** joins the
   live packs and relays the label's own classic-rock, disco and pop music-video loop. It is the first
   live pack addressed by a station rather than by a channel's `/live` feed, because Rhino runs several
   stations at once and a channel address reaches only one of them - so that row has to move with the
@@ -1766,7 +1830,7 @@ a stopwatch on the TV and the phone.
   have faded the channel strip takes their place instead of drawing over them.
 
 - A PIN that works now says so on both Android apps: the phone returns to its channel list instead of
-  staying on Settings with a spent PIN in the field, and Settings carries a `✓ Connected to <address>` line
+  staying on Settings with a spent PIN in the field, and Settings carries a `âœ“ Connected to <address>` line
   once the device is paired. A refused PIN is still exactly the sentence it was, and a device that has
   never been paired shows nothing.
 

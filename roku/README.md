@@ -31,6 +31,10 @@ TV app, side-loaded onto a Roku in developer mode. No build step: `manifest`, `s
    `tar` writes every entry's path with `/`, which is the form the installer reads. `Compress-Archive`
    writes `source\api.brs` on PowerShell 5.1, so that package uploads and then cannot find its own scripts.
 
+   `.gitattributes` pins every text file under this folder to LF, so the tree `tar` packs is the tree the
+   tests read whatever the clone's `core.autocrlf` says. A package that disagrees with it is refused by
+   `node scripts\roku-package-check.mjs`, entry by entry.
+
 3. Open `http://<roku-ip>` in a browser, sign in as `rokudev` with that password, choose
    **Upload**, and pick `roku.zip` from this `roku` folder.
 4. The channel appears on the Roku's home screen as **Videodyne**. Open it, type the server's address -

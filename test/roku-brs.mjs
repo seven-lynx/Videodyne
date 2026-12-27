@@ -400,13 +400,17 @@ const STRING_METHODS = {
   mid: (s, start, count) => (count === undefined ? s.slice(start - 1) : s.substr(start - 1, count)),
 };
 
-/** A member of a value: a string's own method, or a method of the object a test handed in. */
+/** A member of a value: a string's own method, a number's ToStr(), or a method of the object a test handed in. */
 function member(base, name) {
   const lower = String(name).toLowerCase();
   if (typeof base === 'string') {
     const fn = STRING_METHODS[lower];
     if (!fn) throw new ReferenceError(`a string has no method ${name}()`);
     return (...args) => fn(base, ...args);
+  }
+  if (typeof base === 'number') {
+    if (lower !== 'tostr') throw new ReferenceError(`a number has no method ${name}()`);
+    return () => String(base);
   }
   if (base && typeof base === 'object' && typeof base[name] === 'function') return base[name].bind(base);
   throw new TypeError(`a member of ${typeName(base)} cannot be read: ${name}`);

@@ -1,0 +1,137 @@
+// The Roku channel's perf instrument: one line per key press, and one split per guide drawing pass.
+//
+// Build 36 exists to put numbers on the owner's report that every button press is slow on an old Roku
+// Premiere. The guide's render clears the whole layer and rebuilds every Rectangle and Label on each key,
+// and a station page draws one box per track, so the press's cost and the node count are the evidence this
+// build collects. These cases hold the line's shape, the node count, the guard that keeps a release build
+// silent, and the one entry point every key passes through.
+
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import { loadFunctions } from './roku-brs.mjs';
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'roku');
+const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
+const code = (text) => text.split(/\r?\n/).filter((line) => !/^\s*'/.test(line)).join('\n');
+
+const SOURCE = fs.readdirSync(path.join(root, 'source')).filter((f) => f.endsWith('.brs')).map((f) => `source/${f}`);
+const COMPONENTS = fs.readdirSync(path.join(root, 'components')).filter((f) => f.endsWith('.brs')).map((f) => `components/${f}`);
+
+/** A SceneGraph node with children, as much of one as perfNodes() reads. */
+function node(children = []) {
+  return { GetChildCount: () => children.length, GetChild: (i) => children[i] };
+}
+
+test('the key line reads as one key=value sentence, in the order the plan quotes it', () => {
+  const brs = loadFunctions(read('source/perf.brs'), ['perfLine']);
+  assert.equal(
+    brs.perfLine('down', 'guide', 'Music_Videos', 3, 41, 182, 44),
+    '[perf] key=down view=guide chip=Music_Videos handle_ms=3 render_ms=41 nodes=182 total_ms=44',
+  );
+  // A release that drew logs with its press line, so the numbers are the whole of what the console says.
+  assert.equal(
+    brs.perfLine('OK', 'station', '-', 0, 96, 431, 96),
+    '[perf] key=OK view=station chip=- handle_ms=0 render_ms=96 nodes=431 total_ms=96',
+  );
+});
+
+test('a chip with a space in its label is one token on the line', () => {
+  const brs = loadFunctions(read('source/perf.brs'), ['perfToken']);
+  assert.equal(brs.perfToken('Music Videos'), 'Music_Videos');
+  assert.equal(brs.perfToken('All'), 'All');
+  assert.equal(brs.perfToken(''), '-', 'an empty label still holds the field open');
+});
+
+test('the node count is every child below the group, not just its first level', () => {
+  const brs = loadFunctions(read('source/perf.brs'), ['perfNodes']);
+  // The guide's own shape: a background rectangle, a strip, and one row that carries several cells.
+  const guide = node([node(), node([node(), node(), node()]), node()]);
+  assert.equal(brs.perfNodes(guide), 3 + 3, 'the top level plus every descendant is the count');
+  assert.equal(brs.perfNodes(null), 0, 'a group that is not there counts nothing');
+  assert.equal(brs.perfNodes(node()), 0);
+});
+
+test('a release build carries no printing: every print in perf.brs is inside #if perf', () => {
+  const lines = read('source/perf.brs').split(/\r?\n/);
+  let depth = 0;
+  const bare = [];
+  lines.forEach((line, i) => {
+    if (/^#if\s+perf\s*$/.test(line)) depth++;
+    if (/^#end\s+if\s*$/.test(line)) depth--;
+    if (/^\s*print\b/.test(line) && depth === 0) bare.push(`${i + 1}: ${line.trim()}`);
+  });
+  assert.equal(depth, 0, 'the guards in perf.brs are not balanced');
+  assert.deepEqual(bare, [], 'a print outside the guard would reach a release build');
+});
+
+test('the release manifest does not define the perf constant', () => {
+  assert.doesNotMatch(read('manifest'), /^bs_const=.*\bperf\b/m,
+    'the tree ships a release manifest, so a perf constant there would print on a viewer\'s box');
+});
+
+test('every key path reaches the timing wrapper, and only the wrapper calls the handler', () => {
+  const scene = code(read('components/MainScene.brs'));
+  const onKey = scene.match(/^function onKeyEvent\([\s\S]*?\nend function/m);
+  assert.ok(onKey, 'components/MainScene.brs has no onKeyEvent()');
+  assert.match(onKey[0], /return perfKey\(key, press\)/,
+    'the scene calls the handler directly, so no press is timed');
+
+  // One handler and one entry: any other call would be a key that skips the instrument.
+  const callers = [...SOURCE, ...COMPONENTS].filter((file) => {
+    const text = code(read(file));
+    return [...text.matchAll(/\bhandleKey\s*\(/g)].some((m) => !/function\s+$/.test(text.slice(0, m.index)));
+  });
+  assert.deepEqual(callers, ['source/perf.brs'],
+    `these files call handleKey() outside the timing wrapper: ${callers.join(', ')}`);
+  assert.match(code(read('source/perf.brs')), /ok = handleKey\(btn, press\)/,
+    'the wrapper does not call the handler');
+});
+
+test('the scene has one key handler, and perf.brs is part of its scripts', () => {
+  const handlers = [...SOURCE, ...COMPONENTS].filter((file) => /^function onKeyEvent\(/m.test(code(read(file))));
+  assert.deepEqual(handlers, ['components/MainScene.brs'], 'a second key handler would bypass the wrapper');
+  assert.match(read('components/MainScene.xml'), /uri="pkg:\/source\/perf\.brs"/,
+    'the scene does not include the perf script');
+});
+
+test('render() times the paint a key caused, and the boot times its first screen', () => {
+  const view = code(read('source/view.brs'));
+  const render = view.match(/^sub render\(\)[\s\S]*?\nend sub/m);
+  assert.ok(render, 'source/view.brs has no sub render()');
+  const begin = render[0].indexOf('perfRenderBegin()');
+  const paint = render[0].indexOf('renderNow()');
+  const end = render[0].indexOf('perfRenderEnd()');
+  assert.ok(begin >= 0 && begin < paint, 'the render is not timed from before its paint');
+  assert.ok(end > paint, 'the render is not timed through its paint');
+
+  const scene = code(read('components/MainScene.brs'));
+  const init = scene.match(/^sub init\(\)[\s\S]*?\nend sub/m);
+  assert.ok(init, 'components/MainScene.brs has no init()');
+  assert.ok(init[0].indexOf('perfBootBegin()') >= 0 && init[0].indexOf('perfBootBegin()') < init[0].indexOf('boot()'),
+    'the boot line does not start before boot()');
+  assert.ok(init[0].lastIndexOf('perfBootEnd()') > init[0].indexOf('boot()'),
+    'the boot line is not printed after the first screen');
+});
+
+test('renderGuide marks the five drawing passes in the order it draws them', () => {
+  const guide = code(read('source/view_guide.brs'));
+  const body = guide.match(/^sub renderGuide\(\)[\s\S]*?\nend sub/m);
+  assert.ok(body, 'source/view_guide.brs has no sub renderGuide()');
+  const marks = [...body[0].matchAll(/perfDrawMark\("(\w+)"\)/g)].map((m) => m[1]);
+  assert.deepEqual(marks, ['chips', 'header', 'ruler', 'rows', 'footer'],
+    'a drawing pass is untimed, misnamed or out of order');
+  const draws = ['drawChips', 'drawHeader', 'drawRuler', 'drawRows', 'drawGuideFooter'];
+  draws.forEach((fn, i) => {
+    assert.ok(body[0].indexOf(`${fn}(g, t`) >= 0, `renderGuide() does not draw ${fn}()`);
+    assert.ok(body[0].indexOf(`${fn}(g, t`) < body[0].indexOf(`perfDrawMark("${marks[i]}")`),
+      `${fn}() is marked before it draws`);
+  });
+  assert.ok(body[0].indexOf('perfDrawBegin()') < body[0].indexOf('drawChips(g, t'),
+    'the draw clock starts after the first pass');
+  assert.ok(body[0].lastIndexOf('perfDrawEnd()') > body[0].indexOf('drawGuideFooter(g, t'),
+    'the last pass is never printed');
+});

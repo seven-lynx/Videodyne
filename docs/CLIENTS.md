@@ -102,8 +102,10 @@ Every client implements the same shape, because they render the same `/api/epg` 
 - **filter chips**: All / TV / Movies / Music Videos / Radio / Live / Networks / Genres, plus one chip per
   channel group the owner set that owns a channel (a starter pack's group names its channel and adds
   none). Music Videos and Radio ask what the channel carries — the medium the server sends beside the
-  kind, which is the kind until a pack declares one — so a live music station is a music channel in all
-  three guides, and a station answers neither Networks nor Genres;
+  kind, which is the kind until a pack declares one — and they are the only two chips a music or radio
+  station answers: All, TV, Movies, Live, Networks, Genres, a group and a source reject it. Those two
+  chips draw the station page on the band's own 24 px a minute with 15-minute ticks and one now line,
+  never on a page with the channel grid;
 - **pause and rewind** inside the server's window, with a "return to live" action;
 - a **preview** of the channel that is playing, in the guide's header while the guide is up - on the right
   for the two Satellite looks and on the left for the rest, the same window in all of them. OK on a row takes

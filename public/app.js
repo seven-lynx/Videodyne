@@ -1,7 +1,7 @@
 import { resolveKey, VOLUME_STEP } from './keymap.js'; // the key table and the volume step it dispatches
 import { playLabel, fmtClock } from './playstate.js'; // the badge's one word, from the two facts the element cannot say
 import * as od from './ondemand.js'; // the library view: the grid, its detail pages and the series page
-import { MUSIC_PX, BAND_TICK, BAND_BEFORE, BAND_AFTER, bandChannels, bandCells } from './guideband.js'; // the Music band's own scale
+import { MUSIC_PX, BAND_TICK, BAND_BEFORE, BAND_AFTER, bandChannels, bandCells, isStation, isStationPage, musicNowX } from './guideband.js'; // the station page's own scale
 import { audioRows, audioLabel, trackBody, undoAction, subtitleMenu, subtitleRowLabel, subtitleLabel, subtitleRows, panelLimit, panelRow } from './player-tracks.js'; // the audio list and the subtitle list
 
 // replaceChildren stringifies null/arrays; make it behave like h() children
@@ -58,37 +58,41 @@ let logoJob = null;
 let logoTimer = null;
 const logoChipText = () => !logoJob?.running ? '' : `Logos ${logoJob.done}/${logoJob.total}${logoJob.current ? ` · ${logoJob.current}` : ''}`;
 
-// What a channel carries, when its `kind` cannot say it: a live stream is one kind and either a
-// music-video or a radio station, so the server names the medium beside the kind and every chip below asks
-// this. A database written before the column answers `null` here, and the chip answers exactly as it did.
-const mediumOf = (c) => c.medium || c.kind;
-
-// filter chips: which channels the guide lists
+// filter chips: which channels the guide lists. A music or radio station answers only the two station
+// chips: every other chip, including a server group and a media-server source, rejects it.
 const FILTERS = [
-  ['all', 'All channels', () => true],
-  ['tv', 'TV', (c) => c.kind === 'tv' || c.kind === 'clips'], // clips and interviews are scheduled back to back, but they sit with TV
-  ['movie', 'Movies', (c) => c.kind === 'movie'],
-  ['music', 'Music Videos', (c) => mediumOf(c) === 'music'],
-  ['radio', 'Radio', (c) => mediumOf(c) === 'radio'],
-  ['live', 'Live', (c) => c.kind === 'live'],
+  ['all', 'All channels', (c) => !isStation(c)],
+  ['tv', 'TV', (c) => !isStation(c) && (c.kind === 'tv' || c.kind === 'clips')], // clips and interviews are scheduled back to back, but they sit with TV
+  ['movie', 'Movies', (c) => !isStation(c) && c.kind === 'movie'],
+  ['music', 'Music Videos', (c) => (c.medium || c.kind) === 'music'],
+  ['radio', 'Radio', (c) => isStation(c) && (c.medium || c.kind) === 'radio'],
+  ['live', 'Live', (c) => !isStation(c) && c.kind === 'live'],
   // a roster channel names the network it shares with its siblings (`network`, sent with every row); a studio
   // channel is outside the roster and has no network, but is a brand too, so it keeps the place it had here.
   // Radio answers neither chip: a station carries its brand as its `network` and its genre as `radio:genre:*`,
   // so without the medium check the two video chips listed the stations as well, and Radio listed them alone.
-  ['network', 'Networks', (c) => mediumOf(c) !== 'radio' && (!!c.network || (c.key || '').startsWith('tv:studio:'))],
-  ['genre', 'Genres', (c) => mediumOf(c) !== 'radio' && (c.key || '').includes(':genre:')],
+  ['network', 'Networks', (c) => !isStation(c) && (!!c.network || (c.key || '').startsWith('tv:studio:'))],
+  ['genre', 'Genres', (c) => !isStation(c) && (c.key || '').includes(':genre:')],
 ];
 // one chip per channel group (set on a library in Setup), added to the fixed ones above, then one per media
 // server: a folder guide and a Plex guide can both hold a "Horror", and the source chip is how a viewer asks
 // for one of them (PLEX2/P4)
 const filters = () => [...FILTERS,
-  ...[...new Set((S.allChannels || []).map((c) => c.grp).filter(Boolean))].sort((a, b) => a.localeCompare(b)).map((g) => [`g:${g}`, g, (c) => c.grp === g]),
-  ...[...new Set((S.allChannels || []).map((c) => c.source_name).filter(Boolean))].sort((a, b) => a.localeCompare(b)).map((s) => [`s:${s}`, s, (c) => c.source_name === s])];
+  ...[...new Set((S.allChannels || []).map((c) => c.grp).filter(Boolean))].sort((a, b) => a.localeCompare(b)).map((g) => [`g:${g}`, g, (c) => !isStation(c) && c.grp === g]),
+  ...[...new Set((S.allChannels || []).map((c) => c.source_name).filter(Boolean))].sort((a, b) => a.localeCompare(b)).map((s) => [`s:${s}`, s, (c) => !isStation(c) && c.source_name === s])];
 const filterFn = () => (filters().find((f) => f[0] === S.filter) || FILTERS[0])[2];
 
 function applyFilter() {
   S.channels = S.allChannels.filter(filterFn());
-  if (!S.channels.length && S.filter !== 'all') { S.filter = 'all'; S.channels = S.allChannels.slice(); }
+  if (!S.channels.length && S.filter !== 'all') {
+    // The chip stopped holding a channel: land on All when it holds one, otherwise on a station page,
+    // and never on the old fallback that put a station back under All.
+    const fallback = [FILTERS[0], ...FILTERS.filter(([id]) => id === 'music' || id === 'radio')]
+      .find(([, , fn]) => S.allChannels.some(fn));
+    S.filter = fallback ? fallback[0] : 'all';
+    remember('filter', S.filter);
+    S.channels = S.allChannels.filter(filterFn());
+  }
   S.selCh = Math.max(0, Math.min(S.channels.length - 1, S.selCh));
 }
 function setFilter(id) {
@@ -238,8 +242,16 @@ function renderGuide() {
       h('button', { onclick: openSetup }, '⚙ Open Setup')));
     return;
   }
-  const total = (S.epg.to - S.epg.from) / 60 * PX;
   const now = Date.now() / 1000;
+  // a station chip is a page of its own: its rows run on the station scale, with no television rows
+  // above them and no pinned band under them
+  if (isStationPage(S.filter)) {
+    g.append(renderMusicPage(now));
+    if (scroll.x || scroll.y) { g.scrollLeft = scroll.x; g.scrollTop = scroll.y; }
+    else { g.scrollLeft = 0; g.scrollTop = 0; }
+    return;
+  }
+  const total = (S.epg.to - S.epg.from) / 60 * PX;
   const inner = h('div', { class: 'inner', style: `width:calc(var(--chw) + ${total}px)` });
   const ticks = h('div', { class: 'ticks', style: `width:${total}px` });
   for (let t = epgFrom; t < S.epg.to; t += 1800) ticks.append(h('div', { class: 'tick', style: `left:${(t - epgFrom) / 60 * PX}px` }, fmtTime(t)));
@@ -258,23 +270,22 @@ function renderGuide() {
   });
   inner.append(h('div', { class: 'nowline', id: 'nowline', style: `left:calc(var(--chw) + ${(now - epgFrom) / 60 * PX}px)` }));
   g.append(inner);
-  const band = renderBand(now);
-  if (band) g.append(band);
   if (scroll.x || scroll.y) { g.scrollLeft = scroll.x; g.scrollTop = scroll.y; }
   else g.scrollLeft = Math.max(0, (now - 1800 - epgFrom) / 60 * PX - 20);
 }
 
-/** The Music band under the grid: every music and radio channel in the filter, one box per song on its own scale. */
-function renderBand(now) {
+/** The station page: every music and radio channel on the chip, one box per song on its own 24 px scale. */
+function renderMusicPage(now) {
   const bch = bandChannels(S.channels);
-  if (!bch.length) return null;
+  if (!bch.length) return h('div', { style: 'padding:40px;text-align:center;color:var(--dim)' }, h('h2', {}, 'No stations yet'));
   bandFrom = now - BAND_BEFORE;
   const bandTo = now + BAND_AFTER;
   const bandTotal = (bandTo - bandFrom) / 60 * MUSIC_PX;
-  const band = h('section', { class: 'band', style: `width:calc(var(--chw) + ${bandTotal}px)` });
+  const label = (filters().find((f) => f[0] === S.filter) || ['', 'Stations'])[1];
+  const band = h('section', { class: 'band musicpage', style: `width:calc(var(--chw) + ${bandTotal}px)` });
   const bticks = h('div', { class: 'ticks', style: `width:${bandTotal}px` });
   for (let t = Math.ceil(bandFrom / BAND_TICK) * BAND_TICK; t < bandTo; t += BAND_TICK) bticks.append(h('div', { class: 'tick', style: `left:${(t - bandFrom) / 60 * MUSIC_PX}px` }, fmtTime(t)));
-  band.append(h('div', { class: 'thead bandhead' }, h('div', { class: 'corner' }, 'Music'), bticks));
+  band.append(h('div', { class: 'thead bandhead' }, h('div', { class: 'corner' }, label), bticks));
   bch.forEach((ch) => {
     const ci = S.channels.findIndex((x) => x.id === ch.id);
     const cells = h('div', { class: 'cells', style: `width:${bandTotal}px` });
@@ -290,7 +301,7 @@ function renderBand(now) {
     band.append(h('div', { class: 'row', 'data-band': ch.id },
       h('div', { class: `chan ${S.playing === ch.id ? 'playing' : ''}`, title: `${ch.number ?? ''} ${ch.name}`.trim(), onclick: () => { if (ci >= 0) tune(ci); } }, h('span', { class: 'num' }, ch.number ?? ''), chanName(ch)), cells));
   });
-  band.append(h('div', { class: 'bandnowline', id: 'bandnowline', style: `left:calc(var(--chw) + ${(now - bandFrom) / 60 * MUSIC_PX}px)` }));
+  band.append(h('div', { class: 'bandnowline', id: 'bandnowline', style: `left:calc(var(--chw) + ${musicNowX(now, bandFrom, MUSIC_PX)}px)` }));
   return band;
 }
 
@@ -1018,12 +1029,21 @@ function subline(p) {
   return bits.join('');
 }
 
+/** The box on air on a station page, so the cursor lands on a track rather than a whole half hour. */
+function stationNowT(ch) {
+  const p = ch && (currentOf(ch) || nextOf(ch) || progsFor(ch).at(-1));
+  if (!p) return null;
+  const now = Date.now() / 1000;
+  const cells = bandCells(p, bandFrom, bandFrom + BAND_BEFORE + BAND_AFTER, MUSIC_PX);
+  return (cells.find((c) => c.start <= now && c.end > now) || cells[0])?.t ?? null;
+}
+
 function selectNow(ci, scrollTo) {
   S.selCh = Math.max(0, Math.min(S.channels.length - 1, ci));
   const ch = S.channels[S.selCh];
   // between programmes (adverts / announcement slot) nothing "airs now", so land on what is coming next
   S.selProg = ch && (currentOf(ch) || nextOf(ch) || progsFor(ch).at(-1)) || null;
-  S.selT = null;
+  S.selT = isStationPage(S.filter) ? stationNowT(ch) : null;
   paintSel(scrollTo);
 }
 
@@ -2076,6 +2096,16 @@ document.addEventListener('fullscreenchange', () => {
 // ------------------------------------------------------------------ keyboard
 function stepProg(dir) {
   const ch = S.channels[S.selCh]; const list = progsFor(ch);
+  if (isStationPage(S.filter)) {
+    const cells = list.flatMap((p) => bandCells(p, bandFrom, bandFrom + BAND_BEFORE + BAND_AFTER, MUSIC_PX)).sort((a, b) => a.start - b.start);
+    if (!cells.length) return;
+    const i = cells.findIndex((c) => c.t === S.selT);
+    const j = Math.max(0, Math.min(cells.length - 1, (i < 0 ? 0 : i) + dir));
+    S.selT = cells[j].t;
+    S.selProg = list.find((p) => p.id === cells[j].p) || S.selProg;
+    paintSel();
+    return;
+  }
   const i = list.findIndex((p) => p.id === S.selProg?.id);
   const n = list[i + dir];
   if (n) { S.selProg = n; S.selT = null; paintSel(); }
@@ -2088,7 +2118,7 @@ function stepChannel(dir) {
   S.selCh = ci;
   const list = progsFor(S.channels[ci]);
   S.selProg = list.find((p) => p.start <= anchor && p.end > anchor) || list.find((p) => p.start > anchor) || list.at(-1) || null;
-  S.selT = null;
+  S.selT = isStationPage(S.filter) ? stationNowT(S.channels[ci]) : null;
   paintSel();
 }
 function channelUpDown(dir) {

@@ -22,6 +22,20 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `af0494f` | 2026-12-27 | `no plan: gate-edit` | 150-subtitle-list/04-merge-base: main is merged in, and the log keeps both sides |
+| `78d67db` | 2026-12-27 | `no plan: gate-edit` | chore/roku-lf-pin: main is merged in, and the changelog keeps both entries |
+| `44e47b3` | 2026-12-27 | `no plan: hotfix` | brand: the approved orange icon set, in every client's icon slot (#442) |
+| `bc98762` | 2026-12-27 | `show: 154-roku-perf/01-perf-instrument` | 154-roku-perf: Roku key-press baseline (#441) |
+| `061a9eb` | 2026-12-27 | `show: 152-music-only/01-music-only-chips` | fix/roku-guide: a station chip draws the band's axis (#439) |
+| `027cdc3` | 2026-12-27 | `show: 152-music-only/01-music-only-chips` | fix/web-guide: a station chip draws its own page (#438) |
+| `f6fb06d` | 2026-12-27 | `show: 152-music-only/01-music-only-chips` | fix/android-guide: music only under Music Videos and Radio (#437) |
+| `ce5d963` | 2026-12-27 | `show: 154-roku-perf/01-perf-instrument` | perf-instrument |
+| `1119482` | 2026-12-27 | `show: 152-music-only/01-music-only-chips` | fix/roku-guide: a station chip draws the band's axis |
+| `3c977b9` | 2026-12-27 | `show: 152-music-only/01-music-only-chips` | fix/web-guide: a station chip draws its own page |
+| `afefb5a` | 2026-12-27 | `no plan: gate-edit` | docs: commit-log rows for the station-page commits |
+| `243b745` | 2026-12-27 | `show: 152-music-only/01-music-only-chips` | fix/android-phone-guide: a station chip draws station rows, not a band |
+| `c051b9c` | 2026-12-27 | `show: 152-music-only/01-music-only-chips` | fix/android-guide: a station answers only Music Videos and Radio |
+| `caa3e55` | 2026-12-27 | `no plan: gate-edit` | docs: commit-log rows for the badge count commit |
 | `f8c3ddf` | 2026-12-27 | `show: 131-badge-count/03-fold-again` | badges: the published count follows the fold after 147 closes |
 | `e14a750` | 2026-12-27 | `no plan: gate-edit` | docs: commit-log rows for the Android track menu commits |
 | `0c25942` | 2026-12-27 | `show: 149-android-tracks/01-menu` | the menu keeps one cursor, not four fields |
@@ -49,6 +63,7 @@ person wrote are never overwritten by a subject line.
 | `694bb6e` | 2026-12-27 | `no plan: gate-edit` | docs: commit-log rows for the Android band, clock and desktop guide commits |
 | `c3a9ff7` | 2026-12-27 | `show: feat/web-guide-rows` | fewer, taller channel rows on the desktop guide |
 | `68935eb` | 2026-12-27 | `show: fix/android-guide` | the phone's band takes the phone guide's own type |
+| `98614ba` | 2026-12-26 | `show: chore/roku-lf-pin` | chore/roku-lf-pin: pin roku sources to LF, and hold the package to the blobs |
 | `9f88a7c` | 2026-12-26 | `show: fix/android-clock` | one 12-hour formatter for every time both apps draw |
 | `a355c15` | 2026-12-26 | `show: fix/android-guide` | the music band gets its own rows, in the guide's style |
 | `f2a6107` | 2026-12-26 | `show: 25-roku/25-roku-first-run` | S1 - a fresh channel opens on the server address (#429) |
