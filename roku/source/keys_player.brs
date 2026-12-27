@@ -1,6 +1,9 @@
 ' The picture's keys, a film's keys, and the one dialog a Roku needs because its remote has no digits.
 
 function playerKey(key as string, press as boolean) as boolean
+    ' The track menu owns the remote while it is up: Up and Down walk it, OK takes a row, and Back
+    ' closes it rather than leaving the channel.
+    if m.vodMenu <> invalid then return vodMenuKey(key)
     if key = "up" then
         playerSurf(1)
         return true
@@ -34,8 +37,8 @@ function playerKey(key as string, press as boolean) as boolean
         return true
     end if
     if key = "options" then
-        m.osdUntil = localSeconds() + 6
-        render()
+        ' Options on a channel is its own list of tracks, the same list a film's Options opens.
+        playerTrackMenu()
         return true
     end if
     if key = "back" then

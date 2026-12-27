@@ -33,6 +33,12 @@ sub playerInit()
     m.vodAudio = -1
     m.vodSubs = "off"
     m.vodMenu = invalid
+    ' A channel's own picks, kept the way a film's are. "" is Off for the subtitles and the node's own
+    ' audio selection for the sound; anything else is the identifier the Video node reported for the
+    ' rendition taken (a TrackName for a subtitle, a Track for an audio stream). Both are cleared when
+    ' the next channel opens, because a rendition's identifier belongs to the master it came from.
+    m.liveSubs = ""
+    m.liveAudio = ""
     ' One Video node, and nothing of ours runs inside its state observer because there is no observer -
     ' playerPoll() reads the state from the one-second tick instead. Two faults put this here: a scene will
     ' not keep two Video nodes (one has to be fully stopped and removed, and the second stream fails to get
@@ -87,6 +93,8 @@ sub playerTune(channelId as dynamic, fullscreen as boolean)
     m.canSkip = false
     m.upNext = invalid
     m.vodMenu = invalid
+    m.liveSubs = ""
+    m.liveAudio = ""
     m.retries = 0
     m.buffering = true
     m.statusText = ""
@@ -682,7 +690,10 @@ end sub
 ' carries the choice.
 sub playerTrackMenu()
     v = m.playingVod
-    if v = invalid then return
+    if v = invalid then
+        playerLiveTrackMenu()
+        return
+    end if
     if m.vodMenu <> invalid then return
     if apiBase() = "" then return
     netGet("vodTracks", apiPath("tracks", v.item), "vodTracks", { item: v.item })
@@ -719,11 +730,75 @@ sub onNetVodTracks(answers as object, ctx as object)
     end if
     sel = 0
     for i = 0 to list.Count() - 1
-        if playerTrackIs(list[i]) then sel = i
+        if playerTrackIs(list[i]) then
+            sel = i
+            list[i].on = true
+        end if
     end for
     m.vodMenu = { list: list, sel: sel }
     render()
 end sub
+
+' A channel's Options: the same list a film's menu draws, taken from the picture the node is already
+' playing rather than from a route. The master carries one TYPE=SUBTITLES rendition per text track and
+' one TYPE=AUDIO rendition per audio stream (src/broadcaster.js: masterPlaylist), and the Video node
+' lists what its player detected - a TrackName and a Track are the identifiers it takes back. Off
+' stands first, as it does in a film's list; the row in force is the one the channel's own pick names,
+' or, before a pick, the audio the node is playing. A channel whose piece carries no text track lists
+' no subtitle row, and one that reports nothing at all says so rather than opening an empty list.
+sub playerLiveTrackMenu()
+    if m.video = invalid then return
+    if m.vodMenu <> invalid then return
+    subs = m.video.availableSubtitleTracks
+    audio = m.video.availableAudioTracks
+    if type(subs) <> "roArray" then subs = []
+    if type(audio) <> "roArray" then audio = []
+    if subs.Count() = 0 and audio.Count() = 0 then
+        playerToast("This channel lists no tracks.")
+        return
+    end if
+    ' Which subtitle is on: the viewer's own pick, else the track the node says is playing when the
+    ' device's caption mode is on. Off is the state with no track in force, as it is on the web.
+    onSubs = m.liveSubs
+    if onSubs = "" and textOf(m.video.globalCaptionMode) = "On" then onSubs = textOf(m.video.currentSubtitleTrack)
+    ' Which audio is on: the viewer's own pick, else what the node is playing - the platform chooses a
+    ' track from the device's language setting before anyone picks one.
+    onAudio = m.liveAudio
+    if onAudio = "" then onAudio = textOf(m.video.currentAudioTrack)
+    list = [{ kind: "off", label: "Off", on: onSubs = "" }]
+    for each s in subs
+        name = textOf(fieldOf(s, "TrackName", ""))
+        if name <> "" then
+            label = "Subtitle: " + playerLiveTrackLabel(s, "Subtitles")
+            list.Push({ kind: "subs", track: name, label: label, on: name = onSubs })
+        end if
+    end for
+    for each a in audio
+        name = textOf(fieldOf(a, "Track", ""))
+        if name <> "" then
+            label = "Audio: " + playerLiveTrackLabel(a, "Audio")
+            list.Push({ kind: "audio", track: name, label: label, on: name = onAudio })
+        end if
+    end for
+    sel = 0
+    for i = 0 to list.Count() - 1
+        if list[i].on then sel = i
+    end for
+    m.vodMenu = { list: list, sel: sel, live: true }
+    render()
+end sub
+
+' A rendition as a viewer reads it: the node's own description of the track, else its language, else
+' the word for what kind of track it is. The Video node names a subtitle track's description
+' `Description` and an audio track's `Name` (Video node, availableSubtitleTracks/availableAudioTracks).
+function playerLiveTrackLabel(track as object, fallback as string) as string
+    name = textOf(fieldOf(track, "Description", ""))
+    if name = "" then name = textOf(fieldOf(track, "Name", ""))
+    if name <> "" then return name
+    lang = textOf(fieldOf(track, "Language", ""))
+    if lang <> "" then return UCase(lang)
+    return fallback
+end function
 
 ' A track as a viewer reads it: the file's own title for it, else its language, else its place.
 function playerTrackLabel(track as object) as string
@@ -759,6 +834,10 @@ sub vodMenuPress()
     if m.vodMenu = invalid then return
     if m.vodMenu.sel < 0 or m.vodMenu.sel >= m.vodMenu.list.Count() then return
     entry = m.vodMenu.list[m.vodMenu.sel]
+    if fieldOf(m.vodMenu, "live", false) then
+        liveMenuPress(entry)
+        return
+    end if
     if entry.kind = "off" then
         m.vodSubs = "off"
     else if entry.kind = "subs" then
@@ -773,6 +852,38 @@ sub vodMenuPress()
         return
     end if
     vodTrackApply()
+end sub
+
+' OK on a channel's list. A subtitle is the rendition's TrackName, and the device's caption mode is
+' what makes it visible - the node draws a selected track only while that mode is on, so Off turns the
+' mode off and a pick turns it on. The audio is the rendition's Track. Nothing is stored on the server:
+' the live choice is this picture's, and the next channel opens on the platform's own selection.
+sub liveMenuPress(entry as object)
+    if m.video = invalid then return
+    if entry.kind = "off" then
+        m.liveSubs = ""
+        m.video.globalCaptionMode = "Off"
+        m.vodMenu = invalid
+        playerToast("Subtitles off")
+        render()
+        return
+    end if
+    if entry.kind = "subs" then
+        m.liveSubs = textOf(fieldOf(entry, "track", ""))
+        m.video.subtitleTrack = m.liveSubs
+        m.video.globalCaptionMode = "On"
+        m.vodMenu = invalid
+        playerToast(entry.label)
+        render()
+        return
+    end if
+    if entry.kind = "audio" then
+        m.liveAudio = textOf(fieldOf(entry, "track", ""))
+        m.video.audioTrack = m.liveAudio
+        m.vodMenu = invalid
+        playerToast(entry.label)
+        render()
+    end if
 end sub
 
 sub layoutToast()

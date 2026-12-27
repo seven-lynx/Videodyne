@@ -129,7 +129,7 @@ picture with an **Undo** (`U` or a click), which puts the picture back and, on a
 replaced; a press that wrote a series' first choice is undone by forgetting it. `V` opens the subtitles the player itself draws as a list: Off first, then every track the source carries,
 the one in force marked, and a row taken switches the picture. The live master carries one `TYPE=SUBTITLES` rendition per text track of the
 file airing - a sidecar beside it and every embedded text stream - each cut into WebVTT on the video's own
-segment boundaries, so `V` cycles a channel's tracks as it cycles a film's, and a piece with no text track (an
+segment boundaries, so `V` lists a channel's tracks as it lists a film's, and a piece with no text track (an
 ident, an advert) draws nothing. `C` stays the server's own subtitle mode, from the next program.
 
 The Roku channel draws the same seven things from the same `/api/epg` answer, with one difference its
@@ -369,6 +369,12 @@ an AirPlay display could not be run from this Windows machine and remains the ph
   there after eight seconds without a frame in the window, the preview stays off for the session, and the
   dev console prints `[videodyne] preview off: ...` with the reason. **Settings ▸ Guide preview** is the row
   that turns it off for good, on a device's own registry rather than the server's switches.
+  **Options opens the picture's tracks as a list.** Off comes first, then every subtitle rendition and
+  every audio stream the picture carries, the one in force marked `ON`; Up and Down move, OK takes the row
+  and closes the list, and Back closes it without changing anything. A film's rows are the file's
+  `GET /vod/:id/tracks` answer; a channel's are the renditions its master already names, read from the
+  `Video` node's own list of what the player detected, so a switch is never offered for a track the
+  player cannot take. A channel whose current piece has no text track lists no subtitle row.
 - **A client feature is a server feature only if the API grows.** Adding a control to one client means
   a route in `docs/API.md` and a note in this table; anything else is presentation.
 - **The desktop app installs what it is missing, at setup time or later.** The Windows installer asks

@@ -163,9 +163,11 @@ sub drawUpNext(o as object, t as object)
     end for
 end sub
 
-' A film's tracks, listed the way its Options asks for them: Off first, then every subtitle the file
-' carries and every audio stream, with the choice in force under the cursor. Nine lines at a time, so a
-' file with more keeps the cursor's own line on the screen.
+' A picture's tracks, listed the way Options asks for them: Off first, then every subtitle and every
+' audio stream, the row in force marked ON and the cursor on the row a press would take. A film's list
+' is the file's routes (player.brs: onNetVodTracks) and a channel's is the master's renditions the
+' Video node reports (playerLiveTrackMenu); the screen draws both the same way. Nine lines at a time,
+' so a picture with more keeps the cursor's own line on the screen.
 sub drawTrackMenu(o as object, t as object)
     menu = m.vodMenu
     if menu = invalid then return
@@ -188,7 +190,13 @@ sub drawTrackMenu(o as object, t as object)
         if on then mkRect(o, x + 16, rowY, w - 32, 44, t.sel)
         color = t.txt
         if on then color = t.selTxt
-        mkLine(o, x + 32, rowY, w - 64, 44, menu.list[idx].label, 20, color)
+        mkLine(o, x + 32, rowY, w - 220, 44, menu.list[idx].label, 20, color)
+        ' The choice in force is a mark of its own, so moving the cursor never moves it.
+        if menu.list[idx].on then
+            markColor = t.accent
+            if on then markColor = t.selTxt
+            mkLine(o, x + w - 172, rowY, 140, 44, "ON", 16, markColor)
+        end if
     end for
     mkLine(o, x + 32, y + h - 48, w - 64, lineFor(16), "Up / Down choose  -  OK applies  -  Back closes", 16, t.dim)
 end sub

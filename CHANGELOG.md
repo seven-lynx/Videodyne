@@ -11,6 +11,13 @@ here.
 
 ## [Unreleased]
 
+- **A Roku picks its subtitles from a list, as the web does.** Options over a channel now opens the same
+  list a film's Options opens: Off first, then every subtitle rendition and every audio stream the channel
+  carries, the one in force marked ON, moved with Up and Down and taken with OK; Back closes it without
+  changing anything. A film's list marks its own choice the same way, so the mark no longer moves with the
+  cursor. The rows are the renditions the picture's own player reports, so a channel whose piece has no
+  text track lists no subtitle row. Proved by `node --test test/roku-client.test.js`.
+
 - **Subtitles are a list, not a cycle.** `V` used to step through the tracks one press at a time; it now
   opens the list the owner asked for - Off first, then every track the source carries, the one in force
   marked - and clicking a row takes it. The transport's CC control opens the same list on a live channel,
