@@ -22,6 +22,9 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `061a9eb` | 2026-12-27 | `show: 152-music-only/01-music-only-chips` | fix/roku-guide: a station chip draws the band's axis (#439) |
+| `027cdc3` | 2026-12-27 | `show: 152-music-only/01-music-only-chips` | fix/web-guide: a station chip draws its own page (#438) |
+| `f6fb06d` | 2026-12-27 | `show: 152-music-only/01-music-only-chips` | fix/android-guide: music only under Music Videos and Radio (#437) |
 | `ce5d963` | 2026-12-27 | `show: 154-roku-perf/01-perf-instrument` | perf-instrument |
 | `1119482` | 2026-12-27 | `show: 152-music-only/01-music-only-chips` | fix/roku-guide: a station chip draws the band's axis |
 | `3c977b9` | 2026-12-27 | `show: 152-music-only/01-music-only-chips` | fix/web-guide: a station chip draws its own page |
