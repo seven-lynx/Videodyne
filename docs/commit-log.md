@@ -22,6 +22,7 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `f2a6107` | 2026-12-26 | `show: 25-roku/25-roku-first-run` | S1 - a fresh channel opens on the server address (#429) |
 | `f4d39e3` | 2026-12-26 | `show: 07-atrk/09-live-subtitle-renditions` | 07-atrk: Per viewer audio and subtitles - plan (#428) |
 | `e1bf038` | 2026-12-26 | `show: 07-atrk/07-a4` | 07-atrk: Per viewer audio and subtitles - plan (#427) |
 | `8514ec2` | 2026-12-26 | `show: 146-live-folder/01-sweep` | 146-live-folder: Live folders a stopped run leaves behind (#424) |

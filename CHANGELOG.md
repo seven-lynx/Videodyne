@@ -28,6 +28,16 @@ here.
   The phone's band takes its guide row's header type and box corner for the same reason.
   Proved by `com.videodyne.GuideLayoutTest` at 1080p and 720p.
 
+- **The desktop guide shows fewer, taller channel rows, so a title has room around it.** The grid drew 58px
+  rows, twelve of them at 1080p, and a title sat 4px inside its cell - close enough to the row above and the
+  row below that the guide read as a wall of text. A row is 78px now, with the title 17px (up from the 15px
+  it inherited) and 10px of padding inside the cell, so the same screen shows nine rows at 1080p and five at
+  1366x768, and the letters sit clear of their neighbours. The rows still touch: no gap, no margin, and the
+  2px inset inside a row is the one it always had. The grid still scrolls, keyboard focus still lands on a
+  cell, and the now-line still tracks the clock. Proved by `node --test test/guide-row.test.js`, which pins
+  the height, the padding and the title's size, and by captures of the running guide at 1366x768 and
+  1920x1080 before and after the change.
+
 - **A Roku channel with no server opens on the address, and says how to join.** Build 31's first run put the
   cursor on Theme, so the first OK changed the theme, while Server address, Access key and the PIN row sat
   below the eleven rows the settings screen draws - a fresh install showed a list of switches for a server
