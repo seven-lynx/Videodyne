@@ -59,15 +59,22 @@ export function undoAction({ movie = false, saved = 'once', before = null } = {}
 }
 
 /**
- * The next press of the subtitle cycle: `null` is off, `0` is the first track, and `count` is how many the
- * source has. Off enables the first; the last one wraps to off; a list of none stays off; and a selection the
- * source no longer has - a track that vanished between two episodes - starts again rather than landing on an
- * index that names nothing.
+ * The list a subtitle button opens: `Off` first, then every track the source carries, with the one in force
+ * marked. `current` is the index the player is drawing, or `null` for off; a `current` the source no longer
+ * has - a track that vanished between two episodes - marks nothing, because nothing is being drawn.
  */
-export function nextSubtitle(current, count) {
-  if (!Number.isInteger(count) || count < 1) return null;
-  if (current == null || !Number.isInteger(current) || current < 0 || current >= count) return 0;
-  return current + 1 < count ? current + 1 : null;
+export function subtitleMenu(rows = [], current = null) {
+  const on = Number.isInteger(current) && current >= 0 && current < rows.length ? current : null;
+  return [
+    { index: null, label: 'Off', on: on === null },
+    ...rows.map((row, i) => ({ index: i, label: subtitleRowLabel(row), on: i === on })),
+  ];
+}
+
+/** A row's own words, without the `Subtitles:` prefix the banner adds. */
+export function subtitleRowLabel(row) {
+  const words = row ? [row.title || row.name, row.lang].filter(Boolean).join(' · ') : '';
+  return words || 'Subtitles';
 }
 
 /** What the banner says after a press: off, or the track's own words. */

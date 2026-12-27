@@ -2,7 +2,7 @@ import { resolveKey, VOLUME_STEP } from './keymap.js'; // the key table and the 
 import { playLabel, fmtClock } from './playstate.js'; // the badge's one word, from the two facts the element cannot say
 import * as od from './ondemand.js'; // the library view: the grid, its detail pages and the series page
 import { MUSIC_PX, BAND_TICK, BAND_BEFORE, BAND_AFTER, bandChannels, bandCells } from './guideband.js'; // the Music band's own scale
-import { audioRows, audioLabel, trackBody, undoAction, nextSubtitle, subtitleLabel, subtitleRows } from './player-tracks.js'; // the audio list and the subtitle cycle
+import { audioRows, audioLabel, trackBody, undoAction, subtitleMenu, subtitleLabel, subtitleRows } from './player-tracks.js'; // the audio list and the subtitle list
 
 // replaceChildren stringifies null/arrays; make it behave like h() children
 const _rc = Element.prototype.replaceChildren;
@@ -1222,6 +1222,7 @@ function guardDrift() {
 }
 /** Safari and iOS play HLS in the element itself; hls.js is only the fallback where the browser cannot. */
 const nativeHls = () => !!(video.canPlayType && video.canPlayType('application/vnd.apple.mpegurl'));
+let subsRetry = null; // the one re-read of a master that carried no subtitle renditions yet: see tune()
 async function tune(ci) {
   const ch = S.channels[ci];
   if (!ch) return;
@@ -1245,7 +1246,16 @@ async function tune(ci) {
     });
     S.hls = hls;
     hls.loadSource(url); hls.attachMedia(video);
-    hls.on(Hls.Events.MANIFEST_PARSED, () => wantPlay());
+    hls.on(Hls.Events.MANIFEST_PARSED, () => {
+      wantPlay();
+      // The master is generated per request and a channel that has just started publishes its subtitle
+      // renditions a second or two after the first fetch - the extraction runs at the run's start. hls.js
+      // reads the multivariant playlist once, so without this second read a viewer who tunes at the top of
+      // a programme is told "not available" for the whole hour while the renditions are on air.
+      if (!hls.subtitleTracks?.length && !subsRetry) {
+        subsRetry = setTimeout(() => { subsRetry = null; if (S.hls === hls) hls.loadSource(url); }, 8000);
+      }
+    });
     hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, () => { if (S.hls === hls) paintTransport(); }); // the A list exists from here
     hls.on(Hls.Events.LEVEL_UPDATED, () => { if (S.hls === hls) hopPastBreak(); }); // a skipped break: see resumeAt
     hls.on(Hls.Events.ERROR, (_, d) => {
@@ -1273,8 +1283,10 @@ function leave() {
   viewerBehind = false; // a fresh instance tunes in at the edge, with the drift guard armed
   liveUrl = ''; // the channel being left is not the one a pause holds open
   S.hls?.destroy(); S.hls = null;
+  clearTimeout(subsRetry); subsRetry = null; // a re-read of the master belongs to the channel being left
   if (odTrackEl) { odTrackEl.remove(); odTrackEl = null; }
   tracksOpen = false;
+  subsOpen = false;
   trackMenuEl?.classList.remove('show');
   audioPick = null; hideAudioToast(); // the toast described the picture we are leaving
   resumePrompt = null; paintResumePrompt();
@@ -1456,7 +1468,8 @@ async function toggleSubtitles() {
 // next episode, and a film answers `once` and stores nothing.
 let audioPick = null; // the switch the toast's Undo puts back: { channel, before, movie, saved }
 let audioToastEl = null, audioToastTimer;
-let trkMenuKey = ''; // what the live audio panel last drew, so a timeupdate repaint rebuilds nothing
+let subsOpen = false; // the subtitle list, a panel of its own beside the audio list
+let trkMenuKey = ''; // what the live panel last drew, so a timeupdate repaint rebuilds nothing
 
 /** The renditions the live picture offers, or null where the browser exposes none. */
 function liveAudio() {
@@ -1545,11 +1558,12 @@ function undoAudio() {
   paintTransport();
 }
 
-// ---- the subtitle cycle (V, the key VLC gives the same list): off, then each track the source carries, then
-// off again. A film's tracks come from `GET /vod/:id/tracks` and the page draws the one it chose; a channel's
-// are the master's SUBTITLES renditions, which the live path does not write yet - so the press says that
-// rather than promising a track nothing carries. Nothing is stored: the plan answers Q3 with "audio only",
-// and the choice still carries into the next episode through `carryTracks`.
+// ---- subtitles are a list, not a cycle (V): Off first, then each track the source carries, the one in force
+// marked - the same list the CC control opens for a channel. A film's tracks come from
+// `GET /vod/:id/tracks` and the page draws the one it chose (`odPickSub`); a channel's are the master's
+// SUBTITLES renditions, switched on the playlist this picture is already playing. A channel with no rendition
+// says so rather than opening an empty panel. Nothing is stored: the plan answers Q3 with "audio only", and
+// the choice still carries into the next episode through `carryTracks`.
 function liveSubs() {
   const h = S.hls;
   if (!h?.subtitleTracks?.length) return null;
@@ -1559,21 +1573,44 @@ function liveSubs() {
     set: (i) => { h.subtitleTrack = i == null ? -1 : i; h.subtitleDisplay = i != null; },
   };
 }
-function cycleSubtitles() {
+
+/** The tracks this source offers, or null when it has none: a film's, then a channel's. */
+function subtitleSource() {
   if (S.playingVod) {
     const rows = subtitleRows(S.playingVod.tracks?.subs || []);
-    if (!rows.length) { say('Subtitles: none in this file'); return; }
-    const at = nextSubtitle(S.playingVod.sel?.sub ?? null, rows.length);
-    odPickSub(at);
-    say(at == null ? 'Subtitles: off' : subtitleLabel(rows[at]));
-    return;
+    return rows.length ? { rows, at: S.playingVod.sel?.sub ?? null, film: true } : null;
+  }
+  return liveSubs();
+}
+
+/** `V`, or the CC control on a channel: the subtitle list, or the one line that says there is none. */
+function openSubtitleList() {
+  if (S.playingVod) {
+    // a film's tracks are the Subtitles/Audio menu's subtitle column, which is the same list with the file's
+    // audio beside it - the control a film already has, kept.
+    if (!subtitleSource()) { say('Subtitles: none in this file'); return; }
+    tracksOpen = !tracksOpen; subsOpen = false; paintTransport(); return;
   }
   if (S.playing == null) { say('Subtitles: nothing playing'); return; }
-  const live = liveSubs();
-  if (!live) { say('Subtitles: not available on this channel'); return; }
-  const at = nextSubtitle(live.at, live.rows.length);
-  live.set(at);
-  say(at == null ? 'Subtitles: off' : subtitleLabel(live.rows[at]));
+  if (!liveSubs()) { say('Subtitles: not available on this channel'); return; }
+  subsOpen = !subsOpen; tracksOpen = false; paintTransport();
+}
+
+/** A row taken: `null` is Off. */
+function pickSubtitle(index) {
+  const src = subtitleSource();
+  if (!src) return;
+  if (src.film) odPickSub(index); else src.set(index);
+  subsOpen = false;
+  paintTransport();
+  say(index == null ? 'Subtitles: off' : subtitleLabel(src.rows[index]));
+}
+
+/** The list itself, in the same panel the audio list uses: every row a button, the one in force marked. */
+function subtitlePanel(src) {
+  return h('div', { class: 'trkmenu' }, h('div', { class: 'trkcol' },
+    h('h4', {}, 'Subtitles'),
+    ...subtitleMenu(src.rows, src.at).map((row) => h('button', { class: `trk ${row.on ? 'on' : ''}`, onclick: () => pickSubtitle(row.index) }, row.label))));
 }
 
 // ---- the player's info box: channel or film, what's on, the buttons, and pause/rewind state. It owns the
@@ -1880,7 +1917,7 @@ function transportBar() {
   transportEls.time = h('span', { class: 'ttime' });
   transportEls.left = h('span', { class: 'ttime' });
   transportEls.fill = h('i');
-  transportEls.tracks = btn('CC', 'Subtitles and audio', () => toggleTracksMenu());
+  transportEls.tracks = btn('CC', 'Subtitles and audio', () => (S.playingVod ? toggleTracksMenu() : openSubtitleList()));
   transportEls.speed = btn('1x', 'Playback speed', () => odSetSpeed(1));
   transportEls.el = h('div', { class: 'transport', id: 'transport' },
     btn('⏪', 'Back 10 seconds (,)', () => seekBy(-10)),
@@ -1928,16 +1965,20 @@ function paintTransport() {
   const menu = trackMenu();
   const filmMenu = tracksOpen && film && !!S.playingVod?.tracks;
   const audio = tracksOpen && live && !film ? liveAudio() : null;
+  const subs = subsOpen && live && !film ? liveSubs() : null;
   const liveMenu = !!audio && audio.rows.length > 1;
-  if (!film && !live) tracksOpen = false;
+  if (!film && !live) { tracksOpen = false; subsOpen = false; }
   if (filmMenu) {
     trkMenuKey = '';
     menu.replaceChildren(od.tracksMenu(h, S.playingVod.tracks, S.playingVod.sel, odTracksFx()));
+  } else if (subs) {
+    const key = `subs|${subs.at}|${subs.rows.map(subtitleRowLabel).join('|')}`;
+    if (key !== trkMenuKey) { trkMenuKey = key; menu.replaceChildren(subtitlePanel(subs)); }
   } else if (liveMenu) {
     const key = `${audio.at}|${audio.rows.map(audioLabel).join('|')}`; // a new run can carry another set of tracks
     if (key !== trkMenuKey) { trkMenuKey = key; menu.replaceChildren(audioMenu(audio)); }
   } else trkMenuKey = '';
-  menu.classList.toggle('show', filmMenu || liveMenu);
+  menu.classList.toggle('show', filmMenu || !!subs || liveMenu);
   if (!film && !live) return;
   transportEls.play.textContent = video.paused ? '▶' : '⏸';
   transportEls.play.title = video.paused ? 'Play (Space)' : 'Pause (Space)';
@@ -2097,7 +2138,7 @@ addEventListener('keydown', (e) => {
     case 'guide': if (S.mode === 'ondemand') setMode('guide'); else exitFullscreen(); break;
     case 'stop': stopPlaying(); break;
     case 'subtitles': toggleSubtitles(); break;
-    case 'subtitles-cycle': cycleSubtitles(); break;
+    case 'subtitles-list': openSubtitleList(); break;
     case 'audio': toggleAudioMenu(); break;
     case 'undo-audio': undoAudio(); break;
     case 'speed': odSetSpeed(act.step); break;
