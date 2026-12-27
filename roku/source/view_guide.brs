@@ -1,6 +1,7 @@
 ' The guide, drawn. One function rebuilds the whole layer, because a Roku node cannot be styled and
-' repositioned as cheaply as a Compose modifier: seven rows of a handful of cells is a few dozen nodes,
-' and a viewer changes them once per keypress.
+' repositioned as cheaply as a Compose modifier: seven rows of cells, and on a station page one box per
+' track, are rebuilt on every key. The perf build prints the node count and the split by drawing pass, so
+' the cost is measured rather than assumed.
 '
 ' The layout is designed at 1920x1080 and fills it: the strip at y 24, the grid 322..994, the two hint
 ' lines under it ending at 1062, and guidePadX() - 48 - at each edge, so the guide spans x 48..1872
@@ -19,13 +20,20 @@ sub renderGuide()
     hole = invalid
     if m.inHole then hole = guidePreviewRect(t)
     mkRectAround(g, 0, 0, 1920, 1080, hole, t.bg)
+    perfDrawBegin()
     drawChips(g, t)
+    perfDrawMark("chips")
     drawHeader(g, t, hole)
+    perfDrawMark("header")
     m.nowX = -1
     drawRuler(g, t)
+    perfDrawMark("ruler")
     drawRows(g, t)
+    perfDrawMark("rows")
     drawGuideFooter(g, t)
+    perfDrawMark("footer")
     if m.statusText <> "" then drawStatus(g, t)
+    perfDrawEnd()
 end sub
 
 sub drawChips(g as object, t as object)

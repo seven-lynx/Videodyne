@@ -157,7 +157,11 @@ test('no BrightScript keyword is used as a variable, and # is never a comment', 
     const raw = read(file);
     const src = strip(raw);
     raw.split(/\r?\n/).forEach((line, i) => {
-      if (/^\s*#/.test(line)) offenders.add(`${file}:${i + 1}: '#' is conditional compilation, not a comment`);
+      // One file is allowed the three conditional-compilation directives: the perf instrument is compiled
+      // only when a package's manifest defines its constant. Nothing else may open a line with `#`, because
+      // that is how a comment that is not a comment reaches a channel that then does not compile.
+      const directive = file === 'source/perf.brs' && /^\s*#(if\s+perf|else|end\s+if)\s*$/.test(line);
+      if (/^\s*#/.test(line) && !directive) offenders.add(`${file}:${i + 1}: '#' is conditional compilation, not a comment`);
     });
     for (const rule of scan) {
       for (const hit of src.matchAll(rule.re)) {

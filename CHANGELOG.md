@@ -37,6 +37,12 @@ here.
   and one now line. The desktop client is a window around this web UI, so it follows with no code of its
   own. Proved by `node --test test/guide-band.test.js` and `test/guide-chips-web.test.js`.
 
+- **The Roku channel measures a key press in a perf build.** A package built with the `perf` build constant
+  prints one line per key press to the developer console - the surface, the chip under the cursor, the
+  handler time, the paint it caused, the nodes under the guide and the total - plus one split of the guide's
+  chips, header, ruler, rows and footer, and one line for the boot. The release manifest defines no
+  constant, so a shipped channel prints none of it. Proved by `test/roku-perf.test.js`.
+
 - **The Roku station page keeps its key hint and shows each channel's whole number.** The line under the
   hint that explained the box size is gone, and a station row's number column now grows with the widest
   number on the page, so a four-digit station reads `4931` rather than `4...` while the name is the only
