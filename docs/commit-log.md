@@ -22,6 +22,7 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `af0494f` | 2026-12-27 | `no plan: gate-edit` | 150-subtitle-list/04-merge-base: main is merged in, and the log keeps both sides |
 | `78d67db` | 2026-12-27 | `no plan: gate-edit` | chore/roku-lf-pin: main is merged in, and the changelog keeps both entries |
 | `44e47b3` | 2026-12-27 | `no plan: hotfix` | brand: the approved orange icon set, in every client's icon slot (#442) |
 | `bc98762` | 2026-12-27 | `show: 154-roku-perf/01-perf-instrument` | 154-roku-perf: Roku key-press baseline (#441) |
@@ -45,6 +46,9 @@ person wrote are never overwritten by a subject line.
 | `e525134` | 2026-12-27 | `show: 149-android-tracks/01-menu` | the menu's cursor and its take, as one tested decision |
 | `39e6705` | 2026-12-27 | `show: 149-android-tracks/01-menu` | the info key's decision, as a table |
 | `9f3821a` | 2026-12-27 | `show: 149-android-tracks/01-menu` | the track menu's rows and its undo, as one tested decision |
+| `87bcf14` | 2026-12-27 | `no plan: gate-edit` | docs: commit-log rows for the Roku list |
+| `5804de9` | 2026-12-27 | `show: 150-subtitle-list/03-roku` | roku |
+| `d33e25d` | 2026-12-27 | `show: 150-subtitle-list/03-roku` | feat/roku-subtitle-list: a channel's Options opens its tracks as a list |
 | `5c47bd4` | 2026-12-27 | `show: 150-subtitle-list/01-web` | the banner's progress line stands down under an open panel |
 | `a5b75d7` | 2026-12-27 | `show: 150-subtitle-list/01-web` | feat/web-subtitle-list: the hints and the docs call the subtitle control a list |
 | `afcd140` | 2026-12-27 | `show: 150-subtitle-list/01-web` | brand: the key strip labels C for what it does |

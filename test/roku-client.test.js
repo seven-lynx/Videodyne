@@ -1659,7 +1659,7 @@ test('a film\'s Options lists its audio and subtitle tracks, and the pick is kep
   assert.ok(menuKey, 'source/keys_player.brs has no vodMenuKey()');
   assert.match(menuKey[0], /m\.vodMenu\.sel = clampInt\(m\.vodMenu\.sel - 1/, 'Up does not move up the list');
   assert.match(menuKey[0], /if key = "back" then[\s\S]*m\.vodMenu = invalid/, 'Back leaves the menu over the picture');
-  assert.match(read('source/keys.brs'), /if m\.vodMenu <> invalid then\s*\r?\n\s*vodMenuPress\(\)/, 'OK on the menu presses nothing');
+  assert.match(read('source/keys.brs'), /if m\.vodMenu <> invalid and not m\.guideVisible then\s*\r?\n\s*vodMenuPress\(\)/, 'OK on the menu presses nothing');
   // What a choice opens: the file route when nothing is chosen, and the HLS door with the pair the
   // server honours when something is. The next episode opens the same way, which is what "kept" means.
   const vod = read('source/vod.brs');
@@ -1685,6 +1685,51 @@ test('a film\'s Options lists its audio and subtitle tracks, and the pick is kep
   assert.match(drawn, /on = idx = menu\.sel/, 'the menu draws no cursor');
   assert.match(osd.match(/^sub renderOsd\(\)[\s\S]*?\r?\nend sub/m)[0], /if m\.vodMenu <> invalid then[\s\S]*?drawTrackMenu\(o, m\.theme\)[\s\S]*?return/,
     'the menu is drawn under the banner, or hidden by its timer');
+});
+
+test('a channel\'s Options opens a list of its own tracks: Off first, the one in force marked', () => {
+  // The web's `V` is a list, not a cycle, on a film and on a channel alike (`public/player-tracks.js`).
+  // A channel's renditions are already in the master it plays: one TYPE=SUBTITLES entry per text track and
+  // one TYPE=AUDIO entry per audio stream (`src/broadcaster.js`, masterPlaylist). Roku's Video node lists
+  // what its player detected (`availableSubtitleTracks`, `availableAudioTracks`), and each entry names the
+  // identifier the node takes back (`TrackName`, `Track`), so the channel draws the same list a film does
+  // without asking the server for anything.
+  const player = read('source/player.brs');
+  const keys = read('source/keys_player.brs');
+  // Options opens the list on a channel, and the menu owns the remote while it is up.
+  const liveKeys = keys.match(/^function playerKey\([\s\S]*?\nend function/m)[0];
+  assert.match(liveKeys, /if m\.vodMenu <> invalid then return vodMenuKey\(key\)/, 'the menu\'s keys do not own the live remote');
+  assert.match(liveKeys, /if key = "options" then[\s\S]*?playerTrackMenu\(\)/, 'Options on a channel still only shows the banner');
+  assert.doesNotMatch(liveKeys, /cycle/i, 'a key cycles the channel\'s tracks instead of opening a list');
+  // The list itself: Off first, then the renditions the node reports, the row in force marked.
+  const menu = player.match(/^sub playerLiveTrackMenu\(\)[\s\S]*?\nend sub/m);
+  assert.ok(menu, 'source/player.brs has no playerLiveTrackMenu(), so a channel has no list');
+  assert.match(menu[0], /m\.video\.availableSubtitleTracks/, 'the channel\'s subtitle renditions are never read');
+  assert.match(menu[0], /m\.video\.availableAudioTracks/, 'the channel\'s audio renditions are never read');
+  assert.match(menu[0], /list = \[\{ kind: "off", label: "Off", on: /, 'the channel\'s list does not start at Off');
+  assert.match(menu[0], /for each s in subs[\s\S]*kind: "subs"/, 'the channel\'s subtitle renditions are not listed');
+  assert.match(menu[0], /for each a in audio[\s\S]*kind: "audio"/, 'the channel\'s audio renditions are not listed');
+  assert.match(menu[0], /m\.vodMenu = \{ list: list, sel: sel, live: true \}/, 'the channel\'s list never reaches the screen');
+  // A row taken: Off through the caption mode the node carries, a subtitle by its TrackName, audio by its
+  // Track. The channel's own state is what the next open marks.
+  const press = player.match(/^sub vodMenuPress\(\)[\s\S]*?\nend sub/m)[0];
+  assert.match(press, /fieldOf\(m\.vodMenu, "live", false\)/, 'a channel\'s menu is pressed like a film\'s');
+  const livePress = player.match(/^sub liveMenuPress\([\s\S]*?\nend sub/m);
+  assert.ok(livePress, 'source/player.brs has no liveMenuPress()');
+  assert.match(livePress[0], /m\.video\.globalCaptionMode = "Off"/, 'Off leaves the channel\'s captions on');
+  assert.match(livePress[0], /m\.video\.subtitleTrack = m\.liveSubs/, 'a subtitle choice never reaches the node');
+  assert.match(livePress[0], /m\.video\.globalCaptionMode = "On"/, 'a chosen subtitle is never shown');
+  assert.match(livePress[0], /m\.video\.audioTrack = m\.liveAudio/, 'an audio choice never reaches the node');
+  assert.match(read('source/keys.brs'), /if m\.vodMenu <> invalid and not m\.guideVisible then[\s\S]*?vodMenuPress\(\)/,
+    'OK on a channel\'s menu presses nothing, because only a film\'s menu answers it');
+  // The row in force is marked apart from the cursor, in a channel's list and in a film's.
+  const drawn = read('source/view_osd.brs').match(/^sub drawTrackMenu\([\s\S]*?\r?\nend sub/m)[0];
+  assert.match(drawn, /if menu\.list\[idx\]\.on then/, 'the row in force is not marked');
+  assert.match(player.match(/^sub onNetVodTracks\([\s\S]*?\nend sub/m)[0], /list\[i\]\.on = true/,
+    'a film\'s row in force is never marked');
+  // No Roku file calls a subtitle list a cycle, in any wording.
+  const saysCycle = files().filter((f) => /cycle/i.test(read(f)) && /subtitl/i.test(read(f)));
+  assert.deepEqual(saysCycle, [], 'a Roku file calls the subtitle control a cycle');
 });
 
 test('the parity audit keeps no Roku gap: what is not built carries its reason instead', () => {

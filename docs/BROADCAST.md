@@ -137,7 +137,7 @@ window counted from the run's first frame, so a cue and the picture it belongs t
 together (`writeSubs`, `broadcaster.js:484`). The track is extracted once to the config folder and cut in
 Node (`src/webvtt.js`), so there is no second ffmpeg per segment; a piece with no text track - an ident, an
 advert, a music video - answers a one-line empty WebVTT for every slot, which is what stops the last
-program's line from being drawn over what comes next. The web player's `V` key cycles these, and a
+program's line from being drawn over what comes next. The web player's `V` key lists these, and a
 player that was handed only the master finds them by itself (`hls.subtitleTracks`).
 
 The players bound their own distance from that edge. The web UI starts three segments behind it and pulls a

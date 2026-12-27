@@ -152,14 +152,6 @@ paths it names are under `public/`.
 Every line names the missing client, the capability it lacks, and the file that holds the reference
 implementation. None of these has a reason in `docs/CLIENTS.md`.
 
-### Roku
-
-- **A channel's audio switch and the subtitle list.** The keys are `roku/source/keys_player.brs` (one case
-a remote can reach), the renditions to switch are already in the master the channel plays over
-(`roku/source/player.brs` knows the playlist and its `?r=` renditions), the language post is `roku/source/api.brs`,
-and the label belongs in `roku/source/view_osd.brs` beside the banner the channel already draws. The reference
-is `public/player-tracks.js`.
-
 ### Android TV
 
 - **A channel's audio switch and the subtitle list.** `main/java/com/videodyne/AppVm.kt` holds `onKey` and the

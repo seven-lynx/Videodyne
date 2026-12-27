@@ -84,12 +84,12 @@ function handleOk() as boolean
         settingsActivate(settingsRow())
         return true
     end if
+    ' The track menu answers its own OK wherever it is up - a film's menu and a channel's.
+    if m.vodMenu <> invalid and not m.guideVisible then
+        vodMenuPress()
+        return true
+    end if
     if m.playingVod <> invalid and not m.guideVisible then
-        ' The track menu over a film answers its own OK before the transport sees it.
-        if m.vodMenu <> invalid then
-            vodMenuPress()
-            return true
-        end if
         ' The card over a picture that ended answers its own OK before the transport sees it.
         if m.upNext <> invalid then
             upNextPress()
