@@ -676,6 +676,9 @@ private fun GuideList(vm: AppVm, t: WbtvTheme, modifier: Modifier, onTune: (Int)
  * The boxes are `MusicBand.cells` - each track clipped to the band's window, a programme with no list falling
  * back to its own half hour - and a tap keeps the rule the guide rows keep: a box on air tunes the channel, and
  * any other explains itself in the sheet.
+ *
+ * It carries the guide row's own header - 15 sp bold number and name in the same accent - and the phone's 4 dp
+ * box corner, so the band reads as the same list rather than a second screen's widget.
  */
 @Composable
 private fun MusicBandRow(vm: AppVm, t: WbtvTheme, ch: Channel, onTune: (Int) -> Unit, onInfo: (Programme) -> Unit) {
@@ -686,9 +689,9 @@ private fun MusicBandRow(vm: AppVm, t: WbtvTheme, ch: Channel, onTune: (Int) -> 
             Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("${ch.number ?: ""}", color = t.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(50.dp))
+            Text("${ch.number ?: ""}", color = t.accent, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(50.dp))
             Text(
-                ch.name, color = t.txt, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                ch.name, color = t.txt, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
             )
             if (vm.playingId == ch.id) Text("▶  now", color = t.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -701,7 +704,7 @@ private fun MusicBandRow(vm: AppVm, t: WbtvTheme, ch: Channel, onTune: (Int) -> 
             itemsIndexed(cells, key = { i, cell -> "${cell.program}:$i" }) { _, cell ->
                 val on = cell.start <= vm.nowSec && cell.end > vm.nowSec
                 Column(
-                    Modifier.width(136.dp).clip(RoundedCornerShape(6.dp))
+                    Modifier.width(136.dp).clip(RoundedCornerShape(4.dp))
                         .background(if (on) t.cell2 else t.cell)
                         .clickable {
                             val prog = vm.bandProgramme(ch, cell) ?: return@clickable

@@ -25,6 +25,7 @@ here.
   station rows are now reserved first, the grid draws whole rows only, a rule separates the two, and the band
   reuses the grid's channel plate, cell shape, border, colors and focus ring while keeping its own 24 px a
   minute, 15-minute ticks and nowline. More stations than rows scroll as a window that follows the cursor.
+  The phone's band takes its guide row's header type and box corner for the same reason.
   Proved by `com.videodyne.GuideLayoutTest` at 1080p and 720p.
 
 - **A Roku channel with no server opens on the address, and says how to join.** Build 31's first run put the
