@@ -393,6 +393,16 @@ data class Airing(
 @Serializable
 data class SkipAnswer(val ok: Boolean = false, val seconds: Double = 0.0)
 
+/** `POST /api/channels/:id/track`: the language the channel now sounds in, and whether the show keeps it. */
+@kotlinx.serialization.Serializable
+data class TrackAnswer(
+    val track: String? = null,
+    /** `show` when a series stores the language for its next episode, `once` when nothing is stored. */
+    val saved: String = "once",
+    /** `DELETE`'s own answer: whether a stored choice was there to forget. */
+    val forgotten: Boolean? = null,
+)
+
 /**
  * `GET /api/ondemand/watchlist`: one viewer's saved titles, newest save first.
  *

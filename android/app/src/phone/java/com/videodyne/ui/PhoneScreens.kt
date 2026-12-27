@@ -202,10 +202,13 @@ fun PhoneRoot(vm: PhoneAppVm) {
             // what the view model just said - a title saved or removed, a rate stepped, a track cut - as one
             // line over the screen: a tap gets the answer a key on the television gets, in the same words.
             vm.toast?.let { said ->
+                val undo = vm.menuUndo != null
                 Text(
-                    said, color = t.selTxt, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                    if (undo) "$said  ·  Tap to undo" else said,
+                    color = t.selTxt, fontSize = 13.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.align(Alignment.TopCenter).padding(top = 56.dp)
                         .clip(RoundedCornerShape(8.dp)).background(t.sel.copy(alpha = .92f))
+                        .then(if (undo) Modifier.clickable { vm.undoTrack() } else Modifier)
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
@@ -307,8 +310,8 @@ private fun PlayerPane(vm: AppVm, t: WbtvTheme, full: Boolean, landscape: Boolea
                     .padding(horizontal = 14.dp, vertical = 6.dp),
             )
         }
-        // the file's subtitles and audio, over the picture: a tap takes a row, Close puts the menu away
-        if (vm.playingVod != null && vm.vodMenu) TracksMenu(vm, t)
+        // the file's or the channel's subtitles and audio, over the picture: a tap takes a row, Close puts it away
+        if (vm.vodMenu && (vm.playingVod != null || vm.playingId != null)) TracksMenu(vm, t)
         // the end of an episode: the one after it, and the two answers. Nothing plays by itself
         if (vm.playingVod != null && vm.upNext != null) UpNextCard(vm, t)
         // Drawn from the server's own `canSkip` and nothing else, the way the TV banner draws it - a break
@@ -419,8 +422,11 @@ private fun PlayerPane(vm: AppVm, t: WbtvTheme, full: Boolean, landscape: Boolea
                     Glyph("⏹", t) { onStop() }
                     Glyph("⏩ 30", t) { vm.seekBy(30) }
                     // the file's own subtitles and audio, on the chip the web's transport calls CC: Off, each
-                    // subtitle the server can serve, each audio stream the probe found (`GET /vod/:id/tracks`)
-                    if (film != null) Glyph("CC", t, on = vm.vodSel.sub != null || vm.vodMenu) { vm.openTracks() }
+                    // subtitle the server can serve, each audio stream the probe found (`GET /vod/:id/tracks`),
+                    // and on a channel the renditions its master lists - one list either way
+                    if (film != null || vm.playingId != null) {
+                        Glyph("CC", t, on = vm.vodMenu || (film != null && vm.vodSel.sub != null)) { vm.openTracks() }
+                    }
                     // the rate it is playing at, beside the clock and the transport: one press steps the five,
                     // and the chip says where it landed so a film at 1.25x is never a mystery
                     if (film != null) Glyph(LiveRules.speedLabel(vm.vodSpeed), t, on = vm.vodSpeed != 1f) { vm.cycleSpeed() }
@@ -439,16 +445,15 @@ private fun behindBy(vm: AppVm): String {
 }
 
 /**
- * The file's own **Subtitles and audio**, under a thumb.
+ * **Subtitles and audio**, under a thumb, for a film and for a channel.
  *
- * The same list the television's menu draws: **Off** first, then every subtitle the server can serve as WebVTT
- * and every audio stream the probe found, read from `GET /vod/:id/tracks`. A row is the choice - `pickSubtitle`
- * and `pickAudio` re-ask the pipe at the place it left - so a tap here takes the track a remote's OK would, and
- * **Close** puts the menu away with nothing taken.
+ * The same list the television's menu draws and the same `LiveTracks.TrackRows` behind both: **Off** first,
+ * then every subtitle the source carries and every audio stream, with the one in force marked. A row is the
+ * choice - `tapMenu` takes the track a remote's OK would - and **Close** puts the menu away with nothing taken.
  */
 @Composable
 private fun TracksMenu(vm: AppVm, t: WbtvTheme) {
-    val tracks = vm.vodTracks
+    val rows = vm.menuRows
     Column(
         Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.Bottom,
@@ -459,15 +464,10 @@ private fun TracksMenu(vm: AppVm, t: WbtvTheme) {
                 .padding(vertical = 6.dp),
         ) {
             MenuRow("Subtitles", t, header = true)
-            MenuRow("Off", t, on = vm.vodSel.sub == null) { vm.pickSubtitle(0) }
-            tracks?.subs?.forEachIndexed { i, s ->
-                MenuRow(VodRules.subLabel(s, i), t, on = vm.vodSel.sub == i) { vm.pickSubtitle(i + 1) }
-            }
+            rows.subs.forEachIndexed { i, s -> MenuRow(s.label, t, on = rows.col == 0 && rows.at == i) { vm.tapMenu(0, i) } }
             MenuRow("Audio", t, header = true)
-            if (tracks?.audio.isNullOrEmpty()) MenuRow("The file names no audio stream", t)
-            tracks?.audio?.forEachIndexed { i, a ->
-                MenuRow(VodRules.trackLabel(a), t, on = vm.vodSel.audio == i) { vm.pickAudio(i) }
-            }
+            if (rows.audio.isEmpty()) MenuRow("No audio streams are listed", t)
+            rows.audio.forEachIndexed { i, a -> MenuRow(a.label, t, on = rows.col == 1 && rows.at == i) { vm.tapMenu(1, i) } }
             MenuRow("Close", t) { vm.closeTracks() }
         }
     }
