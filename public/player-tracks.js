@@ -8,9 +8,9 @@
 //                `audioTrack`; a browser that plays HLS itself exposes the element's own `video.audioTracks`.
 //                The choice is also posted to `POST /api/channels/:id/track` (A2): a series keeps the language
 //                for its next episode, a film answers `once` and stores nothing.
-//   subtitles    a cycle rather than a menu, because a remote has no menu: off, then the first available
-//                track, then the next, and off again after the last. Order and wrap-around are the whole of
-//                the cycle, so they live here.
+//   subtitles    a list rather than a cycle, because the owner asked for a control that opens one: Off
+//                first, then every track the source carries, the one in force marked. The rows are built
+//                here so the shape is a test rather than a screenshot.
 //
 // The undo is the part worth reading twice. The route answers with the state it found, not the state it left:
 // `saved: "show"` means the show already had a language, so the press overwrote a row and the undo puts that

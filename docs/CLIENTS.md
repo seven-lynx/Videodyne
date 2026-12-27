@@ -119,16 +119,15 @@ changing the channel, Enter inside the card watches that program, `Esc` closes i
 browsing while it is open. It has keyboard control that reads like a set-top box's remote (in fullscreen
 `↑`/`↓` change channel and `←`/`→` rewind or fast-forward; with the guide on screen all four arrows browse
 it; `−`/`+` volume, `,`/`.` seek, Enter, 0–9, Space, `S` to stop watching, `C` for subtitles, `L`, `F`, `G`,
-`[` `]`, `A` for the audio tracks a channel carries and `V` to cycle this player's own subtitle tracks) and an
+`[` `]`, `A` for the audio tracks a channel carries and `V` for this player's subtitle list) and an
 optional fullscreen-on-select mode.
 
 A live channel's audio is the picture's own list: `A` opens the renditions the master playlist advertises,
 the chosen one is heard on the next segment, and the language is posted to `POST /api/channels/:id/track` so a
 series starts its next episode on it - a film answers `once` and stores nothing. The answer appears beside the
 picture with an **Undo** (`U` or a click), which puts the picture back and, on a series, the language the press
-replaced; a press that wrote a series' first choice is undone by forgetting it. `V` cycles the subtitles the
-player itself draws: off, the first track, the next, and off again after the last, with a one-line label for
-each press and no layout shift. The live master carries one `TYPE=SUBTITLES` rendition per text track of the
+replaced; a press that wrote a series' first choice is undone by forgetting it. `V` opens the subtitles the player itself draws as a list: Off first, then every track the source carries,
+the one in force marked, and a row taken switches the picture. The live master carries one `TYPE=SUBTITLES` rendition per text track of the
 file airing - a sidecar beside it and every embedded text stream - each cut into WebVTT on the video's own
 segment boundaries, so `V` cycles a channel's tracks as it cycles a film's, and a piece with no text track (an
 ident, an advert) draws nothing. `C` stays the server's own subtitle mode, from the next program.

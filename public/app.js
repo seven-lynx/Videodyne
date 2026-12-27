@@ -1937,7 +1937,7 @@ function transportBar() {
   transportEls.time = h('span', { class: 'ttime' });
   transportEls.left = h('span', { class: 'ttime' });
   transportEls.fill = h('i');
-  transportEls.tracks = btn('CC', 'Subtitles and audio', () => (S.playingVod ? toggleTracksMenu() : openSubtitleList()));
+  transportEls.tracks = btn('CC', 'Subtitles', () => (S.playingVod ? toggleTracksMenu() : openSubtitleList()));
   transportEls.speed = btn('1x', 'Playback speed', () => odSetSpeed(1));
   transportEls.el = h('div', { class: 'transport', id: 'transport' },
     btn('⏪', 'Back 10 seconds (,)', () => seekBy(-10)),
@@ -2207,7 +2207,7 @@ addEventListener('resize', () => { if (S.mode === 'ondemand' && S.ond.view === '
 const keyStrip = $('footer.keys');
 if (keyStrip) {
   const quit = $('#tvExit');
-  for (const [key, word] of [['A', 'audio'], ['V', 'subs cycle']]) keyStrip.insertBefore(h('span', {}, h('b', {}, key), ` ${word}`), quit);
+  for (const [key, word] of [['A', 'audio'], ['V', 'subtitles']]) keyStrip.insertBefore(h('span', {}, h('b', {}, key), ` ${word}`), quit);
 }
 
 // clock + periodic refresh

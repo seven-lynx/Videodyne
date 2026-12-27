@@ -93,6 +93,16 @@ test('both shapes a renderer gives are one shape to the cycle', () => {
   assert.deepEqual(subtitleRows([{ name: 'Deutsch', lang: 'ger' }]), [{ title: 'Deutsch', lang: 'ger' }], 'the live renditions carry name');
 });
 
+test('no hint or control calls the subtitle list a cycle any more', () => {
+  assert.doesNotMatch(web, /subs cycle/, 'the key strip still says the old wording');
+  assert.match(web, /\['V', 'subtitles'\]/, 'V is labelled by what it opens');
+  assert.doesNotMatch(web, /btn\('CC', '[^']*cycle/, 'the CC control names a cycle');
+  assert.match(web, /btn\('CC', 'Subtitles'/, 'the CC control is the subtitle button');
+  const strip = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  assert.doesNotMatch(strip, /<b>C<\/b> subtitles/, 'the strip still says only subtitles for the server mode');
+  assert.match(strip, /<b>C<\/b> subtitle mode/, 'C is labelled by what it does');
+});
+
 test('the audio list reads the same instance the subtitle list does, and shares its dependency', () => {
   // `liveAudio()` reads `S.hls.audioTracks` (public/app.js:1456-1464): a browser that took the element path had
   // no instance at all, so the audio switcher was as dead as the subtitle list until hls.js was preferred.
