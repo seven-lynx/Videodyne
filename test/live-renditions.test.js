@@ -125,3 +125,112 @@ test('sync reads every rendition, falls back to the default audio, and trims all
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// A6: the same master, with one SUBTITLES rendition per text track, and one WebVTT per segment behind each.
+test('the master lists a subtitle rendition per track beside the audio group', () => {
+  const pl = masterPlaylist([{ name: 'English', lang: 'eng' }], {
+    bandwidth: 2500, width: 1280, height: 720, subs: [{ name: 'English', lang: 'eng' }, { name: 'Spanish SDH', lang: 'spa' }],
+  });
+  const lines = pl.split('\n');
+  assert.equal(lines[2], '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aud",NAME="English",LANGUAGE="eng",DEFAULT=YES,AUTOSELECT=YES,URI="index.m3u8?r=a0"');
+  assert.equal(lines[3], '#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="English",LANGUAGE="eng",DEFAULT=YES,AUTOSELECT=YES,FORCED=NO,URI="index.m3u8?r=s0"');
+  assert.equal(lines[4], '#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="Spanish SDH",LANGUAGE="spa",DEFAULT=NO,AUTOSELECT=NO,FORCED=NO,URI="index.m3u8?r=s1"');
+  assert.match(lines[5], /^#EXT-X-STREAM-INF:BANDWIDTH=2628000,RESOLUTION=1280x720,CODECS="avc1\.4d401f,mp4a\.40\.2",AUDIO="aud",SUBTITLES="subs"$/);
+});
+
+test('a piece with no text track leaves the master byte for byte as it was', () => {
+  const opts = { bandwidth: 2500, width: 1280, height: 720 };
+  const before = masterPlaylist([{ name: 'English', lang: 'eng' }], opts);
+  assert.equal(masterPlaylist([{ name: 'English', lang: 'eng' }], { ...opts, subs: [] }), before);
+  assert.equal(masterPlaylist([{ name: 'English', lang: 'eng' }], { ...opts, subs: null }), before);
+  assert.equal(before.includes('SUBTITLES'), false, 'no rendition, no group named');
+});
+
+test('one subtitle track is one rendition', () => {
+  const pl = masterPlaylist([{ name: 'Default', lang: '' }], { subs: [{ name: 'English' }] });
+  assert.equal(pl.split('\n').filter((l) => l.startsWith('#EXT-X-MEDIA:TYPE=SUBTITLES')).length, 1);
+  assert.match(pl, /NAME="English",DEFAULT=YES/);
+});
+
+test('a run with text tracks writes one WebVTT per segment, cut on the video durations', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-subs-'));
+  const db = openDb(dir);
+  const live = path.join(dir, 'live');
+  fs.mkdirSync(live);
+  const b = new Broadcaster(db, 1);
+  b.dir = live;
+  b.windowSegs = 2;
+  const name = (k, key, i) => `r${k}_${key}_${String(i).padStart(5, '0')}.ts`;
+  try {
+    for (const key of ['v', 'a0']) {
+      const files = Array.from({ length: 3 }, (_, i) => name(1, key, i));
+      for (const f of files) fs.writeFileSync(path.join(live, f), 'x');
+      fs.writeFileSync(path.join(live, `r1_${key}.m3u8`), playlist(files));
+    }
+    b.runs = [{
+      no: 1, from: 10, // the block started ten seconds into the file
+      renditions: ['v', 'a0'].map((key) => ({ key, playlist: path.join(live, `r1_${key}.m3u8`) })),
+      audios: [{ name: 'English', lang: 'eng' }],
+      subs: [
+        { name: 'English', lang: 'eng', cues: [{ start: 11, end: 12.5, text: 'English line' }, { start: 20, end: 21, text: 'later line' }] },
+        { name: 'Spanish', lang: 'spa', cues: [{ start: 10.5, end: 11.5, text: 'Linea en espanol' }] },
+      ],
+      count: 0, produced: 0, ended: true,
+    }];
+    b.sync();
+    assert.match(fs.readFileSync(path.join(live, 'r1_s0_00000.vtt'), 'utf8'), /^WEBVTT\n\n00:00:01\.000 --> 00:00:02\.500\nEnglish line$/m, 'the first cue moves into its own segment');
+    assert.match(fs.readFileSync(path.join(live, 'r1_s1_00000.vtt'), 'utf8'), /00:00:00\.500 --> 00:00:01\.500\nLinea en espanol/);
+    assert.match(fs.readFileSync(path.join(live, 'r1_s0_00002.vtt'), 'utf8'), /00:00:02\.000 --> 00:00:03\.000\nlater line/, 'segment 2 starts at 18 s of the file, so 20 s is two seconds in');
+    assert.equal(fs.readFileSync(path.join(live, 'r1_empty.vtt'), 'utf8'), 'WEBVTT\n\n', 'the one line a rendition with nothing to say serves');
+    const sub = b.playlist('s0');
+    assert.match(sub, /^r1_s0_00002\.vtt$/m, 'the window is the last two segments, and segment 2 carries a line');
+    assert.match(sub, /^r1_empty\.vtt$/m, 'segment 1 carries none, so it names the empty file');
+    const s1 = b.playlist('s1');
+    assert.equal(s1.split('\n').filter((l) => l.endsWith('.vtt')).length, 2, 'every segment of the window has a file in every rendition');
+    assert.equal(b.playlist('s9') === null, false, 'a rendition past the list falls back to the first, as audio does');
+    const master = b.playlist();
+    assert.match(master, /TYPE=SUBTITLES,GROUP-ID="subs",NAME="English"/);
+    assert.match(master, /TYPE=SUBTITLES,GROUP-ID="subs",NAME="Spanish"/);
+    assert.match(master, /AUDIO="aud",SUBTITLES="subs"/);
+    assert.match(master, /TYPE=AUDIO,GROUP-ID="aud",NAME="English"/, 'the audio lines are the ones the master already carried');
+
+    // the next block is an ident with no text track: its segments still answer every rendition, with the empty
+    // file, and the playlist marks the boundary - a player holding the last programme's line stops drawing it
+    const next = ['r2_v_00000.ts', 'r2_v_00001.ts'];
+    for (const f of next) fs.writeFileSync(path.join(live, f), 'x');
+    fs.writeFileSync(path.join(live, 'r2_v.m3u8'), playlist(next));
+    b.runs.push({ no: 2, renditions: [{ key: 'v', playlist: path.join(live, 'r2_v.m3u8') }], count: 0, produced: 0, ended: true });
+    b.sync();
+    const across = b.playlist('s0');
+    assert.match(across, /^#EXT-X-DISCONTINUITY$/m, 'the boundary is in the subtitle playlist as it is in the video one');
+    const tail = across.split('#EXT-X-DISCONTINUITY')[1] || '';
+    assert.equal(tail.split('\n').filter((l) => l.endsWith('.vtt')).every((l) => l === 'r2_empty.vtt'), true,
+      'every rendition names the empty file across a piece with no text track, and it is that run\'s own');
+  } finally {
+    b.stopped = true;
+    db.close?.();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a window with no subtitle rendition answers nothing rather than an empty playlist', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-nosubs-'));
+  const db = openDb(dir);
+  const live = path.join(dir, 'live');
+  fs.mkdirSync(live);
+  const b = new Broadcaster(db, 1);
+  b.dir = live;
+  try {
+    const files = ['r1_v_00000.ts', 'r1_v_00001.ts'];
+    for (const f of files) fs.writeFileSync(path.join(live, f), 'x');
+    fs.writeFileSync(path.join(live, 'r1_v.m3u8'), playlist(files));
+    b.runs = [{ no: 1, renditions: [{ key: 'v', playlist: path.join(live, 'r1_v.m3u8') }], count: 0, produced: 0, ended: true }];
+    b.sync();
+    assert.equal(b.playlist('s0'), null, 'nothing carries a line, so there is no rendition to name');
+    assert.equal(b.playlist().includes('SUBTITLES'), false, 'and the master is the one a single-audio channel has always had');
+  } finally {
+    b.stopped = true;
+    db.close?.();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

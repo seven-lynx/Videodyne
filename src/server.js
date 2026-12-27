@@ -855,10 +855,13 @@ app.get('/live/:id/index.m3u8', async (req, reply) => {
 
 app.get('/live/:id/:seg', async (req, reply) => {
   const b = live.get(Number(req.params.id));
-  if (!b || !/^r\d+_(?:(?:v|a\d+)_)?\d+\.ts$/.test(req.params.seg)) return reply.code(404).send();
-  const f = path.join(b.dir, req.params.seg);
+  const seg = req.params.seg;
+  const ts = /^r\d+_(?:(?:v|a\d+)_)?\d+\.ts$/.test(seg);
+  const vtt = /^r\d+_(?:s\d+_\d+|empty)\.vtt$/.test(seg); // a subtitle rendition's segment (A6)
+  if (!b || !(ts || vtt)) return reply.code(404).send();
+  const f = path.join(b.dir, seg);
   if (!fs.existsSync(f)) return reply.code(404).send();
-  return reply.header('Cache-Control', 'no-cache').type('video/mp2t').send(fs.createReadStream(f));
+  return reply.header('Cache-Control', 'no-cache').type(ts ? 'video/mp2t' : 'text/vtt').send(fs.createReadStream(f));
 });
 
 app.post('/live/:id/stop', async (req) => { live.get(Number(req.params.id))?.leave(req.query.v || req.body?.v); return { ok: true }; });

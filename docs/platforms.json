@@ -1,5 +1,5 @@
 {
-  "progress": {"closed":8,"total":9},
+  "progress": {"closed":8,"total":10},
   "platforms": [
     { "id": "desktop", "name": "desktop", "state": "live" },
     { "id": "pi", "name": "raspberry pi", "state": "live" },

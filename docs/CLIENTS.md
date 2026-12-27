@@ -126,9 +126,10 @@ series starts its next episode on it - a film answers `once` and stores nothing.
 picture with an **Undo** (`U` or a click), which puts the picture back and, on a series, the language the press
 replaced; a press that wrote a series' first choice is undone by forgetting it. `V` cycles the subtitles the
 player itself draws: off, the first track, the next, and off again after the last, with a one-line label for
-each press and no layout shift. A channel's subtitles are burned in at encode time and the live master carries
-no subtitle rendition, so `V` says so there instead of promising a track; `C` stays the server's own subtitle
-mode, from the next program.
+each press and no layout shift. The live master carries one `TYPE=SUBTITLES` rendition per text track of the
+file airing - a sidecar beside it and every embedded text stream - each cut into WebVTT on the video's own
+segment boundaries, so `V` cycles a channel's tracks as it cycles a film's, and a piece with no text track (an
+ident, an advert) draws nothing. `C` stays the server's own subtitle mode, from the next program.
 
 The Roku channel draws the same seven things from the same `/api/epg` answer, with one difference its
 remote forces and one the platform adds. **No digit keys**: a Roku remote has `up down left right OK

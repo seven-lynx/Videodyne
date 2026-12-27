@@ -22,7 +22,8 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
-| `bb5890b` | 2026-12-26 | `show: 07-atrk/07-a4` | A4 - the audio switch and the subtitle cycle on the web player |
+| `ff8b333` | 2026-12-26 | `show: 07-atrk/09-live-subtitle-renditions` | A6 - the live master carries the file's subtitle tracks |
+| `e1bf038` | 2026-12-26 | `show: 07-atrk/07-a4` | 07-atrk: Per viewer audio and subtitles - plan (#427) |
 | `8514ec2` | 2026-12-26 | `show: 146-live-folder/01-sweep` | 146-live-folder: Live folders a stopped run leaves behind (#424) |
 | `7bda573` | 2026-12-26 | `show: 144-roku-build31/04-build-31-and-hand-it-over` | Roku build 31: the guide's window, and the tick that aborted (#422) |
 | `4e5989b` | 2026-12-26 | `show: 136-roku-test-build/05-the-band-keyword-compile-fix` | 136-roku-test-build: Roku build 30 - the compile fix for build 29's splash (#421) |

@@ -21,13 +21,15 @@ import { findLyrics, buildAss, fontFamily, parseLyrics } from './lyrics.js';
 import { resolveMedia, isRemote, remoteLyrics, storedStreamInfo } from './mediaserver.js';
 import { popupSubtitle } from './popups.js';
 import { warmFacts } from './popup-sources.js';
-import { select as selectStreams, subtitleFilter, filterPath, stageAsset, announceVolume } from './streams.js';
+import { select as selectStreams, subtitleFilter, filterPath, stageAsset, announceVolume, subtitleSources, webvttFor } from './streams.js';
+import { parseCues, segmentVtt } from './webvtt.js';
 import { openLive, forgetLive, isUrl } from './iptv.js';
 import { isYtPath, playableFor, forgetYt } from './youtube.js';
 import { getBlockAt, ensureChannelSchedule, skipBreak as cutBreak, nextTrack as cutNext } from './scheduler.js';
 
 const SEG_SECONDS = 4;
 const AUDIO_GROUP = 'aud';
+const SUB_GROUP = 'subs'; // the subtitle group the master names beside the audio one (A6)
 const AUDIO_CODEC_KBPS = 128;
 const probeMemo = new Map(); // file -> { at, info }: remembering what a file contains saves a slow network-share round trip on every tune-in
 async function probeFile(file) {
@@ -101,8 +103,8 @@ export function varStreamMap(count = 1) {
   return parts.join(' ');
 }
 
-/** The live master playlist: every audio rendition, then the video variant that carries the group. */
-export function masterPlaylist(tracks = [], { bandwidth = 0, width = 0, height = 0 } = {}) {
+/** The live master playlist: every audio rendition, every subtitle rendition, then the video variant. */
+export function masterPlaylist(tracks = [], { bandwidth = 0, width = 0, height = 0, subs = [] } = {}) {
   const list = tracks.length ? tracks : [{ name: 'Default', lang: '' }];
   const esc = (s) => String(s ?? '').replace(/["\r\n]/g, ' ').trim();
   const lines = ['#EXTM3U', '#EXT-X-VERSION:3'];
@@ -111,8 +113,15 @@ export function masterPlaylist(tracks = [], { bandwidth = 0, width = 0, height =
     const lang = t.lang ? `,LANGUAGE="${esc(t.lang)}"` : '';
     lines.push(`#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="${AUDIO_GROUP}",NAME="${name}"${lang},DEFAULT=${i === 0 ? 'YES' : 'NO'},AUTOSELECT=${i === 0 ? 'YES' : 'NO'},URI="index.m3u8?r=a${i}"`);
   });
+  const subList = Array.isArray(subs) ? subs : [];
+  subList.forEach((t, i) => {
+    const name = esc(t.name || `Subtitle ${i + 1}`) || `Subtitle ${i + 1}`;
+    const lang = t.lang ? `,LANGUAGE="${esc(t.lang)}"` : '';
+    lines.push(`#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="${SUB_GROUP}",NAME="${name}"${lang},DEFAULT=${i === 0 ? 'YES' : 'NO'},AUTOSELECT=${i === 0 ? 'YES' : 'NO'},FORCED=NO,URI="index.m3u8?r=s${i}"`);
+  });
   const rate = (Number(bandwidth) || 0) + AUDIO_CODEC_KBPS * list.length;
-  lines.push(`#EXT-X-STREAM-INF:BANDWIDTH=${rate * 1000},RESOLUTION=${width}x${height},CODECS="avc1.4d401f,mp4a.40.2",AUDIO="${AUDIO_GROUP}"`, 'index.m3u8?r=v');
+  const subsAttr = subList.length ? `,SUBTITLES="${SUB_GROUP}"` : '';
+  lines.push(`#EXT-X-STREAM-INF:BANDWIDTH=${rate * 1000},RESOLUTION=${width}x${height},CODECS="avc1.4d401f,mp4a.40.2",AUDIO="${AUDIO_GROUP}"${subsAttr}`, 'index.m3u8?r=v');
   return lines.join('\n') + '\n';
 }
 
@@ -124,7 +133,7 @@ export function rewritePlaylist(text, { key = '', v = '' } = {}) {
     out = out.replace(/URI="(index\.m3u8\?r=[a-z][a-z0-9]*)"/g, (_, u) => `URI="${u}&${q}"`)
       .replace(/^(index\.m3u8\?r=[a-z][a-z0-9]*)$/gm, `$1&${q}`);
   }
-  if (key) out = out.replace(/^(.*\.ts)$/gm, `$1?key=${encodeURIComponent(key)}`);
+  if (key) out = out.replace(/^(.*\.(?:ts|vtt))$/gm, `$1?key=${encodeURIComponent(key)}`);
   return out;
 }
 
@@ -211,6 +220,7 @@ export class Broadcaster {
     this.dir = path.join(cfg.tmpDir, 'live', this.tag);
     this.segs = [];        // { g, file, dur, audio, disc, discBefore } - file is the video variant, audio[] the renditions
     this.audioTracks = []; // channel-wide audio rendition metadata: { name, lang }, index = rendition
+    this.subTracks = [];  // the subtitle renditions the newest subtitled piece offered: { name, lang }, index = rendition (A6)
     this.gCounter = 0; this.discCounter = 0;
     this.runs = []; this.runNo = 0; this.proc = null;
     this.retire = createReaper(); // segments the OS would not release yet: see createReaper
@@ -389,6 +399,15 @@ export class Broadcaster {
           }
         }
         if (!this.audioTracks.length) this.audioTracks = [{ name: 'Default', lang: '' }];
+        if (Array.isArray(r.subs) && r.subs.length) {
+          // the newest subtitled piece names the tracks the master lists, and every segment of the window
+          // keeps its own files; a piece with no text track leaves this list alone and fills its slots with an
+          // empty WebVTT, so a line from the programme before is never drawn over the ident after it
+          this.subTracks = r.subs.map((s, i) => ({ name: s.name || `Subtitle ${i + 1}`, lang: s.lang || '' }));
+        }
+        const starts = [];
+        let at = Number(r.from) || 0;
+        for (const v of video) { starts.push(at); at += v.dur; }
         const akeys = r.renditions.map((rd) => rd.key).filter((k) => k !== 'v');
         const slots = Math.max(this.audioTracks.length, akeys.length);
         while (this.audioTracks.length < slots) this.audioTracks.push({ name: `Track ${this.audioTracks.length + 1}`, lang: '' });
@@ -398,7 +417,7 @@ export class Broadcaster {
             const list = found[`a${i}`] || [];
             return (list[k] || list[list.length - 1] || found.a0?.[k] || found.a0?.[found.a0.length - 1] || video[k]).file;
           });
-          this.segs.push({ g: this.gCounter++, file: video[k].file, dur: video[k].dur, audio, disc, discBefore: this.discCounter });
+          this.segs.push({ g: this.gCounter++, file: video[k].file, dur: video[k].dur, audio, disc, discBefore: this.discCounter, subs: this.writeSubs(r, k, starts[k], video[k].dur) });
           if (disc) this.discCounter++;
           r.produced += video[k].dur;
         }
@@ -422,32 +441,65 @@ export class Broadcaster {
     // drop old segments (and every rendition's files); one the OS still holds is parked and retried on the next sync
     while (this.segs.length > this.windowSegs + 6) {
       const old = this.segs.shift();
-      for (const f of new Set([old.file, ...(old.audio || [])])) this.retire.drop(path.join(this.dir, f));
+      for (const f of new Set([old.file, ...(old.audio || []), ...(old.subs || [])])) this.retire.drop(path.join(this.dir, f));
     }
     this.retire.drain();
   }
 
   get ready() { this.sync(); return this.segs.length; }
 
-  /** No `kind`: the master when renditions exist, else one media playlist. `'v'` / `'aN'`: that rendition's media playlist. */
+  /** No `kind`: the master when renditions exist, else one media playlist. `'v'` / `'aN'` / `'sN'`: that rendition's media playlist. */
   playlist(kind) {
     this.sync();
     const w = this.segs.slice(-this.windowSegs);
     if (!w.length) return null;
-    if (!kind && w.some((s) => Array.isArray(s.audio) && s.audio.length)) {
-      return masterPlaylist(this.audioTracks, { bandwidth: bitrateFor(cfg.height).kbps, width: cfg.width, height: cfg.height });
+    const hasSubs = this.subTracks.length > 0 && w.some((s) => Array.isArray(s.subs) && s.subs.length);
+    if (!kind && (w.some((s) => Array.isArray(s.audio) && s.audio.length) || hasSubs)) {
+      return masterPlaylist(this.audioTracks, {
+        bandwidth: bitrateFor(cfg.height).kbps, width: cfg.width, height: cfg.height,
+        subs: hasSubs ? this.subTracks : [],
+      });
     }
-    const ai = kind && kind !== 'v' ? Number(String(kind).slice(1)) : -1;
-    if (kind && kind !== 'v' && !(Number.isInteger(ai) && ai >= 0)) return null;
+    const si = /^s\d+$/.test(String(kind ?? '')) ? Number(String(kind).slice(1)) : -1;
+    const ai = kind && kind !== 'v' && si < 0 ? Number(String(kind).slice(1)) : -1;
+    if (kind && kind !== 'v' && si < 0 && !(Number.isInteger(ai) && ai >= 0)) return null;
+    if (si >= 0 && !hasSubs) return null; // nothing in the window carries a line
     const lines = ['#EXTM3U', '#EXT-X-VERSION:3',
       `#EXT-X-TARGETDURATION:${Math.ceil(Math.max(SEG_SECONDS, ...w.map((s) => s.dur)))}`,
       `#EXT-X-MEDIA-SEQUENCE:${w[0].g}`, `#EXT-X-DISCONTINUITY-SEQUENCE:${w[0].discBefore}`];
     for (const s of w) {
       if (s.disc) lines.push('#EXT-X-DISCONTINUITY');
-      const file = ai >= 0 ? (s.audio?.[ai] ?? s.audio?.[0] ?? s.file) : s.file;
+      const file = si >= 0 ? (s.subs?.[si] ?? s.subs?.[0] ?? '')
+        : ai >= 0 ? (s.audio?.[ai] ?? s.audio?.[0] ?? s.file) : s.file;
       lines.push(`#EXTINF:${s.dur.toFixed(3)},`, file);
     }
     return lines.join('\n') + '\n';
+  }
+
+  /**
+   * The `.vtt` files one segment carries, one per subtitle rendition, or null when the channel has none.
+   * The window each file covers is the segment's own: the video playlist's durations, counted from the run's
+   * first frame, so a cue and the picture it belongs to are cut at the same instant.
+   */
+  writeSubs(run, k, from, dur) {
+    if (!this.subTracks.length) return null;
+    const empty = () => run.empty || (run.empty = this.emptyVtt(run.no));
+    const out = [];
+    for (let i = 0; i < this.subTracks.length; i++) {
+      const cues = run.subs?.[i]?.cues;
+      const text = cues ? segmentVtt(cues, from, from + dur) : null;
+      if (!text) { out.push(empty()); continue; }
+      const file = `r${run.no}_s${i}_${String(k).padStart(5, '0')}.vtt`;
+      try { fs.writeFileSync(path.join(this.dir, file), text); out.push(file); } catch { out.push(empty()); }
+    }
+    return out;
+  }
+
+  /** The one line a rendition with nothing to say serves: valid WebVTT, no cues. */
+  emptyVtt(no) {
+    const file = `r${no}_empty.vtt`;
+    try { fs.writeFileSync(path.join(this.dir, file), 'WEBVTT\n\n'); } catch { /* the folder may be gone */ }
+    return file;
   }
 
   // ---- the broadcast loop -------------------------------------------------
@@ -565,7 +617,12 @@ export class Broadcaster {
       const warm = (stored, file, pref) => {
         if (!file || this.stopped || this.warmedFiles.has(file)) return;
         this.warmedFiles.add(file);
-        contentInfo(this.db, stored, file).then((info) => { if (info && !this.stopped) selectStreams(file, info, { ...getSettings(this.db), audioPref: pref }); }).catch(() => {});
+        contentInfo(this.db, stored, file).then((info) => {
+          if (info && !this.stopped) selectStreams(file, info, { ...getSettings(this.db), audioPref: pref });
+          // and the live subtitle renditions (A6): the same whole-file read, started while this piece is still
+          // a programme away, so the master can name the tracks from the first frame instead of the second airing
+          if (info && !this.stopped) for (const s of subtitleSources(file, info)) webvttFor(file, s.pick.source, info.size || 0, s.pick, 0).catch(() => {});
+        }).catch(() => {});
       };
       for (const { path: stored, show_audio } of rows) {
         // a `yt:` item has no file until YouTube's link is resolved, so it warms the URL the loop will
@@ -804,7 +861,32 @@ export class Broadcaster {
         return { name: a.title || (a.lang ? String(a.lang).toUpperCase() : `Track ${i + 1}`), lang: a.lang || '' };
       })
       : null;
-    return this.runFfmpeg(args, audios ? { audios } : undefined);
+    // The text tracks this file can publish as live renditions; runFfmpeg waits for the first one it can get
+    // (a warm track is cached) so the master and the pictures start together.
+    return this.runFfmpeg(args, audios || (pick && info) ? { ...(audios ? { audios } : {}), ...(pick && info ? { subsFrom: { file, info, offset } } : {}) } : undefined);
+  }
+
+  /**
+   * The text tracks this file can publish as live renditions (A6): a sidecar beside it, and an embedded text
+   * stream. Extraction reads the whole file, so the first track waits a few seconds - a warm one is already
+   * cached - and the rest do not wait at all. A big file over a network share therefore offers its tracks from
+   * the next programme on, which is cheaper than holding every viewer's first frame for it.
+   */
+  async subRenditions(file, info) {
+    try {
+      const out = [];
+      // One budget for the whole set, not one per track: reading the file once is the cost, and a channel must
+      // not hold its first frame for a long list. What does not make it is offered by the next programme.
+      const until = Date.now() + 4000;
+      for (const s of subtitleSources(file, info)) {
+        if (this.stopped) break;
+        const left = until - Date.now();
+        const text = await webvttFor(file, s.pick.source, info?.size || 0, s.pick, left > 0 ? left : 0);
+        if (!text) continue;
+        out.push({ name: s.name, lang: s.lang, cues: parseCues(text) });
+      }
+      return out.length ? out : null;
+    } catch { return null; }
   }
 
   /** Filter graph for audio-only programming: cover art, now-playing text and a live waveform. Input 0 = audio, 1 = background, 2 = art. */
@@ -980,7 +1062,10 @@ export class Broadcaster {
       '-t', dur.toFixed(2), '-map', '0:v', '-map', '1:a', '-vf', vf + e.tail, ...e.codec]);
   }
 
-  runFfmpeg(inputArgs, opts = {}) {
+  /** The encoder, spawned once per piece. Async only so the subtitle renditions are ready before the first frame. */
+  async runFfmpeg(inputArgs, opts = {}) {
+    const from = opts?.subsFrom ? await this.subRenditions(opts.subsFrom.file, opts.subsFrom.info) : null;
+    const subs = Array.isArray(opts?.subs) && opts.subs.length ? opts.subs : from;
     return new Promise((resolve) => {
       if (this.stopped) return resolve(0); // stopped while deciding what to play next: never start an encoder nobody will stop
       // One entry per encoded piece, opened at the instant its PTS starts and closed by the same handler that
@@ -997,6 +1082,7 @@ export class Broadcaster {
       const run = {
         no, renditions: keys.map((key) => ({ key, playlist: path.join(this.dir, `r${no}_${key}.m3u8`) })),
         count: 0, produced: 0, ended: false, ...(audios ? { audios } : {}),
+        ...(subs ? { subs, from: Number(opts?.subsFrom?.offset ?? opts?.from) || 0 } : {}),
       };
       this.runs.push(run);
       const args = [...globalArgs(), ...inputArgs, '-output_ts_offset', this.streamTime.toFixed(3),

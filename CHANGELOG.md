@@ -11,6 +11,19 @@ here.
 
 ## [Unreleased]
 
+- **A live channel's subtitle tracks are on the master playlist, cut on the picture's own boundaries.** The
+  master carried one `EXT-X-MEDIA` per audio stream and nothing else, so a channel's subtitles could only be
+  pixels burned in at encode time and a player had no track to switch to. It now lists one `TYPE=SUBTITLES`
+  entry per text track of the file airing - every sidecar beside it and every embedded text stream the probe
+  saw, never a bitmap - grouped as `subs`, with `SUBTITLES="subs"` on the video variant. Each rendition answers
+  WebVTT cut on the segments the video is cut on (`src/webvtt.js` slices a track extracted once, so there is no
+  second encoder per segment), a piece with no text track answers a one-line empty file so the program before
+  never draws over the ident after, and a file with one track or none leaves the master exactly as it was.
+  Proved on a throwaway server at port 18433 with a synthetic file carrying two audio and two subtitle tracks
+  plus a sidecar: the master listed all three subtitle renditions, `?r=s1` and `?r=s2` served WebVTT carrying the
+  same cue in English and in Spanish at the same timestamps, and the video and audio playlists were unchanged.
+  Proved by `node --test test/webvtt.test.js` and `test/live-renditions.test.js` as well.
+
 - **A channel's audio can be switched while it plays, and the choice is remembered where it should be.**
   The live master playlist advertises one rendition per audio stream, and the web player now reads them: **A**
   lists the tracks a channel carries, hls.js switches on the next segment, and the language is posted to

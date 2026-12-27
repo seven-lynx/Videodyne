@@ -134,7 +134,7 @@ Terms, one line each (docs/GLOSSARY.md; the file that decides each):
 - **program** - one guide entry with a start, an end, and an item
   (db.js:113-116).
 - **block** - one playable piece inside a program (db.js:120-126).
-- **segment** - a 4-second HLS file ffmpeg writes (broadcaster.js:29,
+- **segment** - a 4-second HLS file ffmpeg writes (broadcaster.js:30,
   SEG_SECONDS = 4).
 - **run** - one ffmpeg process, one block; output named r<n>_<seg>.ts
   (broadcaster.js).
@@ -456,7 +456,7 @@ breakdown.
 | PORT default 8080 | src/config.js:123 "Number(env.PORT \|\| 8080)" |
 | host default 127.0.0.1 | src/config.js:127 "env.VIDEODYNE_HOST \|\| '127.0.0.1'" |
 | horizon = 14 hours | src/scheduler.js:17 "HORIZON_HOURS = 14" |
-| HLS segment = 4 s | src/broadcaster.js:29 "SEG_SECONDS = 4" |
+| HLS segment = 4 s | src/broadcaster.js:30 "SEG_SECONDS = 4" |
 | ident = 5 s | src/scheduler.js:289 "IDENT_SECONDS = 5" |
 | Fastify logs at warn | src/server.js:57 logger level warn |
 | container base node:24-trixie-slim | Dockerfile:1 |
