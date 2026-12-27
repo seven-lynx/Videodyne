@@ -31,7 +31,7 @@ Every run ends with the same HLS arguments (`broadcaster.js:934-938`):
 <dir>/r<n>_%v.m3u8
 ```
 
-and the same picture pipeline (`encodeArgs`, `broadcaster.js:668-677`):
+and the same picture pipeline (`encodeArgs`, `broadcaster.js:730-739`):
 
 `yadif` (deinterlace) → `scale` + `pad` to `cfg.width × cfg.height` (aspect preserved, black bars) →
 `setsar=1` → `fps=25` → `format=yuv420p`, then the hardware tail when VAAPI is active.
@@ -92,7 +92,7 @@ program still plays, it just has no captions or bug.
 
 ## 5. The loop that decides what plays
 
-`loop` (`broadcaster.js:393` onward) is one `while (!this.stopped)` cycle: ask the schedule for the
+`loop` (`broadcaster.js:455` onward) is one `while (!this.stopped)` cycle: ask the schedule for the
 block at `now + LEAD` (`getBlockAt`, `scheduler.js:662`), then dispatch on `block.kind`:
 
 | Block kind | Played by |

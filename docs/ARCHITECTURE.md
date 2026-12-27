@@ -174,7 +174,7 @@ start two probes of the same file.
 | auto-scan check | 60 s | `server.js:994-999` |
 | TTS cache prune (3 days) | 6 h | `server.js:989` → `tts.js:248` |
 | certificate re-read | 60 s | `server.js:979` → `tls.js rereadTls`, so a renewal needs no restart |
-| narration/stream pre-warm | 15 s | `broadcaster.js:253` |
+| narration/stream pre-warm | 15 s | `broadcaster.js:266` |
 | segment + viewer reaper | 5 s check, 25 s cutoff | `broadcaster.js:254-258` |
 | live-stream health check | on demand and after a scan | `server.js:147`, `:606` → `iptv.js` |
 

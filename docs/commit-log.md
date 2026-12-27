@@ -22,6 +22,8 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `fe5807b` | 2026-12-26 | `show: 146-live-folder/01-sweep` | S1 - sweep a stopped run's live folder, and retry a held one |
+| `7bda573` | 2026-12-26 | `show: 144-roku-build31/04-build-31-and-hand-it-over` | Roku build 31: the guide's window, and the tick that aborted (#422) |
 | `e2bc9ab` | 2026-12-26 | `show: 144-roku-build31/04-build-31-and-hand-it-over` | build 31 carries the guide window and the tick fix |
 | `7931afb` | 2026-12-26 | `show: 144-roku-build31/03-the-picture-line-reads-fields-the-node-has` | the picture line reads fields the node has |
 | `401d084` | 2026-12-26 | `show: 144-roku-build31/02-the-tick-survives-a-field-the-node-has-not-filled` | the tick survives a field the node has not filled |
