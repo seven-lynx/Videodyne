@@ -159,9 +159,6 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     var vodTracks by mutableStateOf<Tracks?>(null)
     var vodSel by mutableStateOf(TrackSel())
     var vodMenu by mutableStateOf(false)
-    var vodMenuCol by mutableIntStateOf(0)   // 0 subtitles, 1 audio
-    var vodMenuSub by mutableIntStateOf(0)   // 0 is Off, then one cell per subtitle track
-    var vodMenuAudio by mutableIntStateOf(0)
     /**
      * The open track menu as one value (`LiveTracks.TrackRows`): a film's own streams and a live channel's
      * master renditions are the same two columns to a viewer. [menuLive] says which source built them, so a
@@ -1265,11 +1262,9 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** The menu's cursor, kept in the one value the screens draw and in the film menu's old columns. */
+    /** The menu's cursor, kept in the one value the screens draw. */
     private fun keep(rows: TrackRows) {
         menuRows = rows
-        vodMenuCol = rows.col
-        if (rows.col == 0) vodMenuSub = rows.at else vodMenuAudio = rows.at
     }
 
     /**
