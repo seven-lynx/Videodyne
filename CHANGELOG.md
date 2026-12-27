@@ -11,6 +11,18 @@ here.
 
 ## [Unreleased]
 
+- **Roku sources are pinned to LF, so a package packed on any clone is the package that was tested.** Eight
+  files under `roku/` were committed with CRLF while the tested zip held LF, so `tar` on a Windows clone packed
+  bytes the tested package never had - eight of thirty-five entries differed, `preset.brs` among them, and
+  nothing in the suite or the channel said so. A tracked `.gitattributes` now pins every text file under
+  `roku/` (`text eol=lf`), the four images `binary`, and leaves `android/` alone because `gradlew.bat` is a
+  batch file. The eight blobs were renormalized in this commit; their first bytes and their last differ and
+  nothing else does, so `manifest` still reads `build_version=33`. `test/roku-lf.test.js` holds the pin - every
+  pinned file answers `lf` to `git check-attr` and carries no CR byte on disk - and
+  `scripts/roku-package-check.mjs` now refuses a zip whose entries differ from the committed blobs, byte for
+  byte. **The package beside these sources must be rebuilt from them before it is side-loaded**: until it is,
+  the check reports the first entry that differs, which is that rebuild's job.
+
 - **A Roku channel with no server opens on the address, and says how to join.** Build 31's first run put the
   cursor on Theme, so the first OK changed the theme, while Server address, Access key and the PIN row sat
   below the eleven rows the settings screen draws - a fresh install showed a list of switches for a server

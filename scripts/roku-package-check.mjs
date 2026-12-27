@@ -6,13 +6,18 @@
 // lower `build_version` is declined by the Roku with no message about it. Neither the suite nor the
 // channel can see either mistake, because both live in the package rather than in the source.
 //
-// Five conditions, in the order the reader would hit them, and the first one that fails is the exit:
+// Six conditions, in the order the reader would hit them, and the first one that fails is the exit:
 //
 //   no `roku/roku.zip` in the channel's own folder;
 //   the `manifest` inside it differs from `roku/manifest`;
 //   its `build_version` is below `origin/main`'s, so the package predates the one main ships;
 //   it is a new bump (above `origin/main`) that is not above the build the television holds;
-//   a file under `roku/manifest`, `roku/source`, `roku/components` or `roku/images` is newer than the zip.
+//   a file under `roku/manifest`, `roku/source`, `roku/components` or `roku/images` is newer than the zip;
+//   an entry inside the zip differs, byte for byte, from the committed blob of the same path.
+//
+// The last one is the one a line ending reaches: eight Roku files were committed CRLF on 2026-12-26, so a
+// zip packed from that tree carried bytes no committed blob held, and the manifest check above could not
+// see it because it compares text. A package is the tree only when every entry is the blob.
 //
 // A zip whose `build_version` equals `origin/main`'s is the shipped package, not a stale one: the
 // build the television holds cannot be known from a version alone, because a staging copy raises
@@ -59,6 +64,16 @@ function defaultRun(command, args, cwd) {
   };
 }
 
+/** The same runner with a Buffer on stdout, for the one comparison that is about bytes rather than text. */
+function defaultRunBytes(command, args, cwd) {
+  const result = spawnSync(command, args, { cwd, maxBuffer: 1 << 28 });
+  return {
+    status: typeof result.status === 'number' ? result.status : 1,
+    stdout: result.stdout ?? Buffer.alloc(0),
+    stderr: result.error ? String(result.error.message) : String(result.stderr ?? ''),
+  };
+}
+
 /** A file is itself; a directory is every file under it, so one port answers both shapes. */
 function defaultFiles(target) {
   let info;
@@ -96,6 +111,7 @@ export function checkPackage(ports = {}) {
   const {
     root = ROOT,
     run = defaultRun,
+    runBytes = defaultRunBytes,
     exists = existsSync,
     readText = (file) => readFileSync(file, 'utf8'),
     mtimeMs = (file) => statSync(file).mtimeMs,
@@ -155,6 +171,28 @@ export function checkPackage(ports = {}) {
   const stale = sources.find((file) => mtimeMs(file) > zipTime);
   if (stale) {
     return { ok: false, message: `${path.relative(root, stale).split(path.sep).join('/')} is newer than roku/roku.zip, so the package was built before that edit` };
+  }
+
+  // Every entry, byte for byte, against the blob of the same path. A zip packed from a working tree with
+  // CRLF in it differs here and nowhere above: the manifest reads the same as text, the mtimes are a new
+  // pack's, and only the bytes say which tree the package is.
+  const listed = run('tar', ['-tf', zip], root);
+  if (listed.status !== 0) {
+    return { ok: false, message: `tar could not list roku/roku.zip: ${(listed.stderr.trim().split(/\r?\n/)[0] || 'no output')}` };
+  }
+  const entries = listed.stdout.split(/\r?\n/).filter((line) => line !== '' && !line.endsWith('/'));
+  for (const entry of entries) {
+    const packed = runBytes('tar', ['-xOf', zip, entry], root);
+    if (packed.status !== 0) {
+      return { ok: false, message: `tar could not read ${entry} out of roku/roku.zip: ${(packed.stderr.trim().split(/\r?\n/)[0] || 'no output')}` };
+    }
+    const blob = runBytes('git', ['cat-file', 'blob', `HEAD:roku/${entry}`], root);
+    if (blob.status !== 0) {
+      return { ok: false, message: `roku/roku.zip carries ${entry}, which is not a committed file under roku/, so no blob can be compared` };
+    }
+    if (!Buffer.from(packed.stdout).equals(Buffer.from(blob.stdout))) {
+      return { ok: false, message: `the entry ${entry} inside roku/roku.zip differs from the committed roku/${entry}, so the package was packed from a tree that is not this commit` };
+    }
   }
 
   return { ok: true, message: `roku ${packedFields.major_version ?? '?'}.${packedFields.minor_version ?? '?'} build ${build}` };

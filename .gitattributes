@@ -1,0 +1,16 @@
+# The Roku package is compared with the tree by bytes: `roku/README.md` builds `roku.zip` from these files,
+# and the master playlist a player reads is generated from them. A clone with `core.autocrlf=true` writes
+# them back with CRLF, so a zip packed on that machine carries bytes the tested package never had - on
+# 2026-12-26 eight files were committed CRLF while the package the owner tested was LF, and a fresh pack
+# differed in eight of thirty-five entries, `preset.brs` among them. `text eol=lf` writes the blob's own
+# bytes on every platform and normalizes on add, so a stray CRLF cannot land in a Roku source file.
+#
+# `test/roku-lf.test.js` holds this: it asks git what it will write, and scans what it wrote. Images are
+# pinned binary and untouched. `android/` is deliberately not pinned: nothing hashes it, and `gradlew.bat`
+# is a Windows batch file that wants CRLF.
+roku/**/*.brs text eol=lf
+roku/**/*.xml text eol=lf
+roku/**/*.json text eol=lf
+roku/manifest text eol=lf
+roku/README.md text eol=lf
+roku/**/*.png binary
