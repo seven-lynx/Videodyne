@@ -11,6 +11,14 @@ here.
 
 ## [Unreleased]
 
+- **The Android TV guide's music band sits in rows of its own, drawn like the grid.** The band used to take
+  whatever height the channel grid left, so the last row was cut by its top edge and read as an overlay on
+  the channels, and its boxes were smaller and shaped differently from the guide's cells. The band's axis and
+  station rows are now reserved first, the grid draws whole rows only, a rule separates the two, and the band
+  reuses the grid's channel plate, cell shape, border, colors and focus ring while keeping its own 24 px a
+  minute, 15-minute ticks and nowline. More stations than rows scroll as a window that follows the cursor.
+  Proved by `com.videodyne.GuideLayoutTest` at 1080p and 720p.
+
 - **A Roku channel with no server opens on the address, and says how to join.** Build 31's first run put the
   cursor on Theme, so the first OK changed the theme, while Server address, Access key and the PIN row sat
   below the eleven rows the settings screen draws - a fresh install showed a list of switches for a server
