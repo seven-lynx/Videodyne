@@ -1,27 +1,49 @@
-// The Music band under the guide's grid: one box per song for every music and radio channel.
+// The station page: one box per song for every music and radio channel, on its own scale.
 //
 // Pure arithmetic, so `test/guide-band.test.js` can drive it with node --test and nothing here
 // touches the DOM, a timer or the network. `public/app.js` owns the drawing; this module owns
-// which channels join the band and where each song box sits at MUSIC_PX = 24 px per minute.
+// which channels are stations, which chips draw the page, and where each song box sits at
+// MUSIC_PX = 24 px per minute.
 //
-// The band's window is `now - 15m ... now + 2h`, and 15-minute ticks mark its axis. A programme
+// The page's window is `now - 15m ... now + 2h`, and 15-minute ticks mark its axis. A programme
 // with no track list in the window falls back to its own half-hour box so a row is never blank.
 
-/** px per minute on the band's own axis; the grid above stays at PX = 5. */
+/** px per minute on the station page's own axis; a television page stays at PX = 5. */
 export const MUSIC_PX = 24;
-/** Seconds between the band's axis ticks (15 minutes). */
+/** Seconds between the station page's axis ticks (15 minutes). */
 export const BAND_TICK = 15 * 60;
-/** The band starts 15 minutes before now. */
+/** The station page starts 15 minutes before now. */
 export const BAND_BEFORE = 15 * 60;
-/** The band ends 2 hours after now. */
+/** The station page ends 2 hours after now. */
 export const BAND_AFTER = 2 * 3600;
 
-/** music/radio channels, by the same mediumOf rule the filter chips use (`medium || kind`). */
+/** A channel's medium, by the same rule the chips use: the server's answer, or its kind. */
+export const mediumOf = (c) => (c && (c.medium || c.kind)) || '';
+
+/** A music or radio station: a page of its own, never a row under another chip. */
+export const isStation = (c) => mediumOf(c) === 'music' || mediumOf(c) === 'radio';
+
+/** The two chips whose page is the station page. */
+export const STATION_FILTERS = ['music', 'radio'];
+
+/** Whether a filter id draws the station page rather than the television grid. */
+export function isStationPage(filterId) {
+  return STATION_FILTERS.includes(filterId);
+}
+
+/** music/radio channels, by the same rule the filter chips use. */
 export function bandChannels(channels) {
-  return (channels || []).filter((c) => {
-    const medium = c && (c.medium || c.kind);
-    return medium === 'music' || medium === 'radio';
-  });
+  return (channels || []).filter(isStation);
+}
+
+/** Where a time sits on the station page, in px from the left of its tracks column. */
+export function musicX(at, from, px = MUSIC_PX) {
+  return (at - from) / 60 * px;
+}
+
+/** The one now line: the page and its cells share one scroll container, so this x is the same for every row. */
+export function musicNowX(now, from, px = MUSIC_PX) {
+  return musicX(now, from, px);
 }
 
 /**

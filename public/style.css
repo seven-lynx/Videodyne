@@ -205,8 +205,9 @@ the banner's own text. */
 .cell.sel .s { color: var(--sel-txt); opacity: .75; }
 .cell.now { border-top: 3px solid var(--accent); }
 .nowline { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--now); z-index: 3; pointer-events: none; }
-/* The Music band under the grid: its own 24 px/min scale, 15-minute ticks and nowline (guideband.js). */
+/* The station page: its own 24 px/min scale, 15-minute ticks and nowline (guideband.js). */
 .band { position: relative; margin-top: 14px; border-top: 2px solid var(--frame); }
+.band.musicpage { margin-top: 0; border-top: 0; }
 .band .bandhead { position: sticky; top: 0; z-index: 5; }
 .band .bandhead .corner { font-weight: 700; color: var(--txt); }
 .band .row { height: var(--rowh); }
