@@ -52,7 +52,7 @@ object LiveTracks {
             DOWN -> MenuAction.Down
             LEFT -> MenuAction.Left
             RIGHT -> MenuAction.Right
-            23, 66, 96, 160 -> MenuAction.Take // centre, enter, button A, numpad enter
+            23, 66, 96, 126, 160 -> MenuAction.Take // centre, enter, button A, media play, numpad enter
             4, 111, MENU, 85, 95 -> MenuAction.Close // back, escape, menu, the two info keys
             else -> MenuAction.Ignore
         }
@@ -194,3 +194,9 @@ interface LiveAudioSink {
     fun chooseAudio(index: Int)
     fun chooseSubtitle(index: Int?)
 }
+
+/**
+ * A live audio pick the banner offers to put back: the channel, the route's answer (`show` or `once`), the
+ * language and the row that were playing, so the undo can restore both the picture and the stored choice.
+ */
+data class TrackUndo(val channel: Int, val saved: String, val before: String?, val beforeIndex: Int?)

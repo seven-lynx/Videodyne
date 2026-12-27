@@ -160,7 +160,7 @@ class LiveTracksTest {
 
     @Test
     fun `every OK a remote can send is one take`() {
-        for (code in listOf(23, 66, 96, 160)) {
+        for (code in listOf(23, 66, 96, 126, 160)) {
             assertEquals("key $code", LiveTracks.MenuAction.Take, LiveTracks.menuKey(code, live = true, open = true))
         }
     }
