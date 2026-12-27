@@ -22,6 +22,8 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `c83f4cc` | 2026-12-27 | `no plan: hotfix` | brand: keep the 640x360 TV banner, which is 320x180 dp in nodpi |
+| `b8c83d7` | 2026-12-27 | `show: chore/roku-lf-pin` | chore/roku-lf-pin: pin the Roku sources to LF, and hold the package to the blobs (#430) |
 | `af0494f` | 2026-12-27 | `no plan: gate-edit` | 150-subtitle-list/04-merge-base: main is merged in, and the log keeps both sides |
 | `78d67db` | 2026-12-27 | `no plan: gate-edit` | chore/roku-lf-pin: main is merged in, and the changelog keeps both entries |
 | `44e47b3` | 2026-12-27 | `no plan: hotfix` | brand: the approved orange icon set, in every client's icon slot (#442) |
