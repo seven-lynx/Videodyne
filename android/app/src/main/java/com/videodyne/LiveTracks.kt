@@ -28,6 +28,37 @@ data class TrackRows(
 }
 
 object LiveTracks {
+    /** What a key means to the track menu: open it, walk it, take a row, close it, or leave it alone. */
+    enum class MenuAction { Open, Close, Up, Down, Left, Right, Take, Settings, Ignore }
+
+    // The remote's own codes, as integers so this file needs no Android class: MENU 82, DPAD_UP 19, DOWN 20,
+    // LEFT 21, RIGHT 22, ENTER 66, BACK 4, ESCAPE 111.
+    private const val MENU = 82
+    private const val UP = 19
+    private const val DOWN = 20
+    private const val LEFT = 21
+    private const val RIGHT = 22
+    private const val TAKE = 66
+
+    /**
+     * The menu's decision, from the key and the state: a live channel's info key opens it, an open menu owns
+     * the arrows and OK, and any other key is the picture's. With no channel the info key stays the settings
+     * key it has always been.
+     */
+    fun menuKey(code: Int, live: Boolean, open: Boolean): MenuAction {
+        if (open) return when (code) {
+            UP -> MenuAction.Up
+            DOWN -> MenuAction.Down
+            LEFT -> MenuAction.Left
+            RIGHT -> MenuAction.Right
+            TAKE -> MenuAction.Take
+            4, 111, MENU -> MenuAction.Close
+            else -> MenuAction.Ignore
+        }
+        if (code != MENU) return MenuAction.Ignore
+        return if (live) MenuAction.Open else MenuAction.Settings
+    }
+
     /** A row's own words: the title, then the language code, and never an empty cell. */
     fun label(title: String?, lang: String?, index: Int): String {
         val words = listOf(title, lang).filter { !it.isNullOrBlank() }.joinToString(" - ")

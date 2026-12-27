@@ -79,6 +79,25 @@ class LiveTracksTest {
     }
 
     @Test
+    fun `the info key opens the track menu on a live channel and settings with no channel`() {
+        assertEquals(LiveTracks.MenuAction.Open, LiveTracks.menuKey(82, live = true, open = false))
+        assertEquals(LiveTracks.MenuAction.Settings, LiveTracks.menuKey(82, live = false, open = false))
+        assertEquals(LiveTracks.MenuAction.Ignore, LiveTracks.menuKey(20, live = true, open = false))
+    }
+
+    @Test
+    fun `an open menu owns the arrows, OK and Back, and the picture keeps the rest`() {
+        assertEquals(LiveTracks.MenuAction.Up, LiveTracks.menuKey(19, live = true, open = true))
+        assertEquals(LiveTracks.MenuAction.Down, LiveTracks.menuKey(20, live = true, open = true))
+        assertEquals(LiveTracks.MenuAction.Left, LiveTracks.menuKey(21, live = true, open = true))
+        assertEquals(LiveTracks.MenuAction.Right, LiveTracks.menuKey(22, live = true, open = true))
+        assertEquals(LiveTracks.MenuAction.Take, LiveTracks.menuKey(66, live = true, open = true))
+        assertEquals(LiveTracks.MenuAction.Close, LiveTracks.menuKey(4, live = true, open = true))
+        assertEquals(LiveTracks.MenuAction.Close, LiveTracks.menuKey(82, live = true, open = true))
+        assertEquals(LiveTracks.MenuAction.Ignore, LiveTracks.menuKey(85, live = true, open = true))
+    }
+
+    @Test
     fun `a menu with two columns of one row each has nothing to choose and is empty`() {
         val nothing = TrackRows(audio = LiveTracks.audio(listOf("Default" to "eng"), 0), subs = LiveTracks.subs(emptyList(), null))
         assertTrue(nothing.empty)
