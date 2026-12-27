@@ -31,6 +31,12 @@ here.
   rows alone - one box per track on the band's window, with no channel row above them. Proved by
   `com.videodyne.ChannelFilterTest` and `com.videodyne.PhoneNavTest`.
 
+- **The web guide and the desktop window that opens it draw a station page, not a pinned band.** All
+  channels, TV, Movies, Live, Networks, Genres, every server group and every media-server source reject a
+  station; Music Videos and Radio draw a full page at the band's own 24 px a minute with 15-minute ticks
+  and one now line. The desktop client is a window around this web UI, so it follows with no code of its
+  own. Proved by `node --test test/guide-band.test.js` and `test/guide-chips-web.test.js`.
+
 - **Subtitles are a list, not a cycle.** `V` used to step through the tracks one press at a time; it now
   opens the list the owner asked for - Off first, then every track the source carries, the one in force
   marked - and clicking a row takes it. The transport's CC control opens the same list on a live channel,
