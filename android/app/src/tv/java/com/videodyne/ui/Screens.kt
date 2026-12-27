@@ -756,8 +756,10 @@ private fun TvButton(
 
 @Composable
 private fun SettingsScreen(vm: AppVm, t: WbtvTheme, u: Float) {
-    val first = vm.server.isBlank()
-    BackHandler(enabled = !first) { vm.showSettings = false }
+    val first = vm.firstRun
+    // A prompt that cannot be left is the nag the owner reported: Back always leaves it, and a viewer
+    // who skips the address gets the guide and the Settings chip when they want one.
+    BackHandler { vm.showSettings = false }
     val initialFocus = remember { FocusRequester() }
     var address by remember { mutableStateOf(vm.server) }
     var pin by remember { mutableStateOf("") }
@@ -775,11 +777,11 @@ private fun SettingsScreen(vm: AppVm, t: WbtvTheme, u: Float) {
         ) {
             // Close sits at the top-LEFT so that pressing Down always lands on the first theme button
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp * u)) {
-                if (!first) TvButton("✕  Close", false, t, u, Modifier.focusRequester(initialFocus)) { vm.showSettings = false }
+                TvButton("✕  Close", false, t, u, if (!first) Modifier.focusRequester(initialFocus) else Modifier) { vm.showSettings = false }
                 Text(if (first) "Welcome to Videodyne" else "Settings", color = t.txt, fontSize = (26 * u).sp, fontWeight = FontWeight.Bold)
             }
 
-            if (!first) {
+            if (vm.server.isNotBlank()) {
                 Heading("Appearance", t, u)
                 Themes.chunked(5).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp * u)) {

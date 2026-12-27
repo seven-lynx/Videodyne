@@ -36,6 +36,9 @@ end function
 sub settingsClose()
     m.mode = "guide"
     m.guideVisible = true
+    ' The first-run wording belongs to the one screen the boot opened; a screen the viewer opens later
+    ' is Settings, whether or not an address is set.
+    m.firstRun = false
     ' This screen is where a missing address is fixed, so the sentence it was opened with is stale the moment
     ' it closes. With an address the guide's own read says what the server answered; without one, the row the
     ' viewer is left on still has to say how to get one.

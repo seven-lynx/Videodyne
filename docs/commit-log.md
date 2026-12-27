@@ -22,6 +22,7 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `eba1184` | 2026-12-27 | `no plan: hotfix` | brand: a tray mark built for the taskbar, at 32 and 64 (#446) |
 | `946eb39` | 2026-12-27 | `show: 90-beta/07-fresh-packages` | chore(roku): build 37, so a package of this tree is the one that installs |
 | `e727d29` | 2026-12-27 | `show: 90-beta/07-fresh-packages` | desktop: the tray carries a 2x drawing for a 200 percent taskbar |
 | `0504f61` | 2026-12-27 | `show: 90-beta/07-fresh-packages` | brand: the tray mark at 32 and 64, from one master |

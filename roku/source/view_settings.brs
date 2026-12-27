@@ -7,12 +7,15 @@ sub renderSettings()
     clearGroup(g)
     t = m.theme
     mkRect(g, 0, 0, 1920, 1080, t.bg)
-    mkLine(g, 96, 24, 900, 52, "Settings", 34, t.txt)
-    ' The first screen a channel with no server shows is this one, so it says what to do in the words a
-    ' viewer reads once: the shape of an address, and the door on the server the eight characters come from.
-    ' Build 31 drew the switches for a server nobody had, and no sentence that named either the address or the
-    ' PIN.
-    fresh = apiBase() = ""
+    fresh = false
+    if m.firstRun = true then fresh = true
+    title = "Settings"
+    if fresh then title = "Welcome to Videodyne"
+    mkLine(g, 96, 24, 900, 52, title, 34, t.txt)
+    ' The first screen a channel with no server shows is this one, and only on the install's first start
+    ' (api.brs firstRunAsk). It says what to do in the words a viewer reads once: the shape of an address,
+    ' and the door on the server the eight characters come from. Build 31 drew the switches for a server
+    ' nobody had, and no sentence that named either the address or the PIN.
     if fresh then
         mkLine(g, 96, 80, 1728, 34, "First run: no server yet. Press OK on Server address - 192.168.1.110 is enough - then pair this device or type the key.", 18, t.accent)
     else

@@ -9,6 +9,18 @@ const MODES = ['embedded', 'remote'];
 const needsWizard = (st) => !st || st.setup !== true;
 
 /**
+ * What one start does about the server: the wizard on a first run, the remembered address when there is
+ * one, the connect screen the first time a finished profile has no address, and this machine's own server
+ * after that. The address is therefore asked once; a viewer who skips it gets the included channels the
+ * app carries (the embedded server) and opens Change server from the menu when they want another.
+ */
+const startPlan = (st, hasServer) => {
+  if (needsWizard(st)) return 'wizard';
+  if (hasServer) return 'server';
+  return st.askedServer === true ? 'local' : 'ask';
+};
+
+/**
  * The folders a scan can use: trimmed, absolute, no repeats. A relative path would be resolved against
  * whatever directory the server happened to start in, so it is refused and named rather than guessed at.
  */
@@ -52,4 +64,4 @@ const firewallNote = (lan) => (lan
   ? 'Windows asks once whether to let Videodyne through the firewall: allow it on private networks, or the TVs cannot reach it.'
   : null);
 
-module.exports = { MODES, needsWizard, cleanRoots, applyAnswers, wizardEnv, firewallNote };
+module.exports = { MODES, needsWizard, startPlan, cleanRoots, applyAnswers, wizardEnv, firewallNote };

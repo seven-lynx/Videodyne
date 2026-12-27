@@ -84,6 +84,11 @@ The first time it starts, the app asks two questions instead of guessing: **run 
 picker, and one entry per share - `\\NAS\media` works). It is the only thing that writes
 `"embedded": true`, so the section above is what a first run leaves behind.
 
+Choosing **use a server already on the network** asks for its address once, on the next start. A profile
+that was asked and still has none opens on the server this app carries - the included channels - instead
+of the address box, and **Videodyne > Change server...** opens the box whenever it is wanted. The address
+is therefore a first-run question and a menu row, never a launch screen.
+
 Ticking **Let the TVs and phones on my network watch too** is the one thing that binds more than this
 machine: the child then gets `VIDEODYNE_HOST=::`, one dual-stack socket that answers IPv4 and IPv6, because
 this is also the profile that can leave the house and a public IPv6 address is the only door a

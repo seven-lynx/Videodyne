@@ -6,7 +6,7 @@ import rules from '../desktop/wizard/rules.js';
 // The wizard's window needs Electron, which this suite does not launch, so the answers it can accept -
 // and the environment they turn into - are proved here through desktop/wizard/rules.js, which requires
 // no `electron` for exactly that reason (the seam desktop/embedded.js established). No window, no spawn.
-const { needsWizard, cleanRoots, applyAnswers, wizardEnv, firewallNote, MODES } = rules;
+const { needsWizard, startPlan, cleanRoots, applyAnswers, wizardEnv, firewallNote, MODES } = rules;
 
 // An absolute path on whatever this suite runs on, so the cases read the same on Windows and CI's Linux.
 const abs = (name) => path.join(path.parse(process.cwd()).root, name);
@@ -16,6 +16,19 @@ test('a profile written before the wizard existed still needs it', () => {
   assert.equal(needsWizard({ server: '192.168.1.110:8420', w: 1280 }), true);
   assert.equal(needsWizard(undefined), true, 'a missing file is a first run, not a crash');
   assert.equal(needsWizard({ setup: true }), false);
+});
+
+test('the address is asked once, and a later start runs the included server instead of the box', () => {
+  // The owner's rule: one prompt on the very first start, never again. A finished profile with no address
+  // is asked once (connect.html marks `askedServer`); after that the embedded copy - the included
+  // channels - is what starts, and Change server in the menu is the deliberate way back.
+  assert.equal(startPlan({}, false), 'wizard', 'a profile with no answers still opens the wizard');
+  assert.equal(startPlan({ setup: true }, false), 'ask', 'a finished profile with no address was never asked');
+  assert.equal(startPlan({ setup: true, askedServer: true }, false), 'local',
+    'a profile asked once still shows the connect box on the next start');
+  assert.equal(startPlan({ setup: true, askedServer: true }, true), 'server',
+    'a remembered address is not opened');
+  assert.equal(startPlan({ setup: true }, true), 'server', 'an address saved before the wizard is still used');
 });
 
 test('the folders a scan is given are trimmed, unique and in the order they were chosen', () => {

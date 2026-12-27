@@ -150,7 +150,9 @@ Android TV or Fire TV box, not on a phone, so use the phone build for this page.
 
 ## 8. Pair the app
 
-Open the app. With no server remembered it starts on its own settings screen.
+Open the app. With no server remembered, the first start opens its settings screen; a viewer who leaves it
+without an address is not asked again, and the next start opens the guide. **Settings** in the bar (phone)
+or the toolbar's settings row (TV) opens the same screen deliberately.
 
 1. On the server: **Setup > Access > Pair a device**. It shows the address to use and eight characters,
    and counts down the five minutes they are good for.

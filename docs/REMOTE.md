@@ -431,7 +431,9 @@ Change or withdraw the key on the same page. Withdrawing it is how a lost phone 
 
 ## 5. Point the phone
 
-The phone app opens on its settings screen when it has no server yet. Two fields (`PhoneScreens.kt`), and the
+The phone app opens on its settings screen on the first start of an install. A viewer who leaves it without
+an address is not asked again - the next start opens the guide, and the **Settings** tab opens the screen
+deliberately. Two fields (`PhoneScreens.kt`), and the
 second one is eight characters rather than a key:
 
 | Field | What to type |

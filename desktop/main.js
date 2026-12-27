@@ -10,7 +10,7 @@ const { killTree, createLog } = require('./supervisor');
 const { LEAVE_CHANNEL, closeAction, escapeAction } = require('./session');
 const { uiScale, fitOnStart, kioskOnStart, exitPress, EXIT_CONFIRM_MS } = require('./window');
 const { CEC_ARGS, parseCecLine, cecPress } = require('./cec');
-const { needsWizard, applyAnswers, wizardEnv, firewallNote } = require('./wizard/rules');
+const { needsWizard, startPlan, applyAnswers, wizardEnv, firewallNote } = require('./wizard/rules');
 const { plan: planEncoders, ensure: ensureEncoders } = require('./ffmpeg');
 const deps = require('./deps'); // the optional binaries a setup or Diagnostics can install (DEPI)
 const tlsDoor = require('./tls'); // the HTTPS listener this window can serve itself (#259)
@@ -865,9 +865,15 @@ app.whenReady().then(async () => {
   // television that changes mode under it, re-fits the page it is showing.
   screen.on('display-metrics-changed', () => applyFit());
   setupUpdater();
-  // a first run asks what to start before it starts anything: no tray, no child, no address yet (D3)
-  if (needsWizard(load())) { create(); return; }
-  if (!embeddedWanted()) { create(); return; }
+  // a first run asks what to start before it starts anything: no tray, no child, no address yet (D3).
+  // After it, one ask for an address; from the next start a profile with none opens on the server this
+  // app carries, so the box is never a launch screen a viewer has to dismiss twice.
+  const st = load();
+  const plan = embeddedWanted() ? 'local' : startPlan(st, !!parse(st.server || ''));
+  if (plan === 'wizard' || plan === 'server') { create(); return; }
+  if (plan === 'ask') { save({ ...load(), askedServer: true }); create(); return; }
+  if (parse(st.server || '')) { create(); return; }
+  log.write('[server] no address remembered: running the copy on this PC');
   buildTray();
   await startEmbedded();
 });

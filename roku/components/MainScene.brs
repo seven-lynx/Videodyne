@@ -36,6 +36,10 @@ sub init()
     m.clockTick = 0
     m.okHeld = false
     m.okDown = false
+    ' The first-run screen is a state of the boot, not a state of "no address": the flag lives in the
+    ' registry (api.brs firstRunAsk), so a viewer who skipped the address sees a plain Settings screen
+    ' when they open it later.
+    m.firstRun = false
     m.dialogWhat = ""
     m.dialog = invalid
     m.sheet = invalid
@@ -78,17 +82,24 @@ sub boot()
     m.tick.control = "start"
     m.airing.control = "start"
     m.refresh.control = "start"
+    ask = firstRunAsk()
+    if apiSetting("firstRunSeen") = "" then apiSave("firstRunSeen", "1")
     if apiBase() = "" then
-        m.bootPhase = "settings"
         m.statusText = guideNoServerText()
+    end if
+    if ask then
+        m.bootPhase = "settings"
+        m.firstRun = true
         print "[videodyne] first frame"
         ' The one decision a channel with no address makes, on the console: a television that shows the wrong
-        ' screen is then told apart from one that never reached this branch.
+        ' screen is then told apart from one that never reached this branch. The flag is kept before the
+        ' screen opens, so a viewer who backs out is not asked on the next start.
         print "[videodyne] first run: no server"
         render()
         settingsOpen()
         return
     end if
+    if apiBase() = "" then print "[videodyne] no server: setup was asked before"
     m.bootPhase = "paint"
     print "[videodyne] boot: first screen"
     print "[videodyne] first frame"
