@@ -2,7 +2,7 @@ import { resolveKey, VOLUME_STEP } from './keymap.js'; // the key table and the 
 import { playLabel, fmtClock } from './playstate.js'; // the badge's one word, from the two facts the element cannot say
 import * as od from './ondemand.js'; // the library view: the grid, its detail pages and the series page
 import { MUSIC_PX, BAND_TICK, BAND_BEFORE, BAND_AFTER, bandChannels, bandCells } from './guideband.js'; // the Music band's own scale
-import { audioRows, audioLabel, trackBody, undoAction, subtitleMenu, subtitleLabel, subtitleRows } from './player-tracks.js'; // the audio list and the subtitle list
+import { audioRows, audioLabel, trackBody, undoAction, subtitleMenu, subtitleRowLabel, subtitleLabel, subtitleRows } from './player-tracks.js'; // the audio list and the subtitle list
 
 // replaceChildren stringifies null/arrays; make it behave like h() children
 const _rc = Element.prototype.replaceChildren;

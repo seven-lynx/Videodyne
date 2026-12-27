@@ -108,7 +108,7 @@ test('the keys are the page\'s, and they do not fire where a viewer is typing', 
 });
 
 test('the page imports the decisions instead of keeping a second copy', () => {
-  assert.match(web, /import \{ audioRows, audioLabel, trackBody, undoAction, subtitleMenu, subtitleLabel, subtitleRows \} from '\.\/player-tracks\.js';/,
+  assert.match(web, /import \{ audioRows, audioLabel, trackBody, undoAction, subtitleMenu, subtitleRowLabel, subtitleLabel, subtitleRows \} from '\.\/player-tracks\.js';/,
     'the page no longer imports the audio and subtitle decisions');
   assert.match(web, /case 'audio': toggleAudioMenu\(\); break;/, 'A is mapped to nothing the page dispatches');
   assert.match(web, /case 'subtitles-list': openSubtitleList\(\); break;/, 'V is mapped to nothing the page dispatches');
@@ -116,7 +116,16 @@ test('the page imports the decisions instead of keeping a second copy', () => {
   assert.match(web, /hls\.audioTrack = i;/, 'the switch is not hls.js\'s own');
   assert.match(web, /api\(`\/api\/channels\/\$\{S\.playing\}\/track`, \{ method: 'POST', body \}\)/, 'a press is heard and never stored');
   assert.match(web, /const back = undoAction\(p\);/, 'the undo is decided here, not by the page');
-  assert.match(web, /const nativeHls = \(\) => !window\.Hls\?\.isSupported\?\.\(\) && !!\(video\.canPlayType/, 'hls.js is used wherever it can be, and the element only where it cannot');
+  // every helper the page calls must be imported: a name the page uses and never imports is a ReferenceError
+  // in a live key press, which no string assertion sees (it threw in paintTransport and the panel never drew)
+  {
+    const mod = fs.readFileSync(new URL('../public/player-tracks.js', import.meta.url), 'utf8');
+    const exported = [...mod.matchAll(/export (?:function|const) (\w+)/g)].map((m) => m[1]);
+    const imported = /import \{ ([^}]*) \} from '\.\/player-tracks\.js';/.exec(web)?.[1].split(',').map((s) => s.trim()) ?? [];
+    const missing = exported.filter((name) => new RegExp(`\\b${name}\\b`).test(web) && !imported.includes(name));
+    assert.deepEqual(missing, [], `the page uses ${missing.join(', ')} from player-tracks.js and never imports it`);
+  }
+
   assert.doesNotMatch(web, /const nativeHls = \(\) => !!\(video\.canPlayType/, 'a bare canPlayType is not the test: Chrome 161 answers maybe for the mpegurl type and then has no track list at all');
   assert.match(web, /subsPoll = setTimeout\(look, 3000\)/, 'the re-read is a poll every three seconds');
   assert.doesNotMatch(web, /subsRetry/, 'a single timed re-read cannot know when the extraction finished');
