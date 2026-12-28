@@ -1,0 +1,2516 @@
+{
+ "schema": 1,
+ "epoch": 1767225600,
+ "packs": 21,
+ "items": 383,
+ "channels": [
+  {
+   "id": "dragnet",
+   "name": "Dragnet",
+   "type": "tv",
+   "basis": "pd-us",
+   "source": "https://archive.org/details/classic_tv",
+   "show": "Dragnet",
+   "items": [
+    {
+     "id": "DragnetTheHumanBomb",
+     "file": "Dragnet-theHumanBomb.mp4",
+     "runtime": 1559,
+     "title": "The Human Bomb"
+    },
+    {
+     "id": "DragnetTheBigActor",
+     "file": "Dragnet-bigActor.mp4",
+     "runtime": 1536,
+     "title": "The Big Actor"
+    },
+    {
+     "id": "DragnetTheBigChildren",
+     "file": "Dragnet-theBigChildren.ia.mp4",
+     "runtime": 1571,
+     "title": "The Big Children"
+    },
+    {
+     "id": "DragnetTheBigLamp",
+     "file": "Dragnet-theBigLamp.mp4",
+     "runtime": 1540,
+     "title": "The Big Lamp"
+    },
+    {
+     "id": "DragnetTheBigWill",
+     "file": "Dragnet-theBigWill.mp4",
+     "runtime": 1562,
+     "title": "The Big Will"
+    },
+    {
+     "id": "DragnetTheBigWinchester",
+     "file": "Dragnet-theBigWinchester.mp4",
+     "runtime": 1566,
+     "title": "The Big Winchester"
+    },
+    {
+     "id": "DragnetTheBigLease",
+     "file": "Dragnet-theBigLease.mp4",
+     "runtime": 1564,
+     "title": "The Big Lease"
+    },
+    {
+     "id": "DragnetTheBigHate",
+     "file": "Dragnet-theBigHate.mp4",
+     "runtime": 1564,
+     "title": "The Big Hate"
+    },
+    {
+     "id": "DragnetTheBigMother",
+     "file": "Dragnet-theBigMother.mp4",
+     "runtime": 1532,
+     "title": "The Big Mother"
+    },
+    {
+     "id": "Dragnet_The_Big_Oskar",
+     "file": "S08E04_The_Big_Oskar.mp4",
+     "runtime": 1552,
+     "title": "The Big Oskar"
+    },
+    {
+     "id": "DragnetEpisode18TheBigSeventeenwcommercials",
+     "file": "dragnet_bigseventeen.mp4",
+     "runtime": 1837,
+     "title": "The Big Seventeen"
+    },
+    {
+     "id": "DragnetTheBigWar",
+     "file": "Dragnet-theBigWar.ia.mp4",
+     "runtime": 1554,
+     "title": "The Big War"
+    },
+    {
+     "id": "DragnetTheBigFraud",
+     "file": "Dragnet-theBigFraud.mp4",
+     "runtime": 1560,
+     "title": "The Big Fraud"
+    },
+    {
+     "id": "Dragnet-TheBigTrunk1954",
+     "file": "Dragnet_Big_Trunk_01_07_54.mp4",
+     "runtime": 1609,
+     "title": "The Big Trunk"
+    },
+    {
+     "id": "DragnetTheBigNewYear",
+     "file": "Dragnet-theBigNewYear.mp4",
+     "runtime": 1543,
+     "title": "The Big New Year"
+    },
+    {
+     "id": "DragnetTheBigHitRunKiller",
+     "file": "DragnetTheBigHitRunKiller.mp4",
+     "runtime": 1584,
+     "title": "The Big Hit-Run Killer"
+    },
+    {
+     "id": "Dragnet-TheBigDeal1956",
+     "file": "Dragnet_Big_deal_04_26_56.mp4",
+     "runtime": 1577,
+     "title": "The Big Deal"
+    },
+    {
+     "id": "DragnetTheBigDance",
+     "file": "Dragnet-theBigDance.mp4",
+     "runtime": 1567,
+     "title": "The Big Dance"
+    },
+    {
+     "id": "DragnetS01E05TheBigCast",
+     "file": "Dragnet S01E05 The Big Cast - Watch Crime Series Online.mp4",
+     "runtime": 1476,
+     "title": "The Big Cast"
+    },
+    {
+     "id": "DragnetTheBigSeptemberManSeason1Episode11May81952",
+     "file": "Dragnet_The_Big_September_Man_-_Season_1_Episode_11_-_May_8_1952.mp4",
+     "runtime": 1568,
+     "title": "The Big September Man"
+    }
+   ]
+  },
+  {
+   "id": "hillbillies",
+   "name": "The Beverly Hillbillies",
+   "type": "tv",
+   "basis": "pd-us",
+   "source": "https://archive.org/details/classic_tv",
+   "show": "The Beverly Hillbillies",
+   "items": [
+    {
+     "id": "Beverly_Hillbillies_Ep01_The_Clampetts_Strike_Oil",
+     "file": "BH01_The_Clampetts_Strike_Oil.mp4",
+     "runtime": 1492,
+     "title": "The Clampetts Strike Oil"
+    },
+    {
+     "id": "Beverly_Hillbillies_Ep02_Getting_Settled",
+     "file": "BH02_Getting_Settled.mp4",
+     "runtime": 1494,
+     "title": "Getting Settled"
+    },
+    {
+     "id": "TheBeverlyHillbillies-JedBuysStock-Ep.1x05",
+     "file": "TheBeverlyHillbillies105-JedBuysStock_512kb.mp4",
+     "runtime": 1509,
+     "title": "Jed Buys Stock"
+    },
+    {
+     "id": "TheBeverlyHillbilliesTheClampettsMeetMrs.Drysdale",
+     "file": "The Beverly Hillbillies - The Clampetts Meet Mrs. Drysdale.mp4",
+     "runtime": 1492,
+     "title": "The Clampetts Meet Mrs. Drysdale"
+    },
+    {
+     "id": "Beverly_Hillbillies_Ep06_Trick_Or_Treat",
+     "file": "BH06_Trick_Or_Treat.mp4",
+     "runtime": 1513,
+     "title": "Trick or Treat"
+    },
+    {
+     "id": "Beverly_Hillbillies_Ep07_The_Servants",
+     "file": "BH07_The_Servants.mp4",
+     "runtime": 1500,
+     "title": "The Servants"
+    },
+    {
+     "id": "Beverly_Hillbillies_Ep13_Home_For_Christmas",
+     "file": "BH13_Home_For_Christmas.mp4",
+     "runtime": 1508,
+     "title": "Home for Christmas"
+    },
+    {
+     "id": "The_Beverly_Hillbillies",
+     "file": "GRANNYS_GARDEN.mp4",
+     "runtime": 1520,
+     "title": "Granny's Garden"
+    },
+    {
+     "id": "TheBeverlyHillbillies-GrannysSpringTonic-Ep1x27",
+     "file": "TheBeverlyHillbillies127-GrannysSpringTonic_512kb.mp4",
+     "runtime": 1528,
+     "title": "Granny's Spring Tonic"
+    },
+    {
+     "id": "TheBeverlyHillbillies-TheClampettsInCourt-Ep1x32",
+     "file": "TheBeverlyHillbillies132-TheClampettsInCourt_512kb.mp4",
+     "runtime": 1529,
+     "title": "The Clampetts in Court"
+    },
+    {
+     "id": "TheBeverlyHillbillies-EllyNeedsAMaw-Ep2x12",
+     "file": "TheBeverlyHillbillies212-EllyNeedsAMaw_512kb.mp4",
+     "runtime": 1517,
+     "title": "Elly Needs a Maw"
+    },
+    {
+     "id": "TheBeverlyHillbilliesMeanwhileBackAtTheCabin",
+     "file": "The Beverly Hillbillies - Meanwhile, Back at the Cabin.mp4",
+     "runtime": 1479,
+     "title": "Meanwhile, Back at the Cabin"
+    },
+    {
+     "id": "Beverly_Hillbillies_Ep29_The_Clampetts_And_The_Dodgers",
+     "file": "BH29_The_Clampetts_And_The_Dodgers.mp4",
+     "runtime": 1501,
+     "title": "The Clampetts and the Dodgers"
+    },
+    {
+     "id": "Beverly_Hillbillies_Ep31_The_Clampetts_Entertain",
+     "file": "BH31_The_Clampetts_Entertain.mp4",
+     "runtime": 1507,
+     "title": "The Clampetts Entertain"
+    },
+    {
+     "id": "Beverly_Hillbillies_Ep33_The_Clampetts_Get_Psychoanalyzed",
+     "file": "BH33_The_Clampetts_Get_Psychoanalyzed.mp4",
+     "runtime": 1511,
+     "title": "The Clampetts Get Psychoanalyzed"
+    },
+    {
+     "id": "Beverly_Hillbillies_Ep44_The_Clampetts_Are_Overdrawn",
+     "file": "BH44_The_Clampetts_Are_Overdrawn.mp4",
+     "runtime": 1496,
+     "title": "The Clampetts Are Overdrawn"
+    },
+    {
+     "id": "Beverly_Hillbillies_Ep45_The_Clampetts_Go_Hollywood",
+     "file": "Beverly_Hillbillies_Ep45_The_Clampetts_Go_Hollywood.mp4",
+     "runtime": 1488,
+     "title": "The Clampetts Go Hollywood"
+    },
+    {
+     "id": "Beverly_Hillbillies_Ep49_The_Clampetts_Get_Culture",
+     "file": "Beverly_Hillbillies_Ep49_The_Clampetts_Get_Culture.mp4",
+     "runtime": 1504,
+     "title": "The Clampetts Get Culture"
+    },
+    {
+     "id": "Beverly_Hillbillies_Ep50__Christmas_At_The_Clampetts",
+     "file": "Beverly_Hillbillies_Ep50__Christmas_At_The_Clampetts.mp4",
+     "runtime": 1495,
+     "title": "Christmas at the Clampetts"
+    }
+   ]
+  },
+  {
+   "id": "ozzie",
+   "name": "Ozzie and Harriet",
+   "type": "tv",
+   "basis": "pd-us",
+   "source": "https://archive.org/details/classic_tv",
+   "show": "The Adventures of Ozzie and Harriet",
+   "items": [
+    {
+     "id": "the-adventures-of-ozzie-and-harriet-season-one",
+     "file": "The Adventures of Ozzie and Harriet - S01E01 The Rivals.ia.mp4",
+     "runtime": 1496,
+     "title": "The Rivals"
+    },
+    {
+     "id": "Ozzie-Harriet_Separate_Rooms",
+     "file": "01-19_Separate_Rooms.mp4",
+     "runtime": 1496,
+     "title": "Separate Rooms"
+    },
+    {
+     "id": "TheAdventuresOfOzzieHarriet_57",
+     "file": "004_THE_PILLS.ia.mp4",
+     "runtime": 1749,
+     "title": "The Pills"
+    },
+    {
+     "id": "tinfoil87876745",
+     "file": "OzzieNelson_TinFoil.ia.mp4",
+     "runtime": 1763,
+     "title": "A Ball of Tinfoil"
+    },
+    {
+     "id": "Ozzie_and_Harriet_Christmas",
+     "file": "Ozzie_and_Harriet.ia.mp4",
+     "runtime": 1743,
+     "title": "The Christmas Episode"
+    },
+    {
+     "id": "TheAdventuresOfOzzieHarriet_530",
+     "file": "010_THORNYS_GIFT.ia.mp4",
+     "runtime": 1762,
+     "title": "Thorny's Gift"
+    },
+    {
+     "id": "RickysBigNight",
+     "file": "rickysbignight.mp4",
+     "runtime": 1540,
+     "title": "Ricky's Big Night"
+    },
+    {
+     "id": "Ozzie_and_Harriet_Riding_Lesson",
+     "file": "Ozzie_and_Harriet.ia.mp4",
+     "runtime": 1764,
+     "title": "Rick's Riding Lesson"
+    },
+    {
+     "id": "OzzieBox",
+     "file": "OzzieBlackBox.ia.mp4",
+     "runtime": 1761,
+     "title": "Little Black Box"
+    },
+    {
+     "id": "DavidClerk",
+     "file": "DavidtheLawClerk.ia.mp4",
+     "runtime": 1756,
+     "title": "David, the Law Clerk"
+    },
+    {
+     "id": "TheAdventuresOfOzzieAndHarriet-TheExplodingBook1959",
+     "file": "ExplodingBook1959.ia.mp4",
+     "runtime": 1620,
+     "title": "The Exploding Book"
+    },
+    {
+     "id": "OzzieNelsonInLaws",
+     "file": "AlmostInLawsDavidNelson.ia.mp4",
+     "runtime": 1689,
+     "title": "David's Almost In-Laws"
+    },
+    {
+     "id": "OZZIE_AND_HARRIET_An_Evening_With_Hamlet",
+     "file": "OZZIE_AND_HARRIET_An_Evening_With_Hamlet.mp4",
+     "runtime": 1488,
+     "title": "An Evening with Hamlet"
+    },
+    {
+     "id": "AdventuresOfOzzieAndHarriet-ARoseADay",
+     "file": "AdventuresOfOzzieAndHarriet-ARoseADay.mp4",
+     "runtime": 1324,
+     "title": "A Rose a Day"
+    },
+    {
+     "id": "the-adventures-of-ozzie-and-harriet-season-two",
+     "file": "The Adventures of Ozzie and Harriet - S02E01 - The New Chairs.ia.mp4",
+     "runtime": 1744,
+     "title": "The New Chairs"
+    },
+    {
+     "id": "the-adventures-of-ozzie-and-harriet-season-three",
+     "file": "The Adventures of Ozzie and Harriet - S03E01 - Wedding Anniversary.ia.mp4",
+     "runtime": 1258,
+     "title": "Wedding Anniversary"
+    },
+    {
+     "id": "Ozzie-Harriet_Be_on_Time",
+     "file": "02-31_Be_on_Time.mp4",
+     "runtime": 1199,
+     "title": "Be on Time"
+    },
+    {
+     "id": "Ozzie-Harriet--Oscillating_Ozzie",
+     "file": "01-39_Oscillating_Ozzie.mp4",
+     "runtime": 1433,
+     "title": "Oscillating Ozzie"
+    },
+    {
+     "id": "OzziePajamas",
+     "file": "OzzieHarriet_Pajama.ia.mp4",
+     "runtime": 1764,
+     "title": "The Pajama Game"
+    },
+    {
+     "id": "OzzieHarrietIsApprovedByKingKai",
+     "file": "TheOddBoltOzzieNelson.mp4",
+     "runtime": 1747,
+     "title": "The Odd Bolt"
+    },
+    {
+     "id": "Sweater1960",
+     "file": "SweaterforRick.ia.mp4",
+     "runtime": 1752,
+     "title": "A Sweater for Rick"
+    },
+    {
+     "id": "BarkingDog1961",
+     "file": "BarkingDog.ia.mp4",
+     "runtime": 1745,
+     "title": "The Barking Dog"
+    },
+    {
+     "id": "the-adventures-of-ozzie-and-harriet-season-8-to-14",
+     "file": "The Adventures of Ozzie and Harriet - S10E03 - The Newlyweds Get Settled.ia.mp4",
+     "runtime": 1756,
+     "title": "The Newlyweds Get Settled"
+    }
+   ]
+  },
+  {
+   "id": "b-movie-bunker",
+   "name": "B-Movie Bunker",
+   "type": "movies",
+   "basis": "pd-us",
+   "source": "https://archive.org/details/feature_films",
+   "show": null,
+   "items": [
+    {
+     "id": "plan-9-from-outer-space",
+     "file": "plan-9-from-outer-space.mp4",
+     "runtime": 4700,
+     "title": "Plan 9 from Outer Space"
+    },
+    {
+     "id": "robot-monster-1953",
+     "file": "Robot Monster (1953).mp4",
+     "runtime": 3756,
+     "title": "Robot Monster"
+    },
+    {
+     "id": "CarnivalofSouls",
+     "file": "CarnivalOfSouls.mp4",
+     "runtime": 4980,
+     "title": "Carnival of Souls"
+    },
+    {
+     "id": "The_Killer_Shrews",
+     "file": "The_Killer_Shrews.mp4",
+     "runtime": 4134,
+     "title": "The Killer Shrews"
+    },
+    {
+     "id": "TheLittleShopOfHorrors1960",
+     "file": "The-Little-Shop-of-Horrors_512kb.mp4",
+     "runtime": 4353,
+     "title": "The Little Shop of Horrors"
+    },
+    {
+     "id": "TeenagersFromOuterSpace",
+     "file": "TeenagersFromOuterSpace.mp4",
+     "runtime": 5129,
+     "title": "Teenagers from Outer Space"
+    },
+    {
+     "id": "The_Wasp_Women",
+     "file": "The_Wasp_Women.mp4",
+     "runtime": 4353,
+     "title": "The Wasp Woman"
+    },
+    {
+     "id": "house_on_haunted_hill_ipod",
+     "file": "house_on_haunted_hill_512kb.mp4",
+     "runtime": 4483,
+     "title": "House on Haunted Hill"
+    },
+    {
+     "id": "AttackOfTheGiantLeeches",
+     "file": "AttackOfTheGiantLeeches.mp4",
+     "runtime": 3741,
+     "title": "Attack of the Giant Leeches"
+    },
+    {
+     "id": "TheScreamingSkull",
+     "file": "TheScreamingSkull.mp4",
+     "runtime": 4041,
+     "title": "The Screaming Skull"
+    },
+    {
+     "id": "The_Bat_Vincent_Price",
+     "file": "The_Bat_24fps_512kb.mp4",
+     "runtime": 4896,
+     "title": "The Bat"
+    },
+    {
+     "id": "CreatureFromTheHauntedSea",
+     "file": "CreatureFromTheHauntedSea.mp4",
+     "runtime": 4473,
+     "title": "Creature from the Haunted Sea"
+    },
+    {
+     "id": "Indestructible_Man_movie",
+     "file": "Indestructible_Man.mp4",
+     "runtime": 4232,
+     "title": "Indestructible Man"
+    },
+    {
+     "id": "giant_gila_monster",
+     "file": "giant_gila_monster.mp4",
+     "runtime": 4423,
+     "title": "The Giant Gila Monster"
+    },
+    {
+     "id": "NightTide1961_4",
+     "file": "Night_Tide_1961.mp4",
+     "runtime": 5116,
+     "title": "Night Tide"
+    },
+    {
+     "id": "AtomAgeVampire",
+     "file": "AtomAgeVampire.mp4",
+     "runtime": 5173,
+     "title": "Atom Age Vampire"
+    }
+   ]
+  },
+  {
+   "id": "night-customers",
+   "name": "Night Customers",
+   "type": "movies",
+   "basis": "pd-us",
+   "source": "https://archive.org/details/feature_films",
+   "show": null,
+   "items": [
+    {
+     "id": "Detour",
+     "file": "Detour.mp4",
+     "runtime": 4058,
+     "title": "Detour"
+    },
+    {
+     "id": "BBOTheStranger1946",
+     "file": "BBO The Stranger 1946.mp4",
+     "runtime": 5473,
+     "title": "The Stranger"
+    },
+    {
+     "id": "He_Walked_by_Night_1948",
+     "file": "He_Walked_by_Night.mp4",
+     "runtime": 4734,
+     "title": "He Walked by Night"
+    },
+    {
+     "id": "Lbines-TooLateForTears1949AKAKillerBait1955923",
+     "file": "Lbines-TooLateForTears1949AKAKillerBait1955923_512kb.mp4",
+     "runtime": 5628,
+     "title": "Too Late for Tears"
+    },
+    {
+     "id": "impact",
+     "file": "impact.mp4",
+     "runtime": 6578,
+     "title": "Impact"
+    },
+    {
+     "id": "Quicksand_clear",
+     "file": "Quicksand.mp4",
+     "runtime": 4742,
+     "title": "Quicksand"
+    },
+    {
+     "id": "Kansas_City_Confidential_1952",
+     "file": "Kansas_City_Confidential.mp4",
+     "runtime": 5956,
+     "title": "Kansas City Confidential"
+    },
+    {
+     "id": "Hitch_Hiker",
+     "file": "Hitch-Hiker.mp4",
+     "runtime": 4248,
+     "title": "The Hitch-Hiker"
+    },
+    {
+     "id": "Big_Combo_1955",
+     "file": "Big_Combo_1955.mp4",
+     "runtime": 5012,
+     "title": "The Big Combo"
+    },
+    {
+     "id": "ScarletStreet",
+     "file": "Scarlet_Street.mp4",
+     "runtime": 6086,
+     "title": "Scarlet Street"
+    },
+    {
+     "id": "TheRedHouse",
+     "file": "The_Red_House.mp4",
+     "runtime": 6005,
+     "title": "The Red House"
+    },
+    {
+     "id": "The_Second_Woman_",
+     "file": "The_Second_Woman_.mp4",
+     "runtime": 5423,
+     "title": "The Second Woman"
+    },
+    {
+     "id": "TheChase_",
+     "file": "TheChase.mp4",
+     "runtime": 5083,
+     "title": "The Chase"
+    },
+    {
+     "id": "Jigsaw_",
+     "file": "Jigsaw.mp4",
+     "runtime": 4287,
+     "title": "Jigsaw"
+    },
+    {
+     "id": "Port_of_New_York",
+     "file": "Port_of_New_York.mp4",
+     "runtime": 4850,
+     "title": "Port of New York"
+    }
+   ]
+  },
+  {
+   "id": "prelinger-reel",
+   "name": "Prelinger Reel",
+   "type": "clips",
+   "basis": "pd-us",
+   "source": "https://archive.org/details/prelinger",
+   "show": null,
+   "items": [
+    {
+     "id": "AboutBan1935",
+     "file": "AboutBan1935.mp4",
+     "runtime": 664,
+     "title": "About Bananas"
+    },
+    {
+     "id": "ParkCons1938",
+     "file": "ParkCons1938.mp4",
+     "runtime": 462,
+     "title": "Park Conscious"
+    },
+    {
+     "id": "Automoti1940",
+     "file": "Automoti1940.mp4",
+     "runtime": 602,
+     "title": "Automotive Service"
+    },
+    {
+     "id": "CaseofSp1940",
+     "file": "CaseofSp1940.mp4",
+     "runtime": 497,
+     "title": "A Case of Spring Fever"
+    },
+    {
+     "id": "Doctorin1946",
+     "file": "Doctorin1946.mp4",
+     "runtime": 1128,
+     "title": "Doctor in Industry"
+    },
+    {
+     "id": "JoanAvoi1947",
+     "file": "JoanAvoi1947.mp4",
+     "runtime": 625,
+     "title": "Joan Avoids a Cold"
+    },
+    {
+     "id": "Usingthe1947",
+     "file": "Usingthe1947.mp4",
+     "runtime": 624,
+     "title": "Using the Bank"
+    },
+    {
+     "id": "Careofth1949",
+     "file": "Careofth1949.mp4",
+     "runtime": 631,
+     "title": "Care of the Skin"
+    },
+    {
+     "id": "Sleepfor1950",
+     "file": "Sleepfor1950.mp4",
+     "runtime": 644,
+     "title": "Sleep for Health"
+    },
+    {
+     "id": "122Eyes1950",
+     "file": "122Eyes1950.mp4",
+     "runtime": 548,
+     "title": "122 Eyes"
+    },
+    {
+     "id": "HealthYo1953",
+     "file": "HealthYo1953.mp4",
+     "runtime": 640,
+     "title": "Health: Your Posture"
+    },
+    {
+     "id": "EatforHe1954",
+     "file": "EatforHe1954.mp4",
+     "runtime": 625,
+     "title": "Eat for Health"
+    },
+    {
+     "id": "FromtheG1954",
+     "file": "FromtheG1954.mp4",
+     "runtime": 1145,
+     "title": "From the Ground Up"
+    },
+    {
+     "id": "Sniffles1955",
+     "file": "Sniffles1955.mp4",
+     "runtime": 583,
+     "title": "Sniffles and Sneezes"
+    },
+    {
+     "id": "bacteria_friend_and_foe",
+     "file": "bacteria_friend_and_foe.mp4",
+     "runtime": 615,
+     "title": "Bacteria: Friend and Foe"
+    },
+    {
+     "id": "HaveITol1958",
+     "file": "HaveITol1958.mp4",
+     "runtime": 901,
+     "title": "Have I Told You Lately That I Love You?"
+    },
+    {
+     "id": "SpotNews1937",
+     "file": "SpotNews1937.mp4",
+     "runtime": 555,
+     "title": "Spot News"
+    },
+    {
+     "id": "WartimeN1943",
+     "file": "WartimeN1943.mp4",
+     "runtime": 622,
+     "title": "Wartime Nutrition"
+    },
+    {
+     "id": "DuckandC1951",
+     "file": "DuckandC1951.ia.mp4",
+     "runtime": 555,
+     "title": "Duck and Cover"
+    },
+    {
+     "id": "GoodEati1951",
+     "file": "GoodEati1951.mp4",
+     "runtime": 586,
+     "title": "Good Eating Habits"
+    },
+    {
+     "id": "Achievem1955",
+     "file": "Achievem1955.mp4",
+     "runtime": 615,
+     "title": "Achievement USA"
+    },
+    {
+     "id": "Personal1950",
+     "file": "Personal1950.mp4",
+     "runtime": 897,
+     "title": "Personal Hygiene, Part 1"
+    },
+    {
+     "id": "babies_and_breadwinners_2",
+     "file": "babies_and_breadwinners_2.mp4",
+     "runtime": 597,
+     "title": "Babies and Breadwinners, Part 2"
+    },
+    {
+     "id": "right_to_health_1",
+     "file": "right_to_health_1.mp4",
+     "runtime": 936,
+     "title": "A Right to Health, Part 1"
+    },
+    {
+     "id": "breath_takers_2",
+     "file": "breath_takers_2_512kb.mp4",
+     "runtime": 987,
+     "title": "The Breath-Takers, Part 2"
+    }
+   ]
+  },
+  {
+   "id": "old-time-radio",
+   "name": "Old-Time Radio",
+   "type": "talk_interviews",
+   "basis": "pd-us",
+   "source": "https://archive.org/details/oldtimeradio",
+   "show": null,
+   "items": [
+    {
+     "id": "OTRR_X_Minus_One_Singles",
+     "file": "XMinusOne56-03-28044APailOfAir.mp3",
+     "runtime": 1798,
+     "title": "A Pail of Air"
+    },
+    {
+     "id": "OTRR_Richard_Diamond_Private_Detective_Singles",
+     "file": "Richard Diamond 50-07-12 (056) Ice Pick Murder.mp3",
+     "runtime": 1815,
+     "title": "Ice Pick Murder"
+    },
+    {
+     "id": "OTRR_YoursTrulyJohnnyDollar_Singles",
+     "file": "YTJD 1950-08-10 061 The Hartford Alliance Matter.mp3",
+     "runtime": 1900,
+     "title": "The Hartford Alliance Matter"
+    },
+    {
+     "id": "OTRR_Philip_Marlowe_Singles",
+     "file": "Philip_Marlowe_47-06-17_001_Red_Wind.mp3",
+     "runtime": 1852,
+     "title": "Red Wind"
+    },
+    {
+     "id": "OTRR_Dimension_X_Singles",
+     "file": "Dimension_X_1951-09-22__49_Requiem.mp3",
+     "runtime": 1867,
+     "title": "Requiem"
+    },
+    {
+     "id": "OTRR_Whistler_Singles",
+     "file": "Whistler_46-02-25_ep196_Murder_in_Haste.mp3",
+     "runtime": 1967,
+     "title": "Murder in Haste"
+    },
+    {
+     "id": "OTRR_The_Six_Shooter_Singles",
+     "file": "1954-04-29 Ep 31 Revenge At Harness Creek.mp3",
+     "runtime": 1811,
+     "title": "Revenge at Harness Creek"
+    },
+    {
+     "id": "OTRR_Let_George_Do_It_Singles",
+     "file": "LGDI 51-01-29 (229) Christmas in January.mp3",
+     "runtime": 1861,
+     "title": "Christmas in January"
+    },
+    {
+     "id": "OTRR_Suspense_Singles",
+     "file": "Suspense 480327 290 Night Must Fall (64-44) 28756 1 59m58s.mp3",
+     "runtime": 3639,
+     "title": "Night Must Fall"
+    },
+    {
+     "id": "TalesOfTheTexasRangers",
+     "file": "Texas_Rangers_1952_06_22_83_Knockout.MP3",
+     "runtime": 1763,
+     "title": "Knockout"
+    },
+    {
+     "id": "OTRR_YoursTrulyJohnnyDollar_Singles_Bob_Bailey_2",
+     "file": "YTJD 1960-09-25 705 The Five Down Matter.mp3",
+     "runtime": 1834,
+     "title": "The Five Down Matter"
+    },
+    {
+     "id": "SUSPENSE",
+     "file": "44-04-13_The_Marvelous_Barastro.mp3",
+     "runtime": 1910,
+     "title": "The Marvelous Barastro"
+    },
+    {
+     "id": "The_Whistler_508_Episodes",
+     "file": "The_Whistler_420613_005_30m16s_Shrunken_Head_Curse_.mp3",
+     "runtime": 3651,
+     "title": "The Shrunken Head Curse"
+    },
+    {
+     "id": "OTRR_Boston_Blackie_Singles",
+     "file": "BostonBlackie49-02-0921350000DollarsInBondsToBeDivided.mp3",
+     "runtime": 3618,
+     "title": "$1,350,000 in Bonds"
+    },
+    {
+     "id": "Our_Miss_Brooks_190_Episodes",
+     "file": "49-01-09_Our_Miss_Brooks_Lack_of_Coal_at_Madison_High.mp3",
+     "runtime": 3122,
+     "title": "Lack of Coal at Madison High"
+    },
+    {
+     "id": "OTRR_Escape_Singles",
+     "file": "Escape_49-07-14_-070-_The_Drums_of_the_Fore_and_Aft_-Ben_Wright--.mp3",
+     "runtime": 1816,
+     "title": "The Drums of the Fore and Aft"
+    },
+    {
+     "id": "OTRR_Broadway_Is_My_Beat_Singles",
+     "file": "BIMB 49-11-19 (010) The Eugene Bullock Murder Case.mp3",
+     "runtime": 1860,
+     "title": "The Eugene Bullock Murder Case"
+    },
+    {
+     "id": "OTRR_New_Adventures_of_Nero_Wolfe_Singles",
+     "file": "nanw_50-12-01_ep07_The_Brave_Rabbit.mp3",
+     "runtime": 1789,
+     "title": "The Brave Rabbit"
+    },
+    {
+     "id": "OTRR_Ranger_Bill_Singles",
+     "file": "Ranger_Bill_xx-xx-xx_ep203_One_Million_Years_Ago.mp3",
+     "runtime": 1834,
+     "title": "One Million Years Ago"
+    },
+    {
+     "id": "OTRR_Dragnet_Singles",
+     "file": "Dragnet_50-01-19_034_The_Big_Man_Part_2_Narcotics.mp3",
+     "runtime": 3535,
+     "title": "The Big Man, Part 2"
+    },
+    {
+     "id": "Dragnet_OTR",
+     "file": "Dragnet_52-05-29_ep155_Big_Fourth.mp3",
+     "runtime": 3525,
+     "title": "The Big Fourth"
+    },
+    {
+     "id": "OTRR_Lux_Radio_Theater_Singles",
+     "file": "Lux_Radio_Theatre_52-01-21_774_Captain_Horatio_Hornblower.mp3",
+     "runtime": 7172,
+     "title": "Captain Horatio Hornblower"
+    }
+   ]
+  },
+  {
+   "id": "lone-ranger",
+   "name": "The Lone Ranger",
+   "type": "tv",
+   "basis": "pd-us",
+   "source": "https://archive.org/details/classic_tv",
+   "show": "The Lone Ranger",
+   "items": [
+    {
+     "id": "the-lone-ranger-1949-s-01-e-01-enter-the-lone-ranger",
+     "file": "The Lone Ranger  1949 (S01 E01) Enter the Lone Ranger.ia.mp4",
+     "runtime": 1333,
+     "title": "Enter the Lone Ranger"
+    },
+    {
+     "id": "the-lone-ranger-1949-s-01-e-02-the-lone-ranger-fights-on",
+     "file": "The Lone Ranger 1949 (S01E02) The Lone Ranger Fights on.mp4",
+     "runtime": 1455,
+     "title": "The Lone Ranger Fights On"
+    },
+    {
+     "id": "the-lone-ranger-1949-s-01-e-03-the-lone-rangers-triumph",
+     "file": "The Lone Ranger 1949 (S01E03) The Lone Ranger's Triumph.mp4",
+     "runtime": 1475,
+     "title": "The Lone Ranger's Triumph"
+    },
+    {
+     "id": "the-lone-ranger-1949-s-01-e-04-legion-of-old-timers",
+     "file": "The Lone Ranger 1949 (S01E04) Legion of old Timers.mp4",
+     "runtime": 1357,
+     "title": "Legion of Old Timers"
+    },
+    {
+     "id": "the-lone-ranger-1949-s-01-e-05-rustlers-hideout",
+     "file": "The Lone Ranger 1949 (S01E05) Rustlers Hideout.mp4",
+     "runtime": 1367,
+     "title": "Rustler's Hideout"
+    },
+    {
+     "id": "the-lone-ranger-1949-s-01-e-06-war-horse",
+     "file": "The Lone Ranger 1949 (S01E06) War Horse.mp4",
+     "runtime": 1331,
+     "title": "War Horse"
+    },
+    {
+     "id": "OldJoeSister",
+     "file": "OldJoeSister1949.mp4",
+     "runtime": 1336,
+     "title": "Old Joe's Sister"
+    },
+    {
+     "id": "TheLoneRanger-CannonballMcKay",
+     "file": "CannonballMcKay1949.mp4",
+     "runtime": 1351,
+     "title": "Cannonball McKay"
+    },
+    {
+     "id": "DVD-Lone_Ranger_The_Renegades",
+     "file": "DVD-Lone_Ranger_The_Renegades.mp4",
+     "runtime": 1522,
+     "title": "The Renegades"
+    }
+   ]
+  },
+  {
+   "id": "silent-era",
+   "name": "Silent Era",
+   "type": "movies",
+   "basis": "pd-us",
+   "source": "https://archive.org/details/silent_films",
+   "show": null,
+   "items": [
+    {
+     "id": "CopsbusterKeaton",
+     "file": "cops_512kb.mp4",
+     "runtime": 1085,
+     "title": "Cops"
+    },
+    {
+     "id": "MyMovie_20190318",
+     "file": "My Movie.mp4",
+     "runtime": 2648,
+     "title": "Sherlock Jr."
+    },
+    {
+     "id": "TheGeneral_201312",
+     "file": "The-General-v2.mp4",
+     "runtime": 4714,
+     "title": "The General"
+    },
+    {
+     "id": "STEAMBOATBILLJR.1928BusterKeaton",
+     "file": "STEAMBOAT BILL, JR. (1928) -- Buster Keaton.mp4",
+     "runtime": 4149,
+     "title": "Steamboat Bill, Jr."
+    },
+    {
+     "id": "THEPALEFACE1922BusterKeaton",
+     "file": "THE PALEFACE (1922) -- Buster Keaton.mp4",
+     "runtime": 1248,
+     "title": "The Paleface"
+    },
+    {
+     "id": "THETRAMP1915CharlieChaplinEdnaPurviance",
+     "file": "THE TRAMP (1915) -- Charlie Chaplin, Edna Purviance.mp4",
+     "runtime": 1600,
+     "title": "The Tramp"
+    },
+    {
+     "id": "THECHAMPION1915CharlieChaplinEdnaPurviance",
+     "file": "THE CHAMPION (1915) -- Charlie Chaplin, Edna Purviance.mp4",
+     "runtime": 1318,
+     "title": "The Champion"
+    },
+    {
+     "id": "PeliculasDeChaplin-1915",
+     "file": "1915-02-01HisNewJob_512kb.mp4",
+     "runtime": 1233,
+     "title": "His New Job"
+    }
+   ]
+  },
+  {
+   "id": "lone-star-westerns",
+   "name": "Lone Star Westerns",
+   "type": "movies",
+   "basis": "pd-us",
+   "source": "https://archive.org/details/feature_films",
+   "show": null,
+   "items": [
+    {
+     "id": "TheRangeFeud1931-BuckJonesAndJohnWayne",
+     "file": "TheRangeFeud1931-buckJonesAndJohnWayne.mp4",
+     "runtime": 3440,
+     "title": "The Range Feud"
+    },
+    {
+     "id": "TwoFistedLawWithTimMccoyAndJohnWayne1932",
+     "file": "TimMccoyAndJohnWayne-Two-fistedLaw-1932.mp4",
+     "runtime": 3413,
+     "title": "Two-Fisted Law"
+    },
+    {
+     "id": "TheLawlessFrontier1934",
+     "file": "TheLawlessFrontier1934.mp4",
+     "runtime": 2988,
+     "title": "The Lawless Frontier"
+    },
+    {
+     "id": "RandyRidesAlone",
+     "file": "RandyRideAlone.mp4",
+     "runtime": 3140,
+     "title": "Randy Rides Alone"
+    },
+    {
+     "id": "TheLuckyTexan",
+     "file": "TheLuckyTexan.mp4",
+     "runtime": 3267,
+     "title": "The Lucky Texan"
+    },
+    {
+     "id": "TheManFromUtah",
+     "file": "TheManFromUtah.mp4",
+     "runtime": 3090,
+     "title": "The Man from Utah"
+    },
+    {
+     "id": "johnwaynewesterns",
+     "file": "Blue-Steel-1934-JohnWayne.mp4",
+     "runtime": 3247,
+     "title": "Blue Steel"
+    },
+    {
+     "id": "TheDawnRider",
+     "file": "TheDawnRider.mp4",
+     "runtime": 3321,
+     "title": "The Dawn Rider"
+    },
+    {
+     "id": "Hell_Town",
+     "file": "Hell_Town.mp4",
+     "runtime": 3325,
+     "title": "Hell Town"
+    },
+    {
+     "id": "Winds_of_the_Wasteland",
+     "file": "Winds_of_the_Wasteland.mp4",
+     "runtime": 3342,
+     "title": "Winds of the Wasteland"
+    },
+    {
+     "id": "born-to-the-west-1937",
+     "file": "Born to the West (1937).mp4",
+     "runtime": 3325,
+     "title": "Born to the West"
+    },
+    {
+     "id": "ParadiseCanyon",
+     "file": "ParadiseCanyon.mp4",
+     "runtime": 3187,
+     "title": "Paradise Canyon"
+    },
+    {
+     "id": "TheTrailBeyond",
+     "file": "TheTrailBeyond.mp4",
+     "runtime": 3288,
+     "title": "The Trail Beyond"
+    },
+    {
+     "id": "TheDesertTrail",
+     "file": "TheDesertTrail.mp4",
+     "runtime": 3262,
+     "title": "The Desert Trail"
+    },
+    {
+     "id": "NeaththeArizonaSkys",
+     "file": "NeaththeArizonaSkys.mp4",
+     "runtime": 3242,
+     "title": "Neath the Arizona Skies"
+    }
+   ]
+  },
+  {
+   "id": "superman-cartoons",
+   "name": "Superman Cartoons",
+   "type": "clips",
+   "basis": "pd-us",
+   "source": "https://archive.org/details/animationandcartoons",
+   "show": null,
+   "items": [
+    {
+     "id": "superman_the_mad_scientist",
+     "file": "Superman-01-The_Mad_Scientist_512kb.mp4",
+     "runtime": 613,
+     "title": "The Mad Scientist"
+    },
+    {
+     "id": "superman_eleventh_hour",
+     "file": "superman_eleventh_hour_512kb.mp4",
+     "runtime": 479,
+     "title": "Eleventh Hour"
+    },
+    {
+     "id": "superman_the_mechanical_monsters",
+     "file": "superman_the_mechanical_monsters_512kb.mp4",
+     "runtime": 615,
+     "title": "The Mechanical Monsters"
+    },
+    {
+     "id": "superman_electric_earthquake",
+     "file": "superman_electric_earthquake_512kb.mp4",
+     "runtime": 523,
+     "title": "Electric Earthquake"
+    },
+    {
+     "id": "superman_terror_on_the_midway",
+     "file": "Superman-09-Terror_on_the_Midway_512kb.mp4",
+     "runtime": 481,
+     "title": "Terror on the Midway"
+    },
+    {
+     "id": "superman_jungle_drums",
+     "file": "Superman-15-Jungle_Drums_512kb.mp4",
+     "runtime": 467,
+     "title": "Jungle Drums"
+    },
+    {
+     "id": "superman_destruction_inc",
+     "file": "Superman-13-Destruction_Inc_512kb.mp4",
+     "runtime": 499,
+     "title": "Destruction Inc."
+    },
+    {
+     "id": "superman_arctic_giant",
+     "file": "arctic_giant.mp4",
+     "runtime": 513,
+     "title": "The Arctic Giant"
+    },
+    {
+     "id": "superman_bulleteers",
+     "file": "bulleteers.mp4",
+     "runtime": 477,
+     "title": "The Bulleteers"
+    },
+    {
+     "id": "superman_the_volcano",
+     "file": "volcano.mp4",
+     "runtime": 470,
+     "title": "The Volcano"
+    },
+    {
+     "id": "superman_billion_dollar_limited",
+     "file": "billion_dollar_limited.mp4",
+     "runtime": 505,
+     "title": "Billion Dollar Limited"
+    },
+    {
+     "id": "superman_the_man_of_steele",
+     "file": "superman1.mp4",
+     "runtime": 614,
+     "title": "Son of Krypton"
+    }
+   ]
+  },
+  {
+   "id": "radio-comedy",
+   "name": "Radio Comedy",
+   "type": "talk_interviews",
+   "basis": "pd-us",
+   "source": "https://archive.org/details/oldtimeradio",
+   "show": null,
+   "items": [
+    {
+     "id": "OTRR_Jack_Benny_Singles_1941-1942",
+     "file": "JB 1941-11-02 Halloween.mp3",
+     "runtime": 1800,
+     "title": "Halloween"
+    },
+    {
+     "id": "OTRR_Jack_Benny_Singles_1942-1943",
+     "file": "JB 1943-01-31 Guest Virginia Bruce - broadcast from Quantico Marine Base, Virginia.mp3",
+     "runtime": 1800,
+     "title": "Guest: Virginia Bruce"
+    },
+    {
+     "id": "OTRR_Jack_Benny_Singles_1946-1947",
+     "file": "JB 1947-01-26 Margie (more complete).mp3",
+     "runtime": 1847,
+     "title": "Margie"
+    },
+    {
+     "id": "OTRR_Jack_Benny_Singles_1947-1948",
+     "file": "JB 1947-12-14 Jack has a sprained ankle.mp3",
+     "runtime": 1800,
+     "title": "Jack Has a Sprained Ankle"
+    },
+    {
+     "id": "OTRR_Jack_Benny_Singles_1949-1950",
+     "file": "JB 1950-04-09 Jack gives 50 cents to a bum.mp3",
+     "runtime": 1937,
+     "title": "Jack Gives 50 Cents to a Bum"
+    },
+    {
+     "id": "BurnsAndAllen41031738SaintPatricksParade",
+     "file": "Burns and Allen 41-03-17 (38) Saint Patricks Parade.ogg",
+     "runtime": 1764,
+     "title": "Saint Patrick's Parade"
+    },
+    {
+     "id": "BurnsAndAllen43110210JackBennyInTheBeautyShop",
+     "file": "Burns and Allen 43-11-02 (10) Jack Benny In The Beauty Shop.ogg",
+     "runtime": 1721,
+     "title": "Jack Benny in the Beauty Shop"
+    },
+    {
+     "id": "TheBurnsAllenShow",
+     "file": "471106_A_live_hog.ogg",
+     "runtime": 1841,
+     "title": "A Live Hog"
+    },
+    {
+     "id": "FibberMcGeeandMolly1941",
+     "file": "410325_Fibber_Changes_His_Name.mp3",
+     "runtime": 3525,
+     "title": "Fibber Changes His Name"
+    },
+    {
+     "id": "FibberMcGeeandMolly1942",
+     "file": "420310_The_Footstool.mp3",
+     "runtime": 3496,
+     "title": "The Footstool"
+    },
+    {
+     "id": "GreatGildersleeve410831001ArrivesAtSummerfield",
+     "file": "Great Gildersleeve 41-08-31 (001) Arrives at Summerfield.mp3",
+     "runtime": 1789,
+     "title": "Arrives at Summerfield"
+    },
+    {
+     "id": "Otrr_The_Great_Gildersleeve_Singles",
+     "file": "The Great Gildersleeve 51-12-26 (427) Opening Last Christmas Presents.mp3",
+     "runtime": 3596,
+     "title": "Opening Last Christmas Presents"
+    }
+   ]
+  },
+  {
+   "id": "flash-gordon",
+   "name": "Flash Gordon",
+   "type": "tv",
+   "basis": "pd-us",
+   "source": "https://archive.org/details/classic_tv",
+   "show": "Flash Gordon",
+   "items": [
+    {
+     "id": "FlashGordon-ThePlanetOfDeath-1954",
+     "file": "FlashGordon101-ThePlanetOfDeath.mp4",
+     "runtime": 1543,
+     "title": "The Planet of Death"
+    },
+    {
+     "id": "FlashGordon-AkimTheTerrible-1954-Ep1x05",
+     "file": "FlashGordon105-AkimTheTerrible.mp4",
+     "runtime": 1528,
+     "title": "Akim the Terrible"
+    },
+    {
+     "id": "FlashGordon-TheBreathOfDeath-1954-Ep1x08",
+     "file": "FlashGordon108-TheBreathOfDeath.mp4",
+     "runtime": 1521,
+     "title": "The Breath of Death"
+    },
+    {
+     "id": "FlashGordon-TheRaceAgainstTime-1955",
+     "file": "FlashGordon119-TheRaceAgainstTime.mp4",
+     "runtime": 1579,
+     "title": "The Race Against Time"
+    },
+    {
+     "id": "FlashGordon-TheBrainMachine-1955",
+     "file": "FlashGordon121-TheBrainMachine.mp4",
+     "runtime": 1689,
+     "title": "The Brain Machine"
+    },
+    {
+     "id": "FlashGordon-TheForbiddenExperiment-1955-Ep1x25",
+     "file": "FlashGordon125-TheForbiddenExperiment.mp4",
+     "runtime": 1474,
+     "title": "The Forbidden Experiment"
+    },
+    {
+     "id": "FlashGordon-DeadlineAtNoon-1955",
+     "file": "FlashGordon136-DeadlineAtNoon.mp4",
+     "runtime": 1555,
+     "title": "Deadline at Noon"
+    },
+    {
+     "id": "flash-gordon-s-01-e-23-the-water-world-mennace",
+     "file": "Flash Gordon - S01E23 - The Water World Mennace.mp4",
+     "runtime": 1587,
+     "title": "The Water World Menace"
+    }
+   ]
+  },
+  {
+   "id": "commercial-break",
+   "name": "Commercial Break",
+   "type": "clips",
+   "basis": "pd-us",
+   "source": "https://archive.org/details/classic_tv_commercials",
+   "show": null,
+   "items": [
+    {
+     "id": "Univac_Commercial_Classic_Old_Vintage",
+     "file": "UnivacCommercial.mp4",
+     "runtime": 176,
+     "title": "A UNIVAC Computer"
+    },
+    {
+     "id": "1958ILoveLucyFordCommercials",
+     "file": "1958 I Love Lucy Ford Commercials.mp4",
+     "runtime": 205,
+     "title": "I Love Lucy Ford Commercials"
+    },
+    {
+     "id": "Zarbon_Eats_Little_Children",
+     "file": "Coca-Cola_5_512kb.mp4",
+     "runtime": 110,
+     "title": "Coca-Cola, No. 5"
+    },
+    {
+     "id": "Better_Than_The_Betty_Hutton_Show",
+     "file": "Sugar_Smacks_Cereal_512kb.mp4",
+     "runtime": 138,
+     "title": "Kellogg's Sugar Smacks"
+    },
+    {
+     "id": "GE_Dish_Washer",
+     "file": "GE_Dish-Washer_512kb.mp4",
+     "runtime": 74,
+     "title": "General Electric Dishwasher"
+    },
+    {
+     "id": "Mokuba_Is_Cuddly_and_Loves_Classic_TV",
+     "file": "Coca-Cola_3_512kb.mp4",
+     "runtime": 103,
+     "title": "Coca-Cola, No. 3"
+    },
+    {
+     "id": "Mary_Hartline_doll",
+     "file": "Mary_Hartline_Doll_512kb.mp4",
+     "runtime": 91,
+     "title": "The Mary Hartline Doll"
+    },
+    {
+     "id": "October5-1952-Shampoo",
+     "file": "FinesseOctober5-1952_512kb.mp4",
+     "runtime": 96,
+     "title": "Finesse Shampoo"
+    },
+    {
+     "id": "1955MattelMousegetarWithJimmieDodd",
+     "file": "1955 Mattel Mousegetar with Jimmie Dodd.mp4",
+     "runtime": 61,
+     "title": "The Mousegetar"
+    },
+    {
+     "id": "1958_Chicken_Butt",
+     "file": "Pudding_512kb.mp4",
+     "runtime": 64,
+     "title": "Jell-O Pudding with Johnny Carson"
+    },
+    {
+     "id": "1955FlyingSupermanFromKelloggsCornFlakes",
+     "file": "1955 Flying Superman from Kellogg's Corn Flakes.mp4",
+     "runtime": 61,
+     "title": "Flying Superman"
+    },
+    {
+     "id": "Zeek_The_Amazing_Piece_of_Toast",
+     "file": "Lucky_Strike_3456789_512kb.mp4",
+     "runtime": 67,
+     "title": "Lucky Strike, No. 2"
+    },
+    {
+     "id": "Camay",
+     "file": "Camay_512kb.mp4",
+     "runtime": 65,
+     "title": "Camay Soap"
+    },
+    {
+     "id": "Lucky_Strike_Kitchen",
+     "file": "Lucky_Strike_563683_512kb.mp4",
+     "runtime": 65,
+     "title": "Lucky Strike"
+    },
+    {
+     "id": "Roast_Lamb_with_Gravy",
+     "file": "Coca-Cola_4_512kb.mp4",
+     "runtime": 78,
+     "title": "Coca-Cola, No. 4"
+    },
+    {
+     "id": "Coca-Cola_2_Uploaded_By_Prince_Vegeta",
+     "file": "Coke_Commercial_1954_No2_512kb.mp4",
+     "runtime": 130,
+     "title": "Coca-Cola, No. 2"
+    },
+    {
+     "id": "Video-Ranger_ring",
+     "file": "Video-Ranger_ring_512kb.mp4",
+     "runtime": 83,
+     "title": "The Video Ranger Ring"
+    },
+    {
+     "id": "1959RemcoMovielandDriveInTheaterWithPattyDuke",
+     "file": "1959 Remco Movieland Drive-In Theater with Patty Duke.mp4",
+     "runtime": 61,
+     "title": "Movieland Drive-In Theater"
+    },
+    {
+     "id": "I_Hate_MyNetworkTV",
+     "file": "Lilt.mp4",
+     "runtime": 65,
+     "title": "Lilt Hair"
+    },
+    {
+     "id": "Blue_Cheer",
+     "file": "Cheer_512kb.mp4",
+     "runtime": 64,
+     "title": "Blue Cheer"
+    },
+    {
+     "id": "Remington1955",
+     "file": "RemingtonRandOctober2nd1955_512kb.mp4",
+     "runtime": 109,
+     "title": "Remington Rand Shaver"
+    },
+    {
+     "id": "1960SimonizInstantCarWaxWithTheThreeStooges",
+     "file": "1960 Simoniz Instant Car Wax with The Three Stooges.mp4",
+     "runtime": 63,
+     "title": "Simoniz Instant Car Wax"
+    },
+    {
+     "id": "1962RogerMarisActionBaseballGame",
+     "file": "1962 Roger Maris Action Baseball game.mp4",
+     "runtime": 61,
+     "title": "Roger Maris Action Baseball"
+    },
+    {
+     "id": "Video-Ranger-Ring-3",
+     "file": "Video-Ranger-Ring2_512kb.mp4",
+     "runtime": 89,
+     "title": "The Video Ranger Ring, No. 2"
+    },
+    {
+     "id": "KelloggsCommercial3",
+     "file": "KelloggsCommercial3.mp4",
+     "runtime": 66,
+     "title": "Kellogg's Commercial, No. 3"
+    },
+    {
+     "id": "RemingtonRandWMLStopette",
+     "file": "RemingtonRandWMLStopette_512kb.mp4",
+     "runtime": 83,
+     "title": "Remington Rand and Stopette"
+    },
+    {
+     "id": "JFK_Campaign_Ad_1960",
+     "file": "videoplayback.mp4",
+     "runtime": 120,
+     "title": "JFK Campaign Ad"
+    },
+    {
+     "id": "KelloggsCommercial2",
+     "file": "KelloggsCommercial2.mp4",
+     "runtime": 66,
+     "title": "Kellogg's Commercial, No. 2"
+    },
+    {
+     "id": "RemingtonRand2",
+     "file": "RemingtonShaver21Feb1954_512kb.mp4",
+     "runtime": 125,
+     "title": "Remington Rand Shaver, No. 2"
+    },
+    {
+     "id": "KnowingHowToShave",
+     "file": "RemingtonRandStopette2_512kb.mp4",
+     "runtime": 106,
+     "title": "Remington Rand and Stopette, No. 2"
+    },
+    {
+     "id": "ChesterfieldFatimaCigarettes",
+     "file": "Chesterfield & Fatima Cigarettes.mp4",
+     "runtime": 78,
+     "title": "Chesterfield and Fatima Cigarettes"
+    },
+    {
+     "id": "PalmoliveShavingCream",
+     "file": "Palmolive Shaving Cream.mp4",
+     "runtime": 216,
+     "title": "Palmolive Shaving Cream"
+    },
+    {
+     "id": "art_clokeys_coke_drive_in_ads",
+     "file": "Coke_drive_in_ads_SD 360p.ia.mp4",
+     "runtime": 66,
+     "title": "Art Clokey's Coca-Cola Drive-In Ads"
+    }
+   ]
+  },
+  {
+   "id": "sherlock-holmes",
+   "name": "Sherlock Holmes",
+   "type": "tv",
+   "basis": "pd-us",
+   "source": "https://archive.org/details/classic_tv",
+   "show": "Sherlock Holmes",
+   "items": [
+    {
+     "id": "SherlockHolmes1954",
+     "file": "Sherlock Holmes 01 The Case of the Cunningham Heritage.mp4",
+     "runtime": 1629,
+     "title": "The Case of the Cunningham Heritage"
+    },
+    {
+     "id": "SherlockHolmes-TheCaseofLadyBeryl",
+     "file": "TheCaseofLadyBeryl.mp4",
+     "runtime": 1618,
+     "title": "The Case of Lady Beryl"
+    },
+    {
+     "id": "SherlockHolmes-TheCaseoftheShyBallerina",
+     "file": "TheCaseoftheShyBallerina.mp4",
+     "runtime": 1564,
+     "title": "The Case of the Shy Ballerina"
+    },
+    {
+     "id": "SherlockHolmes-TheCaseoftheTexasCowgirl",
+     "file": "TheCaseoftheTexasCowgirl.mp4",
+     "runtime": 1626,
+     "title": "The Case of the Texas Cowgirl"
+    },
+    {
+     "id": "SherlockHolmes-TheCaseoftheBelligerentGhost",
+     "file": "TheCaseoftheBelligerentGhost.mp4",
+     "runtime": 1605,
+     "title": "The Case of the Belligerent Ghost"
+    },
+    {
+     "id": "SherlockHolmes-TheCaseofthePennsylvaniaGun",
+     "file": "TheCaseofthePennsylvaniaGun.mp4",
+     "runtime": 1598,
+     "title": "The Case of the Pennsylvania Gun"
+    },
+    {
+     "id": "SherlockHolmes-TheCaseOfTheWinthropLegend",
+     "file": "SherlockHolmes-TheCaseOfTheWinthropLegend.mp4",
+     "runtime": 1616,
+     "title": "The Case of the Winthrop Legend"
+    },
+    {
+     "id": "SherlockHolmes-TheCaseOfTheFrenchInterpreter_714",
+     "file": "SherlockHolmes-TheCaseOfTheFrenchInterpreter.mp4",
+     "runtime": 1605,
+     "title": "The Case of the French Interpreter"
+    },
+    {
+     "id": "Sherlock_Holmes_TCOT_Laughing_Mummy",
+     "file": "TheCaseOfTheLaughingMummy.ia.mp4",
+     "runtime": 1605,
+     "title": "The Case of the Laughing Mummy"
+    },
+    {
+     "id": "SherlockHolmes-TheCaseOfTheRedHeadedLeague",
+     "file": "SherlockHolmes-TheCaseOfTheRedHeadedLeague.mp4",
+     "runtime": 1604,
+     "title": "The Case of the Red-Headed League"
+    },
+    {
+     "id": "SherlockHolmesTheChristmasPudding",
+     "file": "Sh-23TheChristmasPudding-1955.ia.mp4",
+     "runtime": 1601,
+     "title": "The Christmas Pudding"
+    },
+    {
+     "id": "SherlockHolmes-TheCaseOfTheGreystoneInscription",
+     "file": "SherlockHolmes-TheCaseOfTheGreystoneInscription.mp4",
+     "runtime": 1600,
+     "title": "The Case of the Greystone Inscription"
+    },
+    {
+     "id": "Sherlock_Holmes_TCOT_Split_Ticket",
+     "file": "TheCaseOfTheSplitTicket.ia.mp4",
+     "runtime": 1598,
+     "title": "The Case of the Split Ticket"
+    },
+    {
+     "id": "SherlockHolmes-TheCaseOfTheDeadlyProphecy1955",
+     "file": "SherlockHolmes-TheCaseOfTheDeadlyProphecy1955.mp4",
+     "runtime": 1597,
+     "title": "The Case of the Deadly Prophecy"
+    },
+    {
+     "id": "SherlockHolmes-TheCaseOfTheCarelessSuffragette",
+     "file": "SherlockHolmes-1x20-CaseOfTheCarelessSuffragette.mp4",
+     "runtime": 1596,
+     "title": "The Case of the Careless Suffragette"
+    },
+    {
+     "id": "SherlockHolmes-TheCaseOfTheVanishedDetective",
+     "file": "SherlockHolmes-CaseOfTheVanishedDetective.mp4",
+     "runtime": 1594,
+     "title": "The Case of the Vanished Detective"
+    },
+    {
+     "id": "SherlockHolmes-CaseOfTheBlindMansBluff",
+     "file": "SherlockHolmes-CaseOfTheBlindMansBluff.mp4",
+     "runtime": 1594,
+     "title": "The Case of the Blind Man's Bluff"
+    },
+    {
+     "id": "SherlockHolmes-TheCaseOfTheSingingViolin",
+     "file": "SherlockHolmes-TheCaseOfTheSingingViolin.mp4",
+     "runtime": 1590,
+     "title": "The Case of the Singing Violin"
+    },
+    {
+     "id": "SherlockHolmes-TheMotherHubbardCase",
+     "file": "SherlockHolmes-TheMotherHubbardCase.mp4",
+     "runtime": 1587,
+     "title": "The Mother Hubbard Case"
+    },
+    {
+     "id": "SherlockHolmes-TheCaseOfTheThistleKiller",
+     "file": "SherlockHolmes-CaseOfTheThistleKiller.mp4",
+     "runtime": 1587,
+     "title": "The Case of the Thistle Killer"
+    },
+    {
+     "id": "SherlockHolmes-TheCaseOfHarryCrocker",
+     "file": "SherlockHolmes-TheCaseOfHarryCrocker.mp4",
+     "runtime": 1566,
+     "title": "The Case of Harry Crocker"
+    },
+    {
+     "id": "sherlock-holmes-1955-s-01-e-24-the-case-of-the-night-train-riddle-web-arf",
+     "file": "Sherlock Holmes 1955 S01E24 The Case of the Night Train Riddle , WEB ''ARF''.mp4",
+     "runtime": 1607,
+     "title": "The Case of the Night Train Riddle"
+    }
+   ]
+  },
+  {
+   "id": "robin-hood",
+   "name": "The Adventures of Robin Hood",
+   "type": "tv",
+   "basis": "pd-us",
+   "source": "https://archive.org/details/classic_tv",
+   "show": "The Adventures of Robin Hood",
+   "items": [
+    {
+     "id": "Robin_Hood_04_Friar_Tuck",
+     "file": "Robin_Hood_04_Friar_Tuck.mp4",
+     "runtime": 1504,
+     "title": "Friar Tuck"
+    },
+    {
+     "id": "Robin_Hood_12_The_Highlander",
+     "file": "Robin_Hood_12_The_Highlander.mp4",
+     "runtime": 1564,
+     "title": "The Highlander"
+    },
+    {
+     "id": "Robin_Hood_03_Dead_Or_Alive",
+     "file": "Robin_Hood_03_Dead_Or_Alive.mp4",
+     "runtime": 1560,
+     "title": "Dead or Alive"
+    },
+    {
+     "id": "Robin_Hood_14_The_Betrothal",
+     "file": "Robin_Hood_14_The_Betrothal.mp4",
+     "runtime": 1479,
+     "title": "The Betrothal"
+    },
+    {
+     "id": "AdventuresOfRobinHoodEp1TheComingOfRobinHood",
+     "file": "Adventures of Robin Hood ( ep 1 the Coming of Robin Hood).mp4",
+     "runtime": 1585,
+     "title": "The Coming of Robin Hood"
+    },
+    {
+     "id": "AdventuresOfRobinHoodep2TheMoneylender",
+     "file": "Adventures of Robin Hood (ep 2 the Moneylender).mp4",
+     "runtime": 1553,
+     "title": "The Moneylender"
+    },
+    {
+     "id": "AdventuresOfRobinHoodep5MaidMarion",
+     "file": "Adventures of Robin Hood (ep 5 Maid Marion).mp4",
+     "runtime": 1567,
+     "title": "Maid Marian"
+    },
+    {
+     "id": "AdventuresOfRobinHoodEp6GuestForTheGallows",
+     "file": "Adventures of Robin Hood ep 6 Guest for the Gallows.mp4",
+     "runtime": 1566,
+     "title": "Guest for the Gallows"
+    },
+    {
+     "id": "AdventuresOfRobinHoodEp7TheChallenge",
+     "file": "Adventures of Robin Hood ep 7 the Challenge.mp4",
+     "runtime": 1522,
+     "title": "The Challenge"
+    },
+    {
+     "id": "AdventuresOfRobinHoodEp8QueenEleanor",
+     "file": "Adventures of Robin Hood ep 8 Queen Eleanor.mp4",
+     "runtime": 1573,
+     "title": "Queen Eleanor"
+    },
+    {
+     "id": "AdventuresOfRobinHoodep9Checkmate",
+     "file": "Adventures of Robin Hood (ep 9 Checkmate).mp4",
+     "runtime": 1519,
+     "title": "Checkmate"
+    },
+    {
+     "id": "AdventuresOfRobinHoodep10TheOrdeal",
+     "file": "Adventures of Robin Hood (ep 10 The Ordeal).mp4",
+     "runtime": 1487,
+     "title": "The Ordeal"
+    },
+    {
+     "id": "AdventuresOfRobinHoodEp11AHusbandForMarion",
+     "file": "Adventures of Robin Hood - ep 11 A Husband for Marion.mp4",
+     "runtime": 1487,
+     "title": "A Husband for Marion"
+    },
+    {
+     "id": "AdventuresOfRobinHood9ep13TheYoungestOutlaw",
+     "file": "Adventures of Robin Hood 9ep 13 the Youngest Outlaw).mp4",
+     "runtime": 1535,
+     "title": "The Youngest Outlaw"
+    },
+    {
+     "id": "AdventuresOfRobinHoodeip15TheAlchemist",
+     "file": "Adventures of Robin Hood (eip 15 the Alchemist).mp4",
+     "runtime": 1489,
+     "title": "The Alchemist"
+    },
+    {
+     "id": "AdventuresOfRobinHoodep16TheJongleur",
+     "file": "Adventures of Robin Hood (ep 16 The Jongleur ).mp4",
+     "runtime": 1572,
+     "title": "The Jongleur"
+    },
+    {
+     "id": "AdventuresOfRobinHoodEP17TheBrothers",
+     "file": "Adventures of Robin Hood (EP 17 the Brothers).mp4",
+     "runtime": 1495,
+     "title": "The Brothers"
+    },
+    {
+     "id": "AdventuresOfRobinHoodep18TheIntruders",
+     "file": "Adventures of Robin Hood (ep 18 The Intruders).mp4",
+     "runtime": 1487,
+     "title": "The Intruders"
+    },
+    {
+     "id": "AdventuresOfRobinHoodep19TheSheriffsBoots",
+     "file": "Adventures of Robin Hood (ep 19 The Sheriff's Boots).mp4",
+     "runtime": 1533,
+     "title": "The Sheriff's Boots"
+    },
+    {
+     "id": "AdventuresOfRobinHoodep20ErrandOfMercy",
+     "file": "Adventures of Robin Hood (ep 20 Errand of Mercy).mp4",
+     "runtime": 1517,
+     "title": "Errand of Mercy"
+    }
+   ]
+  },
+  {
+   "id": "cliffhanger",
+   "name": "Cliffhanger",
+   "type": "clips",
+   "basis": "pd-us",
+   "source": "https://archive.org/details/serials",
+   "show": null,
+   "items": [
+    {
+     "id": "radarmen1",
+     "file": "radar1_512kb.mp4",
+     "runtime": 1202,
+     "title": "Radar Men from the Moon: Moon Rocket"
+    },
+    {
+     "id": "radarmen2",
+     "file": "radar2_512kb.mp4",
+     "runtime": 804,
+     "title": "Radar Men from the Moon: Molten Terror"
+    },
+    {
+     "id": "radarmen4",
+     "file": "radar4_512kb.mp4",
+     "runtime": 801,
+     "title": "Radar Men from the Moon: Flight to Destruction"
+    },
+    {
+     "id": "radarmen5",
+     "file": "radar5_512kb.mp4",
+     "runtime": 804,
+     "title": "Radar Men from the Moon: Murder Car"
+    },
+    {
+     "id": "radarmen6",
+     "file": "radar6_512kb.mp4",
+     "runtime": 802,
+     "title": "Radar Men from the Moon: Hills of Death"
+    },
+    {
+     "id": "radarmen7",
+     "file": "radar7_512kb.mp4",
+     "runtime": 801,
+     "title": "Radar Men from the Moon: Camouflaged Destruction"
+    },
+    {
+     "id": "radarmen8",
+     "file": "radar8_512kb.mp4",
+     "runtime": 804,
+     "title": "Radar Men from the Moon: The Enemy Planet"
+    },
+    {
+     "id": "radarmen9",
+     "file": "radar9_512kb.mp4",
+     "runtime": 802,
+     "title": "Radar Men from the Moon: Battle in the Stratosphere"
+    },
+    {
+     "id": "radarmen10",
+     "file": "radar10_512kb.mp4",
+     "runtime": 802,
+     "title": "Radar Men from the Moon: Mass Execution"
+    },
+    {
+     "id": "radarmen11",
+     "file": "radar11_512kb.mp4",
+     "runtime": 801,
+     "title": "Radar Men from the Moon: Planned Pursuit"
+    },
+    {
+     "id": "radarmen12",
+     "file": "radar12_512kb.mp4",
+     "runtime": 804,
+     "title": "Radar Men from the Moon: Death of the Moon Man"
+    },
+    {
+     "id": "green_hornet_ep1",
+     "file": "ep1_512kb.mp4",
+     "runtime": 1271,
+     "title": "The Green Hornet: The Tunnel of Terror"
+    },
+    {
+     "id": "green_hornet_ep2",
+     "file": "ep2_512kb.mp4",
+     "runtime": 1236,
+     "title": "The Green Hornet: Thundering Terror"
+    },
+    {
+     "id": "green_hornet_ep3",
+     "file": "ep3_512kb.mp4",
+     "runtime": 1294,
+     "title": "The Green Hornet: Flying Coffins"
+    },
+    {
+     "id": "green_hornet_ep4",
+     "file": "ep4_512kb.mp4",
+     "runtime": 1154,
+     "title": "The Green Hornet: Pillar of Flame"
+    },
+    {
+     "id": "green_hornet_ep5",
+     "file": "ep5_512kb.mp4",
+     "runtime": 1154,
+     "title": "The Green Hornet: The Time Bomb"
+    },
+    {
+     "id": "green_hornet_ep6",
+     "file": "ep6.mp4",
+     "runtime": 1284,
+     "title": "The Green Hornet: Highways of Peril"
+    },
+    {
+     "id": "green_hornet_ep7",
+     "file": "ep7_512kb.mp4",
+     "runtime": 1267,
+     "title": "The Green Hornet: Bridge of Disaster"
+    },
+    {
+     "id": "green_hornet_ep8",
+     "file": "ep8_512kb.mp4",
+     "runtime": 1081,
+     "title": "The Green Hornet: Dead or Alive"
+    },
+    {
+     "id": "green_hornet_ep9",
+     "file": "ep9_512kb.mp4",
+     "runtime": 1185,
+     "title": "The Green Hornet: The Hornet Trapped"
+    },
+    {
+     "id": "green_hornet_ep10",
+     "file": "ep10_512kb.mp4",
+     "runtime": 1057,
+     "title": "The Green Hornet: Bullets and Ballots"
+    },
+    {
+     "id": "green_hornet_ep11",
+     "file": "ep11_512kb.mp4",
+     "runtime": 1132,
+     "title": "The Green Hornet: Disaster Rides the Rails"
+    },
+    {
+     "id": "green_hornet_ep12",
+     "file": "ep12_512kb.mp4",
+     "runtime": 1245,
+     "title": "The Green Hornet: Panic in the Zoo"
+    },
+    {
+     "id": "green_hornet_ep13",
+     "file": "ep13_512kb.mp4",
+     "runtime": 1206,
+     "title": "The Green Hornet: Doom of the Underworld"
+    },
+    {
+     "id": "zorros_fighting_legion_chapter_1",
+     "file": "zfl1_512kb.mp4",
+     "runtime": 1656,
+     "title": "Zorro's Fighting Legion: Golden God"
+    },
+    {
+     "id": "zorros_fighting_legion_chapter_2",
+     "file": "zfl2_512kb.mp4",
+     "runtime": 1001,
+     "title": "Zorro's Fighting Legion: Flaming Z"
+    },
+    {
+     "id": "zorros_fighting_legion_chapter_3",
+     "file": "zfl3_512kb.mp4",
+     "runtime": 1001,
+     "title": "Zorro's Fighting Legion: Descending Doom"
+    },
+    {
+     "id": "zorros_fighting_legion_chapter_4",
+     "file": "zfl4_512kb.mp4",
+     "runtime": 1001,
+     "title": "Zorro's Fighting Legion: Bridge of Peril"
+    },
+    {
+     "id": "zorros_fighting_legion_chapter_5",
+     "file": "zfl5_512kb.mp4",
+     "runtime": 1000,
+     "title": "Zorro's Fighting Legion: Decoy"
+    },
+    {
+     "id": "zorros_fighting_legion_chapter_6",
+     "file": "zfl6_512kb.mp4",
+     "runtime": 1001,
+     "title": "Zorro's Fighting Legion: Zorro to the Rescue"
+    },
+    {
+     "id": "zorros_fighting_legion_chapter_7",
+     "file": "zfl7_512kb.mp4",
+     "runtime": 999,
+     "title": "Zorro's Fighting Legion: Fugitive"
+    },
+    {
+     "id": "zorros_fighting_legion_chapter_8",
+     "file": "zfl8_512kb.mp4",
+     "runtime": 1003,
+     "title": "Zorro's Fighting Legion: Flowing Death"
+    },
+    {
+     "id": "zorros_fighting_legion_chapter_9",
+     "file": "zfl9_512kb.mp4",
+     "runtime": 999,
+     "title": "Zorro's Fighting Legion: Golden Arrow"
+    },
+    {
+     "id": "zorros_fighting_legion_chapter_10",
+     "file": "zfl10_512kb.mp4",
+     "runtime": 1001,
+     "title": "Zorro's Fighting Legion: Mystery Wagon"
+    },
+    {
+     "id": "zorros_fighting_legion_chapter_11",
+     "file": "zfl11_512kb.mp4",
+     "runtime": 998,
+     "title": "Zorro's Fighting Legion: Face to Face"
+    },
+    {
+     "id": "zorros_fighting_legion_chapter_12",
+     "file": "zfl12_512kb.mp4",
+     "runtime": 998,
+     "title": "Zorro's Fighting Legion: Unmasked"
+    }
+   ]
+  },
+  {
+   "id": "slapstick",
+   "name": "Slapstick",
+   "type": "clips",
+   "basis": "pd-us",
+   "source": "https://archive.org/details/silent_films",
+   "show": null,
+   "items": [
+    {
+     "id": "CC_1916_10_02_ThePawnshop",
+     "file": "CC_1916_10_02_ThePawnshop_512kb.mp4",
+     "runtime": 1222,
+     "title": "The Pawnshop"
+    },
+    {
+     "id": "CC_1916_09_04_TheCount",
+     "file": "CC_1916_09_04_TheCount_512kb.mp4",
+     "runtime": 1211,
+     "title": "The Count"
+    },
+    {
+     "id": "CC_1916_05_15_TheFloorwalker",
+     "file": "CC_1916_05_15_TheFloorwalker_512kb.mp4",
+     "runtime": 1170,
+     "title": "The Floorwalker"
+    },
+    {
+     "id": "CC_1917_06_17_TheImmigrant",
+     "file": "CC_1917_06_17_TheImmigrant_512kb.mp4",
+     "runtime": 1200,
+     "title": "The Immigrant"
+    },
+    {
+     "id": "CC_1916_12_04_TheRink",
+     "file": "CC_1916_12_04_TheRink_512kb.mp4",
+     "runtime": 1170,
+     "title": "The Rink"
+    },
+    {
+     "id": "CC_1915_10_04_CharlieShanghaied",
+     "file": "CC_1915_10_04_CharlieShanghaied_512kb.mp4",
+     "runtime": 1391,
+     "title": "Shanghaied"
+    },
+    {
+     "id": "silent-the-cure",
+     "file": "The Cure.mp4",
+     "runtime": 1587,
+     "title": "The Cure"
+    },
+    {
+     "id": "silent-easy-street",
+     "file": "Easy Street.mp4",
+     "runtime": 1621,
+     "title": "Easy Street"
+    },
+    {
+     "id": "CC_1916_08_07_One_A_M",
+     "file": "CC_1916_08_07_One_A_M_512kb.mp4",
+     "runtime": 1009,
+     "title": "One A.M."
+    },
+    {
+     "id": "silent-the-adventurer",
+     "file": "The Adventurer.mp4",
+     "runtime": 1427,
+     "title": "The Adventurer"
+    },
+    {
+     "id": "silent-behind-the-screen",
+     "file": "Behind the Screen.mp4",
+     "runtime": 1524,
+     "title": "Behind the Screen"
+    },
+    {
+     "id": "silent-the-fireman",
+     "file": "The Fireman.mp4",
+     "runtime": 1464,
+     "title": "The Fireman"
+    },
+    {
+     "id": "silent-the-vagabond",
+     "file": "The Vagabond.mp4",
+     "runtime": 1585,
+     "title": "The Vagabond"
+    },
+    {
+     "id": "silent-one-week",
+     "file": "One Week.mp4",
+     "runtime": 1488,
+     "title": "One Week"
+    },
+    {
+     "id": "silent-the-goat",
+     "file": "The Goat.mp4",
+     "runtime": 1408,
+     "title": "The Goat"
+    },
+    {
+     "id": "silent-neighbors",
+     "file": "Neighbors.mp4",
+     "runtime": 1064,
+     "title": "Neighbors"
+    },
+    {
+     "id": "ThePlayhouse",
+     "file": "The_Playhouse_512kb.mp4",
+     "runtime": 1208,
+     "title": "The Playhouse"
+    },
+    {
+     "id": "Convict13",
+     "file": "Convict_13_512kb.mp4",
+     "runtime": 1219,
+     "title": "Convict 13"
+    },
+    {
+     "id": "silent-the-blacksmith",
+     "file": "The Blacksmith.mp4",
+     "runtime": 1310,
+     "title": "The Blacksmith"
+    },
+    {
+     "id": "TheScarecrow1920",
+     "file": "The-Scarecrow-v2.mp4",
+     "runtime": 1086,
+     "title": "The Scarecrow"
+    },
+    {
+     "id": "TheBoat",
+     "file": "The_Boat_512kb.mp4",
+     "runtime": 1608,
+     "title": "The Boat"
+    },
+    {
+     "id": "silent-the-love-nest",
+     "file": "The Love Nest.mp4",
+     "runtime": 1418,
+     "title": "The Love Nest"
+    },
+    {
+     "id": "silent-the-pilgrim",
+     "file": "The Pilgrim.mp4",
+     "runtime": 2380,
+     "title": "The Pilgrim"
+    }
+   ]
+  },
+  {
+   "id": "midnight-gothic",
+   "name": "Midnight Gothic",
+   "type": "movies",
+   "basis": "pd-us",
+   "source": "https://archive.org/details/feature_films",
+   "show": null,
+   "items": [
+    {
+     "id": "White_Zombie_ACM",
+     "file": "White_Zombie_512kb.mp4",
+     "runtime": 4006,
+     "title": "White Zombie"
+    },
+    {
+     "id": "dementia-13-1963_202312",
+     "file": "Dementia 13 (1963).mp4",
+     "runtime": 4496,
+     "title": "Dementia 13"
+    },
+    {
+     "id": "night_of_the_living_dead_dvd",
+     "file": "Night.mp4",
+     "runtime": 5732,
+     "title": "Night of the Living Dead"
+    },
+    {
+     "id": "Nosferatu_most_complete_version_93_mins.",
+     "file": "Nosferatu_1922_Symphony_of_Horror_512kb.mp4",
+     "runtime": 5602,
+     "title": "Nosferatu"
+    },
+    {
+     "id": "DasKabinettdesDoktorCaligariTheCabinetofDrCaligari",
+     "file": "The_Cabinet_of_Dr._Caligari_512kb.mp4",
+     "runtime": 3061,
+     "title": "The Cabinet of Dr. Caligari"
+    },
+    {
+     "id": "ThePhantomCarriage",
+     "file": "PhantomCarriage_512kb.mp4",
+     "runtime": 6389,
+     "title": "The Phantom Carriage"
+    },
+    {
+     "id": "Haxan_tinted_and_subtitled",
+     "file": "Haxan_512kb.mp4",
+     "runtime": 6293,
+     "title": "Haxan"
+    },
+    {
+     "id": "The_Hunchback_of_Notre_Dame",
+     "file": "The_Hunchback_of_Notre_Dame_512kb.mp4",
+     "runtime": 6043,
+     "title": "The Hunchback of Notre Dame"
+    },
+    {
+     "id": "the.-black.-cat.-1934",
+     "file": "The Black Cat (1934)/The.Black.Cat.1934.mp4",
+     "runtime": 3929,
+     "title": "The Black Cat"
+    },
+    {
+     "id": "the.-raven.-1935",
+     "file": "The Raven (1935)/The.Raven.1935.mp4",
+     "runtime": 3681,
+     "title": "The Raven"
+    },
+    {
+     "id": "cat-people-1942_202510",
+     "file": "Cat People 1942.mp4",
+     "runtime": 4366,
+     "title": "Cat People"
+    },
+    {
+     "id": "TheLastManOnEarth1964_201808",
+     "file": "The Last Man on Earth (1964).mp4",
+     "runtime": 5204,
+     "title": "The Last Man on Earth"
+    },
+    {
+     "id": "TheBrainThatWouldntDie_165",
+     "file": "TheBrainThatWouldNotDie1962.mp4",
+     "runtime": 4977,
+     "title": "The Brain That Wouldn't Die"
+    },
+    {
+     "id": "TheTerror",
+     "file": "TheTerror.mp4",
+     "runtime": 4743,
+     "title": "The Terror"
+    },
+    {
+     "id": "the.-old.-dark.-house.-1932",
+     "file": "The Old Dark House (1932)/The.Old.Dark.House.1932.mp4",
+     "runtime": 4322,
+     "title": "The Old Dark House"
+    }
+   ]
+  },
+  {
+   "id": "screwball",
+   "name": "Screwball",
+   "type": "movies",
+   "basis": "pd-us",
+   "source": "https://archive.org/details/feature_films",
+   "show": null,
+   "items": [
+    {
+     "id": "his_girl_friday",
+     "file": "his_girl_friday.mp4",
+     "runtime": 5505,
+     "title": "His Girl Friday"
+    },
+    {
+     "id": "meet_john_doe",
+     "file": "meet_john_doe.mp4",
+     "runtime": 7371,
+     "title": "Meet John Doe"
+    },
+    {
+     "id": "horse-ed",
+     "file": "It Happened One Night 1934.mp4",
+     "runtime": 6317,
+     "title": "It Happened One Night"
+    },
+    {
+     "id": "twentieth-century-1934",
+     "file": "Twentieth Century (1934).ia.mp4",
+     "runtime": 5475,
+     "title": "Twentieth Century"
+    },
+    {
+     "id": "the-awful-truth-1937-homervision",
+     "file": "The Awful Truth (1937) HOMERVISION.ia.mp4",
+     "runtime": 5463,
+     "title": "The Awful Truth"
+    },
+    {
+     "id": "topper-1937_202505",
+     "file": "Topper (1937).mp4",
+     "runtime": 5886,
+     "title": "Topper"
+    },
+    {
+     "id": "NothingSacred",
+     "file": "NothingSacred.mp4",
+     "runtime": 4450,
+     "title": "Nothing Sacred"
+    },
+    {
+     "id": "bringing-up-baby-1938_202006",
+     "file": "Bringing Up Baby (1938).mp4",
+     "runtime": 6153,
+     "title": "Bringing Up Baby"
+    },
+    {
+     "id": "holiday-1938_202406",
+     "file": "Holiday-1938.mp4",
+     "runtime": 5521,
+     "title": "Holiday"
+    },
+    {
+     "id": "mr.-deeds-goes-to-town-1936",
+     "file": "Mr. Deeds Goes to Town (1936).mp4",
+     "runtime": 6936,
+     "title": "Mr. Deeds Goes to Town"
+    },
+    {
+     "id": "el00955674",
+     "file": "el00955674.mp4",
+     "runtime": 5274,
+     "title": "Easy Living"
+    },
+    {
+     "id": "MyManGodfrey1936",
+     "file": "MyManGodfrey1936.mp4",
+     "runtime": 5687,
+     "title": "My Man Godfrey"
+    },
+    {
+     "id": "the-palm-beach-story-1942",
+     "file": "The Palm Beach Story (1942).mp4",
+     "runtime": 5258,
+     "title": "The Palm Beach Story"
+    },
+    {
+     "id": "the-lady-eve-comedy-1941-barbara-stanwyck-henry-fonda-charles-coburn_202401",
+     "file": "The Lady Eve  (Comedy 1941)  Barbara Stanwyck, Henry Fonda & Charles Coburn.ia.mp4",
+     "runtime": 5634,
+     "title": "The Lady Eve"
+    },
+    {
+     "id": "ball-of-fire-1941_202406",
+     "file": "Ball of Fire (1941).mp4",
+     "runtime": 6772,
+     "title": "Ball of Fire"
+    }
+   ]
+  },
+  {
+   "id": "matinee",
+   "name": "Matinee",
+   "type": "movies",
+   "basis": "pd-us",
+   "source": "https://archive.org/details/silent_films",
+   "show": null,
+   "items": [
+    {
+     "id": "markofzorro-1920",
+     "file": "markofzorro.mp4",
+     "runtime": 4458,
+     "title": "The Mark of Zorro"
+    },
+    {
+     "id": "TheThiefOfBagdad1924",
+     "file": "TOB1924-512.mp4",
+     "runtime": 8422,
+     "title": "The Thief of Bagdad"
+    },
+    {
+     "id": "ThePhantomoftheOpera",
+     "file": "Phantom_of_the_Opera_512kb.mp4",
+     "runtime": 6389,
+     "title": "The Phantom of the Opera"
+    },
+    {
+     "id": "Intolerance",
+     "file": "Intolerance_512kb.mp4",
+     "runtime": 10587,
+     "title": "Intolerance"
+    },
+    {
+     "id": "BattleshipPotemkin_644",
+     "file": "TheBattleshipPotemkinsergeiM.Eisenstein1925.mp4",
+     "runtime": 4392,
+     "title": "Battleship Potemkin"
+    },
+    {
+     "id": "brokenblossoms1919",
+     "file": "Broken_Blossoms_512kb.mp4",
+     "runtime": 5329,
+     "title": "Broken Blossoms"
+    },
+    {
+     "id": "silent-ben-hur-a-tale-of-the-christ-1925",
+     "file": "Ben Hur, A Tale Of The Christ (1925).mp4",
+     "runtime": 8467,
+     "title": "Ben-Hur: A Tale of the Christ"
+    },
+    {
+     "id": "OrphansoftheStorm",
+     "file": "OrphansoftheStorm_512kb.mp4",
+     "runtime": 8636,
+     "title": "Orphans of the Storm"
+    },
+    {
+     "id": "MyMovie_201801",
+     "file": "My Movie.mp4",
+     "runtime": 4449,
+     "title": "Our Hospitality"
+    },
+    {
+     "id": "the-navigator-1924",
+     "file": "The Navigator (1924).mp4",
+     "runtime": 3583,
+     "title": "The Navigator"
+    },
+    {
+     "id": "silent-safety-last",
+     "file": "Safety Last!.mp4",
+     "runtime": 4433,
+     "title": "Safety Last!"
+    },
+    {
+     "id": "silent-the-freshman",
+     "file": "The Freshman.mp4",
+     "runtime": 4616,
+     "title": "The Freshman"
+    },
+    {
+     "id": "WayDownEast_201312",
+     "file": "Way-Down-East-v2.mp4",
+     "runtime": 8875,
+     "title": "Way Down East"
+    },
+    {
+     "id": "metropolis-1927-english-titles",
+     "file": "Metropolis-1927-EnglishTitles.ia.mp4",
+     "runtime": 8937,
+     "title": "Metropolis"
+    },
+    {
+     "id": "TheCrowd1928",
+     "file": "The Crowd (1928).mp4",
+     "runtime": 5594,
+     "title": "The Crowd"
+    }
+   ]
+  }
+ ]
+}

@@ -73,6 +73,17 @@ configure<com.android.build.api.dsl.ApplicationExtension> {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    // The free catalog is one file at the root of the repository, written from `src/starters/` by
+    // `tools/catalog.mjs`, and both apps carry it: an asset inside the APK, and a test resource so the
+    // JVM test reads the bytes the APK ships rather than a copy beside it. The fixture that the
+    // generator's Node test reads is a test resource for the same reason - one schedule, two provers.
+    sourceSets {
+        getByName("main") { assets.srcDir("../../assets") }
+        getByName("test") {
+            resources.srcDir("../../assets")
+            resources.srcDir("../../test/fixtures")
+        }
+    }
     buildFeatures {
         compose = true
         // `BuildConfig` is off by default since AGP 8, and the two preset fields above live in it.

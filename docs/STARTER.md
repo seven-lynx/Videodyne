@@ -291,6 +291,36 @@ refuses two rows with one identifier.
 Every row pins the exact file inside its item, so a first boot seeds the catalog without a network call
 (playing a row does reach the archive), and a pack cannot silently start airing a different cut.
 
+## The catalog a client carries
+
+A server turns a pack into a channel with `src/starter.js` and the scheduler. A client with no server
+cannot: it needs the rows, not a database, and it has no ffmpeg to run them through. So the same packs
+are written into one file, `assets/catalog.json`, and the Android apps carry it inside the APK.
+
+```powershell
+node tools/catalog.mjs            # write assets/catalog.json from src/starters/index.js
+node tools/catalog.mjs --check    # fail when the file on disk is not what that would write
+```
+
+The file holds each pack's `id`, `name`, `type`, `basis`, `source` and `show`, and every row's `id` (the
+archive.org identifier), `file`, `runtime` and `title` - 21 packs and 383 rows, because the `live` packs
+are left out: one of those is a stream URL that needs `yt-dlp`, and a client with no server has none.
+A one-space indent keeps a row on a line, so a change to a pack reads as a change to a line. The same
+packs written twice are byte-identical, which is one of its tests.
+
+Each client computes what a channel is playing, rather than trusting a clock of its own: `(t - epoch)`
+in whole seconds, walked through a pack's runtimes in manifest order, loops the pack and names the row
+and the second its slot began. `epoch` is in the file - 2026-01-01T00:00:00Z - so a phone, a television
+and a Roku count from the same instant. The rule is one rule, pinned by one fixture:
+`test/fixtures/catalog-airing.json` holds the cases, the generator's test and the Kotlin test both read
+it, and a port that drifts is a red test rather than a channel playing a different row. The server's own
+schedule is generated and persisted (`src/scheduler.js`) - history a client with no server cannot have,
+and the one thing about a schedule two clients must not answer twice.
+
+A row plays from `https://archive.org/download/<id>/<file>`, encoded exactly as
+`src/archive.js:downloadUrl` encodes it. No server, no playlist, no encoder: the app's own player opens
+the file.
+
 ## Where this lives
 
 | Thing | Where |
@@ -298,6 +328,7 @@ Every row pins the exact file inside its item, so a first boot seeds the catalog
 | the packs, one module each | `src/starters/<pack>.js`, assembled in `src/starters/index.js` |
 | the row helper | `src/starters/row.js` |
 | the validator and the discovery aid | `tools/starter.mjs` |
+| the file a client without a server draws, and the rule over it | `assets/catalog.json`, written by `tools/catalog.mjs`; read by `android/app/src/main/java/com/videodyne/Catalog.kt` |
 | turning a pack into items, once and again | `src/starter.js` (`syncStarterLibrary`, called from `src/scanner.js`) |
 | making a pack a library, and seeding them all on a first boot | `src/starter.js` (`addStarterPack`, `removeStarterPack`, `ensureStarterPacks`, and the `starter_seeded` marker that stops a settled install gaining them) |
 | the catalog the Libraries tab lists, and the routes behind it | `starterCatalog` in `src/starter.js`; `GET`/`POST /api/starters` and `DELETE /api/starters/:id` in `src/server.js` |

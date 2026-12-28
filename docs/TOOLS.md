@@ -9,6 +9,7 @@ the image (`Dockerfile:38`) rather than shipped alongside it.
 | `mvdl.py` | your own computer | a standalone downloader: artists from Navidrome, video lists from MusicBrainz, files from `yt-dlp`, the same folder layout |
 | `jfplan.mjs` | anywhere | reads a Jellyfin server and proposes a matching set of libraries and channel groups (read-only) |
 | `starter.mjs` | anywhere, with `yt-dlp` and a network | validates the starter catalog against archive.org, and asks each live pack whether it is still airing (`--live`) |
+| `catalog.mjs` | anywhere, no network | writes `assets/catalog.json` from `src/starters/index.js`: the packs the Android apps carry, without the live ones. `--check` fails when the file has drifted |
 | `music.mjs` | anywhere, with `yt-dlp` and a network | asks each offered music channel (`src/music.js`) what it lists now: videos, minutes, and how many titles read `Artist - Title`. `YTDLP_PATH` picks the binary, as it does for the server |
 | `mvlib.mjs` | **imported by `mvtool.mjs`** | the library index and name normalisation used when a music video is placed |
 | `mvfix.mjs` | **imported by `mvtool.mjs`** | the file-name and NFO repair used by the same path |
