@@ -23,6 +23,11 @@ sub guideReset()
     m.viewStart = 0
     m.detail = invalid
     m.chips = []
+    ' The guide's layer is kept between presses, so a reset is what tells the next paint to rebuild every
+    ' section and then move the selection overlay instead of rebuilding on every key.
+    m.guideDataRev = 0
+    m.detailRev = 0
+    m.guideKeys = invalid
 end sub
 
 ' The server's clock, from the one field the guide answer carries for exactly this purpose.
@@ -222,6 +227,7 @@ sub guideApplyFilter()
     m.channels = list
     m.selRow = clampInt(m.selRow, 0, list.Count() - 1)
     guideSelectRow(m.selRow)
+    m.guideDataRev = m.guideDataRev + 1
 end sub
 
 ' The channels a chip keeps, in the order the server sent them. A station page holds stations only, and a

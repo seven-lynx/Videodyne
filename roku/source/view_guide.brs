@@ -1,7 +1,9 @@
-' The guide, drawn. One function rebuilds the whole layer, because a Roku node cannot be styled and
-' repositioned as cheaply as a Compose modifier: seven rows of cells, and on a station page one box per
-' track, are rebuilt on every key. The perf build prints the node count and the split by drawing pass, so
-' the cost is measured rather than assumed.
+' The guide, drawn in sections that persist. Build 38's numbers put 1775 ms of a 1905 ms press in the
+' pass that draws seven chip labels, because the whole layer was torn down before the clock and Roku
+' disposed the removed children inside the first timed pass. So the layer is now kept: the background,
+' the strip, the header, the ruler, the rows, the footer and the status panel are each their own group,
+' redrawn only when the thing they hold changes, and a cursor move moves one selection overlay instead of
+' rebuilding a hundred and seventy nodes. A press whose section keys are all unchanged writes no field at all.
 '
 ' The layout is designed at 1920x1080 and fills it: the strip at y 24, the grid 322..994, the two hint
 ' lines under it ending at 1062, and guidePadX() - 48 - at each edge, so the guide spans x 48..1872
@@ -15,30 +17,128 @@ sub renderGuide()
     ' The clear is the pass build 38 could not see: it happened before the clock started, and Roku disposes
     ' the removed children lazily, so its cost surfaced inside the first timed pass - `chips=1775` for a
     ' strip of seven chips. It is timed on its own now, so every pass's number is the work that pass did.
-    perfDrawBegin()
-    clearGroup(g)
+    guideLayers(g)
     t = m.theme
     ' The picture is on a plane behind this layer, so the guide's background is painted around the hole the
     ' picture shows through - and only while it is actually in that hole. A hole with nothing behind it is a
     ' black rectangle where the header's text belongs (draw.brs: mkRectAround).
     hole = invalid
     if m.inHole then hole = guidePreviewRect(t)
-    mkRectAround(g, 0, 0, 1920, 1080, hole, t.bg)
+    ks = guideSectionKeys(t, hole)
+    perfDrawBegin()
+    ' Each section keeps its nodes. A key that did not change means the section's own group is already what
+    ' this frame would draw, so it is not emptied and no field is written.
+    if ks.bg <> m.guideKeys.bg then
+        clearGroup(m.guideBg)
+        mkRectAround(m.guideBg, 0, 0, 1920, 1080, hole, t.bg)
+        m.guideKeys.bg = ks.bg
+    end if
     perfDrawMark("clear")
-    drawChips(g, t)
+    if ks.chips <> m.guideKeys.chips then
+        clearGroup(m.guideChips)
+        drawChips(m.guideChips, t)
+        m.guideKeys.chips = ks.chips
+    end if
     perfDrawMark("chips")
-    drawHeader(g, t, hole)
+    if ks.header <> m.guideKeys.header then
+        clearGroup(m.guideHeader)
+        drawHeader(m.guideHeader, t, hole)
+        m.guideKeys.header = ks.header
+    end if
     perfDrawMark("header")
-    m.nowX = -1
-    drawRuler(g, t)
+    if ks.ruler <> m.guideKeys.ruler then
+        clearGroup(m.guideRuler)
+        m.nowX = -1
+        drawRuler(m.guideRuler, t)
+        m.guideKeys.ruler = ks.ruler
+    end if
     perfDrawMark("ruler")
-    drawRows(g, t)
+    if ks.rows <> m.guideKeys.rows then
+        clearGroup(m.guideRows)
+        drawRows(m.guideRows, t)
+        m.guideKeys.rows = ks.rows
+        ' the selection sits on a row's geometry, so a row rebuild always redraws it
+        m.guideKeys.sel = ""
+    end if
     perfDrawMark("rows")
-    drawGuideFooter(g, t)
+    if ks.footer <> m.guideKeys.footer then
+        clearGroup(m.guideFooter)
+        drawGuideFooter(m.guideFooter, t)
+        m.guideKeys.footer = ks.footer
+    end if
     perfDrawMark("footer")
-    if m.statusText <> "" then drawStatus(g, t)
+    ' The overlay is the whole of a cursor move: one group emptied and refilled with the cell under the
+    ' cursor, drawn above the rows it sits on. Outside the six passes because it is neither a section of
+    ' the layer nor the layer's cost - the split above says what a rebuild costs, and this says what a move
+    ' costs.
+    if ks.sel <> m.guideKeys.sel then
+        clearGroup(m.guideSel)
+        drawGuideSelection(m.guideSel, t)
+        m.guideKeys.sel = ks.sel
+    end if
     perfDrawEnd()
+    if ks.status <> m.guideKeys.status then
+        clearGroup(m.guideStatus)
+        if m.statusText <> "" then drawStatus(m.guideStatus, t)
+        m.guideKeys.status = ks.status
+    end if
 end sub
+
+' The seven groups the guide paints into, created once and kept. Their order is their z-order: the status
+' panel is last, and the selection overlay sits over the rows and under the panel.
+sub guideLayers(g as object)
+    if m.guideBg = invalid then
+        m.guideBg = g.CreateChild("Group")
+        m.guideChips = g.CreateChild("Group")
+        m.guideHeader = g.CreateChild("Group")
+        m.guideRuler = g.CreateChild("Group")
+        m.guideRows = g.CreateChild("Group")
+        m.guideFooter = g.CreateChild("Group")
+        m.guideSel = g.CreateChild("Group")
+        m.guideStatus = g.CreateChild("Group")
+    end if
+    if m.guideKeys = invalid then m.guideKeys = {}
+end sub
+
+function guideFlag(v as dynamic) as string
+    if v = true then return "1"
+    return "0"
+end function
+
+function guideProgKey(p as dynamic) as string
+    if p = invalid then return "-"
+    return Int(fieldOf(p, "id", 0)).ToStr()
+end function
+
+' The first row the grid paints: the cursor kept three rows from the top, clamped to the page. One number
+' for drawRows() and for the selection, so the overlay cannot land on a row the grid did not draw. The
+' three arguments are the caller's, so the arithmetic can be tested without a scene.
+function guideFirstRow(row as integer, rows as integer, visible as integer) as integer
+    if rows = 0 then return 0
+    last = rows - visible
+    if last < 0 then last = 0
+    return clampInt(row - 3, 0, last)
+end function
+
+' What each section holds, as one string per section. A section is redrawn when its key moves, so a Down
+' press - which changes the header's programme and the selection, and nothing else - leaves the strip, the
+' ruler, the rows and the footer exactly as they were. The two revisions are bumped where the data changes
+' (onNetGuide, onNetGuideDetail), so a refresh redraws the sections that read it without walking them here.
+function guideSectionKeys(t as object, hole as dynamic) as object
+    base = t.id
+    if hole <> invalid then base = base + "|hole"
+    width = guideWidth().ToStr()
+    data = m.guideDataRev.ToStr()
+    sel = m.selRow.ToStr() + ":" + guideProgKey(m.selProg)
+    chips = base + "|" + data + "|" + m.filterId + "|" + m.stripIdx.ToStr() + "|" + guideFlag(m.stripFocus) + "|" + width
+    header = base + "|" + data + "|" + sel + "|" + m.detailRev.ToStr() + "|" + guideFlag(m.buffering) + "|" + m.statusText
+    ruler = base + "|" + data + "|" + m.viewStart.ToStr() + "|" + m.spanMin.ToStr() + "|" + m.filterId + "|" + guideFlag(guideStationPage()) + "|" + width
+    rows = base + "|" + data + "|" + m.viewStart.ToStr() + "|" + m.spanMin.ToStr() + "|" + guideFirstRow(m.selRow, m.channels.Count(), guideRowsVisible()).ToStr() + "|" + m.playingId.ToStr() + "|" + width
+    footer = base + "|" + guideFlag(m.stripFocus) + "|" + guideFlag(m.canSkip) + "|" + m.playingId.ToStr()
+    overlay = base + "|" + data + "|" + sel + "|" + guideFlag(m.stripFocus) + "|" + m.viewStart.ToStr() + "|" + m.spanMin.ToStr() + "|" + m.playingId.ToStr() + "|" + width
+    status = m.statusText + "|" + guideFlag(guideRowChannel(m.selRow) = invalid)
+    return { bg: base, chips: chips, header: header, ruler: ruler, rows: rows, footer: footer, sel: overlay, status: status }
+end function
 
 sub drawChips(g as object, t as object)
     chips = m.chips
@@ -323,9 +423,7 @@ sub drawRows(g as object, t as object)
     pad = guidePadX()
     y0 = 322
     visible = guideRowsVisible()
-    last = rows - visible
-    if last < 0 then last = 0
-    first = clampInt(m.selRow - 3, 0, last)
+    first = guideFirstRow(m.selRow, rows, visible)
     mkRect(g, pad, y0, guideWidth(), rowH * visible, t.bg)
     for i = 0 to visible - 1
         row = first + i
@@ -338,11 +436,10 @@ sub drawRows(g as object, t as object)
     if m.nowX > 0 then mkRect(g, m.nowX, y0, 3, rowH * visible, t.now)
 end sub
 
+' The row's plate and cells, painted without the cursor. The selection is the one overlay group drawn over
+' this layer (drawGuideSelection), so a down or a left press leaves every node this function made in place.
 sub drawRow(g as object, t as object, row as dynamic, x as dynamic, y as dynamic, plateW as dynamic, rowH as dynamic)
     ch = m.channels[row]
-    ' While the arrows are in the strip the grid has no cursor: two highlights would say two things about
-    ' where the remote is pointing.
-    selected = row = m.selRow and not m.stripFocus
     playing = ch.id = m.playingId
     plate1 = t.chan1
     plate2 = t.chan2
@@ -350,18 +447,10 @@ sub drawRow(g as object, t as object, row as dynamic, x as dynamic, y as dynamic
         plate1 = t.play1
         plate2 = t.play2
     end if
-    if selected and t.flat then
-        plate1 = t.sel
-        plate2 = t.sel
-    end if
     mkRect(g, x, y + 2, plateW, rowH - 4, plate1)
-    if not t.flat and (selected or playing) then mkRect(g, x, y + 2, plateW, rowH - 4, plate2)
+    if not t.flat and playing then mkRect(g, x, y + 2, plateW, rowH - 4, plate2)
     numberColor = t.sel
     nameColor = t.txt
-    if selected and t.flat then
-        numberColor = t.selTxt
-        nameColor = t.selTxt
-    end if
     numW = guideNumberWidth()
     mkLine(g, x + 10, y + 2, numW, rowH - 4, ch.number.ToStr(), 22, numberColor)
     nameText = ch.name
@@ -432,60 +521,76 @@ sub drawBandCells(g as object, t as object, ch as object, row as dynamic, x0 as 
     end for
 end sub
 
-' One track on the band: its place from the band's window, its edges clipped to the row, dimmed once it
-' has played, and the one on air edged in the theme's accent. The title is drawn only when the box is
-' wide enough to carry one legibly, which is the same rule the grid's cells keep.
-function drawBandBox(g as object, t as object, row as dynamic, p as dynamic, startS as dynamic, endS as dynamic, title as string, x0 as dynamic, y as dynamic, w as dynamic, rowH as dynamic) as integer
-    from = guideBandFrom()
-    bandTo = from + w / guideBandPx() * 60
-    now = guideNow()
+' Where one track sits on the band, clipped to the row, or invalid when it has no width left. One function
+' for the box the layer paints and the box the selection paints, so a highlighted track cannot land beside
+' the track it names.
+function guideBandRect(startS as dynamic, endS as dynamic, from as dynamic, bandTo as dynamic, x0 as dynamic, w as dynamic) as dynamic
     at = startS
     done = endS
     if at < from then at = from
     if done > bandTo then done = bandTo
-    if done <= at then return 0
+    if done <= at then return invalid
     left = x0 + (at - from) / 60 * guideBandPx()
     boxW = (done - at) / 60 * guideBandPx() - 3
-    if boxW < 6 then return 0
+    if boxW < 6 then return invalid
     if left + boxW > x0 + w then boxW = x0 + w - left
-    if boxW < 6 then return 0
-    selected = false
-    if row = m.selRow and m.selProg <> invalid then selected = p.id = m.selProg.id
+    if boxW < 6 then return invalid
+    return [left, boxW]
+end function
+
+' One track on the band: its place from the band's window, its edges clipped to the row, dimmed once it
+' has played, and the one on air edged in the theme's accent. The title is drawn only when the box is
+' wide enough to carry one legibly, which is the same rule the grid's cells keep. The cursor is drawn by
+' the selection overlay, not here.
+function drawBandBox(g as object, t as object, row as dynamic, p as dynamic, startS as dynamic, endS as dynamic, title as string, x0 as dynamic, y as dynamic, w as dynamic, rowH as dynamic) as integer
+    from = guideBandFrom()
+    bandTo = from + w / guideBandPx() * 60
+    now = guideNow()
+    r = guideBandRect(startS, endS, from, bandTo, x0, w)
+    if r = invalid then return 0
+    left = r[0]
+    boxW = r[1]
     fill = t.cell2
     textColor = t.txt
     if p.end <= now then
         fill = t.past
         textColor = t.dim
     end if
-    if selected then
-        fill = t.sel
-        textColor = t.selTxt
-    end if
     mkRect(g, left, y + 4, boxW, rowH - 8, fill)
-    if selected then mkBorder(g, left, y + 4, boxW, rowH - 8, t.selLine, 3)
-    if not t.flat and startS <= now and endS > now and not selected then mkBorder(g, left, y + 4, boxW, rowH - 8, t.accent, 2)
+    if not t.flat and startS <= now and endS > now then mkBorder(g, left, y + 4, boxW, rowH - 8, t.accent, 2)
     if boxW > 40 then mkLine(g, left + 6, y + 8, boxW - 12, lineFor(18), title, 18, textColor)
     return 1
 end function
 
+' Where one programme's cell sits on the grid, or invalid when the window does not show it. One function
+' for the cell the layer paints and the cell the selection paints, so the overlay cannot land beside the
+' box it highlights. The third answer is the cell's own left edge, unfitted, because the text padding
+' moves with how much of a clipped cell is off the left edge.
+function guideCellRect(p as dynamic, viewStart as dynamic, spanMin as dynamic, x0 as dynamic, w as dynamic) as dynamic
+    spanSec = spanMin * 60
+    if p.end < viewStart or p.start > viewStart + spanSec then return invalid
+    pxPerMin = w / spanMin
+    cellX = x0 + (p.start - viewStart) / 60 * pxPerMin
+    cellW = (p.end - p.start) / 60 * pxPerMin - 4
+    if cellW < 6 then cellW = 6
+    left = cellX
+    if left < x0 then
+        cellW = cellW - (x0 - left)
+        left = x0
+    end if
+    if left + cellW > x0 + w then cellW = x0 + w - left
+    if cellW < 6 then return invalid
+    return [left, cellW, cellX]
+end function
+
 sub drawRowCells(g as object, t as object, ch as object, row as dynamic, x0 as dynamic, y as dynamic, w as dynamic, rowH as dynamic)
-    pxPerMin = w / m.spanMin
-    spanSec = m.spanMin * 60
     now = guideNow()
     for each p in guideProgrammes(ch.id)
-        if p.end < m.viewStart or p.start > m.viewStart + spanSec then continue for
-        cellX = x0 + (p.start - m.viewStart) / 60 * pxPerMin
-        cellW = (p.end - p.start) / 60 * pxPerMin - 4
-        if cellW < 6 then cellW = 6
-        left = cellX
-        if left < x0 then
-            cellW = cellW - (x0 - left)
-            left = x0
-        end if
-        if left + cellW > x0 + w then cellW = x0 + w - left
-        if cellW < 6 then continue for
-        selected = false
-        if row = m.selRow and m.selProg <> invalid then selected = p.id = m.selProg.id
+        cell = guideCellRect(p, m.viewStart, m.spanMin, x0, w)
+        if cell = invalid then continue for
+        left = cell[0]
+        cellW = cell[1]
+        cellX = cell[2]
         fill = t.cell2
         textColor = t.txt
         subColor = t.dim
@@ -494,14 +599,8 @@ sub drawRowCells(g as object, t as object, ch as object, row as dynamic, x0 as d
             textColor = t.dim
             subColor = t.dim
         end if
-        if selected then
-            fill = t.sel
-            textColor = t.selTxt
-            subColor = t.selTxt
-        end if
         mkRect(g, left, y + 4, cellW, rowH - 8, fill)
-        if selected then mkBorder(g, left, y + 4, cellW, rowH - 8, t.selLine, 3)
-        if not t.flat and guideAirsAt(p, now) and not selected then mkBorder(g, left, y + 4, cellW, rowH - 8, t.accent, 2)
+        if not t.flat and guideAirsAt(p, now) then mkBorder(g, left, y + 4, cellW, rowH - 8, t.accent, 2)
         pad = 10
         if cellX < x0 then pad = 10 + (x0 - cellX)
         textW = cellW - pad - 6
@@ -511,18 +610,124 @@ sub drawRowCells(g as object, t as object, ch as object, row as dynamic, x0 as d
             ' size drawn - at 20 and 18 both lines landed on SmallBoldSystemFont in a 26px and a 22px
             ' box two pixels apart, so each was clipped and the two ran through each other.
             mkLine(g, left + pad, y + 8, textW, lineFor(20), textOf(fieldOf(p, "title", "")), 20, textColor)
-            line = textOf(fieldOf(p, "subtitle", ""))
-            season = Int(fieldOf(p, "season", 0))
-            episode = Int(fieldOf(p, "episode", 0))
-            if line <> "" and season > 0 and episode > 0 then line = "S" + season.ToStr() + "E" + episode.ToStr() + " - " + line
-            if line = "" then
-                year = Int(fieldOf(p, "year", 0))
-                if year > 0 then line = year.ToStr()
-            end if
+            line = guideCellSub(p)
             if line <> "" then mkLine(g, left + pad, y + 46, textW, lineFor(16), line, 16, subColor)
         end if
     end for
 end sub
+
+' The second line of a cell: the subtitle, prefixed with its season and episode when it has both, or the
+' year when it has no subtitle. The layer and the selection both write it, so the two cannot disagree.
+function guideCellSub(p as dynamic) as string
+    line = textOf(fieldOf(p, "subtitle", ""))
+    season = Int(fieldOf(p, "season", 0))
+    episode = Int(fieldOf(p, "episode", 0))
+    if line <> "" and season > 0 and episode > 0 then line = "S" + season.ToStr() + "E" + episode.ToStr() + " - " + line
+    if line = "" then
+        year = Int(fieldOf(p, "year", 0))
+        if year > 0 then line = year.ToStr()
+    end if
+    return line
+end function
+
+' The cursor, as one group over the layer: the row's plate, the cell under the programme, and the now
+' line across that one row. A key that only moves the cursor empties and refills this group and touches no
+' other node, which is the whole of what build 38's 1905 ms press becomes.
+sub drawGuideSelection(g as object, t as object)
+    row = m.selRow
+    ch = guideRowChannel(row)
+    if ch = invalid then return
+    rowH = guideRowHeight()
+    plateW = 240
+    pad = guidePadX()
+    y0 = 322
+    i = row - guideFirstRow(m.selRow, m.channels.Count(), guideRowsVisible())
+    if i < 0 or i >= guideRowsVisible() then return
+    y = y0 + i * rowH
+    ' While the arrows are in the strip the grid has no cursor: two highlights would say two things about
+    ' where the remote is pointing. The cell under the programme keeps its own highlight, as it always has.
+    selected = row = m.selRow and not m.stripFocus
+    if selected then
+        playing = ch.id = m.playingId
+        numW = guideNumberWidth()
+        if t.flat then
+            mkRect(g, pad, y + 2, plateW, rowH - 4, t.sel)
+            numColor = t.selTxt
+            nameColor = t.selTxt
+        else
+            plate2 = t.chan2
+            if playing then plate2 = t.play2
+            mkRect(g, pad, y + 2, plateW, rowH - 4, plate2)
+            numColor = t.sel
+            nameColor = t.txt
+        end if
+        mkLine(g, pad + 10, y + 2, numW, rowH - 4, ch.number.ToStr(), 22, numColor)
+        nameText = ch.name
+        if t.flat then nameText = UCase(nameText)
+        mkLine(g, pad + 10 + numW + 6, y + 2, plateW - numW - 26, rowH - 4, nameText, 20, nameColor)
+        if guideBandChannel(ch) then mkLine(g, pad + 10, y + rowH - lineFor(16) - 4, plateW - 20, lineFor(16), UCase(guideMedium(ch)), 16, numColor)
+    end if
+    if m.selProg = invalid then return
+    if guideBandChannel(ch) then
+        drawSelBand(g, t, ch, pad + plateW, y, guideWidth() - plateW, rowH)
+    else
+        drawSelGridCell(g, t, m.selProg, pad + plateW, y, guideWidth() - plateW, rowH)
+    end if
+    if m.nowX > 0 then mkRect(g, m.nowX, y, 3, rowH, t.now)
+end sub
+
+' The selected programme's cell on the grid, drawn over the cell the layer already put there.
+sub drawSelGridCell(g as object, t as object, p as dynamic, x0 as dynamic, y as dynamic, w as dynamic, rowH as dynamic)
+    cell = guideCellRect(p, m.viewStart, m.spanMin, x0, w)
+    if cell = invalid then return
+    left = cell[0]
+    cellW = cell[1]
+    cellX = cell[2]
+    mkRect(g, left, y + 4, cellW, rowH - 8, t.sel)
+    mkBorder(g, left, y + 4, cellW, rowH - 8, t.selLine, 3)
+    pad = 10
+    if cellX < x0 then pad = 10 + (x0 - cellX)
+    textW = cellW - pad - 6
+    if textW > 20 then
+        mkLine(g, left + pad, y + 8, textW, lineFor(20), textOf(fieldOf(p, "title", "")), 20, t.selTxt)
+        line = guideCellSub(p)
+        if line <> "" then mkLine(g, left + pad, y + 46, textW, lineFor(16), line, 16, t.selTxt)
+    end if
+end sub
+
+' The selected programme on a station page: today every track box of the programme carries the highlight,
+' so the overlay draws the same boxes over the ones the band already painted.
+sub drawSelBand(g as object, t as object, ch as object, x0 as dynamic, y as dynamic, w as dynamic, rowH as dynamic)
+    from = guideBandFrom()
+    bandTo = from + w / guideBandPx() * 60
+    for each p in guideProgrammes(ch.id)
+        if p.id <> m.selProg.id then continue for
+        if p.end < from or p.start > bandTo then continue for
+        trk = fieldOf(p, "trk", invalid)
+        drawn = 0
+        if type(trk) = "roArray" and trk.Count() > 0 then
+            for each x in trk
+                if type(x) = "roArray" and x.Count() > 2 then
+                    drawn = drawn + drawSelBandBox(g, t, x[0], x[1], textOf(x[2]), x0, y, w, rowH)
+                end if
+            end for
+        end if
+        if drawn = 0 then drawn = drawSelBandBox(g, t, p.start, p.end, textOf(fieldOf(p, "title", "")), x0, y, w, rowH)
+    end for
+end sub
+
+function drawSelBandBox(g as object, t as object, startS as dynamic, endS as dynamic, title as string, x0 as dynamic, y as dynamic, w as dynamic, rowH as dynamic) as integer
+    from = guideBandFrom()
+    bandTo = from + w / guideBandPx() * 60
+    r = guideBandRect(startS, endS, from, bandTo, x0, w)
+    if r = invalid then return 0
+    left = r[0]
+    boxW = r[1]
+    mkRect(g, left, y + 4, boxW, rowH - 8, t.sel)
+    mkBorder(g, left, y + 4, boxW, rowH - 8, t.selLine, 3)
+    if boxW > 40 then mkLine(g, left + 6, y + 8, boxW - 12, lineFor(18), title, 18, t.selTxt)
+    return 1
+end function
 
 sub drawGuideFooter(g as object, t as object)
     y = 322 + guideRowHeight() * guideRowsVisible()

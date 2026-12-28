@@ -11,6 +11,15 @@ here.
 
 ## [Unreleased]
 
+- **A Roku cursor move paints a selection, not the guide.** The guide's layer was emptied and rebuilt on
+  every remote press - around a hundred and seventy nodes, including the full-screen background around the
+  picture plane - so a Down on the TV page cost about 1.9 s even though the cursor moved one row. The layer
+  is now kept in seven groups, each redrawn only when the content it holds changes, and the cursor is one
+  overlay group moved over the row and the cell it selects. A press that only moves the cursor writes the
+  header and the overlay; the strip, the ruler, the rows and the footer are left as they are. The before
+  and after press times are the re-measurement's to print. Proved by
+  `node --test test/roku-perf.test.js test/roku-client.test.js`.
+
 - **A Roku draw split can name the clear.** Build 38's `[perf] draw` put 1775 ms of a 1905 ms press in
   `chips` while the strip is seven labels; the layer's teardown ran before the clock started, and Roku
   disposes the removed children during the next scene-graph write, so the cost surfaced in the first timed
