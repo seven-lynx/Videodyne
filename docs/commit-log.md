@@ -22,6 +22,7 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `7a19080` | 2026-12-28 | `no plan: hotfix` | docs/commit-log: the rows for the #457 squash and the soft-subtitle step (#459) |
 | `49485cb` | 2026-12-28 | `show: feat/android-perf` | the first frame does not wait, and the station page sorts once (#457) |
 | `f58a981` | 2026-12-28 | `show: feat/android-perf` | the station page derives its cells once a window |
 | `063fc8e` | 2026-12-28 | `show: feat/android-perf` | the view model boots without the disk on the first frame |
