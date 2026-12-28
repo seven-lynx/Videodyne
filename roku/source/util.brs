@@ -8,15 +8,34 @@ function pad2(n as dynamic) as string
     return v.ToStr()
 end function
 
-' Epoch seconds -> "HH:mm" in the device's own zone.
+' An hour and a minute -> "h:mm AM/PM", the pattern every clock on this channel draws. The device's own
+' 24-hour setting is not read anywhere: a television set to it drew "17:30" on the guide's ruler, in its
+' header and on the banner (build 39), and a viewer reads the clock the channel shows, not the one the box
+' was set to. The hour has no leading zero, the minute always does, and the suffix comes from the hour itself
+' so that 12 is noon and midnight rather than 0.
+function clockLabel(hour24 as dynamic, minute as dynamic) as string
+    h = Int(hour24)
+    m = Int(minute)
+    if h < 0 then h = 0
+    if h > 23 then h = 23
+    if m < 0 then m = 0
+    if m > 59 then m = 59
+    suffix = "AM"
+    if h >= 12 then suffix = "PM"
+    if h > 12 then h = h - 12
+    if h = 0 then h = 12
+    return h.ToStr() + ":" + pad2(m) + " " + suffix
+end function
+
+' Epoch seconds -> "h:mm AM/PM" in the device's own zone.
 function clockText(sec as dynamic) as string
     dt = CreateObject("roDateTime")
     dt.FromSeconds(Int(sec))
     dt.ToLocalTime()
-    return pad2(dt.GetHours()) + ":" + pad2(dt.GetMinutes())
+    return clockLabel(dt.GetHours(), dt.GetMinutes())
 end function
 
-' Epoch seconds -> "HH:mm-HH:mm".
+' Epoch seconds -> "h:mm AM/PM-h:mm AM/PM".
 function spanText(startSec as dynamic, endSec as dynamic) as string
     return clockText(startSec) + "-" + clockText(endSec)
 end function

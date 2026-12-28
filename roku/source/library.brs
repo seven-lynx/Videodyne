@@ -37,6 +37,7 @@ end sub
 
 ' Enter the library, or come back to the page it was left on: leaving keeps the screen and its cursor.
 sub libOpen()
+    statusClear()
     m.mode = "library"
     m.guideVisible = true
     m.sheet = invalid

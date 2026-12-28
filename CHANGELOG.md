@@ -18,6 +18,27 @@ here.
   handled like that key: named recipients, no public link, and the key rotated after the round. Proved by
   `npm test` and a cold start in a scratch profile (`desktop/README.md`, *Build it yourself*).
 
+- **A Roku's library survives its Options key.** Select on the guide strip's On demand stop, and the library threw
+  `Type Mismatch. Operator "+" can't be applied to "String" and "Invalid".` on its first paint and on every paint
+  after it, so a viewer was left with the tabs and a sentence. `libSeeAll()` built the scope a rail's See all opens
+  at without the search term, and the search tab's label added that absent key to a string; the scope now carries
+  the term with its other defaults, and the label reads it through the default the rest of the file already uses.
+  Proved by `node --test test/roku-library-scope.test.js`.
+
+- **A Roku's failure sentence goes when the viewer leaves the row it was about.** `Could not start Dragnet. Press OK
+  to try it again.` is written when a tune gives up after twenty-five seconds, and it stayed on screen after Up into
+  the strip, Right to On demand and Select - painted over the library's own tiles, where nothing could dismiss it.
+  The status line now has one writer that dismisses it, called where the screen changes to the library or to
+  Settings and where the guide's strip steps to another section. OK on the failed row is unchanged: it tunes the
+  channel again, and a second failure says the same sentence. Proved by `node --test test/roku-status.test.js`.
+
+- **A Roku says the time the way a viewer reads it: `4:30 PM`, not `16:30`.** Every clock this channel draws came
+  from one function that read the television's own hours, so a box set to 24-hour time wrote `17:30` on the guide's
+  ruler, in the program's header and on the info banner. The channel now formats the hour itself - no leading
+  zero, `AM` or `PM` from the hour, midnight and noon as `12` - and the two ruler boxes and the banner's `min left`
+  line are wider, because the 12-hour string is longer than the one they clipped already. Proved by
+  `node --test test/roku-clock.test.js`.
+
 - **The phone's Skip ads pill clears the status bar and any display cutout.** The pill sat 12 dp from the top end of a
   window the app draws edge to edge, so on a phone with a notch the status bar and the cutout drew over it: drawn,
   pressable, and invisible. Its drop is now the taller of the two insets above the picture plus the margin the pane

@@ -67,6 +67,9 @@ sub libSeeAll()
         type: textOf(fieldOf(scope, "type", ""))
         genre: textOf(fieldOf(scope, "genre", ""))
         year: ""
+        ' The grid and the strip's search tab read this: a scope built here without it is the paint's
+        ' Type Mismatch, and the library stays blank for as long as the app runs.
+        q: ""
     }
     if m.libScope.sort = "" then m.libScope.sort = "title"
     libLoadGrid()
