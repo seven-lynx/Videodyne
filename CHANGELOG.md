@@ -18,6 +18,13 @@ here.
   handled like that key: named recipients, no public link, and the key rotated after the round. Proved by
   `npm test` and a cold start in a scratch profile (`desktop/README.md`, *Build it yourself*).
 
+- **A Roku's library survives its Options key.** Select on the guide strip's On demand stop, and the library threw
+  `Type Mismatch. Operator "+" can't be applied to "String" and "Invalid".` on its first paint and on every paint
+  after it, so a viewer was left with the tabs and a sentence. `libSeeAll()` built the scope a rail's See all opens
+  at without the search term, and the search tab's label added that absent key to a string; the scope now carries
+  the term with its other defaults, and the label reads it through the default the rest of the file already uses.
+  Proved by `node --test test/roku-library-scope.test.js`.
+
 - **A Roku's failure sentence goes when the viewer leaves the row it was about.** `Could not start Dragnet. Press OK
   to try it again.` is written when a tune gives up after twenty-five seconds, and it stayed on screen after Up into
   the strip, Right to On demand and Select - painted over the library's own tiles, where nothing could dismiss it.

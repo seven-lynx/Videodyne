@@ -10,7 +10,8 @@
 // return x` and any other single statement after `then`, `if ... then` blocks with `end if`, the `else` and
 // `else if` chain that shares one `end if`, `while ... end while`, `return`, `x = expr`, `or`, `and`, `not`,
 // the six comparison operators, `+ - * /`, parentheses, numbers, strings, `invalid`, `true`, `false`,
-// `type()`, members and method calls (`section.Read(name)`), the string methods a value carries, the
+// `type()`, members and method calls (`section.Read(name)`), an index (`obj[name]`, the shape `fieldOf()`
+// reads a key with), the string methods a value carries, the
 // scope's own `Len`, `Left`, `Right`, `Mid`, `Instr`, `LCase`, `UCase`, `Int` and `Val`, and calls to the
 // functions loaded here. A rewrite into anything wider fails the test loudly, which is what keeps this
 // from quietly proving nothing.
@@ -88,7 +89,7 @@ function tokenize(source) {
       i += 2;
       continue;
     }
-    if ('=<>+-*/(),.'.includes(c)) {
+    if ('=<>+-*/(),.[]'.includes(c)) {
       tokens.push({ kind: 'op', text: c, value: c });
       i++;
       continue;
@@ -142,6 +143,14 @@ function expression(tokens) {
         const name = take();
         if (!name || name.kind !== 'id') throw new SyntaxError('a member read has no name');
         node = { kind: 'member', of: node, name: name.value };
+        continue;
+      }
+      if (isOp('[')) {
+        take();
+        const of = comparison();
+        if (!isOp(']')) throw new SyntaxError('an index is not closed');
+        take();
+        node = { kind: 'index', of: node, at: of };
         continue;
       }
       if (isOp('(')) {
@@ -369,6 +378,14 @@ export function evaluate(node, scope, functions) {
     }
     case 'member':
       return member(evaluate(node.of, scope, functions), node.name);
+    case 'index': {
+      // `obj[name]`, which is how fieldOf() reads a key it has already tested for. An absent key of an
+      // associative array answers invalid on the device, and it answers the same here.
+      const base = evaluate(node.of, scope, functions);
+      const key = evaluate(node.at, scope, functions);
+      if (base === INVALID) throw mismatch('[]', base, key);
+      return Object.prototype.hasOwnProperty.call(base, key) ? base[key] : INVALID;
+    }
     case 'call': {
       const fn = evaluate(node.callee, scope, functions);
       if (typeof fn !== 'function') throw new ReferenceError(`${shown(node.callee)}() is not one of the functions loaded here`);

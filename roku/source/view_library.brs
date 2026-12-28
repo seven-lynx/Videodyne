@@ -35,7 +35,7 @@ sub drawLibTabs(g as object, t as object)
         label = names[i]
         if i = 3 then
             w = 380
-            label = libSearchLabel()
+            label = libSearchLabel(m.libScope)
         end if
         ' With the cursor on the strip, the highlight is where the cursor is; with it off, it is the
         ' screen the library is showing. Search has no screen of its own to stand on.
@@ -59,10 +59,14 @@ sub drawLibTabs(g as object, t as object)
 end sub
 
 ' The strip's fourth stop, and what the grid is narrowed to: a term is shown beside the word, clipped by
-' the box rather than wrapped over the row below it.
-function libSearchLabel() as string
-    if m.libScope.q = "" then return "Search"
-    return "Search: " + m.libScope.q
+' the box rather than wrapped over the row below it. The term is read off the scope it is given, through
+' the default fieldOf() already uses: a scope a rail's See all builds arrived without `q`, and adding an
+' absent key to a string is the Type Mismatch that ended the library's paint on every frame after it
+' (build 39, `.videodyne-local/evidence/roku-overlap/findings.md` section 4 error 1).
+function libSearchLabel(scope as dynamic) as string
+    q = fieldOf(scope, "q", "")
+    if q = "" then return "Search"
+    return "Search: " + q
 end function
 
 ' The header describes the tile or the page under the cursor, never a title the viewer is not looking at
