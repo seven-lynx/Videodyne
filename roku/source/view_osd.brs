@@ -32,7 +32,15 @@ sub renderOsd()
     ' on screen is a picture a viewer cannot see). Nothing of the node's own state is drawn here any more:
     ' that is the dev console's `[videodyne] live` line, not the television.
     if m.osdUntil <= localSeconds() and not m.paused and not m.buffering then
-        o.visible = false
+        ' The banner is down, and a break may still be on air: the pill is not part of the banner, so it is
+        ' drawn here too, from the server's `canSkip` alone. Without this branch the control existed for five
+        ' seconds after a key and then not at all, which is what a viewer looking at a break never forgave.
+        if skipPillUp() then
+            o.visible = true
+            drawSkipPill(o, m.theme)
+        else
+            o.visible = false
+        end if
         return
     end if
     o.visible = true
@@ -48,6 +56,22 @@ sub renderOsd()
     else
         drawLiveBanner(o, t, x + 24, y + 18, w - 48)
     end if
+    drawSkipPill(o, t)
+end sub
+
+' The Skip Ads pill, on its own: top right, where the phone puts it, for as long as the server says the
+' break on air may be cut. It reads no banner window in either direction - a pill a timeout can take down
+' is a pill a viewer cannot look for - and the frame around it is the focus a short OK presses. On this
+' channel that is the shape the up-next card already uses (handleOk answers a drawn control before the
+' transport), because no node here is focusable: MainScene.brs hands every key to one dispatcher.
+sub drawSkipPill(o as object, t as object)
+    if not skipPillUp() then return
+    w = 320
+    h = 56
+    x = 1920 - 48 - w
+    mkRect(o, x, 48, w, h, t.sel)
+    mkBorder(o, x, 48, w, h, t.frame, 4)
+    mkLine(o, x + 18, 48, w - 36, h, "Skip ads   OK", 24, t.selTxt)
 end sub
 
 sub drawLiveBanner(o as object, t as object, x as dynamic, y as dynamic, w as dynamic)
@@ -96,25 +120,14 @@ sub drawLiveBanner(o as object, t as object, x as dynamic, y as dynamic, w as dy
     else
         mkLine(o, x, y + 144, w, lineFor(16), hint, 16, t.dim)
     end if
-    ' The two cuts a held OK makes, each drawn only from the server's own answer: the advert break, then a
-    ' rotation's next track. They stand beside each other rather than over each other, and the sentence
-    ' after them describes whichever is up.
-    pillW = 300
-    pillX = x
-    said = ""
-    if m.canSkip then
-        mkRect(o, pillX, y + 182, pillW, 44, t.sel)
-        mkLine(o, pillX + 18, y + 182, pillW - 30, 44, "Skip ads   hold OK", 22, t.selTxt)
-        pillX = pillX + pillW + 12
-        said = "An advert break is on air on this channel."
-    end if
+    ' The next cut a held OK makes, drawn from the server's own answer: a rotation's next track. The break's
+    ' pill is not drawn here - it stands over the picture for as long as the break airs (drawSkipPill),
+    ' because the banner is up for five seconds and a break is not.
     if m.canNext then
-        mkRect(o, pillX, y + 182, pillW, 44, t.sel)
-        mkLine(o, pillX + 18, y + 182, pillW - 30, 44, "Next song   hold OK", 22, t.selTxt)
-        pillX = pillX + pillW + 12
-        if said = "" then said = "A track is on air with time left."
+        mkRect(o, x, y + 182, 300, 44, t.sel)
+        mkLine(o, x + 18, y + 182, 270, 44, "Next song   hold OK", 22, t.selTxt)
+        mkLine(o, x + 312, y + 182, w - 312, 44, "A track is on air with time left.", 18, t.accent)
     end if
-    if said <> "" then mkLine(o, pillX, y + 182, w - (pillX - x), 44, said, 18, t.accent)
 end sub
 
 sub drawVodBanner(o as object, t as object, x as dynamic, y as dynamic, w as dynamic)

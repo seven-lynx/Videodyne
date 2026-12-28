@@ -11,6 +11,14 @@ here.
 
 ## [Unreleased]
 
+- **A Roku draws Skip ads over the picture, and OK presses it.** The pill stood inside the info banner, which is
+  up for five seconds after a key, so a break that ran on offered nothing to press while the cut itself still
+  worked from a held OK nobody had been told about. It now stands at the top right for as long as the server says
+  the break may be cut, and a short OK presses it. No node in this channel is focusable - every key goes to one
+  dispatcher - so a focused button here is the shape the up-next card already uses, a drawn control that OK
+  answers before the transport; the guide moves to Back, which already brings it over the channel, and the held
+  OK still cuts the break. Proved by `node --test test/roku-client.test.js`.
+
 - **The TV draws Skip ads over the picture for as long as a break airs.** The pill stood inside the info
   banner, and the banner closes five seconds after a key, so a viewer looking at a break that ran on had
   nothing to press even though a held OK still cut it. It now stands at the top right of the picture from the

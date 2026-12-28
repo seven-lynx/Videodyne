@@ -98,6 +98,14 @@ function handleOk() as boolean
         playerTogglePause()
         return true
     end if
+    ' The Skip ads pill over a live picture is drawn, framed and waiting while a break airs, and OK presses
+    ' it here rather than opening the guide - the shape the card above already uses, because no node in this
+    ' channel is focusable (MainScene.brs). Back still brings the guide over the channel, so the press that
+    ' opened it is one key away, and the held OK cuts the break as it always did (onHold).
+    if skipPillUp() then
+        playerSkipAds()
+        return true
+    end if
     if m.mode = "library" then
         if m.libView = "grid" then
             if m.libCursor.tile < m.libItems.Count() then libOpenTile(m.libItems[m.libCursor.tile])
