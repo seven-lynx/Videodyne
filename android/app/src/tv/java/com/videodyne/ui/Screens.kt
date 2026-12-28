@@ -71,6 +71,7 @@ import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import com.videodyne.AppVm
 import com.videodyne.Assignments
+import com.videodyne.BandCell
 import com.videodyne.Channel
 import com.videodyne.ChannelFilter
 import com.videodyne.Clock
@@ -121,7 +122,11 @@ fun WbtvRoot(vm: AppVm) {
             val inGuide = vm.guideVisible
             val pvAlign = if (t.previewRight) Alignment.TopEnd else Alignment.TopStart
             val pvPad = Modifier.padding(start = 12.dp * u, end = 12.dp * u, top = (12f * u + titleH).dp).size(pvW.dp, pvH.dp)
-            PlayerSurface(vm, if (inGuide) Modifier.align(pvAlign).then(pvPad).border(2.dp, t.frame, RoundedCornerShape(3.dp)) else Modifier.fillMaxSize())
+            // No tune, no surface: the player is built on the first tune, so a first frame that draws the
+            // guide does not open a PlayerView for nothing (`159-android-perf/04`).
+            if (vm.playingId != null || vm.playingVod != null) {
+                PlayerSurface(vm, if (inGuide) Modifier.align(pvAlign).then(pvPad).border(2.dp, t.frame, RoundedCornerShape(3.dp)) else Modifier.fillMaxSize())
+            }
             if (vm.playingId == null && vm.playingVod == null && inGuide && vm.mode == Mode.GUIDE) {
                 Box(Modifier.align(pvAlign).then(pvPad), Alignment.Center) {
                     Text("Select a channel\nand press OK", color = t.dim, fontSize = (13 * u).sp)
@@ -322,12 +327,9 @@ private fun MusicPage(vm: AppVm, t: WbtvTheme, u: Float, modifier: Modifier) {
                         Box(Modifier.height(rowH).fillMaxWidth()) {
                             vm.bandCells(ch).forEachIndexed { j, cell ->
                                 val w = ((cell.end - cell.start) / 60.0 * px).coerceAtLeast(4.0)
-                                val past = cell.end <= vm.nowSec
-                                val now = !past && cell.start <= vm.nowSec
-                                val on = vm.bandCh == top + i && vm.bandCell == j
-                                BandBox(
-                                    t, u, x = xOf(cell.start), w = w, title = cell.title, at = Clock.hm(cell.start),
-                                    selected = on, past = past, live = now,
+                                LiveBandBox(
+                                    vm, cell, t, u, x = xOf(cell.start), w = w,
+                                    selected = vm.bandCh == top + i && vm.bandCell == j,
                                 )
                             }
                         }
@@ -375,6 +377,18 @@ private fun StationPlate(ch: Channel, on: Boolean, playing: Boolean, t: WbtvThem
 }
 
 /** One track's box on the band: the grid's cell, with the time it started where a cell carries its episode. */
+@Composable
+private fun LiveBandBox(vm: AppVm, cell: BandCell, t: WbtvTheme, u: Float, x: Float, w: Double, selected: Boolean) {
+    // The five-second tick moves a box's own state, not the page: this composable is the scope that reads
+    // the clock, so only the cells whose answer changed re-run (`159-android-perf/05`).
+    val past by remember(cell) { derivedStateOf { cell.end <= vm.nowSec } }
+    val now by remember(cell) { derivedStateOf { !past && cell.start <= vm.nowSec } }
+    BandBox(
+        t, u, x = x, w = w, title = cell.title, at = vm.bandLabel(cell),
+        selected = selected, past = past, live = now,
+    )
+}
+
 @Composable
 private fun BandBox(t: WbtvTheme, u: Float, x: Float, w: Double, title: String, at: String, selected: Boolean, past: Boolean, live: Boolean) {
     val gap = cellGap(t)

@@ -42,6 +42,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -696,7 +697,9 @@ private fun MusicBandRow(vm: AppVm, t: WbtvTheme, ch: Channel, onTune: (Int) -> 
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             itemsIndexed(cells, key = { i, cell -> "${cell.program}:$i" }) { _, cell ->
-                val on = cell.start <= vm.nowSec && cell.end > vm.nowSec
+                // The five-second tick re-derives this box alone, not the row it sits in
+                // (`159-android-perf/05`).
+                val on by remember(cell) { derivedStateOf { cell.start <= vm.nowSec && cell.end > vm.nowSec } }
                 Column(
                     Modifier.width(136.dp).clip(RoundedCornerShape(4.dp))
                         .background(if (on) t.cell2 else t.cell)
@@ -713,7 +716,7 @@ private fun MusicBandRow(vm: AppVm, t: WbtvTheme, ch: Channel, onTune: (Int) -> 
                         cell.title.ifBlank { "Untitled" }, color = t.txt, fontSize = 12.sp,
                         maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
-                    Text(Clock.hm(cell.start), color = t.dim, fontSize = 10.sp)
+                    Text(vm.bandLabel(cell), color = t.dim, fontSize = 10.sp)
                 }
             }
         }

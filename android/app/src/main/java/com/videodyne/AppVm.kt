@@ -29,9 +29,11 @@ import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import coil.request.ImageRequest
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -239,8 +241,12 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         store.onChange = { downloads = store.list(); syncRows() } // a kept film joins the shelf the moment its file lands
         store.onProgress = { item, have -> downloadArrived = downloadArrived + (item to have) }
         store.onFail = { d, why -> toast = "${d.title}: $why" }
-        downloads = store.list()
-        syncRows()
+        // `index.json` is read off Main. The list draws a frame later; the guide does not wait for it, and
+        // a kept film arriving still reaches `onChange` on the store's own scope (`159-android-perf/04`).
+        viewModelScope.launch {
+            downloads = withContext(Dispatchers.Default) { store.list() }
+            syncRows()
+        }
         connectivity.registerDefaultNetworkCallback(networkCallback)
     }
 
@@ -297,8 +303,17 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     // `DefaultDataSource` wraps the HTTP factory rather than replacing it: a channel and a stream are still
     // fetched over the network with the key as a header, and a film this device keeps is a `file:` uri that
     // only the file half of that resolver can open (`58-anod/a6`).
-    val player: ExoPlayer = ExoPlayer.Builder(app)
-        .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(app, http)))
+    // Built on the first tune, not in the constructor: opening the audio stack and the codecs is work the
+    // first frame has no use for while nothing is playing (`159-android-perf/04`). The first read is
+    // `tune`, on Main, and every earlier reader is guarded by `playingId`/`playingVod`.
+    private val playerRef = lazy { buildPlayer() }
+
+    /** The one player, built the first time something is tuned. */
+    val player: ExoPlayer get() = playerRef.value
+
+    @OptIn(UnstableApi::class)
+    private fun buildPlayer(): ExoPlayer = ExoPlayer.Builder(getApplication<Application>())
+        .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(getApplication<Application>(), http)))
         .setLivePlaybackSpeedControl(liveSpeed)
         .setAudioAttributes(
             AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true,
@@ -433,7 +448,10 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         // A viewer with no server gets the free channels every install carries, whether this start asks for
         // an address or not: the prompt is a screen over a guide that is already there, and Back leaves the
         // viewer on the catalog rather than on an empty grid. `FirstRun.asks` still asks once, and only once.
-        if (api.base.isEmpty()) loadCatalog()
+        if (api.base.isEmpty()) {
+            status = "Loading the free channels…"
+            viewModelScope.launch { loadCatalog() }
+        }
         val ask = FirstRun.asks(api.base, prefs.firstRunSeen)
         if (!prefs.firstRunSeen) prefs.firstRunSeen = true
         if (ask) {
@@ -503,8 +521,12 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
      * counts from the file's pinned epoch, so the guide and a player on two devices draw the same item in
      * the same slot. A viewer with no server has no ffmpeg, so a channel is one archive.org file.
      */
-    private fun loadCatalog() {
-        val file = runCatching { Catalog.read(getApplication()) }.getOrNull()
+    private suspend fun loadCatalog() {
+        // The asset is parsed off Main: on a fresh install this is the first frame's whole delay
+        // (`159-android-perf/04`). The state below is written back on the caller's dispatcher.
+        val file = withContext(Dispatchers.Default) {
+            runCatching { Catalog.read(getApplication()) }.getOrNull()
+        }
         if (file == null || file.schema != Catalog.SCHEMA || file.channels.isEmpty()) {
             // a missing or newer file is said out loud rather than drawn as an empty guide
             status = "The free channels are missing from this build · open Settings to add a server"
@@ -517,11 +539,11 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     }
 
     /** Rebuild the catalog's window around now: the half-hour-aligned left edge, and fourteen hours ahead. */
-    private fun buildCatalogGuide(initial: Boolean) {
+    private suspend fun buildCatalogGuide(initial: Boolean) {
         val file = catalogFile ?: return
         val now = serverClock.now()
         val from = (now.toLong() / 1800) * 1800 - 2 * 3600 // the same window `refresh` asks the server for
-        programmes = Catalog.guide(file, from.toDouble(), from + 14 * 3600.0)
+        programmes = withContext(Dispatchers.Default) { Catalog.guide(file, from.toDouble(), from + 14 * 3600.0) }
         epgFrom = from.toDouble()
         nowSec = now
         rebuildChannels()
@@ -828,6 +850,8 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
      * timestamps, so ExoPlayer's own liveOffset is unavailable; the window length minus the position works instead and grows while paused.
      */
     private fun edgeDistanceMs(): Long? {
+        // No tune, no player: asking an unbuilt one would construct it on whatever coroutine runs the tick.
+        if (playingId == null || playingVod != null) return null
         val d = player.duration
         return if (d != C.TIME_UNSET && player.isCurrentMediaItemLive) d - player.currentPosition else null
     }
@@ -897,12 +921,19 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     /** The music and radio channels in the filter, by the rule the chips use (`medium || kind`). */
     fun bandChannels(): List<Channel> = MusicBand.channels(channels)
 
-    /** One channel's boxes across the page's window: every programme's tracks, clipped and in time order. */
-    fun bandCells(ch: Channel): List<BandCell> {
-        val from = nowSec - MusicBand.BEFORE
-        val to = nowSec + MusicBand.AFTER
-        return programmes[ch.id].orEmpty().flatMap { MusicBand.cells(it, from, to) }.sortedBy { it.start }
-    }
+    private val bandSheet = BandCache()
+
+    /**
+     * One channel's boxes across the page's window: every programme's tracks, clipped and in time order.
+     * The answer is cached per (channel, window) and shared by the paint and the key handler, so asking
+     * for the same row twice - which `MusicPage` and `bandKey` do - sorts it once (`159-android-perf/05`).
+     */
+    fun bandCells(ch: Channel): List<BandCell> = bandSheet.cells(
+        ch, programmes, nowSec - MusicBand.BEFORE, nowSec + MusicBand.AFTER,
+    )
+
+    /** The start label a box draws, formatted once per start in the window. */
+    fun bandLabel(cell: BandCell): String = bandSheet.label(cell)
 
     /** The cursor lands on the first station's box on air. */
     private fun resetBandCursor() {
@@ -2359,7 +2390,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         // The callback sits on the system's own service and would outlive this view model: drop it first.
         connectivity.unregisterNetworkCallback(networkCallback)
         store.close()
-        player.release()
+        if (playerRef.isInitialized()) player.release()
         super.onCleared()
     }
 
