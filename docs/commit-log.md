@@ -22,7 +22,10 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
-| `d0a1b17` | 2026-12-27 | `no plan: gate-edit` | docs: the commit log's table, and the row for the squash this branch sits on |
+| `a828b30` | 2026-12-27 | `show: feat/android-perf` | an answer is parsed on IO, not on the frame that asked for it |
+| `5e091be` | 2026-12-27 | `show: feat/android-perf` | a held arrow walks a list instead of restarting it |
+| `b94c339` | 2026-12-27 | `show: feat/android-perf` | the TV library's shelves are keyed by themselves |
+| `42ec98f` | 2026-12-27 | `show: 158-roku-key-lag/01-perf-build-38` | feat/roku-perf-38: the Roku console lines are a build constant (#451) |
 | `81e411e` | 2026-12-27 | `show: feat/clients` | every install carries the free channels (#449) |
 | `1341419` | 2026-12-27 | `show: 156-first-run-asks-once/02-the-android-prompt-is-asked-once` | feat/clients: the server address is asked once (#448) |
 | `eba1184` | 2026-12-27 | `no plan: hotfix` | brand: a tray mark built for the taskbar, at 32 and 64 (#446) |
