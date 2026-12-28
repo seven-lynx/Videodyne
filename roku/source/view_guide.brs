@@ -424,7 +424,7 @@ sub drawRuler(g as object, t as object)
         tick = Int(from / 900) * 900
         while tick < from + w / px * 60
             at = x0 + (tick - from) / 60 * px
-            if at >= x0 and at < x0 + w - 60 then mkLine(g, at + 4, y, 96, lineFor(16), "| " + clockText(tick), 16, t.rulerTxt)
+            if at >= x0 and at < x0 + w - 60 then mkLine(g, at + 4, y, 140, lineFor(16), "| " + clockText(tick), 16, t.rulerTxt)
             tick = tick + 900
         end while
         ' one now line for every shown row: the station page's now is always fifteen minutes into its axis
@@ -436,7 +436,7 @@ sub drawRuler(g as object, t as object)
     while tick < m.viewStart + m.spanMin * 60
         if tick >= m.viewStart then
             at = x0 + (tick - m.viewStart) / 60 * pxPerMin
-            if at < x0 + w - 60 then mkLine(g, at + 4, y, 96, lineFor(16), "| " + clockText(tick), 16, t.rulerTxt)
+            if at < x0 + w - 60 then mkLine(g, at + 4, y, 140, lineFor(16), "| " + clockText(tick), 16, t.rulerTxt)
         end if
         tick = tick + 1800
     end while

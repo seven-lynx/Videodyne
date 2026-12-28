@@ -86,14 +86,16 @@ sub drawLiveBanner(o as object, t as object, x as dynamic, y as dynamic, w as dy
         name = ch.name
     end if
     mkLine(o, x, y, 140, lineFor(34), number, 34, t.sel)
-    mkLine(o, x + 150, y, w - 420, lineFor(30), name, 30, t.txt)
+    ' The name stops 20 px short of the state slot: the number box takes 150 px of the row's left end, and the
+    ' state starts at `w - 420`, so the name's own width is that offset less the 150 and the 20.
+    mkLine(o, x + 150, y, w - 590, lineFor(30), name, 30, t.txt)
     state = ""
     if m.paused then
         state = "PAUSED"
     else if m.behindSec > 20 then
         state = durText(m.behindSec) + " behind live"
     end if
-    if state <> "" then mkLine(o, x + w - 300, y, 300, lineFor(24), state, 24, t.sel)
+    if state <> "" then mkLine(o, x + w - 420, y, 420, lineFor(24), state, 24, t.sel)
     now = guideNow()
     at = now - m.behindSec
     cur = guideProgrammeAt(m.playingId, at)
@@ -109,8 +111,8 @@ sub drawLiveBanner(o as object, t as object, x as dynamic, y as dynamic, w as dy
         span = cur.end - cur.start
         if span < 1 then span = 1
         fraction = (at - cur.start) / span
-        mkBar(o, x, y + 96, w - 260, 10, fraction, t.dim, t.accent)
-        mkLine(o, x + w - 250, y + 86, 250, lineFor(16), left.ToStr() + " min left   until " + clockText(cur.end), 16, t.txt)
+        mkBar(o, x, y + 96, w - 450, 10, fraction, t.dim, t.accent)
+        mkLine(o, x + w - 440, y + 86, 440, lineFor(16), left.ToStr() + " min left   until " + clockText(cur.end), 16, t.txt)
     end if
     if nxt <> invalid then mkLine(o, x, y + 110, w, lineFor(16), "Next: " + textOf(fieldOf(nxt, "title", "")) + "   (" + clockText(nxt.start) + ")", 16, t.dim)
     hint = "Up / Down a channel  -  Left / Right 30 seconds  -  Play pauses  -  Replay the last channel  -  OK the guide  -  Back leaves"

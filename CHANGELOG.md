@@ -18,6 +18,13 @@ here.
   handled like that key: named recipients, no public link, and the key rotated after the round. Proved by
   `npm test` and a cold start in a scratch profile (`desktop/README.md`, *Build it yourself*).
 
+- **A Roku says the time the way a viewer reads it: `4:30 PM`, not `16:30`.** Every clock this channel draws came
+  from one function that read the television's own hours, so a box set to 24-hour time wrote `17:30` on the guide's
+  ruler, in the program's header and on the info banner. The channel now formats the hour itself - no leading
+  zero, `AM` or `PM` from the hour, midnight and noon as `12` - and the two ruler boxes and the banner's `min left`
+  line are wider, because the 12-hour string is longer than the one they clipped already. Proved by
+  `node --test test/roku-clock.test.js`.
+
 - **The phone's Skip ads pill clears the status bar and any display cutout.** The pill sat 12 dp from the top end of a
   window the app draws edge to edge, so on a phone with a notch the status bar and the cutout drew over it: drawn,
   pressable, and invisible. Its drop is now the taller of the two insets above the picture plus the margin the pane
