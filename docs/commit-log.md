@@ -22,6 +22,7 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `797e499` | 2026-12-28 | `no plan: hotfix` | docs/commit-log: the rows after the #462 squash (#463) |
 | `1740413` | 2026-12-28 | `no plan: hotfix` | docs/commit-log: the row for the #459 docs commit after the #460 squash (#461) |
 | `7a19080` | 2026-12-28 | `no plan: hotfix` | docs/commit-log: the rows for the #457 squash and the soft-subtitle step (#459) |
 | `49485cb` | 2026-12-28 | `show: feat/android-perf` | the first frame does not wait, and the station page sorts once (#457) |
@@ -31,6 +32,7 @@ person wrote are never overwritten by a subject line.
 | `ac00124` | 2026-12-28 | `show: 159-android-perf` | the TV library keyed, the arrow travels, the parse leaves the frame (#455) |
 | `f622859` | 2026-12-28 | `show: 07-atrk/10-a5-soft-beside-the-burn` | 10 - soft beside the burn-in path |
 | `9bca9b8` | 2026-12-28 | `show: 150-subtitle-list/02-android` | the info key opens a channel's track list, as it does a film's (#462) |
+| `28ee226` | 2026-12-28 | `show: 167-skip-ads-button-parity/01-tv-skip-pill` | 167-skip-ads-button-parity/01: the TV draws Skip ads over the picture (#464) |
 | `e5eaa8d` | 2026-12-27 | `show: 158-roku-key-lag/06-the-no-op-does-not-rebuild` | a press that moves the highlight stops rebuilding the strip (#454) |
 | `38a13e5` | 2026-12-27 | `show: docs/commit-log` | the row for the refill above |
 | `e5eb476` | 2026-12-27 | `show: docs/commit-log` | the rows for the three Android perf steps |
