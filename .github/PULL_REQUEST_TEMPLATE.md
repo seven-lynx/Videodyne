@@ -11,8 +11,10 @@ Owed: Why - <what is still open>. -->
 
 ## Steps
 
-<!-- The commits the branch carries, in order, each with the id it ended:
-- 45-body/01-skeleton: The body is the steps, and the proof under each -->
+<!-- The commits the branch carries, in order, each with the id it ended. A squash merge keeps only
+this body, so a line that starts with `*` and names the step is what `plan_log.py` reads into the
+commit log; a bullet with a sha in front of it is a row nobody can generate:
+* 45-body/01-skeleton: The body is the steps, and the proof under each -->
 
 ## Verification
 
