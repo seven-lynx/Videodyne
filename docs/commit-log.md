@@ -22,6 +22,7 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `d0a1b17` | 2026-12-27 | `no plan: gate-edit` | docs: the commit log's table, and the row for the squash this branch sits on |
 | `81e411e` | 2026-12-27 | `show: feat/clients` | every install carries the free channels (#449) |
 | `1341419` | 2026-12-27 | `show: 156-first-run-asks-once/02-the-android-prompt-is-asked-once` | feat/clients: the server address is asked once (#448) |
 | `eba1184` | 2026-12-27 | `no plan: hotfix` | brand: a tray mark built for the taskbar, at 32 and 64 (#446) |
