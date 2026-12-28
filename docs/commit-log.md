@@ -20,6 +20,8 @@ A claim is one of `show: <segment>/<step>`, `plan: <key>` or `no plan: <kind>`, 
 tokens section 7 defines. A row already here is kept verbatim by a refill, so a kind and a reason a
 person wrote are never overwritten by a subject line.
 
+| `ff93717` | 2026-12-27 | `show: 157-catalog-bundle/01-catalog` | feat/clients: every install carries the free channels |
+| `1341419` | 2026-12-27 | `show: 156-first-run-asks-once/02-the-android-prompt-is-asked-once` | feat/clients: the server address is asked once (#448) |
 | Commit | Date | Claim | What |
 |---|---|---|---|
 | `eba1184` | 2026-12-27 | `no plan: hotfix` | brand: a tray mark built for the taskbar, at 32 and 64 (#446) |
