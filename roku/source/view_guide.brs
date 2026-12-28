@@ -12,6 +12,10 @@
 sub renderGuide()
     g = m.guide
     if g = invalid then return
+    ' The clear is the pass build 38 could not see: it happened before the clock started, and Roku disposes
+    ' the removed children lazily, so its cost surfaced inside the first timed pass - `chips=1775` for a
+    ' strip of seven chips. It is timed on its own now, so every pass's number is the work that pass did.
+    perfDrawBegin()
     clearGroup(g)
     t = m.theme
     ' The picture is on a plane behind this layer, so the guide's background is painted around the hole the
@@ -20,7 +24,7 @@ sub renderGuide()
     hole = invalid
     if m.inHole then hole = guidePreviewRect(t)
     mkRectAround(g, 0, 0, 1920, 1080, hole, t.bg)
-    perfDrawBegin()
+    perfDrawMark("clear")
     drawChips(g, t)
     perfDrawMark("chips")
     drawHeader(g, t, hole)

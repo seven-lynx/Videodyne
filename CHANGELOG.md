@@ -11,6 +11,13 @@ here.
 
 ## [Unreleased]
 
+- **A Roku draw split can name the clear.** Build 38's `[perf] draw` put 1775 ms of a 1905 ms press in
+  `chips` while the strip is seven labels; the layer's teardown ran before the clock started, and Roku
+  disposes the removed children during the next scene-graph write, so the cost surfaced in the first timed
+  pass. The line now leads with `clear=`, timed across the pass that empties the layer and repaints the
+  background, so the strip's own cost is the number beside its name. Proved by
+  `node --test test/roku-perf.test.js`.
+
 - **A Roku measurement package can leave the console quiet.** The channel's two dev-console lines - one
   per remote press, one per second of picture - now go through `roku/source/perf.brs`, so a package packed
   with `bs_const=nodbg=true` carries neither and a key press can be timed with and without the console

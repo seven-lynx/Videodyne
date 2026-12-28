@@ -137,21 +137,36 @@ test('render() times the paint a key caused, and the boot times its first screen
     'the boot line is not printed after the first screen');
 });
 
-test('renderGuide marks the five drawing passes in the order it draws them', () => {
+test('renderGuide marks the clear and the five drawing passes in the order it draws them', () => {
+  // Build 38's split put 1775 ms of a 1905 ms press in `chips`, while the rows that create most of the
+  // layer cost 119. The clear was outside the clock and Roku disposes the removed children lazily, so the
+  // cost surfaced in the first timed pass instead of in its own. The pass that empties and repaints the
+  // background is now timed first, so `chips` can only carry the strip.
   const guide = code(read('source/view_guide.brs'));
   const body = guide.match(/^sub renderGuide\(\)[\s\S]*?\nend sub/m);
   assert.ok(body, 'source/view_guide.brs has no sub renderGuide()');
   const marks = [...body[0].matchAll(/perfDrawMark\("(\w+)"\)/g)].map((m) => m[1]);
-  assert.deepEqual(marks, ['chips', 'header', 'ruler', 'rows', 'footer'],
+  assert.deepEqual(marks, ['clear', 'chips', 'header', 'ruler', 'rows', 'footer'],
     'a drawing pass is untimed, misnamed or out of order');
+  assert.ok(body[0].indexOf('perfDrawBegin()') < body[0].indexOf('clearGroup(g)'),
+    'the draw clock starts after the clear, so the first pass pays for the teardown');
+  assert.ok(body[0].indexOf('clearGroup(g)') < body[0].indexOf('perfDrawMark("clear")'),
+    'the clear is never marked, so its cost lands in whichever pass runs next');
   const draws = ['drawChips', 'drawHeader', 'drawRuler', 'drawRows', 'drawGuideFooter'];
   draws.forEach((fn, i) => {
     assert.ok(body[0].indexOf(`${fn}(g, t`) >= 0, `renderGuide() does not draw ${fn}()`);
-    assert.ok(body[0].indexOf(`${fn}(g, t`) < body[0].indexOf(`perfDrawMark("${marks[i]}")`),
+    assert.ok(body[0].indexOf(`${fn}(g, t`) < body[0].indexOf(`perfDrawMark("${marks[i + 1]}")`),
       `${fn}() is marked before it draws`);
   });
-  assert.ok(body[0].indexOf('perfDrawBegin()') < body[0].indexOf('drawChips(g, t'),
-    'the draw clock starts after the first pass');
   assert.ok(body[0].lastIndexOf('perfDrawEnd()') > body[0].indexOf('drawGuideFooter(g, t'),
     'the last pass is never printed');
+});
+
+test('the draw line names the clear before the five passes', () => {
+  const perf = code(read('source/perf.brs'));
+  assert.match(perf, /print "\[perf\] draw clear=" \+ m\.perfClear\.ToStr\(\)/,
+    'the draw line does not begin with the clear pass, which is the one build 38 hid');
+  assert.match(perf, /if part = "clear" then m\.perfClear = m\.perfClear \+ ms/,
+    'perfDrawMark() has no clear pass to accumulate');
+  assert.match(perf, /m\.perfClear = 0/, 'perfDrawBegin() never resets the clear');
 });
