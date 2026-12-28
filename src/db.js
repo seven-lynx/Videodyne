@@ -324,7 +324,7 @@ const DEFAULTS = {
   lyrics: true,            // show lyrics (.lrc / .srt / .txt beside the file, or in its tags) on music radio
   popupsEnabled: false,    // Pop-Up-Video style trivia burned into music videos (POP); off until the owner asks for it
   language: 'eng',         // preferred language: its audio track is used, and its subtitles are burned in when a file has no audio in it
-  subtitleMode: 'foreign', // off | foreign (only when there is no audio in your language, plus forced subtitles) | always
+  subtitleMode: 'foreign', // off | soft (never burned: the player draws the rendition) | foreign (only when there is no audio in your language, plus forced subtitles) | always
   channelBug: true,        // small channel logo (or name) in the corner of programmes
   identsEnabled: false,    // a short generated station ident before each programme
   signOffEnabled: false,   // "closedown": a test card overnight, like old TV
@@ -371,7 +371,7 @@ const RANGES = {
   breakEveryMinutes: [5, 180], breakLengthMinutes: [0.5, 15], minChannelMinutes: [0, 1000], movieStudioMinFilms: [1, 1000],
   minTrackSeconds: [0, 3600], maxTrackSeconds: [1, 86400],
 };
-const ENUMS = { hwEncoder: ['auto', 'none', 'vaapi', 'nvenc', 'qsv', 'amf'], streamHeight: [480, 576, 720, 1080], subtitleMode: ['off', 'foreign', 'always'], radioStyle: ['classic', 'blur', 'bars'], language: ['eng', 'fre', 'ger', 'spa', 'ita', 'jpn', 'kor', 'chi', 'rus', 'por', 'dut', 'wel'], channelOverlap: ['multi', 'single'], duplicateItems: ['keep', 'oneCopy', 'preferLocal'] };
+const ENUMS = { hwEncoder: ['auto', 'none', 'vaapi', 'nvenc', 'qsv', 'amf'], streamHeight: [480, 576, 720, 1080], subtitleMode: ['off', 'soft', 'foreign', 'always'], radioStyle: ['classic', 'blur', 'bars'], language: ['eng', 'fre', 'ger', 'spa', 'ita', 'jpn', 'kor', 'chi', 'rus', 'por', 'dut', 'wel'], channelOverlap: ['multi', 'single'], duplicateItems: ['keep', 'oneCopy', 'preferLocal'] };
 const TIMES = new Set(['signOffFrom', 'signOffTo']);
 /** The value to store/use for this setting, or undefined if what was given is not usable. */
 export function fitSetting(key, v) {

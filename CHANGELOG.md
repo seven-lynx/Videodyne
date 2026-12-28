@@ -11,6 +11,12 @@ here.
 
 ## [Unreleased]
 
+- **Subtitles have a fourth mode that burns nothing.** `subtitleMode` takes `soft` beside `off`, `foreign` and
+  `always`: a viewer who picks it gets a clean picture, and the same text through the player's own subtitle
+  list - the CC control on a channel (the master publishes one rendition per text track) and a film's Subtitles
+  menu, which now opens on the preferred track instead of Off. The two burn-in modes and the default are
+  unchanged. Proved by `node --test test/settings.test.js test/vod.test.js`.
+
 - **The station page sorts a channel's tracks once per window, not once per row per tick.** `MusicPage` asked
   for every visible station's cells inside composition, and the key handler asked again; each call flattened,
   clipped and sorted that channel's programmes, and every box formatted its own start time. The boxes are now

@@ -53,6 +53,20 @@ test('booleans, enums and times are checked', () => {
   assert.equal(fitSetting('signOffFrom', 'junk'), undefined);
 });
 
+test('subtitle mode takes a fourth, soft, beside the two burn-in modes', () => {
+  // `soft` leaves the text to the player, whose CC control on a channel and menu on a film already draw it;
+  // the three modes that shipped keep their meaning, so a stored setting needs no migration.
+  assert.equal(fitSetting('subtitleMode', 'soft'), 'soft');
+  assert.equal(fitSetting('subtitleMode', 'foreign'), 'foreign');
+  assert.equal(fitSetting('subtitleMode', 'always'), 'always');
+  assert.equal(fitSetting('subtitleMode', 'off'), 'off');
+  assert.equal(fitSetting('subtitleMode', 'burn'), undefined, 'a word the setting never took is still refused');
+  const db = new DatabaseSync(':memory:');
+  db.exec('CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)');
+  setSettings(db, { subtitleMode: 'soft' });
+  assert.equal(getSettings(db).subtitleMode, 'soft', 'soft survives the round trip through the table');
+});
+
 test('a bad value never reaches the scheduler, even if one was stored earlier', () => {
   const db = new DatabaseSync(':memory:');
   db.exec('CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)');

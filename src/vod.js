@@ -600,7 +600,7 @@ export function shiftVtt(vtt, seconds) {
  * sidecar files first (each served as WebVTT at `url`), then the embedded text streams the probe already
  * sees (converted to WebVTT on demand); a bitmap subtitle a browser could not draw is not offered.
  * `defaults` is what `streams.select` would have chosen on its own: the preferred audio index, and the index
- * into `subs` of the default subtitle (null when the settings would burn none).
+ * into `subs` of the default subtitle (null when the settings would show none).
  */
 export async function tracksFor(db, id, f, pr = probe) {
   const n = Number(id);
@@ -623,16 +623,19 @@ export async function tracksFor(db, id, f, pr = probe) {
   const settings = getSettings(db);
   const c = info ? choose(info, settings) : { audio: 0, sub: null, pref: 'eng', spoken: true };
   const mode = settings.subtitleMode || 'foreign';
-  const want = mode !== 'off' && (c.sub != null || !c.spoken || mode === 'always');
+  // `soft` never burns, so the pipe is asked for no track; the page still opens on the one `always` would
+  // have picked, because that is the text the viewer asked to see - drawn by the player instead of the encoder.
+  const shown = info && mode === 'soft' ? choose(info, { ...settings, subtitleMode: 'always' }) : c;
+  const want = mode !== 'off' && (shown.sub != null || !shown.spoken || mode === 'always');
   let sub = null;
   if (want) {
-    const pref = c.pref || 'eng';
+    const pref = shown.pref || 'eng';
     let hit = sidecars.findIndex((s) => s.lang === pref && !s.forced);
     if (hit < 0) hit = sidecars.findIndex((s) => s.lang === pref);
     if (hit < 0) hit = sidecars.findIndex((s) => !s.lang);
     if (hit >= 0) sub = hit;
-    else if (c.sub != null) {
-      const at = subs.findIndex((s) => s.source === 'embedded' && s.index === c.sub);
+    else if (shown.sub != null) {
+      const at = subs.findIndex((s) => s.source === 'embedded' && s.index === shown.sub);
       if (at >= 0) sub = at;
     }
   }
