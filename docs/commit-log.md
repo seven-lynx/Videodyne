@@ -22,6 +22,7 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `8ec7e7a` | 2026-12-27 | `show: docs/commit-log` | the rows for the three Android perf steps |
 | `a828b30` | 2026-12-27 | `show: feat/android-perf` | an answer is parsed on IO, not on the frame that asked for it |
 | `5e091be` | 2026-12-27 | `show: feat/android-perf` | a held arrow walks a list instead of restarting it |
 | `b94c339` | 2026-12-27 | `show: feat/android-perf` | the TV library's shelves are keyed by themselves |
