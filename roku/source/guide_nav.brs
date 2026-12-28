@@ -168,6 +168,9 @@ sub guideStepFilter(delta as dynamic)
     ' The cursor lands on the stop it stepped to. A chip that is already the guide's filter lands without
     ' being applied again, so the wrap back onto it writes no setting and arms no rebuild.
     m.stripIdx = i
+    ' Another section is another thing to look at, and the sentence the last row said is about a tune this
+    ' stop cannot retry.
+    statusClear()
     if i < m.chips.Count() then guideSetFilter(m.chips[i].id)
 end sub
 

@@ -18,6 +18,13 @@ here.
   handled like that key: named recipients, no public link, and the key rotated after the round. Proved by
   `npm test` and a cold start in a scratch profile (`desktop/README.md`, *Build it yourself*).
 
+- **A Roku's failure sentence goes when the viewer leaves the row it was about.** `Could not start Dragnet. Press OK
+  to try it again.` is written when a tune gives up after twenty-five seconds, and it stayed on screen after Up into
+  the strip, Right to On demand and Select - painted over the library's own tiles, where nothing could dismiss it.
+  The status line now has one writer that dismisses it, called where the screen changes to the library or to
+  Settings and where the guide's strip steps to another section. OK on the failed row is unchanged: it tunes the
+  channel again, and a second failure says the same sentence. Proved by `node --test test/roku-status.test.js`.
+
 - **A Roku says the time the way a viewer reads it: `4:30 PM`, not `16:30`.** Every clock this channel draws came
   from one function that read the television's own hours, so a box set to 24-hour time wrote `17:30` on the guide's
   ruler, in the program's header and on the info banner. The channel now formats the hour itself - no leading

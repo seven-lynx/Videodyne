@@ -13,6 +13,9 @@ sub settingsInit()
 end sub
 
 sub settingsOpen()
+    ' A sentence about a tune that failed is not about this screen either: the row under the cursor here
+    ' changes the address, the key and the theme, and a failure it cannot explain sits across them.
+    statusClear()
     m.mode = "settings"
     m.guideVisible = true
     m.setIdx = settingsOpenRow()

@@ -25,6 +25,16 @@ sub render()
     perfRenderEnd()
 end sub
 
+' A sentence about a tune that failed belongs to the row that failed, and to nothing the viewer looks at
+' after leaving it: over the library's tiles `Could not start Dragnet. Press OK to try it again.` read as
+' if the tiles had failed, and nothing there could dismiss it (build 39,
+' `.videodyne-local/evidence/roku-overlap/findings.md` section 1). This is the one writer that dismisses the
+' status line, and it is called where a screen or a section changes. OK on the failed row is not one of
+' those: it tunes the channel again, and a second 25-second failure says the same sentence again.
+sub statusClear()
+    m.statusText = ""
+end sub
+
 sub renderNow()
     if m.theme = invalid then m.theme = themeById(m.themeId)
     ' One picture at a time is settled here, before any layer is drawn: the guide cuts its hole only while
