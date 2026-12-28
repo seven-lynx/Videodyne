@@ -22,7 +22,7 @@ const OUT = path.join(__dirname, 'payload');
 // (NsisTarget.js:553-556), so `!include "dep-pins.nsh"` resolves without an absolute path in the yml.
 const PINS = path.join(ROOT, 'desktop', 'build', 'dep-pins.nsh');
 const NODE_NAME = process.platform === 'win32' ? 'node.exe' : 'node';
-// main.js:565-568 (startEmbedded) looks for this exact name, so a machine that has the font elsewhere can point at it.
+// main.js:573-576 (startEmbedded) looks for this exact name, so a machine that has the font elsewhere can point at it.
 const FONT_NAME = 'DejaVuSans-Bold.ttf';
 // The three root files every installer and package carries (RR-30): the license, the notice, and the
 // third-party list the build ships beside them.
@@ -53,7 +53,7 @@ function plan(o = {}) {
   const font = [o.fontSource, process.env.VIDEODYNE_FONT_SOURCE, ...FONT_SOURCES].filter(Boolean).find((f) => exists(f));
   steps.push(font
     ? { what: 'font', from: font, to: path.join(out, 'fonts', FONT_NAME) }
-    : { what: 'font', from: null, to: null, skipped: `no ${FONT_NAME} on this machine, so the window takes the system font (main.js:565-568)` });
+    : { what: 'font', from: null, to: null, skipped: `no ${FONT_NAME} on this machine, so the window takes the system font (main.js:573-576)` });
   return steps;
 }
 

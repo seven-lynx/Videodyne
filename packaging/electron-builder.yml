@@ -45,16 +45,21 @@ files:
   # blank page at launch - the same failure `wizard/` and `ffmpeg.js` had before D4
   - update.js
   - localbuild.js
+  # the profile a build that already knows the server seeds (desktop/seed.js); main.js requires it
+  - seed.js
   # the HTTPS listener's own rules (#259): main.js requires it, and the same blank-page failure applies
   - tls.js
   - wizard/**/*
   # the tray's own image. `build/` is buildResources and is not packed (it names the .exe icon), so a
   # tray built from `build/icon.png` was an empty image at runtime and a blank space on the taskbar.
   - assets/**/*
+  # a beta build's seed: the profile a first run would have written, put here before packing and read once
+  # when the profile is empty (desktop/seed.js). A release checkout has no such file, so nothing is packed.
+  - beta-seed.json
   - package.json
 
 # The server the window can carry. `to: payload` is the layout desktop/embedded.js:78-84 resolves against
-# `resources/`, and `fonts/` is where `startEmbedded` (`desktop/main.js:565-622`) looks for the DejaVu the drawtext filters need.
+# `resources/`, and `fonts/` is where `startEmbedded` (`desktop/main.js:573-630`) looks for the DejaVu the drawtext filters need.
 extraResources:
   - from: ../packaging/payload
     to: payload

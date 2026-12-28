@@ -11,6 +11,13 @@ here.
 
 ## [Unreleased]
 
+- **A desktop build can arrive already knowing its server.** `beta-seed.json` beside the packed `main.js` is the
+  profile a first run writes, so a window built for one person opens their library on the first start instead
+  of asking for an address; an empty or unreadable file is the plain first run, and a release checkout has no
+  such file to pack. It names the same address a browser tab would be given, so the build carrying it is
+  handled like that key: named recipients, no public link, and the key rotated after the round. Proved by
+  `npm test` and a cold start in a scratch profile (`desktop/README.md`, *Build it yourself*).
+
 - **The phone's Skip ads pill clears the status bar and any display cutout.** The pill sat 12 dp from the top end of a
   window the app draws edge to edge, so on a phone with a notch the status bar and the cutout drew over it: drawn,
   pressable, and invisible. Its drop is now the taller of the two insets above the picture plus the margin the pane
