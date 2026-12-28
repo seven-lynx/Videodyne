@@ -40,6 +40,7 @@ import com.videodyne.Episode
 import com.videodyne.InfoAction
 import com.videodyne.InfoActions
 import com.videodyne.LibItem
+import com.videodyne.LibKeys
 import com.videodyne.LibView
 import com.videodyne.OdNav
 import com.videodyne.Rail
@@ -162,7 +163,7 @@ private fun LibRails(vm: AppVm, t: WbtvTheme, u: Float, modifier: Modifier) {
                 }
                 LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
                     if (hero != null) item("hero") { Hero(vm, t, u, hero.first, hero.second, lit = row == OdNav.HERO) }
-                    itemsIndexed(vm.libRows) { i, rail -> RailRow(vm, t, u, rail, i) }
+                    itemsIndexed(vm.libRows, key = { i, rail -> LibKeys.rail(i, rail.id) }) { i, rail -> RailRow(vm, t, u, rail, i) }
                     // with a shelf drawn, an unreachable server is one line under it rather than the whole screen
                     vm.libError?.let { why ->
                         item("why") { Text(why, color = t.dim, fontSize = (11 * u).sp, modifier = Modifier.padding(12.dp * u)) }
@@ -220,7 +221,7 @@ private fun RailRow(vm: AppVm, t: WbtvTheme, u: Float, rail: Rail, index: Int) {
             Text(if (on) "INFO  see all" else "${rail.items.size} titles", color = t.dim, fontSize = (10.5f * u).sp)
         }
         LazyRow(state = state, horizontalArrangement = Arrangement.spacedBy(8.dp * u), modifier = Modifier.fillMaxWidth()) {
-            itemsIndexed(rail.items) { i, row -> Tile(vm, t, u, row, selected = on && vm.libCursor.tile == i) }
+            itemsIndexed(rail.items, key = { _, row -> LibKeys.tile(row) }) { i, row -> Tile(vm, t, u, row, selected = on && vm.libCursor.tile == i) }
         }
     }
 }

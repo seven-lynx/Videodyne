@@ -19,6 +19,12 @@ here.
   of two nodes over it, and the bar is rebuilt only when that key moves. A press that moves no section writes
   no field at all. Proved by `node --test test/roku-perf.test.js test/roku-client.test.js`.
 
+- **The TV library's shelves keep their place.** The library's two lists were unkeyed, so a shelf was known by
+  its position: when a download landed or the watchlist moved a film, the shelf that took an index inherited
+  the scroll state of the shelf that held it before, and the wrong row opened half scrolled. Both lists are
+  now keyed by the rail's own id and the row's own key, with the position as the fallback only for a shelf the
+  server named nothing. Proved by `android\gradlew.bat -p android :app:testTvDebugUnitTest`.
+
 - **A Roku cursor move paints a selection, not the guide.** The guide's layer was emptied and rebuilt on
   every remote press - around a hundred and seventy nodes, including the full-screen background around the
   picture plane - so a Down on the TV page cost about 1.9 s even though the cursor moved one row. The layer
