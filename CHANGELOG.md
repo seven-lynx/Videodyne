@@ -11,6 +11,14 @@ here.
 
 ## [Unreleased]
 
+- **The TV draws Skip ads over the picture for as long as a break airs.** The pill stood inside the info
+  banner, and the banner closes five seconds after a key, so a viewer looking at a break that ran on had
+  nothing to press even though a held OK still cut it. It now stands at the top right of the picture from the
+  server's `canSkip` alone - a channel rather than a film, and no guide or settings screen over it - and the
+  banner no longer draws a copy of its own. A focusable ring of its own is not built: nothing under the
+  picture holds focus, and the held OK is still the one press. Proved by
+  `android\gradlew.bat -p android :app:testTvDebugUnitTest`.
+
 - **The TV's info button opens a channel's subtitles and audio.** It did on a film and did not on a channel:
   the list answered `KEYCODE_MENU` alone, and the button a remote labels Info (`KEYCODE_INFO`, and
   `KEYCODE_BUTTON_Y` on some) only flashed the banner, so the languages a channel carries had no way in.

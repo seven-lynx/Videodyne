@@ -81,6 +81,7 @@ import com.videodyne.MusicBand
 import com.videodyne.Pairing
 import com.videodyne.Programme
 import com.videodyne.R
+import com.videodyne.SkipPill
 import com.videodyne.Themes
 import com.videodyne.VodRules
 import com.videodyne.WbtvTheme
@@ -134,6 +135,7 @@ fun WbtvRoot(vm: AppVm) {
             }
 
             Osd(vm, t, u)
+            SkipPillLayer(vm, t, u)
             if (vm.upNext != null && vm.playingVod != null && !vm.guideVisible) UpNextCard(vm, t, u)
             if (vm.vodMenu && !vm.guideVisible && (vm.playingVod != null || vm.playingId != null)) VodTracksMenu(vm, t, u)
             val loading = vm.status?.startsWith("Loading") == true
@@ -631,19 +633,6 @@ private fun Osd(vm: AppVm, t: WbtvTheme, u: Float) {
                 } else Text("Adverts and announcements", color = t.txt, fontSize = (16 * u).sp, fontWeight = FontWeight.Bold)
                 if (nextTrk != null) Text("Next: ${nextTrk.title}   (${Clock.hm(nextTrk.start)})", color = t.dim, fontSize = (14 * u).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 else if (next != null) Text("Next: ${next.title}   (${Clock.hm(next.start)})", color = t.dim, fontSize = (14 * u).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (vm.canSkip) {
-                    // the pill is drawn only from the server's own `canSkip`: a break airing, both advert
-                    // switches on, and at least two seconds left - so it is never drawn over a programme
-                    Row(
-                        Modifier.padding(top = 6.dp * u).clip(RoundedCornerShape(50)).background(t.sel.copy(alpha = .78f))
-                            .padding(horizontal = 14.dp * u, vertical = 4.dp * u),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp * u),
-                    ) {
-                        Text("⏭  Skip ads", color = t.selTxt, fontSize = (15 * u).sp, fontWeight = FontWeight.Bold)
-                        Text("hold OK", color = t.selTxt.copy(alpha = .85f), fontSize = (11 * u).sp)
-                    }
-                }
                 if (vm.canNext) {
                     // a rotation's next track, from the same answer's own `canNext`: a music or radio channel,
                     // a track on air with time left, and nobody else's schedule to touch
@@ -666,6 +655,36 @@ private fun Osd(vm: AppVm, t: WbtvTheme, u: Float) {
                 else Text("INFO opens the subtitles and audio this channel carries", color = t.dim, fontSize = (12 * u).sp)
                 Text("Back leaves the channel  ·  OK opens the guide", color = t.dim, fontSize = (12 * u).sp)
             }
+        }
+    }
+}
+
+// ------------------------------------------------------------------ Skip Ads, over the picture
+
+/**
+ * The Skip Ads pill, drawn over the picture for as long as the server says the break on air may be cut.
+ *
+ * It does not live in the banner. `Osd()` draws for five seconds after a key and then returns, so a pill
+ * inside it went away while the break ran on, and the only press left was a held OK nobody was told
+ * about. `SkipPill.visible` is the rule - `canSkip`, a channel rather than a film, and no screen over the
+ * picture - and it takes no banner window in either direction. The press stays the held OK
+ * `AppVm.playerKey` already answers: nothing under the picture holds Compose focus, so a ring of its own
+ * is `167-skip-ads-button-parity/02-tv-skip-focus`, which waits on the owner.
+ */
+@Composable
+private fun SkipPillLayer(vm: AppVm, t: WbtvTheme, u: Float) {
+    val covered = vm.guideVisible || vm.showSettings
+    if (!SkipPill.visible(vm.canSkip, vm.playingId != null && vm.playingVod == null, covered)) return
+    Box(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.align(Alignment.TopEnd).padding(top = 24.dp * u, end = 48.dp * u)
+                .clip(RoundedCornerShape(50)).background(t.sel.copy(alpha = .78f))
+                .padding(horizontal = 18.dp * u, vertical = 8.dp * u),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp * u),
+        ) {
+            Text("Skip ads", color = t.selTxt, fontSize = (18 * u).sp, fontWeight = FontWeight.Bold)
+            Text(SkipPill.hint(focusable = false), color = t.selTxt.copy(alpha = .85f), fontSize = (12 * u).sp)
         }
     }
 }
