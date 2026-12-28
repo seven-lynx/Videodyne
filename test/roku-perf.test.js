@@ -184,19 +184,71 @@ test('a cursor move redraws the header and the selection, and no layer section',
     'the rows key does not carry the painted window, so a scroll across the page would not rebuild it');
   assert.doesNotMatch(line('rows'), /guideProgKey|m\.detailRev/,
     'a rows rebuild is charged for the selection, which is the overlay\'s work');
-  assert.doesNotMatch(line('chips'), /guideProgKey|m\.detailRev/,
-    'a chip rebuild is charged for the selection, which is the overlay\'s work');
+  assert.doesNotMatch(line('strip'), /guideProgKey|m\.detailRev/,
+    'a bar rebuild is charged for the selection, which is the overlay\'s work');
   assert.match(line('header'), /\bsel\b/, 'the header does not follow the selected programme');
   assert.match(line('sel'), /\bsel\b/, 'the overlay does not follow the selected programme');
-  assert.match(line('chips'), /m\.stripIdx/, 'the strip does not follow its cursor');
+  assert.doesNotMatch(line('strip'), /m\.stripIdx/,
+    'the bar carries the cursor, so a press that moves only the highlight rebuilds its labels');
+  assert.match(line('stripSel'), /m\.stripIdx/, 'the strip overlay does not follow its cursor');
 
   const render = guide.match(/^sub renderGuide\(\)[\s\S]*?\nend sub/m)[0];
-  for (const part of ['bg', 'chips', 'header', 'ruler', 'rows', 'footer', 'sel', 'status']) {
+  for (const part of ['bg', 'strip', 'stripSel', 'header', 'ruler', 'rows', 'footer', 'sel', 'status']) {
     assert.match(render, new RegExp(`if ks\\.${part} <> m\\.guideKeys\\.${part} then`),
       `renderGuide() rebuilds ${part} without asking whether it changed`);
   }
   assert.match(render, /clearGroup\(m\.guideSel\)[\s\S]*drawGuideSelection\(m\.guideSel, t\)/,
     'the overlay is not the group a cursor move empties and refills');
+});
+
+test('the strip is a bar and an overlay, and a key that moves neither marks nothing dirty', () => {
+  // Build 39's first press after a paint that had rebuilt the strip cost 2264 ms with `chips=2261`: the bar's
+  // labels had not changed, only the stop under the cursor. The bar's key is the chip set, the width and the
+  // first chip it draws; the cursor and the strip's own focus are the overlay's, which is two nodes.
+  const brs = loadFunctions(read('source/view_guide.brs'), ['guideStripKey', 'guideStripSelKey'], {
+    guideFlag: (v) => (v === true ? '1' : '0'),
+  });
+  const keys = (state) => ({
+    strip: brs.guideStripKey(state.base, state.labels, state.width, state.start),
+    sel: brs.guideStripSelKey(state.base, state.stripIdx, state.focus),
+  });
+  const bar = { base: 'dark', labels: 'All 19;TV 4;Radio 2;', width: 1824, start: 0, stripIdx: 0, focus: false };
+  const still = keys(bar);
+  assert.deepEqual(keys({ ...bar }), still, 'a press that changes nothing does not change either key');
+
+  const moved = keys({ ...bar, stripIdx: 2 });
+  assert.equal(moved.strip, still.strip, 'a cursor move marks the bar dirty');
+  assert.notEqual(moved.sel, still.sel, 'the overlay does not follow the cursor');
+
+  const entered = keys({ ...bar, focus: true });
+  assert.equal(entered.strip, still.strip, 'entering the strip marks the bar dirty');
+  assert.notEqual(entered.sel, still.sel, 'the overlay does not carry the strip focus');
+
+  assert.notEqual(keys({ ...bar, labels: 'All 20;TV 4;Radio 2;' }).strip, still.strip,
+    'a channel that moved one chip\'s count is a different bar');
+  assert.notEqual(keys({ ...bar, width: 1700 }).strip, still.strip,
+    'a narrower bar draws different labels');
+  assert.notEqual(keys({ ...bar, start: 1 }).strip, still.strip,
+    'a bar scrolled onto another chip is a different bar');
+  assert.notEqual(keys({ ...bar, base: 'light' }).strip, still.strip,
+    'a theme change repaints the bar');
+});
+
+test('the strip bar and its overlay are two groups, drawn in the press', () => {
+  const guide = code(read('source/view_guide.brs'));
+  assert.match(guide, /m\.guideChipSel = g\.CreateChild\("Group"\)/,
+    'the strip has no overlay group of its own');
+  const render = guide.match(/^sub renderGuide\(\)[\s\S]*?\nend sub/m)[0];
+  assert.match(render, /if ks\.strip <> m\.guideKeys\.strip then[\s\S]*?clearGroup\(m\.guideChips\)[\s\S]*?drawChips\(m\.guideChips, t\)/,
+    'the bar is drawn by a key of its own');
+  assert.match(render, /clearGroup\(m\.guideChipSel\)[\s\S]*?drawChipSel\(m\.guideChipSel, t\)/,
+    'the overlay is not the group a cursor move empties and refills');
+  const rebuild = render.match(/if ks\.strip <> m\.guideKeys\.strip then[\s\S]*?end if/)[0];
+  assert.match(rebuild, /m\.guideKeys\.stripSel = ks\.stripSel/,
+    'a bar rebuild leaves the overlay holding a key for nodes it no longer sits on');
+  const overlay = render.match(/if ks\.stripSel <> m\.guideKeys\.stripSel then[\s\S]*?end if/)[0];
+  assert.doesNotMatch(overlay, /drawChips\(/,
+    'a press that moves the cursor alone redraws the whole bar');
 });
 
 test('the first painted row keeps the cursor three rows down and inside the page', () => {
