@@ -1,0 +1,17 @@
+{
+ "epoch": 0,
+ "runtimes": [100, 200, 300],
+ "cases": [
+  {"at": 0, "index": 0, "start": 0, "end": 100},
+  {"at": 99, "index": 0, "start": 0, "end": 100},
+  {"at": 100, "index": 1, "start": 100, "end": 300},
+  {"at": 299, "index": 1, "start": 100, "end": 300},
+  {"at": 300, "index": 2, "start": 300, "end": 600},
+  {"at": 599, "index": 2, "start": 300, "end": 600},
+  {"at": 600, "index": 0, "start": 600, "end": 700},
+  {"at": 601, "index": 0, "start": 600, "end": 700},
+  {"at": 900, "index": 2, "start": 900, "end": 1200},
+  {"at": -1, "index": 2, "start": -300, "end": 0},
+  {"at": -301, "index": 1, "start": -500, "end": -300}
+ ]
+}

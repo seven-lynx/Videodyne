@@ -11,6 +11,17 @@ here.
 
 ## [Unreleased]
 
+- **A television with no server still has channels.** The public-domain starter packs now ship inside both
+  Android apps as `assets/catalog.json`, written from `src/starters/` by `node tools/catalog.mjs`, and a
+  viewer who has not added a server lands on them: the same channel page, the same chips and the same now
+  line, one channel per pack, and the twenty-one `live` packs are left out because they need yt-dlp. A
+  channel plays what the pinned schedule says is on air, straight from `archive.org/download/<id>/<file>`,
+  and the next row follows when the file ends - no server, no playlist and no encoder. Every client counts
+  from the epoch in that file, so two devices agree about what 9:40 PM is playing, and an address is still a
+  deliberate act: the first start asks once and **Settings** opens it afterwards. Proved by
+  `node --test test/catalog.test.js test/android-catalog.test.js`, `CatalogTest` on both Android test tasks,
+  and `assets/catalog.json` listed inside both debug APKs.
+
 - **The server address is a first-run question, not a launch screen.** Every client that has no address
   opened its settings screen on every start: the Roku's boot sent a channel to Settings whenever
   `apiBase()` was empty, and the TV and phone apps opened it whenever `apiBase` was empty in `AppVm.init`,

@@ -29,6 +29,15 @@ refused key has always meant exactly that. A client that knows its own model sen
 `name` (Android's `Build.MODEL`, Roku's `roDeviceInfo.GetModel()`), so the row reads the set's name
 rather than its user-agent.
 
+**The Android apps carry the free channels.** The starter packs (`docs/STARTER.md`) are also written to
+`assets/catalog.json` and shipped inside both APKs, so a television or a phone with no server to reach
+is not an empty guide: the guide is the twenty-one public-domain packs, drawn by the same channel page,
+the same chips and the same now line it draws a server's channels with. Tapping a channel plays the row
+the pinned schedule says is on air, straight from `https://archive.org/download/<id>/<file>` - no
+playlist, no encoder and no ffmpeg, which is why the catalog holds no `live` pack. A row's end moves to
+the next one. The address is still a deliberate act: the first start asks once (#448) and **Settings**
+opens it afterwards, and a server that answers replaces the catalog with its own channels.
+
 ## What each client actually calls
 
 Measured from the source, not from intent:

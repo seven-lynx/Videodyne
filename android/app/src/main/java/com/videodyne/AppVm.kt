@@ -99,6 +99,14 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
      * look at `server`: a viewer who skipped the prompt and opens Settings later gets the plain screen.
      */
     var firstRun by mutableStateOf(false)
+    /**
+     * The free channels, read from the APK's own assets. Non-null is the whole of "this guide is the
+     * bundled catalog": there is no server to ask, so the packs stand in for its channel list and a
+     * channel plays straight from archive.org (`Catalog`, `tools/catalog.mjs`).
+     */
+    private var catalogFile: CatalogFile? = null
+    /** The archive.org identifier of the item a catalog channel is playing, so its end moves to the next. */
+    private var catalogItemId: String? = null
     /** The server just joined by a PIN or a key. Read by both settings screens, and by the phone to leave. */
     var justConnected by mutableStateOf<String?>(null)
     /**
@@ -336,6 +344,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
                 // the end of an episode: a card naming the one after it, over the stopped picture. Nothing
                 // plays by itself - a file is something the viewer asks for - so the card waits for a press.
                 if (state == Player.STATE_ENDED) {
+                    if (playingVod == null && playingId != null && api.base.isEmpty()) { advanceCatalog(); return }
                     val v = playingVod
                     val next = UpNext.card(v?.item ?: 0, vodNext, nextUpFor)
                     if (v != null && next != null) {
@@ -380,7 +389,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             }
         }
         viewModelScope.launch { while (true) { delay(5000); nowSec = serverClock.now() } }
-        viewModelScope.launch { while (true) { delay(5 * 60_000L); if (api.base.isNotEmpty()) refresh(false) } }
+        viewModelScope.launch { while (true) { delay(5 * 60_000L); if (api.base.isNotEmpty()) refresh(false) else if (catalogFile != null) buildCatalogGuide(false) } }
         // a file reports its place every ten seconds, so a title watched here resumes in the browser too -
         // the cadence the web client keeps (`public/app.js:660-668`)
         viewModelScope.launch {
@@ -413,14 +422,16 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         // The address prompt belongs to the very first start of an install, not to every start that has
         // no server: the flag is kept before the screen opens, so Back on it lands on the guide and the
         // next launch does not ask again (FirstRun.asks). A configured server is read as before.
+        // A viewer with no server gets the free channels every install carries, whether this start asks for
+        // an address or not: the prompt is a screen over a guide that is already there, and Back leaves the
+        // viewer on the catalog rather than on an empty grid. `FirstRun.asks` still asks once, and only once.
+        if (api.base.isEmpty()) loadCatalog()
         val ask = FirstRun.asks(api.base, prefs.firstRunSeen)
         if (!prefs.firstRunSeen) prefs.firstRunSeen = true
         if (ask) {
             firstRun = true
             showSettings = true
-        } else if (api.base.isEmpty()) {
-            status = "No server yet — open Settings when you want to add one."
-        } else {
+        } else if (api.base.isNotEmpty()) {
             viewModelScope.launch { refresh(true) }
         }
     }
@@ -474,6 +485,45 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         }.onSuccess { connected = api.base }.onFailure {
             connected = null
             status = Api.describe(it, api.base)
+        }
+    }
+
+    /**
+     * The guide from the bundled catalog: the packs as channels, and their rows as programmes.
+     *
+     * This is the whole of the no-server guide. Nothing here reads a clock of its own - `Catalog.airingAt`
+     * counts from the file's pinned epoch, so the guide and a player on two devices draw the same item in
+     * the same slot. A viewer with no server has no ffmpeg, so a channel is one archive.org file.
+     */
+    private fun loadCatalog() {
+        val file = runCatching { Catalog.read(getApplication()) }.getOrNull()
+        if (file == null || file.schema != Catalog.SCHEMA || file.channels.isEmpty()) {
+            // a missing or newer file is said out loud rather than drawn as an empty guide
+            status = "The free channels are missing from this build · open Settings to add a server"
+            return
+        }
+        catalogFile = file
+        allChannels = file.channels.mapIndexed { i, pack -> Catalog.channel(i, pack) }
+        status = null
+        buildCatalogGuide(initial = true)
+    }
+
+    /** Rebuild the catalog's window around now: the half-hour-aligned left edge, and fourteen hours ahead. */
+    private fun buildCatalogGuide(initial: Boolean) {
+        val file = catalogFile ?: return
+        val now = serverClock.now()
+        val from = (now.toLong() / 1800) * 1800 - 2 * 3600 // the same window `refresh` asks the server for
+        programmes = Catalog.guide(file, from.toDouble(), from + 14 * 3600.0)
+        epgFrom = from.toDouble()
+        nowSec = now
+        rebuildChannels()
+        if (initial) {
+            val idx = channels.indexOfFirst { it.id == prefs.lastChannel }
+            setSel(nav.atNow(idx.coerceAtLeast(0), nowSec), snapView = true)
+            if (autoTuneOnLaunch) { if (idx >= 0) tune(idx, fullscreen = true) else guideVisible = true }
+        } else {
+            val keep = programmes[channels.getOrNull(sel.ch)?.id]?.firstOrNull { it.id == sel.prog?.id }
+            setSel(if (keep != null) Sel(sel.ch, keep) else nav.atNow(sel.ch, nowSec), snapView = false)
         }
     }
 
@@ -678,9 +728,50 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         paused = false; behindSec = 0.0
         canNext = false
         liveSpeed.held = false
+        val file = catalogFile
+        if (api.base.isEmpty() && file != null) {
+            // no server and no ffmpeg: the channel is one pinned archive.org file, and the schedule says
+            // which one is on air. A progressive MP4 is not live, so the pause, seek and edge arithmetic
+            // above all read it correctly as a file with its own clock.
+            val pack = file.channels.getOrNull(channelId - Catalog.ID_BASE - 1)
+            val air = pack?.let { Catalog.airingAt(it, serverClock.now(), file.epoch) }
+            if (air == null) {
+                playingId = null; buffering = false
+                status = "Nothing is on this channel"
+                return
+            }
+            playCatalog(air.item, channelId)
+            return
+        }
         player.setMediaItem(LiveRules.liveItem(api.liveUrl(channelId, viewer)))
         player.prepare()
         player.playWhenReady = true
+    }
+
+    /** One catalog item on the player, from the download address its identifier and file build. */
+    private fun playCatalog(item: CatalogItem, channelId: Int) {
+        catalogItemId = item.id
+        player.setMediaItem(MediaItem.fromUri(Catalog.url(item)))
+        player.prepare()
+        player.playWhenReady = true
+    }
+
+    /**
+     * A catalog item ended: the next one starts.
+     *
+     * The schedule's slot should end with the file, but a runtime measured by archive.org can be a few
+     * seconds off, so this asks the schedule first - if the clock already moved on, that is the item to
+     * play - and falls back to the next row of the pack when the file ended inside its own slot.
+     */
+    private fun advanceCatalog() {
+        val id = playingId ?: return
+        val file = catalogFile ?: return
+        val pack = file.channels.getOrNull(id - Catalog.ID_BASE - 1) ?: return
+        if (pack.items.isEmpty()) return
+        val air = Catalog.airingAt(pack, serverClock.now() + 1.0, file.epoch)
+        val next = if (air != null && air.item.id != catalogItemId) air.item
+        else pack.items[(pack.items.indexOfFirst { it.id == catalogItemId } + 1).mod(pack.items.size)]
+        playCatalog(next, id)
     }
 
     /**
@@ -693,6 +784,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
      */
     private fun holdChannel() {
         val id = playingId ?: return
+        if (api.base.isEmpty()) return // a catalog file has no server to hold an encoder for
         viewModelScope.launch { runCatching { api.hold(id, viewer) } }
     }
 
@@ -702,7 +794,8 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         skipResumeAtMs = 0
         liveSpeed.held = false
         canNext = false
-        playingId?.let { id -> viewModelScope.launch { api.leave(id, viewer) } }
+        catalogItemId = null
+        playingId?.let { id -> if (api.base.isNotEmpty()) viewModelScope.launch { api.leave(id, viewer) } }
     }
 
     /**
@@ -734,9 +827,16 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     // ---- pause / rewind live TV (the server keeps a rolling buffer) ------------------------
     fun togglePause() { if (playingId != null || playingVod != null) player.playWhenReady = !player.playWhenReady }
 
+    /**
+     * Whether what is playing is the server's live channel. A kept film and a catalog file are both
+     * finished things, so the live-only rules - the edge, the pause hold, the 1.2x band - stay off them.
+     */
+    private val liveChannel: Boolean get() = playingVod == null && playingId != null && catalogItemId == null
+
     fun goLive() {
         if (playingVod != null) return // a file has no live edge to return to
         if (playingId == null) return
+        if (!liveChannel) { player.playWhenReady = true; osdUntil = System.currentTimeMillis() + 4500; return } // a catalog file resumes where it is; there is no edge to return to
         player.seekToDefaultPosition(); player.playWhenReady = true
         skipResumeAtMs = 0
         behindSec = 0.0
@@ -752,7 +852,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             return
         }
         if (playingId == null) return
-        if (seconds > 0 && behindSec <= seconds + 3) { goLive(); return } // skipping past the live edge = back to live
+        if (liveChannel && seconds > 0 && behindSec <= seconds + 3) { goLive(); return } // skipping past the live edge = back to live
         player.seekTo((player.currentPosition + seconds * 1000L).coerceAtLeast(0))
         liveSpeed.held = true // the seek is honoured at 1x until the viewer returns to live (#305)
         osdUntil = if (paused) Long.MAX_VALUE else System.currentTimeMillis() + 4500
@@ -769,7 +869,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             stopVod()
             vodResume = v.item to at
         }
-        if (playingId != null) { player.stop(); player.clearMediaItems(); playingId?.let { id -> viewModelScope.launch { api.leave(id, viewer) } } }
+        if (playingId != null) { player.stop(); player.clearMediaItems(); playingId?.let { id -> if (api.base.isNotEmpty()) viewModelScope.launch { api.leave(id, viewer) } } }
     }
 
     /** Back in the foreground: rejoin the live stream (we're deliberately *not* paused-in-time, it's TV). */
@@ -778,7 +878,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         if (firstStart) { firstStart = false; return } // initial launch is handled by init{}
         playingId?.let { startStream(it) }
         vodResume?.let { (item, at) -> vodResume = null; playVod(item, at) }
-        viewModelScope.launch { nowSec = serverClock.now(); if (api.base.isNotEmpty()) refresh(false) }
+        viewModelScope.launch { nowSec = serverClock.now(); if (api.base.isNotEmpty()) refresh(false) else if (catalogFile != null) buildCatalogGuide(false) }
     }
 
     private fun playingIndex() = channels.indexOfFirst { it.id == playingId }
