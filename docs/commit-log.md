@@ -22,6 +22,8 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `b2b348a` | 2026-12-28 | `no plan: hotfix` | docs/commit-log: the rows after the #464 squash (#465) |
+| `9adc85a` | 2026-12-28 | `show: 167-skip-ads-button-parity/04-parity-reach-audit` | 167-skip-ads-button-parity/04-parity-reach-audit: the audit asks whether a control can be pressed |
 | `797e499` | 2026-12-28 | `no plan: hotfix` | docs/commit-log: the rows after the #462 squash (#463) |
 | `1740413` | 2026-12-28 | `no plan: hotfix` | docs/commit-log: the row for the #459 docs commit after the #460 squash (#461) |
 | `7a19080` | 2026-12-28 | `no plan: hotfix` | docs/commit-log: the rows for the #457 squash and the soft-subtitle step (#459) |
