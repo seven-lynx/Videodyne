@@ -224,6 +224,7 @@ sub onNetGuideDetail(answers as object, ctx as object)
     id = Int(fieldOf(ctx, "id", 0))
     if guideDetailId(m.selProg) <> id then return
     m.detail = answer.data
+    m.detailRev = m.detailRev + 1
     render()
 end sub
 

@@ -725,7 +725,7 @@ test('the status is drawn once, and its sentence is derived rather than left beh
   const copies = files().filter((f) => f.endsWith('.brs') && sentence.test(code(read(f))));
   assert.deepEqual(copies, ['source/guide.brs'], 'the no-server sentence is written in more than one place');
   const draw = code(read('source/view_guide.brs'));
-  assert.equal((draw.match(/drawStatus\(g, t\)/g) || []).length, 1, 'the status panel is drawn more than once');
+  assert.equal((draw.match(/drawStatus\(m\.guideStatus, t\)/g) || []).length, 1, 'the status panel is drawn more than once');
   assert.match(draw, /if guideRowChannel\(m\.selRow\) = invalid then[\s\S]*OK opens Settings/,
     'the panel promises Settings where OK tunes a channel');
   assert.match(draw, /if apiBase\(\) = "" then mkLine[\s\S]*Set the server's address/,
@@ -995,9 +995,9 @@ test('the picture is drawn on a plane behind every screen, so a screen may only 
   assert.match(hole[0], /guideHeaderY\(\)/, 'the hole is placed by its own copy of the header arithmetic');
   const bg = guide.match(/^sub renderGuide\(\)[\s\S]*?\r?\nend sub/m);
   assert.ok(bg, 'source/view_guide.brs has no sub renderGuide()');
-  assert.match(bg[0], /if m\.inHole then hole = guidePreviewRect\(t\)[\s\S]*mkRectAround\(g, 0, 0, 1920, 1080, hole/,
+  assert.match(bg[0], /if m\.inHole then hole = guidePreviewRect\(t\)[\s\S]*mkRectAround\(m\.guideBg, 0, 0, 1920, 1080, hole/,
     'the guide paints its background over the picture it is previewing, or cuts a hole nothing is behind');
-  assert.doesNotMatch(bg[0], /\bmkRect\(g, 0, 0, 1920, 1080/, 'the guide background covers the whole picture plane');
+  assert.doesNotMatch(bg[0], /\bmkRect\(m\.guideBg, 0, 0, 1920, 1080/, 'the guide background covers the whole picture plane');
   const header = guide.match(/^sub drawHeader\([\s\S]*?\r?\nend sub/m);
   assert.ok(header, 'source/view_guide.brs has no sub drawHeader()');
   assert.match(header[0], /if hole = invalid then\s*\r?\n\s*mkRect\(g, pad, y, guideWidth\(\), h, t\.top1\)/,
@@ -1578,10 +1578,14 @@ test('music and radio channels draw one box per track on the band\'s own scale',
   assert.match(band, /if type\(trk\) = "roArray" and trk\.Count\(\) > 0 then/,
     'a programme with no track list is read as one that has one');
   assert.match(band, /drawBandBox\(/, 'the band draws no box');
+  assert.match(draw, /^function guideBandRect\(/m, 'source/view_guide.brs has no guideBandRect()');
+  const rect = draw.match(/^function guideBandRect\([\s\S]*?\r?\nend function/m)[0];
+  assert.match(rect, /if at < from then/, 'a track that has already played is dropped instead of clipped');
+  assert.match(rect, /if done > bandTo then/, 'a track that runs past the window is not clipped at the right edge');
   const box = draw.match(/^function drawBandBox\([\s\S]*?\r?\nend function/m);
   assert.ok(box, 'source/view_guide.brs has no drawBandBox()');
   assert.match(box[0], /guideBandPx\(\)/, 'a band box is placed on a scale the band does not name');
-  assert.match(box[0], /if at < from then/, 'a track that has already played is dropped instead of clipped');
+  assert.match(box[0], /guideBandRect\(/, 'the box and the selection do not share the band geometry');
   assert.match(box[0], /if p.end <= now then/, 'a track that has played is drawn as one that is on');
   assert.match(box[0], /t\.accent/, 'the track playing now has no edge of its own');
   // The fallback the web keeps: a programme with no tracks is its own half-hour box.

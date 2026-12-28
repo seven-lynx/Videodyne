@@ -113,6 +113,7 @@ end sub
 sub perfDrawBegin()
 #if perf
     if m.perfDrawing <> true then return
+    m.perfClear = 0
     m.perfChips = 0
     m.perfHeader = 0
     m.perfRuler = 0
@@ -128,6 +129,7 @@ sub perfDrawMark(part as string)
     if m.perfDrawStart = invalid then return
     ms = m.perfDrawStart.TotalMilliseconds()
     m.perfDrawStart.Mark()
+    if part = "clear" then m.perfClear = m.perfClear + ms
     if part = "chips" then m.perfChips = m.perfChips + ms
     if part = "header" then m.perfHeader = m.perfHeader + ms
     if part = "ruler" then m.perfRuler = m.perfRuler + ms
@@ -140,7 +142,7 @@ sub perfDrawEnd()
 #if perf
     if m.perfDrawStart = invalid then return
     m.perfDrawStart = invalid
-    print "[perf] draw chips=" + m.perfChips.ToStr() + " header=" + m.perfHeader.ToStr() + " ruler=" + m.perfRuler.ToStr() + " rows=" + m.perfRows.ToStr() + " footer=" + m.perfFooter.ToStr()
+    print "[perf] draw clear=" + m.perfClear.ToStr() + " chips=" + m.perfChips.ToStr() + " header=" + m.perfHeader.ToStr() + " ruler=" + m.perfRuler.ToStr() + " rows=" + m.perfRows.ToStr() + " footer=" + m.perfFooter.ToStr()
 #end if
 end sub
 

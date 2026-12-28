@@ -137,21 +137,75 @@ test('render() times the paint a key caused, and the boot times its first screen
     'the boot line is not printed after the first screen');
 });
 
-test('renderGuide marks the five drawing passes in the order it draws them', () => {
+test('renderGuide marks the clear and the five drawing passes in the order it draws them', () => {
+  // Build 38's split put 1775 ms of a 1905 ms press in `chips`, while the rows that create most of the
+  // layer cost 119. The clear was outside the clock and Roku disposes the removed children lazily, so the
+  // cost surfaced in the first timed pass instead of in its own. The pass that empties and repaints the
+  // background is now timed first, so `chips` can only carry the strip.
   const guide = code(read('source/view_guide.brs'));
   const body = guide.match(/^sub renderGuide\(\)[\s\S]*?\nend sub/m);
   assert.ok(body, 'source/view_guide.brs has no sub renderGuide()');
   const marks = [...body[0].matchAll(/perfDrawMark\("(\w+)"\)/g)].map((m) => m[1]);
-  assert.deepEqual(marks, ['chips', 'header', 'ruler', 'rows', 'footer'],
+  assert.deepEqual(marks, ['clear', 'chips', 'header', 'ruler', 'rows', 'footer'],
     'a drawing pass is untimed, misnamed or out of order');
+  assert.ok(body[0].indexOf('perfDrawBegin()') < body[0].indexOf('clearGroup(m.guideBg)'),
+    'the draw clock starts after the clear, so the first pass pays for the teardown');
+  assert.ok(body[0].indexOf('clearGroup(m.guideBg)') < body[0].indexOf('perfDrawMark("clear")'),
+    'the clear is never marked, so its cost lands in whichever pass runs next');
   const draws = ['drawChips', 'drawHeader', 'drawRuler', 'drawRows', 'drawGuideFooter'];
+  const groups = ['m.guideChips', 'm.guideHeader', 'm.guideRuler', 'm.guideRows', 'm.guideFooter'];
   draws.forEach((fn, i) => {
-    assert.ok(body[0].indexOf(`${fn}(g, t`) >= 0, `renderGuide() does not draw ${fn}()`);
-    assert.ok(body[0].indexOf(`${fn}(g, t`) < body[0].indexOf(`perfDrawMark("${marks[i]}")`),
+    assert.ok(body[0].indexOf(`${fn}(${groups[i]}, t`) >= 0, `renderGuide() does not draw ${fn}()`);
+    assert.ok(body[0].indexOf(`${fn}(${groups[i]}, t`) < body[0].indexOf(`perfDrawMark("${marks[i + 1]}")`),
       `${fn}() is marked before it draws`);
   });
-  assert.ok(body[0].indexOf('perfDrawBegin()') < body[0].indexOf('drawChips(g, t'),
-    'the draw clock starts after the first pass');
-  assert.ok(body[0].lastIndexOf('perfDrawEnd()') > body[0].indexOf('drawGuideFooter(g, t'),
+  assert.ok(body[0].lastIndexOf('perfDrawEnd()') > body[0].indexOf('drawGuideFooter(m.guideFooter, t'),
     'the last pass is never printed');
+});
+
+test('the draw line names the clear before the five passes', () => {
+  const perf = code(read('source/perf.brs'));
+  assert.match(perf, /print "\[perf\] draw clear=" \+ m\.perfClear\.ToStr\(\)/,
+    'the draw line does not begin with the clear pass, which is the one build 38 hid');
+  assert.match(perf, /if part = "clear" then m\.perfClear = m\.perfClear \+ ms/,
+    'perfDrawMark() has no clear pass to accumulate');
+  assert.match(perf, /m\.perfClear = 0/, 'perfDrawBegin() never resets the clear');
+});
+
+test('a cursor move redraws the header and the selection, and no layer section', () => {
+  // The cost was the layer being emptied and rebuilt on a key that changed nothing but the cursor. The
+  // section keys say which sections a press touches: the rows, the strip, the ruler, the footer and the
+  // background must not carry the cursor or the programme under it.
+  const guide = code(read('source/view_guide.brs'));
+  const body = guide.match(/^function guideSectionKeys\([\s\S]*?\nend function/m);
+  assert.ok(body, 'source/view_guide.brs has no guideSectionKeys()');
+  const line = (name) => body[0].split('\n').find((l) => l.trim().startsWith(`${name} =`)) || '';
+  assert.match(line('rows'), /guideFirstRow\(m\.selRow, m\.channels\.Count\(\), guideRowsVisible\(\)\)/,
+    'the rows key does not carry the painted window, so a scroll across the page would not rebuild it');
+  assert.doesNotMatch(line('rows'), /guideProgKey|m\.detailRev/,
+    'a rows rebuild is charged for the selection, which is the overlay\'s work');
+  assert.doesNotMatch(line('chips'), /guideProgKey|m\.detailRev/,
+    'a chip rebuild is charged for the selection, which is the overlay\'s work');
+  assert.match(line('header'), /\bsel\b/, 'the header does not follow the selected programme');
+  assert.match(line('sel'), /\bsel\b/, 'the overlay does not follow the selected programme');
+  assert.match(line('chips'), /m\.stripIdx/, 'the strip does not follow its cursor');
+
+  const render = guide.match(/^sub renderGuide\(\)[\s\S]*?\nend sub/m)[0];
+  for (const part of ['bg', 'chips', 'header', 'ruler', 'rows', 'footer', 'sel', 'status']) {
+    assert.match(render, new RegExp(`if ks\\.${part} <> m\\.guideKeys\\.${part} then`),
+      `renderGuide() rebuilds ${part} without asking whether it changed`);
+  }
+  assert.match(render, /clearGroup\(m\.guideSel\)[\s\S]*drawGuideSelection\(m\.guideSel, t\)/,
+    'the overlay is not the group a cursor move empties and refills');
+});
+
+test('the first painted row keeps the cursor three rows down and inside the page', () => {
+  const brs = loadFunctions(read('source/view_guide.brs'), ['guideFirstRow'], {
+    clampInt: (v, lo, hi) => Math.min(Math.max(v, lo), hi),
+  });
+  assert.equal(brs.guideFirstRow(0, 19, 7), 0, 'the top of the list starts on the first channel');
+  assert.equal(brs.guideFirstRow(5, 19, 7), 2, 'the cursor keeps three rows above it in the middle');
+  assert.equal(brs.guideFirstRow(18, 19, 7), 12, 'the last channel cannot scroll the page past the list');
+  assert.equal(brs.guideFirstRow(3, 5, 7), 0, 'a list shorter than the page starts at the top');
+  assert.equal(brs.guideFirstRow(0, 0, 7), 0, 'an empty list has no row to start on');
 });
