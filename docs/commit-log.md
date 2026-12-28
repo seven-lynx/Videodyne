@@ -22,10 +22,11 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
-| `8ec7e7a` | 2026-12-27 | `show: docs/commit-log` | the rows for the three Android perf steps |
-| `a828b30` | 2026-12-27 | `show: feat/android-perf` | an answer is parsed on IO, not on the frame that asked for it |
-| `5e091be` | 2026-12-27 | `show: feat/android-perf` | a held arrow walks a list instead of restarting it |
-| `b94c339` | 2026-12-27 | `show: feat/android-perf` | the TV library's shelves are keyed by themselves |
+| `38a13e5` | 2026-12-27 | `show: docs/commit-log` | the row for the refill above |
+| `e5eb476` | 2026-12-27 | `show: docs/commit-log` | the rows for the three Android perf steps |
+| `549537d` | 2026-12-27 | `show: feat/android-perf` | an answer is parsed on IO, not on the frame that asked for it |
+| `fcbc5fb` | 2026-12-27 | `show: feat/android-perf` | a held arrow walks a list instead of restarting it |
+| `49cbe68` | 2026-12-27 | `show: feat/android-perf` | the TV library's shelves are keyed by themselves |
 | `42ec98f` | 2026-12-27 | `show: 158-roku-key-lag/01-perf-build-38` | feat/roku-perf-38: the Roku console lines are a build constant (#451) |
 | `81e411e` | 2026-12-27 | `show: feat/clients` | every install carries the free channels (#449) |
 | `1341419` | 2026-12-27 | `show: 156-first-run-asks-once/02-the-android-prompt-is-asked-once` | feat/clients: the server address is asked once (#448) |
