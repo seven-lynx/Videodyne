@@ -90,3 +90,39 @@ test('every route the table names is a route the server registers', () => {
   }
   assert.deepEqual([...new Set(missing)].sort(), [], 'routes the table names and the server does not register');
 });
+
+test('the audit tells a control that is drawn from one a viewer can press without opening another screen', () => {
+  // The December matrix counted the TV and the Roku as parity for Skip Ads because each cell named a file.
+  // Both drew the pill inside the info banner, which is up for five seconds after a key, so the control was
+  // on screen and beyond reach for most of a break - and the audit could not see it, because a cell that
+  // answers "is there a file" never answers "can a person press this". Every cell of the Reach table
+  // therefore opens with the verdict and then names the file: `reach:` is on screen and pressed without
+  // opening another screen, `hidden:` waits behind a surface the cell names, `absent:` is not drawn.
+  const note = fs.readFileSync(path.join(root, 'docs', 'notes', 'client-parity-2026-12.md'), 'utf8');
+  assert.match(note, /^## Reach$/m, 'the audit has no ## Reach section, so a control that is drawn but out of reach still reads as parity');
+  const lines = note.split(/\r?\n/);
+  const at = lines.findIndex((l) => /^## Reach$/.test(l));
+  const reach = [];
+  for (let i = at + 1; i < lines.length; i += 1) {
+    if (/^## /.test(lines[i])) break;
+    if (!lines[i].startsWith('|')) continue;
+    if (/^\|[\s|:-]+\|$/.test(lines[i])) continue;
+    reach.push(lines[i].split('|').slice(1, -1).map((c) => c.trim()));
+  }
+  assert.ok(reach.length >= 3, `the Reach table has ${reach.length} row(s)`);
+  assert.deepEqual(reach[0].slice(1), ['Web', 'Roku', 'Android TV', 'Android phone'],
+    'the Reach table does not answer every client');
+  for (const row of reach.slice(1)) {
+    assert.equal(row.length, 5, `Reach row \`${row[0]}\` has ${row.length} cells, not 5`);
+    for (const [i, cell] of row.slice(1).entries()) {
+      assert.match(cell, /^`(reach|hidden|absent):` \S/,
+        `\`${row[0]}\` answers ${reach[0][i + 1]} with \`${cell}\`; open it with reach:, hidden: or absent:, then name the file`);
+    }
+  }
+  // What the code does today, on the row this class was missed by. The phone draws its pill outside the
+  // transport and is not to be "fixed" into a banner by a later audit.
+  const skip = reach.find((r) => /^Skip Ads/i.test(r[0]));
+  assert.ok(skip, 'the Reach table has no Skip Ads row');
+  assert.match(skip[4], /^`reach:` .*PhoneScreens\.kt/, 'the phone draws the pill outside its transport, so its cell is reach:');
+  assert.match(skip[3], /^`reach:` .*Screens\.kt/, 'the TV now draws the pill over the picture, so its cell is reach:');
+});
