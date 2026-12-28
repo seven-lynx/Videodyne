@@ -35,6 +35,8 @@ object LiveTracks {
     // LEFT 21, RIGHT 22, ENTER 66, BACK 4, ESCAPE 111, INFO 85, BUTTON_Y 95, BUTTON_A 96, DPAD_CENTER 23,
     // NUMPAD_ENTER 160. SETTINGS 84 is not a track key: it opens the settings screen, on a channel as on a film.
     private const val MENU = 82
+    private const val INFO = 85
+    private const val Y = 95
     private const val UP = 19
     private const val DOWN = 20
     private const val LEFT = 21
@@ -43,8 +45,10 @@ object LiveTracks {
 
     /**
      * The menu's decision, from the key and the state: a live channel's info key opens it, an open menu owns
-     * the arrows, every OK a remote sends and Back, and any other key is the picture's. With no channel the
-     * info key stays the settings key it has always been.
+     * the arrows, every OK a remote sends and Back, and any other key is the picture's. The key a remote labels
+     * Info is `KEYCODE_INFO` (85) on most of them and `BUTTON_Y` (95) on some, so all three open it; with no
+     * channel `MENU` stays the settings key it has always been, and the other two are a film's own menu, which
+     * the film's key handler takes before this table sees the press.
      */
     fun menuKey(code: Int, live: Boolean, open: Boolean): MenuAction {
         if (open) return when (code) {
@@ -53,11 +57,12 @@ object LiveTracks {
             LEFT -> MenuAction.Left
             RIGHT -> MenuAction.Right
             23, 66, 96, 126, 160 -> MenuAction.Take // centre, enter, button A, media play, numpad enter
-            4, 111, MENU, 85, 95 -> MenuAction.Close // back, escape, menu, the two info keys
+            4, 111, MENU, INFO, Y -> MenuAction.Close // back, escape, menu, the two info keys
             else -> MenuAction.Ignore
         }
-        if (code != MENU) return MenuAction.Ignore
-        return if (live) MenuAction.Open else MenuAction.Settings
+        if (code == MENU) return if (live) MenuAction.Open else MenuAction.Settings
+        if (code == INFO || code == Y) return if (live) MenuAction.Open else MenuAction.Ignore
+        return MenuAction.Ignore
     }
 
     /** A row's own words: the title, then the language code, and never an empty cell. */
