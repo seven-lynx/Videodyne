@@ -1,10 +1,11 @@
 // The Roku channel's perf instrument: one line per key press, and one split per guide drawing pass.
 //
-// Build 36 exists to put numbers on the owner's report that every button press is slow on an old Roku
-// Premiere. The guide's render clears the whole layer and rebuilds every Rectangle and Label on each key,
-// and a station page draws one box per track, so the press's cost and the node count are the evidence this
-// build collects. These cases hold the line's shape, the node count, the guard that keeps a release build
-// silent, and the one entry point every key passes through.
+// Build 36 put numbers on the owner's report that every button press is slow on an old Roku Premiere; build
+// 38 packs the same instrument twice, once with the channel's own console lines and once with them
+// compiled out. The guide's render clears the whole layer and rebuilds every Rectangle and Label on each
+// key, and a station page draws one box per track, so the press's cost and the node count are the evidence
+// these builds collect. These cases hold the line's shape, the node count, the guard on each print, and the
+// one entry point every key passes through.
 
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -55,22 +56,41 @@ test('the node count is every child below the group, not just its first level', 
   assert.equal(brs.perfNodes(node()), 0);
 });
 
-test('a release build carries no printing: every print in perf.brs is inside #if perf', () => {
+test('every print in perf.brs sits under #if perf or the #else of #if nodbg', () => {
   const lines = read('source/perf.brs').split(/\r?\n/);
-  let depth = 0;
+  const stack = [];
   const bare = [];
   lines.forEach((line, i) => {
-    if (/^#if\s+perf\s*$/.test(line)) depth++;
-    if (/^#end\s+if\s*$/.test(line)) depth--;
-    if (/^\s*print\b/.test(line) && depth === 0) bare.push(`${i + 1}: ${line.trim()}`);
+    const open = /^#if\s+(\w+)\s*$/.exec(line);
+    if (open) { stack.push({ name: open[1], branch: 'if' }); return; }
+    if (/^#else\s*$/.test(line)) { if (stack.length > 0) stack[stack.length - 1].branch = 'else'; return; }
+    if (/^#end\s*if\s*$/.test(line)) { stack.pop(); return; }
+    if (!/^\s*print\b/.test(line)) return;
+    const top = stack[stack.length - 1];
+    const guarded = top && ((top.name === 'perf' && top.branch === 'if') || (top.name === 'nodbg' && top.branch === 'else'));
+    if (!guarded) bare.push(`${i + 1}: ${line.trim()}`);
   });
-  assert.equal(depth, 0, 'the guards in perf.brs are not balanced');
-  assert.deepEqual(bare, [], 'a print outside the guard would reach a release build');
+  assert.deepEqual(stack, [], 'the guards in perf.brs are not balanced');
+  assert.deepEqual(bare, [], 'a print outside those two guards would reach a package that asked for neither');
 });
 
-test('the release manifest does not define the perf constant', () => {
-  assert.doesNotMatch(read('manifest'), /^bs_const=.*\bperf\b/m,
-    'the tree ships a release manifest, so a perf constant there would print on a viewer\'s box');
+test('the two channel diagnostics are one call each, so a quiet package compiles them out', () => {
+  const perf = read('source/perf.brs');
+  assert.match(perf, /sub perfPress\(btn as string\)/);
+  assert.match(perf, /sub perfLive\(ticks as integer, line as string\)/);
+  assert.match(code(read('source/keys.brs')), /if press then perfPress\(btn\)/,
+    'the press line is not behind the quiet guard');
+  assert.match(code(read('source/player.brs')), /perfLive\(m\.pictureTicks, playerDebugLine\(\)\)/,
+    'the live line is not behind the quiet guard');
+  ['source/keys.brs', 'source/player.brs'].forEach((file) => {
+    const bare = code(read(file)).split(/\r?\n/).filter((line) => /\[videodyne\] (pressed|live)/.test(line));
+    assert.deepEqual(bare, [], `${file} prints a diagnostic the quiet package cannot compile out`);
+  });
+});
+
+test('the release manifest defines neither the perf nor the nodbg constant', () => {
+  assert.doesNotMatch(read('manifest'), /^bs_const=/m,
+    'the tree ships a release manifest, so a constant there would reach a viewer\'s box');
 });
 
 test('every key path reaches the timing wrapper, and only the wrapper calls the handler', () => {

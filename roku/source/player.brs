@@ -937,7 +937,7 @@ sub onTick()
     ' the stream's own size are what tell a live channel that never paints from a box that is still starting.
     if m.openedUrl <> "" then
         m.pictureTicks = m.pictureTicks + 1
-        print "[videodyne] live "; m.pictureTicks; " "; playerDebugLine()
+        perfLive(m.pictureTicks, playerDebugLine())
     end if
     ' Six seconds of picture is long enough for the node to say what it opened, and it is said once per
     ' tune rather than on every tick.

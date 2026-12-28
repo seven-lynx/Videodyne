@@ -10,7 +10,7 @@ function handleKey(key as string, press as boolean) as boolean
     ' arriving: the console is the only instrument that can tell them apart. Nothing here is secret - a
     ' button's name, never a URL or the access key.
     btn = key
-    if press then print "[videodyne] pressed "; btn
+    if press then perfPress(btn)
     ' A handler that throws used to take the whole thread with it and leave the last frame up for good, which
     ' reads exactly like a frozen app. The catch says where it happened, on the console, and consumes the
     ' press so the rest of the channel keeps answering.

@@ -20,31 +20,21 @@ A claim is one of `show: <segment>/<step>`, `plan: <key>` or `no plan: <kind>`, 
 tokens section 7 defines. A row already here is kept verbatim by a refill, so a kind and a reason a
 person wrote are never overwritten by a subject line.
 
-| `ff93717` | 2026-12-27 | `show: 157-catalog-bundle/01-catalog` | feat/clients: every install carries the free channels |
-| `1341419` | 2026-12-27 | `show: 156-first-run-asks-once/02-the-android-prompt-is-asked-once` | feat/clients: the server address is asked once (#448) |
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `d0a1b17` | 2026-12-27 | `no plan: gate-edit` | docs: the commit log's table, and the row for the squash this branch sits on |
+| `81e411e` | 2026-12-27 | `show: feat/clients` | every install carries the free channels (#449) |
+| `1341419` | 2026-12-27 | `show: 156-first-run-asks-once/02-the-android-prompt-is-asked-once` | feat/clients: the server address is asked once (#448) |
 | `eba1184` | 2026-12-27 | `no plan: hotfix` | brand: a tray mark built for the taskbar, at 32 and 64 (#446) |
-| `946eb39` | 2026-12-27 | `show: 90-beta/07-fresh-packages` | chore(roku): build 37, so a package of this tree is the one that installs |
-| `e727d29` | 2026-12-27 | `show: 90-beta/07-fresh-packages` | desktop: the tray carries a 2x drawing for a 200 percent taskbar |
-| `0504f61` | 2026-12-27 | `show: 90-beta/07-fresh-packages` | brand: the tray mark at 32 and 64, from one master |
 | `e215e17` | 2026-12-27 | `no plan: hotfix` | brand: the TV banner carries the orange mark and the wordmark (#445) |
 | `8c9af30` | 2026-12-27 | `show: 150-subtitle-list/03-roku` | feat/roku-subtitle-list: a channel's Options opens its tracks as a list (#435) |
-| `c83f4cc` | 2026-12-27 | `no plan: hotfix` | brand: keep the 640x360 TV banner, which is 320x180 dp in nodpi |
 | `b8c83d7` | 2026-12-27 | `show: chore/roku-lf-pin` | chore/roku-lf-pin: pin the Roku sources to LF, and hold the package to the blobs (#430) |
-| `af0494f` | 2026-12-27 | `no plan: gate-edit` | 150-subtitle-list/04-merge-base: main is merged in, and the log keeps both sides |
-| `78d67db` | 2026-12-27 | `no plan: gate-edit` | chore/roku-lf-pin: main is merged in, and the changelog keeps both entries |
+| `c83f4cc` | 2026-12-27 | `no plan: hotfix` | brand: keep the 640x360 TV banner, which is 320x180 dp in nodpi |
 | `44e47b3` | 2026-12-27 | `no plan: hotfix` | brand: the approved orange icon set, in every client's icon slot (#442) |
 | `bc98762` | 2026-12-27 | `show: 154-roku-perf/01-perf-instrument` | 154-roku-perf: Roku key-press baseline (#441) |
 | `061a9eb` | 2026-12-27 | `show: 152-music-only/01-music-only-chips` | fix/roku-guide: a station chip draws the band's axis (#439) |
 | `027cdc3` | 2026-12-27 | `show: 152-music-only/01-music-only-chips` | fix/web-guide: a station chip draws its own page (#438) |
 | `f6fb06d` | 2026-12-27 | `show: 152-music-only/01-music-only-chips` | fix/android-guide: music only under Music Videos and Radio (#437) |
-| `ce5d963` | 2026-12-27 | `show: 154-roku-perf/01-perf-instrument` | perf-instrument |
-| `1119482` | 2026-12-27 | `show: 152-music-only/01-music-only-chips` | fix/roku-guide: a station chip draws the band's axis |
-| `3c977b9` | 2026-12-27 | `show: 152-music-only/01-music-only-chips` | fix/web-guide: a station chip draws its own page |
-| `afefb5a` | 2026-12-27 | `no plan: gate-edit` | docs: commit-log rows for the station-page commits |
-| `243b745` | 2026-12-27 | `show: 152-music-only/01-music-only-chips` | fix/android-phone-guide: a station chip draws station rows, not a band |
-| `c051b9c` | 2026-12-27 | `show: 152-music-only/01-music-only-chips` | fix/android-guide: a station answers only Music Videos and Radio |
 | `caa3e55` | 2026-12-27 | `no plan: gate-edit` | docs: commit-log rows for the badge count commit |
 | `f8c3ddf` | 2026-12-27 | `show: 131-badge-count/03-fold-again` | badges: the published count follows the fold after 147 closes |
 | `e14a750` | 2026-12-27 | `no plan: gate-edit` | docs: commit-log rows for the Android track menu commits |
@@ -56,9 +46,6 @@ person wrote are never overwritten by a subject line.
 | `e525134` | 2026-12-27 | `show: 149-android-tracks/01-menu` | the menu's cursor and its take, as one tested decision |
 | `39e6705` | 2026-12-27 | `show: 149-android-tracks/01-menu` | the info key's decision, as a table |
 | `9f3821a` | 2026-12-27 | `show: 149-android-tracks/01-menu` | the track menu's rows and its undo, as one tested decision |
-| `87bcf14` | 2026-12-27 | `no plan: gate-edit` | docs: commit-log rows for the Roku list |
-| `5804de9` | 2026-12-27 | `show: 150-subtitle-list/03-roku` | roku |
-| `d33e25d` | 2026-12-27 | `show: 150-subtitle-list/03-roku` | feat/roku-subtitle-list: a channel's Options opens its tracks as a list |
 | `5c47bd4` | 2026-12-27 | `show: 150-subtitle-list/01-web` | the banner's progress line stands down under an open panel |
 | `a5b75d7` | 2026-12-27 | `show: 150-subtitle-list/01-web` | feat/web-subtitle-list: the hints and the docs call the subtitle control a list |
 | `afcd140` | 2026-12-27 | `show: 150-subtitle-list/01-web` | brand: the key strip labels C for what it does |
@@ -73,7 +60,6 @@ person wrote are never overwritten by a subject line.
 | `694bb6e` | 2026-12-27 | `no plan: gate-edit` | docs: commit-log rows for the Android band, clock and desktop guide commits |
 | `c3a9ff7` | 2026-12-27 | `show: feat/web-guide-rows` | fewer, taller channel rows on the desktop guide |
 | `68935eb` | 2026-12-27 | `show: fix/android-guide` | the phone's band takes the phone guide's own type |
-| `98614ba` | 2026-12-26 | `show: chore/roku-lf-pin` | chore/roku-lf-pin: pin roku sources to LF, and hold the package to the blobs |
 | `9f88a7c` | 2026-12-26 | `show: fix/android-clock` | one 12-hour formatter for every time both apps draw |
 | `a355c15` | 2026-12-26 | `show: fix/android-guide` | the music band gets its own rows, in the guide's style |
 | `f2a6107` | 2026-12-26 | `show: 25-roku/25-roku-first-run` | S1 - a fresh channel opens on the server address (#429) |

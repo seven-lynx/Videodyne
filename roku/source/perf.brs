@@ -160,3 +160,25 @@ sub perfBootEnd()
     print "[perf] boot ms=" + ms.ToStr() + " view=" + perfView() + " nodes=" + perfNodes(m.guide).ToStr()
 #end if
 end sub
+
+' The channel's own diagnostics, one line per press and one per second of picture. They are not the
+' instrument: they are what a session on the box reads when something stops answering. A measurement
+' package packed with `bs_const=nodbg=true` compiles both out, so one press's cost can be read with and
+' without the console write on top of it. BrighterScript reads an undefined #const as an error rather than
+' as false, and its #if takes a name and not an expression, so the branch is an #if/#else pair.
+sub perfPress(btn as string)
+#if nodbg
+    ' A quiet package: a line per press is the cost this package exists to measure past.
+#else
+    print "[videodyne] pressed "; btn
+#end if
+end sub
+
+' From the one-second tick. The description is built either way, because it is the player's answer about
+' the node rather than a cost of the console.
+sub perfLive(ticks as integer, line as string)
+#if nodbg
+#else
+    print "[videodyne] live "; ticks; " "; line
+#end if
+end sub

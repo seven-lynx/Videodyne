@@ -11,6 +11,12 @@ here.
 
 ## [Unreleased]
 
+- **A Roku measurement package can leave the console quiet.** The channel's two dev-console lines - one
+  per remote press, one per second of picture - now go through `roku/source/perf.brs`, so a package packed
+  with `bs_const=nodbg=true` carries neither and a key press can be timed with and without the console
+  write on top of it. A release package still prints both, because the release manifest names no constant.
+  Proved by `node --test test/roku-perf.test.js`.
+
 - **A television with no server still has channels.** The public-domain starter packs now ship inside both
   Android apps as `assets/catalog.json`, written from `src/starters/` by `node tools/catalog.mjs`, and a
   viewer who has not added a server lands on them: the same channel page, the same chips and the same now
