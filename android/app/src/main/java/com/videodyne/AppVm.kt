@@ -921,12 +921,19 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     /** The music and radio channels in the filter, by the rule the chips use (`medium || kind`). */
     fun bandChannels(): List<Channel> = MusicBand.channels(channels)
 
-    /** One channel's boxes across the page's window: every programme's tracks, clipped and in time order. */
-    fun bandCells(ch: Channel): List<BandCell> {
-        val from = nowSec - MusicBand.BEFORE
-        val to = nowSec + MusicBand.AFTER
-        return programmes[ch.id].orEmpty().flatMap { MusicBand.cells(it, from, to) }.sortedBy { it.start }
-    }
+    private val bandSheet = BandCache()
+
+    /**
+     * One channel's boxes across the page's window: every programme's tracks, clipped and in time order.
+     * The answer is cached per (channel, window) and shared by the paint and the key handler, so asking
+     * for the same row twice - which `MusicPage` and `bandKey` do - sorts it once (`159-android-perf/05`).
+     */
+    fun bandCells(ch: Channel): List<BandCell> = bandSheet.cells(
+        ch, programmes, nowSec - MusicBand.BEFORE, nowSec + MusicBand.AFTER,
+    )
+
+    /** The start label a box draws, formatted once per start in the window. */
+    fun bandLabel(cell: BandCell): String = bandSheet.label(cell)
 
     /** The cursor lands on the first station's box on air. */
     private fun resetBandCursor() {

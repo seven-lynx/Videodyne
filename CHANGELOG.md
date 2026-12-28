@@ -11,6 +11,13 @@ here.
 
 ## [Unreleased]
 
+- **The station page sorts a channel's tracks once per window, not once per row per tick.** `MusicPage` asked
+  for every visible station's cells inside composition, and the key handler asked again; each call flattened,
+  clipped and sorted that channel's programmes, and every box formatted its own start time. The boxes are now
+  cached per (channel, window) and shared by the paint and the key handler, each box derives its past/now from
+  the clock instead of re-running the page, and a start label is formatted once per start in the window.
+  Proved by `android\gradlew.bat -p android :app:testTvDebugUnitTest`.
+
 - **The TV's first frame no longer waits for the view model to open the disk and the player.** The constructor
   read the download index, parsed the catalog asset, built a fourteen-hour guide on a fresh install and
   constructed the ExoPlayer, all inside the first composition. The constructor now keeps state initialisation,
