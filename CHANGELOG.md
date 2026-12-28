@@ -11,6 +11,14 @@ here.
 
 ## [Unreleased]
 
+- **A Roku press that changes nothing paints nothing.** The guide's strip was one section, so every press
+  that moved its highlight - a chip change, Rewind or Fast-forward along it, Up into it, Down back into the
+  grid - emptied and refilled the whole bar of chip labels, and on the owner's Premiere the first press after
+  an earlier paint had emptied it cost 2.2 s. The bar is now its own section, keyed by the chips it holds
+  (each label carries its count), the width it has and the first chip it draws; the highlight is an overlay
+  of two nodes over it, and the bar is rebuilt only when that key moves. A press that moves no section writes
+  no field at all. Proved by `node --test test/roku-perf.test.js test/roku-client.test.js`.
+
 - **A Roku cursor move paints a selection, not the guide.** The guide's layer was emptied and rebuilt on
   every remote press - around a hundred and seventy nodes, including the full-screen background around the
   picture plane - so a Down on the TV page cost about 1.9 s even though the cursor moved one row. The layer

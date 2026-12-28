@@ -34,10 +34,21 @@ sub renderGuide()
         m.guideKeys.bg = ks.bg
     end if
     perfDrawMark("clear")
-    if ks.chips <> m.guideKeys.chips then
+    ' The strip is two sections: the bar the chips and the two entries are painted into, and the overlay
+    ' that carries the cursor and the strip's own focus. A press that only moves the highlight - a chip
+    ' change, or Up into the strip - writes the overlay and leaves the bar's nodes alone.
+    if ks.strip <> m.guideKeys.strip then
         clearGroup(m.guideChips)
         drawChips(m.guideChips, t)
-        m.guideKeys.chips = ks.chips
+        clearGroup(m.guideChipSel)
+        drawChipSel(m.guideChipSel, t)
+        m.guideKeys.strip = ks.strip
+        ' the highlight sits on the bar's geometry, so a bar rebuild always redraws it
+        m.guideKeys.stripSel = ks.stripSel
+    else if ks.stripSel <> m.guideKeys.stripSel then
+        clearGroup(m.guideChipSel)
+        drawChipSel(m.guideChipSel, t)
+        m.guideKeys.stripSel = ks.stripSel
     end if
     perfDrawMark("chips")
     if ks.header <> m.guideKeys.header then
@@ -84,12 +95,14 @@ sub renderGuide()
     end if
 end sub
 
-' The seven groups the guide paints into, created once and kept. Their order is their z-order: the status
-' panel is last, and the selection overlay sits over the rows and under the panel.
+' The groups the guide paints into, created once and kept. Their order is their z-order: the status panel is
+' last, the selection overlay sits over the rows and under the panel, and the strip's overlay sits over the
+' bar it highlights.
 sub guideLayers(g as object)
     if m.guideBg = invalid then
         m.guideBg = g.CreateChild("Group")
         m.guideChips = g.CreateChild("Group")
+        m.guideChipSel = g.CreateChild("Group")
         m.guideHeader = g.CreateChild("Group")
         m.guideRuler = g.CreateChild("Group")
         m.guideRows = g.CreateChild("Group")
@@ -130,14 +143,48 @@ function guideSectionKeys(t as object, hole as dynamic) as object
     width = guideWidth().ToStr()
     data = m.guideDataRev.ToStr()
     sel = m.selRow.ToStr() + ":" + guideProgKey(m.selProg)
-    chips = base + "|" + data + "|" + m.filterId + "|" + m.stripIdx.ToStr() + "|" + guideFlag(m.stripFocus) + "|" + width
+    strip = guideStripKey(base, guideStripText(m.chips), guideWidth(), guideStripFirst())
+    stripSel = guideStripSelKey(base, m.stripIdx, m.stripFocus)
     header = base + "|" + data + "|" + sel + "|" + m.detailRev.ToStr() + "|" + guideFlag(m.buffering) + "|" + m.statusText
     ruler = base + "|" + data + "|" + m.viewStart.ToStr() + "|" + m.spanMin.ToStr() + "|" + m.filterId + "|" + guideFlag(guideStationPage()) + "|" + width
     rows = base + "|" + data + "|" + m.viewStart.ToStr() + "|" + m.spanMin.ToStr() + "|" + guideFirstRow(m.selRow, m.channels.Count(), guideRowsVisible()).ToStr() + "|" + m.playingId.ToStr() + "|" + width
     footer = base + "|" + guideFlag(m.stripFocus) + "|" + guideFlag(m.canSkip) + "|" + m.playingId.ToStr()
     overlay = base + "|" + data + "|" + sel + "|" + guideFlag(m.stripFocus) + "|" + m.viewStart.ToStr() + "|" + m.spanMin.ToStr() + "|" + m.playingId.ToStr() + "|" + width
     status = m.statusText + "|" + guideFlag(guideRowChannel(m.selRow) = invalid)
-    return { bg: base, chips: chips, header: header, ruler: ruler, rows: rows, footer: footer, sel: overlay, status: status }
+    return { bg: base, strip: strip, stripSel: stripSel, header: header, ruler: ruler, rows: rows, footer: footer, sel: overlay, status: status }
+end function
+
+' The bar's key and the key of the overlay that highlights it. Two strings, because the two are two
+' sections: the bar is the chips it holds - each label carries that chip's count - the width it has and the
+' first chip it draws, and the overlay is the cursor and the strip's own focus. Build 39 paid 2264 ms for a
+' press whose only change was the strip an earlier paint had emptied, and 3338 ms for a walk across the
+' chips, where only the highlight moved: a bar that is never emptied cannot pay that again.
+function guideStripKey(base as string, labels as string, width as integer, start as integer) as string
+    return base + "|" + labels + "|" + width.ToStr() + "|" + start.ToStr()
+end function
+
+function guideStripSelKey(base as string, stripIdx as integer, stripFocus as boolean) as string
+    return base + "|" + stripIdx.ToStr() + "|" + guideFlag(stripFocus)
+end function
+
+' Every chip's label in one string, which is the bar's key: guideChipLabel() asks the channel list for a
+' count, and that count is what the bar draws.
+function guideStripText(chips as object) as string
+    text = ""
+    i = 0
+    while i < chips.Count()
+        text = text + guideChipLabel(chips[i]) + ";"
+        i = i + 1
+    end while
+    return text
+end function
+
+' The first chip the bar draws for the cursor it is on: the same call drawChips() makes, with the same room
+' and the same clamped cursor, so the key that says the bar has not moved and the paint that draws it cannot
+' disagree about where it starts.
+function guideStripFirst() as integer
+    if m.chips.Count() = 0 then return 0
+    return guideChipStart(guideChipRoom(), clampInt(m.stripIdx, 0, m.chips.Count() - 1))
 end function
 
 sub drawChips(g as object, t as object)
@@ -147,9 +194,9 @@ sub drawChips(g as object, t as object)
     y = 24
     w = guideWidth()
     mkRect(g, x, y, w, 46, t.panel)
-    ' The strip draws itself focused while the arrows are in it (issue #234), so a viewer can see where the
-    ' remote is pointing: the panel gets the theme's outline, and the grid drops its row highlight.
-    if m.stripFocus then mkBorder(g, x, y, w, 46, t.selLine, 2)
+    ' The bar is the stops and nothing about where the remote is: the cursor is drawChipSel()'s, painted over
+    ' these nodes. Every chip is drawn in the theme's cell pair here, so a press that moves the highlight does
+    ' not have to take the labels away to draw one of them selected.
     ' Every stop on the strip is one cursor (m.stripIdx): the chips, then the two entries the TV app keeps
     ' on the right of them. Those two keep their place and the chips take the width that is left of them -
     ' the web toolbar's rule, where a group chip used to push On demand and Settings off the edge - so a
@@ -163,38 +210,64 @@ sub drawChips(g as object, t as object)
     i = guideChipStart(room, focus)
     while i < chips.Count()
         chip = chips[i]
-        label = guideChipLabel(chip)
         cw = guideChipWidth(chip)
         ' Off the bar is left to the scroll - except the chip under the cursor, because a bar whose own
         ' filter is off its edge has stopped saying which filter is showing.
         if cursor + cw > limit and i <> focus then exit while
-        on = i = m.stripIdx
-        if on then
-            mkRect(g, cursor, y + 6, cw, 34, t.sel)
-            mkLine(g, cursor + 12, y + 6, cw - 16, 34, label, 20, t.selTxt)
-        else
-            mkRect(g, cursor, y + 6, cw, 34, t.cell)
-            mkLine(g, cursor + 12, y + 6, cw - 16, 34, label, 20, t.txt)
-        end if
+        mkRect(g, cursor, y + 6, cw, 34, t.cell)
+        mkLine(g, cursor + 12, y + 6, cw - 16, 34, guideChipLabel(chip), 20, t.txt)
         cursor = cursor + cw + 8
         i = i + 1
     end while
     ' The two entries the TV app puts on the right of the strip, as the last two stops on the cursor rather
     ' than as labels: Fast-forward past the last chip reaches them, and OK opens them (Screens.kt:231-232).
     entryX = x + w - 420
-    stops = chips.Count()
-    if stops = m.stripIdx then
+    mkLine(g, entryX + 12, y + 6, 184, 34, "On demand", 20, t.accent)
+    entryX = entryX + 220
+    mkLine(g, entryX + 12, y + 6, 164, 34, "Settings", 20, t.accent)
+end sub
+
+' The strip's highlight: the panel's outline while the arrows are in the strip (issue #234, so a viewer can
+' see where the remote is pointing), and the stop under the cursor painted over the bar - the chip's own
+' cell and label in the theme's selected pair, or one of the two entries. An opaque rectangle covers the
+' label the bar drew there, so the two do not show through each other. It is the whole of a press that moves
+' the cursor along the strip or sends the focus into it; on the owner's Premiere a press that emptied and
+' refilled the bar instead cost 2.2 s, because Roku disposes the children an earlier paint removed in the
+' first paint after them.
+sub drawChipSel(g as object, t as object)
+    chips = m.chips
+    if chips.Count() = 0 then return
+    x = guidePadX()
+    y = 24
+    w = guideWidth()
+    if m.stripFocus then mkBorder(g, x, y, w, 46, t.selLine, 2)
+    room = guideChipRoom()
+    limit = x + 8 + room
+    focus = clampInt(m.stripIdx, 0, chips.Count() - 1)
+    cursor = x + 8
+    i = guideChipStart(room, focus)
+    at = -1
+    while i < chips.Count()
+        cw = guideChipWidth(chips[i])
+        if cursor + cw > limit and i <> focus then exit while
+        if i = m.stripIdx then at = cursor
+        cursor = cursor + cw + 8
+        i = i + 1
+    end while
+    if at >= 0 then
+        cw = guideChipWidth(chips[m.stripIdx])
+        mkRect(g, at, y + 6, cw, 34, t.sel)
+        mkLine(g, at + 12, y + 6, cw - 16, 34, guideChipLabel(chips[m.stripIdx]), 20, t.selTxt)
+        return
+    end if
+    entryX = x + w - 420
+    if chips.Count() = m.stripIdx then
         mkRect(g, entryX, y + 6, 200, 34, t.sel)
         mkLine(g, entryX + 12, y + 6, 184, 34, "On demand", 20, t.selTxt)
-    else
-        mkLine(g, entryX + 12, y + 6, 184, 34, "On demand", 20, t.accent)
-    end if
-    entryX = entryX + 220
-    if stops + 1 = m.stripIdx then
+    else if chips.Count() + 1 = m.stripIdx then
+        entryX = entryX + 220
         mkRect(g, entryX, y + 6, 180, 34, t.sel)
         mkLine(g, entryX + 12, y + 6, 164, 34, "Settings", 20, t.selTxt)
-    else
-        mkLine(g, entryX + 12, y + 6, 164, 34, "Settings", 20, t.accent)
     end if
 end sub
 
