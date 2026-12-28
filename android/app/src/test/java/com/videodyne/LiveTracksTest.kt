@@ -86,6 +86,15 @@ class LiveTracksTest {
     }
 
     @Test
+    fun `the info key opens the menu on a channel, and no channel leaves it the settings key`() {
+        assertEquals(LiveTracks.MenuAction.Open, LiveTracks.menuKey(85, live = true, open = false))
+        assertEquals(LiveTracks.MenuAction.Open, LiveTracks.menuKey(95, live = true, open = false))
+        // a film's info key is the file's own menu and is taken before this table ever sees the press
+        assertEquals(LiveTracks.MenuAction.Ignore, LiveTracks.menuKey(85, live = false, open = false))
+        assertEquals(LiveTracks.MenuAction.Ignore, LiveTracks.menuKey(95, live = false, open = false))
+    }
+
+    @Test
     fun `an open menu owns the arrows, OK and Back, and the picture keeps the rest`() {
         assertEquals(LiveTracks.MenuAction.Up, LiveTracks.menuKey(19, live = true, open = true))
         assertEquals(LiveTracks.MenuAction.Down, LiveTracks.menuKey(20, live = true, open = true))

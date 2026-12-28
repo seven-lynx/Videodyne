@@ -661,7 +661,10 @@ private fun Osd(vm: AppVm, t: WbtvTheme, u: Float) {
                 else if (behind > 0) Text("Press fast-forward to return to live", color = t.dim, fontSize = (12 * u).sp)
                 else if (vm.canSkip) Text("Ads are on air  ·  hold OK to skip them", color = t.dim, fontSize = (12 * u).sp)
                 else if (vm.canNext) Text("A track is on air  ·  hold OK or press next to cut to the next one", color = t.dim, fontSize = (12 * u).sp)
-                else Text("Back leaves the channel  ·  OK opens the guide", color = t.dim, fontSize = (12 * u).sp)
+                // the key the banner names is the one the ruling does: the remote's own info button, which
+                // the film's banner already names for the file's menu
+                else Text("INFO opens the subtitles and audio this channel carries", color = t.dim, fontSize = (12 * u).sp)
+                Text("Back leaves the channel  ·  OK opens the guide", color = t.dim, fontSize = (12 * u).sp)
             }
         }
     }

@@ -993,7 +993,11 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_DOWN -> if (repeat == 0 || repeat % 4 == 0) tune(wrap(idx - 1))
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_LAST_CHANNEL -> goLastChannel()
             // Right and OK both take you back to the guide (Right used to, until v0.6 turned it into an info key). Info has its own key.
-            KeyEvent.KEYCODE_INFO, KeyEvent.KEYCODE_BUTTON_Y -> osdUntil = if (paused) Long.MAX_VALUE else System.currentTimeMillis() + 6000
+            KeyEvent.KEYCODE_INFO, KeyEvent.KEYCODE_BUTTON_Y ->
+                // the info key on a live channel is the track list, the key the ruling names, the way it is the
+                // file's own menu on a film. A channel that has not reported its renditions yet says so and
+                // keeps the banner up, so the press is never a picture that answers nothing
+                if (!openLiveTracks()) osdUntil = if (paused) Long.MAX_VALUE else System.currentTimeMillis() + 6000
             KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_BUTTON_A,
             KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_GUIDE, KeyEvent.KEYCODE_TV_DATA_SERVICE ->
                 // a held OK cuts the advert break that is on air: a pill cannot be pressed by a pointer that
@@ -1245,16 +1249,17 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
      * The info key on a live channel: the master's audio renditions and the subtitles it carries, as the same
      * two-column menu a film opens (`LiveTracks`). Nothing is asked of the server to draw it - Media3 read both
      * lists out of the playlist already playing - and a pick is a track override, so the picture never blinks.
+     * True when the menu is up; a channel with nothing reported says so and leaves the banner to the caller.
      */
-    fun openLiveTracks() {
+    fun openLiveTracks(): Boolean {
         if (playingId == null) {
             osdUntil = if (paused) Long.MAX_VALUE else System.currentTimeMillis() + 6000
-            return
+            return false
         }
         val (audio, audioOn) = liveTracks(C.TRACK_TYPE_AUDIO)
         if (audio.isEmpty()) {
             say("This channel hasn't reported its tracks yet")
-            return
+            return false
         }
         menuLive = true
         val (subs, subOn) = liveTracks(C.TRACK_TYPE_TEXT)
@@ -1263,6 +1268,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         vodMenu = true
         menuUndo = null
         osdUntil = Long.MAX_VALUE
+        return true
     }
 
     /** One kind of rendition the playlist carries, and the one in force: the rows the menu draws. */

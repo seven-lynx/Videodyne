@@ -11,6 +11,13 @@ here.
 
 ## [Unreleased]
 
+- **The TV's info button opens a channel's subtitles and audio.** It did on a film and did not on a channel:
+  the list answered `KEYCODE_MENU` alone, and the button a remote labels Info (`KEYCODE_INFO`, and
+  `KEYCODE_BUTTON_Y` on some) only flashed the banner, so the languages a channel carries had no way in.
+  Both keys now open the list a film opens, a channel that has not reported its renditions yet says so and
+  keeps the banner, and the banner names the key. Proved by
+  `android\gradlew.bat -p android :app:testTvDebugUnitTest :app:testPhoneDebugUnitTest`.
+
 - **Subtitles have a fourth mode that burns nothing.** `subtitleMode` takes `soft` beside `off`, `foreign` and
   `always`: a viewer who picks it gets a clean picture, and the same text through the player's own subtitle
   list - the CC control on a channel (the master publishes one rendition per text track) and a film's Subtitles
