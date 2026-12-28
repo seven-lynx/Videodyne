@@ -22,6 +22,7 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `fbb5323` | 2026-12-28 | `show: 169-roku-clock-status-library/01-twelve-hour-clock` | 169-roku-clock-status-library: a Roku reads the time in 12-hour, drops a stale failure line, and paints its library after Options (#468) |
 | `833463c` | 2026-12-28 | `show: 168-beta-pool-latest-fixes/01-desktop-beta-already-connected` | feat(desktop): a build can carry the profile a first run writes (#467) |
 | `e01ead4` | 2026-12-28 | `no plan: hotfix` | docs/commit-log: the row for the #466 squash (#471) |
 | `b2b348a` | 2026-12-28 | `no plan: hotfix` | docs/commit-log: the rows after the #464 squash (#465) |

@@ -8,6 +8,8 @@
 
 sub guideReset()
     m.allCh = []
+    ' The counts belong to that list, so they go with it.
+    m.chipCounts = {}
     m.channels = []
     m.epg = invalid
     m.epgFrom = 0
@@ -159,8 +161,16 @@ function guideChips() as object
         out.Push({ id: "g:" + name, label: name })
     end for
     keep = []
+    ' The count every label draws is taken here, once per chip when the list arrives, and kept: the bar's
+    ' key asks each chip for its label on every press, and a label that walked `m.allCh` for its number put
+    ' ten walks of every channel in front of the clock (build 40, ~1050 ms a press). The map is filled for
+    ' every candidate before the keep test, so a chip that is drawn always has its entry and the label
+    ' never has to ask.
+    m.chipCounts = {}
     for each chip in out
-        if chip.id = m.filterId or guideCount(chip.id) > 0 then keep.Push(chip)
+        n = guideCount(chip.id)
+        m.chipCounts[chip.id] = n
+        if chip.id = m.filterId or n > 0 then keep.Push(chip)
     end for
     return keep
 end function

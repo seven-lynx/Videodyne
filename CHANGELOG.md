@@ -38,6 +38,12 @@ here.
   zero, `AM` or `PM` from the hour, midnight and noon as `12` - and the two ruler boxes and the banner's `min left`
   line are wider, because the 12-hour string is longer than the one they clipped already. Proved by
   `node --test test/roku-clock.test.js`.
+- **A Roku row move no longer walks the channel list ten times.** Build 40 keyed the guide strip's bar on each
+  chip's label, and the label asks how many channels that chip holds - a walk of every channel, once per chip,
+  on every press, taken before the paint clock started. That is the second the owner feels on the remote: about
+  1050 ms a key on build 40 against 19.5 on build 39. The count the chip list already takes when it loads is now
+  kept, so the key, the chip widths and the labels are lookups, and the clock starts before the keys are built
+  so a cost there can be timed. Proved by `node --test test/roku-guide-key-cost.test.js`.
 
 - **The phone's Skip ads pill clears the status bar and any display cutout.** The pill sat 12 dp from the top end of a
   window the app draws edge to edge, so on a phone with a notch the status bar and the cutout drew over it: drawn,
