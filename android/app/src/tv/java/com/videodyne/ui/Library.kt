@@ -159,7 +159,7 @@ private fun LibRails(vm: AppVm, t: WbtvTheme, u: Float, modifier: Modifier) {
                 val row = vm.libCursor.row
                 LaunchedEffect(row, vm.libRows.size) {
                     val at = if (row == OdNav.HERO) 0 else row + (if (hero != null) 1 else 0)
-                    runCatching { listState.animateScrollToItem(at.coerceAtLeast(0)) }
+                    listState.followCursor(at, vm.libRows.size + (if (hero != null) 1 else 0), vm.keyHeld)
                 }
                 LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
                     if (hero != null) item("hero") { Hero(vm, t, u, hero.first, hero.second, lit = row == OdNav.HERO) }
@@ -210,9 +210,12 @@ private fun Hero(vm: AppVm, t: WbtvTheme, u: Float, rail: Rail, item: CatalogueR
 @Composable
 private fun RailRow(vm: AppVm, t: WbtvTheme, u: Float, rail: Rail, index: Int) {
     val on = vm.libCursor.row == index
+    // The tile is only this shelf's business while the shelf is the focused one: keying the effect on the whole
+    // cursor made every visible rail cancel and relaunch its scroll on every cursor change.
+    val tile = if (on) vm.libCursor.tile else 0
     val state = rememberLazyListState()
-    LaunchedEffect(vm.libCursor, index, rail.items.size) {
-        if (on && rail.items.isNotEmpty()) runCatching { state.animateScrollToItem(vm.libCursor.tile.coerceIn(0, rail.items.size - 1)) }
+    LaunchedEffect(on, index, tile, rail.items.size) {
+        if (on && rail.items.isNotEmpty()) state.followCursor(tile.coerceIn(0, rail.items.size - 1), rail.items.size, vm.keyHeld)
     }
     Column(Modifier.fillMaxWidth().padding(top = 6.dp * u)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp * u), verticalAlignment = Alignment.CenterVertically) {
@@ -313,7 +316,7 @@ private fun LibGrid(vm: AppVm, t: WbtvTheme, u: Float, modifier: Modifier) {
         val chips = vm.libChips()
         val chipState = rememberLazyListState()
         LaunchedEffect(vm.libChip, chips.size) {
-            runCatching { chipState.animateScrollToItem(vm.libChip.coerceIn(0, (chips.size - 1).coerceAtLeast(0))) }
+            chipState.followCursor(vm.libChip, chips.size, vm.keyHeld)
         }
         Row(
             Modifier.fillMaxWidth().height((30f * u).dp).background(t.panel).padding(horizontal = 12.dp * u),
@@ -339,7 +342,7 @@ private fun LibGrid(vm: AppVm, t: WbtvTheme, u: Float, modifier: Modifier) {
             else -> {
                 val lines = vm.libItems.chunked(OdNav.COLS)
                 val state = rememberLazyListState()
-                LaunchedEffect(vm.libCursor.tile) { runCatching { state.animateScrollToItem((vm.libCursor.tile / OdNav.COLS).coerceAtLeast(0)) } }
+                LaunchedEffect(vm.libCursor.tile) { state.followCursor(vm.libCursor.tile / OdNav.COLS, lines.size, vm.keyHeld) }
                 LazyColumn(state = state, modifier = Modifier.fillMaxSize()) {
                     itemsIndexed(lines) { li, line ->
                         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp * u), horizontalArrangement = Arrangement.spacedBy(8.dp * u)) {
@@ -449,7 +452,8 @@ private fun LibSeries(vm: AppVm, t: WbtvTheme, u: Float, modifier: Modifier) {
         }
         val eps = OdNav.flatEpisodes(show)
         val state = rememberLazyListState()
-        LaunchedEffect(vm.libEp) { runCatching { state.animateScrollToItem(vm.libEp.coerceIn(0, (eps.size - 1).coerceAtLeast(0))) } }
+        // the list carries the series head as item 0, so an episode's place is its index plus one
+        LaunchedEffect(vm.libEp) { state.followCursor(vm.libEp + 1, eps.size + 1, vm.keyHeld) }
         LazyColumn(state = state, modifier = Modifier.fillMaxSize()) {
             item("head") { SeriesHead(vm, t, u, show) }
             itemsIndexed(eps) { i, e ->

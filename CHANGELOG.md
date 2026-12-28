@@ -19,6 +19,13 @@ here.
   of two nodes over it, and the bar is rebuilt only when that key moves. A press that moves no section writes
   no field at all. Proved by `node --test test/roku-perf.test.js test/roku-client.test.js`.
 
+- **A held arrow on the TV walks a list instead of restarting it.** Every cursor-keyed scroll on the guide, the
+  filter strip and the library was an animation keyed on the cursor, so each D-pad repeat cancelled the one in
+  flight and started another: the picture stuttered forward, and every visible shelf relaunched its own effect
+  on every key. One rule now answers all of them - a target already on screen scrolls nothing, one off screen
+  jumps while the key is held and animates for a single press - and a shelf's effect is keyed on its own
+  tile only while it is the focused shelf. Proved by `android\gradlew.bat -p android :app:testTvDebugUnitTest`.
+
 - **The TV library's shelves keep their place.** The library's two lists were unkeyed, so a shelf was known by
   its position: when a download landed or the watchlist moved a film, the shelf that took an index inherited
   the scroll state of the shelf that held it before, and the wrong row opened half scrolled. Both lists are

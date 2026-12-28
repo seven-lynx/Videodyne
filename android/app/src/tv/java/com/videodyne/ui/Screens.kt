@@ -222,7 +222,8 @@ private fun Toolbar(vm: AppVm, t: WbtvTheme, u: Float) {
     val strip = rememberLazyListState()
     val onChips = vm.zone == Zone.TOOLBAR && vm.toolbarIdx < filters.size
     LaunchedEffect(onChips, vm.toolbarIdx) {
-        if (onChips) strip.animateScrollToItem(vm.toolbarIdx)   // the focused chip is always on screen
+        // the focused chip is always on screen, and a held key jumps there rather than restarting an animation
+        if (onChips) strip.followCursor(vm.toolbarIdx, filters.size, vm.keyHeld)
     }
     Row(
         Modifier.fillMaxWidth().height((30f * u).dp).background(t.panel).padding(horizontal = 12.dp * u),
@@ -427,17 +428,13 @@ private fun Guide(vm: AppVm, t: WbtvTheme, u: Float, totalW: Dp, modifier: Modif
     val listState = rememberLazyListState()
     val rulerTxt = if (t.rulerTxt != Color.Unspecified) t.rulerTxt else t.dim
 
-    // keep the selected row on screen
+    // keep the selected row on screen. A target already in the window moves nothing and a held key jumps,
+    // so a repeat walks the guide a screenful at a time instead of restarting one animation per press.
     LaunchedEffect(vm.sel.ch, vm.channels.size) {
-        val vis = listState.layoutInfo.visibleItemsInfo
-        if (vis.isEmpty()) return@LaunchedEffect
-        val first = vis.first().index
-        // lastOrNull: with no fully visible row (mid-layout, a tiny viewport) `last {}` would throw and crash the app
-        val last = vis.lastOrNull { it.offset + it.size <= listState.layoutInfo.viewportEndOffset + 2 }?.index ?: return@LaunchedEffect
-        when {
-            vm.sel.ch < first -> listState.animateScrollToItem(vm.sel.ch)
-            vm.sel.ch > last -> listState.animateScrollToItem((vm.sel.ch - (last - first)).coerceAtLeast(0))
-        }
+        val (first, last) = listState.visibleWindow()
+        // walking down keeps one screenful of rows above the cursor, as the window always has
+        val at = if (first >= 0 && last >= first && vm.sel.ch > last) (vm.sel.ch - (last - first)).coerceAtLeast(0) else vm.sel.ch
+        listState.followCursor(vm.sel.ch, vm.channels.size, vm.keyHeld, at)
     }
 
     Column(modifier.fillMaxWidth().background(t.bg)) {
