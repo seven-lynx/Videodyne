@@ -1483,10 +1483,11 @@ async function nextSong() {
   } catch (e) { say(e.message); }
 }
 
-// ---- subtitles: burned into the picture at encode time, so the key is a shortcut for the setting
-// ("Language and subtitles" in Setup). It is one setting for the whole server, and it applies from the
-// next programme, because the running one was already encoded.
+// ---- subtitles: burned into the picture at encode time, or drawn by the player when the mode is `soft`, so
+// the key is a shortcut for the setting ("Language and subtitles" in Setup). It is one setting for the whole
+// server, and it applies from the next programme, because the running one was already encoded.
 let subsPrev = stored('subs', 'foreign');
+const SUBS_WORD = { always: 'always', soft: 'soft, drawn by the player', foreign: 'only when the audio is not your language' };
 async function toggleSubtitles() {
   let s;
   try { s = await api('/api/settings'); } catch { return; }
@@ -1494,7 +1495,7 @@ async function toggleSubtitles() {
   if (s.subtitleMode !== 'off') { subsPrev = s.subtitleMode; remember('subs', subsPrev); }
   try { await put({ subtitleMode: next }); } catch (e) { say(`Subtitles: ${e.message}`); return; }
   say(next === 'off' ? 'Subtitles off (the whole server), from the next program'
-    : `Subtitles ${next === 'always' ? 'always' : 'only when the audio is not your language'} (the whole server), from the next program`);
+    : `Subtitles ${SUBS_WORD[next] || SUBS_WORD.foreign} (the whole server), from the next program`);
 }
 
 // ---- the audio switch on a live channel (A): the master lists every track the channel carries (see
@@ -3373,8 +3374,8 @@ async function tabPresentation(body) {
       h('span', { class: 'note' }, 'If a file has several audio tracks, the one in this language is used.')),
     h('div', { class: 'row2' }, h('label', { style: 'width:280px' }, 'Subtitles'),
       h('select', { onchange: async (e) => { await put({ subtitleMode: e.target.value }); renderSetup(); } },
-        [['foreign', 'Only when there is no audio in my language'], ['always', 'Always, when the file has them'], ['off', 'Never']].map(([v, l]) => h('option', { value: v, selected: v === s.subtitleMode }, l))),
-      h('span', { class: 'note' }, 'Subtitles are burned into the picture (a live stream has no subtitle menu): from a file beside the video such as Movie.en.srt, or a text track inside it. Tracks inside a file are prepared in the background the first time, so the first showing may not have them. Forced subtitles for foreign dialogue are included.')));
+        [['foreign', 'Only when there is no audio in my language'], ['always', 'Always, when the file has them'], ['soft', 'In the player, when the file has them (not burned in)'], ['off', 'Never']].map(([v, l]) => h('option', { value: v, selected: v === s.subtitleMode }, l))),
+      h('span', { class: 'note' }, 'The two burn-in choices put the text in the picture itself. "In the player" burns nothing: the CC control on a channel, or a film\'s own subtitles menu, draws the track. The text comes from a file beside the video such as Movie.en.srt, or a text track inside it. Tracks inside a file are prepared in the background the first time, so the first showing may not have them. Forced subtitles for foreign dialogue are burned with them.')));
   appearanceBlock(body);
   announcerBlock(body, s, st, served);
 }

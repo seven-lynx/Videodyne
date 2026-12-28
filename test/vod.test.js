@@ -8,7 +8,7 @@ import { Readable } from 'node:stream';
 import Fastify from 'fastify';
 import { openDb, setSettings } from '../src/db.js';
 import { initAuth } from '../src/auth.js';
-import { trackSubtitle } from '../src/streams.js';
+import { choose, trackSubtitle } from '../src/streams.js';
 import { CLIENT_PROFILE, HLS_LADDER, clampPos, decision, isLanAddress, ladderRung, negotiate, normalizeProfile, parseRange, pipeArgs, probeItem, registerVod, shiftVtt, sidecarsFor, srtToVtt, start, stopVod, tracksFor, uploadCapKbps, verdict, vodSessions } from '../src/vod.js';
 
 // A file served straight off the owner's disk needs three things to be true at once, and each of them is a
@@ -635,6 +635,41 @@ test('a file lists its audio and subtitle tracks, sidecars first and embedded te
     assert.deepEqual(t.defaults, { audio: 0, sub: 0 }, 'the preferred audio and the matching sidecar');
     assert.equal((await app.inject({ method: 'GET', url: '/vod/987654/tracks' })).statusCode, 404);
   } finally { await app.close(); done(); }
+});
+
+test('soft subtitles are never burned in, and a film still opens on the track it names', async () => {
+  const { db, root, lib, put, done } = fresh('videodyne-vod-soft-');
+  stopVod();
+  const app = Fastify();
+  registerVod(app, db, { probe: async () => TRACKED() });
+  try {
+    const id = put(lib('Films'), path.join(root, 'film.mkv'));
+    fs.writeFileSync(path.join(root, 'film.en.srt'), '1\n00:00:01,000 --> 00:00:02,500\nHello\n');
+    setSettings(db, { subtitleMode: 'soft' });
+    assert.equal(choose(TRACKED(), { language: 'eng', subtitleMode: 'soft' }).sub, null,
+      'soft names no track for the encoder');
+    assert.notEqual(choose(TRACKED(), { language: 'eng', subtitleMode: 'always' }).sub, null,
+      'always still burns one, so the two modes stay apart');
+    const r = await app.inject({ method: 'GET', url: `/vod/${id}/tracks` });
+    assert.equal(r.statusCode, 200);
+    assert.equal(r.json().defaults.sub, 0, 'the film opens on its preferred subtitle instead of on Off');
+  } finally { await app.close(); done(); }
+});
+
+test("a soft setting leaves the picture clean even when the client asks for nothing", async () => {
+  const { root, db, done } = fresh('videodyne-vod-soft-pipe-');
+  stopVod();
+  const item = { real: path.join(root, 'film.mkv'), size: 10, mtime: 1, container: 'mkv' };
+  try {
+    setSettings(db, { subtitleMode: 'soft' });
+    const sp = recorder(fakeChild());
+    await start({ db, item, spawn: sp, probe: async () => TRACKED({ vcodec: 'hevc' }) });
+    const args = sp.calls[0].args;
+    assert.ok(args.includes('-vf'), 'the file still needs an encode');
+    assert.equal(/subtitles=/.test(args[args.indexOf('-vf') + 1] || ''), false,
+      'soft never burns text into the picture');
+    stopVod();
+  } finally { stopVod(); done(); }
 });
 
 test('a sidecar subtitle is served as WebVTT, and a bad or missing one is 404', async () => {

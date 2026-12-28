@@ -30,7 +30,7 @@ that is not in `DEFAULTS` is not a setting: it is ignored on write and on read.
 | `lyrics` | `true` | bool | draws synced lyrics (`.lrc`/`.srt`) or pages plain ones across the song | `broadcaster.js` |
 | `popupsEnabled` | `false` | bool | burns short trivia facts into music videos, from MusicBrainz, Wikidata, Wikipedia and the NFO beside the file, clear of the track lower third; a track with nothing to say airs unchanged | `broadcaster.js`, `popup-sources.js` |
 | `language` | `eng` | 12 ISO codes | the audio track preferred, and the subtitle language burned in when that audio is absent | `streams.js` |
-| `subtitleMode` | `foreign` | `off` `foreign` `always` | when subtitles are burned into the picture; the web UI's `C` key toggles it between `off` and the value it had | `streams.js` |
+| `subtitleMode` | `foreign` | `off` `soft` `foreign` `always` | when subtitles are burned into the picture; `soft` burns none and leaves the track to the player, whose CC control on a channel and subtitles menu on a film already list it; the web UI's `C` key toggles it between `off` and the value it had | `streams.js`, `vod.js` |
 | `channelBug` | `true` | bool | the mark in the corner of programs: the upload, else the network's own, else the name | `broadcaster.js` |
 | `identsEnabled` | `false` | bool | a station ident before each program — a generated card, or a clip from an ident library, the clip named for the channel's network first | `scheduler.js` |
 | `signOffEnabled` | `false` | bool | closedown: a test card in the window below | `scheduler.js` |

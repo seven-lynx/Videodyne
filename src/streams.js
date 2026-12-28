@@ -34,7 +34,7 @@ const SKIP_TITLE = /commentary|director|description|audio desc/i;
 
 /**
  * Which audio track, and which subtitle track (if any) to burn in.
- * info: { audio: [{lang,title,default}], subs: [{lang,title,codec,forced}] }; prefs: { language, subtitleMode: off | foreign | always, audioPref }
+ * info: { audio: [{lang,title,default}], subs: [{lang,title,codec,forced}] }; prefs: { language, subtitleMode: off | soft | foreign | always, audioPref }
  * -> { audio: 0-based index among audio streams, sub: 0-based index among subtitle streams | null, pref: 'eng', used: the language picked | null }
  */
 export function choose(info, prefs) {
@@ -54,7 +54,9 @@ export function choose(info, prefs) {
   const spoken = matched || !used; // an untagged track is assumed to be fine rather than burning subtitles over it
   let sub = null;
   const mode = prefs.subtitleMode || 'foreign';
-  if (mode !== 'off') {
+  // `soft` is not the encoder's business: the live master publishes a SUBTITLES rendition per text track and
+  // the web player attaches one (a film's own menu reads `GET /vod/:id/tracks`), so nothing is chosen to burn.
+  if (mode !== 'off' && mode !== 'soft') {
     const ok = (s) => TEXT_SUBS.has(String(s.codec || '').toLowerCase()) && normLang(s.lang) === pref && !SKIP_TITLE.test(s.title || '');
     const full = subs.findIndex((s) => ok(s) && !s.forced && !/sdh|hearing|\bcc\b/i.test(s.title || ''));
     const any = full >= 0 ? full : subs.findIndex((s) => ok(s) && !s.forced);
@@ -193,7 +195,10 @@ export function select(file, info, prefs) {
   if (!info || (!info.audio?.length && !info.subs?.length)) return { audio: 0, subs: null, track: null };
   const c = choose(info, prefs);
   let subs = null;
-  const wanted = (prefs.subtitleMode || 'foreign') !== 'off' && (c.sub != null || !c.spoken || prefs.subtitleMode === 'always');
+  const mode = prefs.subtitleMode || 'foreign';
+  // `soft` never reaches the encoder even over audio in another language: the picture stays clean and the
+  // track is the player's to draw.
+  const wanted = mode !== 'off' && mode !== 'soft' && (c.sub != null || !c.spoken || mode === 'always');
   if (wanted) subs = subtitleFile(file, info.size || 0, c, info);
   return { audio: c.audio, subs, track: c.used };
 }
