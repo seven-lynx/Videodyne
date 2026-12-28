@@ -19,6 +19,13 @@ here.
   of two nodes over it, and the bar is rebuilt only when that key moves. A press that moves no section writes
   no field at all. Proved by `node --test test/roku-perf.test.js test/roku-client.test.js`.
 
+- **A TV key no longer waits for the JSON to be parsed.** The API read its bytes off the main thread but parsed
+  them wherever the caller was, which is the view model's main dispatcher: a fourteen-hour guide, a screen of
+  rails or a page of two hundred catalogue rows was decoded inside a frame, on the first screen and on every
+  chip change. The read and the parse are now one block on the IO dispatcher, so the frame that asked for an
+  answer does not wait for it to be understood. Proved by
+  `android\gradlew.bat -p android :app:testTvDebugUnitTest`.
+
 - **A held arrow on the TV walks a list instead of restarting it.** Every cursor-keyed scroll on the guide, the
   filter strip and the library was an animation keyed on the cursor, so each D-pad repeat cancelled the one in
   flight and started another: the picture stuttered forward, and every visible shelf relaunched its own effect

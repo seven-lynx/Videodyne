@@ -3,7 +3,9 @@ package com.videodyne
 import android.os.Build
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -31,6 +33,23 @@ data class Address(val base: String, val reach: Reach, val refusal: String?, val
 class HttpStatus(val code: Int) : Exception("HTTP $code")
 
 /**
+ * One answer, read and parsed on `Dispatchers.IO`.
+ *
+ * `Api.request` already suspends in IO, but the parse written beside it - `json.decodeFromString(get(path))` -
+ * runs on whatever dispatcher the caller is on, and the caller is the view model's `viewModelScope`, which is
+ * Main: a 14-hour guide, a screen of rails or a page of two hundred catalogue rows is then parsed inside a
+ * frame. The read and the parse are one block here, so both are off Main and Main never waits twice.
+ *
+ * `body` is the read, kept as a lambda so a JVM test can hand in its own bytes and a serializer that records
+ * the thread it runs on (`ApiParseTest`).
+ */
+internal suspend fun <T> parseOffMain(
+    json: Json,
+    deserializer: DeserializationStrategy<T>,
+    body: suspend () -> String,
+): T = withContext(Dispatchers.IO) { json.decodeFromString(deserializer, body()) }
+
+/**
  * Tiny client for the Videodyne server's JSON API. `key` is the access key when the server has a password set.
  *
  * The key travels as `Authorization: Bearer` on every request - the API, the playlist and the posters - and
@@ -55,9 +74,13 @@ class Api(rawBase: String, val key: String = "") {
 
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
 
-    private suspend fun request(method: String, path: String, body: String? = null): String = withContext(Dispatchers.IO) {
+    private suspend fun request(method: String, path: String, body: String? = null): String =
+        withContext(Dispatchers.IO) { fetch(method, path, body) }
+
+    /** The request itself, blocking: `request` runs it on IO, and `read`/`send` run it beside the parse. */
+    private fun fetch(method: String, path: String, body: String? = null): String {
         val c = URL(base + path).openConnection() as HttpURLConnection
-        try {
+        return try {
             c.requestMethod = method
             for ((k, v) in headers) c.setRequestProperty(k, v)
             c.connectTimeout = 5000
@@ -74,14 +97,30 @@ class Api(rawBase: String, val key: String = "") {
 
     private suspend fun get(path: String) = request("GET", path)
 
-    suspend fun channels(): List<Channel> = json.decodeFromString(get("/api/channels"))
+    /**
+     * One request and its parse, both on `Dispatchers.IO`: see [parseOffMain]. `read` is a GET and `send` is
+     * anything with a body - a PUT, a POST, a DELETE - so no call site can decode on the caller's thread.
+     */
+    private suspend fun <T> read(path: String, deserializer: DeserializationStrategy<T>): T =
+        parseOffMain(json, deserializer) { fetch("GET", path) }
 
-    suspend fun epg(from: Long, to: Long): EpgResponse = json.decodeFromString(get("/api/epg?from=$from&to=$to&slim=1"))
+    private suspend fun <T> send(method: String, path: String, body: String? = null, deserializer: DeserializationStrategy<T>): T =
+        parseOffMain(json, deserializer) { fetch(method, path, body) }
 
-    suspend fun item(id: Int): ItemDetail = json.decodeFromString(get("/api/items/$id"))
+    /** The two answers that are a bare JSON object: settings and the scan's own status. */
+    private suspend fun readObject(path: String): JsonObject = read(path, JsonObject.serializer())
+
+    private suspend fun sendObject(method: String, path: String, body: String? = null): JsonObject =
+        send(method, path, body, JsonObject.serializer())
+
+    suspend fun channels(): List<Channel> = read("/api/channels", ListSerializer(Channel.serializer()))
+
+    suspend fun epg(from: Long, to: Long): EpgResponse = read("/api/epg?from=$from&to=$to&slim=1", EpgResponse.serializer())
+
+    suspend fun item(id: Int): ItemDetail = read("/api/items/$id", ItemDetail.serializer())
 
     // ---- server settings (ads, announcements, rescans, pause buffer...) ----
-    suspend fun settings(): JsonObject = json.parseToJsonElement(get("/api/settings")).jsonObject
+    suspend fun settings(): JsonObject = readObject("/api/settings")
 
     suspend fun putSettings(patch: Map<String, Any>): JsonObject {
         val body = buildJsonObject {
@@ -91,12 +130,12 @@ class Api(rawBase: String, val key: String = "") {
                 else -> put(k, v.toString())
             }
         }
-        return json.parseToJsonElement(request("PUT", "/api/settings", body.toString())).jsonObject
+        return sendObject("PUT", "/api/settings", body.toString())
     }
 
     suspend fun scanNow() { request("POST", "/api/scan", "{}") }
 
-    suspend fun scanStatus(): JsonObject = json.parseToJsonElement(get("/api/scan")).jsonObject
+    suspend fun scanStatus(): JsonObject = readObject("/api/scan")
 
     /**
      * Redeem an eight-character PIN (`POST /api/pair`) for the access key it stands for. This is the one
@@ -112,7 +151,7 @@ class Api(rawBase: String, val key: String = "") {
             val model = Build.MODEL
             if (!model.isNullOrBlank()) put("name", model)
         }.toString()
-        val answer = json.parseToJsonElement(request("POST", "/api/pair", body)).jsonObject
+        val answer = sendObject("POST", "/api/pair", body)
         return answer["key"]?.jsonPrimitive?.contentOrNull.orEmpty()
     }
 
@@ -191,7 +230,7 @@ class Api(rawBase: String, val key: String = "") {
 
     /** `GET /api/ondemand/rows`: one screen of the library drawn as rails, with the chip counts behind it. */
     suspend fun rows(screen: String = "home", viewer: String = ""): Rows =
-        json.decodeFromString(get(rowsUrl(screen, viewer)))
+        read(rowsUrl(screen, viewer), Rows.serializer())
 
     /** The screen query: `screen` always (one the server does not know is Home), `viewer` when there is one. */
     fun rowsUrl(screen: String = "home", viewer: String = ""): String {
@@ -201,20 +240,20 @@ class Api(rawBase: String, val key: String = "") {
     }
 
     /** `GET /api/shows/:id`: one series and its seasons. A show that does not exist is `HttpStatus(404)`. */
-    suspend fun series(showId: Int): ShowPage = json.decodeFromString(get("/api/shows/$showId"))
+    suspend fun series(showId: Int): ShowPage = read("/api/shows/$showId", ShowPage.serializer())
 
     /**
      * `GET /vod/:id/verdict`: which rung of the ladder a file needs, asked before anything plays. A Signature
      * title, a file outside its own shelf and a file that vanished are all `HttpStatus(404)` - the server
      * refuses them alike, which is what lets a sheet offer nothing instead of a button that fails.
      */
-    suspend fun verdict(item: Int): Verdict = json.decodeFromString(get("/vod/$item/verdict"))
+    suspend fun verdict(item: Int): Verdict = read("/vod/$item/verdict", Verdict.serializer())
 
     /**
      * `GET /vod/:id/tracks`: the file's audio and subtitle tracks, from the same cached probe the verdict
      * was answered from, so the menu costs no second ffprobe (`src/vod.js:tracksFor`).
      */
-    suspend fun tracks(item: Int): Tracks = json.decodeFromString(get(VodRules.tracksPath(item)))
+    suspend fun tracks(item: Int): Tracks = read(VodRules.tracksPath(item), Tracks.serializer())
 
     /** The file itself, for the player and for a download: no key in it, `headers` carries that. */
     fun vodFileUrl(item: Int) = "$base" + VodRules.filePath(item)
@@ -226,7 +265,7 @@ class Api(rawBase: String, val key: String = "") {
      * `GET /api/channels/:id/airing`: is an advert break on air on this channel, and may it be cut? One
      * answer covers both, so the pill is drawn from `canSkip` and never from a clock of our own.
      */
-    suspend fun airing(channelId: Int): Airing = json.decodeFromString(get(airingUrl(channelId)))
+    suspend fun airing(channelId: Int): Airing = read(airingUrl(channelId), Airing.serializer())
 
     /**
      * `POST /api/channels/:id/skip`: end the break on air. A channel is one stream every viewer shares, so
@@ -234,7 +273,7 @@ class Api(rawBase: String, val key: String = "") {
      * a switch off, no break, or one already ending).
      */
     suspend fun skip(channelId: Int): SkipAnswer =
-        json.decodeFromString(request("POST", skipUrl(channelId), "{}"))
+        send("POST", skipUrl(channelId), "{}", SkipAnswer.serializer())
 
     /** The two paths above, so a test reads them without a socket. */
     fun airingUrl(channelId: Int) = "/api/channels/$channelId/airing"
@@ -245,7 +284,7 @@ class Api(rawBase: String, val key: String = "") {
      * every viewer shares, so this cuts it for all of them; a `409` is the server saying the track is already
      * ending, the channel is not a rotation, or nobody is watching.
      */
-    suspend fun next(channelId: Int): SkipAnswer = json.decodeFromString(request("POST", nextUrl(channelId), "{}"))
+    suspend fun next(channelId: Int): SkipAnswer = send("POST", nextUrl(channelId), "{}", SkipAnswer.serializer())
 
     fun nextUrl(channelId: Int) = "/api/channels/$channelId/next"
 
@@ -256,17 +295,17 @@ class Api(rawBase: String, val key: String = "") {
      */
     suspend fun track(channelId: Int, lang: String): TrackAnswer {
         val body = trackJson(lang) ?: throw IllegalArgumentException("track: an audio language")
-        return json.decodeFromString(request("POST", trackUrl(channelId), body))
+        return send("POST", trackUrl(channelId), body, TrackAnswer.serializer())
     }
 
     /** `DELETE /api/channels/:id/track`: forget the language a press wrote, which is the undo of `once`. */
     suspend fun forgetTrack(channelId: Int): TrackAnswer =
-        json.decodeFromString(request("DELETE", trackUrl(channelId)))
+        send("DELETE", trackUrl(channelId), null, TrackAnswer.serializer())
 
     fun trackUrl(channelId: Int) = "/api/channels/$channelId/track"
 
     /** `GET /api/ondemand/progress`: where this viewer stopped in this file, zeroes when nowhere. */
-    suspend fun place(viewer: String, item: Int): Place = json.decodeFromString(get(placeUrl(viewer, item)))
+    suspend fun place(viewer: String, item: Int): Place = read(placeUrl(viewer, item), Place.serializer())
 
     fun placeUrl(viewer: String, item: Int) = "/api/ondemand/progress?viewer=${enc(viewer)}&item=$item"
 
@@ -282,7 +321,7 @@ class Api(rawBase: String, val key: String = "") {
             put("position", position)
             if (duration != null) put("duration", duration)
         }
-        return json.decodeFromString(request("POST", "/api/ondemand/progress", body.toString()))
+        return send("POST", "/api/ondemand/progress", body.toString(), Place.serializer())
     }
 
     /** A query value escaped the way `encodeURIComponent` escapes it on the web. */
@@ -295,7 +334,7 @@ class Api(rawBase: String, val key: String = "") {
     // shows and the server already folds into a rail on every library screen - no copy is kept on the box.
 
     /** `GET /api/ondemand/watchlist`: the saved titles, newest first. */
-    suspend fun watchlist(viewer: String = ""): Watchlist = json.decodeFromString(get(watchlistUrl(viewer)))
+    suspend fun watchlist(viewer: String = ""): Watchlist = read(watchlistUrl(viewer), Watchlist.serializer())
 
     fun watchlistUrl(viewer: String = ""): String =
         "/api/ondemand/watchlist" + (viewer.takeIf { it.isNotEmpty() }?.let { "?viewer=" + enc(it) } ?: "")
@@ -306,12 +345,12 @@ class Api(rawBase: String, val key: String = "") {
             put("item", item)
             viewer.takeIf { it.isNotEmpty() }?.let { put("viewer", it) }
         }
-        return json.decodeFromString(request("POST", watchlistUrl(viewer), body.toString()))
+        return send("POST", watchlistUrl(viewer), body.toString(), WatchAnswer.serializer())
     }
 
     /** `DELETE /api/ondemand/watchlist?item=`: forget one title. Idempotent too, so a second press is no error. */
     suspend fun removeFromWatchlist(item: Int, viewer: String = ""): WatchAnswer =
-        json.decodeFromString(request("DELETE", watchlistItemUrl(item, viewer)))
+        send("DELETE", watchlistItemUrl(item, viewer), null, WatchAnswer.serializer())
 
     fun watchlistItemUrl(item: Int, viewer: String = ""): String =
         "/api/ondemand/watchlist?item=$item" + (viewer.takeIf { it.isNotEmpty() }?.let { "&viewer=" + enc(it) } ?: "")
