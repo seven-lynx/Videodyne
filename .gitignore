@@ -18,6 +18,9 @@ packaging/payload/
 # and the dependency pins it renders from desktop/deps.js for the NSIS page (DEPI): generated each pack
 # into the buildResources dir, which is where makensis looks
 desktop/build/dep-pins.nsh
+# a beta build's seed: the profile a first run would have written, carrying the server address and access
+# key, so it is protected like the packages themselves (desktop/seed.js packs it only when it is here)
+desktop/beta-seed.json
 
 # python bytecode from the tools/ helpers: a cache, never a source file
 __pycache__/

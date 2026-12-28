@@ -16,6 +16,7 @@ const deps = require('./deps'); // the optional binaries a setup or Diagnostics 
 const tlsDoor = require('./tls'); // the HTTPS listener this window can serve itself (#259)
 const { ability, feed, manualUrl, versionNote, panel, SELF, MANUAL, OFF, STORE } = require('./update');
 const { checkBuild, installPlan } = require('./localbuild');
+const { seedPath, readSeed } = require('./seed'); // a build that already knows the server (desktop/seed.js)
 
 
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
@@ -28,10 +29,17 @@ const file = () => path.join(app.getPath('userData'), 'settings.json');
 const oldFile = () => path.join(app.getPath('appData'), 'WBTV', 'settings.json');
 function carryOver() {
   try {
-    if (fs.existsSync(file()) || !fs.existsSync(oldFile())) return;
-    fs.mkdirSync(path.dirname(file()), { recursive: true });
-    fs.copyFileSync(oldFile(), file());
+    if (fs.existsSync(file())) return;
+    if (fs.existsSync(oldFile())) {
+      fs.mkdirSync(path.dirname(file()), { recursive: true });
+      fs.copyFileSync(oldFile(), file());
+      return;
+    }
   } catch { /* unreadable profile: the user types the address once, nothing is lost */ }
+  // a build that carries a profile seeds an empty one, so its first start opens the library rather than
+  // asking for an address; every other build has no file here and takes the first run it always took
+  const seed = app.isPackaged ? readSeed(seedPath()) : null;
+  if (seed) save(seed);
 }
 const load = () => { try { return JSON.parse(fs.readFileSync(file(), 'utf8')); } catch { return {}; } };
 const save = (o) => { try { fs.writeFileSync(file(), JSON.stringify(o)); } catch { /* read-only profile: the address is just not remembered */ } };

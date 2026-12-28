@@ -184,6 +184,16 @@ the installer cannot inherit: plain Node (`payload/bin/node`), the server tree t
 it on its own with `node packaging/prepare.cjs --check` to see the plan without copying anything - it needs
 `npm ci` at the repository root first, since that is where `node_modules/` comes from.
 
+A build can also arrive already knowing the server. Put `beta-seed.json` in this directory, holding
+`{"server": "HOST:PORT?key=KEY"}`, before `npm run dist:win` (or `dist:linux`): the packed app copies that
+into an empty profile on its first start, so the window opens the library instead of asking for the
+address. The file is git-ignored, and `packaging/electron-builder.yml` packs it only when it is there, so a
+release checkout builds exactly the app it always built. It names the address a browser tab would be given,
+so a build carrying one carries that key: hand it to a named person, keep it off a public link, and rotate
+the server key once the round is back. A viewer who wants another server, or none, deletes `settings.json`
+from the profile directory (`%APPDATA%\Videodyne` on Windows) and the next start asks the first-run
+questions again.
+
 ## Check an installer update
 
 An update over an installed copy has to keep `resources\bin`, the folder setup fetched ffmpeg, ffprobe,
