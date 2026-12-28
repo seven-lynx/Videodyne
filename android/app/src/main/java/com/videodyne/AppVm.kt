@@ -92,6 +92,14 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     var sel by mutableStateOf(Sel(0, null))
     var viewStart by mutableDoubleStateOf(0.0)          // left edge of the guide timeline (epoch s)
     var playingId by mutableStateOf<Int?>(null)
+    /**
+     * True while a remote key is being held. The guide and the library read it in the scroll that follows
+     * the cursor: a held key jumps to the next window instead of animating, because every repeat cancels the
+     * animation the last one started (`ScrollRule`). Written by `onKey` and read only from those coroutines,
+     * so it never invalidates a composition.
+     */
+    var keyHeld by mutableStateOf(false)
+        private set
     var guideVisible by mutableStateOf(true)
     var showSettings by mutableStateOf(false)
     /**
@@ -924,6 +932,9 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     // ---- keys ------------------------------------------------------------------
     /** @return true if the key was consumed. Called from Activity.dispatchKeyEvent (ACTION_DOWN only). */
     fun onKey(code: Int, repeat: Int): Boolean {
+        // `keyHeld` is set before any surface looks, so the scroll that answers this press knows whether the
+        // key is being held: a held key jumps, a single press animates (`ScrollRule`).
+        keyHeld = repeat > 0
         if (showSettings) return false // the settings screen uses normal focus navigation
         if (sheet != null) return sheetKey(code, repeat) // the sheet over the guide owns Back, OK and the arrows
         // the station page has its own cursor: one box per track, one press for its card
