@@ -79,11 +79,23 @@ sub guideStepProgramme(delta as dynamic)
             if list[i].id = m.selProg.id then idx = i
         end for
     end if
-    target = clampInt(idx + delta, 0, list.Count() - 1)
+    target = guideStepLanding(idx, list.Count(), delta)
+    ' A step off either end of a row is a press the guide cannot apply: it writes nothing, and the item the
+    ' header draws stays where it is. Clearing the detail here spent the press asking again for the item
+    ' the cursor never left, and the answer's revision rebuilt the header on the next key.
+    if target = idx then return
     m.selProg = list[target]
     m.detail = invalid
     guideKeepVisible()
 end sub
+
+' Where a step lands on a row: the index moved by delta and clamped to the row, or the index itself when
+' the row holds nothing. A landing equal to the index is a press the guide cannot apply. The three
+' arguments are the caller's, so the arithmetic can be tested without a scene, as guideFirstRow() is.
+function guideStepLanding(idx as integer, count as integer, delta as integer) as integer
+    if count = 0 then return idx
+    return clampInt(idx + delta, 0, count - 1)
+end function
 
 ' Up and down keep the time column: now on a live programme, otherwise the start of the programme the
 ' cursor was on (GuideNav.vertical).
@@ -153,11 +165,10 @@ sub guideStepFilter(delta as dynamic)
     if m.chips.Count() = 0 then return
     n = guideStripSize()
     i = ((m.stripIdx + delta) mod n + n) mod n
-    if i < m.chips.Count() then
-        guideSetFilter(m.chips[i].id)
-    else
-        m.stripIdx = i
-    end if
+    ' The cursor lands on the stop it stepped to. A chip that is already the guide's filter lands without
+    ' being applied again, so the wrap back onto it writes no setting and arms no rebuild.
+    m.stripIdx = i
+    if i < m.chips.Count() then guideSetFilter(m.chips[i].id)
 end sub
 
 ' Any arrow pressed while the cursor sits on one of the two entries is a viewer back in the grid: the

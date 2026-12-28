@@ -241,6 +241,10 @@ function guideOrdered(chipId as string) as object
 end function
 
 sub guideSetFilter(chipId as string)
+    ' A chip the guide already shows is a press it cannot apply: nothing is written, no list is rebuilt and
+    ' no data revision is bumped for the next paint to pay. The arrow that wrapped onto this chip has
+    ' already put the cursor on it.
+    if chipId = m.filterId then return
     m.filterId = chipId
     apiSave("filter", chipId)
     m.chips = guideChips()

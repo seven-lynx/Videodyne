@@ -251,6 +251,34 @@ test('the strip bar and its overlay are two groups, drawn in the press', () => {
     'a press that moves the cursor alone redraws the whole bar');
 });
 
+test('a press the guide cannot apply lands where the cursor is and writes nothing', () => {
+  // The boundary press of build 39: a key the guide could not apply still wrote the selection and threw
+  // away the item the header drew, so the answer that came back rebuilt the header on the next key. The
+  // strip had the same shape - a walk that wrapped back onto the applied chip wrote the setting, re-filtered
+  // the grid and bumped the data revision for a press that changed no section. The landing is arithmetic,
+  // so it runs; the writes are the shape.
+  const brs = loadFunctions(read('source/guide_nav.brs'), ['guideStepLanding'], {
+    clampInt: (v, lo, hi) => Math.min(Math.max(v, lo), hi),
+  });
+  assert.equal(brs.guideStepLanding(0, 10, -1), 0, 'Left off the first programme moved the cursor');
+  assert.equal(brs.guideStepLanding(9, 10, 1), 9, 'Right off the last programme moved the cursor');
+  assert.equal(brs.guideStepLanding(0, 10, 1), 1, 'Right on the first programme did not move it');
+  assert.equal(brs.guideStepLanding(4, 0, -1), 4, 'an empty row has nowhere to land');
+
+  const nav = code(read('source/guide_nav.brs'));
+  const step = nav.match(/^sub guideStepProgramme\([\s\S]*?\nend sub/m)[0];
+  const guard = step.indexOf('if target = idx then return');
+  assert.ok(guard > 0, 'a step that lands on the programme it started on writes the selection anyway');
+  assert.ok(guard < step.indexOf('m.selProg = list[target]'),
+    'the step clears the header\'s detail before it asks whether it moved');
+  const filter = nav.match(/^sub guideStepFilter\([\s\S]*?\nend sub/m)[0];
+  assert.ok(filter.indexOf('m.stripIdx = i') < filter.indexOf('guideSetFilter('),
+    'the strip cursor does not land on the chip it stepped to');
+  const apply = code(read('source/guide.brs')).match(/^sub guideSetFilter\([\s\S]*?\nend sub/m)[0];
+  assert.match(apply, /if chipId = m\.filterId then return/,
+    'a chip that is already applied writes the setting and rebuilds the grid again');
+});
+
 test('the first painted row keeps the cursor three rows down and inside the page', () => {
   const brs = loadFunctions(read('source/view_guide.brs'), ['guideFirstRow'], {
     clampInt: (v, lo, hi) => Math.min(Math.max(v, lo), hi),

@@ -39,6 +39,13 @@ here.
   of two nodes over it, and the bar is rebuilt only when that key moves. A press that moves no section writes
   no field at all. Proved by `node --test test/roku-perf.test.js test/roku-client.test.js`.
 
+- **A guide key the cursor cannot follow writes nothing.** Left on a row's first program, or Right on its
+  last, still cleared the item the header draws, so the answer that came back rebuilt the header on the next
+  press; and a strip walk that wrapped back onto the chip the guide already shows wrote that filter again,
+  re-filtered the grid and bumped the revision every section reads. Neither press moves the guide, so neither
+  writes a field now, and the cursor still lands on the chip it stepped to. Proved by
+  `node --test test/roku-perf.test.js`.
+
 - **A TV key no longer waits for the JSON to be parsed.** The API read its bytes off the main thread but parsed
   them wherever the caller was, which is the view model's main dispatcher: a fourteen-hour guide, a screen of
   rails or a page of two hundred catalogue rows was decoded inside a frame, on the first screen and on every
