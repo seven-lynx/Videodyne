@@ -24,8 +24,11 @@ sub renderGuide()
     ' black rectangle where the header's text belongs (draw.brs: mkRectAround).
     hole = invalid
     if m.inHole then hole = guidePreviewRect(t)
-    ks = guideSectionKeys(t, hole)
+    ' The clock starts before the keys, because a key is work: build 40's `guideSectionKeys()` walked every
+    ' channel once per chip here, outside every mark, and the draw line said `clear=0` while a press cost a
+    ' second. Anything this function does before a mark is either timed here or in `keys`, never in nothing.
     perfDrawBegin()
+    ks = guideSectionKeys(t, hole)
     ' Each section keeps its nodes. A key that did not change means the section's own group is already what
     ' this frame would draw, so it is not emptied and no field is written.
     if ks.bg <> m.guideKeys.bg then
@@ -274,7 +277,11 @@ end sub
 ' What one chip writes on the bar, and the width it draws for that: one string behind any width the bar
 ' measures with, so the chip the scroll leaves room for and the chip it paints cannot disagree.
 function guideChipLabel(chip as object) as string
-    return chip.label + "  " + guideCount(chip.id).ToStr()
+    n = 0
+    if m.chipCounts <> invalid then
+        if m.chipCounts.DoesExist(chip.id) then n = m.chipCounts[chip.id]
+    end if
+    return chip.label + "  " + n.ToStr()
 end function
 
 function guideChipWidth(chip as object) as integer
