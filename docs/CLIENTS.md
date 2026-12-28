@@ -206,6 +206,11 @@ an AirPlay display could not be run from this Windows machine and remains the ph
 - **The API is readable across origins**: `GET /api/*` and `GET /live/*` carry
   `Access-Control-Allow-Origin: *` (`server.js:70`), so an IPTV or web player served from another
   host can read the guide and the streams. Nothing that changes data is opened up.
+- **The TV's Skip ads pill is drawn, and has no focus ring of its own.** It stands over the picture for as long
+  as a break airs, and a held OK cuts the break. Making it focusable would move the D-pad's Up and Down, which
+  change channel, so the ring waits on a ruling instead of taking the arrows from every viewer who never wanted
+  the pill. A Roku has no such question: no node in that channel is focusable, and a short OK presses the pill
+  there.
 - **The TV app starts on the last channel**, like a television, rather than on the guide. **The phone app starts on the list** and tunes only when a channel is tapped, because opening an app is not watching.
 - **The TV app has the library, and the guide is what Back returns to.** The toolbar's **▤ On demand** entry
   switches the guide's own screen to the catalog as `/api/ondemand/rows` composes it: a Home screen of

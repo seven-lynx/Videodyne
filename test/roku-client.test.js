@@ -1421,13 +1421,49 @@ test('a music or radio track offers the next song from the server\'s own answer'
   // beside Skip Ads rather than over it.
   const banner = read('source/view_osd.brs').match(/^sub drawLiveBanner\([\s\S]*?\r?\nend sub/m)[0];
   assert.match(banner, /if m\.canNext then/, 'the banner has no next-track pill');
-  assert.match(banner, /if m\.canSkip then[\s\S]*pillX = pillX \+ pillW \+ 12[\s\S]*if m\.canNext then[\s\S]*mkRect\(o, pillX, y \+ 182, pillW, 44, t\.sel\)/,
-    'the next-track pill does not stand beside the break pill');
+  assert.match(banner, /if m\.canNext then[\s\S]*mkRect\(o, x, y \+ 182, 300, 44, t\.sel\)/,
+    'the next-track pill is not drawn in the banner');
+  assert.ok(!/if m\.canSkip then/.test(banner),
+    'the banner draws the break pill again, which belongs over the picture for the whole break');
   assert.match(banner, /"Next song   hold OK"/, 'the pill does not say what a held OK does');
   // A held OK is the one gesture this channel binds: cut the break when there is one, then the track.
   const keys = read('source/keys.brs').match(/^sub onHold\(\)[\s\S]*?\nend sub/m)[0];
   assert.match(keys, /if m\.canSkip then playerSkipAds\(\)[\s\S]*if m\.canNext then playerNextTrack\(\)/,
     'a held OK on a rotation cuts nothing');
+});
+
+test('the Skip ads pill is drawn outside the banner window, and a short OK presses it', () => {
+  // The pill lived inside drawLiveBanner, which renderOsd() only reaches while the banner window is open -
+  // five seconds after a key, a pause, a slow start. A break runs for minutes, so the control was gone for
+  // most of it while the cut itself still worked from a held OK nobody had been told about. `canSkip` is the
+  // server's answer (src/skip.js) and the only thing that draws it.
+  //
+  // No node in this channel is focusable - MainScene.brs hands every key to the one dispatcher - so a
+  // focused button is the shape the up-next card already uses: a drawn control that handleOk() answers
+  // before the transport does. The held OK stays, because a remote that has learned it should not lose it.
+  const osd = read('source/view_osd.brs');
+  const draw = osd.match(/^sub drawSkipPill\([\s\S]*?\r?\nend sub/m);
+  assert.ok(draw, 'source/view_osd.brs has no drawSkipPill()');
+  assert.match(draw[0], /if not skipPillUp\(\) then return/, 'the pill is drawn from something other than the verdict');
+  assert.match(draw[0], /"Skip ads/, 'the pill does not name the cut');
+  const banner = osd.match(/^sub drawLiveBanner\([\s\S]*?\r?\nend sub/m)[0];
+  assert.ok(!/if m\.canSkip then/.test(banner), 'the banner still draws a Skip ads pill of its own');
+  // Drawn on both paths: the window that is still open, and the one that has closed.
+  const renderOsd = osd.match(/^sub renderOsd\([\s\S]*?\r?\nend sub/m)[0];
+  const calls = renderOsd.match(/drawSkipPill\(o,/g) || [];
+  assert.equal(calls.length, 2, `renderOsd() draws the pill ${calls.length} time(s), so one path loses it`);
+  assert.match(renderOsd, /if m\.osdUntil <= localSeconds\(\) and not m\.paused and not m\.buffering then[\s\S]*?drawSkipPill\(o,/,
+    'the pill is not drawn on the path where the banner window has already closed');
+  // The press: a short OK answers the pill while it is up, before the guide answers it.
+  const keys = read('source/keys.brs');
+  const ok = keys.match(/^function handleOk\(\)[\s\S]*?\nend function/m)[0];
+  assert.match(ok, /if skipPillUp\(\) then[\s\S]*?playerSkipAds\(\)/, 'OK never presses the pill');
+  const pressed = ok.indexOf('playerSkipAds()');
+  const guide = ok.indexOf('guideRowChannel(m.selRow)');
+  assert.ok(pressed > -1 && guide > pressed, 'the guide answers the OK before the pill does');
+  // The held OK is not replaced.
+  assert.match(keys.match(/^sub onHold\(\)[\s\S]*?\nend sub/m)[0], /if m\.canSkip then playerSkipAds\(\)/,
+    'a held OK no longer cuts the break');
 });
 
 test('both channel-assignment switches are rows a Roku can reach', () => {

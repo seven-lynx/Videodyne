@@ -628,6 +628,18 @@ sub onNetAiring(answers as object, ctx as object)
     end if
 end sub
 
+' Is the Skip ads pill up, and is a short OK its press? A break the server says may be cut, on a channel
+' rather than a film, with the guide down and no card or menu over the picture. The pill is the one drawn
+' control here that is not a card or a menu, and this is what makes it pressable: nothing in this channel
+' is focusable, so `handleOk()` answers it before the guide does, the way it answers the up-next card.
+function skipPillUp() as boolean
+    if not m.canSkip then return false
+    if m.playingId = 0 or m.playingVod <> invalid then return false
+    if m.guideVisible then return false
+    if m.vodMenu <> invalid or m.upNext <> invalid then return false
+    return true
+end function
+
 ' Cut the break for every viewer of this channel: the server re-reads its own four conditions, so a 409
 ' here is the honest answer and not a failure of the remote.
 sub playerSkipAds()

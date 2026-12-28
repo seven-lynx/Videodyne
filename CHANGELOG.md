@@ -11,6 +11,21 @@ here.
 
 ## [Unreleased]
 
+- **The phone's Skip ads pill clears the status bar and any display cutout.** The pill sat 12 dp from the top end of a
+  window the app draws edge to edge, so on a phone with a notch the status bar and the cutout drew over it: drawn,
+  pressable, and invisible. Its drop is now the taller of the two insets above the picture plus the margin the pane
+  always used, a cutout beside the picture moves it in from the end edge when the phone is on its side, and a window
+  with neither keeps the 12 dp it had. The next-song pill moves with it. Proved by
+  `android\gradlew.bat -p android :app:testPhoneDebugUnitTest`.
+
+- **A Roku draws Skip ads over the picture, and OK presses it.** The pill stood inside the info banner, which is
+  up for five seconds after a key, so a break that ran on offered nothing to press while the cut itself still
+  worked from a held OK nobody had been told about. It now stands at the top right for as long as the server says
+  the break may be cut, and a short OK presses it. No node in this channel is focusable - every key goes to one
+  dispatcher - so a focused button here is the shape the up-next card already uses, a drawn control that OK
+  answers before the transport; the guide moves to Back, which already brings it over the channel, and the held
+  OK still cuts the break. Proved by `node --test test/roku-client.test.js`.
+
 - **The TV draws Skip ads over the picture for as long as a break airs.** The pill stood inside the info
   banner, and the banner closes five seconds after a key, so a viewer looking at a break that ran on had
   nothing to press even though a held OK still cut it. It now stands at the top right of the picture from the

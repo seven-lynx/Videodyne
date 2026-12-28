@@ -15,15 +15,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -59,6 +62,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -78,6 +82,7 @@ import com.videodyne.Mode
 import com.videodyne.MusicBand
 import com.videodyne.Pairing
 import com.videodyne.PhoneAppVm
+import com.videodyne.PhoneInset
 import com.videodyne.PhoneNav
 import com.videodyne.Programme
 import com.videodyne.R
@@ -266,6 +271,24 @@ private fun PlayerPane(vm: AppVm, t: WbtvTheme, full: Boolean, landscape: Boolea
         if (controls && !vm.paused) { delay(4000); controls = false }
     }
     val swipeThreshold = with(LocalDensity.current) { 48.dp.toPx() }
+    // The pane is a window drawn edge to edge, so the status bar and a display cutout draw over the top of the
+    // picture: the pills sit below both, and only a cutout beside the picture moves them in from the end edge
+    // (PhoneInset, and the test that holds it). A window with neither leaves the 12 dp the pane always used.
+    val density = LocalDensity.current
+    val layout = LocalLayoutDirection.current
+    val pillTop = with(density) {
+        PhoneInset.top(
+            WindowInsets.statusBars.getTop(this),
+            WindowInsets.displayCutout.getTop(this),
+            12.dp.roundToPx(),
+        ).toDp()
+    }
+    val pillEnd = with(density) {
+        // the end edge is the right one except in a right-to-left layout, where a cutout sits on the left
+        val cut = WindowInsets.displayCutout
+        val beside = if (layout == androidx.compose.ui.unit.LayoutDirection.Rtl) cut.getLeft(this, layout) else cut.getRight(this, layout)
+        PhoneInset.end(beside, 12.dp.roundToPx()).toDp()
+    }
     // armed only in fullscreen: a drag on the windowed pane is a tap or a scroll, not a channel step
     val swipeModifier = if (full) Modifier.pointerInput(full) {
         var travel = 0f
@@ -322,7 +345,7 @@ private fun PlayerPane(vm: AppVm, t: WbtvTheme, full: Boolean, landscape: Boolea
         if (vm.canSkip) {
             Text(
                 "⏭  Skip ads", color = t.selTxt, fontSize = 15.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.align(Alignment.TopEnd).padding(12.dp)
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = pillTop, end = pillEnd)
                     .clip(RoundedCornerShape(50)).background(t.sel.copy(alpha = .78f))
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { vm.skipAds() }
                     .padding(horizontal = 14.dp, vertical = 6.dp),
@@ -333,7 +356,7 @@ private fun PlayerPane(vm: AppVm, t: WbtvTheme, full: Boolean, landscape: Boolea
         if (vm.canNext) {
             Text(
                 "⏭  Next song", color = t.selTxt, fontSize = 15.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.align(Alignment.TopEnd).padding(top = if (vm.canSkip) 56.dp else 12.dp, end = 12.dp)
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = if (vm.canSkip) pillTop + 44.dp else pillTop, end = pillEnd)
                     .clip(RoundedCornerShape(50)).background(t.accent.copy(alpha = .82f))
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { vm.nextSong() }
                     .padding(horizontal = 14.dp, vertical = 6.dp),

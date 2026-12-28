@@ -11,6 +11,11 @@ title. `-` means the client does not have it; every such cell has a line under `
 says `stated` and quotes the reason `docs/CLIENTS.md` already gives. A reason that document does not
 state is a gap, not a divergence.
 
+A cell names a file and not a control's reach, which is a different claim: `Skip Ads` had a file in
+all four columns on 2026-12-25 while the TV and the Roku drew the pill inside the info banner, gone five
+seconds after a key. Where a control can be drawn and not pressed, `## Reach` carries the verdict and
+this table keeps the file.
+
 The last two rows were added 2026-12-26 with `07-atrk/07-a4`, after the owner put the audio switcher on
 every client and asked for a subtitle list key: the web is the first implementation, and the three
 client lines under `## Gaps` name the files each will touch. The rest of this page is the 2026-12-25 audit.
@@ -146,6 +151,26 @@ paths it names are under `public/`.
 | [0.1.5] 12-03 | HTTPS beside the plain LAN port. Point the certificate and key settings at a pair. | `source/api.brs`, `source/settings_conn.brs` | `main/java/com/videodyne/Api.kt`, `main/java/com/videodyne/Pairing.kt` | `main/java/com/videodyne/Api.kt`, `main/java/com/videodyne/Pairing.kt` |
 | [0.1.5] 12-03 | A fifth client: a Roku channel that lists the channels and plays one live (ROKU R1). | `source/player.brs` | `tv/ui/Screens.kt` | `phone/ui/PhoneScreens.kt` |
 | [0.1.5] 12-03 | The Android client: the access key leaves a URL, cleartext stops reaching the. | `source/api.brs`, `source/settings_conn.brs` | `main/java/com/videodyne/Api.kt`, `main/java/com/videodyne/Pairing.kt` | `main/java/com/videodyne/Api.kt`, `main/java/com/videodyne/Pairing.kt` |
+
+## Reach
+
+**A cell above answers "does a file name this"; this table answers "can a person press it".** The two
+are not the same claim, and the December matrix treated them as one: `Skip Ads` had a file in every
+column while the TV and the Roku drew the pill inside the info banner, so the control was on screen for
+five seconds after a key and beyond reach for the rest of the break. A capability that exists and cannot
+be reached is not parity, and an audit that only asks for a filename will keep saying it is.
+
+Every cell opens with the verdict, then names the file: `reach:` is on screen and pressed without
+opening another screen, `hidden:` is drawn but only while the surface the cell names is up, and
+`absent:` is not drawn at all, with its reason under `## Gaps` or `## Needs a ruling`.
+
+Measured 2026-12-28 from `main` at `b2b348a`.
+
+| Control | Web | Roku | Android TV | Android phone |
+|---|---|---|---|---|
+| Skip Ads while a break airs | `reach:` `public/app.js` - a button over the picture for as long as the server says the break may be cut | `reach:` `source/view_osd.brs`, `source/keys.brs` - drawn top right outside the banner, pressed with OK or the held OK | `reach:` `tv/ui/Screens.kt` - over the picture from `SkipPill.visible`, pressed with the held OK; it has no focus ring of its own (`## Needs a ruling`) | `reach:` `phone/ui/PhoneScreens.kt` - a tappable pill outside the transport, already matching the web |
+| Next song while a rotation airs | `reach:` `public/app.js` | `hidden:` `source/view_osd.brs` - inside the banner, so five seconds after a key | `hidden:` `tv/ui/Screens.kt` - inside the banner, the same window | `reach:` `phone/ui/PhoneScreens.kt` - drawn beside Skip Ads, outside the transport |
+| The info banner itself | `reach:` `public/app.js` | `reach:` `source/view_osd.brs` | `reach:` `tv/ui/Screens.kt` | `reach:` `phone/ui/PhoneScreens.kt` |
 
 ## Gaps
 
