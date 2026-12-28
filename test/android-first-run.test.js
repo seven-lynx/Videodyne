@@ -52,7 +52,7 @@ test('init keeps the first-run flag before it asks, asks nothing on a later star
     'the first-run screen is not marked as one, so it draws the ordinary Settings title');
   // #448's screen is a prompt over the guide, not a substitute for it: the catalog is drawn whether this
   // start asks for an address or not, so Back leaves a viewer on the free channels and never on an empty grid.
-  assert.match(init, /if \(api\.base\.isEmpty\(\)\) loadCatalog\(\)/,
+  assert.match(init, /if \(api\.base\.isEmpty\(\)\) \{[\s\S]*?loadCatalog\(\)[\s\S]*?\}/,
     'a start with no server draws no catalog, so Back from the prompt lands on an empty guide');
   assert.ok(init.indexOf('loadCatalog()') < askAt, 'the catalog is drawn after the prompt, so the guide is blank behind it');
   assert.doesNotMatch(init, /if \(api\.base\.isEmpty\(\)\) showSettings = true/,

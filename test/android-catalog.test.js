@@ -24,14 +24,14 @@ const app = () => code(read('main/java/com/videodyne/AppVm.kt'));
 
 test('a start with no server draws the catalog, from the APK', () => {
   const vm = app();
-  assert.match(vm, /if \(api\.base\.isEmpty\(\)\) loadCatalog\(\)/, 'init never draws the catalog');
-  const load = block(vm, 'private fun loadCatalog(');
+  assert.match(vm, /if \(api\.base\.isEmpty\(\)\) \{[\s\S]*?loadCatalog\(\)[\s\S]*?\}/, 'init never draws the catalog');
+  const load = block(vm, 'private suspend fun loadCatalog(');
   assert.match(load, /Catalog\.read\(getApplication\(\)\)/, 'the catalog is read from somewhere other than the APK asset');
   assert.match(load, /file\.schema != Catalog\.SCHEMA/, 'a file from a newer generator is drawn instead of refused');
   assert.match(load, /allChannels = file\.channels\.mapIndexed/, 'the packs are not the guide channels');
   assert.match(load, /buildCatalogGuide\(initial = true\)/, 'the catalog loads without a guide window');
   // the window is the server's own: fourteen hours from a half hour before now
-  const guide = block(vm, 'private fun buildCatalogGuide(');
+  const guide = block(vm, 'private suspend fun buildCatalogGuide(');
   assert.match(guide, /\(now\.toLong\(\) \/ 1800\) \* 1800 - 2 \* 3600/, 'the catalog window does not start where the guide draws');
   assert.match(guide, /Catalog\.guide\(file, from\.toDouble\(\), from \+ 14 \* 3600\.0\)/, 'the catalog window is not fourteen hours');
   assert.match(guide, /nowSec = now/, 'the catalog guide keeps a clock of its own');

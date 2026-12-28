@@ -121,7 +121,11 @@ fun WbtvRoot(vm: AppVm) {
             val inGuide = vm.guideVisible
             val pvAlign = if (t.previewRight) Alignment.TopEnd else Alignment.TopStart
             val pvPad = Modifier.padding(start = 12.dp * u, end = 12.dp * u, top = (12f * u + titleH).dp).size(pvW.dp, pvH.dp)
-            PlayerSurface(vm, if (inGuide) Modifier.align(pvAlign).then(pvPad).border(2.dp, t.frame, RoundedCornerShape(3.dp)) else Modifier.fillMaxSize())
+            // No tune, no surface: the player is built on the first tune, so a first frame that draws the
+            // guide does not open a PlayerView for nothing (`159-android-perf/04`).
+            if (vm.playingId != null || vm.playingVod != null) {
+                PlayerSurface(vm, if (inGuide) Modifier.align(pvAlign).then(pvPad).border(2.dp, t.frame, RoundedCornerShape(3.dp)) else Modifier.fillMaxSize())
+            }
             if (vm.playingId == null && vm.playingVod == null && inGuide && vm.mode == Mode.GUIDE) {
                 Box(Modifier.align(pvAlign).then(pvPad), Alignment.Center) {
                     Text("Select a channel\nand press OK", color = t.dim, fontSize = (13 * u).sp)
