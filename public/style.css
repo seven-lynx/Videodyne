@@ -181,7 +181,10 @@ the banner's own text. */
 .badge { display: inline-block; padding: 0 6px; border: 1px solid var(--dim); border-radius: 3px; margin-right: 6px; font-size: .85em; }
 .clock { position: absolute; right: 18px; top: 10px; font-size: 1.6em; font-weight: 700; color: var(--sel); text-shadow: 0 2px 6px #000; }
 
-.guide { flex: 1; overflow: auto; position: relative; background: var(--bg); border-top: 2px solid var(--frame); }
+/* The sheet the guide scrolls in: no horizontal rail, ever - the grid is fourteen hours wide and panned
+   by the arrow keys, so a rail is only a bar across the last row. The vertical scroll stays the scroll it
+   was, and `scrollLeft` still answers on a box whose sideways overflow is clipped. */
+.guide { flex: 1; overflow-y: auto; overflow-x: hidden; position: relative; background: var(--bg); border-top: 2px solid var(--frame); }
 .guide .inner { position: relative; min-width: max-content; }
 .thead, .row { display: flex; height: var(--rowh); }
 .thead { height: 32px; position: sticky; top: 0; z-index: 5; background: var(--head); }

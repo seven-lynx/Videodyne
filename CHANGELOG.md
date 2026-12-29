@@ -11,6 +11,14 @@ here.
 
 ## [Unreleased]
 
+- **The guide draws no horizontal scrollbar, and its default view holds the now line still.** The grid is
+  fourteen hours wide at five pixels a minute, so the box always panned, but the rail was drawn across the
+  last row as well; it is gone and the vertical scroll is unchanged. The now line also sat wherever the
+  clock left it after a redraw, because a refresh restored the scroll it found; the default view now puts it
+  a half hour and 20 px past the channel column on the first draw, on every redraw the viewer did not steer,
+  and again on coming back to the guide. The arrows, the wheel and a drag still move the guide, and a redraw
+  after one keeps that scroll.
+
 - **The Roku waits out a channel's cold start and says what came back.** It gave up after 25 seconds,
   the same 25 000 ms the server waits for a first segment, so a slow channel was abandoned on the
   second its answer arrived and read as dead. It now waits 35, and one console line per tune carries

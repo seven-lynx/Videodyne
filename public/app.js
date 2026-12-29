@@ -3,13 +3,14 @@ import { playLabel, fmtClock } from './playstate.js'; // the badge's one word, f
 import * as od from './ondemand.js';
 import { hm } from './clock.js'; // the library view: the grid, its detail pages and the series page
 import { MUSIC_PX, BAND_TICK, BAND_BEFORE, BAND_AFTER, bandChannels, bandCells, isStation, isStationPage, musicNowX } from './guideband.js'; // the station page's own scale
+import { GUIDE_PX, defaultScrollLeft } from './guidescroll.js'; // the guide's default view: the now line at one x
 import { audioRows, audioLabel, trackBody, undoAction, subtitleMenu, subtitleRowLabel, subtitleLabel, subtitleRows, panelLimit, panelRow } from './player-tracks.js'; // the audio list and the subtitle list
 
 // replaceChildren stringifies null/arrays; make it behave like h() children
 const _rc = Element.prototype.replaceChildren;
 Element.prototype.replaceChildren = function (...k) { return _rc.apply(this, k.flat(Infinity).filter((x) => x != null && x !== false).map((x) => (x.nodeType ? x : String(x)))); };
 const $ = (s, el = document) => el.querySelector(s);
-const PX = 5; // px per minute, keep in sync with nothing else (cells are positioned inline)
+const PX = GUIDE_PX; // px per minute; the cells are positioned inline, the arithmetic lives in guidescroll.js
 const viewer = Math.random().toString(36).slice(2);
 
 function h(tag, props = {}, ...kids) {
@@ -54,6 +55,10 @@ remotePlayback?.addEventListener?.('connect', () => say('Playing on the remote s
 remotePlayback?.addEventListener?.('disconnect', () => say('Playing here again.', 2500));
 let epgFrom = 0;
 let bandFrom = 0;
+// The default view holds the now line at one x until the viewer scrolls the guide sideways themselves:
+// the wheel, a drag, or an arrow that moves the cursor. A redraw nobody steered is that same view.
+let guidePinned = true;
+let guideDrag = null;
 // station logos: one background job on the server (src/logodl.js), polled while it runs
 let logoJob = null;
 let logoTimer = null;
@@ -98,6 +103,7 @@ function applyFilter() {
 }
 function setFilter(id) {
   S.filter = id; remember('filter', id);
+  guidePinned = true; // a different list is a different view: the default one
   applyFilter(); renderToolbar(); renderGuide(); selectNow(0, true);
   $('#guide').scrollTop = 0;
 }
@@ -271,8 +277,8 @@ function renderGuide() {
   });
   inner.append(h('div', { class: 'nowline', id: 'nowline', style: `left:calc(var(--chw) + ${(now - epgFrom) / 60 * PX}px)` }));
   g.append(inner);
-  if (scroll.x || scroll.y) { g.scrollLeft = scroll.x; g.scrollTop = scroll.y; }
-  else g.scrollLeft = Math.max(0, (now - 1800 - epgFrom) / 60 * PX - 20);
+  g.scrollTop = scroll.y;
+  g.scrollLeft = guidePinned ? defaultScrollLeft({ from: epgFrom, at: now }) : scroll.x;
 }
 
 /** The station page: every music and radio channel on the chip, one box per song on its own 24 px scale. */
@@ -318,7 +324,7 @@ function setMode(mode) {
   if (next === S.mode) return;
   S.mode = next;
   if (next === 'ondemand') { S.ond.view = 'rails'; S.ond.screen = S.ond.screen || 'home'; renderToolbar(); odLoad(); }
-  else { renderToolbar(); renderGuide(); selectNow(S.selCh, false); }
+  else { guidePinned = true; renderToolbar(); renderGuide(); selectNow(S.selCh, false); } // back to the guide: its default view again
 }
 
 /** The library's search box: one term, kept in the state and asked for with the next page. */
@@ -2110,7 +2116,7 @@ function stepProg(dir) {
   }
   const i = list.findIndex((p) => p.id === S.selProg?.id);
   const n = list[i + dir];
-  if (n) { S.selProg = n; S.selT = null; paintSel(); }
+  if (n) { guidePinned = false; S.selProg = n; S.selT = null; paintSel(); } // the viewer steered: a redraw keeps their scroll
 }
 function stepChannel(dir) {
   const ci = Math.max(0, Math.min(S.channels.length - 1, S.selCh + dir));
@@ -2242,6 +2248,17 @@ const keyStrip = $('footer.keys');
 if (keyStrip) {
   const quit = $('#tvExit');
   for (const [key, word] of [['A', 'audio'], ['V', 'subtitles']]) keyStrip.insertBefore(h('span', {}, h('b', {}, key), ` ${word}`), quit);
+}
+
+// A sideways scroll of the guide is the viewer's: once the wheel, a drag or an arrow has moved it, a
+// redraw keeps their scroll instead of pulling the now line back. The arrow keys are marked where they
+// move the cursor (`stepProg`); these two are the pointer's.
+{
+  const g = $('#guide');
+  g.addEventListener('wheel', (e) => { if (e.deltaX || e.shiftKey) guidePinned = false; }, { passive: true });
+  g.addEventListener('pointerdown', (e) => { guideDrag = { x: e.clientX, at: Date.now() }; }, { passive: true });
+  g.addEventListener('pointermove', (e) => { if (guideDrag && Math.abs(e.clientX - guideDrag.x) > 3) guidePinned = false; }, { passive: true });
+  addEventListener('pointerup', () => { guideDrag = null; }, { passive: true });
 }
 
 // clock + periodic refresh
