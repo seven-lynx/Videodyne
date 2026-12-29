@@ -22,6 +22,7 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `9303fe9` | 2026-12-28 | `no plan: hotfix` | docs/commit-log: the row for #491's count fix (#492) |
 | `fc6f8f2` | 2026-12-28 | `show: 169-orange-art/02-header-logo` | brand/header-logo: the header mark is the orange lockup at 1200x316 |
 | `0f49249` | 2026-12-28 | `no plan: hotfix` | test/livecleanup: wait for the retry instead of 60 ms (#482) |
 | `f9abebf` | 2026-12-28 | `no plan: hotfix` | fix/tv-chip: the TV chip carries the interviews its comment names (#481) |
