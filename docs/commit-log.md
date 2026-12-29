@@ -22,6 +22,7 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `28f8201` | 2026-12-29 | `no plan: hotfix` | docs/commit-log: the rows two merged repairs left off (#495) |
 | `44c5e45` | 2026-12-29 | `no plan: hotfix` | docs/commit-log: the row for the #491 count-fix row (#494) |
 | `3df941e` | 2026-12-29 | `no plan: hotfix` | fix/web-footer: the footer strip says Enter opens the program (#493) |
 | `9303fe9` | 2026-12-28 | `no plan: hotfix` | docs/commit-log: the row for #491's count fix (#492) |
