@@ -101,6 +101,12 @@ spelling, because renaming one is an API change and not a docs edit.
   one is a decision for the maintainer, not a refactor. The rename away from the `wbtv` spellings kept the
   old header and cookie accepted (`src/auth.js`) and moves a pre-rename `wbtv.db` on the first boot
   (`src/db.js`); a tuner source has to be re-added for the new `tvg-id` prefix.
+- The master plan's two generated blocks are fresh: the plan table in section 3 and the countable
+  rows in section 5 are derived from the docs and the tree, never edited by hand. The master is kept
+  outside the repository with the rest of the local plan set, so there is no committed copy to edit:
+  regenerate both blocks with its digest script after any change that adds, retires or moves a plan.
+  The plan gate's rule W4 is what refuses a stale block, so a table regenerated only in a working copy
+  fails the next person's gate; the gate and the digest are one command apart.
 - A change that alters behavior and is not purely cosmetic gains its line in
   [`CHANGELOG.md`](../CHANGELOG.md) under `[Unreleased]`, in the same commit, under `Added`,
   `Changed`, `Fixed` or `Removed`; cutting a release moves that block under a dated version
