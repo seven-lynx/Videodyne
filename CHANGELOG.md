@@ -17,6 +17,22 @@ here.
   `ParseJSON: Unknown identifier '#EXTM3U` on every pause. A request nobody reads an answer from is now answered
   without the reader: the status is the whole answer, and the address is still built in the one place the key is
   appended. The package is build 45, so it replaces build 44 on the box.
+- **A music channel shows a picture while it tunes in, instead of a black screen.** A music channel is nothing but
+  `yt:` items, and a cold one pays two network waits before its first frame: the yt-dlp resolve, up to 45 seconds,
+  and the ffprobe of the address it answers. The first playlist request was held for 25 seconds and then answered
+  503, so a Fire TV tuned to Sunbird or Porchlight drew its own "Tuning" line over black and nothing else - the
+  same frame at 5, 15 and 20 seconds. A channel that has put nothing on air yet now puts its tuning card up after
+  two seconds and resolves behind it, so the playlist answers with a segment about seven seconds into a tune-in.
+  A piece that answered nothing still goes to the card and then the test card, so a broken address is not covered
+  for ever.
+
+- **The TV guide's episode line is whole, and the last row clears the screen edge.** A cell's title and its
+  episode line carried a font size and no line height, so material's type scale gave a 12.5 sp run a 24 sp
+  line and two of those are 48 dp in a row the guide draws at about 45 dp: `Plebs`, `Year of the...` and
+  `Cuckoo` lost the bottom of their second line to the cell border. Both lines now carry their own 14 dp and
+  13 dp heights, which is 29 dp of the row. The page column also keeps a 5% margin under the grid, the same
+  margin the sides have kept since the 294 step - 54 px at 1080p - so row 116 is no longer cut in half by the
+  frame's bottom edge.
 
 - **A pack the catalog drops takes its library with it, instead of failing a scan every hour.** Five packs left
   the catalog on 2026-12-23 and their modules stayed on disk, so every scan of the installs that had added one

@@ -209,6 +209,20 @@ export function pickCard({ aired = false, coldFails = 0, cap = COLD_CARD_TRIES }
 }
 
 /**
+ * How long a channel with nothing on air yet may spend preparing its first piece before the tuning card
+ * covers the wait, and how much of the slot that card takes.
+ *
+ * The playlist route holds a cold channel's first request for 9 seconds, then up to 25, and answers 503
+ * when no segment exists (`src/server.js`). A cold `yt:` resolve plus the ffprobe of the address behind it
+ * can take longer than either, and the viewer then has a black screen and a tuning line instead of a
+ * channel - so the card goes out after two seconds, well inside the route's first window, and the resolve
+ * carries on behind it. Six seconds is one segment and a half of a four-second encoder, enough for the
+ * playlist to answer.
+ */
+export const COLD_COVER_MS = 2000;
+export const COLD_CARD_SECONDS = 6;
+
+/**
  * One Broadcaster per watched channel. It walks the persisted schedule in real time and
  * pipes each block through ffmpeg into one continuous live HLS stream. Every viewer of a
  * channel shares it, exactly like a real broadcast. It shuts itself down when nobody watches.
@@ -231,6 +245,11 @@ export class Broadcaster {
     this.stopHoldMs = 2000;
     this.stopDelayMs = 500;
     this.stopRetryMs = 5000;
+    // What turns a stored item path into something ffmpeg can open, and how long a channel that has put
+    // nothing on air yet may wait for it before its card covers the wait (`coldState`). Both are seams a
+    // test holds, the way `rm` is: a real cold resolve is a network and a binary, and a unit test has neither.
+    this.playable = (stored) => playableFor(db, stored);
+    this.coldCoverMs = COLD_COVER_MS;
     this.streamTime = 0; this.stopped = false;
     this.skipTo = 0; // set by skipBreak(): the instant the loop should carry on from after a cut break
     // What the picture was at a media time, one entry per encoded piece and in the same clock the player's
@@ -248,6 +267,26 @@ export class Broadcaster {
     this.windowSegs = Math.max(WINDOW, Math.round((mins * 60) / SEG_SECONDS));
     // the same setting's other half ("how long you can pause live TV"): how long a paused viewer is held
     this.pauseSec = Math.max(0, Math.round(mins * 60));
+  }
+
+  /**
+   * Is the piece ready to air inside the cold-start budget?
+   *
+   * `'ready'` is a file that resolved and whose facts were read. `'nothing'` is an address that answered
+   * nothing - a withdrawn key, a video YouTube will not serve - and the loop's own failure path (a card,
+   * then the test card after `COLD_CARD_TRIES`) is the honest answer to that. `'waiting'` is work still
+   * going on: the resolve is cold, or the probe behind it is. Only the last one is covered by the card, so
+   * a channel whose pieces are broken still reaches the test card instead of covering for ever.
+   */
+  async coldState(stored) {
+    const work = (async () => {
+      const file = await this.playable(stored);
+      if (!file) return 'nothing';
+      const info = await contentInfo(this.db, stored, file);
+      return info ? 'ready' : 'nothing';
+    })().catch(() => 'nothing');
+    const budget = new Promise((r) => setTimeout(() => r('waiting'), this.coldCoverMs));
+    return Promise.race([work, budget]);
   }
 
   /** Cold-start timing: logs one line the first time the channel has 3 segments, so slow tune-ins can be explained. */
@@ -526,9 +565,23 @@ export class Broadcaster {
       if (block && (block.kind !== 'ad' || block.file)) {
         dur = block.end - cursor;
         if (dur < 0.05) { cursor = block.end + 0.01; continue; }
-        // a `yt:` item is an address, not a file: the link has to be resolved before ffmpeg can open it,
-        // and `warmStreams` has usually already paid for it by the time the block airs
-        const file = await playableFor(this.db, block.file);
+        // A `yt:` item is an address, not a file: the link has to be resolved before ffmpeg can open it,
+        // and `warmStreams` has usually already paid for it by the time the block airs.
+        //
+        // A channel that has put nothing on air yet must not sit on that wait. A cold resolve, and the
+        // ffprobe of the address behind it, are tens of seconds; `/live/:id/index.m3u8` holds the first
+        // playlist request for 25 and then answers 503, so the player draws a black screen under its own
+        // "Tuning" line until the resolve lands - which is what channels 500 and 501 did on the 2026-12-29
+        // Fire TV proof. The card covers the wait, the resolve carries on behind it and lands in the same
+        // cache `warmStreams` warms, and the piece airs on the next pass.
+        if (!this.aired && (await this.coldState(block.file)) === 'waiting') {
+          const span = Math.min(dur, COLD_CARD_SECONDS);
+          this.pendingPiece = { kind: 'tuning', planned: span };
+          const p = await this.runTuning(span);
+          if (p < 0.5) await sleep(2000); else cursor += p;
+          continue;
+        }
+        const file = await this.playable(block.file);
         plan = {
           file, stored: block.file, offset: block.in_point + (cursor - block.start), promo: block.kind === 'promo' ? block : null, elapsed: cursor - block.start, content: block.kind === 'content' && ['episode', 'movie'].includes(block.item_kind),
           meta: ['musicvideo', 'track', 'talk'].includes(block.item_kind)

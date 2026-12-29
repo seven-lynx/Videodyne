@@ -101,8 +101,10 @@ fun WbtvRoot(vm: AppVm) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
             val u = maxHeight.value / 540f // everything is designed at 540dp tall and scaled from there
             val screenW = maxWidth
-            // a set that overscans cuts the frame's edge; every TV page is drawn inside this margin
+            // a set that overscans cuts the frame's edge; every TV page is drawn inside this margin, and the
+            // guide's last row clears the bottom edge by the same 5% (54 px at 1080p, where it used to be cut)
             val inset = TvInset.edge(screenW.value).dp
+            val insetY = TvInset.height(maxHeight.value).dp
             val safeW = TvInset.content(screenW.value).dp
             val titleH = if (t.previewRight) 28f * u else 0f
             val headerH = 172f * u
@@ -110,7 +112,7 @@ fun WbtvRoot(vm: AppVm) {
             val pvW = pvH * 16f / 9f
 
             if (vm.guideVisible) {
-                Column(Modifier.fillMaxSize().background(t.bg).padding(horizontal = inset)) {
+                Column(Modifier.fillMaxSize().background(t.bg).padding(horizontal = inset).padding(bottom = insetY)) {
                     if (t.previewRight) TitleBar(vm, t, u, Modifier.height(titleH.dp))
                     if (vm.mode == Mode.ONDEMAND) {
                         // the library is a mode of the guide: same header, same toolbar strip, other shelves
@@ -557,13 +559,18 @@ private fun Cell(vm: AppVm, t: WbtvTheme, u: Float, p: Programme, selected: Bool
             // is the row's second line only when the title settled on one, so two lines never overlap it.
             var titleLines by remember(p.id, w) { mutableStateOf(1) }
             Text(
-                p.title, color = txt, fontWeight = FontWeight.Bold, fontSize = (12.5f * u).sp,
+                p.title, color = txt, fontWeight = FontWeight.Bold, fontSize = (GuideLayout.CELL_TITLE * u).sp,
+                lineHeight = (GuideLayout.CELL_TITLE_LINE * u).sp,
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
                 onTextLayout = { titleLines = it.lineCount },
             )
             if (titleLines <= 1) {
                 val s = if (p.subtitle.isNotBlank()) (if (p.season != null && p.episode != null) "S${p.season}E${p.episode} - " else "") + p.subtitle else p.year?.toString().orEmpty()
-                Text(s, color = sub, fontSize = (10.5f * u).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    s, color = sub, fontSize = (GuideLayout.CELL_SUB * u).sp,
+                    lineHeight = (GuideLayout.CELL_SUB_LINE * u).sp,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }

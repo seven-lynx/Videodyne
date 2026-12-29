@@ -19,4 +19,13 @@ object TvInset {
 
     /** The width left between the two margins. */
     fun content(widthDp: Float): Float = (widthDp - 2f * edge(widthDp)).coerceAtLeast(0f)
+
+    /**
+     * The margin from the bottom edge, in dp, for a frame [heightDp] tall.
+     *
+     * The same 5% the sides keep, on the other axis: at 1080p that is 54 px, which is where the guide's last
+     * channel row used to be cut in half by the frame's own edge (the 2026-12-29 Fire TV proof). A page that
+     * fills everything above it therefore ends 54 px short of the bottom rather than on it.
+     */
+    fun height(heightDp: Float): Float = (heightDp * FRACTION).coerceAtLeast(0f)
 }
