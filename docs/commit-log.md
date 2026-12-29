@@ -22,6 +22,7 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `f9abebf` | 2026-12-28 | `no plan: hotfix` | fix/tv-chip: the TV chip carries the interviews its comment names (#481) |
 | `e86ac02` | 2026-12-28 | `no plan: hotfix` | fix/changelog-encoding: the double-encoded runs are their real characters again (#480) |
 | `b9f73b1` | 2026-12-28 | `no plan: hotfix` | release/android-version: versionCode 19, above the beta 18 on the box (#479) |
 | `9feaee7` | 2026-12-28 | `no plan: hotfix` | release/roku: build 41 (#478) |

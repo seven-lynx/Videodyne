@@ -232,7 +232,10 @@ test('a folder the OS holds at the first stop attempt is retried before it is ca
       fs.rmSync(b.dir, { recursive: true, force: true });
     };
     b.stop();
-    await new Promise((resolve) => setTimeout(resolve, 60));
+    // Wait for the retry rather than for 60 ms: the retry is scheduled at stopRetryMs and a loaded suite
+    // can land it later, which is what made this case lose under `npm test` (issues #440, #447).
+    const deadline = Date.now() + 5000;
+    while (attempts < 2 && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 5));
     assert.equal(attempts, 2, 'the held folder is attempted a second time');
     assert.equal(fs.existsSync(b.dir), false, 'the second attempt removed it');
   } finally {

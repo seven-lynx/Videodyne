@@ -14,6 +14,10 @@ here.
 - **The TV chip keeps an interview channel.** Its comment said clips and interviews sit with TV, but the
   predicate named only `tv` and `clips`, so a `talk_interviews` channel that was not a radio station reached
   no chip but All. The predicate now carries the kind the comment names, and `ChannelFilterTest` holds it.
+- **The live-cleanup retry case waits for the retry, not for 60 ms.** The case asserted a second removal
+  attempt after a fixed delay, so a loaded suite could land the 10 ms retry later and the case failed with
+  `1 !== 2` (issues #440, #447). It now polls the attempt count to a five-second deadline; nothing in
+  `src/` changed, because the retry itself was always right.
 
 - **The web reads a time of day the way the channel does: `h:mm AM/PM`.** `toLocaleTimeString` followed the
   browser's 24-hour setting, so a machine set to 24 hours drew `17:30` on the guide ruler, the station page,
