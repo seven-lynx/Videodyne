@@ -11,6 +11,15 @@ here.
 
 ## [Unreleased]
 
+- **A pack the catalog drops takes its library with it, instead of failing a scan every hour.** Five packs left
+  the catalog on 2026-12-23 and their modules stayed on disk, so every scan of the installs that had added one
+  threw "points at starter://<id>, which no pack in the catalog has" while the rows from that pack's last sync
+  stayed frozen on its channel - 11 series and 135 episodes, artless and unplayable, in the log from 17:33 to 21:00
+  on 2026-12-29. A boot now retires the library of any pack the catalog does not carry: the library, its rows, its
+  shows and its channel go together, and one boot line names them. The five modules (`open-movies`,
+  `annie-oakley`, `cisco-kid`, `one-step-beyond`, `roy-rogers`) are gone from the tree, so a retired pack can no
+  longer look present to anyone reading `src/starters/`.
+
 - **On Demand is the owner's library again, not the last starter pack to sync.** A pack's rows carry an
   archive.org URL as their path, so `/vod/` has no mode for one and the card offers Add to Watchlist and no
   Play; the catalogue drew them anyway and, because "recently added" sorts on the row's insert order, the

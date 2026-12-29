@@ -53,7 +53,9 @@ const withStatus = (statusCode, message) => Object.assign(new Error(message), { 
 export function syncStarterLibrary(db, lib, progress, catalog = PACKS) {
   const pack = catalog.find((p) => normalize(`starter://${p.id}`) === normalize(lib.path));
   // A typo'd path, or an id a later catalog dropped, must not read as "every row vanished" and empty
-  // the library - the same reason the folder walk keeps its rows when a share looks offline.
+  // the library - the same reason the folder walk keeps its rows when a share looks offline. A dropped
+  // id is retired at boot (`retireMissingPacks`), so this guard meets one only when the catalog moved
+  // under a running server; it refuses rather than emptying a library nobody asked it to touch.
   if (!pack) throw new Error(`[starter] "${lib.name}" points at ${lib.path}, which no pack in the catalog has`);
   if (pack.type === LIVE) return syncLivePack(db, lib, pack, progress);
   const kind = KIND[pack.type];
@@ -175,6 +177,29 @@ function markSeeded(db) {
 }
 
 /**
+ * Delete the libraries of packs the catalog no longer carries, and their rows with them.
+ *
+ * A pack that leaves the catalog leaves a `libraries` row behind that can never sync again: every scan
+ * throws "points at starter://<id>, which no pack in the catalog has" and the rows from its last
+ * successful sync stay frozen on its channel - five libraries, 11 series and 135 episodes on the install
+ * that found this, erroring hourly from 2026-12-23 to 2026-12-29. The row is not a thing the owner can
+ * repair: re-adding the pack is not possible, and the catalog is what says a pack exists.
+ *
+ * Idempotent, so it runs on every boot through `ensureStarterPacks`: once the row is gone, nothing
+ * matches. Items, shows, programmes, channel membership and a viewer's place go with it
+ * (`ON DELETE CASCADE`), and the caller re-infers channels so the guide drops the empty ones.
+ * Returns what went, as `"<name> (<path>)"`, for the boot line and the tests.
+ */
+export function retireMissingPacks(db, catalog = PACKS) {
+  const known = new Set(catalog.map((p) => packPath(p.id)));
+  const gone = db.prepare("SELECT id, name, path FROM libraries WHERE type='starter'").all()
+    .filter((l) => !known.has(normalize(l.path)));
+  if (!gone.length) return [];
+  tx(db, () => { for (const l of gone) db.prepare('DELETE FROM libraries WHERE id=?').run(l.id); });
+  return gone.map((l) => `${l.name} (${l.path})`);
+}
+
+/**
  * The pack's own `libraries` row. `channel_group = pack.name` together with `group_mode='single'` is the
  * pair that makes the pack one channel (`src/channels.js:331-333`), and it is set here and nowhere else -
  * a scan that wrote it back would undo a mode the owner picked afterwards.
@@ -261,10 +286,13 @@ export function starterCatalog(db, catalog = PACKS) {
  * `inferChannels` away and nothing here knows what a guide is.
  */
 export function ensureStarterPacks(db, catalog = PACKS) {
+  // Before the seed and before the early return: a boot is the one place the catalog is in hand, and a
+  // retired pack's library is a row no later scan can ever fill (`retireMissingPacks`).
+  const retired = retireMissingPacks(db, catalog);
   const seeded = db.prepare('SELECT value FROM settings WHERE key=?').get(SEEDED);
   if (seeded || db.prepare('SELECT 1 FROM libraries LIMIT 1').get()) {
     if (!seeded) markSeeded(db);
-    return { seeded: 0, packs: [], programmes: 0, reason: seeded ? 'already seeded' : 'this install already has a library' };
+    return { seeded: 0, packs: [], programmes: 0, retired, reason: seeded ? 'already seeded' : 'this install already has a library' };
   }
   const seedable = catalog.filter((p) => !p.optIn);
   let programmes = 0;
@@ -273,5 +301,5 @@ export function ensureStarterPacks(db, catalog = PACKS) {
     programmes += (pack.items || []).length;
   }
   markSeeded(db);
-  return { seeded: seedable.length, packs: seedable.map((p) => p.id), programmes, reason: 'first boot' };
+  return { seeded: seedable.length, packs: seedable.map((p) => p.id), programmes, retired, reason: 'first boot' };
 }

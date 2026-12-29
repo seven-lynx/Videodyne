@@ -296,6 +296,28 @@ test('a library whose pack the catalog does not have is left alone, not emptied'
   } finally { done(); }
 });
 
+test('a boot retires the library of a pack the catalog dropped, and its rows with it', () => {
+  const { db, done } = fresh();
+  try {
+    const kept = asLib(PACKS.find((p) => p.id === 'dragnet'), addPack(db, PACKS.find((p) => p.id === 'dragnet')));
+    syncStarterLibrary(db, kept, {});
+    // the shape an install carries after a catalog edit: a library, its show, its rows and its channel
+    const gone = Number(db.prepare("INSERT INTO libraries(name,path,type,channel_group,group_mode) VALUES('Open Movies','starter://open-movies','starter','Open Movies','single')").run().lastInsertRowid);
+    const show = Number(db.prepare("INSERT INTO shows(library_id,path,title) VALUES(?, 'starter://open-movies/show','Open Movies')").run(gone).lastInsertRowid);
+    db.prepare("INSERT INTO items(library_id,show_id,kind,path,title,runtime,probed) VALUES(?,?,'episode','https://archive.org/download/x/y.mp4','Y',600,1)").run(gone, show);
+    inferChannels(db);
+
+    const r = ensureStarterPacks(db);
+    assert.deepEqual(r.retired, ['Open Movies (starter://open-movies)'], 'the boot did not name what it retired');
+    assert.equal(db.prepare('SELECT 1 FROM libraries WHERE id=?').get(gone), undefined, 'the library of a pack nobody can add is still here');
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM items WHERE library_id=?').get(gone).n, 0, 'its frozen rows stayed behind');
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM shows WHERE library_id=?').get(gone).n, 0);
+    assert.ok(db.prepare('SELECT 1 FROM items WHERE library_id=?').get(kept.id), 'a pack the catalog still carries was retired with it');
+
+    assert.deepEqual(ensureStarterPacks(db).retired, [], 'a second boot retires nothing');
+  } finally { done(); }
+});
+
 // The seed is the first boot: an empty config dir must have something to air before a folder is added, and
 // it must never touch a library the owner built. `ensureStarterPacks` is synchronous and offline, and the
 // marker it writes on both paths is what keeps the second half true on the second boot.

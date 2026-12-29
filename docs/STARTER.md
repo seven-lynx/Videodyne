@@ -286,6 +286,13 @@ paste, then run the validator. It fails on an item that has gone dark, a file th
 duration that drifted by more than 45 seconds - the three ways a channel would otherwise start
 showing the test card for a reason nobody can see.
 
+Retiring a pack is the same edit in three places and no fourth: its module, its import, and its row in
+`src/starters/index.js`. Nothing else is needed, because a boot retires the libraries of packs the
+catalog no longer carries (`retireMissingPacks`, `src/starter.js`) - the library, its rows and its
+channel go together, and the log line at boot names what went. A module left behind instead is a
+retired pack that still looks present to anyone reading the folder, while every scan of its library
+fails with "no pack in the catalog has" and the rows from its last sync stay frozen on the guide.
+
 `--where` is the question a new pack asks first, and it reads the catalog rather than the archive, so it
 answers while the pack is still half written. It matches part of a title or an exact identifier, and it
 always reads every pack. That matters because an identifier is one address for a work, not the work:
