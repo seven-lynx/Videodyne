@@ -60,6 +60,15 @@ sub playerInit()
     m.holeProven = false
     m.videoState = ""
     m.pictureTicks = 0
+    ' The live probe: one GET of the url the node is about to be handed, run by a NetTask because a
+    ' component's own scripts run on the render thread and Roku creates roUrlTransfer on the main and task
+    ' threads only. The task is asked before the picture is, the tick reads what it left, and the one line
+    ' is printed once per tune and never carries the url or the key on it.
+    m.probeTask = invalid
+    m.probeAnswer = invalid
+    m.probePending = false
+    m.probeTicks = 0
+    m.probeCode = 0
     m.paintPending = false
     m.errorPending = false
     m.endPending = false
@@ -208,6 +217,10 @@ sub playerOpen(url as string, format as string, startAt as dynamic)
     playerShut()
     rect = playerRect()
     print "[videodyne] open "; textOf(rect[2]); "x"; textOf(rect[3])
+    ' The server's answer, asked for before the node asks: one line on the console while the picture is
+    ' still starting, and the status the give-up sentence names when the answer was a refusal. A live
+    ' channel only: this is a GET of the url, and a film's url is the film.
+    if m.playingVod = invalid then playerProbeStart(url)
     content = CreateObject("roSGNode", "ContentNode")
     content.url = url
     content.streamFormat = format
@@ -223,11 +236,128 @@ sub playerOpen(url as string, format as string, startAt as dynamic)
     print "[videodyne] opened"
 end sub
 
+' One GET of the live url, handed to a NetTask: this sub runs on the render thread, and Roku creates
+' roUrlTransfer on the main and task threads only, so a transfer made here is a null object and the engine
+' prints its own error before this sub can answer for it (roku/source/net_task.brs:1-6). The task is asked
+' before the node is handed the url, and nothing here waits on it: onProbeResult leaves the answer and the
+' tick prints it. The floor gives a held request up in forty seconds, past the server's own 25 000 ms wait
+' for a first segment (src/server.js:842). A box that cannot make the task says so in one line instead of
+' leaving the console silent about a probe it never ran.
+sub playerProbeStart(url as string)
+    playerProbeStop()
+    reason = ""
+    task = invalid
+    try
+        task = CreateObject("roSGNode", "NetTask")
+        if task = invalid then
+            reason = "no task on this thread"
+        else
+            task.request = { jobs: [{ name: "liveProbe", url: url, floor: 40 }] }
+            task.observeField("result", "onProbeResult")
+            m.probeTask = task
+            m.probePending = true
+            m.probeTicks = 0
+            task.control = "RUN"
+        end if
+    catch e
+        reason = "the request threw"
+    end try
+    if reason <> "" then
+        ' The reason is the thread or the task, never the address: no url and no key travel here.
+        m.probeTask = invalid
+        print "[videodyne] live-probe unavailable: " + reason
+        m.probePending = false
+    end if
+end sub
+
+' The task's answer, kept for the tick: the one line per tune is printed beside the give-up that reads the
+' same status, so nothing is printed here.
+sub onProbeResult()
+    task = m.probeTask
+    m.probeTask = invalid
+    answer = invalid
+    if task <> invalid then
+        res = task.result
+        if res <> invalid then answer = fieldOf(fieldOf(res, "answers", {}), "liveProbe", invalid)
+    end if
+    if answer <> invalid then m.probeAnswer = answer
+end sub
+
+sub playerProbeStop()
+    if m.probeTask <> invalid then
+        try
+            m.probeTask.control = "STOP"
+        catch e
+            ' Swallowed: a task that already answered is not a task to stop.
+        end try
+    end if
+    m.probeTask = invalid
+    m.probeAnswer = invalid
+    m.probePending = false
+    m.probeTicks = 0
+    m.probeCode = 0
+end sub
+
+' The probe's answer, read without waiting: the tick is the render loop, and the request runs on the task's
+' thread, so this only looks at what the task left. One line per tune, and the status is kept for the
+' sentence the give-up writes.
+sub playerProbeTick()
+    if m.probePending = false then return
+    m.probeTicks = m.probeTicks + 1
+    answer = m.probeAnswer
+    if answer <> invalid then
+        m.probeAnswer = invalid
+        m.probePending = false
+        code = Int(fieldOf(answer, "code", 0))
+        body = textOf(fieldOf(answer, "text", ""))
+        m.probeCode = code
+        print playerProbeLine(code, Len(body), playerExtinfCount(body))
+        return
+    end if
+    ' A task that never answered: the request's own floor ends it by forty seconds, and this is the backstop
+    ' that keeps a probe from outliving the tune. It prints the same one line with no status to name.
+    if m.probeTicks <= 45 then return
+    playerProbeStop()
+    print playerProbeLine(0, 0, 0)
+end sub
+
+' The probe's one line: what the server answered, in numbers. It is built from three values, so no url
+' and no key can reach it by an argument.
+function playerProbeLine(code as integer, bytes as integer, segs as integer) as string
+    status = "-"
+    if code > 0 then status = numText(code)
+    return "[videodyne] live-probe HTTP " + status + " bytes=" + numText(bytes) + " segs=" + numText(segs)
+end function
+
+' #EXTINF is one per segment in an HLS playlist, so counting it answers "did the server send a playlist,
+' and how many segments did it list" without parsing the rest of the body.
+function playerExtinfCount(body as string) as integer
+    count = 0
+    at = 1
+    while at <= Len(body)
+        found = Instr(at, body, "#EXTINF")
+        if found = 0 then return count
+        count = count + 1
+        at = found + 7
+    end while
+    return count
+end function
+
+' Whether the probe's answer is a refusal a sentence can name. No answer at all (0) has no HTTP status to
+' name, so it keeps the sentence as it was rather than inventing one.
+function playerProbeFailed(code as integer) as boolean
+    if code <= 0 then return false
+    if code < 200 then return true
+    if code > 299 then return true
+    return false
+end function
+
 ' The one place the picture is let go: nothing else in the channel clears a Video node's content, and the node
 ' is never hidden - it is the bottom of the scene and always visible, so an empty one only shows black behind
 ' the screens that cover it. Each write is guarded, because render() calls this once a second while nothing
 ' is playing.
 sub playerShut()
+    playerProbeStop()
     if m.video = invalid then return
     if m.video.content <> invalid then
         m.video.control = "stop"
@@ -912,6 +1042,7 @@ sub onTick()
     ' The picture is polled and its consequences applied here, so nothing of ours runs inside a video state
     ' callback. A state the poll saw is a flag; these three lines are the only ones that act on it.
     playerPoll()
+    playerProbeTick()
     ' A picture put in the guide's hole has to show a frame there, or it goes back to the whole screen.
     playerWatchHole()
     if m.paintPending then
@@ -920,12 +1051,14 @@ sub onTick()
     end if
     playerSettle()
     ' A start that never reaches a frame is the one state the node reports forever, and nothing else here
-    ' can see it: a server spinning a channel up, or a response the node cannot open. After 25 seconds the
-    ' remote is given back with a sentence, because a spinner that answers nothing is the freeze a viewer
-    ' reports, and Back into a guide is something they can still reach.
+    ' can see it: a server spinning a channel up, or a response the node cannot open. After 35 seconds -
+    ' longer than the server's own 25 000 ms wait for a first segment (src/server.js:842), so a cold
+    ' channel is never abandoned on the second its answer arrives - the remote is given back with a
+    ' sentence, because a spinner that answers nothing is the freeze a viewer reports, and Back into a
+    ' guide is something they can still reach.
     if m.buffering then
         m.bufferTicks = m.bufferTicks + 1
-        if m.bufferTicks > 25 then
+        if m.bufferTicks > 35 then
             m.bufferTicks = 0
             m.buffering = false
             if m.playingVod <> invalid then
@@ -936,8 +1069,13 @@ sub onTick()
                 m.statusText = "That file would not play on this Roku (" + container + ")."
             else if m.playingId > 0 then
                 name = m.playingName
+                code = m.probeCode
                 playerStop()
-                m.statusText = "Could not start " + name + ". Press OK to try it again."
+                if playerProbeFailed(code) then
+                    m.statusText = "Could not start " + name + " (HTTP " + numText(code) + "). Press OK to try it again."
+                else
+                    m.statusText = "Could not start " + name + ". Press OK to try it again."
+                end if
             end if
             render()
         end if

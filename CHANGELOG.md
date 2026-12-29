@@ -11,6 +11,16 @@ here.
 
 ## [Unreleased]
 
+- **The Roku waits out a channel's cold start and says what came back.** It gave up after 25 seconds,
+  the same 25 000 ms the server waits for a first segment, so a slow channel was abandoned on the
+  second its answer arrived and read as dead. It now waits 35, and one console line per tune carries
+  the server's status, the body's size and the segments it listed - never the url or the key - with the
+  give-up sentence naming the status ("HTTP 503") when the server refused. The probe runs as a job on
+  the channel's own task thread: a component's scripts run on the render thread, where Roku creates no
+  `roUrlTransfer`, so the transfer made there came back a null object and the engine printed its own
+  error before the guard could answer. The task asks with a forty-second rate floor, so a request the
+  server is still holding is not called unanswered before its first-segment window has closed.
+
 - **The commit-log coverage test and the plan gate exempt the landed tip on a branch.** A branch cut
   from a commit whose row had not landed yet failed both, though a row can only name a commit after
   it exists. Both now exempt the commit the branch's history ends on, so that row lands with the next

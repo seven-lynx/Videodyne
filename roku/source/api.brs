@@ -165,12 +165,20 @@ function apiUrl(path as string) as string
     return url + "?key=" + key
 end function
 
+' One transfer at the ten-second floor every route reads.
+function apiTransfer(url as string) as object
+    return apiTransferWaits(url, 10)
+end function
+
 ' One transfer, and the two optional calls made on it. A plain-HTTP request has no certificate to
 ' configure, so that pair runs only for an https address: calling it on a transfer with nothing to trust
 ' is setup that has no business running, far less aborting a save. The rate call is guarded on every
 ' address - a firmware that lacks it must still make the request - and it is what gives up an address
-' that no longer answers in ten seconds instead of after the platform's own timeout.
-function apiTransfer(url as string) as object
+' that no longer answers in ten seconds instead of after the platform's own timeout. The floor is the
+' caller's, in seconds, because one request outlives ten: the live probe, which the server holds for up
+' to 25 000 ms while a cold channel spins up (src/server.js:842), so a ten-second floor would call a
+' channel that is still starting one that never answered.
+function apiTransferWaits(url as string, seconds as integer) as object
     xfer = CreateObject("roUrlTransfer")
     if xfer = invalid then return invalid
     if apiIsHttps(url) then
@@ -182,7 +190,7 @@ function apiTransfer(url as string) as object
         end try
     end if
     try
-        xfer.SetMinimumTransferRate(1, 10)
+        xfer.SetMinimumTransferRate(1, seconds)
     catch e
         ' Swallowed: a method this firmware lacks must not abort the caller before it has asked anything.
     end try
@@ -195,7 +203,12 @@ function apiIsHttps(url as string) as boolean
     return Left(LCase(url), 8) = "https://"
 end function
 
-' One request, answered off the transfer's own event. This is the only form that can report a status:
+' One request, answered off the transfer's own event, at the ten-second floor.
+function apiReply(method as string, url as string, body as string) as object
+    return apiReplyWaits(method, url, body, 10)
+end function
+
+' The request itself, and the only form that can report a status:
 ' the transfer has GetToString and PostFromString, and Roku documents GetToString as discarding the
 ' response code, so the synchronous calls cannot tell a 200 from a 401. There is no GetResponseCode on
 ' the transfer either - that call threw, and that throw is the "could not ask" the address screen showed
@@ -203,9 +216,10 @@ end function
 ' port, and the event carries the code, the body and, for a transfer that never arrived, the reason.
 ' There is no Put* on the component: a PUT is a request method and a post of its body. Answers
 ' { ok: true, code, text } for any status the server sent and { ok: false, error, code: 0 } when none
-' did. No message is built from the URL, which carries the key.
-function apiReply(method as string, url as string, body as string) as object
-    xfer = apiTransfer(url)
+' did. No message is built from the URL, which carries the key. The floor is the caller's: ten for every
+' route, forty for the live probe, which the server holds while a channel spins up.
+function apiReplyWaits(method as string, url as string, body as string, seconds as integer) as object
+    xfer = apiTransferWaits(url, seconds)
     if xfer = invalid then return { ok: false, error: "no transfer on this device", code: 0 }
     port = CreateObject("roMessagePort")
     if port = invalid then return { ok: false, error: "no message port on this device", code: 0 }
