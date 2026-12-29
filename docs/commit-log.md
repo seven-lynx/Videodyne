@@ -22,6 +22,7 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `cf61a5a` | 2026-12-28 | `no plan: hotfix` | fix/commit-log: a branch claims its base's history, not its own commits (#474) |
 | `a8f17c6` | 2026-12-28 | `show: 292-firetv-ondemand-back` | feat/android-tv: a way out of On Demand, watchable music stations, a TV safe area, and the approved splash (#472) |
 | `c884bc8` | 2026-12-28 | `show: 170-roku-guide-key-cost/01-the-strip-key-stops-walking` | 170-roku-guide-key-cost/01-the-strip-key-stops-walking: a Roku row move no longer walks the channel list ten times (#469) |
 | `fbb5323` | 2026-12-28 | `show: 169-roku-clock-status-library/01-twelve-hour-clock` | 169-roku-clock-status-library: a Roku reads the time in 12-hour, drops a stale failure line, and paints its library after Options (#468) |

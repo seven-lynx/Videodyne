@@ -6,6 +6,7 @@
     <script type="text/brightscript" uri="pkg:/source/util.brs" />
     <script type="text/brightscript" uri="pkg:/source/themes.brs" />
     <script type="text/brightscript" uri="pkg:/source/draw.brs" />
+    <script type="text/brightscript" uri="pkg:/source/layout.brs" />
     <script type="text/brightscript" uri="pkg:/source/view.brs" />
     <script type="text/brightscript" uri="pkg:/source/perf.brs" />
     <script type="text/brightscript" uri="pkg:/source/guide.brs" />

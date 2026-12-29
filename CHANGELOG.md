@@ -11,6 +11,16 @@ here.
 
 ## [Unreleased]
 
+- **A Roku's labels fit the strings it is given.** The chip bar, the channel plate, the cell titles, the sheet's
+  and the library's buttons, and the library rails were sized from a character count times 11, 13 or 14 px
+  while the channel draws at 17-22 px, so every chip lost its count, `Go to Series` read `Go to Seri.`, the
+  channel number was cut to `10.`, and rail captions ran under the next heading. One module now measures the
+  drawn advance (`roku/source/layout.brs`) and every box comes from it: chips and buttons are measured, the
+  number column never truncates, a station name wraps to two lines on a 480 px plate, a cell title takes two
+  lines (and no text is drawn under 96 px), and the library paints two shelves on a derived 420 px pitch.
+  The guide shows 2h32m instead of 3h because the plate took the width. Proved by `roku-label-fit.test.js` and
+  the Roku client tests.
+
 - **The loading splash is the approved brand, on the TV, the web and the Roku.** The TV drew the 2026-11-25 teal
   3D set while the launcher showed the flat orange mark, and `brand/brand.json` still named that teal master and
   the old orange and gold, so `brand/export.mjs` would have put the old art back. The Android drawable and the

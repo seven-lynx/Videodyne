@@ -285,7 +285,7 @@ function guideChipLabel(chip as object) as string
 end function
 
 function guideChipWidth(chip as object) as integer
-    return Len(guideChipLabel(chip)) * 11 + 34
+    return layoutChipWidth(guideChipLabel(chip))
 end function
 
 ' The width the chips own before the two entries: the bar less their 420 - drawChips paints On demand at
@@ -414,7 +414,7 @@ end sub
 sub drawRuler(g as object, t as object)
     y = 292
     h = 30
-    plateW = 240
+    plateW = layoutPlateWidth()
     pad = guidePadX()
     x0 = pad + plateW
     w = guideWidth() - plateW
@@ -431,7 +431,7 @@ sub drawRuler(g as object, t as object)
         tick = Int(from / 900) * 900
         while tick < from + w / px * 60
             at = x0 + (tick - from) / 60 * px
-            if at >= x0 and at < x0 + w - 60 then mkLine(g, at + 4, y, 140, lineFor(16), "| " + clockText(tick), 16, t.rulerTxt)
+            if at >= x0 and at < x0 + w - 60 then mkLine(g, at + 4, y, layoutTickWidth(), lineFor(16), "| " + clockText(tick), 16, t.rulerTxt)
             tick = tick + 900
         end while
         ' one now line for every shown row: the station page's now is always fifteen minutes into its axis
@@ -443,7 +443,7 @@ sub drawRuler(g as object, t as object)
     while tick < m.viewStart + m.spanMin * 60
         if tick >= m.viewStart then
             at = x0 + (tick - m.viewStart) / 60 * pxPerMin
-            if at < x0 + w - 60 then mkLine(g, at + 4, y, 140, lineFor(16), "| " + clockText(tick), 16, t.rulerTxt)
+            if at < x0 + w - 60 then mkLine(g, at + 4, y, layoutTickWidth(), lineFor(16), "| " + clockText(tick), 16, t.rulerTxt)
         end if
         tick = tick + 1800
     end while
@@ -499,7 +499,7 @@ sub drawRows(g as object, t as object)
     rows = m.channels.Count()
     if rows = 0 then return
     rowH = guideRowHeight()
-    plateW = 240
+    plateW = layoutPlateWidth()
     pad = guidePadX()
     y0 = 322
     visible = guideRowsVisible()
@@ -535,7 +535,7 @@ sub drawRow(g as object, t as object, row as dynamic, x as dynamic, y as dynamic
     mkLine(g, x + 10, y + 2, numW, rowH - 4, ch.number.ToStr(), 22, numberColor)
     nameText = ch.name
     if t.flat then nameText = UCase(nameText)
-    mkLine(g, x + 10 + numW + 6, y + 2, plateW - numW - 26, rowH - 4, nameText, 20, nameColor)
+    mkLabel(g, x + 10 + numW + 6, y + 2, layoutPlateNameWidth(), rowH - 4, nameText, 20, nameColor)
     ' A music or radio row is the band's: its own scale, and one box per track rather than one per
     ' half-hour programme. The plate says which medium the row is on, because the axis under it is no
     ' longer the ruler's.
@@ -573,7 +573,7 @@ function guideNumberWidth() as integer
         n = Len(ch.number.ToStr())
         if n > widest then widest = n
     end for
-    return 15 * widest + 14
+    return layoutPlateNumberWidth(widest)
 end function
 
 ' One band row: the tracks of a music or radio programme, one box per track, clipped to the band's
@@ -684,14 +684,19 @@ sub drawRowCells(g as object, t as object, ch as object, row as dynamic, x0 as d
         pad = 10
         if cellX < x0 then pad = 10 + (x0 - cellX)
         textW = cellW - pad - 6
-        if textW > 20 then
-            ' Two lines in a cell 88 tall: the title at the top of it, and the subtitle one family
-            ' below and clear of it. Both boxes come from lineFor(), because the request is not the
-            ' size drawn - at 20 and 18 both lines landed on SmallBoldSystemFont in a 26px and a 22px
-            ' box two pixels apart, so each was clipped and the two ran through each other.
-            mkLine(g, left + pad, y + 8, textW, lineFor(20), textOf(fieldOf(p, "title", "")), 20, textColor)
-            line = guideCellSub(p)
-            if line <> "" then mkLine(g, left + pad, y + 46, textW, lineFor(16), line, 16, subColor)
+        ' A cell scrolled under the plate used to draw a bare "."; below 96 px of text it draws its
+        ' fill and nothing else. A title too wide for one line takes two, and the subtitle is drawn
+        ' only when the title is one line - two lines of 34 are 68 of the row's 88.
+        if textW >= 96 then
+            title = textOf(fieldOf(p, "title", ""))
+            wide = layoutTextW(title, 20) > textW
+            if wide then
+                mkLabel(g, left + pad, y + 6, textW, 68, title, 20, textColor)
+            else
+                mkLine(g, left + pad, y + 8, textW, lineFor(20), title, 20, textColor)
+                line = guideCellSub(p)
+                if line <> "" then mkLine(g, left + pad, y + 46, textW, lineFor(16), line, 16, subColor)
+            end if
         end if
     end for
 end sub
@@ -718,7 +723,7 @@ sub drawGuideSelection(g as object, t as object)
     ch = guideRowChannel(row)
     if ch = invalid then return
     rowH = guideRowHeight()
-    plateW = 240
+    plateW = layoutPlateWidth()
     pad = guidePadX()
     y0 = 322
     i = row - guideFirstRow(m.selRow, m.channels.Count(), guideRowsVisible())
@@ -744,7 +749,7 @@ sub drawGuideSelection(g as object, t as object)
         mkLine(g, pad + 10, y + 2, numW, rowH - 4, ch.number.ToStr(), 22, numColor)
         nameText = ch.name
         if t.flat then nameText = UCase(nameText)
-        mkLine(g, pad + 10 + numW + 6, y + 2, plateW - numW - 26, rowH - 4, nameText, 20, nameColor)
+        mkLabel(g, pad + 10 + numW + 6, y + 2, layoutPlateNameWidth(), rowH - 4, nameText, 20, nameColor)
         if guideBandChannel(ch) then mkLine(g, pad + 10, y + rowH - lineFor(16) - 4, plateW - 20, lineFor(16), UCase(guideMedium(ch)), 16, numColor)
     end if
     if m.selProg = invalid then return
@@ -817,7 +822,7 @@ sub drawGuideFooter(g as object, t as object)
     ' hint says both where a viewer is looking for them (issue #234). A beta tester read the bar as a label
     ' and nothing on the screen said it could be walked, which is what the old copy left out.
     if m.stripFocus then
-        hint = "Left / Right a filter  -  OK opens On demand and Settings on the last two  -  Down back to the channels  -  Back leaves the guide"
+        hint = "Left / Right a filter  -  OK opens On demand and Settings  -  Down back to the channels  -  Back leaves the guide"
     end if
     mkLine(g, guidePadX(), y + 4, guideWidth(), lineFor(16), hint, 16, t.dim)
     if m.canSkip and m.playingId > 0 then mkLine(g, guidePadX(), y + 4 + lineFor(16), guideWidth(), lineFor(16), "An advert break is on air on the channel you are watching - hold OK over the picture to cut it.", 16, t.accent)

@@ -1,0 +1,119 @@
+' The one rule set for a box width on a Roku.
+'
+' The design review of 2026-12-28 measured the drawn advance of every family the channel uses and found
+' the view files sizing boxes from `Len(x) * k`, where k was 11, 13 or 14 against 17-22 px per character
+' drawn. Roku clips at a word boundary and keeps room for an ellipsis, so a box a third short loses whole
+' words: `Go to Series` read `Go to Seri.` and every chip lost its count. Every width in a view now comes
+' from here, and no view multiplies a character count by a pixel guess.
+'
+' The table is px per drawn character by family and character class, rounded up 5-10 % from the pixels
+' measured on build 39 (reports/2026-12-28-roku-label-fit-design.md, section 2).
+
+function layoutAdvance(px as integer, kind as string) as integer
+    if px = 16 then
+        if kind = "caps" then return 22
+        if kind = "lower" then return 17
+        if kind = "digit" then return 17
+        if kind = "space" then return 8
+        return 9
+    else if px = 20 then
+        if kind = "caps" then return 20
+        if kind = "lower" then return 19
+        if kind = "digit" then return 17
+        if kind = "space" then return 8
+        return 9
+    else if px = 22 then
+        if kind = "caps" then return 26
+        if kind = "lower" then return 20
+        if kind = "digit" then return 22
+        if kind = "space" then return 9
+        return 10
+    else if px = 30 then
+        if kind = "caps" then return 25
+        if kind = "lower" then return 20
+        if kind = "digit" then return 21
+        if kind = "space" then return 11
+        return 12
+    else if px = 34 then
+        if kind = "caps" then return 34
+        if kind = "lower" then return 26
+        if kind = "digit" then return 28
+        if kind = "space" then return 12
+        return 13
+    end if
+    return 20
+end function
+
+function layoutClass(ch as string) as string
+    a = Asc(ch)
+    if a = 32 then return "space"
+    if a >= 48 and a <= 57 then return "digit"
+    if a >= 65 and a <= 90 then return "caps"
+    if a >= 97 and a <= 122 then return "lower"
+    if a > 127 then return "lower"
+    return "punct"
+end function
+
+function layoutTextW(s as string, px as integer) as integer
+    w = 0
+    for i = 1 to Len(s)
+        w = w + layoutAdvance(px, layoutClass(Mid(s, i, 1)))
+    end for
+    return w
+end function
+
+function layoutBoxW(s as string, px as integer, inset as integer) as integer
+    return layoutTextW(s, px) + 2 * inset
+end function
+
+' A chip carries its label and its count in one line; the row scrolls when the widths outgrow the bar.
+function layoutChipWidth(label as string) as integer
+    return layoutBoxW(label, 20, 16)
+end function
+
+' The channel number is the one label allowed to set its own column: one line, never wrapped, never
+' ellipsized, and sized from the digit's advance rather than a 15 px guess.
+function layoutPlateNumberWidth(widest as integer) as integer
+    w = 22 * widest + 16
+    if w < 76 then w = 76
+    return w
+end function
+
+' The plate: 480 px holds a 4-digit number and a 30-character name in two lines. It was 240.
+function layoutPlateWidth() as integer
+    return 480
+end function
+
+function layoutPlateNameWidth() as integer
+    return 348
+end function
+
+' A sheet or library button: 22 px, 20 px inset each side (the review's 22*Len + 40).
+function layoutButtonWidth(label as string) as integer
+    return layoutBoxW(label, 22, 20)
+end function
+
+' The ruler tick: `| 12:30 PM` measures 146 in the table, so the 96 px box the review found is not the
+' only one short; 150 holds the 12-hour form with the pipe.
+function layoutTickWidth() as integer
+    return 150
+end function
+
+' The guide's visible span follows the grid the plate leaves: 1824 - 480 = 1344 px at 8.8 px a minute.
+function layoutSpanMin() as integer
+    return 152
+end function
+
+' The library's rail pitch is derived, never chosen: a 300 px poster, a 34 px heading, a 6 px gap, a
+' 68 px two-line caption and an 8 px gap to the next heading.
+function layoutRailsPitch() as integer
+    return 420
+end function
+
+function layoutCaptionWidth() as integer
+    return 208
+end function
+
+function layoutCaptionHeight() as integer
+    return 68
+end function

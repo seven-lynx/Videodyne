@@ -43,6 +43,7 @@ export const PINNED = [
   'roku/source/sheet.brs',
   'roku/source/themes.brs',
   'roku/source/util.brs',
+  'roku/source/layout.brs',
   'roku/source/view.brs',
   'roku/source/view_guide.brs',
   'roku/source/view_library.brs',

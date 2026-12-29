@@ -28,7 +28,7 @@ sub init()
     m.theme = themeById(m.themeId)
     m.mode = "guide"
     m.guideVisible = true
-    m.spanMin = 180
+    m.spanMin = layoutSpanMin()
     m.nowX = -1
     m.statusText = ""
     m.toastText = ""

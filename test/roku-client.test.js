@@ -378,7 +378,7 @@ test('Back reaches the strip from any row, and the chips keep clear of the two e
     "the strip's own hint does not say Back leaves the guide");
 
   // One string behind both numbers: the width the bar measures its room with, and the width it paints.
-  assert.match(draw, /function guideChipWidth\(chip as object\) as integer\s*\r?\n\s*return Len\(guideChipLabel\(chip\)\)/,
+  assert.match(draw, /function guideChipWidth\(chip as object\) as integer\s*\r?\n\s*return layoutChipWidth\(guideChipLabel\(chip\)\)/,
     'the painted chip width and the measured one are two expressions that can drift apart');
   assert.match(draw, /^function guideChipStart\(room as integer, focus as integer\) as integer/m,
     'nothing scrolls the bar, so a chip past the edge takes the cursor off the screen with it');
@@ -408,21 +408,21 @@ test('a station row shows its whole number and truncates only the name', () => {
   const draw = read('source/view_guide.brs');
   const width = draw.match(/^function guideNumberWidth\(\) as integer\s*\r?\n([\s\S]*?)\r?\nend function/m);
   assert.ok(width, 'source/view_guide.brs has no guideNumberWidth(), so the number column is a literal');
-  assert.match(width[1], /return 15 \* widest \+ 14/,
+  assert.match(width[1], /return layoutPlateNumberWidth\(widest\)/,
     'the number column does not grow with the widest number it has to hold');
   const row = draw.match(/^sub drawRow\([\s\S]*?\r?\nend sub/m)[0];
   assert.match(row, /numW = guideNumberWidth\(\)/,
     'the row draws the number in a width of its own instead of the page\'s column');
   const number = row.match(/mkLine\(g, x \+ 10, y \+ 2, numW, rowH - 4, ch\.number\.ToStr\(\)/);
   assert.ok(number, 'the number is not drawn first, at the column the page measured');
-  const name = row.match(/mkLine\(g, x \+ 10 \+ numW \+ 6, y \+ 2, plateW - numW - 26,/);
-  assert.ok(name, 'the name is not placed after the number and given what is left');
-  // A four-digit number, the widest a station carries, fits the column it asks for, and the name still
-  // has a box on a 240 px plate. 15 px is what 22 px MediumSystemFont draws a digit at.
+  const name = row.match(/mkLabel\(g, x \+ 10 \+ numW \+ 6, y \+ 2, layoutPlateNameWidth\(\),/);
+  assert.ok(name, 'the name is not placed after the number and given the plate\'s name column');
+  // A four-digit number, the widest a station carries, fits the column it asks for; the 480 px plate
+  // leaves 348 for a name that wraps to two lines (the label-fit review, section 3.4).
   const widest = 4;
-  const numW = 15 * widest + 14;
-  assert.ok(numW >= widest * 15, 'the number column is narrower than the digits it holds');
-  assert.ok(240 - numW - 26 > 60, `the name is left ${240 - numW - 26} px beside a four-digit number`);
+  const numW = 22 * widest + 16;
+  assert.ok(numW >= widest * 22, 'the number column is narrower than the digits it holds');
+  assert.ok(480 - 10 - numW - 6 >= 348, 'the plate does not leave 348 px for the name');
 });
 
 test('the scene paints before it asks for anything, and a start-up that throws says why', () => {
