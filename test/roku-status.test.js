@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 // it did not: on build 39, Select a channel that fails, Up, Right to On demand, Select - and the sentence
 // was still painted, over the library's own tiles, because nothing in `library.brs` or `view_library.brs`
 // writes the status label and only a successful tune or leaving Settings ever cleared it
-// (`.videodyne-local/evidence/roku-overlap/findings.md` section 1).
+// (Roku overlap finding, section 1).
 //
 // What a viewer is owed is the sentence while it is about what they are looking at, and nothing after they
 // have left: the screen change to the library, the screen change to Settings, and the section change along
