@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { resolveKey, PLAYER, GUIDE, SHARED, CARD, FOCUS, ONDEMAND, FILM, RESUME, NEXTUP, VOLUME_STEP, SEEK_STEP } from '../public/keymap.js';
 
 // The web player's key map is one exported table (`public/keymap.js`, D4) so this file can prove every
@@ -113,6 +114,18 @@ test('the card claims Enter and Esc, and hands every other key back to the guide
   assert.equal(press('Escape'), null, 'only with a card open: on the guide at large Esc is still no one\'s key');
   assert.deepEqual(press('ArrowDown', { card: true }), { action: 'browse-channel', step: 1 }, 'the arrows still browse, so the card follows the selection');
   assert.deepEqual(press('5', { card: true }), { action: 'digit', step: 5 }, 'and a channel number is still a channel number');
+});
+
+// K3: the footer strip is the one place a viewer reads the map, so it has to say what the key does. K2
+// moved Enter off "watch" - on the guide it opens the programme's card, and the card's own Enter watches
+// it - and the strip kept the old word until now. This is the pair the stale line failed: the strip names
+// the card, and nothing on it claims Enter watches a channel from the guide.
+test('the footer strip says Enter opens the programme, as the guide answers it (K3)', () => {
+  const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  const footer = html.slice(html.indexOf('<footer class="keys">'), html.indexOf('</footer>'));
+  assert.match(footer, /<b>Enter<\/b>\s*program/, 'the strip names what Enter opens on the guide');
+  assert.doesNotMatch(footer, /<b>Enter<\/b>\s*watch/, 'and it no longer says Enter watches from the guide');
+  assert.equal(press('Enter', {}).action, 'open-card', 'which is the action the strip is describing');
 });
 
 test('the volume step lands on whole percent, which is what the banner reads back', () => {

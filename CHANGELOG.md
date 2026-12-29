@@ -11,6 +11,11 @@ here.
 
 ## [Unreleased]
 
+- **The footer strip says **Enter** opens the program, not that it watches one.** Since the guide's
+  row started opening the program's card, Enter asks about the program and the card's own Enter
+  watches it; the strip kept the old word for three weeks and now reads "program", which is what the
+  key does.
+
 - **The artwork is the approved orange set everywhere it still showed teal.** The README hero and
   feature strip, the web header mark, the player's no-signal card, the four feature cards and the social
   preview now carry the orange mark, the navy plate and the brand's three colors. The logo master is
