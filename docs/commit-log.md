@@ -14,7 +14,10 @@ carry each landed sha, and the `* <segment>/<step>:` line a squash body names, i
 source commit. A commit neither of those attributes is printed and the generator exits 1 without
 touching this file, because a claim nobody made is exactly what the rule exists to catch. Run it
 before shipping, and commit the rows with the change; the newest commit is the one row still
-missing, which is what the `--allow-head` exemption in the gate means.
+missing, which is what the `--allow-head` exemption in the gate means. That exemption is true on the
+base branch only: on a branch every base commit is claimed. The one commit a row cannot name is a
+refill - one whose every touched path is this file - because its sha is made by the commit that
+writes it; the generator and the gate exempt it and `test/commit-log.test.js` asserts the same.
 
 A claim is one of `show: <segment>/<step>`, `plan: <key>` or `no plan: <kind>`, the last from the five
 tokens section 7 defines. A row already here is kept verbatim by a refill, so a kind and a reason a
@@ -23,6 +26,8 @@ person wrote are never overwritten by a subject line.
 | Commit | Date | Claim | What |
 |---|---|---|---|
 | `28f8201` | 2026-12-29 | `no plan: hotfix` | docs/commit-log: the rows two merged repairs left off (#495) |
+| `b6e9e20` | 2026-12-29 | `no plan: hotfix` | docs/api: fold the gzip threshold to the constant the server reads (#496) |
+| `afba237` | 2026-12-29 | `no plan: hotfix` | docs/commit-log: the row main's #495 commit left off itself (#496) |
 | `44c5e45` | 2026-12-29 | `no plan: hotfix` | docs/commit-log: the row for the #491 count-fix row (#494) |
 | `3df941e` | 2026-12-29 | `no plan: hotfix` | fix/web-footer: the footer strip says Enter opens the program (#493) |
 | `9303fe9` | 2026-12-28 | `no plan: hotfix` | docs/commit-log: the row for #491's count fix (#492) |
