@@ -294,14 +294,14 @@ object OdNav {
     fun flatEpisodes(s: ShowPage): List<Episode> = s.seasons.flatMap { it.episodes }
 
     /**
-     * Back, one page at a time: an episode or a film to whatever opened it, the grid to its rails, the rails
-     * out to the guide. `null` is the guide. A page never skips a level, and the guide is never two steps away.
+     * Back, one page at a time: a title or a series to whatever opened it, and either list out to the
+     * guide. `null` is the guide. The owner's ruling (step 292) is the two-press rule: a title is one
+     * press from the list it was opened from and that list is one press from the guide, so the way out
+     * is never three pages deep and never a page that answers with itself.
      */
     fun back(view: LibView, from: LibView): LibView? = when (view) {
-        LibView.DETAIL -> from
-        LibView.SERIES -> from
-        LibView.GRID -> LibView.RAILS
-        LibView.RAILS -> null
+        LibView.DETAIL, LibView.SERIES -> from.takeIf { it != view }
+        LibView.GRID, LibView.RAILS -> null
     }
 }
 

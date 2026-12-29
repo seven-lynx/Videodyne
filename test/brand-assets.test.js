@@ -12,9 +12,10 @@ import { pngSize, plan, check } from '../brand/export.mjs';
 // shipped them. Nothing here spawns ffmpeg, or the suite could not run where the container builds.
 //
 // The manifest's `width` is the whole vocabulary: absent means the copy is the master byte for byte
-// (a splash or a stripes plate, which ship at the master's size), present means the client shows it
-// smaller and `scale=<width>:-1` makes it. Bytes are proven for the first and geometry for the
-// second, because an ffmpeg re-encode is not byte-stable across builds.
+// (a stripes plate, which ships at the master's size), present means the client shows it smaller and
+// `scale=<width>:-1` makes it. Bytes are proven for the first and geometry for the second, because an
+// ffmpeg re-encode is not byte-stable across builds. The splash is the second kind since step 291:
+// the master is the 2x source and both clients draw the approved 1060 px file.
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => fs.readFileSync(path.join(root, p));
@@ -29,8 +30,8 @@ test('no copy on disk differs from the master the manifest gives it', () => {
 test('a copy without a width is its master byte for byte, and one with a width is scaled from it', () => {
   const { jobs } = plan(brand);
   const scaled = jobs.filter((j) => j.width !== null).map((j) => `${j.to}@${j.width}`).sort();
-  assert.deepEqual(scaled, ['desktop/assets/tray.png@32', 'public/img/icon-180.png@180', 'public/img/icon-192.png@192', 'public/img/icon-512.png@512', 'public/img/icon.png@256', 'public/img/logo.png@400'],
-    'the favicon, the PWA icons, the header and the tray at 32 px are the copies a client draws smaller than the master');
+  assert.deepEqual(scaled, ['android/app/src/main/res/drawable-nodpi/splash.png@1060', 'desktop/assets/tray.png@32', 'public/img/icon-180.png@180', 'public/img/icon-192.png@192', 'public/img/icon-512.png@512', 'public/img/icon.png@256', 'public/img/logo.png@400', 'public/img/splash.png@1060'],
+    'the favicon, the PWA icons, the header, the tray at 32 px and the two splashes at 1060 px are the copies a client draws smaller than the master');
   for (const j of jobs.filter((j) => j.width === null)) {
     assert.ok(read(j.to).equals(read(j.from)), `${j.to} is a straight copy of ${j.from}`);
   }

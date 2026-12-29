@@ -11,6 +11,32 @@ here.
 
 ## [Unreleased]
 
+- **The loading splash is the approved brand, on the TV, the web and the Roku.** The TV drew the 2026-11-25 teal
+  3D set while the launcher showed the flat orange mark, and `brand/brand.json` still named that teal master and
+  the old orange and gold, so `brand/export.mjs` would have put the old art back. The Android drawable and the
+  web's loading image are now the approved 1060x420 transparent splash, the Roku's two splash frames are the
+  approved 1920x1080 and 1280x720 screens, and the manifest's splash master and art orange/gold name the same
+  files. Proved by `SplashArtTest` (byte hashes, both flavors) and `node brand/export.mjs --check`.
+
+- **The guide keeps a 5% margin from the screen's edge on a Fire TV or Android TV.** The channel plate and its
+  yellow highlight bar began at x=0, so a set that overscans cut the channel numbers. Every TV page is drawn
+  inside a 5% inset per side (`TvInset`, 48 dp of the 960 dp design frame), and the player's preview hole moves
+  in with it, so the guide, the station page and the whole library share one margin. Proved by `TvInsetTest`
+  and `TvSafeAreaTest`.
+
+- **A Music Videos or Radio station is watchable on a Fire TV.** OK on the station page opened the card for the
+  track under the box, and a track whose file is resolved at air time has no servable copy, so the card could only
+  say a channel airs it and the press did nothing; the card's own line still promised "OK go". A short OK now
+  tunes the station under the cursor, as Roku's row OK and the web's channel plate already did, and a held OK
+  opens the track card, the same short/hold split the channel grid uses. A card with nothing to take no longer
+  names OK. Proved by `StationPressTest` and `SheetHintTest`.
+
+- **A Fire TV or Android TV has a way out of On Demand.** Once a title was open there was no control back to the
+  guide: Back stepped from the title to the list it came from and from the grid to the rails, so a title opened
+  from a grid was three presses away, and a Fire TV remote carries no Guide key. Back is now the two-press stack
+  the owner asked for (title, then its list, then the guide), and every title and episode page carries a
+  `Back to guide` chip beside the server's actions. Proved by `OnDemandBackTest` and `OdNavTest`.
+
 - **A desktop build can arrive already knowing its server.** `beta-seed.json` beside the packed `main.js` is the
   profile a first run writes, so a window built for one person opens their library on the first start instead
   of asking for an address; an empty or unreadable file is the plain first run, and a release checkout has no

@@ -83,6 +83,7 @@ import com.videodyne.Programme
 import com.videodyne.R
 import com.videodyne.SkipPill
 import com.videodyne.Themes
+import com.videodyne.TvInset
 import com.videodyne.VodRules
 import com.videodyne.WbtvTheme
 import com.videodyne.Zone
@@ -100,13 +101,16 @@ fun WbtvRoot(vm: AppVm) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
             val u = maxHeight.value / 540f // everything is designed at 540dp tall and scaled from there
             val screenW = maxWidth
+            // a set that overscans cuts the frame's edge; every TV page is drawn inside this margin
+            val inset = TvInset.edge(screenW.value).dp
+            val safeW = TvInset.content(screenW.value).dp
             val titleH = if (t.previewRight) 28f * u else 0f
             val headerH = 172f * u
             val pvH = headerH - 24f * u
             val pvW = pvH * 16f / 9f
 
             if (vm.guideVisible) {
-                Column(Modifier.fillMaxSize().background(t.bg)) {
+                Column(Modifier.fillMaxSize().background(t.bg).padding(horizontal = inset)) {
                     if (t.previewRight) TitleBar(vm, t, u, Modifier.height(titleH.dp))
                     if (vm.mode == Mode.ONDEMAND) {
                         // the library is a mode of the guide: same header, same toolbar strip, other shelves
@@ -115,14 +119,14 @@ fun WbtvRoot(vm: AppVm) {
                     } else {
                         Header(vm, t, u, pvW, Modifier.height(headerH.dp))
                         Toolbar(vm, t, u)
-                        Guide(vm, t, u, screenW, Modifier.weight(1f))
+                        Guide(vm, t, u, safeW, Modifier.weight(1f))
                     }
                 }
             }
 
             val inGuide = vm.guideVisible
             val pvAlign = if (t.previewRight) Alignment.TopEnd else Alignment.TopStart
-            val pvPad = Modifier.padding(start = 12.dp * u, end = 12.dp * u, top = (12f * u + titleH).dp).size(pvW.dp, pvH.dp)
+            val pvPad = Modifier.padding(start = 12.dp * u + inset, end = 12.dp * u + inset, top = (12f * u + titleH).dp).size(pvW.dp, pvH.dp)
             // No tune, no surface: the player is built on the first tune, so a first frame that draws the
             // guide does not open a PlayerView for nothing (`159-android-perf/04`).
             if (vm.playingId != null || vm.playingVod != null) {
@@ -266,12 +270,15 @@ private fun Chip(text: String, active: Boolean, focused: Boolean, t: WbtvTheme, 
 /**
  * The music and radio page: every station on the chip, its own axis at 24 px a minute with 15-minute
  * ticks, one box per track, and the box on air at the right of the plate. It is the web's band
- * (`public/guideband.js`) with the television's plate and boxes; the arrow keys and the OK that opens the
- * card are `AppVm.bandKey`'s.
+ * (`public/guideband.js`) with the television's plate and boxes; a short OK tunes the station under the
+ * plate and a held OK opens the track's card, which are `AppVm.bandKey`'s.
  *
  * This page never sits under the channel grid: a station chip draws it, and a channel chip draws the grid.
  * That is why one red now line is enough - it is the only one on screen and it is drawn once, over every
  * station row, at `MusicBand.nowPx`'s single x.
+ *
+ * The short press is what makes a Music Videos or Radio station watchable at all: the card has no play
+ * button for a track whose file is resolved at air time (`StationPress`).
  */
 @Composable
 private fun MusicPage(vm: AppVm, t: WbtvTheme, u: Float, modifier: Modifier) {
