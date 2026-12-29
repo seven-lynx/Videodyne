@@ -233,6 +233,22 @@ test('the shows route answers the series metadata and every episode field', asyn
   } finally { await app.close(); done(); }
 });
 
+test('a starter pack is a channel, not a shelf: its films and series are not on it', () => {
+  const { db, lib, film, show, done } = fresh('videodyne-ond-starter-');
+  try {
+    const movies = lib('Films', 'movies'), pack = lib('Dragnet', 'starter'), packFilms = lib('B-Movie Bunker', 'starter');
+    film(movies, 'Arrival');
+    const packFilm = film(packFilms, 'Plan 9 from Outer Space');
+    db.prepare('UPDATE items SET path=? WHERE id=?').run('https://archive.org/download/plan9/plan9.mp4', packFilm);
+    const s = show(pack, 'Dragnet'); s.episode('The Human Bomb', 1, 1);
+
+    const q = browse(db);
+    assert.deepEqual(titles(q), ['Arrival'], 'a pack row is drawn on its channel, not on the On Demand shelf');
+    assert.equal(q.total, 1);
+    assert.deepEqual(q.facets.genre.map((g) => g.name), ['Uncategorised'], 'the shelf\'s facets are the shelf\'s rows');
+  } finally { done(); }
+});
+
 test('only films and episodes are in the catalogue: a track, clip, music video or talk slot is not a film', () => {
   const { db, lib, film, show, done } = fresh('videodyne-ond-');
   try {

@@ -11,6 +11,14 @@ here.
 
 ## [Unreleased]
 
+- **On Demand is the owner's library again, not the last starter pack to sync.** A pack's rows carry an
+  archive.org URL as their path, so `/vod/` has no mode for one and the card offers Add to Watchlist and no
+  Play; the catalogue drew them anyway and, because "recently added" sorts on the row's insert order, the
+  pack synced last sat at the head of the rail. A starter pack is a channel, and `starter` libraries are now
+  left out of the catalogue: 126 blank tiles leave the shelf, and the Recently Added rail is what the scan
+  last added to the owner's own folders. Nothing about a pack's channel, its guide entry or the app's own
+  catalog changes.
+
 - **A starter pack's films and series draw their picture.** Every row a pack writes carried no poster at all,
   so the 99 pack films, 11 pack series and 135 pack episodes on the shelf were blank tiles: the pack's path is
   an archive.org URL and nothing about it named an image. Each row and each pack series now carries
