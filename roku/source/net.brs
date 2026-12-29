@@ -37,9 +37,12 @@ sub netPut(name as string, path as string, body as string, done as string, ctx a
     netFetch([{ name: name, method: "PUT", path: path, body: body }], done, ctx)
 end sub
 
-' A request whose answer nothing waits on: a channel stop, a place written, a scan started.
+' A request whose answer nothing waits on: a channel stop, a place written, a scan started, and the live
+' hold a pause sends. None of them is read, and the hold's answer is an HLS playlist rather than JSON - a
+' job of `raw` is answered without the JSON reader, which is the runtime error the 2026-12-29 proof caught
+' at api.brs:276 on every pause of a live channel.
 sub netFire(method as string, path as string, body as string)
-    netFetch([{ name: "fire", method: method, path: path, body: body }], "ignore", invalid)
+    netFetch([{ name: "fire", method: method, path: path, body: body, raw: true }], "ignore", invalid)
 end sub
 
 sub netPump()

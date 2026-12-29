@@ -11,6 +11,13 @@ here.
 
 ## [Unreleased]
 
+- **Pausing a live channel on the Roku no longer logs a BrightScript error.** The pause fires the request that
+  asks the server to keep the channel for the pause buffer, and that request's answer is an HLS playlist - which
+  went through the JSON reader every GET in the channel is answered with, so the dev console carried
+  `ParseJSON: Unknown identifier '#EXTM3U` on every pause. A request nobody reads an answer from is now answered
+  without the reader: the status is the whole answer, and the address is still built in the one place the key is
+  appended. The package is build 45, so it replaces build 44 on the box.
+
 - **A pack the catalog drops takes its library with it, instead of failing a scan every hour.** Five packs left
   the catalog on 2026-12-23 and their modules stayed on disk, so every scan of the installs that had added one
   threw "points at starter://<id>, which no pack in the catalog has" while the rows from that pack's last sync

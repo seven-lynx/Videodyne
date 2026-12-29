@@ -31,7 +31,11 @@ function runJobs() as void
             method = textOf(fieldOf(job, "method", "GET"))
             path = textOf(fieldOf(job, "path", ""))
             body = textOf(fieldOf(job, "body", ""))
-            if method = "POST" then
+            if fieldOf(job, "raw", false) = true then
+                ' A fire-and-forget request, whose answer is never read: the live hold answers a playlist,
+                ' and the JSON reader is what logged "ParseJSON: Unknown identifier '#EXTM3U" (api.brs:276).
+                answers[name] = apiSendRaw(method, path, body)
+            else if method = "POST" then
                 answers[name] = apiPostJson(path, body)
             else if method = "PUT" then
                 answers[name] = apiPutJson(path, body)
