@@ -282,6 +282,18 @@ function apiGetJson(path as string) as object
     return apiSend("GET", path, "")
 end function
 
+' One request whose body nothing parses, for a caller that wants only the status: the live hold a pause
+' sends answers an HLS playlist, and reading it as JSON is the runtime error the 2026-12-29 proof caught at
+' apiSend's ParseJson line on every pause of a live channel. A refusal is the status alone here - there is
+' nobody to read the server's sentence, and a 503 from the live route is plain text rather than JSON.
+function apiSendRaw(method as string, path as string, body as string) as object
+    if apiBase() = "" then return { ok: false, error: "no server set", code: 0 }
+    got = apiReply(method, apiUrl(path), body)
+    if not got.ok then return got
+    if got.code < 200 or got.code > 299 then return { ok: false, error: "HTTP " + got.code.ToStr(), code: got.code }
+    return { ok: true, code: got.code, text: got.text }
+end function
+
 function apiPostJson(path as string, body as string) as object
     if body = "" then body = "{}"
     return apiSend("POST", path, body)

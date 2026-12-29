@@ -11,6 +11,12 @@ here.
 
 ## [Unreleased]
 
+- **Pausing a live channel on the Roku no longer logs a BrightScript error.** The pause fires the request that
+  asks the server to keep the channel for the pause buffer, and that request's answer is an HLS playlist - which
+  went through the JSON reader every GET in the channel is answered with, so the dev console carried
+  `ParseJSON: Unknown identifier '#EXTM3U` on every pause. A request nobody reads an answer from is now answered
+  without the reader: the status is the whole answer, and the address is still built in the one place the key is
+  appended. The package is build 45, so it replaces build 44 on the box.
 - **A music channel shows a picture while it tunes in, instead of a black screen.** A music channel is nothing but
   `yt:` items, and a cold one pays two network waits before its first frame: the yt-dlp resolve, up to 45 seconds,
   and the ffprobe of the address it answers. The first playlist request was held for 25 seconds and then answered
