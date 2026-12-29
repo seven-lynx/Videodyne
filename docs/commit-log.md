@@ -25,6 +25,8 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `3802dd4` | 2026-12-29 | `no plan: hotfix` | docs/development: the plan digest has an owner in the pre-commit list (#499) |
+| `d58e2f5` | 2026-12-29 | `no plan: hotfix` | fix/commit-log: a refill is exempt from its own row (#497) |
 | `28f8201` | 2026-12-29 | `no plan: hotfix` | docs/commit-log: the rows two merged repairs left off (#495) |
 | `b6e9e20` | 2026-12-29 | `no plan: hotfix` | docs/api: fold the gzip threshold to the constant the server reads (#496) |
 | `afba237` | 2026-12-29 | `no plan: hotfix` | docs/commit-log: the row main's #495 commit left off itself (#496) |
