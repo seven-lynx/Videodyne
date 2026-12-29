@@ -219,6 +219,31 @@ test('a second sync writes nothing, so a rescan is free', () => {
   } finally { done(); }
 });
 
+test('a synced pack writes its picture as a URL, on the row and on the show', () => {
+  const { db, done } = fresh();
+  try {
+    const film = PACKS.find((x) => x.type === 'movies');
+    const flib = asLib(film, addPack(db, film));
+    syncStarterLibrary(db, flib, {});
+    const rows = db.prepare('SELECT path, poster FROM items WHERE library_id=?').all(flib.id);
+    assert.equal(rows.length, film.items.length);
+    for (const r of rows) {
+      const id = film.items.find((it) => downloadUrl(it.ia, it.file) === r.path).ia;
+      assert.equal(r.poster, `https://archive.org/services/img/${id}`, `${film.id}: a film row carries no picture`);
+    }
+
+    const tv = PACKS.find((x) => x.type === 'tv');
+    const tlib = asLib(tv, addPack(db, tv));
+    syncStarterLibrary(db, tlib, {});
+    const show = db.prepare('SELECT poster FROM shows WHERE library_id=?').get(tlib.id);
+    assert.equal(show.poster, `https://archive.org/services/img/${tv.items[0].ia}`, 'a series tile is drawn from its first programme');
+
+    const again = {};
+    syncStarterLibrary(db, flib, again);
+    assert.equal(again.changed, 0, 'the URL a row already carries is not a change on the next scan');
+  } finally { done(); }
+});
+
 test('a row the catalog dropped leaves the library, and the channel with it', () => {
   const { db, done } = fresh();
   try {

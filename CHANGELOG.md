@@ -11,6 +11,14 @@ here.
 
 ## [Unreleased]
 
+- **A starter pack's films and series draw their picture.** Every row a pack writes carried no poster at all,
+  so the 99 pack films, 11 pack series and 135 pack episodes on the shelf were blank tiles: the pack's path is
+  an archive.org URL and nothing about it named an image. Each row and each pack series now carries
+  `https://archive.org/services/img/<identifier>`, and the art route copies that picture into
+  `covers/remote` on a tile's first view and serves the copy afterwards - so the shelf costs one request per
+  pack row once, a scan still reads no network, and a picture archive.org will not give is a 404 the tile
+  falls back from rather than an error.
+
 - **A series that arrived the way Plex lays one out now draws its tile.** Plex keeps a show's picture as
   `season01-poster.jpg` at the show's root and names it nowhere else, and the scanner read only `poster.*`,
   `folder.*`, `cover.*` and `<base>-poster.*` - so fifteen of the sixteen local series in this library, 211

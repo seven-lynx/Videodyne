@@ -16,6 +16,10 @@ import { isUrl, isYoutube } from './iptv.js';
 // single stream URL, and its sync writes the `live_streams` row an `iptv` library writes for a pasted
 // link. Everything after that - the channel, the guide entry, the health check that marks it dead -
 // already exists, so the catalog needed a pack type and not a second mechanism.
+//
+// A pack's picture is an archive.org image URL on the row, not a file: a catalog entry is data, and the
+// scan must not depend on a request that can be refused. `src/art.js` copies it into the config dir on a
+// tile's first view and serves the copy after that, so the shelf costs one request per pack row once.
 
 /** The `items.kind` a pack's rows become, keyed by the pack's library type (`src/channels.js` does the rest). */
 const KIND = { tv: 'episode', movies: 'movie', clips: 'clip', talk_interviews: 'talk' };
@@ -28,6 +32,12 @@ const LIVE = 'live';
 
 const normalize = (p) => String(p || '').replace(/\/+$/, '');
 const same = (a, b) => (a ?? null) === (b ?? null);
+/**
+ * A row's picture, as archive.org renders one for any identifier: the item's own thumbnail, made from the
+ * file it holds. It is a URL rather than a file because a pack is a catalog entry, not a folder, and the
+ * scan must not depend on a request that can be refused (`src/art.js` copies it once, on the first view).
+ */
+const imageOf = (ia) => (ia ? `https://archive.org/services/img/${encodeURIComponent(String(ia).trim())}` : null);
 /** A pack's `libraries.path`: the id is the whole address, so no folder is ever asked for. */
 const packPath = (id) => `starter://${String(id ?? '').trim()}`;
 /** An error the route can answer with: Fastify reads `statusCode` off a thrown error. */
@@ -51,17 +61,19 @@ export function syncStarterLibrary(db, lib, progress, catalog = PACKS) {
   if (!pack.items?.length) throw new Error(`[starter] ${pack.id} is empty, which would leave its library with nothing to air`);
 
   const show = pack.type === 'tv' ? (pack.show || {}) : {};
+  // A series tile is drawn from the pack's first programme, because that is the identifier the manifest
+  // pins first and the collection's own art would need a second look-up the catalog does not carry.
   const showRow = pack.type === 'tv'
-    ? [lib.id, `starter://${pack.id}/show`, show.title || pack.name, show.plot || '', show.year ?? null, JSON.stringify(show.studios || []), JSON.stringify(show.genres || [])]
+    ? [lib.id, `starter://${pack.id}/show`, show.title || pack.name, show.plot || '', show.year ?? null, JSON.stringify(show.studios || []), JSON.stringify(show.genres || []), imageOf(pack.items?.[0]?.ia)]
     : null;
 
   const existing = new Map();
-  for (const r of db.prepare('SELECT id,show_id,kind,path,title,plot,year,season,episode,aired,runtime,genres FROM items WHERE library_id=?').all(lib.id)) existing.set(r.path, r);
+  for (const r of db.prepare('SELECT id,show_id,kind,path,title,plot,year,season,episode,aired,runtime,genres,poster FROM items WHERE library_id=?').all(lib.id)) existing.set(r.path, r);
 
-  const insShow = db.prepare("INSERT INTO shows(library_id,path,title,plot,year,studios,genres) VALUES(?,?,?,?,?,?,?)");
-  const updShow = db.prepare('UPDATE shows SET title=?,plot=?,year=?,studios=?,genres=? WHERE id=?');
-  const insItem = db.prepare('INSERT INTO items(library_id,show_id,kind,path,title,plot,year,season,episode,aired,runtime,probed,genres) VALUES (?,?,?,?,?,?,?,?,?,?,?,1,?)');
-  const updItem = db.prepare('UPDATE items SET show_id=?,kind=?,title=?,plot=?,year=?,season=?,episode=?,aired=?,runtime=?,probed=1,genres=? WHERE id=?');
+  const insShow = db.prepare('INSERT INTO shows(library_id,path,title,plot,year,studios,genres,poster) VALUES(?,?,?,?,?,?,?,?)');
+  const updShow = db.prepare('UPDATE shows SET title=?,plot=?,year=?,studios=?,genres=?,poster=? WHERE id=?');
+  const insItem = db.prepare('INSERT INTO items(library_id,show_id,kind,path,title,plot,year,season,episode,aired,runtime,probed,genres,poster) VALUES (?,?,?,?,?,?,?,?,?,?,?,1,?,?)');
+  const updItem = db.prepare('UPDATE items SET show_id=?,kind=?,title=?,plot=?,year=?,season=?,episode=?,aired=?,runtime=?,probed=1,genres=?,poster=? WHERE id=?');
   const delItem = db.prepare('DELETE FROM items WHERE path=?');
 
   const seen = new Set();
@@ -70,9 +82,9 @@ export function syncStarterLibrary(db, lib, progress, catalog = PACKS) {
   tx(db, () => {
     let showId = null;
     if (showRow) {
-      const ex = db.prepare('SELECT id,title,plot,year,studios,genres FROM shows WHERE path=?').get(showRow[1]);
+      const ex = db.prepare('SELECT id,title,plot,year,studios,genres,poster FROM shows WHERE path=?').get(showRow[1]);
       if (!ex) { changed++; showId = Number(insShow.run(...showRow).lastInsertRowid); } else {
-        const now = [ex.title, ex.plot, ex.year, ex.studios, ex.genres];
+        const now = [ex.title, ex.plot, ex.year, ex.studios, ex.genres, ex.poster];
         if (showRow.slice(2).some((v, i) => !same(v, now[i]))) { changed++; updShow.run(...showRow.slice(2), ex.id); }
         showId = ex.id;
       }
@@ -94,8 +106,9 @@ export function syncStarterLibrary(db, lib, progress, catalog = PACKS) {
         aired: it.aired ?? null,
         runtime: it.runtime,
         genres: JSON.stringify(it.genres ?? show.genres ?? []),
+        poster: imageOf(it.ia),
       };
-      const keys = ['show_id', 'kind', 'title', 'plot', 'year', 'season', 'episode', 'aired', 'runtime', 'genres'];
+      const keys = ['show_id', 'kind', 'title', 'plot', 'year', 'season', 'episode', 'aired', 'runtime', 'genres', 'poster'];
       const values = keys.map((k) => row[k]);
       const ex = existing.get(path);
       if (!ex) { changed++; insItem.run(lib.id, values[0], values[1], path, ...values.slice(2)); return; }

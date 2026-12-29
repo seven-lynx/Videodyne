@@ -22,6 +22,15 @@ export const THUMB_MAX_AGE = 7 * 24 * 60 * 60;
 const RESIZE_TIMEOUT_MS = 15000;
 const inflight = new Map();
 
+// A poster a pack names by URL (`https://archive.org/services/img/<id>`) is copied here once, so the tile
+// costs the network on its first view and nothing after it. The cap and the timeout are the two ways a
+// remote server can hold a tile hostage; both end in a 404 rather than a hung request or a 500.
+const REMOTE_DIR = 'remote';
+const REMOTE_TIMEOUT_MS = 10000;
+const REMOTE_MAX_BYTES = 4 * 1024 * 1024;
+/** A poster a row may carry instead of a path. */
+export const isRemoteArt = (p) => /^https?:\/\//i.test(String(p || ''));
+
 /** The content type an original poster file is served with. */
 export function artType(file) {
   return `image/${path.extname(file).slice(1).toLowerCase().replace('jpg', 'jpeg')}`;
@@ -58,8 +67,52 @@ function spawnThumb({ src, width, out, ffmpeg = cfg.ffmpeg, timeout = RESIZE_TIM
 
 function posterOf(db, id) {
   const r = db.prepare('SELECT i.id AS iid, i.poster, s.poster AS sp FROM items i LEFT JOIN shows s ON s.id=i.show_id WHERE i.id=?').get(id);
-  const file = [r?.poster, r?.sp].find((p) => p && fs.existsSync(p)) || null;
-  return file ? { id: r.iid, file } : null;
+  const named = [r?.poster, r?.sp].filter(Boolean);
+  const file = named.find((p) => !isRemoteArt(p) && fs.existsSync(p));
+  if (file) return { id: r.iid, file };
+  const url = named.find(isRemoteArt);
+  return url ? { id: r.iid, url } : null;
+}
+
+/**
+ * The image a URL poster names, copied into `covers/remote/<id>.<ext>` on first sight and answered from
+ * there afterwards. `null` when the far side refuses, answers nothing, or answers something too big: a
+ * tile with no picture is a client's own fallback, while a 500 is the server claiming it broke.
+ *
+ * The extension is read from the response, because archive.org answers a JPEG for most items and a PNG
+ * for the ones whose thumbnail it generated; the two cached names are tried before any request is made.
+ */
+async function remoteArt({ id, url }, { dir, fetchImpl = fetch, timeout = REMOTE_TIMEOUT_MS }) {
+  const cached = ['.jpg', '.png', '.webp', '.gif'].map((ext) => path.join(dir, `${id}${ext}`))
+    .find((f) => { try { return fs.statSync(f).size > 0; } catch { return false; } });
+  if (cached) return cached;
+  const key = `remote:${path.join(dir, String(id))}`;
+  if (inflight.has(key)) return inflight.get(key);
+  const job = (async () => {
+    let res;
+    try {
+      res = await fetchImpl(url, { signal: AbortSignal.timeout(timeout), redirect: 'follow' });
+    } catch { return null; }
+    if (!res?.ok) return null;
+    const type = String(res.headers?.get?.('content-type') || '').toLowerCase();
+    const ext = type.includes('png') ? '.png' : type.includes('webp') ? '.webp' : type.includes('gif') ? '.gif' : '.jpg';
+    let bytes;
+    try { bytes = Buffer.from(await res.arrayBuffer()); } catch { return null; }
+    if (!bytes.length || bytes.length > REMOTE_MAX_BYTES) return null;
+    const target = path.join(dir, `${id}${ext}`);
+    const tmp = `${target}.${process.pid}.${Date.now()}.tmp`;
+    try {
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(tmp, bytes);
+      fs.renameSync(tmp, target);
+    } catch {
+      try { fs.rmSync(tmp, { force: true }); } catch { /* nothing to remove */ }
+      return null;
+    }
+    return target;
+  })();
+  inflight.set(key, job);
+  try { return await job; } finally { inflight.delete(key); }
 }
 
 async function thumbnail(id, width, src, { thumbs, render }) {
@@ -95,12 +148,18 @@ async function thumbnail(id, width, src, { thumbs, render }) {
 
 /**
  * Answer `GET /api/art/:id`. `render` and `configDir` are injected so tests can prove the cache
- * without a real ffmpeg or the live config directory.
+ * without a real ffmpeg or the live config directory; `fetchImpl` for the same reason, so a URL poster
+ * is proved without a network.
  */
-export async function artReply(req, reply, db, { configDir = cfg.configDir, render = spawnThumb } = {}) {
+export async function artReply(req, reply, db, { configDir = cfg.configDir, render = spawnThumb, fetchImpl } = {}) {
   const thumbs = path.join(configDir, 'covers', 'thumbs');
-  const art = posterOf(db, req.params.id);
+  let art = posterOf(db, req.params.id);
   if (!art) return reply.code(404).send();
+  if (art.url) {
+    const file = await remoteArt(art, { dir: path.join(configDir, 'covers', REMOTE_DIR), fetchImpl });
+    if (!file) return reply.code(404).send();
+    art = { id: art.id, file };
+  }
   const width = Number(req.query?.w);
   if (ART_WIDTHS.includes(width)) {
     const target = await thumbnail(art.id, width, art.file, { thumbs, render });
