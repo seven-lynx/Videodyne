@@ -44,13 +44,15 @@ export function rowsMissing(rows, shas) {
 }
 
 /**
- * The commits a run has to claim. On the base branch the newest commit is exempt (`--allow-head`),
- * because no row can name it before it exists. On a branch, the commits above the merge base have not
- * landed: their squash is the commit that will need a row, and rows written for them here would name
- * shas the base never receives (issue #473). So a branch claims its base's history, newest included.
+ * The commits a run has to claim. The range ends at the landed tip - `HEAD` on the base branch, the
+ * merge base on a branch - and the tip's row is the one that cannot exist yet: a row can only name a
+ * commit after it exists, so it lands with the next refill. The tip is exempt on both sides (#489).
+ * A branch's own commits sit above the merge base and out of the range, so its squash is not claimed
+ * here; the range ends on the base it lands on, not the commits it has not landed (#473).
  */
-export function claimable(commits, branched) {
-  return branched ? commits : commits.slice(1);
+export function claimable(commits, tip) {
+  if (!tip) return commits;
+  return commits.filter((c) => !(tip.startsWith(c) || c.startsWith(tip)));
 }
 
 /**
@@ -106,11 +108,12 @@ test('a source commit with no row is reported missing', () => {
   assert.deepEqual(rowsMissing([], ['4567890']), ['4567890']);
 });
 
-test('a branch claims the history it lands on, not the commits it has not landed', () => {
+test('the newest commit in the claimed range is exempt, on the base and on a branch', () => {
   // issue #473: a feature branch's own commits are squashed into one commit that the base receives,
-  // so they cannot be in the log - only the base's history can.
-  assert.deepEqual(claimable(['c3', 'c2', 'c1'], true), ['c3', 'c2', 'c1']);
-  assert.deepEqual(claimable(['c3', 'c2', 'c1'], false), ['c2', 'c1']);
+  // so they cannot be in the log - only the base's history can. That history ends at the landed tip,
+  // whose row lands with the next refill, so it is the one commit the range may not demand (#489).
+  assert.deepEqual(claimable(['c3', 'c2', 'c1'], 'c3'), ['c2', 'c1']);
+  assert.deepEqual(claimable(['c3', 'c2', 'c1'], 'c4'), ['c3', 'c2', 'c1']);
 });
 
 test('every source commit since the log begins is in it, but the newest', (t) => {
@@ -127,7 +130,7 @@ test('every source commit since the log begins is in it, but the newest', (t) =>
   const commits = listed.split('\n').filter(Boolean);
   assert.ok(commits.length > 0, `no source commits between ${first} and HEAD - the range is wrong`);
   const touched = (commit) => git('diff-tree', '--no-commit-id', '--name-only', '-r', commit) ?? '';
-  const claimableCommits = claimable(commits, branched).filter((c) => !refillOnly(c, touched));
+  const claimableCommits = claimable(commits, branched ? base : head).filter((c) => !refillOnly(c, touched));
   const missing = rowsMissing(rows, claimableCommits);
   assert.deepEqual(missing, [], `source commits with no row: ${missing.join(', ')}`);
 });
