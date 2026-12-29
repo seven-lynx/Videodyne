@@ -11,6 +11,14 @@ here.
 
 ## [Unreleased]
 
+- **The TV guide's episode line is whole, and the last row clears the screen edge.** A cell's title and its
+  episode line carried a font size and no line height, so material's type scale gave a 12.5 sp run a 24 sp
+  line and two of those are 48 dp in a row the guide draws at about 45 dp: `Plebs`, `Year of the...` and
+  `Cuckoo` lost the bottom of their second line to the cell border. Both lines now carry their own 14 dp and
+  13 dp heights, which is 29 dp of the row. The page column also keeps a 5% margin under the grid, the same
+  margin the sides have kept since the 294 step - 54 px at 1080p - so row 116 is no longer cut in half by the
+  frame's bottom edge.
+
 - **A pack the catalog drops takes its library with it, instead of failing a scan every hour.** Five packs left
   the catalog on 2026-12-23 and their modules stayed on disk, so every scan of the installs that had added one
   threw "points at starter://<id>, which no pack in the catalog has" while the rows from that pack's last sync
