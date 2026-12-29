@@ -83,7 +83,9 @@ test('the two channel diagnostics are one call each, so a quiet package compiles
   assert.match(code(read('source/player.brs')), /perfLive\(m\.pictureTicks, playerDebugLine\(\)\)/,
     'the live line is not behind the quiet guard');
   ['source/keys.brs', 'source/player.brs'].forEach((file) => {
-    const bare = code(read(file)).split(/\r?\n/).filter((line) => /\[videodyne\] (pressed|live)/.test(line));
+    // The once-per-tune probe line is `live-probe`, not the live line this refuses: it is printed with
+    // the tune, not once a second, so a quiet package does not lose the one answer a failed start had.
+    const bare = code(read(file)).split(/\r?\n/).filter((line) => /\[videodyne\] (pressed|live(?!-probe))/.test(line));
     assert.deepEqual(bare, [], `${file} prints a diagnostic the quiet package cannot compile out`);
   });
 });
