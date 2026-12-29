@@ -7,7 +7,7 @@ import { loadFunctions } from './roku-brs.mjs';
 
 // Select on the guide strip's On demand stop, and the library threw on its own first paint: `Videodyne could
 // not draw a frame: Type Mismatch. Operator "+" can't be applied to "String" and "Invalid".` then, and on
-// every paint after it (build 39, `.videodyne-local/evidence/roku-overlap/findings.md` section 4 error 1).
+// every paint after it (build 39, Roku overlap finding, section 4 error 1).
 //
 // `libSeeAll()` builds the scope a rail's See all opens at from the rail's own scope, and the literal it
 // built carried sort, type, genre and year without `q`; `libSearchLabel()` added `m.libScope.q` to a string.

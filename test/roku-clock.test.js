@@ -8,7 +8,7 @@ import { loadFunctions } from './roku-brs.mjs';
 // Every time this channel draws - the guide's ruler ticks and header span, the banner's `min left` and next
 // line, the sheet's span - comes from `clockText()` in `roku/source/util.brs`, which read the device's own
 // hours. A television set to 24-hour drew `17:30` on every one of them (build 39,
-// `.videodyne-local/evidence/roku-overlap/findings.md` section 2). The format is the channel's now, not the
+// Roku overlap finding, section 2). The format is the channel's now, not the
 // device's: `h:mm AM/PM`, no leading zero on the hour.
 //
 // The pattern is `clockLabel(hour, minute)` - integers in, text out - so the four boundaries are executed

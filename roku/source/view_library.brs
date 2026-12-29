@@ -62,7 +62,7 @@ end sub
 ' the box rather than wrapped over the row below it. The term is read off the scope it is given, through
 ' the default fieldOf() already uses: a scope a rail's See all builds arrived without `q`, and adding an
 ' absent key to a string is the Type Mismatch that ended the library's paint on every frame after it
-' (build 39, `.videodyne-local/evidence/roku-overlap/findings.md` section 4 error 1).
+' (build 39, Roku overlap finding, section 4 error 1).
 function libSearchLabel(scope as dynamic) as string
     q = fieldOf(scope, "q", "")
     if q = "" then return "Search"
