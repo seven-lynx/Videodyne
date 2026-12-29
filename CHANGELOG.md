@@ -20,6 +20,11 @@ here.
   lines (and no text is drawn under 96 px), and the library paints two shelves on a derived 420 px pitch.
   The guide shows 2h32m instead of 3h because the plate took the width. Proved by `roku-label-fit.test.js` and
   the Roku client tests.
+- **A Fire TV guide cell keeps its programme title, and the header keeps clear of the clock.** A cell cut its
+  title at one line (`Linki...`, `Flo Rid...` in the owner's beta 18 screenshot), and a long header title ran
+  under the clock at the header's top end. A title now takes two lines when it must and the subtitle is drawn
+  only when the title settled on one; the header's text column stops 96 dp short of the clock. Proved by
+  `GuideTextTest` and both Android flavors.
 
 - **The loading splash is the approved brand, on the TV, the web and the Roku.** The TV drew the 2026-11-25 teal
   3D set while the launcher showed the flat orange mark, and `brand/brand.json` still named that teal master and
