@@ -46,6 +46,9 @@ export function parseNfo(text) {
       mpaa: str(n.mpaa || n.certification),
       studios: list(n.studio),
       genres: list(n.genre),
+      // Kodi's artwork element: a URL, or a file beside the NFO. `src/scanner.js` decides which of the
+      // two a show's tile may use, because a remote one is not always the show's own picture.
+      thumbs: list(n.thumb),
       actors: arr(n.actor).map((a) => ({ name: str(a?.name), role: str(a?.role) })).filter((a) => a.name).slice(0, 15),
       durationSec: num(vid?.durationinseconds),
       runtimeSec: runtimeMin ? runtimeMin * 60 : null,

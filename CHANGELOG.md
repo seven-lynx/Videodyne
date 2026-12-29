@@ -11,6 +11,41 @@ here.
 
 ## [Unreleased]
 
+- **A pack the catalog drops takes its library with it, instead of failing a scan every hour.** Five packs left
+  the catalog on 2026-12-23 and their modules stayed on disk, so every scan of the installs that had added one
+  threw "points at starter://<id>, which no pack in the catalog has" while the rows from that pack's last sync
+  stayed frozen on its channel - 11 series and 135 episodes, artless and unplayable, in the log from 17:33 to 21:00
+  on 2026-12-29. A boot now retires the library of any pack the catalog does not carry: the library, its rows, its
+  shows and its channel go together, and one boot line names them. The five modules (`open-movies`,
+  `annie-oakley`, `cisco-kid`, `one-step-beyond`, `roy-rogers`) are gone from the tree, so a retired pack can no
+  longer look present to anyone reading `src/starters/`.
+
+- **On Demand is the owner's library again, not the last starter pack to sync.** A pack's rows carry an
+  archive.org URL as their path, so `/vod/` has no mode for one and the card offers Add to Watchlist and no
+  Play; the catalogue drew them anyway and, because "recently added" sorts on the row's insert order, the
+  pack synced last sat at the head of the rail. A starter pack is a channel, and `starter` libraries are now
+  left out of the catalogue: 126 blank tiles leave the shelf, and the Recently Added rail is what the scan
+  last added to the owner's own folders. Nothing about a pack's channel, its guide entry or the app's own
+  catalog changes.
+
+- **A starter pack's films and series draw their picture.** Every row a pack writes carried no poster at all,
+  so the 99 pack films, 11 pack series and 135 pack episodes on the shelf were blank tiles: the pack's path is
+  an archive.org URL and nothing about it named an image. Each row and each pack series now carries
+  `https://archive.org/services/img/<identifier>`, and the art route copies that picture into
+  `covers/remote` on a tile's first view and serves the copy afterwards - so the shelf costs one request per
+  pack row once, a scan still reads no network, and a picture archive.org will not give is a 404 the tile
+  falls back from rather than an error. A tile's ETag now names the poster the thumbnail was cut from rather
+  than the thumbnail's own write time: two renders inside one millisecond used to answer the same ETag for
+  different bytes, which left a client holding the first picture.
+
+- **A series that arrived the way Plex lays one out now draws its tile.** Plex keeps a show's picture as
+  `season01-poster.jpg` at the show's root and names it nowhere else, and the scanner read only `poster.*`,
+  `folder.*`, `cover.*` and `<base>-poster.*` - so fifteen of the sixteen local series in this library, 211
+  episode pages, showed a blank tile and a blank series page while the file sat beside the episodes. The
+  lowest season file is now the show's poster, and a `tvshow.nfo` `<thumb>` that names a file in the same
+  folder is read too. A remote thumb is deliberately not used: the NFOs on this library carry a thetvdb
+  person portrait in that element, and an actor's face on a series tile is worse than no tile.
+
 - **The guide draws no horizontal scrollbar, and its default view holds the now line still.** The grid is
   fourteen hours wide at five pixels a minute, so the box always panned, but the rail was drawn across the
   last row as well; it is gone and the vertical scroll is unchanged. The now line also sat wherever the

@@ -442,7 +442,7 @@ hundreds of live streams fill `600-799` and then `900` and up, never a number a 
 | the music families and the station dial positions | `MUSIC_FAMILIES` (`src/channels.js:212-253`), and the lookup that picks one (`musicFamily`, `channels.js:254-269`) |
 | the genres that reach a channel but no station | `videoOnly` rows in `src/channels.js:217-227` |
 | the music channels the Channels tab offers, the curator behind each, and the ones the owner pasted | `src/music.js` (the rows, `musicCatalog`, `musicOwned`, `channelUrl`, `addMusicLibrary`, `seedPlaylistChannels` for the three rows that air as a channel of their own, `GET /api/music`, `POST /api/music/channels`), `musicGenres` (`src/channels.js`) for the genres a pasted channel may be filed under, `tools/music.mjs` (the check) |
-| a YouTube channel read as music videos: the artist split, the source's genres, and the Videos tab | `artistAndTitle` + `libraryGenres` + `scanUrl` (`src/youtube.js`), `libraries.genres` (`src/db.js:23`), the `youtube_music` branch of `scanLibrary` (`src/scanner.js:186-189`) |
+| a YouTube channel read as music videos: the artist split, the source's genres, and the Videos tab | `artistAndTitle` + `libraryGenres` + `scanUrl` (`src/youtube.js`), `libraries.genres` (`src/db.js:23`), the `youtube_music` branch of `scanLibrary` (`src/scanner.js:223`) |
 | the era table | `src/channels.js:283-292` |
 | the catch-alls | `src/channels.js:303-308` |
 | a starter pack's one channel, and the set chip it is under instead | `channel_group` + `group_mode='single'` on its `libraries` row (`src/starter.js`); `stampChannelSets` (`src/channels.js:502-518`) |

@@ -36,7 +36,7 @@ and nothing else: the route refuses a path, and the scan hands the URL to yt-dlp
 | `music` (music videos) | the video walk | `musicvideo` items |
 | `clips` | the video walk, title from the file name | `clip` items |
 | `radio` | the audio walk | `track` items |
-| `talk_interviews`, `talk_podcasts`, `talk_audiobooks` | the audio walk with `TALK` (`scanner.js:376-380`) | `talk` items |
+| `talk_interviews`, `talk_podcasts`, `talk_audiobooks` | the audio walk with `TALK` (`scanner.js:417-423`) | `talk` items |
 | `ads`, `ads_tv`, `ads_movies`, `ads_idents` | `scanAdsLibrary` | `ads` rows, `kind` from the library type |
 | `iptv` | `syncIptvLibrary` (`iptv.js`) | `live_streams` rows |
 | `starter` | `syncStarterLibrary` (`src/starter.js`) | `episode` / `movie` / `clip` / `talk` items from the pack's manifest: no filesystem walk, no `ffprobe`, no network. A `live` pack has no manifest, so it writes one `live_streams` row instead (a `youtube` or `hls` single URL) |
@@ -55,14 +55,14 @@ in the file name, or a folder named `extras`, `trailers`, `behind the scenes`, `
 
 **A symbolic link is followed once.** `readdir` reports a link as neither a file nor a folder, so the
 walk asks `stat` what it points at and treats the entry as that — one call per link, none for a plain
-folder — and the item is stored under the link's own path (`listEntries`, `scanner.js:77-86`). A library
+folder — and the item is stored under the link's own path (`listEntries`, `scanner.js:79-97`). A library
 assembled from links, the normal shape on a NAS or Unraid, or one media tree used twice, therefore scans
 like a plain folder tree. Each folder is entered once, keyed on the path a link resolves to, so a link
-pointing back up ends the walk instead of running for ever (`walkDirs`, `scanner.js:96-112`). Both
+pointing back up ends the walk instead of running for ever (`walkDirs`, `scanner.js:98-115`). Both
 library walks and the ad scan share those two functions, so the rule is one rule. A broken link is
 skipped exactly as before.
 
-**Change detection** is `mtime` + `size` + the NFO's own `mtime` (`scanner.js:257`). A file whose
+**Change detection** is `mtime` + `size` + the NFO's own `mtime` (`scanner.js:298`). A file whose
 sidecar NFO changed is re-read even when the video did not, because a changed `tvshow.nfo` alters which
 channels exist (`scanner.js:236`).
 
@@ -93,16 +93,16 @@ episodes left are deleted, and `libraries.last_scan` is updated (`scanner.js:336
 
 ## 4. The audio walk
 
-`scanRadio` (`scanner.js:411-486`) reads tags with ffprobe, eight files at a time, and only for new or
+`scanRadio` (`scanner.js:452-527`) reads tags with ffprobe, eight files at a time, and only for new or
 changed files.
 
 - **Extensions**: `.mp3 .flac .m4a .aac .ogg .opus .wav .wma .m4b` (`scanner.js:372`).
 - **Title**: the tag, else `01 - Artist - Title` parsed from the name, else the cleaned file name.
 - **Artist**: `artist`, else `album_artist`, else the leading part of the file name — but a leading
   number is a track number, not an artist, and a library scanned before that rule existed is healed once
-  by setting `mtime=0` on the affected rows (`scanner.js:412-417`).
+  by setting `mtime=0` on the affected rows (`scanner.js:457-460`).
 - **Year**: the first tag that yields 1900–2100, else a `[1985] Album` folder name
-  (`yearFromTags`, `scanner.js:394-402`). A junk date such as `0001-01-01` is zeroed so it is re-read
+  (`yearFromTags`, `scanner.js:435-443`). A junk date such as `0001-01-01` is zeroed so it is re-read
   (`scanner.js:419`).
 - **Cover art**: `cover/folder/front/album/albumart` + an image extension in the folder; failing that,
   the picture embedded in the file, extracted once per album folder into `config/covers` and shared by
@@ -116,7 +116,7 @@ changed files.
 ## 5. Removing what vanished — `safeRemovals`
 
 An offline share and an empty folder look exactly like "every file was deleted", and believing it wipes
-a library and its schedule. `safeRemovals` (`scanner.js:32-43`) is the guard:
+a library and its schedule. `safeRemovals` (`scanner.js:34-47`) is the guard:
 
 1. Nothing under a folder that could not be listed is ever removed — it is "unknown", not "gone".
 2. The scan is **suspicious** when nothing at all was seen, or when more than half of a library of 20+

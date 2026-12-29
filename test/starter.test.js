@@ -219,6 +219,31 @@ test('a second sync writes nothing, so a rescan is free', () => {
   } finally { done(); }
 });
 
+test('a synced pack writes its picture as a URL, on the row and on the show', () => {
+  const { db, done } = fresh();
+  try {
+    const film = PACKS.find((x) => x.type === 'movies');
+    const flib = asLib(film, addPack(db, film));
+    syncStarterLibrary(db, flib, {});
+    const rows = db.prepare('SELECT path, poster FROM items WHERE library_id=?').all(flib.id);
+    assert.equal(rows.length, film.items.length);
+    for (const r of rows) {
+      const id = film.items.find((it) => downloadUrl(it.ia, it.file) === r.path).ia;
+      assert.equal(r.poster, `https://archive.org/services/img/${id}`, `${film.id}: a film row carries no picture`);
+    }
+
+    const tv = PACKS.find((x) => x.type === 'tv');
+    const tlib = asLib(tv, addPack(db, tv));
+    syncStarterLibrary(db, tlib, {});
+    const show = db.prepare('SELECT poster FROM shows WHERE library_id=?').get(tlib.id);
+    assert.equal(show.poster, `https://archive.org/services/img/${tv.items[0].ia}`, 'a series tile is drawn from its first programme');
+
+    const again = {};
+    syncStarterLibrary(db, flib, again);
+    assert.equal(again.changed, 0, 'the URL a row already carries is not a change on the next scan');
+  } finally { done(); }
+});
+
 test('a row the catalog dropped leaves the library, and the channel with it', () => {
   const { db, done } = fresh();
   try {
@@ -268,6 +293,28 @@ test('a library whose pack the catalog does not have is left alone, not emptied'
 
     assert.throws(() => syncStarterLibrary(db, lib, {}), /no pack in the catalog has/, 'a path no pack answers to must not read as an empty manifest');
     assert.equal(db.prepare('SELECT COUNT(*) AS n FROM items WHERE library_id=?').get(lib.id).n, 1, 'the guard deleted a row it could not verify');
+  } finally { done(); }
+});
+
+test('a boot retires the library of a pack the catalog dropped, and its rows with it', () => {
+  const { db, done } = fresh();
+  try {
+    const kept = asLib(PACKS.find((p) => p.id === 'dragnet'), addPack(db, PACKS.find((p) => p.id === 'dragnet')));
+    syncStarterLibrary(db, kept, {});
+    // the shape an install carries after a catalog edit: a library, its show, its rows and its channel
+    const gone = Number(db.prepare("INSERT INTO libraries(name,path,type,channel_group,group_mode) VALUES('Open Movies','starter://open-movies','starter','Open Movies','single')").run().lastInsertRowid);
+    const show = Number(db.prepare("INSERT INTO shows(library_id,path,title) VALUES(?, 'starter://open-movies/show','Open Movies')").run(gone).lastInsertRowid);
+    db.prepare("INSERT INTO items(library_id,show_id,kind,path,title,runtime,probed) VALUES(?,?,'episode','https://archive.org/download/x/y.mp4','Y',600,1)").run(gone, show);
+    inferChannels(db);
+
+    const r = ensureStarterPacks(db);
+    assert.deepEqual(r.retired, ['Open Movies (starter://open-movies)'], 'the boot did not name what it retired');
+    assert.equal(db.prepare('SELECT 1 FROM libraries WHERE id=?').get(gone), undefined, 'the library of a pack nobody can add is still here');
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM items WHERE library_id=?').get(gone).n, 0, 'its frozen rows stayed behind');
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM shows WHERE library_id=?').get(gone).n, 0);
+    assert.ok(db.prepare('SELECT 1 FROM items WHERE library_id=?').get(kept.id), 'a pack the catalog still carries was retired with it');
+
+    assert.deepEqual(ensureStarterPacks(db).retired, [], 'a second boot retires nothing');
   } finally { done(); }
 });
 

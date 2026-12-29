@@ -21,6 +21,8 @@ const VIDEO = new Set(['.mkv', '.mp4', '.avi', '.m4v', '.mov', '.wmv', '.ts', '.
 const EXTRA_FILE = /(^|[-_. ])(trailer|sample|featurette|behindthescenes|deleted|interview|clip)\.[^.]+$/i;
 const EXTRA_DIR = /^(extras?|featurettes?|trailers?|samples?|behind the scenes|deleted scenes|interviews|scenes|@eadir|#recycle|\..*)$/i;
 const SEASON_DIR = /^(season|series|specials?|s)\s*\d*/i;
+// Plex's per-season art at a show's root: `season01-poster.jpg`, and `season01-specials-poster.jpg` beside it.
+const SEASON_ART = /^season(\d+)(?:-specials)?-poster\.(?:jpg|jpeg|png|webp)$/i;
 const IMG = ['.jpg', '.jpeg', '.png', '.webp'];
 
 /**
@@ -176,6 +178,38 @@ function pickArt(names, base, kind) {
   return null;
 }
 
+/**
+ * Plex keeps a show's art beside its episodes as `seasonNN-poster.*` and never writes a `poster.jpg`, so a
+ * Plex-shaped folder - the shape most of this library's series arrived in - carried no show art at all.
+ * The lowest season's file stands in for the show: it is the first thing a viewer opening the series sees,
+ * and every later season file is one click away on the same page.
+ */
+function seasonArt(names) {
+  let best = null, lowest = Infinity;
+  for (const lower of names.keys()) {
+    const m = SEASON_ART.exec(lower);
+    if (m && Number(m[1]) < lowest) { lowest = Number(m[1]); best = names.get(lower); }
+  }
+  return best;
+}
+
+/**
+ * The `tvshow.nfo` `<thumb>` as a file name in the show's own folder, or null. A remote thumb is left alone
+ * on purpose: the NFOs measured in this library carry a thetvdb **person** portrait there, and a series tile
+ * showing a stranger's face is worse than the season poster that sits beside it. A local name is a picture
+ * someone put in the folder, so it is believed; it is checked for existence by the caller, which is where
+ * the walk's filesystem lives.
+ */
+function nfoArtName(nfo) {
+  for (const t of nfo?.thumbs || []) {
+    const name = String(t || '').trim().replace(/^\.\//, '');
+    if (!name || /^[a-z][a-z0-9+.-]*:/i.test(name)) continue; // http(s):, file: and any other URL
+    if (name.includes('/') || name.includes('\\')) continue; // this folder's files only
+    if (IMG.includes(path.extname(name).toLowerCase())) return name;
+  }
+  return null;
+}
+
 export async function scanLibrary(db, lib, progress) {
   if (isRemote(lib.path)) return scanMediaServer(db, lib, progress, { safeRemovals }); // a library that lives in Jellyfin / Emby
   if (lib.type.startsWith('ads')) return scanAdsLibrary(db, lib, progress);
@@ -226,7 +260,14 @@ export async function scanLibrary(db, lib, progress) {
     const nfoText = nfoName ? (await read(path.join(dir, nfoName))) || '' : '';
     const nfo = nfoText ? parseNfo(nfoText) : null;
     const providerIds = { ...parseProviderIds(path.basename(dir)), ...nfoProviderIds(nfoText) };
-    const poster = pickArt(names, 'poster', 'show');
+    // A named poster in the folder wins, then the per-season art Plex writes, then a `<thumb>` the NFO points
+    // at beside itself. Without the last two, a Plex-shaped series showed no picture anywhere: the tile fell
+    // back to an episode row that has no poster, and `/api/art/` answered 404.
+    let poster = pickArt(names, 'poster', 'show') || seasonArt(names);
+    if (!poster) {
+      const named = nfoArtName(nfo);
+      if (named && (await stat(path.join(dir, named)))) poster = named;
+    }
     const row = [
       nfo?.title || cleanName(path.basename(dir)), nfo?.plot || '', nfo?.year ?? yearOf(path.basename(dir)),
       nfo?.rating ?? null, nfo?.mpaa || '', j(nfo?.studios), j(nfo?.genres), poster ? path.join(dir, poster) : null,

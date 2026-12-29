@@ -49,16 +49,22 @@ function catalogue(db) {
   // `l.path` comes along with every row so the catalogue can answer "is there a file behind this?" with the
   // rule `/vod/` serves by (`fileAt`, src/vod.js) rather than a second copy of it (#198). It costs one
   // `statSync` per row, on a join the row already had.
+  //
+  // A starter pack is a channel, not a shelf (`docs/STARTER.md:1-14`): its rows are archive.org URLs, and
+  // `/vod/` serves a path inside a library root, so a pack row on this shelf is a card with Artwork, no
+  // plot and no Play. Excluded rather than given a URL play path - the pack already airs on its channel,
+  // and the phone app plays its own catalog without a server at all. The join keeps a row whose library
+  // row is gone (`l` NULL), which is a scan's business to reconcile, not the shelf's to hide.
   const movies = db.prepare(`SELECT i.id, i.title, i.year, i.genres, i.runtime, i.poster, i.path, i.plot, i.actors,
       l.path AS lib_root, s.title AS show_title, s.poster AS show_poster
     FROM items i LEFT JOIN shows s ON s.id=i.show_id LEFT JOIN libraries l ON l.id=i.library_id
-    WHERE i.kind='movie'`).all();
+    WHERE i.kind='movie' AND (l.type IS NULL OR l.type <> 'starter')`).all();
 
   const episodes = db.prepare(`SELECT i.id, i.title, i.year, i.genres, i.runtime, i.poster, i.path, i.plot, i.actors,
       l.path AS lib_root, s.id AS show_id, s.title AS show_title, s.year AS show_year, s.genres AS show_genres,
       s.plot AS show_plot, s.poster AS show_poster
     FROM items i JOIN shows s ON s.id=i.show_id LEFT JOIN libraries l ON l.id=i.library_id
-    WHERE i.kind='episode'
+    WHERE i.kind='episode' AND (l.type IS NULL OR l.type <> 'starter')
     ORDER BY s.title COLLATE NOCASE, i.season, i.episode, i.id`).all();
 
   const rows = movies.map((r) => searchable({

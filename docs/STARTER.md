@@ -14,6 +14,12 @@ holds whatever its uploaders put there, including restorations of films that are
 their original form and copyrighted in the transfer. An allowlist with a recorded basis per row is
 the only version of this that can be defended.
 
+**A pack is a channel, not a shelf.** The On Demand catalogue leaves `starter` libraries out: its rows
+are archive.org URLs, and `/vod/` serves a path inside a library root, so a pack row would be a card
+with no plot, no verdict and no Play. A pack's films and episodes are watched on the channel they air
+on, or in the app that carries its own catalog (`The catalog a client carries`, below) - never as an
+on-demand title the server cannot hand over a byte of.
+
 ## The packs
 
 | Pack | Channel | Type | Rows | Basis | Source |
@@ -279,6 +285,13 @@ maintainer rather than by a viewer. It needs `yt-dlp` and a network and is not p
 paste, then run the validator. It fails on an item that has gone dark, a file that moved, or a
 duration that drifted by more than 45 seconds - the three ways a channel would otherwise start
 showing the test card for a reason nobody can see.
+
+Retiring a pack is the same edit in three places and no fourth: its module, its import, and its row in
+`src/starters/index.js`. Nothing else is needed, because a boot retires the libraries of packs the
+catalog no longer carries (`retireMissingPacks`, `src/starter.js`) - the library, its rows and its
+channel go together, and the log line at boot names what went. A module left behind instead is a
+retired pack that still looks present to anyone reading the folder, while every scan of its library
+fails with "no pack in the catalog has" and the rows from its last sync stay frozen on the guide.
 
 `--where` is the question a new pack asks first, and it reads the catalog rather than the archive, so it
 answers while the pack is still half written. It matches part of a title or an exact identifier, and it

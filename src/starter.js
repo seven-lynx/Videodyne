@@ -16,6 +16,10 @@ import { isUrl, isYoutube } from './iptv.js';
 // single stream URL, and its sync writes the `live_streams` row an `iptv` library writes for a pasted
 // link. Everything after that - the channel, the guide entry, the health check that marks it dead -
 // already exists, so the catalog needed a pack type and not a second mechanism.
+//
+// A pack's picture is an archive.org image URL on the row, not a file: a catalog entry is data, and the
+// scan must not depend on a request that can be refused. `src/art.js` copies it into the config dir on a
+// tile's first view and serves the copy after that, so the shelf costs one request per pack row once.
 
 /** The `items.kind` a pack's rows become, keyed by the pack's library type (`src/channels.js` does the rest). */
 const KIND = { tv: 'episode', movies: 'movie', clips: 'clip', talk_interviews: 'talk' };
@@ -28,6 +32,12 @@ const LIVE = 'live';
 
 const normalize = (p) => String(p || '').replace(/\/+$/, '');
 const same = (a, b) => (a ?? null) === (b ?? null);
+/**
+ * A row's picture, as archive.org renders one for any identifier: the item's own thumbnail, made from the
+ * file it holds. It is a URL rather than a file because a pack is a catalog entry, not a folder, and the
+ * scan must not depend on a request that can be refused (`src/art.js` copies it once, on the first view).
+ */
+const imageOf = (ia) => (ia ? `https://archive.org/services/img/${encodeURIComponent(String(ia).trim())}` : null);
 /** A pack's `libraries.path`: the id is the whole address, so no folder is ever asked for. */
 const packPath = (id) => `starter://${String(id ?? '').trim()}`;
 /** An error the route can answer with: Fastify reads `statusCode` off a thrown error. */
@@ -43,7 +53,9 @@ const withStatus = (statusCode, message) => Object.assign(new Error(message), { 
 export function syncStarterLibrary(db, lib, progress, catalog = PACKS) {
   const pack = catalog.find((p) => normalize(`starter://${p.id}`) === normalize(lib.path));
   // A typo'd path, or an id a later catalog dropped, must not read as "every row vanished" and empty
-  // the library - the same reason the folder walk keeps its rows when a share looks offline.
+  // the library - the same reason the folder walk keeps its rows when a share looks offline. A dropped
+  // id is retired at boot (`retireMissingPacks`), so this guard meets one only when the catalog moved
+  // under a running server; it refuses rather than emptying a library nobody asked it to touch.
   if (!pack) throw new Error(`[starter] "${lib.name}" points at ${lib.path}, which no pack in the catalog has`);
   if (pack.type === LIVE) return syncLivePack(db, lib, pack, progress);
   const kind = KIND[pack.type];
@@ -51,17 +63,19 @@ export function syncStarterLibrary(db, lib, progress, catalog = PACKS) {
   if (!pack.items?.length) throw new Error(`[starter] ${pack.id} is empty, which would leave its library with nothing to air`);
 
   const show = pack.type === 'tv' ? (pack.show || {}) : {};
+  // A series tile is drawn from the pack's first programme, because that is the identifier the manifest
+  // pins first and the collection's own art would need a second look-up the catalog does not carry.
   const showRow = pack.type === 'tv'
-    ? [lib.id, `starter://${pack.id}/show`, show.title || pack.name, show.plot || '', show.year ?? null, JSON.stringify(show.studios || []), JSON.stringify(show.genres || [])]
+    ? [lib.id, `starter://${pack.id}/show`, show.title || pack.name, show.plot || '', show.year ?? null, JSON.stringify(show.studios || []), JSON.stringify(show.genres || []), imageOf(pack.items?.[0]?.ia)]
     : null;
 
   const existing = new Map();
-  for (const r of db.prepare('SELECT id,show_id,kind,path,title,plot,year,season,episode,aired,runtime,genres FROM items WHERE library_id=?').all(lib.id)) existing.set(r.path, r);
+  for (const r of db.prepare('SELECT id,show_id,kind,path,title,plot,year,season,episode,aired,runtime,genres,poster FROM items WHERE library_id=?').all(lib.id)) existing.set(r.path, r);
 
-  const insShow = db.prepare("INSERT INTO shows(library_id,path,title,plot,year,studios,genres) VALUES(?,?,?,?,?,?,?)");
-  const updShow = db.prepare('UPDATE shows SET title=?,plot=?,year=?,studios=?,genres=? WHERE id=?');
-  const insItem = db.prepare('INSERT INTO items(library_id,show_id,kind,path,title,plot,year,season,episode,aired,runtime,probed,genres) VALUES (?,?,?,?,?,?,?,?,?,?,?,1,?)');
-  const updItem = db.prepare('UPDATE items SET show_id=?,kind=?,title=?,plot=?,year=?,season=?,episode=?,aired=?,runtime=?,probed=1,genres=? WHERE id=?');
+  const insShow = db.prepare('INSERT INTO shows(library_id,path,title,plot,year,studios,genres,poster) VALUES(?,?,?,?,?,?,?,?)');
+  const updShow = db.prepare('UPDATE shows SET title=?,plot=?,year=?,studios=?,genres=?,poster=? WHERE id=?');
+  const insItem = db.prepare('INSERT INTO items(library_id,show_id,kind,path,title,plot,year,season,episode,aired,runtime,probed,genres,poster) VALUES (?,?,?,?,?,?,?,?,?,?,?,1,?,?)');
+  const updItem = db.prepare('UPDATE items SET show_id=?,kind=?,title=?,plot=?,year=?,season=?,episode=?,aired=?,runtime=?,probed=1,genres=?,poster=? WHERE id=?');
   const delItem = db.prepare('DELETE FROM items WHERE path=?');
 
   const seen = new Set();
@@ -70,9 +84,9 @@ export function syncStarterLibrary(db, lib, progress, catalog = PACKS) {
   tx(db, () => {
     let showId = null;
     if (showRow) {
-      const ex = db.prepare('SELECT id,title,plot,year,studios,genres FROM shows WHERE path=?').get(showRow[1]);
+      const ex = db.prepare('SELECT id,title,plot,year,studios,genres,poster FROM shows WHERE path=?').get(showRow[1]);
       if (!ex) { changed++; showId = Number(insShow.run(...showRow).lastInsertRowid); } else {
-        const now = [ex.title, ex.plot, ex.year, ex.studios, ex.genres];
+        const now = [ex.title, ex.plot, ex.year, ex.studios, ex.genres, ex.poster];
         if (showRow.slice(2).some((v, i) => !same(v, now[i]))) { changed++; updShow.run(...showRow.slice(2), ex.id); }
         showId = ex.id;
       }
@@ -94,8 +108,9 @@ export function syncStarterLibrary(db, lib, progress, catalog = PACKS) {
         aired: it.aired ?? null,
         runtime: it.runtime,
         genres: JSON.stringify(it.genres ?? show.genres ?? []),
+        poster: imageOf(it.ia),
       };
-      const keys = ['show_id', 'kind', 'title', 'plot', 'year', 'season', 'episode', 'aired', 'runtime', 'genres'];
+      const keys = ['show_id', 'kind', 'title', 'plot', 'year', 'season', 'episode', 'aired', 'runtime', 'genres', 'poster'];
       const values = keys.map((k) => row[k]);
       const ex = existing.get(path);
       if (!ex) { changed++; insItem.run(lib.id, values[0], values[1], path, ...values.slice(2)); return; }
@@ -159,6 +174,29 @@ export const SEEDED = 'starter_seeded';
 /** Write the marker on the seeding path and on the not-seeding path alike: see `ensureStarterPacks`. */
 function markSeeded(db) {
   db.prepare('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(SEEDED, String(Date.now()));
+}
+
+/**
+ * Delete the libraries of packs the catalog no longer carries, and their rows with them.
+ *
+ * A pack that leaves the catalog leaves a `libraries` row behind that can never sync again: every scan
+ * throws "points at starter://<id>, which no pack in the catalog has" and the rows from its last
+ * successful sync stay frozen on its channel - five libraries, 11 series and 135 episodes on the install
+ * that found this, erroring hourly from 2026-12-23 to 2026-12-29. The row is not a thing the owner can
+ * repair: re-adding the pack is not possible, and the catalog is what says a pack exists.
+ *
+ * Idempotent, so it runs on every boot through `ensureStarterPacks`: once the row is gone, nothing
+ * matches. Items, shows, programmes, channel membership and a viewer's place go with it
+ * (`ON DELETE CASCADE`), and the caller re-infers channels so the guide drops the empty ones.
+ * Returns what went, as `"<name> (<path>)"`, for the boot line and the tests.
+ */
+export function retireMissingPacks(db, catalog = PACKS) {
+  const known = new Set(catalog.map((p) => packPath(p.id)));
+  const gone = db.prepare("SELECT id, name, path FROM libraries WHERE type='starter'").all()
+    .filter((l) => !known.has(normalize(l.path)));
+  if (!gone.length) return [];
+  tx(db, () => { for (const l of gone) db.prepare('DELETE FROM libraries WHERE id=?').run(l.id); });
+  return gone.map((l) => `${l.name} (${l.path})`);
 }
 
 /**
@@ -248,10 +286,13 @@ export function starterCatalog(db, catalog = PACKS) {
  * `inferChannels` away and nothing here knows what a guide is.
  */
 export function ensureStarterPacks(db, catalog = PACKS) {
+  // Before the seed and before the early return: a boot is the one place the catalog is in hand, and a
+  // retired pack's library is a row no later scan can ever fill (`retireMissingPacks`).
+  const retired = retireMissingPacks(db, catalog);
   const seeded = db.prepare('SELECT value FROM settings WHERE key=?').get(SEEDED);
   if (seeded || db.prepare('SELECT 1 FROM libraries LIMIT 1').get()) {
     if (!seeded) markSeeded(db);
-    return { seeded: 0, packs: [], programmes: 0, reason: seeded ? 'already seeded' : 'this install already has a library' };
+    return { seeded: 0, packs: [], programmes: 0, retired, reason: seeded ? 'already seeded' : 'this install already has a library' };
   }
   const seedable = catalog.filter((p) => !p.optIn);
   let programmes = 0;
@@ -260,5 +301,5 @@ export function ensureStarterPacks(db, catalog = PACKS) {
     programmes += (pack.items || []).length;
   }
   markSeeded(db);
-  return { seeded: seedable.length, packs: seedable.map((p) => p.id), programmes, reason: 'first boot' };
+  return { seeded: seedable.length, packs: seedable.map((p) => p.id), programmes, retired, reason: 'first boot' };
 }

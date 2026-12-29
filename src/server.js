@@ -919,6 +919,12 @@ installFatalHandlers({ stop: stopAll });
 // (every row is a URL, already resolved) - `src/starter.js` carries the marker that keeps a settled
 // install from gaining them later, or a removed pack from coming back.
 const starterSeed = ensureStarterPacks(db);
+if (starterSeed.retired.length) {
+  // The pack left the catalog, so its library can never sync again and the rows on it are frozen. The
+  // rows and the guide channels go with the library; the boot line is where the owner learns it happened.
+  inferChannels(db);
+  console.log(`[starters] retired ${starterSeed.retired.length} pack librar${starterSeed.retired.length === 1 ? 'y' : 'ies'} the catalog no longer carries: ${starterSeed.retired.join(', ')}`);
+}
 if (starterSeed.seeded) {
   inferChannels(db);
   console.log(`[starters] seeded ${starterSeed.seeded} packs (${starterSeed.programmes} programs): ${starterSeed.packs.join(', ')}`);

@@ -233,6 +233,22 @@ test('the shows route answers the series metadata and every episode field', asyn
   } finally { await app.close(); done(); }
 });
 
+test('a starter pack is a channel, not a shelf: its films and series are not on it', () => {
+  const { db, lib, film, show, done } = fresh('videodyne-ond-starter-');
+  try {
+    const movies = lib('Films', 'movies'), pack = lib('Dragnet', 'starter'), packFilms = lib('B-Movie Bunker', 'starter');
+    film(movies, 'Arrival');
+    const packFilm = film(packFilms, 'Plan 9 from Outer Space');
+    db.prepare('UPDATE items SET path=? WHERE id=?').run('https://archive.org/download/plan9/plan9.mp4', packFilm);
+    const s = show(pack, 'Dragnet'); s.episode('The Human Bomb', 1, 1);
+
+    const q = browse(db);
+    assert.deepEqual(titles(q), ['Arrival'], 'a pack row is drawn on its channel, not on the On Demand shelf');
+    assert.equal(q.total, 1);
+    assert.deepEqual(q.facets.genre.map((g) => g.name), ['Uncategorised'], 'the shelf\'s facets are the shelf\'s rows');
+  } finally { done(); }
+});
+
 test('only films and episodes are in the catalogue: a track, clip, music video or talk slot is not a film', () => {
   const { db, lib, film, show, done } = fresh('videodyne-ond-');
   try {
@@ -776,6 +792,11 @@ test('art?w=240 renders a thumbnail once, serves it from cache with an ETag, and
     assert.equal(changed.rawPayload.toString(), 'thumb-240-2', 'a newer source mtime regenerates the thumbnail');
     assert.equal(r.calls(), 2);
     assert.notEqual(changed.headers.etag, first.headers.etag);
+    // the ETag names the source the thumbnail was cut from, not the file's own mtime: touching the cache
+    // file is not a new picture, and two renders in one millisecond are not one picture either
+    fs.utimesSync(target, new Date(2010, 0, 1), new Date(2010, 0, 1));
+    const stillFresh = await app.inject({ method: 'GET', url: `/api/art/${film}?w=240`, headers: { 'if-none-match': changed.headers.etag } });
+    assert.equal(stillFresh.statusCode, 304, 'a cache file touched by something else is the same picture');
     await app.inject({ method: 'GET', url: `/api/art/${film}?w=240` });
     assert.equal(r.calls(), 2, 'and the fresh file is cached again until the next source change');
   } finally { await app.close(); done(); }

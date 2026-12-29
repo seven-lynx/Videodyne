@@ -406,7 +406,7 @@ export const PLAYLIST_SEEDED = 'music_seeded';
  *
  * The marker is written on both paths, which is what makes the two promises true at once: an install that
  * already holds a row gains nothing on its next boot, and a row the owner removes stays removed (the
- * arrangement `ensureStarterPacks` uses for the packs, `src/starter.js:250-255`). A URL that is already a
+ * arrangement `ensureStarterPacks` uses for the packs, `src/starter.js:288`). A URL that is already a
  * library - added by hand while the version was being tested - is claimed rather than added twice, and a
  * channel of that name that already exists is left exactly as it is.
  */
