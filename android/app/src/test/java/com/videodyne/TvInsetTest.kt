@@ -26,4 +26,12 @@ class TvInsetTest {
         assertEquals(0f, TvInset.edge(0f), 0f)
         assertEquals(0f, TvInset.content(0f), 0f)
     }
+
+    @Test
+    fun theBottomKeepsTheSameFivePercentTheSidesDo() {
+        // 540 dp is a 1080p set at 2.0 density: 27 dp is 54 px, the margin the 2026-12-29 proof asked for
+        assertEquals(27f, TvInset.height(540f), 0.001f)
+        assertEquals(18f, TvInset.height(360f), 0.001f)
+        assertEquals(0f, TvInset.height(0f), 0f)
+    }
 }
