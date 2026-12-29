@@ -14,7 +14,7 @@ configure<com.android.build.api.dsl.ApplicationExtension> {
         // Fire TV Stick 4K (2018) runs Fire OS 6 on Android 7.1 (API 25); the floor stays here.
         minSdk = 25
         targetSdk = 36
-        versionCode = 13
+        versionCode = 19 // above beta 18 on the Fire TV, so a signed package replaces it
         versionName = "0.10.0"
 
         // The two symbols every variant compiles against. Only `beta` fills them (`buildTypes` below), so a
