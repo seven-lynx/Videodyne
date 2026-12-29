@@ -22,6 +22,8 @@ class ChannelFilterTest {
         Channel(10, "Blocks Radio", 810, "music", "radio:genre:hip", null, "radio"),
         // a server group that holds a station: the group chip is not a door back onto the television page
         Channel(11, "Sunbird", 500, "live", "sunbird", "Music", "music"),
+        // an interview channel is television: the chip says so, and a kind that is not radio must be caught here
+        Channel(12, "The Long Talk", 12, "talk_interviews", "tv:talk:long talk"),
     )
 
     private fun ids(f: ChannelFilter) = channels.filter(f.test).map { it.id }
@@ -29,8 +31,8 @@ class ChannelFilterTest {
     @Test
     fun eachChipSelectsTheRightChannels() {
         // All is the television page: the five video channels, and neither station nor group station
-        assertEquals(listOf(1, 2, 3, 4, 5), ids(ChannelFilter.ALL))
-        assertEquals(listOf(1, 2), ids(ChannelFilter.TV))
+        assertEquals(listOf(1, 2, 3, 4, 5, 12), ids(ChannelFilter.ALL))
+        assertEquals(listOf(1, 2, 12), ids(ChannelFilter.TV)) // interviews sit with TV, as the comment says
         assertEquals(listOf(3, 4, 5), ids(ChannelFilter.MOVIES))
         assertEquals(listOf(1), ids(ChannelFilter.NETWORKS))
         assertEquals(listOf(2, 3), ids(ChannelFilter.GENRES)) // genre channels of every video kind, and never a station

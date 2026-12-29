@@ -15,7 +15,7 @@ class ChannelFilter(val id: String, val label: String, val test: (Channel) -> Bo
         private fun station(c: Channel) = MusicBand.isMusic(c)
 
         val ALL = ChannelFilter("all", "All channels") { !station(it) }
-        val TV = ChannelFilter("tv", "TV") { !station(it) && (it.kind == "tv" || it.kind == "clips") } // clips and interviews sit with TV
+        val TV = ChannelFilter("tv", "TV") { !station(it) && (it.kind == "tv" || it.kind == "clips" || it.kind == "talk_interviews") } // TV, clips and interviews sit with TV
         val MOVIES = ChannelFilter("movie", "Movies") { !station(it) && it.kind == "movie" }
         val MUSIC = ChannelFilter("music", "Music Videos") { MusicBand.medium(it) == "music" } // an audio track's medium is radio
         val RADIO = ChannelFilter("radio", "Radio") { MusicBand.medium(it) == "radio" }

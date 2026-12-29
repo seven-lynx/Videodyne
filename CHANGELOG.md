@@ -11,6 +11,10 @@ here.
 
 ## [Unreleased]
 
+- **The TV chip keeps an interview channel.** Its comment said clips and interviews sit with TV, but the
+  predicate named only `tv` and `clips`, so a `talk_interviews` channel that was not a radio station reached
+  no chip but All. The predicate now carries the kind the comment names, and `ChannelFilterTest` holds it.
+
 - **The web reads a time of day the way the channel does: `h:mm AM/PM`.** `toLocaleTimeString` followed the
   browser's 24-hour setting, so a machine set to 24 hours drew `17:30` on the guide ruler, the station page,
   the card and the banner while the TV app and the Roku read 12 hours. One module (`public/clock.js`) formats
