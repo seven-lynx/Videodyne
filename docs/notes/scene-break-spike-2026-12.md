@@ -16,7 +16,7 @@ All ten scans in each pass ran concurrently. Wall seconds per hour are elapsed t
 
 ## Full pass, ten files
 
-| Programme | Kind | Duration | Wall s/h | CPU s/h | CPU min/h | Black+silent candidates | Distance to nominal cut(s) (s) |
+| Program | Kind | Duration | Wall s/h | CPU s/h | CPU min/h | Black+silent candidates | Distance to nominal cut(s) (s) |
 |---|---|---:|---:|---:|---:|---|---|
 | It's Always Sunny S13E08 | sitcom | 18.5 min | 2034 | 1475 | 24.6 | 4: 175.3, 196.4, 511.3, 767.5 | 44.3* |
 | Animal Control S05E11 | sitcom | 21.7 min | 1123 | 964 | 16.1 | 5: 0.5, 431.4, 955.7, 1266.1, 1302.5 | 220.1 |
