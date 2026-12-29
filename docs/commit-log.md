@@ -22,6 +22,8 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `fc6f8f2` | 2026-12-28 | `show: 169-orange-art/02-header-logo` | brand/header-logo: the header mark is the orange lockup at 1200x316 |
+| `0f49249` | 2026-12-28 | `no plan: hotfix` | test/livecleanup: wait for the retry instead of 60 ms (#482) |
 | `f9abebf` | 2026-12-28 | `no plan: hotfix` | fix/tv-chip: the TV chip carries the interviews its comment names (#481) |
 | `e86ac02` | 2026-12-28 | `no plan: hotfix` | fix/changelog-encoding: the double-encoded runs are their real characters again (#480) |
 | `b9f73b1` | 2026-12-28 | `no plan: hotfix` | release/android-version: versionCode 19, above the beta 18 on the box (#479) |
@@ -49,6 +51,8 @@ person wrote are never overwritten by a subject line.
 | `9bca9b8` | 2026-12-28 | `show: 150-subtitle-list/02-android` | the info key opens a channel's track list, as it does a film's (#462) |
 | `28ee226` | 2026-12-28 | `show: 167-skip-ads-button-parity/01-tv-skip-pill` | 167-skip-ads-button-parity/01: the TV draws Skip ads over the picture (#464) |
 | `94d34c7` | 2026-12-28 | `show: 167-skip-ads-button-parity/03-roku-skip-button` | 167-skip-ads-button-parity/03-05: Skip ads is drawn for the whole break on Roku and the phone (#466) |
+| `50104b7` | 2026-12-28 | `show: 169-orange-art/03-no-signal` | brand/no-signal: the no-signal card is the orange set |
+| `16c1a7a` | 2026-12-28 | `show: 169-orange-art/01-readme-art` | readme-art |
 | `e5eaa8d` | 2026-12-27 | `show: 158-roku-key-lag/06-the-no-op-does-not-rebuild` | a press that moves the highlight stops rebuilding the strip (#454) |
 | `38a13e5` | 2026-12-27 | `show: docs/commit-log` | the row for the refill above |
 | `e5eb476` | 2026-12-27 | `show: docs/commit-log` | the rows for the three Android perf steps |
