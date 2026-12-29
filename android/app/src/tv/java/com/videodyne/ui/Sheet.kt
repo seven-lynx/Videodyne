@@ -31,6 +31,7 @@ import coil.compose.AsyncImage
 import com.videodyne.AppVm
 import com.videodyne.Clock
 import com.videodyne.InfoActions
+import com.videodyne.SheetHint
 import com.videodyne.WbtvTheme
 
 /*
@@ -105,7 +106,7 @@ fun SheetOverlay(vm: AppVm, t: WbtvTheme, u: Float) {
                     }
                 }
             }
-            Text("Back  close  ·  ← →  choose  ·  OK  go", color = t.dim, fontSize = (10.5f * u).sp, modifier = Modifier.padding(top = 6.dp * u))
+            Text(SheetHint.footer(s.actions.isNotEmpty()), color = t.dim, fontSize = (10.5f * u).sp, modifier = Modifier.padding(top = 6.dp * u))
         }
     }
 }

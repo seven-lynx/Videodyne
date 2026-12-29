@@ -949,7 +949,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         if (row >= 0) setSel(Sel(row, currentProgramme(ch)), snapView = false)
     }
 
-    /** One box: the programme that holds that track, tuned to and asked about - the half hour's own card. */
+    /** A held OK's card: the programme that holds the box's track, asked about - the half hour's own card. */
     fun openBandCell() {
         val ch = bandChannels().getOrNull(bandCh) ?: return
         val cell = bandCells(ch).getOrNull(bandCell) ?: return
@@ -1894,8 +1894,9 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
 
     /**
      * The station page's keys: left and right walk the boxes of the station under the cursor, up and down
-     * walk the stations, OK opens the card for the half hour that holds the box, and Up from the first
-     * station returns to the chips, which are the top of this page as they are of the grid.
+     * walk the stations, a short OK tunes the station under the cursor and a held OK opens the card for the
+     * half hour that holds the box (the guide grid's short/hold split), and Up from the first station returns
+     * to the chips, which are the top of this page as they are of the grid.
      */
     private fun bandKey(code: Int, repeat: Int): Boolean {
         val chans = bandChannels()
@@ -1909,7 +1910,18 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
                 toolbarIdx = visibleFilters.indexOf(filter).coerceAtLeast(0)
             } else { bandCh--; bandCell = 0; bandSelection() }
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
-            KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_MEDIA_PLAY -> if (repeat == 0) openBandCell()
+            KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_MEDIA_PLAY -> when (StationPress.ok(repeat > 0, chans.size)) {
+                // a station is a channel: the short press is the one the grid tunes with
+                StationPress.Action.TUNE -> {
+                    val id = chans[bandCh.coerceIn(0, chans.lastIndex)].id
+                    val row = channels.indexOfFirst { it.id == id }
+                    if (row < 0) return false
+                    tune(row)
+                }
+                // the card describes the half hour's box, and it is a held key's answer as it is in the guide
+                StationPress.Action.CARD -> openBandCell()
+                StationPress.Action.NONE -> return false
+            }
             KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_GUIDE -> {
                 zone = Zone.TOOLBAR
                 toolbarIdx = visibleFilters.indexOf(filter).coerceAtLeast(0)

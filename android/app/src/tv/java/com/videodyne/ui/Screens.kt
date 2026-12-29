@@ -266,12 +266,15 @@ private fun Chip(text: String, active: Boolean, focused: Boolean, t: WbtvTheme, 
 /**
  * The music and radio page: every station on the chip, its own axis at 24 px a minute with 15-minute
  * ticks, one box per track, and the box on air at the right of the plate. It is the web's band
- * (`public/guideband.js`) with the television's plate and boxes; the arrow keys and the OK that opens the
- * card are `AppVm.bandKey`'s.
+ * (`public/guideband.js`) with the television's plate and boxes; a short OK tunes the station under the
+ * plate and a held OK opens the track's card, which are `AppVm.bandKey`'s.
  *
  * This page never sits under the channel grid: a station chip draws it, and a channel chip draws the grid.
  * That is why one red now line is enough - it is the only one on screen and it is drawn once, over every
  * station row, at `MusicBand.nowPx`'s single x.
+ *
+ * The short press is what makes a Music Videos or Radio station watchable at all: the card has no play
+ * button for a track whose file is resolved at air time (`StationPress`).
  */
 @Composable
 private fun MusicPage(vm: AppVm, t: WbtvTheme, u: Float, modifier: Modifier) {

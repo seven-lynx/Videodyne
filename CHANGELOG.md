@@ -11,6 +11,13 @@ here.
 
 ## [Unreleased]
 
+- **A Music Videos or Radio station is watchable on a Fire TV.** OK on the station page opened the card for the
+  track under the box, and a track whose file is resolved at air time has no servable copy, so the card could only
+  say a channel airs it and the press did nothing; the card's own line still promised "OK go". A short OK now
+  tunes the station under the cursor, as Roku's row OK and the web's channel plate already did, and a held OK
+  opens the track card, the same short/hold split the channel grid uses. A card with nothing to take no longer
+  names OK. Proved by `StationPressTest` and `SheetHintTest`.
+
 - **A Fire TV or Android TV has a way out of On Demand.** Once a title was open there was no control back to the
   guide: Back stepped from the title to the list it came from and from the grid to the rails, so a title opened
   from a grid was three presses away, and a Fire TV remote carries no Guide key. Back is now the two-press stack
