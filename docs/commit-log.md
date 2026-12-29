@@ -22,6 +22,7 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `14cb03e` | 2026-12-28 | `show: 291-firetv-loading-splash` | test/brand-assets: the splash copies are scaled from the 2x master |
 | `f67392a` | 2026-12-28 | `no plan: hotfix` | docs/commit-log: the rows for the Fire TV steps |
 | `ec5d1bd` | 2026-12-28 | `show: 291-firetv-loading-splash` | brand/splash: the approved splash on the TV, the web and the Roku |
 | `5e80229` | 2026-12-28 | `show: 294-firetv-safe-area` | feat/tv-safe-area: every TV page keeps a 5% margin from the screen edge |

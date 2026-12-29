@@ -114,7 +114,8 @@ Every client implements the same shape, because they render the same `/api/epg` 
   kind, which is the kind until a pack declares one — and they are the only two chips a music or radio
   station answers: All, TV, Movies, Live, Networks, Genres, a group and a source reject it. Those two
   chips draw the station page on the band's own 24 px a minute with 15-minute ticks and one now line,
-  never on a page with the channel grid;
+  never on a page with the channel grid; a short OK tunes the station under the cursor and a held OK opens
+  the card for the track under the box, the guide grid's own short/hold split;
 - **pause and rewind** inside the server's window, with a "return to live" action;
 - a **preview** of the channel that is playing, in the guide's header while the guide is up - on the right
   for the two Satellite looks and on the left for the rest, the same window in all of them. OK on a row takes
@@ -223,7 +224,8 @@ an AirPlay display could not be run from this Windows machine and remains the ph
   on a live channel stays where it was put - at 1x, not walked back to live - until the viewer returns to live.
   The cursor is a
   rail and a tile in it (`OdNav`), no digit is a channel number while the library is up, and **Back** goes
-  back one page at a time before it goes back to the guide. A film's page carries **Add to Watchlist**, reading
+  from a title or a series to the list it was opened from and from either list to the guide - two presses,
+  with a **Back to guide** chip on the page as well. A film's page carries **Add to Watchlist**, reading
   **Remove from Watchlist** on a saved title: either press writes the household's list through
   `POST` and `DELETE /api/ondemand/watchlist`, and the **Watchlist** rail it feeds is the server's own shelf,
   read back with the rest of the screen rather than kept on the box. The grid's chip row ends in **Search**,
