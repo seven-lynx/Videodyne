@@ -792,6 +792,11 @@ test('art?w=240 renders a thumbnail once, serves it from cache with an ETag, and
     assert.equal(changed.rawPayload.toString(), 'thumb-240-2', 'a newer source mtime regenerates the thumbnail');
     assert.equal(r.calls(), 2);
     assert.notEqual(changed.headers.etag, first.headers.etag);
+    // the ETag names the source the thumbnail was cut from, not the file's own mtime: touching the cache
+    // file is not a new picture, and two renders in one millisecond are not one picture either
+    fs.utimesSync(target, new Date(2010, 0, 1), new Date(2010, 0, 1));
+    const stillFresh = await app.inject({ method: 'GET', url: `/api/art/${film}?w=240`, headers: { 'if-none-match': changed.headers.etag } });
+    assert.equal(stillFresh.statusCode, 304, 'a cache file touched by something else is the same picture');
     await app.inject({ method: 'GET', url: `/api/art/${film}?w=240` });
     assert.equal(r.calls(), 2, 'and the fresh file is cached again until the next source change');
   } finally { await app.close(); done(); }

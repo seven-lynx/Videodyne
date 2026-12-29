@@ -34,7 +34,9 @@ here.
   `https://archive.org/services/img/<identifier>`, and the art route copies that picture into
   `covers/remote` on a tile's first view and serves the copy afterwards - so the shelf costs one request per
   pack row once, a scan still reads no network, and a picture archive.org will not give is a 404 the tile
-  falls back from rather than an error.
+  falls back from rather than an error. A tile's ETag now names the poster the thumbnail was cut from rather
+  than the thumbnail's own write time: two renders inside one millisecond used to answer the same ETag for
+  different bytes, which left a client holding the first picture.
 
 - **A series that arrived the way Plex lays one out now draws its tile.** Plex keeps a show's picture as
   `season01-poster.jpg` at the show's root and names it nowhere else, and the scanner read only `poster.*`,

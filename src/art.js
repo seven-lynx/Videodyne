@@ -119,9 +119,10 @@ async function thumbnail(id, width, src, { thumbs, render }) {
   const target = path.join(thumbs, `${id}-${width}.jpg`);
   let srcMtime;
   try { srcMtime = fs.statSync(src).mtimeMs; } catch { return null; }
+  const hit = { file: target, srcMtime };
   try {
     const t = fs.statSync(target);
-    if (t.size > 0 && t.mtimeMs >= srcMtime) return target;
+    if (t.size > 0 && t.mtimeMs >= srcMtime) return hit;
   } catch { /* missing: render it */ }
   if (inflight.has(target)) return inflight.get(target);
   const job = (async () => {
@@ -140,7 +141,7 @@ async function thumbnail(id, width, src, { thumbs, render }) {
       try { fs.rmSync(tmp, { force: true }); } catch { /* nothing to remove */ }
       return null;
     }
-    return target;
+    return hit;
   })();
   inflight.set(target, job);
   try { return await job; } finally { inflight.delete(target); }
@@ -162,18 +163,21 @@ export async function artReply(req, reply, db, { configDir = cfg.configDir, rend
   }
   const width = Number(req.query?.w);
   if (ART_WIDTHS.includes(width)) {
-    const target = await thumbnail(art.id, width, art.file, { thumbs, render });
-    if (target) {
+    const thumb = await thumbnail(art.id, width, art.file, { thumbs, render });
+    if (thumb) {
       try {
-        const t = fs.statSync(target);
-        const etag = `"${art.id}-${width}-${Math.round(t.mtimeMs)}-${t.size}"`;
+        // The ETag names the *source* the thumbnail was cut from, not the thumbnail's own mtime: two renders
+        // of one source inside the same millisecond would otherwise answer an identical ETag for different
+        // bytes, and a client holding the first would keep the old picture for ever.
+        const t = fs.statSync(thumb.file);
+        const etag = `"${art.id}-${width}-${Math.round(thumb.srcMtime)}-${t.size}"`;
         const headers = {
           ETag: etag,
           'Cache-Control': `public, max-age=${THUMB_MAX_AGE}`,
         };
         const seen = String(req.headers['if-none-match'] || '').split(',').map((s) => s.trim());
         if (seen.includes(etag)) return reply.code(304).headers(headers).send();
-        return reply.headers(headers).type('image/jpeg').send(fs.createReadStream(target));
+        return reply.headers(headers).type('image/jpeg').send(fs.createReadStream(thumb.file));
       } catch { /* fall back to the original below */ }
     }
   }
