@@ -8,6 +8,11 @@
 // the wait is longer than the server's, and one console line carries the answer the server gave - a
 // status, the body's size and the segment count, and never the url or the key on it.
 //
+// Build 43 measured the wait again on 2026-12-29: channel 1739 (a cold Antenna channel) answered the
+// probe HTTP 200 segs=1 at tick 18, was still buffering at tick 35, and a retry then played it - the
+// picture's own beacon saying 33 217 ms of it. So a cold start takes 33-40 s on this hardware, and the
+// give-up is 60 ticks: 35 sat on it, and this file asserts 60 as the spec, not as a test bent to pass.
+//
 // `playerProbeLine()`, `playerExtinfCount()` and `playerProbeFailed()` are run through the small
 // BrightScript evaluator the tick's arithmetic uses (`test/roku-brs.mjs`), so the line is proved by its
 // output rather than by a comment beside it.
@@ -43,16 +48,20 @@ const LIVE = [
   '',
 ].join('\n');
 
-test('the give-up waits 35 ticks, past the server\'s 25 000 ms first-segment window', () => {
+test('the give-up waits 60 ticks, past a cold channel\'s 33-40 s start', () => {
   const tick = /m\.bufferTicks > (\d+) then/.exec(code(read('roku/source/player.brs')));
   assert.ok(tick, 'onTick() no longer gives up on a buffered picture at any count');
-  assert.equal(Number(tick[1]), 35, 'the give-up counts something other than 35 ticks');
+  // The spec change: 35 ticks sat on the 33-40 s a cold Antenna channel takes to paint on the owner's
+  // Roku (build 43, channel 1739, 2026-12-29: probe HTTP 200 segs=1 at tick 18, still buffering at 35,
+  // then "Could not start"). Sixty seconds clears that worst case with room.
+  assert.ok(Number(tick[1]) >= 60, 'the give-up counts under 60 ticks, inside a cold start measured at 33-40 s');
+  assert.equal(Number(tick[1]), 60, 'the give-up counts something other than 60 ticks');
   assert.ok(Number(tick[1]) * 1000 > 25000,
     'the client still gives up inside the server\'s 25 000 ms wait for a first segment (src/server.js:842)');
 
   // One give-up, so the constant cannot be read from a second branch that kept the old number.
   const counts = code(read('roku/source/player.brs')).match(/m\.bufferTicks > \d+/g) || [];
-  assert.deepEqual(counts, ['m.bufferTicks > 35'], 'the give-up tick count is written more than once');
+  assert.deepEqual(counts, ['m.bufferTicks > 60'], 'the give-up tick count is written more than once');
 });
 
 test('the probe line carries the status, the body size and the segment count, and nothing else', () => {
@@ -100,7 +109,7 @@ test('the give-up sentence names a refused status and keeps its wording for a pl
   assert.equal(brs.playerProbeFailed(0), false, 'an answer that never arrived is given a status to name');
 
   const text = code(read('roku/source/player.brs'));
-  const at = text.indexOf('m.bufferTicks > 35');
+  const at = text.indexOf('m.bufferTicks > 60');
   assert.ok(at > 0, 'the give-up branch is gone');
   const give = text.slice(at, text.indexOf('render()', at));
   assert.ok(give.length > 0, 'the give-up branch has no end to read');

@@ -953,7 +953,8 @@ test('a film is played from the file, because a Roku cannot open the pipe', () =
   assert.match(player, /m\.video\.seek = target/, 'a film step is not the node\'s own seek');
   assert.match(player, /if m\.buffering then\s*\r?\n\s*m\.bufferTicks = m\.bufferTicks \+ 1/,
     'nothing counts the seconds a start spends buffering');
-  assert.match(player, /m\.bufferTicks > 35/, 'the spinner is allowed to last forever');
+  // The count itself is test/roku-live-window.test.js's to hold; this file only proves a give-up exists.
+  assert.match(player, /m\.bufferTicks > \d+ then/, 'the spinner is allowed to last forever');
   assert.match(player, /That file would not play on this Roku \(" \+ container \+ "\)/,
     'a file that will not play does not say what it is');
   assert.match(player, /print "\[videodyne\] video "; state/, 'the video state reaches no console');
