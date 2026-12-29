@@ -1,6 +1,7 @@
 import { resolveKey, VOLUME_STEP } from './keymap.js'; // the key table and the volume step it dispatches
 import { playLabel, fmtClock } from './playstate.js'; // the badge's one word, from the two facts the element cannot say
-import * as od from './ondemand.js'; // the library view: the grid, its detail pages and the series page
+import * as od from './ondemand.js';
+import { hm } from './clock.js'; // the library view: the grid, its detail pages and the series page
 import { MUSIC_PX, BAND_TICK, BAND_BEFORE, BAND_AFTER, bandChannels, bandCells, isStation, isStationPage, musicNowX } from './guideband.js'; // the station page's own scale
 import { audioRows, audioLabel, trackBody, undoAction, subtitleMenu, subtitleRowLabel, subtitleLabel, subtitleRows, panelLimit, panelRow } from './player-tracks.js'; // the audio list and the subtitle list
 
@@ -33,7 +34,7 @@ const api = async (url, opt = {}) => {
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.statusText);
   return r.json();
 };
-const fmtTime = (t) => new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const fmtTime = hm; // the channel's h:mm AM/PM, never the device's 24-hour setting (step 202)
 const fmtDur = (s) => { const m = Math.round(s / 60); return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`; };
 
 // ------------------------------------------------------------------ state
@@ -2245,8 +2246,8 @@ if (keyStrip) {
 
 // clock + periodic refresh
 setInterval(() => {
-  $('#clock').textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-  $('#gdate').textContent = new Date().toLocaleString([], { hour: 'numeric', minute: '2-digit', weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
+  $('#clock').textContent = hm(Date.now() / 1000);
+  $('#gdate').textContent = new Date().toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '') + '  ' + hm(Date.now() / 1000);
   const nl = $('#nowline');
   if (nl && S.epg) nl.style.left = `calc(var(--chw) + ${(Date.now() / 1000 - epgFrom) / 60 * PX}px)`;
   const bn = $('#bandnowline');
@@ -4126,7 +4127,7 @@ async function networkBlock(box) {
         : n.echo.enabled ? 'not looked up yet' : 'not looked up - no echo URL', pub ? '' : 'note'),
       pub && pub.url ? h('div', { class: 'row2' },
         h('label', { style: 'width:280px' }, 'Type this'), h('span', {}, pub.url), copyButton(pub.url)) : null,
-      row('Last look', pub && pub.seenAt ? new Date(pub.seenAt).toLocaleString() : '-', pub ? '' : 'note'),
+      row('Last look', pub && pub.seenAt ? new Date(pub.seenAt).toLocaleDateString([], { day: 'numeric', month: 'short' }) + '  ' + hm(pub.seenAt / 1000) : '-', pub ? '' : 'note'),
       h('div', { class: 'row2' }, h('label', { style: 'width:280px' }, 'Ask again'), look),
       h('p', { class: 'note' }, verdict),
       pub && pub.note ? h('p', { class: 'note' }, pub.note) : null,

@@ -11,6 +11,12 @@ here.
 
 ## [Unreleased]
 
+- **The web reads a time of day the way the channel does: `h:mm AM/PM`.** `toLocaleTimeString` followed the
+  browser's 24-hour setting, so a machine set to 24 hours drew `17:30` on the guide ruler, the station page,
+  the card and the banner while the TV app and the Roku read 12 hours. One module (`public/clock.js`) formats
+  every web clock, including the header clock, the date line and a saved title's last look. Proved by
+  `web-clock.test.js` (midnight, noon, the first afternoon hour) and the Android `Clock` tests.
+
 - **A Roku's labels fit the strings it is given.** The chip bar, the channel plate, the cell titles, the sheet's
   and the library's buttons, and the library rails were sized from a character count times 11, 13 or 14 px
   while the channel draws at 17-22 px, so every chip lost its count, `Go to Series` read `Go to Seri.`, the
