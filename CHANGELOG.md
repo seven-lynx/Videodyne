@@ -11,6 +11,11 @@ here.
 
 ## [Unreleased]
 
+- **The commit-log coverage test and the plan gate exempt the landed tip on a branch.** A branch cut
+  from a commit whose row had not landed yet failed both, though a row can only name a commit after
+  it exists. Both now exempt the commit the branch's history ends on, so that row lands with the next
+  refill instead of blocking every branch.
+
 - **The gzip threshold `docs/API.md` states is now the constant the server reads.** The sentence said
   "over about 1.4 KB", and the figure was a literal inline in the gzip hook with nothing holding the two
   together; it is `GZIP_MIN_BYTES` in `src/server.js` now, and `test/api-docs-gzip.test.js` fails when the
