@@ -31,7 +31,7 @@ Every run ends with the same HLS arguments (`broadcaster.js:934-938`):
 <dir>/r<n>_%v.m3u8
 ```
 
-and the same picture pipeline (`encodeArgs`, `broadcaster.js:787-796`):
+and the same picture pipeline (`encodeArgs`, `broadcaster.js:840-847`):
 
 `yadif` (deinterlace) → `scale` + `pad` to `cfg.width × cfg.height` (aspect preserved, black bars) →
 `setsar=1` → `fps=25` → `format=yuv420p`, then the hardware tail when VAAPI is active.
@@ -92,7 +92,7 @@ program still plays, it just has no captions or bug.
 
 ## 5. The loop that decides what plays
 
-`loop` (`broadcaster.js:507` onward) is one `while (!this.stopped)` cycle: ask the schedule for the
+`loop` (`broadcaster.js:546` onward) is one `while (!this.stopped)` cycle: ask the schedule for the
 block at `now + LEAD` (`getBlockAt`, `scheduler.js:662`), then dispatch on `block.kind`:
 
 | Block kind | Played by |
@@ -134,7 +134,7 @@ browser could not draw - grouped as `subs` and named by the same `SUBTITLES="sub
 master exactly as it was. Each subtitle rendition's media playlist is the video's own schedule with `.vtt`
 files in place of the `.ts` ones, and each file holds the cues that are on screen inside its segment - the
 window counted from the run's first frame, so a cue and the picture it belongs to cross a run boundary
-together (`writeSubs`, `broadcaster.js:484`). The track is extracted once to the config folder and cut in
+together (`writeSubs`, `broadcaster.js:523`). The track is extracted once to the config folder and cut in
 Node (`src/webvtt.js`), so there is no second ffmpeg per segment; a piece with no text track - an ident, an
 advert, a music video - answers a one-line empty WebVTT for every slot, which is what stops the last
 program's line from being drawn over what comes next. The web player's `V` key lists these, and a

@@ -11,6 +11,15 @@ here.
 
 ## [Unreleased]
 
+- **A music channel shows a picture while it tunes in, instead of a black screen.** A music channel is nothing but
+  `yt:` items, and a cold one pays two network waits before its first frame: the yt-dlp resolve, up to 45 seconds,
+  and the ffprobe of the address it answers. The first playlist request was held for 25 seconds and then answered
+  503, so a Fire TV tuned to Sunbird or Porchlight drew its own "Tuning" line over black and nothing else - the
+  same frame at 5, 15 and 20 seconds. A channel that has put nothing on air yet now puts its tuning card up after
+  two seconds and resolves behind it, so the playlist answers with a segment about seven seconds into a tune-in.
+  A piece that answered nothing still goes to the card and then the test card, so a broken address is not covered
+  for ever.
+
 - **The TV guide's episode line is whole, and the last row clears the screen edge.** A cell's title and its
   episode line carried a font size and no line height, so material's type scale gave a 12.5 sp run a 24 sp
   line and two of those are 48 dp in a row the guide draws at about 45 dp: `Plebs`, `Year of the...` and
