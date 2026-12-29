@@ -22,6 +22,7 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `b9f73b1` | 2026-12-28 | `no plan: hotfix` | release/android-version: versionCode 19, above the beta 18 on the box (#479) |
 | `9feaee7` | 2026-12-28 | `no plan: hotfix` | release/roku: build 41 (#478) |
 | `f1b917a` | 2026-12-28 | `no plan: hotfix` | feat/web-clock: the clock reads h:mm AM/PM, not the device's 24-hour setting (#477) |
 | `16ea32f` | 2026-12-28 | `no plan: hotfix` | feat/android-tv: a guide cell keeps its title, and the header stops short of the clock (#476) |

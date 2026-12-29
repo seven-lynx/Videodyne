@@ -323,7 +323,7 @@ here.
   wrote `21:30` on the ruler, in the music band, on the header clock, in the info sheet and down the phone's
   guide, each screen with its own `HH:mm` formatter, and that pattern follows the device's 24-hour setting. One
   `Clock` now writes every time: `h:mm a`, no leading zero, English AM/PM pinned so the device's language cannot
-  change the text, and a range that names its meridiem once (`9:40â€“10:41 PM`) unless it crosses noon or
+  change the text, and a range that names its meridiem once (`9:40–“10:41 PM`) unless it crosses noon or
   midnight. The phone's guide time column widened to 62 dp so `10:30 PM` fits. Proved by
   `com.videodyne.ClockTest`, including midnight, noon and a device in an Arabic locale.
 
@@ -566,13 +566,13 @@ here.
   program), which is the same setting the web UI's `C` key flips.
 
 - **The Android TV app's On demand screen opens the library.** Every question the library asked went out
-  with the server's address on it twice â€” `http://192.168.8.227:8420http://192.168.8.227:8420/api/â€¦` â€” so
-  the screen showed `For input string: "8420http"` and no rails. All three ask correctly now â€” the grid, the
-  rails and the stored place â€” which also restores resume points: the place a film stopped at is read back
+  with the server's address on it twice –” `http://192.168.8.227:8420http://192.168.8.227:8420/api/–¦` –” so
+  the screen showed `For input string: "8420http"` and no rails. All three ask correctly now –” the grid, the
+  rails and the stored place –” which also restores resume points: the place a film stopped at is read back
   instead of failing quietly, so **Resume at 14:02** and Continue watching fill in. A runtime the probe
   measured as a fraction of a second (`6087.518`) no longer stops the screen from decoding: the app reads
   whole seconds, and a series sums its episodes whole on the server. A library that cannot be read says why
-  in a sentence â€” the address it tried, and whether it answered â€” instead of a message from the decoder.
+  in a sentence –” the address it tried, and whether it answered –” instead of a message from the decoder.
 - **The guide's toolbar keeps its own buttons on the screen.** A server that offers a channel group adds a
   chip per group, and past the row's width **On demand** and **Settings** were pushed off the right edge.
   The chips now take the width that is left and the two buttons keep theirs, with the focused chip scrolled
@@ -582,7 +582,7 @@ here.
 - **Back in the guide goes up to the filter chips** instead of hiding the guide from wherever the cursor is,
   so a viewer forty rows down is one press from the chips; one more press from the chips leaves the guide for
   the picture, and with nothing playing it is the twice-asking exit.
-- The **container installs a named yt-dlp release** â€” the same one the desktop installer pins â€” and
+- The **container installs a named yt-dlp release** –” the same one the desktop installer pins –” and
   checks the file against a recorded digest before it runs it. Until now the image took whatever the
   project's newest release was on the day it was built, so two images a week apart could resolve a music
   channel differently and neither could say which build it carried. `packaging/versions.json` now holds
@@ -972,15 +972,15 @@ here.
 ### Added
 
 - **The end of an episode offers the one after it.** When an episode played in the browser reaches its end, a
-  card over the picture names what comes next â€” `S2E3 Â· Title` â€” with **Play**, which starts it at 0:00, and
+  card over the picture names what comes next –” `S2E3 Â· Title` –” with **Play**, which starts it at 0:00, and
   **X**. The next one is the neighbour in the series' own order, so a season boundary is the next season's
   first episode and the last episode of the last season draws nothing; a film draws nothing either, and
   nothing plays by itself. `public/ondemand.js`, `public/app.js`, `public/style.css`. Proved by
   `test/ondemand-view.test.js`.
 
 - **The advert on air can be screened from Setup > Diagnostics.** While a channel plays, the tab names the
-  spot this window's own picture is on â€” its channel, how long it has been running and the level it airs at,
-  with a pause leaving it on the spot you stopped on â€” and offers two presses. **Quieter** takes 3 dB off that
+  spot this window's own picture is on –” its channel, how long it has been running and the level it airs at,
+  with a pause leaving it on the spot you stopped on –” and offers two presses. **Quieter** takes 3 dB off that
   spot for every future airing, down to âˆ’24 dB; **Remove from the pool** takes it off every channel's breaks
   and deletes the file, behind a confirm. Both apply from the spot's next airing, so nothing is downloaded and
   nothing is re-encoded, and both are written to `ad_actions` with the title, the source and the channel, where
@@ -1035,7 +1035,7 @@ here.
   `test/setup-dialog.test.js`.
 
 - **An empty channel says why it is empty.** A channel with nothing in it drew a bare `0`, and four different
-  faults produced it: a stream the health pass found dead (`stream down since â€¦`), a source you switched off
+  faults produced it: a stream the health pass found dead (`stream down since –¦`), a source you switched off
   (`library off`), a source scanned but never probed (`every item unprobed`), and a source with nothing
   scanned into it (`nothing scanned in its genres`). Setup > Channels now carries the sentence in the Items
   cell, Diagnostics repeats the last one under Right now, and `GET /api/channels?all=1` publishes it as `why`
@@ -1149,7 +1149,7 @@ here.
   scan accepts the line the pre-flight names; remove the parenthesized form and the case fails. The eight
   `src/db.js` citations #297 lists were read against the file: seven land where they say, and
   `docs/ARCHITECTURE.md`'s schema range now ends on the schema's own closing line, not two lines past it.
-  `docs/DEVELOPMENT.md` Â§4 states the second shape. `test/doc-anchors.test.js`, `docs/DEVELOPMENT.md`,
+  `docs/DEVELOPMENT.md` §4 states the second shape. `test/doc-anchors.test.js`, `docs/DEVELOPMENT.md`,
   `docs/ARCHITECTURE.md`.
 
 - **The reference pages point at the code that does what they describe.** Twenty-six of the thirty-three
@@ -1181,7 +1181,7 @@ here.
   channel's first `yt:` resolve is cold, and a first piece that produced nothing fell straight through to
   the SMPTE bars and their 1 kHz tone - which is why the three playlist rotations opened on a test card and
   started about ten seconds later. A channel that has not put a frame on air yet now shows a dark card with
-  its number and name and "Tuning inâ€¦", silent, while the failed address is resolved again behind it; the
+  its number and name and "Tuning in–¦", silent, while the failed address is resolved again behind it; the
   test card still answers a failure after the channel has aired, and a channel that keeps failing cold. The
   live path, closedown and every client are unchanged. `src/broadcaster.js`, `src/youtube.js`. Proved by
   `test/tune-in-card.test.js` and `test/youtube.test.js`.
@@ -1212,7 +1212,7 @@ here.
   the picture behind the edge and comes back once the picture has played its way to it, so a picture that loses
   ground on a slow link is still recovered and a picture the viewer moved is never. The 1.2x the docs promised
   for closing that gap is hls.js's low-latency mode only, which this playlist is not, so the web's lever is the
-  ceiling alone. `public/app.js` (`guardDrift`), `docs/BROADCAST.md` Â§6, proved by `test/player-live.test.js`.
+  ceiling alone. `public/app.js` (`guardDrift`), `docs/BROADCAST.md` §6, proved by `test/player-live.test.js`.
 
 ## [0.5.0] - 2026-12-14
 
@@ -1236,11 +1236,11 @@ here.
 
 ### Fixed
 
-- **The banner says "Tuningâ€¦" instead of "Paused" while a channel is coming in.** Switching to a cold
+- **The banner says "Tuning–¦" instead of "Paused" while a channel is coming in.** Switching to a cold
   channel, or landing on one that is in an ad break, showed **Paused** until the first frame arrived,
   because the badge read the video element alone - and an element waiting for its stream is paused. The
-  banner now names the wait: **Tuningâ€¦** until a channel's first frame, **Loadingâ€¦** for a film,
-  **Bufferingâ€¦** when a picture that has played is waiting, and **Paused** only for the viewer's own
+  banner now names the wait: **Tuning–¦** until a channel's first frame, **Loading–¦** for a film,
+  **Buffering–¦** when a picture that has played is waiting, and **Paused** only for the viewer's own
   press. `public/app.js`, `public/playstate.js`, `docs/FEATURES.md`, `docs/CLIENTS.md`. Proved by
   `test/playstate.test.js`.
 - **A paused channel is kept for the pause buffer, not 25 seconds.** `pauseBufferMinutes` says "how long you
@@ -1320,8 +1320,8 @@ a stopwatch on the TV and the phone.
 ### Fixed
 
 - **Skip Ads no longer plays out the rest of the break it just ended.** The server cuts the break on the
-  channel the instant the button is pressed, but a player keeps the advert fragments it already holds â€” it
-  sits three target durations behind the live edge, and further behind if its picture has drifted â€” so a
+  channel the instant the button is pressed, but a player keeps the advert fragments it already holds –” it
+  sits three target durations behind the live edge, and further behind if its picture has drifted –” so a
   press still showed ten, twenty or thirty seconds of spots before the program came back. The web player now
   hops to the resumed program as soon as the playlist carries it: one rebuffer, and the press lands where it
   says it does. `public/app.js`, `docs/BROADCAST.md`, `docs/FEATURES.md`. Proved by pressing it on a real
@@ -1329,7 +1329,7 @@ a stopwatch on the TV and the phone.
   behavior until they make the same hop.
 - **The HTTPS switch can reach the pair it asks for.** Turning on **Serve HTTPS too** named two files under
   the profile's `tls` folder and offered no way to put them there: the folder sits inside `%APPDATA%`, which
-  Explorer hides, and the paths were text fields. **Chooseâ€¦** beside each path opens the shell's own file
+  Explorer hides, and the paths were text fields. **Choose–¦** beside each path opens the shell's own file
   dialog, and **Open the tls folder** creates that folder and reveals it, so a pair dropped in is the default
   the switch already reads. A pick or a typed path now restarts the server only when the pair or port it
   would be handed actually changed, instead of once per field - with no pair yet, nothing restarts and
@@ -1917,18 +1917,18 @@ a stopwatch on the TV and the phone.
   version 0.2.5.
 - **A Roku with no server yet shows its settings screen instead of the splash screen.** The guide drew its
   header from the channel row under the cursor, and there is no such row until an address is set, so reading
-  a field of it aborted the scene's start-up and the channel sat on the splash image for good â€” on every
+  a field of it aborted the scene's start-up and the channel sat on the splash image for good –” on every
   first install. The empty guide now draws **No channels yet**, the status sentence is no longer painted
   across the settings rows it was telling the viewer to walk, and **OK** opens that screen, which is what
   the sentence promised and the only way back into it after Back. The channel is version 0.2.4.
 - **The Android TV app's On demand screen opens the library.** Every question the library asked went out
-  with the server's address on it twice â€” `http://192.168.8.227:8420http://192.168.8.227:8420/api/â€¦` â€” so
-  the screen showed `For input string: "8420http"` and no rails. All three ask correctly now â€” the grid, the
-  rails and the stored place â€” which also restores resume points: the place a film stopped at is read back
+  with the server's address on it twice –” `http://192.168.8.227:8420http://192.168.8.227:8420/api/–¦` –” so
+  the screen showed `For input string: "8420http"` and no rails. All three ask correctly now –” the grid, the
+  rails and the stored place –” which also restores resume points: the place a film stopped at is read back
   instead of failing quietly, so **Resume at 14:02** and Continue watching fill in. A runtime the probe
   measured as a fraction of a second (`6087.518`) no longer stops the screen from decoding: the app reads
   whole seconds, and a series sums its episodes whole on the server. A library that cannot be read says why
-  in a sentence â€” the address it tried, and whether it answered â€” instead of a message from the decoder.
+  in a sentence –” the address it tried, and whether it answered –” instead of a message from the decoder.
 - **The guide's toolbar keeps its own buttons on the screen.** A server that offers a channel group adds a
   chip per group, and past the row's width **On demand** and **Settings** were pushed off the right edge.
   The chips now take the width that is left and the two buttons keep theirs, with the focused chip scrolled
@@ -1938,7 +1938,7 @@ a stopwatch on the TV and the phone.
 - **Back in the guide goes up to the filter chips** instead of hiding the guide from wherever the cursor is,
   so a viewer forty rows down is one press from the chips; one more press from the chips leaves the guide for
   the picture, and with nothing playing it is the twice-asking exit.
-- The **container installs a named yt-dlp release** â€” the same one the desktop installer pins â€” and
+- The **container installs a named yt-dlp release** –” the same one the desktop installer pins –” and
   checks the file against a recorded digest before it runs it. Until now the image took whatever the
   project's newest release was on the day it was built, so two images a week apart could resolve a music
   channel differently and neither could say which build it carried. `packaging/versions.json` now holds
@@ -1952,15 +1952,15 @@ a stopwatch on the TV and the phone.
 - A **headless server package** for the Raspberry Pi: `videodyne-server_<version>_arm64.deb`, with an
   amd64 build beside it. It installs the server, the web UI and a Node runtime of its own under
   `/usr/lib/videodyne`, creates a `videodyne` system account, and ships a systemd unit that starts it at
-  boot and restarts it if it stops â€” so a Pi with no screen is the box behind the televisions. `ffmpeg`
+  boot and restarts it if it stops –” so a Pi with no screen is the box behind the televisions. `ffmpeg`
   and the fonts the channel graphics need come from the distribution, `apt remove` keeps your database and
   settings, and `apt purge` is the one command that deletes them. A Pi with a screen is better served by
   the app package below, which is the same server in a window.
 
 - A **Raspberry Pi build** of the desktop app: `Videodyne-Desktop-<version>-linux-arm64.deb`, the same
   window and the same embedded server, packaged for Raspberry Pi OS Trixie 64-bit. It installs as an
-  ordinary package â€” a launcher under **Sound & Video**, the `videodyne` command, `Depends: ffmpeg` from the
-  distribution â€” rather than as a kiosk or a service, and closing its window keeps the guide on air for
+  ordinary package –” a launcher under **Sound & Video**, the `videodyne` command, `Depends: ffmpeg` from the
+  distribution –” rather than as a kiosk or a service, and closing its window keeps the guide on air for
   everything on the LAN. It is built on an arm64 host, because the server the app carries needs an aarch64
   Node inside the package. Diagnostics on that machine installs the same pinned yt-dlp and Piper builds as
   the other platforms, so YouTube downloads and announcements work there too.
