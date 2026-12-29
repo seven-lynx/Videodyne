@@ -103,6 +103,23 @@ enough, and a beta build can arrive holding the address and the key it was built
 Android asks for the guide with `slim=1` (`Api.kt`), which is the same payload with empty fields
 removed — the difference between a comfortable and an uncomfortable response on a TV box.
 
+## Keeping a film on each client
+
+Every client that has a library page says what it does about keeping the film, and the answer differs
+by platform rather than by intent:
+
+| Client | What keeping a film means |
+|---|---|
+| Web | **Download** beside the play buttons saves `GET /vod/:id/file?download=1` with the browser's own save dialog (`public/ondemand.js:564`, `src/vod.js:684`). |
+| Desktop | The same page in an Electron window, so the same browser save (`desktop/main.js`). |
+| Android TV | **Download** in the sheet writes `/vod/:id/file` into the app's own storage, and the **On this device** rail plays it with the server off (`InfoActions.kt:7`, `DownloadStore.kt`). |
+| Android phone | The same **Download** chip and the same store, surfaced as the **Downloads** tab (`phone/ui/PhoneDownloads.kt`, `DownloadStore.kt`). |
+| Roku | Nothing: a Roku channel has nowhere to keep a film - no writable storage the platform offers a side-loaded channel - so its library page draws no download control (`roku/source/library.brs`). |
+
+A film with no servable file - a starter-pack title, a stream address, a file gone since the scan - is
+stamped `file: false` by the catalog, and every client draws the sentence instead of a play or a
+download button (#198).
+
 ## What the guide does in every client
 
 Every client implements the same shape, because they render the same `/api/epg` answer:
