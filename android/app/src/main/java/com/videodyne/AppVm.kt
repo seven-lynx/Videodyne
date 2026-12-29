@@ -1548,6 +1548,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             InfoAction.DOWNLOAD -> startDownload(item.id, item.title, libVerdict?.duration ?: 0.0)
             InfoAction.SERIES -> item.showId?.let { goToSeries(it) }
             InfoAction.WATCH, InfoAction.UNWATCH -> toggleWatchlist(item.id, item.title)
+            InfoAction.GUIDE -> leaveLibrary()
         }
     }
 
@@ -1568,6 +1569,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             InfoAction.DOWNLOAD -> startDownload(s.item, s.title, s.verdict?.duration ?: 0.0)
             InfoAction.SERIES -> s.detail?.showId?.let { goToSeries(it) }
             InfoAction.WATCH, InfoAction.UNWATCH -> toggleWatchlist(s.item, s.title)
+            InfoAction.GUIDE -> Unit // a guide row's sheet has no way out to offer; the library's pages do
         }
     }
 
@@ -1627,7 +1629,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             say((if (answer.watchlisted) "Saved " else "Removed ") + title)
             // the page's own actions follow the answer; the detail page is one list of chips over one item
             if (libDetail?.id == id) {
-                libActions = InfoActions.actions(detail, libVerdict, libPlace, kept = downloads.any { it.item == id }, watchlisted = answer.watchlisted)
+                libActions = InfoActions.libraryActions(detail, libVerdict, libPlace, kept = downloads.any { it.item == id }, watchlisted = answer.watchlisted)
                 libAction = libAction.coerceIn(0, (libActions.size - 1).coerceAtLeast(0))
             }
             // the sheet over a library tile offers the same button; a guide row's sheet never did
@@ -1779,7 +1781,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             libDetail = LibItem.of(row, detail)
             libPlace = place
             libVerdict = verdict
-            libActions = InfoActions.actions(detail, verdict, place, kept = downloads.any { it.item == id }, watchlisted = id in watchSaved)
+            libActions = InfoActions.libraryActions(detail, verdict, place, kept = downloads.any { it.item == id }, watchlisted = id in watchSaved)
             libAction = 0
             libView = LibView.DETAIL
             libLoading = false
@@ -1815,7 +1817,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             libDetail = LibItem.of(ep, show, detail)
             libPlace = place
             libVerdict = verdict
-            libActions = InfoActions.actions(detail, verdict, place, kept = downloads.any { it.item == ep.id }, watchlisted = ep.id in watchSaved)
+            libActions = InfoActions.libraryActions(detail, verdict, place, kept = downloads.any { it.item == ep.id }, watchlisted = ep.id in watchSaved)
             libAction = 0
             libView = LibView.DETAIL
             libLoading = false

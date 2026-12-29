@@ -11,6 +11,12 @@ here.
 
 ## [Unreleased]
 
+- **A Fire TV or Android TV has a way out of On Demand.** Once a title was open there was no control back to the
+  guide: Back stepped from the title to the list it came from and from the grid to the rails, so a title opened
+  from a grid was three presses away, and a Fire TV remote carries no Guide key. Back is now the two-press stack
+  the owner asked for (title, then its list, then the guide), and every title and episode page carries a
+  `Back to guide` chip beside the server's actions. Proved by `OnDemandBackTest` and `OdNavTest`.
+
 - **A desktop build can arrive already knowing its server.** `beta-seed.json` beside the packed `main.js` is the
   profile a first run writes, so a window built for one person opens their library on the first start instead
   of asking for an address; an empty or unreadable file is the plain first run, and a release checkout has no

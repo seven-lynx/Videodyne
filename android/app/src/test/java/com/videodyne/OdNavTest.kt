@@ -73,11 +73,14 @@ class OdNavTest {
     }
 
     @Test
-    fun backWalksOnePageAndTheRailsAreTheLastStepOut() {
+    fun backWalksOnePageAndBothListsAreTheLastStepOut() {
         assertEquals(LibView.SERIES, OdNav.back(LibView.DETAIL, LibView.SERIES))
         assertEquals(LibView.GRID, OdNav.back(LibView.DETAIL, LibView.GRID))
-        assertEquals(LibView.RAILS, OdNav.back(LibView.GRID, LibView.GRID))
+        // either On Demand list is one press from the guide (step 292): the grid does not detour to the rails
+        assertNull(OdNav.back(LibView.GRID, LibView.GRID))
         assertNull(OdNav.back(LibView.RAILS, LibView.RAILS)) // null is the guide
+        // and a page never answers Back with itself
+        assertNull(OdNav.back(LibView.SERIES, LibView.SERIES))
     }
 
     @Test

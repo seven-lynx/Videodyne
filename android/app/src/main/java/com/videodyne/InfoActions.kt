@@ -8,6 +8,13 @@ enum class InfoAction(val label: String) {
     SERIES("Go to Series"),
     WATCH("Add to Watchlist"),
     UNWATCH("Remove from Watchlist"),
+
+    /**
+     * The library's way out: a title page is a page of the guide's other mode, and until this chip a
+     * Fire TV remote (which carries no Guide key) had no control that reached the schedule
+     * (coordinator step 292). Never offered by a guide row's sheet - [InfoActions.libraryActions] adds it.
+     */
+    GUIDE("Back to guide"),
 }
 
 /**
@@ -108,6 +115,14 @@ object InfoActions {
         }
         return out
     }
+
+    /**
+     * The library's actions: what the server agreed to, then the page's own way out. A title page is a
+     * page of the guide, so it always ends with [InfoAction.GUIDE] - drawn even when there is nothing to
+     * play, because a title with no servable file is exactly where a viewer is most likely to be stuck.
+     */
+    fun libraryActions(detail: ItemDetail?, verdict: Verdict?, place: Place?, kept: Boolean? = null, watchlisted: Boolean? = null): List<InfoAction> =
+        actions(detail, verdict, place, kept, watchlisted) + InfoAction.GUIDE
 
     /** The sentence a sheet says instead of a play button, or null when it may draw one. */
     fun refusal(detail: ItemDetail?, verdict: Verdict?): String? {
