@@ -53,6 +53,25 @@ export function claimable(commits, branched) {
   return branched ? commits : commits.slice(1);
 }
 
+/**
+ * The merge a commit sits on, if any: its parents. An empty list is a first commit, one parent
+ * is an ordinary commit, two or more is a merge, which names the commits it already recorded.
+ */
+export function logTouchingCommits(commits, touchesLog) {
+  return commits.filter((commit) => touchesLog(commit));
+}
+
+/**
+ * True when a commit touches nothing but `docs/commit-log.md`: a refill, not a change. The
+ * generator (`plan_log.py`, `refill_only`) skips such a commit and W5 exempts it, because a row
+ * cannot name the commit that writes it - the sha does not exist until after the write. Reading
+ * the touched paths keeps the exemption honest: `git diff-tree` names every path a commit moves.
+ */
+export function refillOnly(commit, touchedPaths) {
+  const paths = touchedPaths(commit).split('\n').filter(Boolean);
+  return paths.length > 0 && paths.every((p) => p === 'docs/commit-log.md');
+}
+
 function git(...args) {
   try {
     return execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
@@ -107,6 +126,19 @@ test('every source commit since the log begins is in it, but the newest', (t) =>
   if (listed === null) return t.skip('no git history on this checkout');
   const commits = listed.split('\n').filter(Boolean);
   assert.ok(commits.length > 0, `no source commits between ${first} and HEAD - the range is wrong`);
-  const missing = rowsMissing(rows, claimable(commits, branched));
+  const touched = (commit) => git('diff-tree', '--no-commit-id', '--name-only', '-r', commit) ?? '';
+  const claimableCommits = claimable(commits, branched).filter((c) => !refillOnly(c, touched));
+  const missing = rowsMissing(rows, claimableCommits);
   assert.deepEqual(missing, [], `source commits with no row: ${missing.join(', ')}`);
+});
+
+test('a refill is exempt from a row because it writes the rows nobody can name before it exists', () => {
+  // A commit whose every touched path is `docs/commit-log.md` cannot carry a row for itself: the
+  // sha it would name is made by the commit that contains the row. The generator skips it and W5
+  // exempts it, so the test does too - one path set proves the exemption, two prove it is narrow.
+  const files = (paths) => () => paths;
+  assert.equal(refillOnly('x', files('docs/commit-log.md')), true);
+  assert.equal(refillOnly('x', files('docs/commit-log.md\ndocs/commit-log.md')), true);
+  assert.equal(refillOnly('x', files('docs/commit-log.md\nsrc/server.js')), false);
+  assert.equal(refillOnly('x', files('')), false, 'a commit that moves nothing is not a refill');
 });
