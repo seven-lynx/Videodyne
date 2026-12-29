@@ -57,6 +57,7 @@ person wrote are never overwritten by a subject line.
 | `dcd946d` | 2026-12-29 | `no plan: gate-edit` | docs/commit-log: the refill's own row, so a refill never orphans itself (#486) |
 | `a5501f8` | 2026-12-29 | `no plan: gate-edit` | docs/commit-log: the row for #486's refill (#487) |
 | `d63694c` | 2026-12-29 | `show: 85-keep/02-k2` | docs/clients: what each client does about keeping a film (#488) |
+| `2799531` | 2026-12-29 | `show: 131-badge-count/04-publish-count-after-170` | docs/badges: publish the 13/16 count the fold leaves after 170 (#491) |
 | `e5eaa8d` | 2026-12-27 | `show: 158-roku-key-lag/06-the-no-op-does-not-rebuild` | a press that moves the highlight stops rebuilding the strip (#454) |
 | `38a13e5` | 2026-12-27 | `show: docs/commit-log` | the row for the refill above |
 | `e5eb476` | 2026-12-27 | `show: docs/commit-log` | the rows for the three Android perf steps |
