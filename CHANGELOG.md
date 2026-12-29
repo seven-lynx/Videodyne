@@ -11,6 +11,13 @@ here.
 
 ## [Unreleased]
 
+- **The loading splash is the approved brand, on the TV, the web and the Roku.** The TV drew the 2026-11-25 teal
+  3D set while the launcher showed the flat orange mark, and `brand/brand.json` still named that teal master and
+  the old orange and gold, so `brand/export.mjs` would have put the old art back. The Android drawable and the
+  web's loading image are now the approved 1060x420 transparent splash, the Roku's two splash frames are the
+  approved 1920x1080 and 1280x720 screens, and the manifest's splash master and art orange/gold name the same
+  files. Proved by `SplashArtTest` (byte hashes, both flavors) and `node brand/export.mjs --check`.
+
 - **The guide keeps a 5% margin from the screen's edge on a Fire TV or Android TV.** The channel plate and its
   yellow highlight bar began at x=0, so a set that overscans cut the channel numbers. Every TV page is drawn
   inside a 5% inset per side (`TvInset`, 48 dp of the 960 dp design frame), and the player's preview hole moves

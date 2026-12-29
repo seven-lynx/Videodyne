@@ -13,9 +13,9 @@
       "blue": "#14406E",
       "aqua": "#6FD9D2",
       "aquaGloss": "#CFF3EF",
-      "orange": "#F26B21",
+      "orange": "#FB7F0D",
       "orangeShadow": "#D9561A",
-      "gold": "#FFC02E",
+      "gold": "#FEC506",
       "outline": "#12212B",
       "navyPlate": "#0A1030"
     },
@@ -71,8 +71,8 @@
     "splash": {
       "master": "Images/Assets/5.png",
       "copies": [
-        { "to": "public/img/splash.png" },
-        { "to": "android/app/src/main/res/drawable-nodpi/splash.png" }
+        { "to": "public/img/splash.png", "width": 1060 },
+        { "to": "android/app/src/main/res/drawable-nodpi/splash.png", "width": 1060 }
       ],
       "usedBy": []
     },
