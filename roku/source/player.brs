@@ -1051,14 +1051,15 @@ sub onTick()
     end if
     playerSettle()
     ' A start that never reaches a frame is the one state the node reports forever, and nothing else here
-    ' can see it: a server spinning a channel up, or a response the node cannot open. After 35 seconds -
-    ' longer than the server's own 25 000 ms wait for a first segment (src/server.js:842), so a cold
-    ' channel is never abandoned on the second its answer arrives - the remote is given back with a
+    ' can see it: a server spinning a channel up, or a response the node cannot open. After 60 seconds -
+    ' longer than the server's own 25 000 ms wait for a first segment (src/server.js:842) and longer than
+    ' the 33-40 s a cold Antenna channel takes to paint on this hardware (build 43, 2026-12-29), so a cold
+    ' channel is never abandoned on or near the second its answer arrives - the remote is given back with a
     ' sentence, because a spinner that answers nothing is the freeze a viewer reports, and Back into a
     ' guide is something they can still reach.
     if m.buffering then
         m.bufferTicks = m.bufferTicks + 1
-        if m.bufferTicks > 35 then
+        if m.bufferTicks > 60 then
             m.bufferTicks = 0
             m.buffering = false
             if m.playingVod <> invalid then
