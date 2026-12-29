@@ -25,6 +25,7 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `398de10` | 2026-12-29 | `no plan: hotfix` | docs: American spelling in released notes and a spike table (#501) |
 | `448748b` | 2026-12-29 | `no plan: hotfix` | docs/development: the plan digest has an owner in the pre-commit list (#499) |
 | `3802dd4` | 2026-12-29 | `no plan: hotfix` | docs/development: the plan digest has an owner in the pre-commit list (#499) |
 | `d58e2f5` | 2026-12-29 | `no plan: hotfix` | fix/commit-log: a refill is exempt from its own row (#497) |
@@ -33,6 +34,7 @@ person wrote are never overwritten by a subject line.
 | `afba237` | 2026-12-29 | `no plan: hotfix` | docs/commit-log: the row main's #495 commit left off itself (#496) |
 | `44c5e45` | 2026-12-29 | `no plan: hotfix` | docs/commit-log: the row for the #491 count-fix row (#494) |
 | `3df941e` | 2026-12-29 | `no plan: hotfix` | fix/web-footer: the footer strip says Enter opens the program (#493) |
+| `58abdda` | 2026-12-29 | `show: 63-lang/07-rw5-epg-wire-field-ruling` | fix/commit-log: exempt the landed tip; the EPG wire key keeps its name (#502) |
 | `9303fe9` | 2026-12-28 | `no plan: hotfix` | docs/commit-log: the row for #491's count fix (#492) |
 | `fc6f8f2` | 2026-12-28 | `show: 169-orange-art/02-header-logo` | brand/header-logo: the header mark is the orange lockup at 1200x316 |
 | `0f49249` | 2026-12-28 | `no plan: hotfix` | test/livecleanup: wait for the retry instead of 60 ms (#482) |
