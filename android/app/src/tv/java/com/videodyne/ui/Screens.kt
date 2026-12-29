@@ -201,7 +201,7 @@ private fun Header(vm: AppVm, t: WbtvTheme, u: Float, pvW: Float, modifier: Modi
                     model = remember(vm.api, p.item) { vm.artRequest(p.item) }, contentDescription = null, contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxHeight().width((100f * u).dp).clip(RoundedCornerShape(3.dp)).border(2.dp, t.frame, RoundedCornerShape(3.dp)).background(Color.Black),
                 )
-                Column(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f).padding(end = if (t.previewRight) 0.dp else (96 * u).dp)) {
                     val d = vm.detail?.takeIf { it.id == p.item }
                     Text(p.title, color = t.txt, fontSize = (22 * u).sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (p.subtitle.isNotBlank()) {
@@ -553,9 +553,18 @@ private fun Cell(vm: AppVm, t: WbtvTheme, u: Float, p: Programme, selected: Bool
             .then(cellBorder(t, selected, live && !t.flat)),
     ) {
         Column(Modifier.padding(start = (6f * u + clipPad.coerceAtLeast(0f)).dp, end = 4.dp, top = 2.dp * u)) {
-            Text(p.title, color = txt, fontWeight = FontWeight.Bold, fontSize = (12.5f * u).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val s = if (p.subtitle.isNotBlank()) (if (p.season != null && p.episode != null) "S${p.season}E${p.episode} · " else "") + p.subtitle else p.year?.toString().orEmpty()
-            Text(s, color = sub, fontSize = (10.5f * u).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // A title takes two lines when it must (the owner saw `Linki...` and `Flo Rid...`); the subtitle
+            // is the row's second line only when the title settled on one, so two lines never overlap it.
+            var titleLines by remember(p.id, w) { mutableStateOf(1) }
+            Text(
+                p.title, color = txt, fontWeight = FontWeight.Bold, fontSize = (12.5f * u).sp,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
+                onTextLayout = { titleLines = it.lineCount },
+            )
+            if (titleLines <= 1) {
+                val s = if (p.subtitle.isNotBlank()) (if (p.season != null && p.episode != null) "S${p.season}E${p.episode} - " else "") + p.subtitle else p.year?.toString().orEmpty()
+                Text(s, color = sub, fontSize = (10.5f * u).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }
