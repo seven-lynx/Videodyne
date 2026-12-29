@@ -11,6 +11,12 @@ here.
 
 ## [Unreleased]
 
+- **The guide keeps a 5% margin from the screen's edge on a Fire TV or Android TV.** The channel plate and its
+  yellow highlight bar began at x=0, so a set that overscans cut the channel numbers. Every TV page is drawn
+  inside a 5% inset per side (`TvInset`, 48 dp of the 960 dp design frame), and the player's preview hole moves
+  in with it, so the guide, the station page and the whole library share one margin. Proved by `TvInsetTest`
+  and `TvSafeAreaTest`.
+
 - **A Music Videos or Radio station is watchable on a Fire TV.** OK on the station page opened the card for the
   track under the box, and a track whose file is resolved at air time has no servable copy, so the card could only
   say a channel airs it and the press did nothing; the card's own line still promised "OK go". A short OK now
