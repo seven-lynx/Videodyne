@@ -11,6 +11,14 @@ here.
 
 ## [Unreleased]
 
+- **A series that arrived the way Plex lays one out now draws its tile.** Plex keeps a show's picture as
+  `season01-poster.jpg` at the show's root and names it nowhere else, and the scanner read only `poster.*`,
+  `folder.*`, `cover.*` and `<base>-poster.*` - so fifteen of the sixteen local series in this library, 211
+  episode pages, showed a blank tile and a blank series page while the file sat beside the episodes. The
+  lowest season file is now the show's poster, and a `tvshow.nfo` `<thumb>` that names a file in the same
+  folder is read too. A remote thumb is deliberately not used: the NFOs on this library carry a thetvdb
+  person portrait in that element, and an actor's face on a series tile is worse than no tile.
+
 - **The guide draws no horizontal scrollbar, and its default view holds the now line still.** The grid is
   fourteen hours wide at five pixels a minute, so the box always panned, but the rail was drawn across the
   last row as well; it is gone and the vertical scroll is unchanged. The now line also sat wherever the
