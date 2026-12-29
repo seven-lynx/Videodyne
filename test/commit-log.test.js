@@ -43,6 +43,16 @@ export function rowsMissing(rows, shas) {
   return shas.filter((sha) => !rows.some((row) => sha.startsWith(row.sha) || row.sha.startsWith(sha)));
 }
 
+/**
+ * The commits a run has to claim. On the base branch the newest commit is exempt (`--allow-head`),
+ * because no row can name it before it exists. On a branch, the commits above the merge base have not
+ * landed: their squash is the commit that will need a row, and rows written for them here would name
+ * shas the base never receives (issue #473). So a branch claims its base's history, newest included.
+ */
+export function claimable(commits, branched) {
+  return branched ? commits : commits.slice(1);
+}
+
 function git(...args) {
   try {
     return execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
@@ -77,16 +87,26 @@ test('a source commit with no row is reported missing', () => {
   assert.deepEqual(rowsMissing([], ['4567890']), ['4567890']);
 });
 
+test('a branch claims the history it lands on, not the commits it has not landed', () => {
+  // issue #473: a feature branch's own commits are squashed into one commit that the base receives,
+  // so they cannot be in the log - only the base's history can.
+  assert.deepEqual(claimable(['c3', 'c2', 'c1'], true), ['c3', 'c2', 'c1']);
+  assert.deepEqual(claimable(['c3', 'c2', 'c1'], false), ['c2', 'c1']);
+});
+
 test('every source commit since the log begins is in it, but the newest', (t) => {
   const first = rows[rows.length - 1].sha;
   // A clean clone can reach the log's first row; Actions' default one-commit fetch cannot.
   if (git('cat-file', '-e', `${first}^{commit}`) === null) {
     return t.skip(`history does not reach ${first} on this checkout`);
   }
-  const listed = git('log', `${first}^..HEAD`, '--format=%h', '--', ...SOURCE);
+  const head = (git('rev-parse', 'HEAD') ?? '').trim();
+  const base = (git('merge-base', 'HEAD', 'origin/main') ?? '').trim();
+  const branched = base !== '' && base !== head;
+  const listed = git('log', `${first}^..${branched ? base : 'HEAD'}`, '--format=%h', '--', ...SOURCE);
   if (listed === null) return t.skip('no git history on this checkout');
   const commits = listed.split('\n').filter(Boolean);
   assert.ok(commits.length > 0, `no source commits between ${first} and HEAD - the range is wrong`);
-  const missing = rowsMissing(rows, commits.slice(1));
+  const missing = rowsMissing(rows, claimable(commits, branched));
   assert.deepEqual(missing, [], `source commits with no row: ${missing.join(', ')}`);
 });
