@@ -222,6 +222,21 @@ uploaded with the commands in [CLIENTS.md](CLIENTS.md) and `roku/README.md`. Not
   advert, announcements, rescan, the pause buffer, stream size and subtitle mode.
 - Run on a Roku as channel 0.2.12 build 24, with the remote in hand.
 
+## Keeping a film on the device
+
+Four of the five clients can keep a film to watch with the server off, and the fifth cannot:
+
+- **Web and desktop** save it with the browser: **Download** on a film's page is a link to
+  `GET /vod/:id/file?download=1`, which answers `content-disposition: attachment` with the name the
+  library holds the file under, so the browser saves it rather than opening it. The desktop app is that
+  same page in an Electron window.
+- **Android TV and phone** write `/vod/:id/file` into the app's own storage, with the poster saved beside
+  it, and play it off the disk - the TV keeps it on **On this device**, the phone in its **Downloads** tab.
+  A film's sheet offers **Download** only when that client can keep the film, so a title the catalog
+  stamped `file: false` offers no button and says where it can be watched.
+- **Roku** cannot: a side-loaded channel has nowhere to keep a film, so its library page draws no
+  download control.
+
 ## Performance
 
 - **One shared encode per watched channel**, stopped about 25 seconds after the last viewer leaves.
