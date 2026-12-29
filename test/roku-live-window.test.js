@@ -117,8 +117,7 @@ test('the give-up sentence names a refused status and keeps its wording for a pl
     'the status is read after the probe was cleared with the picture');
 });
 
-test('the probe is started before the node asks, read on the tick and printed once', () => {
-  const player = code(read('roku/source/player.brs'));
+test('the probe is asked before the node is handed the url, and a film is left alone', () => {
   const open = routine('roku/source/player.brs', 'playerOpen');
   const started = open.indexOf('playerProbeStart(url)');
   assert.ok(started > 0, 'playerOpen() never asks the server before the node does');
@@ -127,40 +126,94 @@ test('the probe is started before the node asks, read on the tick and printed on
   assert.ok(started < open.indexOf('m.video.content = content'),
     'the probe runs after the node was handed the url, so it can only race it');
 
+  assert.match(routine('roku/source/player.brs', 'playerProbeStart'), /playerProbeStop\(\)/,
+    'a second tune keeps the previous channel\'s probe running');
+  assert.match(routine('roku/source/player.brs', 'playerShut'), /playerProbeStop\(\)/,
+    'leaving a picture leaves its probe running');
+
+  const init = routine('roku/source/player.brs', 'playerInit');
+  assert.match(init, /m\.probeTask = invalid/, 'the probe has no task field of its own');
+  assert.match(init, /m\.probeAnswer = invalid/, 'the answer the tick reads has no field of its own');
+  assert.doesNotMatch(init, /m\.probeXfer|m\.probePort/,
+    'the scene still keeps a transfer and a message port, which only a task thread may make');
+});
+
+test('the probe is a NetTask job: the render thread makes no transfer', () => {
+  // Roku creates roUrlTransfer on the main and task threads only, and every script a component attaches
+  // runs on the render thread (roku/source/net_task.brs:1-6, roku/README.md 0.2.12). A transfer made
+  // there is a null object, and the engine prints its own roUrlTransfer error before the guard answers.
+  const player = code(read('roku/source/player.brs'));
+  assert.doesNotMatch(player, /apiTransfer\(|CreateObject\("roUrlTransfer"\)/,
+    'the scene makes a transfer on the render thread, where Roku creates none');
+
   const start = routine('roku/source/player.brs', 'playerProbeStart');
-  assert.match(start, /playerProbeStop\(\)/,
-    'a second tune keeps the previous channel\'s transfer on the message port');
-  assert.match(start, /try[\s\S]*apiTransfer\(url\)[\s\S]*end try/,
-    'the transfer is made where a throw would take the tune down instead of printing nothing');
-  assert.match(start, /SetMinimumTransferRate\(1, 40\)/,
-    'the rate floor gives the probe up before a cold channel\'s 25 000 ms answer');
-  assert.match(start, /RetainBodyOnError\(true\)/, 'a refusal\'s body is thrown away, so its size cannot be said');
-  assert.match(start, /AsyncGetToString\(\)/, 'the probe blocks the tick instead of answering off its event');
+  assert.doesNotMatch(start, /wait\(|SetMessagePort|AsyncGetToString|RetainBodyOnError/,
+    'the render thread reads the probe itself instead of leaving it to the task');
+  assert.match(start, /CreateObject\("roSGNode", "NetTask"\)/,
+    'the probe is not handed to the task that owns transfers');
+  assert.match(start, /task\.request = \{ jobs: \[\{ name: "liveProbe", url: url, floor: 40 \}\] \}/,
+    'the task is not asked for one GET of the live url with the probe\'s own rate floor');
+  assert.match(start, /task\.observeField\("result", "onProbeResult"\)/,
+    'the answer the task leaves is never observed');
+  assert.match(start, /task\.control = "RUN"/, 'the task is never started');
+
+  // The task half: one job that takes a url api.brs already built and answers the whole reply, because
+  // a refusal's own sentence and body size are what the console line reports.
+  const task = code(read('roku/source/net_task.brs'));
+  assert.match(task, /if fieldOf\(job, "url", invalid\) <> invalid then/,
+    'the task has no job that takes a url, so the probe has nowhere to run');
+  const at = task.indexOf('fieldOf(job, "url"');
+  assert.ok(at > 0, 'the task has no url job branch');
+  const branch = task.slice(at);
+  assert.match(branch.slice(0, branch.indexOf('end if')),
+    /answers\[name\] = apiReplyWaits\("GET", textOf\(job\.url\), "", Int\(fieldOf\(job, "floor", 10\)\)\)/,
+    'the task answers the probe with something other than the whole reply at the job\'s own floor');
+
+  const api = code(read('roku/source/api.brs'));
+  const reply = routine('roku/source/api.brs', 'apiReplyWaits');
+  assert.match(reply, /apiTransferWaits\(url, seconds\)/,
+    'the probe\'s reply is made with the address probe\'s ten-second floor');
+  assert.match(reply, /RetainBodyOnError\(true\)/, 'a refusal\'s body is thrown away, so its size cannot be said');
+  assert.match(routine('roku/source/api.brs', 'apiTransferWaits'), /SetMinimumTransferRate\(1, seconds\)/,
+    'the floor the caller named is not the one set on the transfer');
+  assert.match(routine('roku/source/api.brs', 'apiReply'), /return apiReplyWaits\(method, url, body, 10\)/,
+    'the ten-second reply every other route reads is not the one apiReply() keeps');
+  assert.ok(api.indexOf('function apiIsHttps(') > 0, 'api.brs has no apiIsHttps()');
+});
+
+test('the one console line is printed on the tick, from the answer the task left', () => {
+  const player = code(read('roku/source/player.brs'));
+  const result = routine('roku/source/player.brs', 'onProbeResult');
+  assert.doesNotMatch(result, /print/, 'the line is printed from the observer instead of the tick');
+  assert.match(result, /m\.probeTask = invalid/, 'the answered task is kept on the scene');
+  assert.match(result, /fieldOf\(fieldOf\(res, "answers", \{\}\), "liveProbe", invalid\)/,
+    'the result is read without the job name it was asked for');
 
   const probe = routine('roku/source/player.brs', 'playerProbeTick');
   const line = probe.split('\n').find((l) => /print playerProbeLine\(code/.test(l));
   assert.ok(line, 'the tick never prints the probe line');
   assert.doesNotMatch(line, /url|key/i, 'the probe line is built from a url or a key');
+  assert.match(probe, /answer = m\.probeAnswer/, 'the tick does not read the answer the task left');
+  assert.match(probe, /code = Int\(fieldOf\(answer, "code", 0\)\)/, 'the status is not read from the task\'s answer');
+  assert.match(probe, /body = textOf\(fieldOf\(answer, "text", ""\)\)/, 'the size is not the body the server sent');
   assert.match(line, /Len\(body\)/, 'the printed size is not the body the server sent');
   assert.match(line, /playerExtinfCount\(body\)/, 'the printed count is not the playlist\'s own segments');
-
-  assert.match(routine('roku/source/player.brs', 'playerShut'), /playerProbeStop\(\)/,
-    'leaving a picture leaves its probe transfer running');
+  // The pending flag is cleared before the print, so one tune cannot print again.
+  const cleared = probe.indexOf('m.probePending = false');
+  assert.ok(cleared > 0 && cleared < probe.indexOf('print playerProbeLine'),
+    'the probe line can be printed again on a later tick of the same tune');
+  assert.match(probe, /if m\.probeTicks <= 45 then return/, 'a task that never answered is never given up');
 
   // Every live-probe print in the file: one line on each of the three exclusive paths - the answer, a
-  // transfer that never answered, and a box that could not start one - and none of them carrying the url.
+  // task that never answered, and a box that could not start one - and none of them carrying the url.
   const prints = player.split('\n').filter((l) => /print .*live-probe|print playerProbeLine/.test(l));
   assert.equal(prints.length, 3, `the console gets ${prints.length} probe lines instead of three paths`);
   for (const one of prints) assert.doesNotMatch(one, /url|\?key=|&key=/, 'a probe line carries the url or the key');
 
   const answered = probe.split('\n').filter((l) => /print playerProbeLine\(code/.test(l));
   assert.equal(answered.length, 1, 'the answered line has more than one print');
-  // The pending flag is cleared before the print on both tick paths, so one tune cannot print again.
-  const cleared = probe.indexOf('m.probePending = false');
-  assert.ok(cleared > 0 && cleared < probe.indexOf('print playerProbeLine'),
-    'the probe line can be printed again on a later tick of the same tune');
 
-  const startSub = routine('roku/source/player.brs', 'playerProbeStart');
-  assert.ok(startSub.indexOf('if reason <> ""') > 0 && startSub.indexOf('if reason <> ""') < startSub.indexOf('print "[videodyne] live-probe unavailable'),
+  const start = routine('roku/source/player.brs', 'playerProbeStart');
+  assert.ok(start.indexOf('if reason <> ""') > 0 && start.indexOf('if reason <> ""') < start.indexOf('print "[videodyne] live-probe unavailable'),
     'the unavailable line is printed whether or not the probe started');
 });

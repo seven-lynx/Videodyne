@@ -60,11 +60,12 @@ sub playerInit()
     m.holeProven = false
     m.videoState = ""
     m.pictureTicks = 0
-    ' The live probe: one transfer of the url the node is about to be handed, started before it, so the
-    ' console can say what the server answered while the picture is still starting. Read on the tick,
-    ' printed once per tune, and never carrying the url or the key on it.
-    m.probeXfer = invalid
-    m.probePort = invalid
+    ' The live probe: one GET of the url the node is about to be handed, run by a NetTask because a
+    ' component's own scripts run on the render thread and Roku creates roUrlTransfer on the main and task
+    ' threads only. The task is asked before the picture is, the tick reads what it left, and the one line
+    ' is printed once per tune and never carries the url or the key on it.
+    m.probeTask = invalid
+    m.probeAnswer = invalid
     m.probePending = false
     m.probeTicks = 0
     m.probeCode = 0
@@ -235,86 +236,89 @@ sub playerOpen(url as string, format as string, startAt as dynamic)
     print "[videodyne] opened"
 end sub
 
-' One transfer of the live url, started before the node is handed it. The answer is read off the tick and
-' printed once: the status, the body's size and the segments it listed - never the url, and never the key
-' it carries. The floor apiTransfer() sets gives a held request up in ten seconds, before the server's own
-' 25 000 ms wait for a first segment answers (src/server.js:842), so this transfer's floor is that wait and
-' a margin. A box that cannot make the transfer says so in one line instead of leaving the console silent
-' about a probe it never ran.
+' One GET of the live url, handed to a NetTask: this sub runs on the render thread, and Roku creates
+' roUrlTransfer on the main and task threads only, so a transfer made here is a null object and the engine
+' prints its own error before this sub can answer for it (roku/source/net_task.brs:1-6). The task is asked
+' before the node is handed the url, and nothing here waits on it: onProbeResult leaves the answer and the
+' tick prints it. The floor gives a held request up in forty seconds, past the server's own 25 000 ms wait
+' for a first segment (src/server.js:842). A box that cannot make the task says so in one line instead of
+' leaving the console silent about a probe it never ran.
 sub playerProbeStart(url as string)
     playerProbeStop()
     reason = ""
-    xfer = invalid
-    port = invalid
+    task = invalid
     try
-        xfer = apiTransfer(url)
-        port = CreateObject("roMessagePort")
-        if xfer = invalid then
-            reason = "no transfer on this thread"
-        else if port = invalid then
-            reason = "no message port on this thread"
+        task = CreateObject("roSGNode", "NetTask")
+        if task = invalid then
+            reason = "no task on this thread"
         else
-            xfer.SetMinimumTransferRate(1, 40)
-            xfer.SetMessagePort(port)
-            xfer.RetainBodyOnError(true)
-            xfer.SetUrl(url)
-            if xfer.AsyncGetToString() = true then
-                m.probeXfer = xfer
-                m.probePort = port
-                m.probePending = true
-                m.probeTicks = 0
-            else
-                reason = "the request never started"
-            end if
+            task.request = { jobs: [{ name: "liveProbe", url: url, floor: 40 }] }
+            task.observeField("result", "onProbeResult")
+            m.probeTask = task
+            m.probePending = true
+            m.probeTicks = 0
+            task.control = "RUN"
         end if
     catch e
         reason = "the request threw"
     end try
     if reason <> "" then
-        ' The reason is the thread or the request, never the address: no url and no key travel here.
+        ' The reason is the thread or the task, never the address: no url and no key travel here.
+        m.probeTask = invalid
         print "[videodyne] live-probe unavailable: " + reason
         m.probePending = false
     end if
 end sub
 
+' The task's answer, kept for the tick: the one line per tune is printed beside the give-up that reads the
+' same status, so nothing is printed here.
+sub onProbeResult()
+    task = m.probeTask
+    m.probeTask = invalid
+    answer = invalid
+    if task <> invalid then
+        res = task.result
+        if res <> invalid then answer = fieldOf(fieldOf(res, "answers", {}), "liveProbe", invalid)
+    end if
+    if answer <> invalid then m.probeAnswer = answer
+end sub
+
 sub playerProbeStop()
-    if m.probeXfer <> invalid then
+    if m.probeTask <> invalid then
         try
-            m.probeXfer.AsyncCancel()
+            m.probeTask.control = "STOP"
         catch e
-            ' Swallowed: a transfer that already ended is not a transfer to cancel.
+            ' Swallowed: a task that already answered is not a task to stop.
         end try
     end if
-    m.probeXfer = invalid
-    m.probePort = invalid
+    m.probeTask = invalid
+    m.probeAnswer = invalid
     m.probePending = false
     m.probeTicks = 0
     m.probeCode = 0
 end sub
 
-' The probe's answer, read without waiting: the tick is the render loop, and a probe that blocked it would
-' freeze the remote for exactly the seconds it is meant to explain. One line per tune, and the status is
-' kept for the sentence the give-up writes.
+' The probe's answer, read without waiting: the tick is the render loop, and the request runs on the task's
+' thread, so this only looks at what the task left. One line per tune, and the status is kept for the
+' sentence the give-up writes.
 sub playerProbeTick()
     if m.probePending = false then return
     m.probeTicks = m.probeTicks + 1
-    event = wait(0, m.probePort)
-    if type(event) <> "roUrlEvent" then
-        ' The transfer's own floor ends it by forty seconds; this is the backstop that keeps a port from
-        ' outliving the tune, and it prints the same one line with no status to name.
-        if m.probeTicks <= 45 then return
-        playerProbeStop()
-        print playerProbeLine(0, 0, 0)
+    answer = m.probeAnswer
+    if answer <> invalid then
+        m.probeAnswer = invalid
+        m.probePending = false
+        code = Int(fieldOf(answer, "code", 0))
+        body = textOf(fieldOf(answer, "text", ""))
+        m.probeCode = code
+        print playerProbeLine(code, Len(body), playerExtinfCount(body))
         return
     end if
-    code = event.GetResponseCode()
-    body = event.GetString()
-    if type(body) <> "String" and type(body) <> "roString" then body = ""
-    m.probeCode = code
-    m.probeXfer = invalid
-    m.probePort = invalid
-    m.probePending = false
-    print playerProbeLine(code, Len(body), playerExtinfCount(body))
+    ' A task that never answered: the request's own floor ends it by forty seconds, and this is the backstop
+    ' that keeps a probe from outliving the tune. It prints the same one line with no status to name.
+    if m.probeTicks <= 45 then return
+    playerProbeStop()
+    print playerProbeLine(0, 0, 0)
 end sub
 
 ' The probe's one line: what the server answered, in numbers. It is built from three values, so no url

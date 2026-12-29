@@ -6,7 +6,9 @@
 '
 ' Nothing in this file builds a URL, reads the registry or touches the screen: the path arrived already
 ' keyed by apiUrl() and the answer leaves as data. The transfer itself is api.brs's, unchanged, so the one
-' place a ?key= is concatenated is still source/api.brs.
+' place a ?key= is concatenated is still source/api.brs. A job that names a `url` is an address api.brs
+' already built, answered whole with its code and body - the live probe, whose console line reports a
+' refusal's own status and the body it carried.
 
 sub init()
     m.top.functionName = "runJobs"
@@ -17,7 +19,13 @@ function runJobs() as void
     answers = {}
     for each job in jobs
         name = textOf(fieldOf(job, "name", "job"))
-        if fieldOf(job, "probe", invalid) <> invalid then
+        if fieldOf(job, "url", invalid) <> invalid then
+            ' The live probe: one GET of an address api.brs already built, answered whole, because the
+            ' status and the body of a refusal are both on the console line. The floor is the job's, in
+            ' seconds - the server holds this request for up to 25 000 ms while a channel spins up
+            ' (src/server.js:842), so apiReply()'s ten would call a cold channel an unanswered one.
+            answers[name] = apiReplyWaits("GET", textOf(job.url), "", Int(fieldOf(job, "floor", 10)))
+        else if fieldOf(job, "probe", invalid) <> invalid then
             answers[name] = apiProbe(textOf(job.probe))
         else
             method = textOf(fieldOf(job, "method", "GET"))

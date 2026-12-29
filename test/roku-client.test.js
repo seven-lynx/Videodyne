@@ -654,7 +654,7 @@ test('the address probe cannot throw on a firmware missing a transfer method, an
     assert.ok(hit, `source/api.brs has no function ${name}()`);
     return code(hit[0]);
   };
-  const transfer = fn('apiTransfer');
+  const transfer = fn('apiTransferWaits');
   assert.match(transfer, /try[\s\S]*SetCertificatesFile[\s\S]*catch e[\s\S]*end try/,
     'the certificate setup is unguarded, so a firmware without it throws before the request is sent');
   assert.match(transfer, /SetMinimumTransferRate[\s\S]*catch e[\s\S]*end try/,
@@ -666,7 +666,7 @@ test('the address probe cannot throw on a firmware missing a transfer method, an
   assert.ok(transfer.indexOf('apiIsHttps(url)') >= 0
     && transfer.indexOf('apiIsHttps(url)') < transfer.indexOf('SetCertificatesFile'),
   'the certificate setup runs on a plain-HTTP address, where there is no certificate to configure');
-  assert.match(fn('apiReply'), /if xfer = invalid then return \{ ok: false/, 'apiReply() dots a transfer it never checked');
+  assert.match(fn('apiReplyWaits'), /if xfer = invalid then return \{ ok: false/, 'apiReplyWaits() dots a transfer it never checked');
   assert.match(fn('apiSend'), /fieldOf\(ParseJson\(got\.text\), "error", ""\)/,
     'a refused request throws away the server message, so every reason reads the same');
   // A pairing is told apart from a wrong PIN by the open status route, and the alphabet is checked first.
