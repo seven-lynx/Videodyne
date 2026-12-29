@@ -9,14 +9,15 @@ plain source; nothing is compiled.
 `src/server.js` is the only executable. `npm start`, the image's `CMD` (`Dockerfile:50`) and the desktop
 supervisor all run it, and it does three unremarkable things that shape the codebase:
 
-- it **listens at import time** (`server.js:939`), so no test may import it — which is why
+- it **listens at import time** (`server.js:942`), so no test may import it — which is why
   `guide.js`, `iptvout.js`, `popups.js` and `auth.js` export a `register…` function and are given the
   Fastify instance instead of owning it (`guide.js:5-6` explains this in the source);
 - it **opens the database at import** (`server.js:54`), so every module below it receives `db` as an
   argument and none of them opens its own;
 - it **registers the same four hooks for every route** — the auth gate (`auth.js:128`), CORS for `GET`
-  `/api/*` and `/live/*` (`server.js:68-70`), gzip above 1.4 KB (`server.js:80-84`) and a buffer
-  parser for logo uploads (`server.js:109`) — so a new route inherits the whole policy by existing.
+  `/api/*` and `/live/*` (`server.js:68-70`) and a buffer
+  parser for logo uploads (`server.js:112`). The gzip hook reads one named constant,
+  `GZIP_MIN_BYTES` (`server.js:83-89`), so a new route inherits the whole policy by existing.
 
 ## 2. The module graph, measured
 
@@ -126,57 +127,57 @@ growing another responsibility.
 | Step | Where | What it does |
 |---|---|---|
 | 1 | `server.js:54` → `db.js:187-210` | refuses a config dir on a network share, moves an older database file to `videodyne.db` and opens or creates it, sets `WAL`, `foreign_keys`, `busy_timeout`, runs the schema (`db.js:14-166`), then `migrate()` (`db.js:213`) |
-| 2 | `server.js:56-103` | Fastify instance, the CORS, HSTS and gzip `onSend` hooks, the image-body parser |
-| 3 | `server.js:87` | `initAuth` — the gate, then the six `/api/auth/*` routes |
-| 4 | `server.js:168-872` | the library, channel, schedule, settings, ad, promo and live routes |
-| 5 | `server.js:571-588`, `server.js:867`, `server.js:873` | `registerGuide`, `registerOnDemand`, `registerVod`, `registerPopups`, `registerTracks`, `registerLogodl`, `registerNetwork`, `registerSkip` and `registerIptvOut` — the modules that own their routes |
-| 6 | `server.js:879-880` | static: `public/` at `/`, `hls.js` at `/vendor/` |
-| 7 | `server.js:901-902` | creates the tmp dir and **deletes `live/` inside it from the previous run** |
-| 8 | `server.js:914` | `ensureStarterPacks` — on a first boot only, the starter packs and their channels, before the bind |
-| 9 | `server.js:939` | listens on `cfg.host:PORT` — `127.0.0.1` unless `VIDEODYNE_HOST` (`config.js:127`) says otherwise; a bind failure is the one fatal error |
-| 10 | `server.js:983-990` | `detectHw`, `probeFilters`, first `ensureSchedule`, resume `processAds`, prune the TTS cache |
-| 11 | `server.js:998` | a scan 20 s after boot when `scanOnStartup` is on and a library exists |
+| 2 | `server.js:56-106` | Fastify instance, the CORS, HSTS and gzip `onSend` hooks, the image-body parser |
+| 3 | `server.js:90` | `initAuth` — the gate, then the six `/api/auth/*` routes |
+| 4 | `server.js:171-875` | the library, channel, schedule, settings, ad, promo and live routes |
+| 5 | `server.js:574-591`, `server.js:870`, `server.js:876` | `registerGuide`, `registerOnDemand`, `registerVod`, `registerPopups`, `registerTracks`, `registerLogodl`, `registerNetwork`, `registerSkip` and `registerIptvOut` — the modules that own their routes |
+| 6 | `server.js:882-883` | static: `public/` at `/`, `hls.js` at `/vendor/` |
+| 7 | `server.js:904-905` | creates the tmp dir and **deletes `live/` inside it from the previous run** |
+| 8 | `server.js:917` | `ensureStarterPacks` — on a first boot only, the starter packs and their channels, before the bind |
+| 9 | `server.js:942` | listens on `cfg.host:PORT` — `127.0.0.1` unless `VIDEODYNE_HOST` (`config.js:127`) says otherwise; a bind failure is the one fatal error |
+| 10 | `server.js:986-993` | `detectHw`, `probeFilters`, first `ensureSchedule`, resume `processAds`, prune the TTS cache |
+| 11 | `server.js:1001` | a scan 20 s after boot when `scanOnStartup` is on and a library exists |
 
 Two self-tests run before the bind and report through `GET /api/status`: `sqliteProbe` opens a
-throw-away database (`server.js:882`, `db.js:177-184`) and exits 1 if the runtime cannot, and
-`binFound` stats `ffmpeg`, `ffprobe`, `yt-dlp` and Piper on PATH (`server.js:895`) so a missing
+throw-away database (`server.js:885`, `db.js:177-184`) and exits 1 if the runtime cannot, and
+`binFound` stats `ffmpeg`, `ffprobe`, `yt-dlp` and Piper on PATH (`server.js:898`) so a missing
 binary is a line on the Diagnostics tab rather than a silent skip.
 
-The scan itself (`server.js:115-159`) is serialised through a queue: a scan in progress takes new
+The scan itself (`server.js:118-162`) is serialised through a queue: a scan in progress takes new
 requests into a set and runs once more when it finishes, which is why pressing Scan twice does not
 start two probes of the same file.
 
 ## 5. The lifetime of one channel
 
-1. A viewer asks for `/live/:id/index.m3u8` (`server.js:818`). If no `Broadcaster` (`broadcaster.js:206`) exists for that
+1. A viewer asks for `/live/:id/index.m3u8` (`server.js:821`). If no `Broadcaster` (`broadcaster.js:206`) exists for that
    channel, the request waits 250 ms and then for a cold-start slot — at most
-   `MAX_COLD_STARTS = 3` channels may be spinning up at once (`server.js:814-815`), so surfing does
+   `MAX_COLD_STARTS = 3` channels may be spinning up at once (`server.js:817-818`), so surfing does
    not start six encoders.
 2. `b.touch(viewer)` records the viewer; the request then waits up to 9 s for two segments, or 25 s
-   for one (`server.js:840`), touching the viewer while it waits so the idle timer cannot stop the
+   for one (`server.js:843`), touching the viewer while it waits so the idle timer cannot stop the
    encoder that is starting for it.
 3. `broadcaster.js` spawns `ffmpeg`, writes 4-second segments (`SEG_SECONDS`) into a per-instance
    folder, keeps 10 seconds buffered ahead of wall clock (`LEAD`) and advertises 6 segments
    (`WINDOW`).
 4. Every segment request is `/live/:id/:seg` with a name matched against `^r\d+_\d+\.ts$`
-   (`server.js:856-859`) — a name the channel does not have is a 404, never a path traversal.
+   (`server.js:859-862`) — a name the channel does not have is a 404, never a path traversal.
 5. A viewer leaves by `POST /live/:id/stop` or by the connection closing; the broadcaster's own
    25-second reaper (`broadcaster.js:254-258`) both deletes segments older than 25 s and stops the
    encoder when no viewer has been seen for 25 s.
-6. `SIGTERM`/`SIGINT` stops every broadcaster and exits (`server.js:1001-1002`), so a container restart
+6. `SIGTERM`/`SIGINT` stops every broadcaster and exits (`server.js:1004-1005`), so a container restart
    does not leave orphan encoders.
 
 ## 6. Timers and background work
 
 | What | Period | Where |
 |---|---|---|
-| schedule top-up | 10 min | `server.js:987` → `ensureSchedule` |
-| auto-scan check | 60 s | `server.js:998-1003` |
-| TTS cache prune (3 days) | 6 h | `server.js:989` → `tts.js:248` |
-| certificate re-read | 60 s | `server.js:979` → `tls.js rereadTls`, so a renewal needs no restart |
+| schedule top-up | 10 min | `server.js:990` → `ensureSchedule` |
+| auto-scan check | 60 s | `server.js:1001-1006` |
+| TTS cache prune (3 days) | 6 h | `server.js:992` → `tts.js:248` |
+| certificate re-read | 60 s | `server.js:982` → `tls.js rereadTls`, so a renewal needs no restart |
 | narration/stream pre-warm | 15 s | `broadcaster.js:266` |
 | segment + viewer reaper | 5 s check, 25 s cutoff | `broadcaster.js:254-258` |
-| live-stream health check | on demand and after a scan | `server.js:147`, `:606` → `iptv.js` |
+| live-stream health check | on demand and after a scan | `server.js:150`, `:606` → `iptv.js` |
 
 Every timer is `setInterval` on the event loop, none is `unref`d — that is why the process stays alive
 between requests, and why a timer that throws is caught at its own call site rather than at the top.
