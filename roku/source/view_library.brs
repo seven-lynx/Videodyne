@@ -144,10 +144,10 @@ sub drawLibRails(g as object, t as object)
         end if
         return
     end if
-    lastRow = m.libRows.Count() - 3
+    lastRow = m.libRows.Count() - 2
     if lastRow < 0 then lastRow = 0
     y = 300
-    first = clampInt(m.libCursor.row - 1, 0, lastRow)
+    first = clampInt(m.libCursor.row, 0, lastRow)
     for i = 0 to 2
         row = first + i
         if row >= m.libRows.Count() then exit for
@@ -161,7 +161,7 @@ sub drawLibRails(g as object, t as object)
             drawLibTile(g, t, tile, x, y + 34, 200, 300, selected)
             x = x + 216
         end for
-        y = y + 360
+        y = y + layoutRailsPitch()
     end for
     mkLine(g, 96, 1010, 1728, 34, "Left / Right a title  -  Up / Down a shelf  -  OK opens  -  Options sees all  -  Back", 18, t.dim)
 end sub
@@ -175,11 +175,11 @@ sub drawLibTile(g as object, t as object, tile as dynamic, x as dynamic, y as dy
     end if
     if selected then mkBorder(g, x - 3, y - 3, w + 6, h + 6, t.selLine, 4)
     title = textOf(fieldOf(tile, "title", ""))
-    mkLine(g, x, y + h + 6, w, 40, title, 20, t.txt)
+    mkLabel(g, x, y + h + 6, layoutCaptionWidth(), layoutCaptionHeight(), title, 20, t.txt)
     position = Int(fieldOf(tile, "position", 0))
     duration = Int(fieldOf(tile, "duration", 0))
     if position > 0 and duration > 0 then
-        mkBar(g, x, y + h + 52, w, 8, vodFraction(position, duration), t.dim, t.accent)
+        mkBar(g, x, y + h + 6 + layoutCaptionHeight(), w, 8, vodFraction(position, duration), t.dim, t.accent)
     end if
 end sub
 
@@ -195,7 +195,7 @@ sub drawLibGrid(g as object, t as object)
         if chip.kind = "sort" and chip.value = m.libScope.sort then label = "[" + label + "]"
         if chip.kind = "type" and chip.value = m.libScope.type then label = "[" + label + "]"
         if chip.kind = "genre" and chip.value = m.libScope.genre then label = "[" + label + "]"
-        w = Len(label) * 11 + 34
+        w = layoutChipWidth(label)
         if x + w > 1824 then exit for
         if m.libChipZone and i = m.libChip then
             mkRect(g, x, y, w, 40, t.sel)
@@ -252,7 +252,7 @@ sub drawLibDetail(g as object, t as object)
         ax = x
         for i = 0 to m.libActions.Count() - 1
             label = libActionLabel(i)
-            cw = Len(label) * 13 + 44
+            cw = layoutButtonWidth(label)
             on = i = m.libAction
             fill = t.cell
             if on then fill = t.sel

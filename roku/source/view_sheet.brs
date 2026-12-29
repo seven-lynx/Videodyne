@@ -77,16 +77,16 @@ sub renderSheet()
     else
         for i = 0 to actions.Count() - 1
             label = sheetActionLabel(i)
-            cw = Len(label) * 14 + 52
+            cw = layoutButtonWidth(label)
             on = i = g.sel
             fill = t.cell
             if on then fill = t.sel
             mkRect(layer, ax, ay, cw, 54, fill)
             if on then mkBorder(layer, ax, ay, cw, 54, t.selLine, 3)
             if on then
-                mkLine(layer, ax + 20, ay, cw - 28, 54, label, 22, t.selTxt)
+                mkLine(layer, ax + 20, ay, cw - 40, 54, label, 22, t.selTxt)
             else
-                mkLine(layer, ax + 20, ay, cw - 28, 54, label, 22, t.txt)
+                mkLine(layer, ax + 20, ay, cw - 40, 54, label, 22, t.txt)
             end if
             ax = ax + cw + 14
         end for

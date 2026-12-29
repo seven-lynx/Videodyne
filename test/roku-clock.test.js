@@ -60,9 +60,15 @@ test('the ruler boxes hold the 12-hour tick', () => {
   // The width is the argument before `lineFor(16)`, which the tick's own call already carries.
   const calls = [...guide.matchAll(/mkLine\([^\n]*"\| " \+ clockText\([^\n]*/g)];
   assert.equal(calls.length, 2, 'source/view_guide.brs has no two ruler ticks to size');
+  const layout = read('roku/source/layout.brs');
+  const named = layout.match(/function layoutTickWidth\(\) as integer\s*\r?\n\s*return (\d+)/);
+  assert.ok(named, 'source/layout.brs has no layoutTickWidth(), so the tick box is a literal again');
+  assert.ok(Number(named[1]) >= RULER_NEED,
+    `layoutTickWidth() is ${named[1]} px and "| 12:30 PM" needs ${RULER_NEED}`);
   for (const [call] of calls) {
-    const box = Number(/,\s*(\d+),\s*lineFor\(/.exec(call)[1]);
-    assert.ok(box >= RULER_NEED, `a ruler tick is drawn in ${box} px and needs ${RULER_NEED} for "| 12:30 PM"`);
+    if (/layoutTickWidth\(\)/.test(call)) continue;
+    const box = /,\s*(\d+),\s*lineFor\(/.exec(call);
+    assert.ok(box && Number(box[1]) >= RULER_NEED, 'a ruler tick is drawn in a literal box that is too narrow');
   }
 });
 
