@@ -22,6 +22,11 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `ec5d1bd` | 2026-12-28 | `show: 291-firetv-loading-splash` | brand/splash: the approved splash on the TV, the web and the Roku |
+| `5e80229` | 2026-12-28 | `show: 294-firetv-safe-area` | feat/tv-safe-area: every TV page keeps a 5% margin from the screen edge |
+| `5ca42fd` | 2026-12-28 | `show: 293-firetv-music-video-ok` | feat/station-ok: a short OK tunes the station and a held OK opens its card |
+| `576eceb` | 2026-12-28 | `show: 292-firetv-ondemand-back` | feat/ondemand-back: two presses to the guide, and a Back to guide chip |
+| `d329bfb` | 2026-12-28 | `no plan: hotfix` | docs/commit-log: the row for the 170 squash (#469) |
 | `c884bc8` | 2026-12-28 | `show: 170-roku-guide-key-cost/01-the-strip-key-stops-walking` | 170-roku-guide-key-cost/01-the-strip-key-stops-walking: a Roku row move no longer walks the channel list ten times (#469) |
 | `fbb5323` | 2026-12-28 | `show: 169-roku-clock-status-library/01-twelve-hour-clock` | 169-roku-clock-status-library: a Roku reads the time in 12-hour, drops a stale failure line, and paints its library after Options (#468) |
 | `833463c` | 2026-12-28 | `show: 168-beta-pool-latest-fixes/01-desktop-beta-already-connected` | feat(desktop): a build can carry the profile a first run writes (#467) |
