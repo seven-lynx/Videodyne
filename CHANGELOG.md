@@ -50,7 +50,7 @@ here.
   lines (and no text is drawn under 96 px), and the library paints two shelves on a derived 420 px pitch.
   The guide shows 2h32m instead of 3h because the plate took the width. Proved by `roku-label-fit.test.js` and
   the Roku client tests.
-- **A Fire TV guide cell keeps its programme title, and the header keeps clear of the clock.** A cell cut its
+- **A Fire TV guide cell keeps its program title, and the header keeps clear of the clock.** A cell cut its
   title at one line (`Linki...`, `Flo Rid...` in the owner's beta 18 screenshot), and a long header title ran
   under the clock at the header's top end. A title now takes two lines when it must and the subtitle is drawn
   only when the title settled on one; the header's text column stops 96 dp short of the clock. Proved by
@@ -154,14 +154,14 @@ here.
 
 - **The station page sorts a channel's tracks once per window, not once per row per tick.** `MusicPage` asked
   for every visible station's cells inside composition, and the key handler asked again; each call flattened,
-  clipped and sorted that channel's programmes, and every box formatted its own start time. The boxes are now
+  clipped and sorted that channel's programs, and every box formatted its own start time. The boxes are now
   cached per (channel, window) and shared by the paint and the key handler, each box derives its past/now from
   the clock instead of re-running the page, and a start label is formatted once per start in the window.
   Proved by `android\gradlew.bat -p android :app:testTvDebugUnitTest`.
 
 - **The TV's first frame no longer waits for the view model to open the disk and the player.** The constructor
   read the download index, parsed the catalog asset, built a fourteen-hour guide on a fresh install and
-  constructed the ExoPlayer, all inside the first composition. The constructor now keeps state initialisation,
+  constructed the ExoPlayer, all inside the first composition. The constructor now keeps state initialization,
   the index read, the catalog parse and the guide build run off the main thread, and the player is built at the
   first tune behind the guide's loading state. Proved by
   `android\gradlew.bat -p android :app:testTvDebugUnitTest`.
@@ -183,7 +183,7 @@ here.
 
 - **A TV key no longer waits for the JSON to be parsed.** The API read its bytes off the main thread but parsed
   them wherever the caller was, which is the view model's main dispatcher: a fourteen-hour guide, a screen of
-  rails or a page of two hundred catalogue rows was decoded inside a frame, on the first screen and on every
+  rails or a page of two hundred catalog rows was decoded inside a frame, on the first screen and on every
   chip change. The read and the parse are now one block on the IO dispatcher, so the frame that asked for an
   answer does not wait for it to be understood. Proved by
   `android\gradlew.bat -p android :app:testTvDebugUnitTest`.
@@ -834,13 +834,13 @@ here.
   at `?r=a0`, `?r=a1` and so on beside the video at `?r=v`; every rendition's segments are trimmed on
   the same schedule. Proved by `npm test` (`test/live-renditions.test.js`).
 - **Five Signature packs leave the shelf instead of airing as stubs.** `roy-rogers`, `cisco-kid`,
-  `annie-oakley`, `one-step-beyond` and `open-movies` cannot reach 15 programmes and 8 hours from the
+  `annie-oakley`, `one-step-beyond` and `open-movies` cannot reach 15 programs and 8 hours from the
   public-domain and Creative Commons material the archive holds; their modules, ids and rows stay on
   disk and an install that already added one keeps airing it, while `PACKS` no longer offers them to
   fresh installs. Proved by `npm test`.
 - **Eight Signature packs now fill an evening.** `screwball`, `midnight-gothic`, `matinee`,
   `lone-star-westerns`, `slapstick`, `cliffhanger`, `robin-hood` and `sherlock-holmes` each carry at
-  least 15 programmes and 8 hours of public-domain films, shorts or episodes, so the shelf no longer
+  least 15 programs and 8 hours of public-domain films, shorts or episodes, so the shelf no longer
   offers a stub; `node tools/starter.mjs --pack <id>` resolves every row against archive.org. Proved
   by `npm test`.
 
