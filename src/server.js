@@ -78,8 +78,11 @@ app.addHook('onSend', async (req, reply, payload) => {
 });
 // JSON answers (the guide is the big one: every programme of every channel with its description) are sent gzipped to clients that accept it
 const gzip = promisify(zlib.gzip);
+// The size below which a JSON answer is not worth compressing. `docs/API.md` states this figure, and
+// `test/api-docs-gzip.test.js` folds the sentence to it, so change both or the case goes red.
+const GZIP_MIN_BYTES = 1400;
 app.addHook('onSend', async (req, reply, payload) => {
-  if (typeof payload !== 'string' || payload.length < 1400 || !/\bgzip\b/.test(String(req.headers['accept-encoding'] || ''))) return payload;
+  if (typeof payload !== 'string' || payload.length < GZIP_MIN_BYTES || !/\bgzip\b/.test(String(req.headers['accept-encoding'] || ''))) return payload;
   if (!String(reply.getHeader('content-type') || '').startsWith('application/json') || reply.getHeader('content-encoding')) return payload;
   reply.header('Content-Encoding', 'gzip').header('Vary', 'Accept-Encoding');
   return gzip(payload, { level: 4 });

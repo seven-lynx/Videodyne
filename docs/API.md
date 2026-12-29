@@ -19,7 +19,7 @@ out is not a guess and is never counted. The count is per address, so one scanne
 
 ## Good to know
 
-- JSON answers over about 1.4 KB are gzipped for clients that send `Accept-Encoding: gzip` (the guide shrinks about 20 times). Browsers, Android and most HTTP libraries do this on their own.
+- JSON answers over 1.4 KB are gzipped for clients that send `Accept-Encoding: gzip` (the guide shrinks about 20 times). The threshold is `GZIP_MIN_BYTES` in `src/server.js` and `test/api-docs-gzip.test.js` holds this figure to it. Browsers, Android and most HTTP libraries do this on their own.
 - `GET` requests to `/api/*` and `/live/*` carry `Access-Control-Allow-Origin: *`, so a page served from another origin can read the guide and streams. Nothing that changes data is opened up.
 
 | Method & path | Notes |

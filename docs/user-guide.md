@@ -125,7 +125,7 @@ and --version probes.
 Terms, one line each (docs/GLOSSARY.md; the file that decides each):
 
 - **library** - a scan root: a folder, an IPTV playlist, or one media-server
-  view; 13 types (server.js:215, scanner.js:179-188).
+  view; 13 types (server.js:218, scanner.js:179-188).
 - **item** - one playable file; kind in episode, movie, track, musicvideo, clip,
   talk (db.js:35-45).
 - **show** - a series as its tvshow.nfo describes it (db.js:29-34).
@@ -153,7 +153,7 @@ Terms, one line each (docs/GLOSSARY.md; the file that decides each):
   %APPDATA%\Videodyne on Windows; config.js:48): one SQLite file videodyne.db
   (WAL, foreign_keys=ON), plus covers/, ads/, logos/, voices/, tts/
   (OPERATIONS.md "Backup and restore"). Live HLS segments live in VIDEODYNE_TMP
-  and are wiped at boot (server.js:902, ENVIRONMENT.md).
+  and are wiped at boot (server.js:905, ENVIRONMENT.md).
 - **Database**: 19 tables, each owned by one module; settings are one row per
   key; times are Unix seconds (UTC); JSON lives in TEXT columns
   (DATA-MODEL.md:1-2).

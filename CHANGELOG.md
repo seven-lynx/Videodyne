@@ -11,6 +11,11 @@ here.
 
 ## [Unreleased]
 
+- **The gzip threshold `docs/API.md` states is now the constant the server reads.** The sentence said
+  "over about 1.4 KB", and the figure was a literal inline in the gzip hook with nothing holding the two
+  together; it is `GZIP_MIN_BYTES` in `src/server.js` now, and `test/api-docs-gzip.test.js` fails when the
+  sentence and the constant disagree. The size itself is unchanged - a JSON answer over 1.4 KB is gzipped.
+
 - **The footer strip says **Enter** opens the program, not that it watches one.** Since the guide's
   row started opening the program's card, Enter asks about the program and the card's own Enter
   watches it; the strip kept the old word for three weeks and now reads "program", which is what the
