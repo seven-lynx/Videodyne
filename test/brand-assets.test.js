@@ -74,7 +74,7 @@ test('drift names the copy that has to be regenerated', () => {
   const { drift } = check(doctored);
   assert.equal(drift.length, 2, drift.join('\n'));
   assert.match(drift[0], /public\/img\/icon\.png is 256x256, the master wants 512x512/);
-  assert.match(drift[1], /public\/img\/logo\.png is 400x123 \(\d+ B\), not Images\/Assets\/5\.png byte for byte/);
+  assert.match(drift[1], /public\/img\/logo\.png is 400x105 \(\d+ B\), not Images\/Assets\/5\.png byte for byte/);
 });
 
 test('a master that is missing, and a file that is not a PNG, are drift and not a crash', () => {
@@ -87,7 +87,7 @@ test('a master that is missing, and a file that is not a PNG, are drift and not 
 });
 
 test('pngSize reads the header and refuses anything that is not a PNG', () => {
-  assert.deepEqual(pngSize(read('Images/Assets/3.png')), { width: 1200, height: 370 });
+  assert.deepEqual(pngSize(read('Images/Assets/3.png')), { width: 1200, height: 316 });
   assert.throws(() => pngSize(Buffer.from('GIF89a and then some padding bytes')), /not a PNG/);
   assert.throws(() => pngSize(Buffer.alloc(8)), /not a PNG/);
 });

@@ -11,6 +11,12 @@ here.
 
 ## [Unreleased]
 
+- **The artwork is the approved orange set everywhere it still showed teal.** The README hero and
+  feature strip, the web header mark, the player's no-signal card, the four feature cards and the social
+  preview now carry the orange mark, the navy plate and the brand's three colors. The logo master is
+  1200x316 instead of 1200x370, because the header sets the image by height and the new canvas draws the
+  mark at 28.4 px instead of 23.7; `public/img/logo.png` follows at 400x105. The repository's social
+  preview is uploaded by hand in its settings, so the master lands here and the upload is the owner's.
 - **The TV chip keeps an interview channel.** Its comment said clips and interviews sit with TV, but the
   predicate named only `tv` and `clips`, so a `talk_interviews` channel that was not a radio station reached
   no chip but All. The predicate now carries the kind the comment names, and `ChannelFilterTest` holds it.
