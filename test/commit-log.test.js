@@ -21,7 +21,7 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LOG = path.join(root, 'docs', 'commit-log.md');
 
 // The same source list the gate uses. A commit outside it changes nothing a reader resumes from.
-const SOURCE = ['src', 'public', 'android', 'desktop', 'tools', 'docs',
+export const SOURCE = ['src', 'public', 'android', 'desktop', 'tools', 'docs',
   'package.json', 'Dockerfile', 'docker-compose.yml'];
 
 const CLAIM = /^`(?:show|plan): [^`]+`$|^`?no plan: (?:local-only|release|gate-edit|fix-found|hotfix)`?$/;
