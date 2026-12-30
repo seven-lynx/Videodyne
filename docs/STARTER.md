@@ -14,7 +14,7 @@ holds whatever its uploaders put there, including restorations of films that are
 their original form and copyrighted in the transfer. An allowlist with a recorded basis per row is
 the only version of this that can be defended.
 
-**A pack is a channel, not a shelf.** The On Demand catalogue leaves `starter` libraries out: its rows
+**A pack is a channel, not a shelf.** The On Demand catalog leaves `starter` libraries out: its rows
 are archive.org URLs, and `/vod/` serves a path inside a library root, so a pack row would be a card
 with no plot, no verdict and no Play. A pack's films and episodes are watched on the channel they air
 on, or in the app that carries its own catalog (`The catalog a client carries`, below) - never as an

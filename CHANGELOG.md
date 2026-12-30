@@ -53,9 +53,9 @@ here.
 
 - **On Demand is the owner's library again, not the last starter pack to sync.** A pack's rows carry an
   archive.org URL as their path, so `/vod/` has no mode for one and the card offers Add to Watchlist and no
-  Play; the catalogue drew them anyway and, because "recently added" sorts on the row's insert order, the
+  Play; the catalog drew them anyway and, because "recently added" sorts on the row's insert order, the
   pack synced last sat at the head of the rail. A starter pack is a channel, and `starter` libraries are now
-  left out of the catalogue: 126 blank tiles leave the shelf, and the Recently Added rail is what the scan
+  left out of the catalog: 126 blank tiles leave the shelf, and the Recently Added rail is what the scan
   last added to the owner's own folders. Nothing about a pack's channel, its guide entry or the app's own
   catalog changes.
 
