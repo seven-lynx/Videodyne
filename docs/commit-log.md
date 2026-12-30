@@ -23,6 +23,11 @@ A claim is one of `show: <segment>/<step>`, `plan: <key>` or `no plan: <kind>`, 
 tokens section 7 defines. A row already here is kept verbatim by a refill, so a kind and a reason a
 person wrote are never overwritten by a subject line.
 
+The pre-push hook prints the row for each unclaimed commit, and its claim is read from the record rather
+than left as a shape: a `done` event whose `landed` is a prefix of the commit's sha names that step, so
+the printed row carries the real `show:` claim. A commit no landed step names prints `show: <?>` and a
+line saying to run `rundown status` - a question, never a placeholder a person might paste.
+
 | Commit | Date | Claim | What |
 |---|---|---|---|
 | `6c01480` | 2026-12-30 | `show: 158-roku-key-lag/11-the-strip-walk-stops-counting` | a chip change filters the list once, and the bar is not rebuilt |

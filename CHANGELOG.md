@@ -11,6 +11,12 @@ here.
 
 ## [Unreleased]
 
+- **The pre-push hook names the step a commit belongs to.** A commit with no row printed
+  `` `show: <segment>/<step>` `` as its claim, and that placeholder is what a person pasted - so the log
+  held a literal `<segment>/<step>` where a claim belongs (a refused tag push on 0.8.0 hit it). The row now
+  carries the step whose `done` landed the commit; a commit no landed step names prints `show: <?>` and the
+  command that finds the claim. `test/commit-log-hook.test.js` runs the hook against a fixture log and
+  asserts both rows.
 - **The Roku guide repaints only what a chip change can show.** Build 48 left 134-273 ms on a strip move
   and 39-132 ms of it in the paint, where the presses that kept the page cost 8 and 66 ms. The bar's
   section key read every chip's label *with its count*, so a chip change whose chips looked the same
