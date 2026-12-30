@@ -419,8 +419,13 @@ test('a station row shows its whole number and truncates only the name', () => {
   assert.ok(name, 'the name is not placed after the number and given the plate\'s name column');
   const plate = draw.match(/^function drawPlateName\([\s\S]*?\r?\nend function/m);
   assert.ok(plate, 'source/view_guide.brs has no drawPlateName(), so the name column is drawn twice');
-  assert.match(plate[0], /mkLabel\(g, nameX, y \+ 2, layoutPlateNameWidth\(\),/,
+  // The plate emits its lines through the one function that places a name - for the row's plate and for
+  // the cursor's, so the two cannot disagree - and it walks the name once for both the split and the width.
+  assert.match(plate[0], /mkPlateLines\(g, x \+ 10 \+ numW \+ 6, y, text, at, width, color, rowH\)/,
     'the name is not placed after the number and given the plate\'s name column');
+  const place = draw.match(/^function placePlateName\([\s\S]*?\r?\nend function/m);
+  assert.ok(place, 'source/view_guide.brs has no placePlateName(), so the plate has no shared placement');
+  assert.match(place[0], /mkPlateLines\(/, 'placePlateName() no longer emits the plate\'s lines');
   // A four-digit number, the widest a station carries, fits the column it asks for; the 480 px plate
   // leaves 348 for a name that wraps to two lines (the label-fit review, section 3.4).
   const widest = 4;

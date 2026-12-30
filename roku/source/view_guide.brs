@@ -42,7 +42,7 @@ sub renderGuide()
     ' change, or Up into the strip - writes the overlay and leaves the bar's nodes alone.
     if ks.strip <> m.guideKeys.strip then
         clearGroup(m.guideChips)
-        drawChips(m.guideChips, t)
+        drawChips(m.guideChips, t, guideStripFirst())
         clearGroup(m.guideChipSel)
         drawChipSel(m.guideChipSel, t)
         m.guideKeys.strip = ks.strip
@@ -170,13 +170,15 @@ function guideStripSelKey(base as string, stripIdx as integer, stripFocus as boo
     return base + "|" + stripIdx.ToStr() + "|" + guideFlag(stripFocus)
 end function
 
-' Every chip's label in one string, which is the bar's key: guideChipLabel() asks the channel list for a
-' count, and that count is what the bar draws.
+' Every chip's label in one string, which is the bar's key: the label is what the bar draws, and the count
+' the label carries is guideChipLabel()'s to add there. The key once read the label with its count, and a
+' count moves whenever the page's list moves - so a chip change with the same chips drew an identical bar by
+' emptying and refilling every chip node first, in the paint that build 48's numbers name.
 function guideStripText(chips as object) as string
     text = ""
     i = 0
     while i < chips.Count()
-        text = text + guideChipLabel(chips[i]) + ";"
+        text = text + chips[i].label + ";"
         i = i + 1
     end while
     return text
@@ -190,7 +192,7 @@ function guideStripFirst() as integer
     return guideChipStart(guideChipRoom(), clampInt(m.stripIdx, 0, m.chips.Count() - 1))
 end function
 
-sub drawChips(g as object, t as object)
+sub drawChips(g as object, t as object, start as integer)
     chips = m.chips
     if chips.Count() = 0 then return
     x = guidePadX()
@@ -210,7 +212,7 @@ sub drawChips(g as object, t as object)
     room = guideChipRoom()
     limit = cursor + room
     focus = clampInt(m.stripIdx, 0, chips.Count() - 1)
-    i = guideChipStart(room, focus)
+    i = start
     while i < chips.Count()
         chip = chips[i]
         cw = guideChipWidth(chip)
@@ -534,6 +536,8 @@ sub drawRow(g as object, t as object, row as dynamic, x as dynamic, y as dynamic
     numW = guideNumberWidth()
     mkLine(g, x + 10, y + 2, numW, rowH - 4, ch.number.ToStr(), 22, numberColor)
     lines = drawPlateName(g, x, y, numW, ch.name, nameColor, t.flat, rowH)
+    ' the row this plate belongs to, so the cursor can tell its own row's answer from a row scrolled under it
+    m.plateRow = row
     ' A music or radio row is the band's: its own scale, and one box per track rather than one per
     ' half-hour programme. The plate says which medium the row is on, because the axis under it is no
     ' longer the ruler's - unless the name needed its second line and took that room, which is the
@@ -555,14 +559,41 @@ end sub
 function drawPlateName(g as object, x as dynamic, y as dynamic, numW as dynamic, name as string, color as dynamic, flat as boolean, rowH as dynamic) as integer
     text = name
     if flat then text = UCase(text)
-    nameX = x + 10 + numW + 6
-    at = layoutPlateNameSplit(text)
+    ' One walk of the name: the split answers whether it needs a second line, and the width the one line is
+    ' placed in is walked once here rather than again by the caller. The row keeps both, keyed by the row
+    ' it drew, for its cursor - a cursor over any other row reads no match and walks its own name.
+    at = layoutTitleSplit(text, layoutPlateNameWidth())
+    width = layoutTextW(text, 20)
+    m.plateY = y
+    m.plateName = text
+    m.plateSplit = at
+    m.plateWidth = width
+    m.plateColor = color
+    mkPlateLines(g, x + 10 + numW + 6, y, text, at, width, color, rowH)
+    return plateLines(at)
+end function
+
+' The plate's name at a split the caller already took: one line for 0, two otherwise, each placed inside
+' the column. drawPlateName() reads the split for every row's plate, and the cursor's plate is the same name
+' at the same x and y - so the row keeps its answer and the cursor reads it instead of walking the name
+' a second time for the row it is on.
+function placePlateName(g as object, x as dynamic, numW as dynamic, y as dynamic, text as string, at as integer, width as integer, color as dynamic, rowH as dynamic) as integer
+    mkPlateLines(g, x + 10 + numW + 6, y, text, at, width, color, rowH)
+    return plateLines(at)
+end function
+
+' The plate's name placed, given its width: one label for a split of 0, two lines at the split otherwise.
+sub mkPlateLines(g as object, nameX as dynamic, y as dynamic, text as string, at as integer, width as integer, color as dynamic, rowH as dynamic)
     if at = 0 then
         mkLabel(g, nameX, y + 2, layoutPlateNameWidth(), rowH - 4, text, 20, color)
-        return 1
+        return
     end if
     mkLine(g, nameX, y + 12, layoutPlateNameWidth(), lineFor(20), Left(text, at - 1), 20, color)
     mkLine(g, nameX, y + 46, layoutPlateNameWidth(), lineFor(20), Mid(text, at + 1), 20, color)
+end sub
+
+function plateLines(at as integer) as integer
+    if at = 0 then return 1
     return 2
 end function
 
@@ -708,8 +739,10 @@ sub drawRowCells(g as object, t as object, ch as object, row as dynamic, x0 as d
         ' only when the title is one line - two lines of 34 are 68 of the row's 88.
         if textW >= 96 then
             title = textOf(fieldOf(p, "title", ""))
-            wide = layoutTextW(title, 20) > textW
-            if wide then
+            ' One walk of the title decides both questions: it fits one line and is placed on it, or it is
+            ' wider and takes two. The cell used to walk it here and the split walked it again, on every cell
+            ' of every row of every page - the row draw is the pass build 48's numbers name.
+            if layoutTextW(title, 20) > textW then
                 mkLabel(g, left + pad, y + 6, textW, 68, title, 20, textColor)
             else
                 mkLine(g, left + pad, y + 8, textW, lineFor(20), title, 20, textColor)
@@ -766,7 +799,17 @@ sub drawGuideSelection(g as object, t as object)
             nameColor = t.txt
         end if
         mkLine(g, pad + 10, y + 2, numW, rowH - 4, ch.number.ToStr(), 22, numColor)
-        lines = drawPlateName(g, pad, y, numW, ch.name, nameColor, t.flat, rowH)
+        text = ch.name
+        if t.flat then text = UCase(text)
+        ' The row draw placed this name a moment ago, in the same clock: its split and its width are kept
+        ' with the plate it drew, so the cursor over that row places the same two lines without walking the
+        ' name again. The key is the row, so a cursor that moved and left a different name at this y - the
+        ' rows scrolled under it - reads no match and takes its own split below.
+        if m.plateRow = row and m.plateY = y and m.plateName = text and m.plateColor = nameColor then
+            lines = placePlateName(g, pad, numW, y, text, m.plateSplit, m.plateWidth, nameColor, rowH)
+        else
+            lines = drawPlateName(g, pad, y, numW, ch.name, nameColor, t.flat, rowH)
+        end if
         if guideBandChannel(ch) and lines = 1 then mkLine(g, pad + 10, y + rowH - lineFor(16) - 4, plateW - 20, lineFor(16), UCase(guideMedium(ch)), 16, numColor)
     end if
     if m.selProg = invalid then return

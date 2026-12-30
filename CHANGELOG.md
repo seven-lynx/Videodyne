@@ -11,6 +11,20 @@ here.
 
 ## [Unreleased]
 
+- **The pre-push hook names the step a commit belongs to.** A commit with no row printed
+  `` `show: <segment>/<step>` `` as its claim, and that placeholder is what a person pasted - so the log
+  held a literal `<segment>/<step>` where a claim belongs (a refused tag push on 0.8.0 hit it). The row now
+  carries the step whose `done` landed the commit; a commit no landed step names prints `show: <?>` and the
+  command that finds the claim. `test/commit-log-hook.test.js` runs the hook against a fixture log and
+  asserts both rows.
+- **The Roku guide repaints only what a chip change can show.** Build 48 left 134-273 ms on a strip move
+  and 39-132 ms of it in the paint, where the presses that kept the page cost 8 and 66 ms. The bar's
+  section key read every chip's label *with its count*, so a chip change whose chips looked the same
+  emptied and refilled every chip node; the key is the label the bar draws now, and the paint is handed
+  the same first chip the key computed. In the row draw - the measured pass - every cell walked its title
+  twice (once for its width, once for the split) and the cursor's plate walked every row's name a third
+  time; a title is walked once, and the cursor reads the split its row already took.
+  `test/roku-strip-paint.test.js` holds the key, the walks and the shared split.
 - **A chip change on the Roku stops counting every channel.** Walking the guide's strip rebuilt the bar's
   chips on every chip change, and each rebuild asked every chip for its count - one walk of the whole
   channel list per chip, inside the key press. Build 46 measured 1298-1371 ms per strip move with

@@ -241,7 +241,7 @@ test('the strip bar and its overlay are two groups, drawn in the press', () => {
   assert.match(guide, /m\.guideChipSel = g\.CreateChild\("Group"\)/,
     'the strip has no overlay group of its own');
   const render = guide.match(/^sub renderGuide\(\)[\s\S]*?\nend sub/m)[0];
-  assert.match(render, /if ks\.strip <> m\.guideKeys\.strip then[\s\S]*?clearGroup\(m\.guideChips\)[\s\S]*?drawChips\(m\.guideChips, t\)/,
+  assert.match(render, /if ks\.strip <> m\.guideKeys\.strip then[\s\S]*?clearGroup\(m\.guideChips\)[\s\S]*?drawChips\(m\.guideChips, t, guideStripFirst\(\)\)/,
     'the bar is drawn by a key of its own');
   assert.match(render, /clearGroup\(m\.guideChipSel\)[\s\S]*?drawChipSel\(m\.guideChipSel, t\)/,
     'the overlay is not the group a cursor move empties and refills');
