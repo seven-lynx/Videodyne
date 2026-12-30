@@ -25,6 +25,7 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `5c3647d` | 2026-12-29 | `no plan: hotfix` | fix/live-hold: the reaper waits twice the window a player is handed (#512) |
 | `3dc9de3` | 2026-12-29 | `no plan: hotfix` | fix/music-cold-start: the tuning card covers a cold resolve, so a music channel tunes in (#508) |
 | `35abe39` | 2026-12-29 | `no plan: hotfix` | fix/tv-guide: a cell's two lines fit its row, and the grid keeps a bottom margin (#508) |
 | `d0e5a5b` | 2026-12-29 | `no plan: hotfix` | music: the comment cites starter.js where it sits now (#507) |
