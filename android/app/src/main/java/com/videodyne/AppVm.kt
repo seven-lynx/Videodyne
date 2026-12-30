@@ -991,14 +991,21 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         when (code) {
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_PAGE_UP -> if (repeat == 0 || repeat % 4 == 0) tune(wrap(idx + 1))
             KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_DOWN -> if (repeat == 0 || repeat % 4 == 0) tune(wrap(idx - 1))
-            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_LAST_CHANNEL -> goLastChannel()
-            // Right and OK both take you back to the guide (Right used to, until v0.6 turned it into an info key). Info has its own key.
+            // The arrows scrub the buffer, as they do on the web (`public/keymap.js` PLAYER) and on the
+            // Roku (`keys_player.brs`): a Fire TV remote carries no rewind or fast-forward key, so a seek
+            // only the media keys answer is a transport the viewer cannot reach (owner, 2026-12-30).
+            KeyEvent.KEYCODE_DPAD_LEFT -> seekBy(-30)
+            KeyEvent.KEYCODE_LAST_CHANNEL -> goLastChannel()
+            // Right is the player's other arrow. A held press repeats, so it walks back to the live edge,
+            // and seekBy's own edge rule lands there rather than past it.
+            KeyEvent.KEYCODE_DPAD_RIGHT -> seekBy(30)
+            // Info has its own key, and OK is the way back to the guide.
             KeyEvent.KEYCODE_INFO, KeyEvent.KEYCODE_BUTTON_Y ->
                 // the info key on a live channel is the track list, the key the ruling names, the way it is the
                 // file's own menu on a film. A channel that has not reported its renditions yet says so and
                 // keeps the banner up, so the press is never a picture that answers nothing
                 if (!openLiveTracks()) osdUntil = if (paused) Long.MAX_VALUE else System.currentTimeMillis() + 6000
-            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_BUTTON_A,
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_BUTTON_A,
             KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_GUIDE, KeyEvent.KEYCODE_TV_DATA_SERVICE ->
                 // a held OK cuts the advert break that is on air: a pill cannot be pressed by a pointer that
                 // does not exist, and the short press has to stay "open the guide" (64-skip S2)

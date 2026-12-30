@@ -25,6 +25,7 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `5f4bc09` | 2026-12-30 | `show: 190-firetv-proof-findings/05-the-live-player-seeks-from-the-remote` | fix/firetv-live-seek: the live player seeks from the remote |
 | `1639f39` | 2026-12-30 | `show: 190-firetv-proof-findings/01-the-cell-time-line-fits-both-borders` | fix/firetv-band-cell-lines: the music page's boxes keep their time line |
 | `6cc51c6` | 2026-12-30 | `show: 189-roku-guide-name/01-the-plate-holds-a-long-name` | fix/roku-guide: a long channel name takes the plate's second line |
 | `7c0c359` | 2026-12-30 | `no plan: fix-found` | fix/setup-channels: the channel count reads the rule its rows do |
