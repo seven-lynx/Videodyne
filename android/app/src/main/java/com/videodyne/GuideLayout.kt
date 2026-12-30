@@ -22,7 +22,9 @@ object GuideLayout {
     // A cell's two lines. Both carry their own line height because the material type scale would give a 12.5 sp
     // run of text a 24 sp line: two of those are 48 dp in a row the plan draws at about 45 dp, and the episode
     // line was sliced by the cell's bottom edge (the 2026-12-29 Fire TV proof). 14 + 13 + the 2 dp the column
-    // starts with is 29 dp, so both lines fit in every row the plan can produce.
+    // starts with is 29 dp, so both lines fit in every row the plan can produce - and in the band's fixed
+    // 46 dp row, which is the same two lines at a height the plan does not choose (the 2026-12-30 proof cut
+    // the music page's selected and live boxes, which were the two literals without these heights).
     const val CELL_TITLE = 12.5f
     const val CELL_TITLE_LINE = 14f
     const val CELL_SUB = 10.5f

@@ -409,8 +409,16 @@ private fun BandBox(t: WbtvTheme, u: Float, x: Float, w: Double, title: String, 
             .then(cellBorder(t, selected, live && !t.flat)),
     ) {
         Column(Modifier.padding(start = 6.dp * u, end = 4.dp, top = 2.dp * u)) {
-            Text(title.ifBlank { "Untitled" }, color = cellTxt(t, selected, past), fontWeight = FontWeight.Bold, fontSize = (12.5f * u).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(at, color = cellSub(t, selected), fontSize = (10.5f * u).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                title.ifBlank { "Untitled" }, color = cellTxt(t, selected, past), fontWeight = FontWeight.Bold,
+                fontSize = (GuideLayout.CELL_TITLE * u).sp, lineHeight = (GuideLayout.CELL_TITLE_LINE * u).sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                at, color = cellSub(t, selected), fontSize = (GuideLayout.CELL_SUB * u).sp,
+                lineHeight = (GuideLayout.CELL_SUB_LINE * u).sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
