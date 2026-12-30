@@ -11,6 +11,7 @@ here.
 
 ## [Unreleased]
 
+- **The user guide's EPG example no longer trips the spelling gate.** `GET /api/epg` returns a field named `programmes`, the wire key clients read, and the guide's example now carries the line marker the rule file documents for exactly that case. No API name changed; `check_rules.py` is clean again.
 - **A live channel is not stopped under a player that is still playing its buffer.** The server counts a viewer by
   the playlist request it makes, and a player keeps the segments it plays next - six 4 second ones is what the
   live window always holds, 24 seconds it can play without asking for anything. The reaper's window was 25
@@ -2461,3 +2462,4 @@ records what diverged from upstream and what was offered back, which is a differ
 a change can appear in both for different reasons. And it is not a commit log: internal churn - a
 refactor, a test, a dependency bump, a document that trued up a change already listed - earns no
 line, because a reader is trying to find out what changed for them.
+
