@@ -45,7 +45,7 @@ else reading them is a consumer.
 | `items` | one playable file: `kind` ∈ `episode`, `movie`, `track`, `musicvideo`, `clip`, `talk`, `live` | `scanner.js` | cascades from `libraries` and `shows`; deleting one cascades to `channel_items`, `programmes`, `blocks` |
 | `live_streams` | one IPTV/HLS/YouTube source: `src_kind` ∈ `hls`, `youtube`, playlist entry, with `alive` and `checked`, and the `medium` a live pack declares | `iptv.js`, `starter.js` (`medium`) | cascades from `libraries` |
 | `channels` | one station: `key` (unique), `kind`, `medium`, `auto_name`, `name_override`, `number`, `enabled`, `item_count`, `grp`, `network`, `number_locked`, `ads` | `channels.js` | cascades to `channel_items`, `programmes`, `blocks` |
-| `channel_items` | membership, `PRIMARY KEY (channel_id, item_id)` | `channels.js:695` | both sides cascade |
+| `channel_items` | membership, `PRIMARY KEY (channel_id, item_id)` | `channels.js:763` | both sides cascade |
 | `custom_channels` | one channel the owner made: the `group:` key `inferChannels` builds, its name, and the medium it is (`tv`, `movie`, `clips`, `music`) | `channels.js` (`createCustomChannel`, `setPickedSources`) | cascades to `custom_channel_sources` |
 | `custom_channel_sources` | what one of them airs: a library, a path, and whether that path is a `folder` (matched as a prefix) or one `item` (matched exactly) | `channels.js` (`writePicks`) | cascades from `custom_channels` and `libraries` |
 | `ads` | an advert, ident or bumper: `status` ∈ `pending`, `resolving`, `ready`, `error`; `kind` ∈ `all`, `tv`, `movie`, `ident` | `ads.js`, `scanner.js` (an ads library) | cascades from `libraries` |

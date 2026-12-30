@@ -14,7 +14,7 @@ program is usually several blocks — the content slices and the adverts between
 | `HORIZON_HOURS` | 14 | how far ahead every channel is planned |
 | `HISTORY_HOURS` | 2 | a channel with no schedule starts no earlier than this, so a fresh install does not backfill yesterday |
 | prune cut-off | 3 h | everything that ended earlier is deleted (`scheduler.js:612-619`) |
-| top-up | every 10 min | `server.js:990`; a broadcaster that finds a hole calls `ensureChannelSchedule` for its own channel |
+| top-up | every 10 min | `server.js:1000`; a broadcaster that finds a hole calls `ensureChannelSchedule` for its own channel |
 
 The 14-hour horizon is the reason `iptvout.js` asks for 14 hours of guide (`iptvout.js:44`): asking
 for more leaves an IPTV player's grid blank at the end.
@@ -183,5 +183,5 @@ the answer every hour.
   item query is empty (`scheduler.js:347`). A channel in the guide with nothing on it therefore
   means "every item on it is unprobed", which is a scanning problem, not a scheduling one.
 - A hole found at play time → the broadcaster calls `ensureChannelSchedule` for its own channel only
-  (`broadcaster.js:395`, via `ensureChannelSchedule`, `scheduler.js:620-626`).
+  (`broadcaster.js:560`, via `ensureChannelSchedule`, `scheduler.js:620-626`).
 

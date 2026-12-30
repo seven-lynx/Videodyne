@@ -151,7 +151,7 @@ reading the file.
 ## 7. IPTV libraries
 
 An `iptv` library is a playlist URL, a single HLS stream, a YouTube live link or a playlist file
-(`server.js:255-264`). `syncIptvLibrary` writes one `live_streams` row per entry with its
+(`server.js:255-264`). The writer is `syncIptvLibrary` (`iptv.js:57`): it writes one `live_streams` row per entry with its
 `group-title` as `grp`, its logo and `tvg-id`; `alive` and `checked` are filled by the health check
 (`iptv.js`), and only working streams become channels. A large playlist enables the first 80 working
 channels by default.
