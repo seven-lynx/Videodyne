@@ -38,5 +38,32 @@ class ChannelFilter(val id: String, val label: String, val test: (Channel) -> Bo
         }
 
         fun byId(id: String) = if (id.startsWith("g:")) group(id.removePrefix("g:")) else entries.firstOrNull { it.id == id } ?: ALL
+
+        /**
+         * The chip a rebuilt channel list keeps, given the one in force.
+         *
+         * The chip belongs to the viewer who chose it: a scan that comes back without the studio channels
+         * the Networks page draws, or a library setting that drops a group, is news about the list and not
+         * the viewer's. So a rebuild keeps the chip, and a page the list no longer holds is drawn empty and
+         * named by the strip, one press from a page that does hold. The first load is the one exception,
+         * because the chip arrives from preferences and may name a page this household's list never had -
+         * and All is only the answer while All holds a channel, since a station does not live there.
+         */
+        fun restored(on: ChannelFilter, all: List<Channel>, initial: Boolean): ChannelFilter {
+            if (!initial || all.any(on.test)) return on
+            return when {
+                all.any(ALL.test) -> ALL
+                all.any(MUSIC.test) -> MUSIC
+                all.any(RADIO.test) -> RADIO
+                else -> ALL
+            }
+        }
+
+        /**
+         * Whether the strip draws a chip: the page All, one that holds a channel, or the one in force. A
+         * guide whose strip has no chip on it cannot say what it is filtered by, and reads as a page the
+         * viewer never chose.
+         */
+        fun shown(chip: ChannelFilter, on: ChannelFilter, holds: Boolean) = chip == ALL || chip == on || holds
     }
 }

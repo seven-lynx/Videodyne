@@ -255,8 +255,13 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     val musicPage: Boolean get() = filter == ChannelFilter.MUSIC || filter == ChannelFilter.RADIO
 
     /** Chips that have at least one channel (All is always there), so the row never overflows the screen. */
-    val visibleFilters: List<ChannelFilter> get() = ChannelFilter.entries.filter { (it == ChannelFilter.ALL || it == filter || allChannels.any(it.test)) } +
-        allChannels.mapNotNull { it.grp }.distinct().sorted().map { ChannelFilter.group(it) }
+    val visibleFilters: List<ChannelFilter> get() {
+        val groups = allChannels.mapNotNull { it.grp }.distinct().sorted().map { ChannelFilter.group(it) }
+        val drawn = ChannelFilter.entries.filter { ChannelFilter.shown(it, filter, allChannels.any(it.test)) }
+        // a group chip in force keeps its place in the strip even when the list no longer names the group
+        val kept = if (ChannelFilter.entries.none { it == filter } && groups.none { it == filter }) groups + filter else groups
+        return drawn + kept
+    }
 
     val spanSec get() = SPAN_MIN * 60.0
     private var nav = GuideNav(emptyList(), emptyMap())
@@ -494,7 +499,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             epgFrom = from.toDouble()
             serverClock.sync(epg.now)
             nowSec = serverClock.now()
-            rebuildChannels()
+            rebuildChannels(initial)
             status = if (ch.isEmpty()) "No channels yet — add a library in the Videodyne web UI" else null
             if (initial) {
                 var idx = channels.indexOfFirst { it.id == prefs.lastChannel }
@@ -546,7 +551,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         programmes = withContext(Dispatchers.Default) { Catalog.guide(file, from.toDouble(), from + 14 * 3600.0) }
         epgFrom = from.toDouble()
         nowSec = now
-        rebuildChannels()
+        rebuildChannels(initial)
         if (initial) {
             val idx = channels.indexOfFirst { it.id == prefs.lastChannel }
             setSel(nav.atNow(idx.coerceAtLeast(0), nowSec), snapView = true)
@@ -558,20 +563,11 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     }
 
     /** Apply the filter chip to the full channel list. */
-    private fun rebuildChannels() {
-        var list = allChannels.filter(filter.test)
-        if (list.isEmpty() && filter != ChannelFilter.ALL) {
-            // the chip stopped holding a channel: land on the page that does, and never fall back to All
-            // for a station, because All is not where a station lives
-            filter = when {
-                allChannels.any(ChannelFilter.ALL.test) -> ChannelFilter.ALL
-                allChannels.any(ChannelFilter.MUSIC.test) -> ChannelFilter.MUSIC
-                allChannels.any(ChannelFilter.RADIO.test) -> ChannelFilter.RADIO
-                else -> ChannelFilter.ALL
-            }
-            prefs.filter = filter.id
-            list = allChannels.filter(filter.test)
-        }
+    private fun rebuildChannels(initial: Boolean = false) {
+        // the chip is the viewer's: only a first load may move it onto a page the list actually holds
+        val kept = ChannelFilter.restored(filter, allChannels, initial)
+        if (kept != filter) { filter = kept; prefs.filter = kept.id }
+        val list = allChannels.filter(filter.test)
         channels = list
         nav = GuideNav(list, programmes)
         if (musicPage && zone == Zone.GRID) zone = Zone.BAND
