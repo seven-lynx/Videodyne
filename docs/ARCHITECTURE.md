@@ -177,7 +177,7 @@ start two probes of the same file.
 | certificate re-read | 60 s | `server.js:982` → `tls.js rereadTls`, so a renewal needs no restart |
 | narration/stream pre-warm | 15 s | `broadcaster.js:266` |
 | segment + viewer reaper | 5 s check, 48 s cutoff | `broadcaster.js:254-258` |
-| live-stream health check | on demand and after a scan | `server.js:150`, `:606` → `iptv.js` |
+| live-stream health check | on demand and after a scan | `server.js:150`, `server.js:606` → `iptv.js` |
 
 Every timer is `setInterval` on the event loop, none is `unref`d — that is why the process stays alive
 between requests, and why a timer that throws is caught at its own call site rather than at the top.

@@ -102,8 +102,8 @@ For every program the planner emits (`extendChannel`, `scheduler.js:337-448`):
 
 `fillAds` (`scheduler.js:243-288`) is worth knowing when adverts look odd. A break is a
 **combination** of spots landing within a second (`FILL_TOLERANCE`) of the slot it was given — a bounded
-search over `ads.duration` (`bestFill`, `:215-242`, at most 24 ranked candidates) rather than one pick at
-a time, so a 66 s slot against 24/23/22/21 s spots plays 23 + 22 + 21 whole instead of reaching 69 s and
+search over `ads.duration` (`bestFill`, `scheduler.js:215-236`, at most 24 ranked candidates) rather than one
+pick at a time, so a 66 s slot against 24/23/22/21 s spots plays 23 + 22 + 21 whole instead of reaching 69 s and
 cutting one. An ad is never repeated inside one break, and never the same one twice running across
 breaks. Where the slot itself is the promise — the fill before a program starts on its grid line — the
 last spot is trimmed onto it, never below `FILL_FLOOR` seconds (`CUT_FLOOR = 3` in `media.js:49-50`, where

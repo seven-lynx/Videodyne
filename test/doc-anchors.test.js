@@ -220,6 +220,22 @@ test('every line a document or a comment cites is the line that carries it', () 
   assert.deepEqual(bad, [], 'a citation names a line of a module that does not carry what its sentence names');
 });
 
+test('a document names the module a line belongs to, never a bare line number', () => {
+  // #510: `docs/BROADCAST.md` cited most of `src/broadcaster.js` as a bare `:NNN` behind a backticked
+  // name, and the case above reads `file.js:N` only - so none of those anchors was ever opened, and
+  // by 2026-12-29 they were more than 250 lines out. The form names no file for the scan to read, so
+  // a document that writes it carries a citation nothing can hold; the absolute form is the same
+  // sentence with a module in it, and every anchor on that page was re-measured into it.
+  // `CHANGELOG.md` is history and keeps the text it was written with, so it is not read.
+  const docs = [
+    ...fs.readdirSync(path.join(ROOT, 'docs')).filter((f) => f.endsWith('.md')).map((f) => `docs/${f}`),
+    'README.md',
+  ];
+  const bad = docs.flatMap((file) => read(file).split('\n').flatMap((line, i) =>
+    [...line.matchAll(/`:\d+(?:-\d+)?`/g)].map((m) => `${file}:${i + 1} writes ${m[0]}`)));
+  assert.deepEqual(bad, [], 'a bare line anchor names no module, so nothing can hold it to the line it means');
+});
+
 test('a symbol written in parentheses is held to its span like one in backticks', () => {
   // #270: the pre-flight writes `main.js:573-576 (startEmbedded)`, and the paragraph that sends a reader
   // there cited that same function more than a hundred lines above its declaration - lines the blank-line
