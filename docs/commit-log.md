@@ -25,6 +25,11 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `3dc9de3` | 2026-12-29 | `no plan: hotfix` | fix/music-cold-start: the tuning card covers a cold resolve, so a music channel tunes in (#508) |
+| `35abe39` | 2026-12-29 | `no plan: hotfix` | fix/tv-guide: a cell's two lines fit its row, and the grid keeps a bottom margin (#508) |
+| `d0e5a5b` | 2026-12-29 | `no plan: hotfix` | music: the comment cites starter.js where it sits now (#507) |
+| `bfb0a11` | 2026-12-29 | `no plan: hotfix` | art: a thumbnail's ETag names the picture it was cut from (#507) |
+| `8e58f70` | 2026-12-29 | `no plan: hotfix` | fix/web-guide-scroll: the guide keeps its now line and drops its rail (#505) |
 | `398de10` | 2026-12-29 | `no plan: hotfix` | docs: American spelling in released notes and a spike table (#501) |
 | `448748b` | 2026-12-29 | `no plan: hotfix` | docs/development: the plan digest has an owner in the pre-commit list (#499) |
 | `3802dd4` | 2026-12-29 | `no plan: hotfix` | docs/development: the plan digest has an owner in the pre-commit list (#499) |
@@ -35,6 +40,14 @@ person wrote are never overwritten by a subject line.
 | `44c5e45` | 2026-12-29 | `no plan: hotfix` | docs/commit-log: the row for the #491 count-fix row (#494) |
 | `3df941e` | 2026-12-29 | `no plan: hotfix` | fix/web-footer: the footer strip says Enter opens the program (#493) |
 | `58abdda` | 2026-12-29 | `show: 63-lang/07-rw5-epg-wire-field-ruling` | fix/commit-log: exempt the landed tip; the EPG wire key keeps its name (#502) |
+| `ef98d48` | 2026-12-29 | `show: 181-firetv-tv-fixes/01-music-stations-play` | music-stations-play |
+| `2b3a3ed` | 2026-12-29 | `show: 181-firetv-tv-fixes/02-guide-cells-and-bottom-inset` | guide-cells-and-bottom-inset |
+| `9a4678b` | 2026-12-29 | `show: 180-library-art-and-play/04-stale-starter-packs` | stale-starter-packs |
+| `f713c39` | 2026-12-29 | `show: 180-library-art-and-play/03-starter-titles-off-the-shelf` | starter-titles-off-the-shelf |
+| `a74fd13` | 2026-12-29 | `show: 180-library-art-and-play/02-starter-pack-art` | starter-pack-art |
+| `8cde94e` | 2026-12-29 | `show: 180-library-art-and-play/01-show-art-season-and-nfo` | show-art-season-and-nfo |
+| `8923cf1` | 2026-12-29 | `show: 179-roku-live-60/01-cold-start-60` | 01-cold-start-60 |
+| `03f13cf` | 2026-12-29 | `show: 178-web-guide-scroll/01-the-guide-keeps-its-now-line-and-drops-its-rail` | the-guide-keeps-its-now-line-and-drops-its-rail |
 | `9303fe9` | 2026-12-28 | `no plan: hotfix` | docs/commit-log: the row for #491's count fix (#492) |
 | `fc6f8f2` | 2026-12-28 | `show: 169-orange-art/02-header-logo` | brand/header-logo: the header mark is the orange lockup at 1200x316 |
 | `0f49249` | 2026-12-28 | `no plan: hotfix` | test/livecleanup: wait for the retry instead of 60 ms (#482) |
