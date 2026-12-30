@@ -91,6 +91,19 @@ test('the channel table pages and filters what it draws', () => {
   assert.match(rule('.chfilters'), /flex-wrap: wrap/, 'the filter row cannot wrap inside the dialog');
 });
 
+// The line above the table counted channels by `item_count` while the table drew every row `/api/channels?all=1`
+// answered, and a live channel is `dead` (0) until its stream is first checked: the sentence said fewer
+// channels than the rows under it, one screen disagreeing with itself. The count now reads the same rule the
+// Items cell reads, so a live channel is counted for the same reason it is drawn. Read as text, for the
+// reason above.
+test('the channel count agrees with the rows under it, live or not', () => {
+  const chansFilterOld = /chans\.filter\(\(c\) => c\.item_count\)\.length/;
+  const channelsTab = web.slice(web.indexOf('async function tabChannels(body)'), web.indexOf('const put = (body) => api'));
+  assert.ok(!chansFilterOld.test(channelsTab), 'the note counts only channels with items again');
+  assert.match(channelsTab, /const onAir = \(c\) => c\.kind === 'live' || !!c\.item_count;/, 'there is no one rule for a channel being on air');
+  assert.match(channelsTab, /\$\{chans\.filter\(onAir\)\.length\} channels/, 'the note does not count with the rule');
+});
+
 // The playlist link had two doors on the Channels tab - one that installed the whole list as a source, and
 // one that previewed the same list and made a channel per tick - so the same address was asked for twice,
 // with two status lines and no way to tell which one the owner wanted. One block now asks once and offers

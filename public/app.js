@@ -3154,6 +3154,12 @@ async function tabChannels(body) {
   // A summary counts the rows its section holds, read off what the block drew: `tally` takes the body rows,
   // and every offer table's header row is `th`-only, so a heading is never counted as one of them.
   const tally = (box) => [...box.querySelectorAll('tr')].filter((tr) => tr.querySelector('td')).length;
+  // A channel is on air when it has items, and a live channel when its stream answers - the rule its own
+  // Items cell reads (`Live` is `on air` for a counted one and `dead` for a zero), not merely a nonzero
+  // count: the count said `4435 channels` over a table of 4436 rows, and the sentence above it said a dead
+  // stream had one. The filter used to count a whole list while the table drew past it, so the two said
+  // different things on one screen.
+  const onAir = (c) => c.kind === 'live' || !!c.item_count;
   // The table is the tab's one long thing: closed, its section holds a count instead of 1,550 rows.
   let lastChans = [];
   const poll = () => scanStatus(status, reload);
@@ -3247,7 +3253,7 @@ async function tabChannels(body) {
         h('button', { class: 'sm', onclick: bulk(true) }, 'Enable shown'), h('button', { class: 'sm', onclick: bulk(false) }, 'Disable shown')),
       h('div', { class: 'row2' }, h('button', { onclick: async () => { await api('/api/channels/rebuild', { method: 'POST', body: {} }); renderSetup(); } }, 'Re-infer channels'),
         chans.some((c) => !c.item_count && c.kind !== 'live') ? h('button', { class: 'danger', title: 'Delete every channel that has nothing in it', onclick: async () => { if (confirm(`Remove ${chans.filter((c) => !c.item_count && c.kind !== 'live').length} empty channels?`)) { await api('/api/channels', { method: 'DELETE' }); renderSetup(); } } }, 'Remove empty channels') : null,
-        h('span', { class: 'note' }, `${chans.filter((c) => c.item_count).length} channels. Rebuilt automatically after every scan; your renames and numbers are kept. How many get created is controlled in the Settings tab.`)),
+        h('span', { class: 'note' }, `${chans.filter(onAir).length} channels. Rebuilt automatically after every scan; your renames and numbers are kept. How many get created is controlled in the Settings tab.`)),
       chans.length ? h('table', {}, h('tr', {}, ['No.', 'Name', 'Type', 'Items', 'Source', 'On', 'Ads', 'Pop-ups', 'Logo'].map((t) => h('th', {}, t))), tbody) : h('p', { class: 'note' }, 'No channels yet — add a library first.'),
       more);
     paint();
