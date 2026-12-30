@@ -25,6 +25,7 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `6cc51c6` | 2026-12-30 | `show: 189-roku-guide-name/01-the-plate-holds-a-long-name` | fix/roku-guide: a long channel name takes the plate's second line |
 | `7c0c359` | 2026-12-30 | `no plan: fix-found` | fix/setup-channels: the channel count reads the rule its rows do |
 | `7ee1af1` | 2026-12-30 | `no plan: fix-found` | fix/doc-anchor-nonjs: record why non-code citations are not held |
 | `195b123` | 2026-12-30 | `show: 186-commit-log-claims/03-pre-push-hook` | docs/reports: the record for the pre-push hook |
