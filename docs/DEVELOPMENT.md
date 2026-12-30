@@ -104,9 +104,13 @@ spelling, because renaming one is an API change and not a docs edit.
 - The master plan's two generated blocks are fresh: the plan table in section 3 and the countable
   rows in section 5 are derived from the docs and the tree, never edited by hand. The master is kept
   outside the repository with the rest of the local plan set, so there is no committed copy to edit:
-  regenerate both blocks with its digest script after any change that adds, retires or moves a plan.
-  The plan gate's rule W4 is what refuses a stale block, so a table regenerated only in a working copy
-  fails the next person's gate; the gate and the digest are one command apart.
+  regenerate both blocks with `plan_digest.py --write` after any change that adds, retires or moves a
+  plan, and after any step that lands. Every landed step moves a plan's `Head` and `Progress`
+  columns, and adding or removing a `test/*.test.js` or `src/*.js` file moves the section 5 rows, so
+  the two are not the plan editor's change alone: a working copy whose blocks were refreshed before
+  the step still stales on the step's own commit. The plan gate's rule W4 is what refuses a stale
+  block, and it fails on the first gate after the step lands, so the digest is part of a step's
+  finish, never a later repair. The gate and the digest are one command apart.
 - A change that alters behavior and is not purely cosmetic gains its line in
   [`CHANGELOG.md`](../CHANGELOG.md) under `[Unreleased]`, in the same commit, under `Added`,
   `Changed`, `Fixed` or `Removed`; cutting a release moves that block under a dated version
