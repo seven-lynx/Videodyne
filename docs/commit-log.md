@@ -25,6 +25,7 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `2a7e075` | 2026-12-30 | `show: 192-broadcast-anchors/01-the-doc-cites-the-line-it-means` | docs/broadcast: the page cites the line it means |
 | `b565943` | 2026-12-30 | `show: 190-firetv-proof-findings/04-the-cold-launch-opens-the-guide` | fix/tv-boots-on-the-guide: a launch opens the guide, not the last channel |
 | `1d98ff6` | 2026-12-30 | `show: 190-firetv-proof-findings/03-the-filter-survives-a-trip-through-vod` | fix/tv-chip-survives-on-demand: the guide keeps the chip the viewer chose |
 | `b756b2c` | 2026-12-30 | `show: 191-roku-release-47/01-the-package-says-build-47` | release/roku-build-47: the package says build 47 |
@@ -48,6 +49,8 @@ person wrote are never overwritten by a subject line.
 | `b26d49b` | 2026-12-30 | `no plan: hotfix` | docs: fix two R8 spelling slips in STARTER and CHANGELOG (#514) |
 | `68b0103` | 2026-12-30 | `show: 190-firetv-proof-findings/03-the-filter-survives-a-trip-through-vod` | the-filter-survives-a-trip-through-vod |
 | `bd0abb3` | 2026-12-30 | `show: 190-firetv-proof-findings/04-the-cold-launch-opens-the-guide` | the-cold-launch-opens-the-guide |
+| `dafbfb8` | 2026-12-30 | `show: 192-broadcast-anchors/02-the-form-that-cannot-drift` | the form that cannot drift |
+| `c1ccd10` | 2026-12-30 | `show: 192-broadcast-anchors/01-the-doc-cites-the-line-it-means` | the doc cites the line it means |
 | `fbef394` | 2026-12-29 | `no plan: hotfix` | fix: publish the 18/20 progress count the tree folds (#513) |
 | `5c3647d` | 2026-12-29 | `no plan: hotfix` | fix/live-hold: the reaper waits twice the window a player is handed (#512) |
 | `3dc9de3` | 2026-12-29 | `no plan: hotfix` | fix/music-cold-start: the tuning card covers a cold resolve, so a music channel tunes in (#508) |
