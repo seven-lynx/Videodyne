@@ -39,40 +39,50 @@ const NAMES = [
 
 function loaded() {
   const src = layout();
-  return loadFunctions(src, ['layoutPlateNameSplit', 'layoutTitleSplit', 'layoutTextW', 'layoutAdvance', 'layoutClass', 'layoutPlateNameWidth'], EXTRA);
+  return loadFunctions(src, ['layoutPlateNameSplit', 'layoutTitleSplit', 'layoutTextW', 'layoutAdvance', 'layoutClass', 'layoutPlateNameWidth', 'layoutPlateNameFloor'], EXTRA);
 }
 
 test('a channel name that fits the plate stays one line', () => {
-  const { layoutPlateNameSplit, layoutTextW } = loaded();
-  for (const name of ['CBS', 'AMC', 'Comedy Central', 'CBS All Access']) {
-    assert.ok(layoutTextW(name, 20) <= 348, `${name} measures ${layoutTextW(name, 20)} and the column is 348`);
+  const { layoutPlateNameSplit, layoutPlateNameWidth, layoutTextW } = loaded();
+  const room = layoutPlateNameWidth(0);
+  for (const name of ['CBS', 'AMC']) {
+    assert.ok(layoutTextW(name, 20) <= room, `${name} measures ${layoutTextW(name, 20)} and the floor is ${room}`);
     assert.equal(layoutPlateNameSplit(name), 0, `${name} fits one line and answers a split`);
   }
 });
 
 test('a name too long for the column breaks at a space, both halves inside it', () => {
-  const { layoutPlateNameSplit, layoutTextW } = loaded();
+  const { layoutPlateNameSplit, layoutPlateNameWidth, layoutTextW } = loaded();
+  const room = layoutPlateNameWidth(0);
   for (const name of NAMES) {
     const at = layoutPlateNameSplit(name);
     if (at === 0) {
       // Only a name that fits, or one whose words cannot be divided inside the column, answers 0.
-      assert.ok(layoutTextW(name, 20) <= 348 || name.split(' ').every((word) => layoutTextW(word, 20) > 348), `${name} answers one line with words it could have broken`);
+      const words = name.split(' ');
+      const divisible = words.some((word, i) => {
+        if (i === 0) return false;
+        const first = words.slice(0, i).join(' ');
+        const rest = words.slice(i).join(' ');
+        return layoutTextW(first, 20) <= room && layoutTextW(rest, 20) <= room;
+      });
+      assert.ok(layoutTextW(name, 20) <= room || !divisible, `${name} answers one line with words it could have broken`);
       continue;
     }
     assert.equal(name[at - 1], ' ', `${name} does not break at a space (${at})`);
     const first = name.slice(0, at - 1);
     const rest = name.slice(at);
     assert.ok(first.length > 0 && rest.length > 0, `${name} breaks into an empty half`);
-    assert.ok(layoutTextW(first, 20) <= 348, `${name} line one is ${layoutTextW(first, 20)} px`);
-    assert.ok(layoutTextW(rest, 20) <= 348, `${name} line two is ${layoutTextW(rest, 20)} px`);
+    assert.ok(layoutTextW(first, 20) <= room, `${name} line one is ${layoutTextW(first, 20)} px`);
+    assert.ok(layoutTextW(rest, 20) <= room, `${name} line two is ${layoutTextW(rest, 20)} px`);
     assert.equal(`${first} ${rest}`, name, `${name} does not rejoin its own halves`);
   }
 });
 
 test('the break is the most even one the name allows', () => {
-  const { layoutPlateNameSplit, layoutTextW } = loaded();
+  const { layoutPlateNameSplit, layoutPlateNameWidth, layoutTextW } = loaded();
+  const room = layoutPlateNameWidth(0);
   const name = 'LifevisionTV (406p) [Not 24/7]';
-  assert.ok(layoutTextW(name, 20) > 348, 'the fixture is not longer than the column');
+  assert.ok(layoutTextW(name, 20) > room, 'the fixture is not longer than the column');
   const at = layoutPlateNameSplit(name);
   const longest = Math.max(layoutTextW(name.slice(0, at - 1), 20), layoutTextW(name.slice(at), 20));
   for (let i = 1; i < name.length; i++) {
@@ -80,7 +90,7 @@ test('the break is the most even one the name allows', () => {
     const first = name.slice(0, i);
     const rest = name.slice(i + 1);
     if (first === '' || rest === '') continue;
-    if (layoutTextW(first, 20) > 348 || layoutTextW(rest, 20) > 348) continue;
+    if (layoutTextW(first, 20) > room || layoutTextW(rest, 20) > room) continue;
     const other = Math.max(layoutTextW(first, 20), layoutTextW(rest, 20));
     assert.ok(other >= longest, `the break at ${i} is more even than the one chosen (${other} < ${longest})`);
   }

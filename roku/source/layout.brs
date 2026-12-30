@@ -81,13 +81,71 @@ function layoutPlateNumberWidth(widest as integer) as integer
     return w
 end function
 
-' The plate: 480 px holds a 4-digit number and a 30-character name in two lines. It was 240.
-function layoutPlateWidth() as integer
+' The plate is measured from the rows it draws, not chosen. 480 held a 4-digit number and a 30-character
+' name in two lines and was 240 before that, but the real list is not that wide: most names end well short
+' of the name column, and the owner saw a fifth of every plate empty beside its text. 480 stays the cap.
+function layoutPlateCap() as integer
     return 480
 end function
 
-function layoutPlateNameWidth() as integer
-    return 348
+' The gap the plate draws between the number's column and the name's, and the floor under the name
+' column: a page of three-letter names still reads as a column rather than a ragged edge.
+function layoutPlateGap() as integer
+    return 6
+end function
+
+function layoutPlateNameFloor() as integer
+    return 180
+end function
+
+' The widest number the list carries, in characters. One walk of the rows, and the column it sizes is the
+' one every row draws in, so a station row's four digits are not cut while the television rows keep a
+' three-digit box.
+function layoutPlateWidestNumber(channels as object) as integer
+    widest = 1
+    if channels <> invalid then
+        for each ch in channels
+            n = Len(ch.number.ToStr())
+            if n > widest then widest = n
+        end for
+    end if
+    return widest
+end function
+
+' The column that widest number asks for.
+function layoutPlateNumberCol(widest as integer) as integer
+    return layoutPlateNumberWidth(widest)
+end function
+
+' The longest name the list carries, measured at 20 px. The walk is guideMeasurePlate()'s, where the list
+' arrives; the cap and the floor are layoutPlateNameWidth()'s.
+function layoutPlateWidestName(channels as object) as integer
+    widest = 0
+    if channels <> invalid then
+        for each ch in channels
+            w = layoutTextW(ch.name, 20)
+            if w > widest then widest = w
+        end for
+    end if
+    return widest
+end function
+
+' The name column the whole list draws in: that widest name, capped at the 348 two lines hold and floored
+' at 180. Capped rather than grown, because a name past the cap already takes the plate's second line and a
+' name past two lines ellipsizes.
+function layoutPlateNameWidth(widest as integer) as integer
+    if widest > 348 then widest = 348
+    if widest < layoutPlateNameFloor() then widest = layoutPlateNameFloor()
+    return widest
+end function
+
+' The plate the rows draw over: the number column, the gap, and the name column, inside the 480 it
+' replaced. A list is the rows the filter left, so the plate is one number per page and not one per
+' press - guideMeasurePlate() reads it where the list arrives.
+function layoutPlateWidth(numberCol as integer, nameCol as integer) as integer
+    w = numberCol + layoutPlateGap() + nameCol
+    if w > layoutPlateCap() then w = layoutPlateCap()
+    return w
 end function
 
 ' Where a title too long for its box breaks, against the room the caller draws in. The space whose
@@ -119,9 +177,11 @@ function layoutTitleSplit(text as string, room as integer) as integer
     return best
 end function
 
-' Where a channel name too long for the name column breaks, against the column the plate draws in.
+' Where a channel name too long for the name column breaks, against the column the plate draws in. No
+' list is in hand when the split is read, so the measure is the floor every list is measured up from: a
+' name that fits 180 fits every column, and one that does not takes its lines the same way.
 function layoutPlateNameSplit(name as string) as integer
-    return layoutTitleSplit(name, layoutPlateNameWidth())
+    return layoutTitleSplit(name, layoutPlateNameWidth(0))
 end function
 
 ' A sheet or library button: 22 px, 20 px inset each side (the review's 22*Len + 40).

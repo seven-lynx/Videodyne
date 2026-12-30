@@ -107,7 +107,7 @@ test('the rails pitch is derived, not chosen, and two shelves are visible', () =
 test('one layout module holds the rule, and no view keeps a Len(x) * k width', () => {
   assert.ok(fs.existsSync(path.join(root, 'roku/source/layout.brs')), 'source/layout.brs is missing');
   const layout = read('roku/source/layout.brs');
-  for (const fn of ['layoutTextW', 'layoutBoxW', 'layoutChipWidth', 'layoutPlateNumberWidth', 'layoutPlateWidth', 'layoutPlateNameWidth', 'layoutButtonWidth', 'layoutRailsPitch', 'layoutSpanMin']) {
+  for (const fn of ['layoutTextW', 'layoutBoxW', 'layoutChipWidth', 'layoutPlateNumberWidth', 'layoutPlateCap', 'layoutPlateGap', 'layoutPlateNameFloor', 'layoutPlateWidth', 'layoutPlateNameWidth', 'layoutButtonWidth', 'layoutRailsPitch', 'layoutSpanMin']) {
     assert.match(layout, new RegExp(`function ${fn}\\(`), `source/layout.brs has no ${fn}()`);
   }
   for (const view of ['view_guide.brs', 'view_library.brs', 'view_sheet.brs']) {

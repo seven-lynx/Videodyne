@@ -406,12 +406,12 @@ test('a station row shows its whole number and truncates only the name', () => {
   // a box of its own. The widest number on the page now sizes the column, and the name is the one text
   // allowed to run out of room.
   const draw = read('source/view_guide.brs');
-  const width = draw.match(/^function guideNumberWidth\(\) as integer\s*\r?\n([\s\S]*?)\r?\nend function/m);
-  assert.ok(width, 'source/view_guide.brs has no guideNumberWidth(), so the number column is a literal');
-  assert.match(width[1], /return layoutPlateNumberWidth\(widest\)/,
+  const width = draw.match(/^function plateNumberCol\(\) as integer[\s\S]*?\r?\nend function/m);
+  assert.ok(width, 'source/view_guide.brs has no plateNumberCol(), so the number column is a literal');
+  assert.match(width[0], /layoutPlateNumberCol\(layoutPlateWidestNumber\(m\.channels\)\)/,
     'the number column does not grow with the widest number it has to hold');
   const row = draw.match(/^sub drawRow\([\s\S]*?\r?\nend sub/m)[0];
-  assert.match(row, /numW = guideNumberWidth\(\)/,
+  assert.match(row, /numW = plateNumberCol\(\)/,
     'the row draws the number in a width of its own instead of the page\'s column');
   const number = row.match(/mkLine\(g, x \+ 10, y \+ 2, numW, rowH - 4, ch\.number\.ToStr\(\)/);
   assert.ok(number, 'the number is not drawn first, at the column the page measured');
@@ -431,6 +431,9 @@ test('a station row shows its whole number and truncates only the name', () => {
   const widest = 4;
   const numW = 22 * widest + 16;
   assert.ok(numW >= widest * 22, 'the number column is narrower than the digits it holds');
+  // The plate is measured from the longest name the list carries (layoutPlateWidth(list) in the row's
+  // own layout.brs), capped at the 348 that two lines hold; a list whose longest name needs the cap is
+  // the case this guards, and test/roku-guide-plate.test.js proves the measurement itself.
   assert.ok(480 - 10 - numW - 6 >= 348, 'the plate does not leave 348 px for the name');
 });
 
