@@ -189,7 +189,7 @@ Setup — the same rules the container has.
 
 | Path | Size is driven by | Trimmed by |
 |---|---|---|
-| `/tmp/videodyne` (tmpfs) | live segments, the ladder's rate per watched channel: 225 MB for the 10-minute rewind at 720p, 450 MB at 1080p | the broadcaster, 25 s after the last viewer |
+| `/tmp/videodyne` (tmpfs) | live segments, the ladder's rate per watched channel: 225 MB for the 10-minute rewind at 720p, 450 MB at 1080p | the broadcaster, about 50 s after the last viewer |
 | `<config>/covers` | one image per poster/album | nothing — 300 downloads per scan is the ingest cap |
 | `<config>/tts` | one audio file per announcement | `pruneCache`, older than 3 days, every 6 h |
 

@@ -1,7 +1,7 @@
 # Broadcast
 
 One `Broadcaster` per **watched** channel, shared by every viewer of it, started on the first tune-in
-and stopped 25 seconds after the last one leaves. It is not a transcoder you call per request: it is a
+and stopped about 50 seconds after the last one leaves. It is not a transcoder you call per request: it is a
 continuous 4-second-segment HLS feed written to disk, and the HTTP layer only serves files from it.
 
 ## 1. What one broadcaster owns
@@ -16,7 +16,7 @@ continuous 4-second-segment HLS feed written to disk, and the HTTP layer only se
 
 A new run starts for every block — a content slice, an advert, an ident, an announcement — with
 `-output_ts_offset streamTime`, so the segments concatenate into a continuous stream even though each
-one was produced by a different process (`broadcaster.js:914-965`). That is the single most important
+one was produced by a different process (`broadcaster.js:920-971`). That is the single most important
 design decision in the module: it is why an advert can be spliced into a film without re-muxing
 anything.
 
@@ -31,7 +31,7 @@ Every run ends with the same HLS arguments (`broadcaster.js:934-938`):
 <dir>/r<n>_%v.m3u8
 ```
 
-and the same picture pipeline (`encodeArgs`, `broadcaster.js:840-847`):
+and the same picture pipeline (`encodeArgs`, `broadcaster.js:846-853`):
 
 `yadif` (deinterlace) → `scale` + `pad` to `cfg.width × cfg.height` (aspect preserved, black bars) →
 `setsar=1` → `fps=25` → `format=yuv420p`, then the hardware tail when VAAPI is active.
@@ -92,7 +92,7 @@ program still plays, it just has no captions or bug.
 
 ## 5. The loop that decides what plays
 
-`loop` (`broadcaster.js:546` onward) is one `while (!this.stopped)` cycle: ask the schedule for the
+`loop` (`broadcaster.js:552` onward) is one `while (!this.stopped)` cycle: ask the schedule for the
 block at `now + LEAD` (`getBlockAt`, `scheduler.js:662`), then dispatch on `block.kind`:
 
 | Block kind | Played by |
@@ -118,23 +118,23 @@ The live playlist *is* the window: `windowSegs = max(6, pauseBufferMinutes × 60
 advertised (`broadcaster.js:226`), so with the default ten minutes a player can seek back 150
 segments — there is no second playlist and no separate buffer to keep in sync. `playlist()`
 (`broadcaster.js:365`) answers the master at `/live/:id/index.m3u8` when the window carries audio
-renditions (`masterPlaylist`, `broadcaster.js:107`): one `EXT-X-MEDIA:TYPE=AUDIO` entry per audio
-stream of the channel, rendition 0 the `choose()` pick (`audioOrder`, `broadcaster.js:91`), beside one
+renditions (`masterPlaylist`, `broadcaster.js:113`): one `EXT-X-MEDIA:TYPE=AUDIO` entry per audio
+stream of the channel, rendition 0 the `choose()` pick (`audioOrder`, `broadcaster.js:97`), beside one
 video `EXT-X-STREAM-INF` that carries the group. Each rendition's media playlist is the same route
 with `?r=v` or `?r=aN`, and emits the last `windowSegs` entries with `#EXT-X-MEDIA-SEQUENCE` and a
 `#EXT-X-DISCONTINUITY` at each run boundary so a player knows the encoder restarted between blocks.
 A run whose file has one audio stream fills every rendition slot with that file, so a switch made
 during a program stays continuous through the ident or advert after it. The trim drops the video
-segment and every rendition's segment on the same schedule (`broadcaster.js:355`).
+segment and every rendition's segment on the same schedule (`broadcaster.js:361`).
 
 The master also carries the file's own **subtitle** tracks: one `EXT-X-MEDIA:TYPE=SUBTITLES` entry per
 text track - a sidecar beside the video, and every embedded text stream the probe saw, never a bitmap a
 browser could not draw - grouped as `subs` and named by the same `SUBTITLES="subs"` on the video variant
-(`masterPlaylist`, `broadcaster.js:107`). A list of one is one entry; a file with no text track leaves the
+(`masterPlaylist`, `broadcaster.js:113`). A list of one is one entry; a file with no text track leaves the
 master exactly as it was. Each subtitle rendition's media playlist is the video's own schedule with `.vtt`
 files in place of the `.ts` ones, and each file holds the cues that are on screen inside its segment - the
 window counted from the run's first frame, so a cue and the picture it belongs to cross a run boundary
-together (`writeSubs`, `broadcaster.js:523`). The track is extracted once to the config folder and cut in
+together (`writeSubs`, `broadcaster.js:529`). The track is extracted once to the config folder and cut in
 Node (`src/webvtt.js`), so there is no second ffmpeg per segment; a piece with no text track - an ident, an
 advert, a music video - answers a one-line empty WebVTT for every slot, which is what stops the last
 program's line from being drawn over what comes next. The web player's `V` key lists these, and a
@@ -171,15 +171,15 @@ Two different stops, and the difference matters when a stream seems to linger:
 
 - **explicit** — the last viewer calls `POST /live/:id/stop`, `leave()` stops the channel at once
   (`:209`);
-- **abandoned** — a viewer that simply stops fetching is forgotten after 25 s and the channel then
+- **abandoned** — a viewer that simply stops fetching is forgotten after 48 s and the channel then
   stops, but not before it has been alive 25 s (`:185`).
 
-So "one encoder per watched channel, stopped 25 seconds after the last viewer leaves" is true for the
+So "one encoder per watched channel, stopped 48 seconds after the last viewer leaves" is true for the
 abandoned case; an explicit stop is immediate.
 
 A **paused** viewer is the third case, and it is why `?hold=1` exists. A native player (Media3, a Roku's
 `Video` node, a browser tab in the background) makes no request at all while the picture is held, so on the
-playlist request alone it would be forgotten 25 s in — and `stop()` deletes the folder it had paused into.
+playlist request alone it would be forgotten 48 s in — and `stop()` deletes the folder it had paused into.
 So a paused client sends **one** request, `GET /live/:id/index.m3u8?v=<viewer>&hold=1`, and `hold()`
 (`:203`) keeps that viewer until `pauseBufferMinutes` runs out — the setting's own promise, "how long you
 can pause live TV" (`src/db.js:318`), 0 meaning no hold at all. The next ordinary playlist request clears it,

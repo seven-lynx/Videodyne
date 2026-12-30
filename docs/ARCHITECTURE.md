@@ -162,8 +162,8 @@ start two probes of the same file.
 4. Every segment request is `/live/:id/:seg` with a name matched against `^r\d+_\d+\.ts$`
    (`server.js:859-862`) — a name the channel does not have is a 404, never a path traversal.
 5. A viewer leaves by `POST /live/:id/stop` or by the connection closing; the broadcaster's own
-   25-second reaper (`broadcaster.js:254-258`) both deletes segments older than 25 s and stops the
-   encoder when no viewer has been seen for 25 s.
+   reaper (`broadcaster.js:254-258`) stops the encoder when no viewer has been seen for 48 s - twice
+   the playing time the advertised window hands a player.
 6. `SIGTERM`/`SIGINT` stops every broadcaster and exits (`server.js:1004-1005`), so a container restart
    does not leave orphan encoders.
 
@@ -176,7 +176,7 @@ start two probes of the same file.
 | TTS cache prune (3 days) | 6 h | `server.js:992` → `tts.js:248` |
 | certificate re-read | 60 s | `server.js:982` → `tls.js rereadTls`, so a renewal needs no restart |
 | narration/stream pre-warm | 15 s | `broadcaster.js:266` |
-| segment + viewer reaper | 5 s check, 25 s cutoff | `broadcaster.js:254-258` |
+| segment + viewer reaper | 5 s check, 48 s cutoff | `broadcaster.js:254-258` |
 | live-stream health check | on demand and after a scan | `server.js:150`, `:606` → `iptv.js` |
 
 Every timer is `setInterval` on the event loop, none is `unref`d — that is why the process stays alive
