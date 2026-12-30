@@ -58,6 +58,28 @@ const INSTRUCTION = /^(FROM|ARG|RUN|COPY|ADD|WORKDIR|ENV|EXPOSE|VOLUME|USER|HEAL
 /** A declaration and its span: a function, a `const`, or a method. `docs-config.test.js` reads the first
  *  two off `scheduler.js`; the third is what a `broadcaster.js` anchor or a `channels.js` helper is. */
 const DECL = /^(?:export )?(?:async )?function ([A-Za-z_$][\w$]*)\(|^(?:export )?const ([A-Za-z_$][\w$]*) =|^ {2}(?:async )?(?:static )?([A-Za-z_$][\w$]*)\([^)]*\)\s*\{/;
+/** A token that repeats is a place only beside the citation: a table row says `detectHw`, `probeFilters`
+ *  and `processAds` next to one range, and one of them is within this many lines of it. Wide enough to
+ *  cover a table row's whole span, narrow enough that a name mentioned only in the opening note does not
+ *  count as the place a reader was sent. */
+const BESIDE = 40;
+
+/** The identifier-shaped tokens in the clause a citation sits in, not the whole line. A row can carry
+ *  four citations, and a token beside the third one is not a claim about the first; the clause is what a
+ *  reader reads as one sentence, cut at the separators a row and a sentence use between citations. The
+ *  citation's own span is never cut, so the `.` inside `media.js:50` is not a boundary. */
+function clauseIdents(line, start, end) {
+  let lo = start;
+  let hi = end;
+  // A citation in parentheses names the clause before the parenthesis (`the floor `FILL_FLOOR`
+  // (`media.js:49`)`), so the scan starts behind the open bracket, not at the number.
+  while (lo > 0 && !/[,;\n]/.test(line[lo - 1]) && !/\.\s/.test(line.slice(lo - 2, lo))) lo--;
+  while (hi < line.length && !/[,;\n]/.test(line[hi]) && !/\.\s/.test(line.slice(hi, hi + 2))) hi++;
+  const clause = line.slice(lo, hi);
+  return [...clause.matchAll(/`([^`]+)`/g)].map((n) => n[1])
+    .filter((t) => /^[A-Za-z_$][\w$.]*$/.test(t) && /[A-Z_]/.test(t) && /[A-Za-z]/.test(t));
+}
+
 const KEYWORDS = new Set(['if', 'for', 'while', 'switch', 'catch', 'return', 'else', 'try', 'await', 'new']);
 
 function spansOf(lines) {
@@ -127,20 +149,32 @@ function citationProblems(file, text) {
       }
       // A sentence that names no symbol held only to the blank-line rule let a prose citation pass with
       // the wrong line (#523): `docs/REMOTE.md` cited the bind knob at a comment and the cookie flags at
-      // the reader, and the case stayed green. When the sentence quotes exactly one identifier-shaped
-      // token - an env var, a constant, a column - and that token occurs on exactly one line of the
-      // module, the citation has to land on it. A token that repeats (a common word, a `GET`) or a line
-      // that quotes several is left alone, because neither names one place to hold.
+      // the reader, and the case stayed green. A sentence quoting identifier-shaped tokens - an env var, a
+      // constant, a column - is held to the one nearest its citation, which is what names the place.
       if (!named.length) {
-        const idents = [...line.matchAll(/`([^`]+)`/g)].map((n) => n[1])
-          .filter((t) => /^[A-Za-z_$][\w$.]*$/.test(t) && /[A-Z_]/.test(t) && /[A-Za-z]/.test(t));
-        if (idents.length !== 1) continue;
-        const token = idents[0];
-        const word = new RegExp(`\\b${token.replace(/[.$]/g, '\\$&')}\\b`);
-        const at = [];
-        lines.forEach((l, j) => { if (word.test(l)) at.push(j + 1); });
-        if (at.length === 1 && (lo > at[0] || hi < at[0])) {
-          bad.push(`${where}: \`${token}\` is only at ${at[0]}`);
+        // Only the first citation in a clause is held. A row that lists nine functions and cites three
+        // ranges is one claim - `registerGuide` opens the group and `574-591` says where it runs - so
+        // holding a later number to the first name would read the row as nine separate claims.
+        if (/[A-Za-z0-9_-]+\.js:\d+/.test(line.slice(0, m.index))) continue;
+        // A sentence quoting several tokens names no single place only when none of them is in the module.
+        // When one is, it is the token the citation is about - #185 was a boot table row listing four
+        // functions and citing a line inside the TLS block, and the `length !== 1` skip let it through.
+        // A row like `1000; ... calls ensureChannelSchedule` is about the token nearest the number, so the
+        // nearest held token is the claim and the others are read as context around it.
+        const inModule = clauseIdents(line, m.index, m.index + m[0].length).map((token) => {
+          const word = new RegExp(`\\b${token.replace(/[.$]/g, '\\$&')}\\b`);
+          const at = [];
+          lines.forEach((l, j) => { if (word.test(l)) at.push(j + 1); });
+          return { token, at };
+        }).filter((t) => t.at.length);
+        if (!inModule.length) continue;
+        const dist = ({ at }) => Math.min(...at.map((n) => (n < lo ? lo - n : n > hi ? n - hi : 0)));
+        const nearest = inModule.reduce((a, b) => (dist(a) <= dist(b) ? a : b));
+        // A token that sits on exactly one line is the place itself, so the citation has to land on it -
+        // the one-token case keeps its exactness. A token that repeats is a place only beside the number.
+        const limit = nearest.at.length === 1 ? 0 : BESIDE;
+        if (dist(nearest) > limit) {
+          bad.push(`${where}: \`${nearest.token}\` ${nearest.at.length === 1 ? 'is only at' : 'is at'} ${nearest.at.join(', ')}`);
         }
         continue;
       }
@@ -205,7 +239,18 @@ test('a citation that names no symbol is held to the one line its token sits on'
   assert.deepEqual(citationProblems('planted.md', `the floor \`FILL_FLOOR\` (\`media.js:${hostAt}\`)`), []);
   assert.deepEqual(citationProblems('planted.md', `the floor \`FILL_FLOOR\` (\`media.js:${hostAt + 1}\`)`),
     [`planted.md:1 cites media.js:${hostAt + 1}: \`FILL_FLOOR\` is only at ${hostAt}`]);
-  // Two quoted tokens name no single place, so the rule leaves that citation alone - the symbol case
-  // above is the one that holds it. This keeps a `SET A or B` sentence out of a false failure.
-  assert.deepEqual(citationProblems('planted.md', `one of \`FILL_FLOOR\` and \`CUT_FLOOR\``), []);
+  // #185: the count of every `*.js:N` citation on 2026-12-30 found 26 sentences quoting several tokens
+  // and 49 quoting one that repeats, and hand-checking them found the boot table citing a line inside the
+  // TLS block. Two shapes, two reasons they name one place after all: a token the module carries is the
+  // one the citation is about even beside other names, and a repeated token is a place once the number is
+  // behind its first occurrence. A row that carries none of its tokens is still left alone, because it
+  // names nothing the module can answer for.
+  const starterAt = modules.get('server').findIndex((l) => /\bensureStarterPacks\b/.test(l)) + 1;
+  assert.deepEqual(citationProblems('planted.md',
+    `\`a\`, \`processAds\` and \`ensureSchedule\` (\`server.js:${starterAt}\`)`), []);
+  assert.ok(citationProblems('planted.md',
+    `\`detectHw\`, \`probeFilters\`, \`ensureStarterPacks\`, \`processAds\` (\`server.js:900\`)`).length > 0);
+  // A sentence naming tokens the module does not carry at all - a row of future constants, say - still
+  // names no place to hold, so the case keeps its silence there rather than failing a record.
+  assert.deepEqual(citationProblems('planted.md', 'one `STATION` constant (`iptvout.js:44`)'), []);
 });

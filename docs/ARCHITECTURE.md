@@ -9,7 +9,7 @@ plain source; nothing is compiled.
 `src/server.js` is the only executable. `npm start`, the image's `CMD` (`Dockerfile:50`) and the desktop
 supervisor all run it, and it does three unremarkable things that shape the codebase:
 
-- it **listens at import time** (`server.js:942`), so no test may import it — which is why
+- it **listens at import time** (`server.js:952`), so no test may import it — which is why
   `guide.js`, `iptvout.js`, `popups.js` and `auth.js` export a `register…` function and are given the
   Fastify instance instead of owning it (`guide.js:5-6` explains this in the source);
 - it **opens the database at import** (`server.js:54`), so every module below it receives `db` as an
@@ -130,13 +130,13 @@ growing another responsibility.
 | 2 | `server.js:56-106` | Fastify instance, the CORS, HSTS and gzip `onSend` hooks, the image-body parser |
 | 3 | `server.js:90` | `initAuth` — the gate, then the six `/api/auth/*` routes |
 | 4 | `server.js:171-875` | the library, channel, schedule, settings, ad, promo and live routes |
-| 5 | `server.js:574-591`, `server.js:870`, `server.js:876` | `registerGuide`, `registerOnDemand`, `registerVod`, `registerPopups`, `registerTracks`, `registerLogodl`, `registerNetwork`, `registerSkip` and `registerIptvOut` — the modules that own their routes |
+| 5 | `server.js:571-588`, `server.js:874`, `server.js:877`, `server.js:879` | `registerGuide`, `registerOnDemand`, `registerVod`, `registerPopups`, `registerTracks`, `registerLogodl`, `registerNetwork`, `registerSkip`, `registerAdReview` and `registerIptvOut` - the modules that own their routes |
 | 6 | `server.js:882-883` | static: `public/` at `/`, `hls.js` at `/vendor/` |
 | 7 | `server.js:904-905` | creates the tmp dir and **deletes `live/` inside it from the previous run** |
-| 8 | `server.js:917` | `ensureStarterPacks` — on a first boot only, the starter packs and their channels, before the bind |
-| 9 | `server.js:942` | listens on `cfg.host:PORT` — `127.0.0.1` unless `VIDEODYNE_HOST` (`config.js:127`) says otherwise; a bind failure is the one fatal error |
-| 10 | `server.js:986-993` | `detectHw`, `probeFilters`, first `ensureSchedule`, resume `processAds`, prune the TTS cache |
-| 11 | `server.js:1001` | a scan 20 s after boot when `scanOnStartup` is on and a library exists |
+| 8 | `server.js:921` | `ensureStarterPacks` - on a first boot only, the starter packs and their channels, before the bind |
+| 9 | `server.js:952` | listens on `cfg.host:PORT` - `127.0.0.1` unless `VIDEODYNE_HOST` (`config.js:127`) says otherwise; a bind failure is the one fatal error |
+| 10 | `server.js:995-1002` | `detectHw`, `probeFilters`, first `ensureSchedule`, resume `processAds`, prune the TTS cache |
+| 11 | `server.js:1007` | a scan 20 s after boot when `scanOnStartup` is on and a library exists |
 
 Two self-tests run before the bind and report through `GET /api/status`: `sqliteProbe` opens a
 throw-away database (`server.js:885`, `db.js:177-184`) and exits 1 if the runtime cannot, and
@@ -164,14 +164,14 @@ start two probes of the same file.
 5. A viewer leaves by `POST /live/:id/stop` or by the connection closing; the broadcaster's own
    reaper (`broadcaster.js:254-258`) stops the encoder when no viewer has been seen for 48 s - twice
    the playing time the advertised window hands a player.
-6. `SIGTERM`/`SIGINT` stops every broadcaster and exits (`server.js:1004-1005`), so a container restart
+6. `SIGTERM`/`SIGINT` stops every broadcaster and exits (`server.js:1014-1015`), so a container restart
    does not leave orphan encoders.
 
 ## 6. Timers and background work
 
 | What | Period | Where |
 |---|---|---|
-| schedule top-up | 10 min | `server.js:990` → `ensureSchedule` |
+| schedule top-up | 10 min | `server.js:1000` → `ensureSchedule` |
 | auto-scan check | 60 s | `server.js:1001-1006` |
 | TTS cache prune (3 days) | 6 h | `server.js:992` → `tts.js:248` |
 | certificate re-read | 60 s | `server.js:982` → `tls.js rereadTls`, so a renewal needs no restart |
