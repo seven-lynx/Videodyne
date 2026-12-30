@@ -9,14 +9,14 @@ import { reapViewers, Broadcaster } from '../src/broadcaster.js';
 // rule is pure, the way `createReaper` is for files.
 const NOW = 1_000_000;
 
-test('a paused viewer is kept past the 25 seconds the reaper waits for a request', () => {
+test('a paused viewer is kept past the window the reaper waits for a request', () => {
   const viewers = new Map([['v', NOW - 30_000]]);
   const paused = new Map([['v', NOW + 60_000]]);
   assert.deepEqual(reapViewers({ viewers, paused, now: NOW }), { forget: [], stop: false });
 });
 
 test('a pause that has run out is forgotten like any other viewer, and the channel stops', () => {
-  const viewers = new Map([['v', NOW - 30_000]]);
+  const viewers = new Map([['v', NOW - 60_000]]);
   const paused = new Map([['v', NOW - 1]]);
   assert.deepEqual(reapViewers({ viewers, paused, now: NOW }), { forget: ['v'], stop: true });
 });

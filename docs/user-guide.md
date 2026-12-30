@@ -406,7 +406,7 @@ breakdown.
 - **Deterministic vs side effects.** Reads (guide, epg, ondemand) are read-only.
   A scan and a schedule plan mutate the SQLite DB. Every watched channel is
   encoded live (ffmpeg x264); all viewers of a channel share one encode, and the
-  encode stops about 25 s after the last viewer leaves (README.md "Performance").
+  encode stops about 50 s after the last viewer leaves (README.md "Performance").
 - **Side effects on media: none.** Media is mounted read-only; Videodyne never
   writes to it (README FAQ; docker-compose.yml "read-only").
 - **Known limits.** Roughly one CPU core per channel watched at 720p (1080p

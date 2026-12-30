@@ -11,6 +11,14 @@ here.
 
 ## [Unreleased]
 
+- **A live channel is not stopped under a player that is still playing its buffer.** The server counts a viewer by
+  the playlist request it makes, and a player keeps the segments it plays next - six 4 second ones is what the
+  live window always holds, 24 seconds it can play without asking for anything. The reaper's window was 25
+  seconds, one past that 24, so a Roku that had taken the whole window was forgotten, the channel stopped, and
+  the request that followed started it cold: the 38 second stall the 2026-12-29 proof saw after 50 seconds of a
+  tune. The window is twice the playing time that base window hands a player, so a viewer that is only playing
+  out its buffer keeps the encoder, and one that vanished without asking to leave still ends it.
+
 - **Pausing a live channel on the Roku no longer logs a BrightScript error.** The pause fires the request that
   asks the server to keep the channel for the pause buffer, and that request's answer is an HLS playlist - which
   went through the JSON reader every GET in the channel is answered with, so the dev console carried

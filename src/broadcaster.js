@@ -64,6 +64,12 @@ const LEAD = 10;        // seconds of video we keep buffered ahead of the wall c
 // how far ahead the pop-up prefetch looks (POP P6/P11): every track in this window should be warm before it airs
 const POPUP_HORIZON = 60 * 60;
 const WINDOW = 6;       // segments advertised in the live playlist
+// The reaper's window: no playlist request from a viewer for this long, and it is forgotten. A player keeps the
+// segments it plays next - six 4 second ones is what the live window always holds - and asks for nothing until
+// it wants the one after them: 24 seconds of quiet, which the 25 second wait this replaces did not clear, so the
+// channel stopped under a picture that was still playing. Twice the base window's playing time is past any
+// buffer a player holds, and still ends the channel of a viewer that went without asking to leave.
+const IDLE_MS = 2 * WINDOW * SEG_SECONDS * 1000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Lyrics a media server holds for a track, in the same shape findLyrics returns. */
 async function serverLyrics(db, stored) {
@@ -144,12 +150,12 @@ const PARKED_TRIES = 10; // syncs a parked file is retried in before it is repor
  * Which viewers to forget, and whether the channel has anybody left.
  *
  * A viewer is counted by the playlist request it makes (`src/server.js`), so a paused picture - which makes
- * none - was forgotten after 25 seconds and the channel stopped under it, deleting the window it had paused
- * in. `hold` records the moment a declared pause lapses, and until then the viewer stays; past it, it is
- * forgotten like any other. Pure, so the rule can be held by a test without an encoder: `createReaper` below
- * is the same shape, for files.
+ * none - was forgotten inside the buffer it was playing, and the channel stopped under it, deleting the window
+ * it had paused in. `hold` records the moment a declared pause lapses, and until then the viewer stays; past it,
+ * it is forgotten like any other. A viewer that is not paused is quiet as long as the buffer it was handed
+ * lasts - `IDLE_MS` - so the rule holds without an encoder, the way `createReaper` below does for files.
  */
-export function reapViewers({ viewers, paused = new Map(), now = Date.now(), idleMs = 25000 }) {
+export function reapViewers({ viewers, paused = new Map(), now = Date.now(), idleMs = IDLE_MS }) {
   const forget = [];
   for (const [v, at] of viewers) if (at < now - idleMs && (paused.get(v) || 0) < now) forget.push(v);
   return { forget, stop: viewers.size - forget.length === 0 };
