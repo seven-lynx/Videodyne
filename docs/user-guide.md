@@ -337,7 +337,7 @@ the settings table (35 keys), not env vars (docs/SETTINGS.md).
 
 **Outputs** (docs/API.md; all JSON unless noted):
 
-- Guide: GET /api/epg -> {now, from, to, programmes: {channelId: [...]}}. The field name is
+- Guide: GET /api/epg -> {now, from, to, programmes: {channelId: [...]}}. The field name is <!-- rw5-allow: programmes is the GET /api/epg wire key, kept by PLAN LANG D3/D4 -->
   the wire key the server has always returned; clients read it, so a rename is an API change,
   not a spelling fix, and this one keeps its name.
 - Status: GET /api/status -> {version, uptimeSeconds, memoryMB, load, cpus,
