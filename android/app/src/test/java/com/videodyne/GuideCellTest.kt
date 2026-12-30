@@ -32,6 +32,26 @@ class GuideCellTest {
     }
 
     @Test
+    fun theBandsBoxesAskTheSameArithmeticAsTheGrids() {
+        // The 2026-12-30 proof: on the music page the selected track (`Jud...` / `6:48`) and the live boxes
+        // (`Billie Eilish` / `7:00 AM`) sliced their time line, while the plain boxes beside them were whole.
+        // `Cell` was given 14/13 dp heights by 35abe39; the band's box is a second drawing of the same two
+        // lines, at GuideLayout.ROW rather than plan's rowH, and it was given neither height.
+        val screens = File(module(), "src/tv/java/com/videodyne/ui/Screens.kt").readText()
+        val band = bandBox(screens)
+        assertTrue("BandBox was not found in Screens.kt", band.isNotBlank())
+        assertTrue("the band's title carries no line height", TITLE_LINE.containsMatchIn(band))
+        assertTrue("the band's time line carries no line height", SUB_LINE.containsMatchIn(band))
+        // and the row it draws at holds them at every scale: the same question the grid asks of plan
+        for (u in listOf(1f, 1.25f, 2f, 3f)) {
+            assertTrue(
+                "the two lines do not fit the band's ${GuideLayout.ROW} dp row at $u",
+                GuideLayout.cellFits(GuideLayout.ROW * u, u),
+            )
+        }
+    }
+
+    @Test
     fun theTwoLinesFitEveryRowThePlanDraws() {
         // the row the proof measured, and every other one: the grid must never slice the episode line
         for (canvas in 300..900 step 10) {
@@ -63,6 +83,14 @@ class GuideCellTest {
         assertTrue("Screens.kt has no TvInset height", screens.contains("TvInset.height("))
         // the sides were right and stay untouched: the same horizontal inset the 294 gate holds
         assertTrue("the side margin moved", screens.contains("padding(horizontal = inset)"))
+    }
+
+    /** The band's box body: from its signature to the blank line that ends it. */
+    private fun bandBox(screens: String): String {
+        val at = screens.indexOf("fun BandBox(")
+        if (at < 0) return ""
+        val end = screens.indexOf("\n}\n", at)
+        return if (end < 0) screens.substring(at) else screens.substring(at, end)
     }
 
     /** The module, from wherever the test runner starts (the helper `TvSafeAreaTest` uses). */

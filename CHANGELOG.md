@@ -11,6 +11,13 @@ here.
 
 ## [Unreleased]
 
+- **The music page's track boxes keep their time line inside the row.** The selected track (`Jud...` /
+  `6:48`) and the live boxes (`Billie Eilish` / `7:00 AM`) drew their two lines at the type scale's own
+  height, which is taller than the 46 dp row they sit in, so the second line was sliced by the box's bottom
+  edge - and the selected fill and the live border made the cut easy to see, where a plain box next to it
+  looked whole. Both lines now carry the 14/13 dp heights the guide grid's cells already had, so a selected
+  or live box on the music page shows its title and its start time the way a plain one does.
+
 - **A long channel name in the Roku guide takes a second line instead of being cut.** The plate's name column is 348 px inside a 96 px row, which is two lines of about 30 characters, and the drawing handed the whole name to one label - so `Scientology Network WFTT-TV` was clipped where the device chose to break it. `layoutPlateNameSplit()` now picks the space a too-long name breaks at (the one whose halves are the most even and both inside the column), and one `drawPlateName()` places both lines for the row and for the cursor, so a highlighted row cannot show a name its neighbor does not. On a station row the medium line (`RADIO`) gives its room to the second line, because the chip row already names the page. A name that fits one line is drawn exactly as it was.
 
 - **The channel count in Setup > Channels agrees with the rows under it again.** The sentence above the table counted a channel by its item count alone, while the table draws every channel the server returns and shows a live channel as `on air` until its stream is first checked - so the note could say one fewer channel than the rows it sits over. Both now read the one rule, `kind === 'live' || item_count`, so a live channel is counted for the same reason it is drawn.
