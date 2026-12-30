@@ -11,6 +11,8 @@ here.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-30
+
 - **A document cannot cite a line without naming its module.** The anchor case read `file.js:N` only, so a
   bare `:606` behind a name was never opened - which is how `docs/BROADCAST.md` carried 31 of them more
   than 250 lines out (#510). A case in `test/doc-anchors.test.js` now fails a `docs/*.md` or `README.md`
