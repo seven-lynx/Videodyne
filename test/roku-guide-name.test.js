@@ -39,7 +39,7 @@ const NAMES = [
 
 function loaded() {
   const src = layout();
-  return loadFunctions(src, ['layoutPlateNameSplit', 'layoutTextW', 'layoutAdvance', 'layoutClass', 'layoutPlateNameWidth'], EXTRA);
+  return loadFunctions(src, ['layoutPlateNameSplit', 'layoutTitleSplit', 'layoutTextW', 'layoutAdvance', 'layoutClass', 'layoutPlateNameWidth'], EXTRA);
 }
 
 test('a channel name that fits the plate stays one line', () => {
@@ -97,7 +97,7 @@ test('the view draws the split, once, for the layer and the cursor', () => {
   assert.equal(/^(sub|function) drawPlateName\(/m.test(view), true, 'view_guide.brs has no drawPlateName()');
   const calls = [...view.matchAll(/drawPlateName\(g,\s/g)].length;
   assert.equal(calls, 2, `drawRow and drawGuideSelection are the two plates, and ${calls} call(s) were found`);
-  assert.equal([...view.matchAll(/layoutPlateNameSplit\(text\)/g)].length, 1, 'the split is read in one place, the plate sub');
+  assert.equal([...view.matchAll(/layoutTitleSplit\(text,/g)].length, 1, 'the split is read in one place, the plate sub');
   assert.equal(/mkLabel\(g,\s*x \+ 10 \+ numW \+ 6/.test(view), false, 'drawRow still hands the whole name to one label');
   assert.equal(/mkLabel\(g,\s*pad \+ 10 \+ numW \+ 6/.test(view), false, 'drawGuideSelection still hands the whole name to one label');
 });
