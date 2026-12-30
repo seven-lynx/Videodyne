@@ -533,19 +533,38 @@ sub drawRow(g as object, t as object, row as dynamic, x as dynamic, y as dynamic
     nameColor = t.txt
     numW = guideNumberWidth()
     mkLine(g, x + 10, y + 2, numW, rowH - 4, ch.number.ToStr(), 22, numberColor)
-    nameText = ch.name
-    if t.flat then nameText = UCase(nameText)
-    mkLabel(g, x + 10 + numW + 6, y + 2, layoutPlateNameWidth(), rowH - 4, nameText, 20, nameColor)
+    lines = drawPlateName(g, x, y, numW, ch.name, nameColor, t.flat, rowH)
     ' A music or radio row is the band's: its own scale, and one box per track rather than one per
     ' half-hour programme. The plate says which medium the row is on, because the axis under it is no
-    ' longer the ruler's.
+    ' longer the ruler's - unless the name needed its second line and took that room, which is the
+    ' smaller loss: the chip row already names the page, and a clipped name is what the owner reported.
     if guideBandChannel(ch) then
         drawBandCells(g, t, ch, row, x + plateW, y, guideWidth() - plateW, rowH)
-        mkLine(g, x + 10, y + rowH - lineFor(16) - 4, plateW - 20, lineFor(16), UCase(guideMedium(ch)), 16, numberColor)
+        if lines = 1 then mkLine(g, x + 10, y + rowH - lineFor(16) - 4, plateW - 20, lineFor(16), UCase(guideMedium(ch)), 16, numberColor)
     else
         drawRowCells(g, t, ch, row, x + plateW, y, guideWidth() - plateW, rowH)
     end if
 end sub
+
+' The plate's name column: one centred line when the name fits it, two when it does not, broken at the
+' space `layoutPlateNameSplit()` chooses so both halves stay inside the column. The device would clip a
+' long name at a word boundary it picked and lose the rest of it; here the second line is placed. Both
+' the row's plate and the cursor's call this one function, so a highlighted row cannot show a name the
+' row beside it does not, and it answers how many lines it drew so the caller can give the medium line
+' up to the second one.
+function drawPlateName(g as object, x as dynamic, y as dynamic, numW as dynamic, name as string, color as dynamic, flat as boolean, rowH as dynamic) as integer
+    text = name
+    if flat then text = UCase(text)
+    nameX = x + 10 + numW + 6
+    at = layoutPlateNameSplit(text)
+    if at = 0 then
+        mkLabel(g, nameX, y + 2, layoutPlateNameWidth(), rowH - 4, text, 20, color)
+        return 1
+    end if
+    mkLine(g, nameX, y + 12, layoutPlateNameWidth(), lineFor(20), Left(text, at - 1), 20, color)
+    mkLine(g, nameX, y + 46, layoutPlateNameWidth(), lineFor(20), Mid(text, at + 1), 20, color)
+    return 2
+end function
 
 ' The band's scale, the web's own number (public/guideband.js: MUSIC_PX): 24 pixels a minute, so one
 ' row holds a little over an hour of tracks across the screen. The grid above stays at the ruler's.
@@ -747,10 +766,8 @@ sub drawGuideSelection(g as object, t as object)
             nameColor = t.txt
         end if
         mkLine(g, pad + 10, y + 2, numW, rowH - 4, ch.number.ToStr(), 22, numColor)
-        nameText = ch.name
-        if t.flat then nameText = UCase(nameText)
-        mkLabel(g, pad + 10 + numW + 6, y + 2, layoutPlateNameWidth(), rowH - 4, nameText, 20, nameColor)
-        if guideBandChannel(ch) then mkLine(g, pad + 10, y + rowH - lineFor(16) - 4, plateW - 20, lineFor(16), UCase(guideMedium(ch)), 16, numColor)
+        lines = drawPlateName(g, pad, y, numW, ch.name, nameColor, t.flat, rowH)
+        if guideBandChannel(ch) and lines = 1 then mkLine(g, pad + 10, y + rowH - lineFor(16) - 4, plateW - 20, lineFor(16), UCase(guideMedium(ch)), 16, numColor)
     end if
     if m.selProg = invalid then return
     if guideBandChannel(ch) then

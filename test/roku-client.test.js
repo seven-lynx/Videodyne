@@ -415,8 +415,12 @@ test('a station row shows its whole number and truncates only the name', () => {
     'the row draws the number in a width of its own instead of the page\'s column');
   const number = row.match(/mkLine\(g, x \+ 10, y \+ 2, numW, rowH - 4, ch\.number\.ToStr\(\)/);
   assert.ok(number, 'the number is not drawn first, at the column the page measured');
-  const name = row.match(/mkLabel\(g, x \+ 10 \+ numW \+ 6, y \+ 2, layoutPlateNameWidth\(\),/);
+  const name = row.match(/drawPlateName\(g, x, y, numW, ch\.name,/);
   assert.ok(name, 'the name is not placed after the number and given the plate\'s name column');
+  const plate = draw.match(/^function drawPlateName\([\s\S]*?\r?\nend function/m);
+  assert.ok(plate, 'source/view_guide.brs has no drawPlateName(), so the name column is drawn twice');
+  assert.match(plate[0], /mkLabel\(g, nameX, y \+ 2, layoutPlateNameWidth\(\),/,
+    'the name is not placed after the number and given the plate\'s name column');
   // A four-digit number, the widest a station carries, fits the column it asks for; the 480 px plate
   // leaves 348 for a name that wraps to two lines (the label-fit review, section 3.4).
   const widest = 4;
