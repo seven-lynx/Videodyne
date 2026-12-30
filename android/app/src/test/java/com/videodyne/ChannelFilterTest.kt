@@ -1,6 +1,9 @@
 package com.videodyne
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ChannelFilterTest {
@@ -72,6 +75,30 @@ class ChannelFilterTest {
         assertEquals(ChannelFilter.MUSIC, ChannelFilter.forChannel(channels[5]))
         assertEquals(ChannelFilter.RADIO, ChannelFilter.forChannel(channels[9]))
         assertEquals(ChannelFilter.ALL, ChannelFilter.forChannel(channels[0]))
+    }
+
+    @Test
+    fun aTripThroughOnDemandLandsOnTheChipItWasFilteredBy() {
+        // the viewer presses the On demand chip, and the library's last page answers Back with the guide
+        assertNull(OdNav.back(LibView.RAILS, LibView.RAILS))
+        // the list behind the guide comes back without the studio channels the Networks page draws:
+        // the chip is the viewer's, so the rebuild keeps it rather than answering a page nobody asked for
+        val noStudio = channels.filter { it != channels[0] }
+        assertEquals(ChannelFilter.NETWORKS, ChannelFilter.restored(ChannelFilter.NETWORKS, noStudio, initial = false))
+        // and the strip still names it, or the guide cannot say what it is filtered by
+        assertTrue(ChannelFilter.shown(ChannelFilter.NETWORKS, ChannelFilter.NETWORKS, holds = false))
+    }
+
+    @Test
+    fun theFirstLoadLandsOnAPageTheListHas() {
+        // a chip kept in preferences may name a page this household's list never had, so the first load
+        // is the one rebuild that moves it - and never to All when All is not where its channels live
+        val noStudio = channels.filter { it != channels[0] }
+        assertEquals(ChannelFilter.ALL, ChannelFilter.restored(ChannelFilter.NETWORKS, noStudio, initial = true))
+        val stationsOnly = channels.filter { MusicBand.isMusic(it) }
+        assertEquals(ChannelFilter.MUSIC, ChannelFilter.restored(ChannelFilter.NETWORKS, stationsOnly, initial = true))
+        // a chip that holds nothing and is not the one in force is not drawn
+        assertFalse(ChannelFilter.shown(ChannelFilter.MOVIES, ChannelFilter.NETWORKS, holds = false))
     }
 
     @Test

@@ -11,6 +11,13 @@ here.
 
 ## [Unreleased]
 
+- **The television guide keeps the chip the viewer chose when the channel list is rebuilt.** A trip through
+  On Demand on the 2026-12-30 Fire TV build came back to a guide whose chip row named no page at all, and the
+  next rebuild answered `All channels`: the strip is drawn from the server's list while the grid is drawn from
+  the filtered one, and a rebuild that could not hold the chip moved the viewer onto another page. The chip is
+  the viewer's now - the strip always draws it, and only a first load may land on a page the list really
+  holds - so Back from On Demand returns to the page it left. The device proof is owed on the next beta.
+
 - **The television guide keeps the same margin at the top as at the bottom.** A pixel scan of the
   2026-12-30 Fire TV capture measured the content 96 px in from each side, 76 px from the bottom and 0 px
   from the top: the page column padded the sides and the bottom by the safe area's 5% and left the top on the
