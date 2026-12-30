@@ -107,7 +107,7 @@ changed files.
 - **Cover art**: `cover/folder/front/album/albumart` + an image extension in the folder; failing that,
   the picture embedded in the file, extracted once per album folder into `config/covers` and shared by
   its tracks (`scanner.js:383-392,454-455`). Tracks scanned before this existed are backfilled at up to
-  25 seconds per scan, four folders at a time (`backfillCovers`, `:487`).
+  25 seconds per scan, four folders at a time (`backfillCovers`, `scanner.js:528`).
 - **Spoken word**: for `talk_*` libraries the *album* is the show or book, the *artist* is the host or
   author (falling back to the folder names), `disc` and `track` keep chapters in order, `aired` is the
   date from the tags or a `YYYY-MM-DD` file name, and the description becomes the plot

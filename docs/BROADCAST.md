@@ -16,13 +16,13 @@ continuous 4-second-segment HLS feed written to disk, and the HTTP layer only se
 
 A new run starts for every block — a content slice, an advert, an ident, an announcement — with
 `-output_ts_offset streamTime`, so the segments concatenate into a continuous stream even though each
-one was produced by a different process (`broadcaster.js:920-971`). That is the single most important
+one was produced by a different process (`broadcaster.js:1147`). That is the single most important
 design decision in the module: it is why an advert can be spliced into a film without re-muxing
 anything.
 
 ## 2. The common encoder settings
 
-Every run ends with the same HLS arguments (`broadcaster.js:934-938`):
+Every run ends with the same HLS arguments (`broadcaster.js:1148-1152`):
 
 ```
 -f hls -hls_time 4 -hls_list_size 0 -hls_flags independent_segments
@@ -37,37 +37,39 @@ and the same picture pipeline (`encodeArgs`, `broadcaster.js:846-853`):
 `setsar=1` → `fps=25` → `format=yuv420p`, then the hardware tail when VAAPI is active.
 
 The codec is `videoCodec(4, firstRun ? 'superfast' : cfg.preset)` plus `aac 128k, 48 kHz, stereo`
-(`broadcaster.js:666`). The first run of a channel uses `superfast` deliberately: tune-in latency
+(`broadcaster.js:851`). The first run of a channel uses `superfast` deliberately: tune-in latency
 matters more than the bitrate of the first four seconds.
 
-Input files are read with `-readrate 1 -readrate_initial_burst <n>`: real time, with a burst big enough
-to catch up after a slow seek. A URL input (`ms://` resolved, archive.org, a live source) adds
+Input files are read with `-readrate 1 -readrate_initial_burst <n>`: real time, with a burst big
+enough to catch up after a slow seek. A URL input (`ms://` resolved, archive.org, a live source) adds
 `-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5 -rw_timeout 15000000`
-(`broadcaster.js:718,984`), so a dropped connection is ridden out instead of failing the segment.
+(`broadcaster.js:903`, `broadcaster.js:1198`), so a dropped connection is ridden out instead of
+failing the segment.
 
 ## 3. The seven things it can put on air
 
 | Piece | Function | What it looks and sounds like |
 |---|---|---|
-| content | `runContent` (`:572`) | the file, with the preferred audio track selected, subtitles burned in when needed, pop-up facts on a music video when the switch is on, the channel bug, and a lower-third for a music video |
-| a radio track | `runAudio` (`:635`) + `audioVisual` (`:613`) | generated background, cover art, now-playing text, a live waveform, and synced lyrics when the track has them |
-| an announcement | `runPromo` (`:447`) | a clip from inside the next program at 0.18 volume under the announcer at `promoVolume` (70 % unless it is changed), with UP NEXT / AFTER THAT captions in a bar at the bottom |
-| a station ident | `runIdent` (`:733`) | a solid color chosen by channel id, the channel number and name, a fade, and a 659 Hz sting |
-| closedown | `runSignoff` (`:714`) | `pal75bars` with a caption — "has closed down for the night" and when programs resume — over a quiet 1 kHz tone |
-| a tuning card | `runTuning` (`:767`) | a dark card with the channel's number and name and "Tuning in…", over silence: what a channel that has not put a frame on air yet shows instead of the test card |
-| a failure slate | `runSlate` (`:754`) | `smptebars` and a tone: what a viewer sees when a piece produced nothing after the channel was on air, or after every cold try produced nothing |
+| content | `runContent` (`broadcaster.js:877`) | the file, with the preferred audio track selected, subtitles burned in when needed, pop-up facts on a music video when the switch is on, the channel bug, and a lower-third for a music video |
+| a radio track | `runAudio` (`broadcaster.js:974`) + `audioVisual` (`broadcaster.js:952`) | generated background, cover art, now-playing text, a live waveform, and synced lyrics when the track has them |
+| an announcement | `runPromo` (`broadcaster.js:735`) | a clip from inside the next program at 0.18 volume under the announcer at `promoVolume` (70 % unless it is changed), with UP NEXT / AFTER THAT captions in a bar at the bottom |
+| a station ident | `runIdent` (`broadcaster.js:1072`) | a solid color chosen by channel id, the channel number and name, a fade, and a 659 Hz sting |
+| closedown | `runSignoff` (`broadcaster.js:1053`) | `pal75bars` with a caption — "has closed down for the night" and when programs resume — over a quiet 1 kHz tone |
+| a tuning card | `runTuning` (`broadcaster.js:1106`) | a dark card with the channel's number and name and "Tuning in…", over silence: what a channel that has not put a frame on air yet shows instead of the test card |
+| a failure slate | `runSlate` (`broadcaster.js:1093`) | `smptebars` and a tone: what a viewer sees when a piece produced nothing after the channel was on air, or after every cold try produced nothing |
 
-`pickCard` (`:122`) decides between the last two. A channel that has not put a frame on air yet
-(`this.aired`) gets the tuning card for its first `COLD_CARD_TRIES` cold failures, and the test card after
-that or once it has aired - so the bars and their tone keep meaning that something failed. A failed `yt:`
-address is resolved again while the card runs, so the retry is paid behind it rather than after it.
+`pickCard` (`broadcaster.js:213`) decides between the last two. A channel that has not put a frame on
+air yet (`this.aired`) gets the tuning card for its first `COLD_CARD_TRIES` cold failures, and the
+test card after that or once it has aired - so the bars and their tone keep meaning that something
+failed. A failed `yt:` address is resolved again while the card runs, so the retry is paid behind it
+rather than after it.
 
-The radio picture deserves a note because it is the most complex graph in the codebase
-(`audioVisual`, `:613`): the audio is split, one branch drives `showwaves` (classic) or `showfreqs`
+The radio picture deserves a note because it is the most complex graph in the codebase (`audioVisual`,
+`broadcaster.js:952`): the audio is split, one branch drives `showwaves` (classic) or `showfreqs`
 (bars), a second supplies the background — a blurred, enlarged copy of the cover in `blur` style, or a
 flat color — the waveform is overlaid at the bottom, the cover is overlaid on the left, and four
 `drawtext` layers read their text from files. Text lives in files because a caption with an apostrophe
-or a comma in it is otherwise a filtergraph injection (`textFile`, `:551`).
+or a comma in it is otherwise a filtergraph injection (`textFile`, `broadcaster.js:856`).
 
 ## 4. Paths, fonts and the colon rule
 
@@ -77,18 +79,19 @@ a drive letter needs two backslashes to survive both passes. A path without a co
 so the Linux container is unaffected.
 
 A quote is the one thing it cannot escape (#24): neither one nor two backslashes before it survive the
-two parsing levels, so a file from outside the channel's own folder is **copied in first**. `stageAsset`
-(`streams.js:149`) writes it into `<this.dir>/assets` under a name hashed from its path, modification
-time and size — a re-uploaded logo is a new copy — and the graph names the copy (`asset`,
-`broadcaster.js:690`). That covers every option carrying a config or media path: `movie=` for the
+two parsing levels, so a file from outside the channel's own folder is **copied in first**.
+`stageAsset` (`streams.js:243`) writes it into `<this.dir>/assets` under a name hashed from its path,
+modification time and size — a re-uploaded logo is a new copy — and the graph names the copy (`asset`,
+`broadcaster.js:870`). That covers every option carrying a config or media path: `movie=` for the
 channel logo, `subtitles=filename=` and `fontsdir=`, and every `drawtext` `fontfile=`
-(`broadcaster.js:591-592,713-714,746,835,839,852-853,874-875,905`). A copy that fails hands back the
-original path, so a staging problem costs the logo, never the channel. What this instance writes itself
-(`captions/*.txt`, the lyrics `.ass`) already lives in that folder and goes straight through `filterPath`.
+(`broadcaster.js:775-776,956,1045,1049,1062-1063,1084-1085,1115`). A copy that fails hands back the
+original path, so a staging problem costs the logo, never the channel. What this instance writes
+itself (`captions/*.txt`, the lyrics `.ass`) already lives in that folder and goes straight through
+`filterPath`.
 
-When no font file exists, every `drawtext` layer is skipped rather than failing the run - each graph adds
-its text only behind `fs.existsSync(cfg.fontFile)` (`:474`, and again in each card's own graph) — the
-program still plays, it just has no captions or bug.
+When no font file exists, every `drawtext` layer is skipped rather than failing the run - each graph
+adds its text only behind `fs.existsSync(cfg.fontFile)` (`broadcaster.js:762`, and again in each
+card's own graph) — the program still plays, it just has no captions or bug.
 
 ## 5. The loop that decides what plays
 
@@ -104,10 +107,10 @@ block at `now + LEAD` (`getBlockAt`, `scheduler.js:662`), then dispatch on `bloc
 | `signoff` | `runSignoff` until the block ends |
 
 A hole in the schedule is not a crash: the broadcaster asks the scheduler to extend its own channel
-(`ensureChannelSchedule`, `:291`) and, if the hole is immediate, fills it with a ready advert of the
-right kind (`pickFiller`, `:507`, logged as `schedule hole of Ns filled with ad`). With no advert
-available it plays a card, chosen by `pickCard`: the tuning card while the channel has not aired yet, the
-test card otherwise.
+(`ensureChannelSchedule`, `scheduler.js:620`) and, if the hole is immediate, fills it with a ready
+advert of the right kind (`pickFiller`, `broadcaster.js:795`, logged as
+`schedule hole of Ns filled with ad`). With no advert available it plays a card, chosen by `pickCard`:
+the tuning card while the channel has not aired yet, the test card otherwise.
 
 `signoff` blocks are the one kind that is not re-evaluated at `LEAD`: the test card runs until the
 block's `end`.
@@ -115,30 +118,31 @@ block's `end`.
 ## 6. The pause / rewind window
 
 The live playlist *is* the window: `windowSegs = max(6, pauseBufferMinutes × 60 / 4)` segments are
-advertised (`broadcaster.js:226`), so with the default ten minutes a player can seek back 150
-segments — there is no second playlist and no separate buffer to keep in sync. `playlist()`
-(`broadcaster.js:365`) answers the master at `/live/:id/index.m3u8` when the window carries audio
+advertised (`broadcaster.js:273`), so with the default ten minutes a player can seek back 150 segments
+— there is no second playlist and no separate buffer to keep in sync. `playlist()`
+(`broadcaster.js:497`) answers the master at `/live/:id/index.m3u8` when the window carries audio
 renditions (`masterPlaylist`, `broadcaster.js:113`): one `EXT-X-MEDIA:TYPE=AUDIO` entry per audio
 stream of the channel, rendition 0 the `choose()` pick (`audioOrder`, `broadcaster.js:97`), beside one
 video `EXT-X-STREAM-INF` that carries the group. Each rendition's media playlist is the same route
 with `?r=v` or `?r=aN`, and emits the last `windowSegs` entries with `#EXT-X-MEDIA-SEQUENCE` and a
-`#EXT-X-DISCONTINUITY` at each run boundary so a player knows the encoder restarted between blocks.
-A run whose file has one audio stream fills every rendition slot with that file, so a switch made
-during a program stays continuous through the ident or advert after it. The trim drops the video
-segment and every rendition's segment on the same schedule (`broadcaster.js:361`).
+`#EXT-X-DISCONTINUITY` at each run boundary so a player knows the encoder restarted between blocks. A
+run whose file has one audio stream fills every rendition slot with that file, so a switch made during
+a program stays continuous through the ident or advert after it. The trim drops the video segment and
+every rendition's segment on the same schedule (`broadcaster.js:487-489`).
 
 The master also carries the file's own **subtitle** tracks: one `EXT-X-MEDIA:TYPE=SUBTITLES` entry per
-text track - a sidecar beside the video, and every embedded text stream the probe saw, never a bitmap a
-browser could not draw - grouped as `subs` and named by the same `SUBTITLES="subs"` on the video variant
-(`masterPlaylist`, `broadcaster.js:113`). A list of one is one entry; a file with no text track leaves the
-master exactly as it was. Each subtitle rendition's media playlist is the video's own schedule with `.vtt`
-files in place of the `.ts` ones, and each file holds the cues that are on screen inside its segment - the
-window counted from the run's first frame, so a cue and the picture it belongs to cross a run boundary
-together (`writeSubs`, `broadcaster.js:529`). The track is extracted once to the config folder and cut in
-Node (`src/webvtt.js`), so there is no second ffmpeg per segment; a piece with no text track - an ident, an
-advert, a music video - answers a one-line empty WebVTT for every slot, which is what stops the last
-program's line from being drawn over what comes next. The web player's `V` key lists these, and a
-player that was handed only the master finds them by itself (`hls.subtitleTracks`).
+text track - a sidecar beside the video, and every embedded text stream the probe saw, never a bitmap
+a browser could not draw - grouped as `subs` and named by the same `SUBTITLES="subs"` on the video
+variant (`masterPlaylist`, `broadcaster.js:113`). A list of one is one entry; a file with no text
+track leaves the master exactly as it was. Each subtitle rendition's media playlist is the video's own
+schedule with `.vtt` files in place of the `.ts` ones, and each file holds the cues that are on screen
+inside its segment - the window counted from the run's first frame, so a cue and the picture it
+belongs to cross a run boundary together (`writeSubs`, `broadcaster.js:529`). The track is extracted
+once to the config folder and cut in Node (`src/webvtt.js`), so there is no second ffmpeg per segment;
+a piece with no text track - an ident, an advert, a music video - answers a one-line empty WebVTT for
+every slot, which is what stops the last program's line from being drawn over what comes next. The web
+player's `V` key lists these, and a player that was handed only the master finds them by itself
+(`hls.subtitleTracks`).
 
 The players bound their own distance from that edge. The web UI starts three segments behind it and pulls a
 picture back once it is six behind - `SYNC_SEGS` and `DRIFT_SEGS` (`public/app.js`); the Android app opens
@@ -156,76 +160,79 @@ a `maxLiveSyncPlaybackRate` to close a gap by playing faster, but it reads that 
 this playlist is not one - so on the web the ceiling is the only lever, and on Android the 1.2x is Media3's
 speed band in `LiveRules`.
 
-Files are kept a little longer than they are advertised — `windowSegs + 6` before the oldest is dropped
-(`:258`) — which absorbs a player that is a segment behind. A dropped file the OS refuses to unlink is
-parked by `createReaper` and retried on the next sync, reported once if it never comes free; stopping
-the channel removes the folder entirely, which is the backstop (`:227`).
+Files are kept a little longer than they are advertised — `windowSegs + 6` before the oldest is
+dropped (`broadcaster.js:487`) — which absorbs a player that is a segment behind. A dropped file the
+OS refuses to unlink is parked by `createReaper` and retried on the next sync, reported once if it
+never comes free; stopping the channel removes the folder entirely, which is the backstop
+(`broadcaster.js:404`).
 
-The same hold meets a channel at the other end, and there it used to cost the viewer the stream: a start
-wipes its folder before it plays (`:177`), so a player still holding a segment of the previous run
-answered `EPERM`/`EBUSY` and the tune-in failed. Now the wipe retries, and if the folder still will not
-go the channel starts in the next numbered folder instead — the one it could not clean is reported and
-left behind (`clearLiveFolder`, `:873`; `nextFolder`, `:830`), never reused.
+The same hold meets a channel at the other end, and there it used to cost the viewer the stream: a
+start wipes its folder before it plays (`broadcaster.js:314`), so a player still holding a segment of
+the previous run answered `EPERM`/`EBUSY` and the tune-in failed. Now the wipe retries, and if the
+folder still will not go the channel starts in the next numbered folder instead — the one it could not
+clean is reported and left behind (`clearLiveFolder`, `broadcaster.js:1224`; `nextFolder`,
+`broadcaster.js:1181`), never reused.
 
 Two different stops, and the difference matters when a stream seems to linger:
 
 - **explicit** — the last viewer calls `POST /live/:id/stop`, `leave()` stops the channel at once
-  (`:209`);
+  (`broadcaster.js:347`);
 - **abandoned** — a viewer that simply stops fetching is forgotten after 48 s and the channel then
-  stops, but not before it has been alive 25 s (`:185`).
+  stops, but not before it has been alive 25 s (`broadcaster.js:325`).
 
 So "one encoder per watched channel, stopped 48 seconds after the last viewer leaves" is true for the
 abandoned case; an explicit stop is immediate.
 
-A **paused** viewer is the third case, and it is why `?hold=1` exists. A native player (Media3, a Roku's
-`Video` node, a browser tab in the background) makes no request at all while the picture is held, so on the
-playlist request alone it would be forgotten 48 s in — and `stop()` deletes the folder it had paused into.
-So a paused client sends **one** request, `GET /live/:id/index.m3u8?v=<viewer>&hold=1`, and `hold()`
-(`:203`) keeps that viewer until `pauseBufferMinutes` runs out — the setting's own promise, "how long you
-can pause live TV" (`src/db.js:318`), 0 meaning no hold at all. The next ordinary playlist request clears it,
-because a viewer fetching the playlist is watching again, and `leave()` clears it at once. A timer on the
-client cannot do the same job: a hidden tab and a phone in Doze both throttle one to nothing. The reaper's
-rule is `reapViewers` (`:68`), pure and tested on its own; the channel is still stopped the moment nobody
-is left. A pause therefore holds the encoder and its share of the uplink for as long as the buffer lasts,
-which is the cost of the window being there when the viewer comes back.
+A **paused** viewer is the third case, and it is why `?hold=1` exists. A native player (Media3, a
+Roku's `Video` node, a browser tab in the background) makes no request at all while the picture is
+held, so on the playlist request alone it would be forgotten 48 s in — and `stop()` deletes the folder
+it had paused into. So a paused client sends **one** request,
+`GET /live/:id/index.m3u8?v=<viewer>&hold=1`, and `hold` (`broadcaster.js:341`) keeps that viewer. It
+stays until `pauseBufferMinutes` runs out — the setting's own promise, "how long you can pause live
+TV" (`src/db.js:335`), 0 meaning no hold at all. The next ordinary playlist request clears it, because
+a viewer fetching the playlist is watching again, and `leave()` clears it at once. A timer on the
+client cannot do the same job: a hidden tab and a phone in Doze both throttle one to nothing. The
+reaper's rule is `reapViewers` (`broadcaster.js:158`), pure and tested on its own; the channel is
+still stopped the moment nobody is left. A pause therefore holds the encoder and its share of the
+uplink for as long as the buffer lasts, which is the cost of the window being there when the viewer
+comes back.
 
 A skip is the other end of that same window. `POST /api/channels/:id/skip` takes the break off the
-*schedule* and kills the run on air (`skipBreak`, `:532`), which ends it on the stream at that
-instant — but the player holds whatever it has already fetched, and it sits three target durations
-behind the edge (`SYNC_SEGS`, `public/app.js`). The playlist only grows, so nothing moves a picture forward
-of its own accord. Left alone, a press
-therefore still plays out the tail of the break it just ended, so every client moves itself: each
-reads the playlist edge at the press - the end of the last segment the killed run finished, which is
-where the next run starts its PTS, `:798` - and hops there once a cushion of program follows it. On
-the web that is `resumeAt` and `hopPastBreak()` in `public/app.js`, once `liveSyncPosition` has passed
-it; on the TV and the phone it is `skipResumeAtMs` and `LiveRules.hopReady`; on the Roku it is
-`m.resumeAt` and the one-second tick. The press costs a moment of rebuffer rather than the spots.
-Landing at the cut itself is deliberately avoided: the encoder is back at 1x, so a picture placed
-there would starve.
+*schedule* and kills the run on air (`skipBreak`, `broadcaster.js:821`), which ends it on the stream
+at that instant — but the player holds whatever it has already fetched, and it sits three target
+durations behind the edge (`SYNC_SEGS`, `public/app.js`). The playlist only grows, so nothing moves a
+picture forward of its own accord. Left alone, a press therefore still plays out the tail of the break
+it just ended, so every client moves itself: each reads the playlist edge at the press - the end of
+the last segment the killed run finished, which is where the next run starts its PTS,
+`broadcaster.js:1147` - and hops there once a cushion of program follows it. On the web that is
+`resumeAt` and `hopPastBreak()` in `public/app.js`, once `liveSyncPosition` has passed it; on the TV
+and the phone it is `skipResumeAtMs` and `LiveRules.hopReady`; on the Roku it is `m.resumeAt` and the
+one-second tick. The press costs a moment of rebuffer rather than the spots. Landing at the cut itself
+is deliberately avoided: the encoder is back at 1x, so a picture placed there would starve.
 
 
 ## 7. Live channels
 
-An IPTV or YouTube channel has no schedule at all (`loopLive`, `:664`): resolve the source
-(`openLive`, cached for a few minutes), relay it with `runLive`, and if it produces nothing, play six
-seconds of slate and retry. A YouTube live with separate audio and video is mapped as two inputs
-(`runLive`, `:680`). A live radio stream is given the same generated picture as a radio track, labelled
-`LIVE RADIO`.
+An IPTV or YouTube channel has no schedule at all (`loopLive`, `broadcaster.js:1003`): resolve the
+source (`openLive`, cached for a few minutes), relay it with `runLive`, and if it produces nothing,
+play six seconds of slate and retry. A YouTube live with separate audio and video is mapped as two
+inputs (`runLive`, `broadcaster.js:1019`). A live radio stream is given the same generated picture as
+a radio track, labelled `LIVE RADIO`.
 
 ## 8. When it goes wrong, what you see
 
 | Symptom | Cause | Where to look |
 |---|---|---|
-| `[chN] ffmpeg: …` with three stderr lines | the encoder rejected something; the last 1500 chars of stderr are kept | `broadcaster.js:1098` |
-| `[chN] failed command: …` | the run produced no segments at all — the full command, key-redacted, is logged so it can be reproduced by hand | `:822` |
-| `run N made no segments` in `WBTV_DEBUG` | same, at debug level with the arguments | `:819` |
+| `[chN] ffmpeg: …` with three stderr lines | the encoder rejected something; the last 1500 chars of stderr are kept | `broadcaster.js:1172` |
+| `[chN] failed command: …` | the run produced no segments at all — the full command, key-redacted, is logged so it can be reproduced by hand | `broadcaster.js:1173` |
+| `run N made no segments` in `WBTV_DEBUG` | same, at debug level with the arguments | `broadcaster.js:1170` |
 | a viewer sees bars and a tone | the slate — nothing playable for that block | `runSlate` |
 | `schedule hole of Ns filled with ad` | the schedule ran out and an advert covered it | `pickFiller` |
-| tune-in timing lines | `WBTV_DEBUG=1` prints schedule, probe, spawn and first-segment timings | `:168` |
+| tune-in timing lines | `WBTV_DEBUG=1` prints schedule, probe, spawn and first-segment timings | `broadcaster.js:305` |
 
-Every command and every stderr line passes through `hideKeys` (`:54`) before it is printed: `api_key=`,
-Subsonic `t=`/`s=` tokens and `X-Plex-Token` are replaced with `***`. A source URL with a password in it
-never reaches a log.
+Every command and every stderr line passes through `hideKeys` (`config.js:20`) before it is printed:
+`api_key=`, Subsonic `t=`/`s=` tokens and `X-Plex-Token` are replaced with `***`. A source URL with a
+password in it never reaches a log.
 
 ## 9. What the tests cannot tell you
 
