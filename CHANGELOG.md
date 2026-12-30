@@ -11,6 +11,8 @@ here.
 
 ## [Unreleased]
 
+- **The remote-access page points at the line that carries each thing it names.** Three citations in `docs/REMOTE.md` had drifted from the code they described: the bind knob moved from `src/config.js:100` to `:127`, the cookie flags are `src/auth.js:125` rather than the `cookieOf` range the page named, and the playlist window is `src/broadcaster.js:66` rather than a runtime read. Nothing in the software changed; a reader following the page now reaches the line that holds the value.
+
 - **The commit checklist names the plan digest for a landed step, not just a plan edit.** `docs/DEVELOPMENT.md` section 5 asks for the two generated blocks in the master plan to be refreshed with `plan_digest.py --write`, and it now says when: every landed step moves a plan's head and progress columns, and a test or source file that appears or goes moves the countable rows. Regenerating only after a plan was added or moved left the blocks stale on the next step's own commit, which the plan gate reports as rule W4 on the first gate after the step lands.
 - **The user guide's EPG example no longer trips the spelling gate.** `GET /api/epg` returns a field named `programmes`, the wire key clients read, and the guide's example now carries the line marker the rule file documents for exactly that case. No API name changed; `check_rules.py` is clean again.
 - **A live channel is not stopped under a player that is still playing its buffer.** The server counts a viewer by

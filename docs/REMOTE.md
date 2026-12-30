@@ -17,9 +17,9 @@ All three have to be right, and they fail differently, so it helps to know which
 
 | Layer | What it decides | Where it is set |
 |---|---|---|
-| **Bind** | whether the server can be reached from another machine at all | `VIDEODYNE_HOST` (`src/config.js:100`), loopback by default |
+| **Bind** | whether the server can be reached from another machine at all | `VIDEODYNE_HOST` (`src/config.js:127`), loopback by default |
 | **Reach** | whether that machine is your home network or the internet | your router, a VPN, or a tunnel - nothing in this repository |
-| **Lock** | who may read the guide and watch a channel | Setup > Access (`src/auth.js:128-137`) |
+| **Lock** | who may read the guide and watch a channel | Setup > Access (`src/auth.js:14`) |
 
 The first one is a knob, the second is your network, and the third is the only one this program owns.
 A phone that cannot see the server on the same wifi has a bind problem. A phone that sees it on the
@@ -493,7 +493,7 @@ the worst case and watch the first hour of a new setup. Four things follow from 
 - **Changing `streamHeight` waits for the channel.** It applies the next time a channel starts, and a
   channel that already has a viewer keeps its encoder until the last one leaves.
 - **Expect to be seconds behind live.** Segments are four seconds and the playlist advertises six
-  (`src/broadcaster.js:30,56`), so a tune-in takes a moment and the picture sits roughly 10-20 seconds
+  (`src/broadcaster.js:30,66`), so a tune-in takes a moment and the picture sits roughly 10-20 seconds
   behind the channel's clock. That is the pause window doing its job, not a fault.
 - **Leaving the app stops your encoder.** The phone calls `/live/:id/stop` on the way out, and the server
   stops encoding about 50 s after the last viewer leaves. Closing a browser tab hard may not send it, so a
