@@ -11,6 +11,8 @@ here.
 
 ## [Unreleased]
 
+- **The doc-anchor check now says why it leaves non-code citations alone.** A citation whose target is a `.md`, `.json`, `.yml` or `.brs` file is counted and skipped on purpose: 47 across the docs, the readme and the code trees on 2026-12-30, fourteen read by hand and eleven right. A Markdown line can be a heading or a blank with no symbol a sentence names, so the module rule cannot hold it without firing on prose; the case's own comment now records that count and the reason, so the next person does not reopen it.
+
 - **A source commit with no row in the commit log now stops the push.** The rule was prose and a test that ran after the commit existed, so a commit landed and its row came in a later PR or never. `.githooks/pre-push` runs `tools/commit-log-check.mjs` over the commits a push is about to send and refuses with the missing sha and the row to paste; enable it once per clone with `git config core.hooksPath .githooks`. A log-only refill is exempt, since its own sha cannot exist when it writes the rows.
 
 - **The commit log names the three commits merged after `#524`.** `7f48a27`, `1e299b6` and `5dcde5b` were in the tree with no row in `docs/COMMIT-LOG.md`, so `test/commit-log.test.js` failed on `main` and every branch built on it. Each row states a claim a person made: the step the squash carried, and `no plan: fix-found` for the anchor-shape fix and the badge count that no plan owned.

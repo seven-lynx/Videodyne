@@ -25,6 +25,19 @@ import { fileURLToPath } from 'node:url';
 //
 // A citation that points at a comment is allowed - `docs/SCHEDULE.md` cites `scheduler.js:9-15`
 // deliberately - but a sentence that names a symbol may not land outside it.
+//
+// A citation whose target is NOT a `.js`/`.cjs`/`.mjs` module is counted and left alone on purpose. On
+// 2026-12-30, 47 of the tree's citations pointed elsewhere: 12 at `.md`, 11 at `.yml`, 9 at `.json`, 6 at
+// `.brs`, and the rest at external paths (a `node_modules` file, `tools/jfplan.mjs`). Fourteen were read
+// by hand and eleven held; the misses were real but too few and too ragged to hold mechanically - a
+// paragraph sending the owner to a Markdown heading, and three YAML globs cited one to three lines above
+// the glob. A `.md` line is a heading, a table row or a blank with nothing a sentence names as a symbol; a
+// `.json` line is a `"key": value` only when the indentation is right; a `.brs` line is an identifier only
+// when it declares a function, which is rare. The reader cannot hold any of those to the module standard -
+// the sentence quotes a value or a path, not a declarator - so it refuses to hold them rather than fire on
+// every prose anchor. The hand review is what catches this class, not the case: a future widening must find
+// a mechanical anchor in each target the way the `Dockerfile:N` instruction rule did, or it is a rule that
+// fires on prose forever (#185's lesson).
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -123,7 +136,7 @@ function citationProblems(file, text) {
     for (const m of line.matchAll(/([A-Za-z0-9_-]+)\.js:(\d+)(?:-(\d+))?/g)) {
       const [, name, from, to] = m;
       const lines = modules.get(name);
-      if (!lines) continue; // a citation of a file outside src/, or of a document
+      if (!lines) continue; // a citation of a document, a `.json`/`.yml`/`.brs`, or a path outside the tree
       const lo = Number(from);
       const hi = Number(to ?? from);
       const where = `${file}:${i + 1} cites ${name}.js:${to ? `${lo}-${hi}` : lo}`;
