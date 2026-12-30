@@ -25,6 +25,7 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `450249f` | 2026-12-30 | `no plan: hotfix` | docs/user-guide: the EPG example carries the marker RW5 documents (#518) |
 | `b26d49b` | 2026-12-30 | `no plan: hotfix` | docs: fix two R8 spelling slips in STARTER and CHANGELOG (#514) |
 | `fbef394` | 2026-12-29 | `no plan: hotfix` | fix: publish the 18/20 progress count the tree folds (#513) |
 | `5c3647d` | 2026-12-29 | `no plan: hotfix` | fix/live-hold: the reaper waits twice the window a player is handed (#512) |
