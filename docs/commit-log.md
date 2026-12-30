@@ -25,6 +25,7 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `cf9fb0b` | 2026-12-30 | `no plan: fix-found` | docs/commit-log: the three commits merged after #524 have their rows (#528) |
 | `7f48a27` | 2026-12-30 | `show: 185-doc-anchor-exempt/01-the-exempt-shapes-are-held` | 185-doc-anchor-exempt/01-the-exempt-shapes-are-held: the-exempt-shapes-are-held |
 | `1e299b6` | 2026-12-30 | `no plan: fix-found` | fix/doc-anchor-exempt-shapes: hold the two shapes the anchor check skipped (#527) |
 | `5dcde5b` | 2026-12-30 | `no plan: fix-found` | docs/badges: the progress count follows the fold after #524 (#526) |
