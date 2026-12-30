@@ -64,11 +64,12 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     private val serverClock = ServerClock()
 
     /**
-     * Does opening the app tune the last channel? A television does — that is the point of it. A
-     * phone does not: every start is an encoder on the server, and opening an app is not watching.
-     * The phone flavor overrides this in its own view model.
+     * Does opening the app tune the last channel?
+     *
+     * No: a launch opens the guide and the last channel is the row the cursor stands on (`FirstRun.start`),
+     * because a start that tunes begins an encoder and a picture before anyone asked to watch. A resume is
+     * the other case, and `onForeground` rejoins what was playing.
      */
-    open val autoTuneOnLaunch = true
     var api: Api = Api(prefs.server, prefs.key)
         private set
 
@@ -508,7 +509,6 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
                     idx = channels.indexOfFirst { it.id == prefs.lastChannel }
                 }
                 setSel(nav.atNow(idx.coerceAtLeast(0), nowSec), snapView = true)
-                if (autoTuneOnLaunch) { if (idx >= 0) tune(idx, fullscreen = true) else guideVisible = true }
             } else {
                 val keep = programmes[channels.getOrNull(sel.ch)?.id]?.firstOrNull { it.id == sel.prog?.id }
                 setSel(if (keep != null) Sel(sel.ch, keep) else nav.atNow(sel.ch, nowSec), snapView = false)
@@ -554,8 +554,9 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         rebuildChannels(initial)
         if (initial) {
             val idx = channels.indexOfFirst { it.id == prefs.lastChannel }
+            // a launch opens the guide with the last channel's row under the cursor (`FirstRun.start`):
+            // OK is the press that tunes it, so no encoder starts before the viewer asks
             setSel(nav.atNow(idx.coerceAtLeast(0), nowSec), snapView = true)
-            if (autoTuneOnLaunch) { if (idx >= 0) tune(idx, fullscreen = true) else guideVisible = true }
         } else {
             val keep = programmes[channels.getOrNull(sel.ch)?.id]?.firstOrNull { it.id == sel.prog?.id }
             setSel(if (keep != null) Sel(sel.ch, keep) else nav.atNow(sel.ch, nowSec), snapView = false)

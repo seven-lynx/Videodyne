@@ -1,5 +1,6 @@
 package com.videodyne
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -32,5 +33,21 @@ class FirstRunTest {
     @Test
     fun anAddressOfSpacesIsTreatedAsNoServer() {
         assertTrue(FirstRun.asks("   ", false))
+    }
+
+    @Test
+    fun aColdStartWithALastChannelOpensTheGuide() {
+        // channel 501 was playing when the app was closed; the launch still draws the guide, with the
+        // cursor on that channel's row - nothing tunes it until the viewer presses OK on it
+        val start = FirstRun.start(501)
+        assertTrue(start.guide)
+        assertEquals(501, start.row)
+    }
+
+    @Test
+    fun aColdStartWithNoLastChannelOpensTheGuide() {
+        val start = FirstRun.start(-1)
+        assertTrue(start.guide)
+        assertEquals(-1, start.row)
     }
 }
