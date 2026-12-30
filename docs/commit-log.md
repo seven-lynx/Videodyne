@@ -25,6 +25,7 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `195b123` | 2026-12-30 | `show: 186-commit-log-claims/03-pre-push-hook` | docs/reports: the record for the pre-push hook |
 | `0ad03a3` | 2026-12-30 | `show: 186-commit-log-claims/03-pre-push-hook` | fix/commit-log-pre-push-hook: the rule runs before the push, not after it |
 | `cf9fb0b` | 2026-12-30 | `no plan: fix-found` | docs/commit-log: the three commits merged after #524 have their rows (#528) |
 | `7f48a27` | 2026-12-30 | `show: 185-doc-anchor-exempt/01-the-exempt-shapes-are-held` | 185-doc-anchor-exempt/01-the-exempt-shapes-are-held: the-exempt-shapes-are-held |
