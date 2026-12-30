@@ -25,6 +25,7 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `7c0c359` | 2026-12-30 | `no plan: fix-found` | fix/setup-channels: the channel count reads the rule its rows do |
 | `7ee1af1` | 2026-12-30 | `no plan: fix-found` | fix/doc-anchor-nonjs: record why non-code citations are not held |
 | `195b123` | 2026-12-30 | `show: 186-commit-log-claims/03-pre-push-hook` | docs/reports: the record for the pre-push hook |
 | `0ad03a3` | 2026-12-30 | `show: 186-commit-log-claims/03-pre-push-hook` | fix/commit-log-pre-push-hook: the rule runs before the push, not after it |
