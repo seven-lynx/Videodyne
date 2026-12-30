@@ -106,7 +106,7 @@ search over `ads.duration` (`bestFill`, `:215-242`, at most 24 ranked candidates
 a time, so a 66 s slot against 24/23/22/21 s spots plays 23 + 22 + 21 whole instead of reaching 69 s and
 cutting one. An ad is never repeated inside one break, and never the same one twice running across
 breaks. Where the slot itself is the promise — the fill before a program starts on its grid line — the
-last spot is trimmed onto it, never below `FILL_FLOOR` seconds (`CUT_FLOOR = 3` in `media.js:50`, where
+last spot is trimmed onto it, never below `FILL_FLOOR` seconds (`CUT_FLOOR = 3` in `media.js:49-50`, where
 the number lives, so the scan and the break drop the same fragment); a mid-break plays whole spots and
 runs short instead of padding itself with a repeat, or does not happen at all when the rotation window
 has emptied the pool, and one log line a pass says so. A "reel" — anything over `REEL = 600` seconds,

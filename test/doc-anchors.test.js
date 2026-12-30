@@ -123,6 +123,26 @@ function citationProblems(file, text) {
         .filter((n) => spans.get(name).has(n));
       if (named.length && !named.some((n) => lo >= spans.get(name).get(n)[0] && lo <= spans.get(name).get(n)[1])) {
         bad.push(`${where}: ${named.map((n) => `${n} sits at ${spans.get(name).get(n).join('-')}`).join(', ')}`);
+        continue;
+      }
+      // A sentence that names no symbol held only to the blank-line rule let a prose citation pass with
+      // the wrong line (#523): `docs/REMOTE.md` cited the bind knob at a comment and the cookie flags at
+      // the reader, and the case stayed green. When the sentence quotes exactly one identifier-shaped
+      // token - an env var, a constant, a column - and that token occurs on exactly one line of the
+      // module, the citation has to land on it. A token that repeats (a common word, a `GET`) or a line
+      // that quotes several is left alone, because neither names one place to hold.
+      if (!named.length) {
+        const idents = [...line.matchAll(/`([^`]+)`/g)].map((n) => n[1])
+          .filter((t) => /^[A-Za-z_$][\w$.]*$/.test(t) && /[A-Z_]/.test(t) && /[A-Za-z]/.test(t));
+        if (idents.length !== 1) continue;
+        const token = idents[0];
+        const word = new RegExp(`\\b${token.replace(/[.$]/g, '\\$&')}\\b`);
+        const at = [];
+        lines.forEach((l, j) => { if (word.test(l)) at.push(j + 1); });
+        if (at.length === 1 && (lo > at[0] || hi < at[0])) {
+          bad.push(`${where}: \`${token}\` is only at ${at[0]}`);
+        }
+        continue;
       }
     }
     for (const m of line.matchAll(/(?:^|[^A-Za-z0-9_./-])Dockerfile:(\d+)(?:-(\d+))?/g)) {
@@ -174,4 +194,18 @@ test('the nine core modules open with a design note a reader meets before the co
     return !first.startsWith('//');
   });
   assert.deepEqual(bad, [], 'these modules open with something other than a note');
+});
+
+test('a citation that names no symbol is held to the one line its token sits on', () => {
+  // #523: a sentence that quotes a token rather than a symbol was checked only for existing on a
+  // non-blank line, so `docs/REMOTE.md` cited the bind knob at a comment and the cookie flags at the
+  // reader and the case stayed green. The token is one identifier-shaped word, and it names a single
+  // line of the module - so a citation to any other line is a claim the sentence does not support.
+  const hostAt = modules.get('media').findIndex((l) => /\bFILL_FLOOR\b/.test(l)) + 1;
+  assert.deepEqual(citationProblems('planted.md', `the floor \`FILL_FLOOR\` (\`media.js:${hostAt}\`)`), []);
+  assert.deepEqual(citationProblems('planted.md', `the floor \`FILL_FLOOR\` (\`media.js:${hostAt + 1}\`)`),
+    [`planted.md:1 cites media.js:${hostAt + 1}: \`FILL_FLOOR\` is only at ${hostAt}`]);
+  // Two quoted tokens name no single place, so the rule leaves that citation alone - the symbol case
+  // above is the one that holds it. This keeps a `SET A or B` sentence out of a false failure.
+  assert.deepEqual(citationProblems('planted.md', `one of \`FILL_FLOOR\` and \`CUT_FLOOR\``), []);
 });

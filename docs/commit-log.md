@@ -25,6 +25,7 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `d3fe9e5` | 2026-12-30 | `show: 97-audit/02-remote-anchor-fix` | docs/REMOTE.md: config.js:100->127, auth.js:128-137->125, broadcaster.js:56->66 (#522) |
 | `618922c` | 2026-12-30 | `no plan: fix-found` | docs/development: the plan digest is refreshed after a landed step, not only after a plan edit (#520) |
 | `450249f` | 2026-12-30 | `no plan: hotfix` | docs/user-guide: the EPG example carries the marker RW5 documents (#518) |
 | `b26d49b` | 2026-12-30 | `no plan: hotfix` | docs: fix two R8 spelling slips in STARTER and CHANGELOG (#514) |
