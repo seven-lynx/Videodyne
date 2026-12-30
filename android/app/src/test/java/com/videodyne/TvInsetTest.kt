@@ -1,6 +1,8 @@
 package com.videodyne
 
+import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -33,5 +35,53 @@ class TvInsetTest {
         assertEquals(27f, TvInset.height(540f), 0.001f)
         assertEquals(18f, TvInset.height(360f), 0.001f)
         assertEquals(0f, TvInset.height(0f), 0f)
+    }
+
+    @Test
+    fun thePageKeepsTheSameMarginAtTheTopAsAtTheBottom() {
+        // The 2026-12-30 pixel scan of the guide: 96 px each side, 76 px bottom, 0 px top at 1080p. The root
+        // padded the sides and the bottom through `TvInset` and left the top on the frame's own edge.
+        val page = page()
+        assertTrue("WbtvRoot was not found in Screens.kt", page.isNotBlank())
+        assertTrue("the page keeps no top margin", TOP_PAD.containsMatchIn(page))
+        assertTrue("the bottom margin it already had is gone", page.contains("bottom = insetY"))
+        assertTrue("the sides keep their margin", page.contains("padding(horizontal = inset)"))
+
+        // and the number is the one every planned canvas gets: the top is the frame's own 5%
+        for (canvas in 360..1080 step 90) {
+            val h = canvas.toFloat()
+            assertEquals(
+                "canvas $canvas: the top margin is not the frame's 5%",
+                h * TvInset.FRACTION,
+                TvInset.height(h),
+                0.001f,
+            )
+        }
+    }
+
+    /** `WbtvRoot`'s body: from its signature to the branch that draws the library's own pages. */
+    private fun page(): String {
+        var at: File? = File("").absoluteFile
+        repeat(4) {
+            val here = at
+            if (here != null) {
+                val root = File(here, "app")
+                val module = if (File(here, "src/main/java/com/videodyne").isDirectory) here else root
+                val screens = File(module, "src/tv/java/com/videodyne/ui/Screens.kt")
+                if (screens.isFile) {
+                    val src = screens.readText()
+                    val from = src.indexOf("fun WbtvRoot(")
+                    if (from < 0) return ""
+                    val end = src.indexOf("val pvAlign", from)
+                    return if (end < 0) src.substring(from) else src.substring(from, end)
+                }
+            }
+            at = here?.parentFile
+        }
+        return ""
+    }
+
+    private companion object {
+        val TOP_PAD = Regex("padding\\(top = insetY, bottom = insetY\\)")
     }
 }

@@ -11,6 +11,12 @@ here.
 
 ## [Unreleased]
 
+- **The television guide keeps the same margin at the top as at the bottom.** A pixel scan of the
+  2026-12-30 Fire TV capture measured the content 96 px in from each side, 76 px from the bottom and 0 px
+  from the top: the page column padded the sides and the bottom by the safe area's 5% and left the top on the
+  frame's own edge. The page, the preview hole above the guide and the guide's first row now keep that margin
+  on all four sides, so a set that overscans cannot cut the header.
+
 - **The phone app's transport stays up while a channel tunes or a film loads.** The pane's own rule was
   that the controls wait while the picture is paused or still coming, but the fade asked only about the
   pause, so a slow tune - 32 seconds on the Fire TV build measured on 2026-12-30 - lost the bar, the clock

@@ -101,8 +101,8 @@ fun WbtvRoot(vm: AppVm) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
             val u = maxHeight.value / 540f // everything is designed at 540dp tall and scaled from there
             val screenW = maxWidth
-            // a set that overscans cuts the frame's edge; every TV page is drawn inside this margin, and the
-            // guide's last row clears the bottom edge by the same 5% (54 px at 1080p, where it used to be cut)
+            // a set that overscans cuts the frame's edge; every TV page is drawn inside this margin on all
+            // four sides, and the guide's first and last rows clear it by the same 5% (54 px at 1080p)
             val inset = TvInset.edge(screenW.value).dp
             val insetY = TvInset.height(maxHeight.value).dp
             val safeW = TvInset.content(screenW.value).dp
@@ -112,7 +112,7 @@ fun WbtvRoot(vm: AppVm) {
             val pvW = pvH * 16f / 9f
 
             if (vm.guideVisible) {
-                Column(Modifier.fillMaxSize().background(t.bg).padding(horizontal = inset).padding(bottom = insetY)) {
+                Column(Modifier.fillMaxSize().background(t.bg).padding(horizontal = inset).padding(top = insetY, bottom = insetY)) {
                     if (t.previewRight) TitleBar(vm, t, u, Modifier.height(titleH.dp))
                     if (vm.mode == Mode.ONDEMAND) {
                         // the library is a mode of the guide: same header, same toolbar strip, other shelves
@@ -128,7 +128,7 @@ fun WbtvRoot(vm: AppVm) {
 
             val inGuide = vm.guideVisible
             val pvAlign = if (t.previewRight) Alignment.TopEnd else Alignment.TopStart
-            val pvPad = Modifier.padding(start = 12.dp * u + inset, end = 12.dp * u + inset, top = (12f * u + titleH).dp).size(pvW.dp, pvH.dp)
+            val pvPad = Modifier.padding(start = 12.dp * u + inset, end = 12.dp * u + inset, top = (12f * u + titleH + insetY.value).dp).size(pvW.dp, pvH.dp)
             // No tune, no surface: the player is built on the first tune, so a first frame that draws the
             // guide does not open a PlayerView for nothing (`159-android-perf/04`).
             if (vm.playingId != null || vm.playingVod != null) {
