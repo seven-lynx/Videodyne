@@ -64,10 +64,15 @@ test('the pause of a live channel is the request that was broken', () => {
   assert.doesNotMatch(toggle, /apiGetJson\(|netGet\(/, 'the hold is fetched through the JSON reader again');
 });
 
-test('the package the next proof installs is build 45', () => {
+test('the package the next proof installs is newer than the box holds', () => {
+  // The number moves in the release step, not with a feature, and a package at the number the box already
+  // holds is declined (roku/README.md). The box held 46 on 2026-12-30, so 47 is the floor this file keeps.
   const manifest = read('manifest');
-  assert.match(manifest, /^build_version=45$/m,
-    'the Roku build number did not move to 45, so a new package would replace nothing on the box');
+  const build = Number((manifest.match(/^build_version=(\d+)$/m) || [])[1]);
+  assert.ok(build >= 47,
+    `the manifest says build ${build}, which is not above the 46 the box holds, so a package would replace nothing`);
   assert.match(manifest, /^major_version=0$/m);
   assert.match(manifest, /^minor_version=2$/m);
+  // a release build carries no developer flag; `bs_const=perf=true` turns the key-press instrument on
+  assert.doesNotMatch(manifest, /^bs_const=/m, 'the manifest carries a bs_const line, so it is not a release build');
 });
