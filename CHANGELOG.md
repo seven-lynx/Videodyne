@@ -11,6 +11,13 @@ here.
 
 ## [Unreleased]
 
+- **A Fire TV remote can rewind and fast-forward a live channel.** The player's arrows stepped the channel
+  and opened the guide, and the seek answered only the media keys an Alexa remote does not carry, so a
+  viewer on a live channel had no transport at all. Left and Right now move 30 seconds back and forward, a
+  held Right walks back to the live edge, the previous channel keeps its own Replay key, and OK or the Guide
+  key still opens the guide - the same two arrows the web player and the Roku channel already read. The
+  banner names the arrows instead of the `play` and `fast-forward` keys the remote lacks.
+
 - **The music page's track boxes keep their time line inside the row.** The selected track (`Jud...` /
   `6:48`) and the live boxes (`Billie Eilish` / `7:00 AM`) drew their two lines at the type scale's own
   height, which is taller than the 46 dp row they sit in, so the second line was sliced by the box's bottom

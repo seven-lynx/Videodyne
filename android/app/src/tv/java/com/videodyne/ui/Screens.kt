@@ -677,14 +677,16 @@ private fun Osd(vm: AppVm, t: WbtvTheme, u: Float) {
                         Text("hold OK or the next key", color = t.selTxt.copy(alpha = .85f), fontSize = (11 * u).sp)
                     }
                 }
-                if (vm.paused) Text("Press play to resume  ·  fast-forward to return to live", color = t.dim, fontSize = (12 * u).sp)
-                else if (behind > 0) Text("Press fast-forward to return to live", color = t.dim, fontSize = (12 * u).sp)
+                // the keys named here are the ones a Fire TV remote carries: the arrows seek, the media keys
+                // it does not have do not appear (owner, 2026-12-30)
+                if (vm.paused) Text("OK resumes  ·  → fast-forwards to the live edge", color = t.dim, fontSize = (12 * u).sp)
+                else if (behind > 0) Text("→ fast-forwards to the live edge, held", color = t.dim, fontSize = (12 * u).sp)
                 else if (vm.canSkip) Text("Ads are on air  ·  hold OK to skip them", color = t.dim, fontSize = (12 * u).sp)
                 else if (vm.canNext) Text("A track is on air  ·  hold OK or press next to cut to the next one", color = t.dim, fontSize = (12 * u).sp)
                 // the key the banner names is the one the ruling does: the remote's own info button, which
                 // the film's banner already names for the file's menu
                 else Text("INFO opens the subtitles and audio this channel carries", color = t.dim, fontSize = (12 * u).sp)
-                Text("Back leaves the channel  ·  OK opens the guide", color = t.dim, fontSize = (12 * u).sp)
+                Text("← →  rewind and fast-forward  ·  Back leaves the channel  ·  OK opens the guide", color = t.dim, fontSize = (12 * u).sp)
             }
         }
     }

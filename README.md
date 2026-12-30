@@ -376,8 +376,9 @@ e.g. `192.168.1.110:8420`. Needs Android 7.1 or newer; measured on a Fire TV on 
 | Key | Watching | In the guide |
 |---|---|---|
 | Up / Down, CH+ / CH- | next / previous channel | move between channels; Up from the top row goes to the filter chips and **Settings**. **Rewind / Fast-forward** step through the filter chips from anywhere |
-| Left | last channel | previous program |
-| Right / OK / Guide | open the guide | next program / tune it |
+| Left / Right | back 30 s / forward 30 s; a held Right walks back to the live edge | previous / next program |
+| OK / Guide | open the guide | tune the program |
+| Replay / Last channel | the channel you were watching before | |
 | Info | info banner (progress, minutes left) | |
 | Play / Pause | pause or resume live TV | same |
 | Rewind / Fast-forward | back 30 s / forward 30 s (past the live edge = back to live) | |
