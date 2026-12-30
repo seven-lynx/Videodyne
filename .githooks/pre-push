@@ -1,0 +1,9 @@
+#!/bin/sh
+# The tracked pre-push hook: the commit-log rule runs here, before the commits leave, not in a test
+# that reads them afterwards. Enable it once per clone with
+#   git config core.hooksPath .githooks
+# The hook is the gate on a private repository with no CI of its own, so it exits nonzero and names
+# the sha and the row to paste. `test/hooks.test.js` proves it refuses a history with a missing row
+# and allows a good one.
+root="$(git rev-parse --show-toplevel)"
+COMMIT_LOG_ROOT="$root" exec node "$root/tools/commit-log-check.mjs"
