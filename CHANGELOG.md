@@ -11,6 +11,14 @@ here.
 
 ## [Unreleased]
 
+- **A chip change on the Roku stops counting every channel.** Walking the guide's strip rebuilt the bar's
+  chips on every chip change, and each rebuild asked every chip for its count - one walk of the whole
+  channel list per chip, inside the key press. Build 46 measured 1298-1371 ms per strip move with
+  43-119 ms of it in the paint, ~1.2 s of handler time for a bar that would draw the same chips it already
+  held. The chips are built where the list arrives and on a reload; a press filters the list once and
+  draws. `test/roku-strip-walk.test.js` holds the key path to no per-chip walk and
+  `test/roku-guide-key-cost.test.js` holds `guideSetFilter()` to no rebuild.
+
 ## [0.8.0] - 2026-12-30
 
 - **A document cannot cite a line without naming its module.** The anchor case read `file.js:N` only, so a

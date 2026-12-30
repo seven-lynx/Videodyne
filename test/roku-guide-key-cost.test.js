@@ -79,6 +79,19 @@ test('a chip label is a lookup, and the map is filled when the chips are', () =>
   assert.match(body(guide, 'guideReset'), /m\.chipCounts = \{\}/, 'a guide reload keeps the last list\'s counts');
 });
 
+test('applying a chip does not rebuild the bar that lists the chips', () => {
+  // The second half of the same cost: build 46 rebuilt the chips on every chip change, and each rebuild
+  // walked every channel once per chip inside the key press (guideChips -> guideCount). A chip's keep
+  // test reads its id, its label and its count - none of them the page it filters - so the bar a press
+  // already holds is the bar the next paint draws. It is built where the list arrives, and on a reload.
+  const apply = body(read('roku/source/guide.brs'), 'guideSetFilter');
+  assert.equal((apply.match(/guideChips/g) ?? []).length, 0,
+    'applying a chip rebuilds the chip list, and every rebuild counts every channel per chip');
+  const guide = read('roku/source/guide.brs');
+  assert.match(body(guide, 'guideReset'), /m\.chips = \[\]/, 'a reset keeps the last list\'s chips');
+  assert.match(body(guide, 'onNetGuide'), /m\.chips = guideChips\(\)/, 'the list\'s arrival no longer builds the chip list');
+});
+
 test('the section keys are inside the clock, so a cost there cannot hide', () => {
   // The 1050 ms sat before `perfDrawBegin()` and therefore in no pass at all: the draw line read
   // `clear=0 chips=0 rows=121` and looked like a fast frame. The clock starts before the keys now.

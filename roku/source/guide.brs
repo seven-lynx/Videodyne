@@ -257,7 +257,11 @@ sub guideSetFilter(chipId as string)
     if chipId = m.filterId then return
     m.filterId = chipId
     apiSave("filter", chipId)
-    m.chips = guideChips()
+    ' The bar's chips are the same candidates, each with the count the channel list gave it when the list
+    ' arrived: a chip is kept by its id, its label or its count, never by the page under it. Rebuilding them
+    ' on every chip change walked every channel once per chip inside the key press - ten walks on build 46,
+    ' ~1.2 s of handle_ms on a strip move - for a bar that would draw the same chips it already held. They
+    ' are built on the list's arrival and on a reload, which is where guideReset() puts them.
     ' the grid follows the chip, which is what a viewer pressing Fast-forward is asking for. Without this
     ' the strip moved its highlight and its counts over a list that never changed.
     guideApplyFilter()
