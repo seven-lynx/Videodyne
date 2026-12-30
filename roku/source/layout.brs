@@ -56,9 +56,11 @@ end function
 
 function layoutTextW(s as string, px as integer) as integer
     w = 0
-    for i = 1 to Len(s)
+    i = 1
+    while i <= Len(s)
         w = w + layoutAdvance(px, layoutClass(Mid(s, i, 1)))
-    end for
+        i = i + 1
+    end while
     return w
 end function
 
@@ -86,6 +88,37 @@ end function
 
 function layoutPlateNameWidth() as integer
     return 348
+end function
+
+' Where a channel name too long for the name column breaks: the space whose two halves are the most
+' even, both inside the column, or 0 when the name fits one line or carries no space that leaves both
+' halves there. The plate draws one line for 0 and two for an answer, so a long name is placed on the
+' second line instead of being clipped at the end of the first - the decision the guide's cells already
+' make for a wide title, made here against the column the name is drawn in.
+function layoutPlateNameSplit(name as string) as integer
+    w = layoutPlateNameWidth()
+    if layoutTextW(name, 20) <= w then return 0
+    best = 0
+    bestLong = 0
+    i = 1
+    while i <= Len(name)
+        if Mid(name, i, 1) = " " then
+            first = Left(name, i - 1)
+            rest = Mid(name, i + 1)
+            if first <> "" and rest <> "" then
+                if layoutTextW(first, 20) <= w and layoutTextW(rest, 20) <= w then
+                    longest = layoutTextW(first, 20)
+                    if layoutTextW(rest, 20) > longest then longest = layoutTextW(rest, 20)
+                    if best = 0 or longest < bestLong then
+                        best = i
+                        bestLong = longest
+                    end if
+                end if
+            end if
+        end if
+        i = i + 1
+    end while
+    return best
 end function
 
 ' A sheet or library button: 22 px, 20 px inset each side (the review's 22*Len + 40).
