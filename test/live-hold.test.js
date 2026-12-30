@@ -21,8 +21,22 @@ test('a pause that has run out is forgotten like any other viewer, and the chann
   assert.deepEqual(reapViewers({ viewers, paused, now: NOW }), { forget: ['v'], stop: true });
 });
 
-test('a viewer nobody has heard from is forgotten exactly as before', () => {
-  assert.deepEqual(reapViewers({ viewers: new Map([['v', NOW - 30_000]]), now: NOW }), { forget: ['v'], stop: true });
+// A player that has just fetched the whole advertised window sits on it: six 4 s segments are 24 seconds of
+// picture it plays without asking the server for anything, and the playlist is what it asks for next. A window
+// of 25 seconds sat one second past that 24, so a healthy viewer was forgotten, the channel stopped under the
+// picture it was showing, and the request that followed cold-started it - the 38 second stall the 2026-12-29
+// Roku proof saw after 50 seconds of a cold 1739 tune (182-roku-live-fixes/03). The reaper's window is now
+// twice the playing time the playlist hands a player, so the quiet stretch of a viewer that is only playing
+// out its buffer is not a viewer that left.
+test('a viewer playing out the window it fetched is kept, not mistaken for one that left', () => {
+  assert.deepEqual(reapViewers({ viewers: new Map([['v', NOW - 26_000]]), now: NOW }), { forget: [], stop: false },
+    'a viewer one segment past the 24 s window was forgotten while it was still playing the buffer');
+  assert.deepEqual(reapViewers({ viewers: new Map([['v', NOW - 30_000]]), now: NOW }), { forget: [], stop: false });
+  assert.deepEqual(reapViewers({ viewers: new Map([['v', NOW - 47_000]]), now: NOW }), { forget: [], stop: false });
+});
+
+test('a viewer nobody has heard from is forgotten once the window has passed', () => {
+  assert.deepEqual(reapViewers({ viewers: new Map([['v', NOW - 49_000]]), now: NOW }), { forget: ['v'], stop: true });
   assert.deepEqual(reapViewers({ viewers: new Map([['v', NOW - 24_000]]), now: NOW }), { forget: [], stop: false });
 });
 
