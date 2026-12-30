@@ -73,8 +73,8 @@ function claimFor(sha, answers) {
   if (step) return { claim: `show: ${step.id}`, note: '' };
   return {
     claim: 'show: <?>',
-    note: 'no landed step names this sha; run `rundown status` (or `rundown log --json`) and'
-      + ' paste the step that landed it, or `no plan: <kind>` when none did',
+    note: 'no landed step names this sha; `rundown status` (or `rundown log --json`) folds which landed step a commit belongs to -'
+      + ' paste that step, or `no plan: <kind>` when none did',
   };
 }
 
