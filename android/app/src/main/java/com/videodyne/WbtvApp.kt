@@ -8,7 +8,7 @@ import android.content.Intent
 
 /**
  * Crash recovery for a TV that is left running: if the app ever dies from an unexpected error, relaunch it a moment later
- * (it resumes the last channel). A crash loop (more than 3 crashes in 2 minutes) is left alone rather than flapping forever.
+ * (it opens on the guide, as every launch does). A crash loop (more than 3 crashes in 2 minutes) is left alone rather than flapping forever.
  */
 class WbtvApp : Application() {
     override fun onCreate() {

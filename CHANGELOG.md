@@ -11,6 +11,13 @@ here.
 
 ## [Unreleased]
 
+- **A television launch opens the guide instead of the last channel.** The 2026-12-30 Fire TV run started
+  straight into channel 501: the launch tuned the last-played channel, which started an encoder and drew a
+  picture before anyone asked to watch anything, while the beta README promises the app boots on the guide.
+  A launch now draws the guide with the last channel's row under the cursor, and OK is the press that tunes
+  it; coming back from the background still rejoins what was playing. The device proof is owed on the next
+  beta.
+
 - **The television guide keeps the chip the viewer chose when the channel list is rebuilt.** A trip through
   On Demand on the 2026-12-30 Fire TV build came back to a guide whose chip row named no page at all, and the
   next rebuild answered `All channels`: the strip is drawn from the server's list while the grid is drawn from
