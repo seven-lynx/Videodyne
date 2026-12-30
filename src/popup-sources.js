@@ -129,7 +129,7 @@ export async function mbSearch(meta = {}, { fetchImpl = fetch, base = MB, gapMs 
  * answer is a file on disk or nothing, which is why the broadcast path may call it (D6).
  *
  * The director comes through `parseNfo`, the one reader of this format (`nfo.js:21`). The IMVDb id cannot:
- * the parser is built with `ignoreAttributes` (`nfo.js:13`), so `<uniqueid type="imvdb">` arrives as text with its type gone, and a
+ * the parser is built with `ignoreAttributes` (`nfo.js:12`), so `<uniqueid type="imvdb">` arrives as text with its type gone, and a
  * MusicBrainz id would then be indistinguishable from it - hence the targeted regex.
  */
 export function nfoFacts(stored, { read = fs.readFileSync } = {}) {

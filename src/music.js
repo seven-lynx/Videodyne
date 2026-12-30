@@ -395,7 +395,7 @@ export function addMusicChannel(db, id, name) {
 
 /** The settings key that says the three rows with a channel of their own were offered once. Internal on
  * purpose: it is not in `DEFAULTS`, so the Settings tab never shows it and a saved setting cannot
- * overwrite it - the same arrangement as `starter_seeded` (`src/starter.js:157`). */
+ * overwrite it - the same arrangement as `starter_seeded` (`src/starter.js:172`). */
 export const PLAYLIST_SEEDED = 'music_seeded';
 
 /**
