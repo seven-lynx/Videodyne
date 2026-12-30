@@ -111,6 +111,6 @@ class GuideCellTest {
     private companion object {
         val TITLE_LINE = Regex("lineHeight = \\(GuideLayout\\.CELL_TITLE_LINE \\* u\\)\\.sp")
         val SUB_LINE = Regex("lineHeight = \\(GuideLayout\\.CELL_SUB_LINE \\* u\\)\\.sp")
-        val BOTTOM_INSET = Regex("padding\\(bottom = insetY\\)")
+        val BOTTOM_INSET = Regex("padding\\(top = insetY, bottom = insetY\\)")
     }
 }
