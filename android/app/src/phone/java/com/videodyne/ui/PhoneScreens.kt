@@ -266,9 +266,10 @@ private fun PlayerPane(vm: AppVm, t: WbtvTheme, full: Boolean, landscape: Boolea
     // the name stay readable for the usual four seconds on the channel a swipe landed on
     var swipe by remember { mutableIntStateOf(0) }
     // the transport fades out while something plays; it stays put while paused or tuning, because
-    // that is when the viewer is looking for it
+    // that is when the viewer is looking for it. `buffering` is on the key list and in the guard: a
+    // channel still tuning is the state the viewer is in when they reach for the bar (2026-12-30).
     LaunchedEffect(controls, vm.paused, vm.buffering, swipe) {
-        if (controls && !vm.paused) { delay(4000); controls = false }
+        if (controls && !vm.paused && !vm.buffering) { delay(4000); controls = false }
     }
     val swipeThreshold = with(LocalDensity.current) { 48.dp.toPx() }
     // The pane is a window drawn edge to edge, so the status bar and a display cutout draw over the top of the

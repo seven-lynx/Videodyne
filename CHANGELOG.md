@@ -11,6 +11,12 @@ here.
 
 ## [Unreleased]
 
+- **The phone app's transport stays up while a channel tunes or a film loads.** The pane's own rule was
+  that the controls wait while the picture is paused or still coming, but the fade asked only about the
+  pause, so a slow tune - 32 seconds on the Fire TV build measured on 2026-12-30 - lost the bar, the clock
+  and the buttons four seconds in, and only a tap brought them back. The four-second fade now starts when
+  the picture actually plays.
+
 - **A Fire TV remote can rewind and fast-forward a live channel.** The player's arrows stepped the channel
   and opened the guide, and the seek answered only the media keys an Alexa remote does not carry, so a
   viewer on a live channel had no transport at all. Left and Right now move 30 seconds back and forward, a
