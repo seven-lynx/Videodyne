@@ -11,6 +11,15 @@ here.
 
 ## [Unreleased]
 
+- **Every line `docs/BROADCAST.md` cites is the line that carries it.** The page named most of
+  `src/broadcaster.js` as a bare `:572` behind the function's name, and a count on 2026-12-30 found 31
+  anchors in that form beside twelve absolute ones that had moved with the module - so a reader who
+  followed either reached a line that said something else: `runContent` was cited at `:572` and sits at
+  877, `pickCard` at `:122` and 213, `runIdent` at `:733` and 1072, `hideKeys` at `:54` where it is
+  `config.js:20`, and the reconnect flags at `:718` where they are 903 and 1198. Each citation now names
+  the module its sentence means, re-measured against the tree it ships with, and the page carries 52 of
+  them; no bare relative anchor is left on it (#510). No software changed.
+
 - **A television launch opens the guide instead of the last channel.** The 2026-12-30 Fire TV run started
   straight into channel 501: the launch tuned the last-played channel, which started an encoder and drew a
   picture before anyone asked to watch anything, while the beta README promises the app boots on the guide.
