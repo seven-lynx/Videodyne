@@ -25,6 +25,7 @@ person wrote are never overwritten by a subject line.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `6c01480` | 2026-12-30 | `show: 158-roku-key-lag/11-the-strip-walk-stops-counting` | a chip change filters the list once, and the bar is not rebuilt |
 | `66987eb` | 2026-12-30 | `show: 193-release/01-desktop-0-8-0` | release(desktop): 0.8.0 (#542) |
 | `fdff0c1` | 2026-12-30 | `show: 193-release/01-desktop-0-8-0` | release(desktop): 0.8.0 |
 | `2a7e075` | 2026-12-30 | `show: 192-broadcast-anchors/01-the-doc-cites-the-line-it-means` | docs/broadcast: the page cites the line it means |
