@@ -11,6 +11,13 @@ here.
 
 ## [Unreleased]
 
+- **The Setup dialog's D-pad walk no longer stops at the first checkbox on Playback, Ads, Access and
+  Diagnostics.** The dialog treated any `INPUT` as a text field, so a focused checkbox, number, range or
+  password field swallowed every arrow and Down never left row 2. What a focused control is now comes from
+  `classifyControl` in `public/keymap.js`: a text field still keeps every key, a checkbox or radio owns no
+  arrow so the ring walks past it, a number field and a range keep the arrows that change their value, and a
+  select keeps Up/Down (they open and change it) while Left/Right and Escape walk out to the row. Escape still
+  closes the dialog from anywhere. `test/keymap.test.js` walks each of those cases.
 - **The Roku guide's name column caps at 320, and the plate follows it to 430.** Sizing the column from the
   65th percentile of the list's names left it at 344, because the cap sat at the 348 two lines hold, so the
   plate still read 454 on a real list. The cap is 320 now: on the owner's 2004-channel list the plate is

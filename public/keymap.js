@@ -157,23 +157,68 @@ export const NEXTUP = Object.freeze({
 });
 
 /**
+ * What a focused control is, and which arrows it keeps (#551). The Setup dialog reads this to decide
+ * whether the ring walks past a field or the field keeps the key. It takes the tag and type rather than
+ * the element so a test can answer it without a document.
+ *
+ * The rule: Up/Down always walks the rows, so a D-pad can reach the last row of every panel; a control
+ * keeps only the arrow that changes the thing the ring is sitting on, and never Up/Down while it is
+ * closed.
+ *
+ * - `text` (a text, password, email... INPUT, or a TEXTAREA) keeps Left/Right (the caret's), and Up/Down
+ *   walks the rows: a remote that lands on a field reaches the next one, and the browser still types every
+ *   other key into it because the walk answers `null` for those.
+ * - `number` keeps its digits (there is no arrow to own) and lets the ring walk: a remote that lands on
+ *   a number steps away from it with Down. Typing digits into it is the machine keyboard's job.
+ * - `range` keeps Left/Right, which move the slider; Up/Down walks the rows away from it.
+ * - `select` keeps Up/Down (they open it and change the value) - except that a remote must be able to
+ *   leave it, so a *closed* select lets Up/Down walk and keeps only Left/Right while open. The element
+ *   cannot say whether its list is open from a key event, so the walk keeps Up/Down for a closed select
+ *   and the browser gives an open list its own keys before this handler sees them.
+ * - `button` (checkbox, radio, file, button INPUTs) keeps no arrow: Enter presses it and the ring walks.
+ * - `none` is every other element, which keeps nothing and lets the walk answer.
+ * @param {{tag?: string, tagName?: string, type?: string}} [el]
+ * @returns {{kind: 'text'|'number'|'range'|'select'|'button'|'none', owns: string[]|null}}
+ */
+export function classifyControl(el = {}) {
+  const tag = String(el.tag || el.tagName || '').toUpperCase();
+  const type = String(el.type || 'text').toLowerCase();
+  if (tag === 'TEXTAREA') return { kind: 'text', owns: ['ArrowLeft', 'ArrowRight'] };
+  if (tag === 'SELECT') return { kind: 'select', owns: [] };
+  if (tag !== 'INPUT') return { kind: 'none', owns: [] };
+  if (type === 'number') return { kind: 'number', owns: [] };
+  if (type === 'range') return { kind: 'range', owns: ['ArrowLeft', 'ArrowRight'] };
+  if (['checkbox', 'radio', 'file', 'button', 'submit', 'reset', 'hidden'].includes(type)) return { kind: 'button', owns: [] };
+  return { kind: 'text', owns: ['ArrowLeft', 'ArrowRight'] };
+}
+
+/**
  * Resolve one keystroke to an action, or `null` when the player has no use for it.
  * @param {string} key `KeyboardEvent.key`
  * @param {{fullscreen?: boolean, typing?: boolean, modal?: boolean, focus?: boolean, card?: boolean,
- *   ondemand?: boolean, film?: boolean}} [ctx]
+ *   ondemand?: boolean, film?: boolean, control?: object}} [ctx]
  *   `fullscreen` is the player filling the screen (the arrows are its own there), `typing` the event's
- *   target being an input, `modal` the setup dialog being open, `card` the guide's programme card,
+ *   target being a text field, `modal` the setup dialog being open, `card` the guide's programme card,
  *   `focus` the setup dialog's focus walk, `ondemand` the library's grid or one of its pages, and `film`
- *   a file playing - the video's own source rather than a channel's.
+ *   a file playing - the video's own source rather than a channel's. `control` is what
+ *   `classifyControl` says the focused element is; while it owns a key the walk leaves that key alone.
  * @returns {{action: string, step: number}|null} `step` is 0 for an action with no direction.
  */
 export function resolveKey(key, ctx = {}) {
   if (!key) return null;
-  if (ctx.typing) return null; // a text field owns its own keys
+  // Inside Setup the walk owns the arrows; a focused control keeps only the key that changes it, by
+  // `classifyControl`, and every other key (a digit, a letter typed into a text field) falls through to
+  // null so the browser types it. So `typing` does not stop the walk: a remote that lands on a field
+  // still reaches the next row with Down (#551).
   if (ctx.focus) {
+    if (ctx.control) {
+      const owns = ctx.control.owns;
+      if (owns === null || (owns && owns.includes(key))) return null; // the control keeps this key (null = all of them)
+    }
     const own = FOCUS[key];
     return own ? { action: own[0], step: own[1] } : null;
   }
+  if (ctx.typing) return null; // a text field owns its own keys (outside the walk)
   if (ctx.modal) return null; // a dialog without the focus walk owns its own keys
   // A track menu over the picture answers four keys and swallows the rest, so nothing moves behind it.
   if (ctx.menu) {

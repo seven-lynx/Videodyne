@@ -1,4 +1,4 @@
-import { resolveKey, VOLUME_STEP } from './keymap.js'; // the key table and the volume step it dispatches
+import { resolveKey, VOLUME_STEP, classifyControl } from './keymap.js'; // the key table, the volume step it dispatches, and what a focused control is (#551)
 import { playLabel, fmtClock } from './playstate.js'; // the badge's one word, from the two facts the element cannot say
 import * as od from './ondemand.js';
 import { hm } from './clock.js'; // the library view: the grid, its detail pages and the series page
@@ -2150,12 +2150,17 @@ addEventListener('keydown', (e) => {
   const modalOpen = !$('#modal').classList.contains('hidden');
   const setupOpen = modalOpen && !!$('#modal .dlg .body'); // the login gate is a dialog too, but has no walk
   if (!modalOpen && !S.channels.length && S.mode !== 'ondemand') return; // the library browses with no channels at all
-  const typing = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName);
-  if (setupOpen && typing) paintFocusHint(); // a text field keeps its keys and the line says why
+  // #551: a focused checkbox, radio, number or select is not a text field. `classifyControl` names the
+  // control, `typing` marks a real text field (its caret keeps Left/Right outside the walk), and `control`
+  // tells the Setup walk which keys the focused control keeps, so Up/Down always reaches the next row.
+  const control = classifyControl({ tag: e.target.tagName, type: e.target.type });
+  const typing = control.kind === 'text';
+  if (setupOpen && typing) paintFocusHint(); // a text field says it needs the machine's keyboard
   // Which keys mean what, and nothing fires inside an input or behind the setup dialog: `keymap.js`.
   const act = resolveKey(e.key, {
     fullscreen: !!document.fullscreenElement, // the guide is behind the picture, so the arrows are the player's
     typing,
+    control,
     modal: modalOpen,
     focus: setupOpen, // the Setup dialog's rows walk from the arrows (#220)
     card: S.card,
