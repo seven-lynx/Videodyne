@@ -30,6 +30,7 @@ line saying to run `rundown status` - a question, never a placeholder a person m
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `4689ac4` | 2026-12-30 | `plan: 194-roku-plate-measured` | fix/commit-log: the row for the typical-plate squash (#549), so main is green (#554) |
 | `97e5cd0` | 2026-12-30 | `show: 194-roku-plate-measured/02-plate-typical` | fix/roku-guide: the plate follows the typical name, not the longest one (#549) |
 | `05768f5` | 2026-12-30 | `show: 195-setup-dpad-walk/01-issue-551-fix` | fix/setup-dpad-walk: the ring walks past a checkbox, number or select to the last row (#551) |
 | `d8761cf` | 2026-12-30 | `no plan: fix-found` | fix/commit-log: the question says rundown status folds the claim |
