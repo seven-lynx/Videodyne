@@ -13,10 +13,11 @@ here.
 
 - **The Roku guide's channel plate is measured from the list it draws.** The plate was a fixed 480 px with a
   fixed 348 px name column, sized for a four-digit number and a 30-character name on two lines, so most rows
-  paid for room their name never used. It is now the widest number's column, a 6 px gap, and the longest name
-  measured at 20 px - capped at the 348 two lines hold and floored at 180 - and the program cells and the
-  ruler take back what the plate gives up. The walk runs where the filter's rows arrive, not on a press. A
-  name still past the column takes the plate's second line.
+  paid for room their name never used. It is now the widest number's column, a 6 px gap, and the 65th
+  percentile of the list's name widths at 20 px - the highest percentile under the 348 cap, floored at 180 -
+  and the program cells and the ruler take back what the plate gives up. The longest name alone answered 348,
+  the same as the old fixed column, so it freed nothing. The walk runs where the filter's rows arrive, not on
+  a press. A name still past the column takes the plate's second line.
 - **The pre-push hook names the step a commit belongs to.** A commit with no row printed
   `` `show: <segment>/<step>` `` as its claim, and that placeholder is what a person pasted - so the log
   held a literal `<segment>/<step>` where a claim belongs (a refused tag push on 0.8.0 hit it). The row now

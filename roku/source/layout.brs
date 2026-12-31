@@ -99,40 +99,64 @@ function layoutPlateNameFloor() as integer
 end function
 
 ' The widest number the list carries, in characters. One walk of the rows, and the column it sizes is the
-' one every row draws in, so a station row's four digits are not cut while the television rows keep a
-' three-digit box.
-function layoutPlateWidestNumber(channels as object) as integer
-    widest = 1
-    if channels <> invalid then
-        for each ch in channels
-            n = Len(ch.number.ToStr())
-            if n > widest then widest = n
-        end for
-    end if
-    return widest
-end function
-
 ' The column that widest number asks for.
 function layoutPlateNumberCol(widest as integer) as integer
     return layoutPlateNumberWidth(widest)
 end function
 
-' The longest name the list carries, measured at 20 px. The walk is guideMeasurePlate()'s, where the list
-' arrives; the cap and the floor are layoutPlateNameWidth()'s.
-function layoutPlateWidestName(channels as object) as integer
-    widest = 0
+' The list's widths and its number column, in one walk: every name measured at 20 px, and the column the
+' widest number asks for, so both are sized from the rows that are really there. The walk is where the list
+' arrives and not on a press: build 49 priced Left on All at 136-250 ms against a 200 ms bar.
+function layoutPlateWalk(channels as object) as object
+    widths = []
+    widest = 1
     if channels <> invalid then
         for each ch in channels
-            w = layoutTextW(ch.name, 20)
-            if w > widest then widest = w
+            widths.Push(layoutTextW(ch.name, 20))
+            n = Len(ch.number.ToStr())
+            if n > widest then widest = n
         end for
     end if
-    return widest
+    return { widths: widths, num: layoutPlateNumberCol(widest) }
 end function
 
-' The name column the whole list draws in: that widest name, capped at the 348 two lines hold and floored
-' at 180. Capped rather than grown, because a name past the cap already takes the plate's second line and a
-' name past two lines ellipsizes.
+' The name at the 65th percentile of the measured widths, found by one rank selection rather than a sort:
+' the rank is Int(Count * 65 / 100), and the answer is the smallest width at or under which that many
+' widths sit. On the owner's real list (2004 channels with items) p50 is 296, p65 is 344 and p67 is 351, so
+' the 65th is the highest whole percentile whose column is still under the 348 cap - 348 is what the 90th,
+' the 80th and the longest name all answer, which is why the rule is written where the cap stops binding.
+' Names past it take the plate's second line; the 66th to 90th percentiles are one or two pixels wider,
+' and a column at any of them would round to the cap and free nothing.
+function layoutPlatePickWidth(widths as object) as integer
+    if Len(widths) = 0 then return layoutPlateNameFloor()
+    n = Len(widths)
+    rank = Int(n * 65 / 100)
+    if rank < 1 then rank = 1
+    if rank > n then rank = n
+    seen = 0
+    i = 0
+    while i < n
+        w = widths[i]
+        if w < layoutPlateNameFloor() then seen = seen + 1
+        i = i + 1
+    end while
+    if seen >= rank then return layoutPlateNameFloor()
+    w = layoutPlateNameFloor()
+    while w < layoutPlateCap()
+        i = 0
+        while i < n
+            if widths[i] = w then seen = seen + 1
+            i = i + 1
+        end while
+        if seen >= rank then return w
+        w = w + 1
+    end while
+    return layoutPlateCap()
+end function
+
+' The name column the whole list draws in, capped at the 348 two lines hold and floored at 180. Capped
+' rather than grown, because a name past the cap already takes the plate's second line and a name past two
+' lines ellipsizes.
 function layoutPlateNameWidth(widest as integer) as integer
     if widest > 348 then widest = 348
     if widest < layoutPlateNameFloor() then widest = layoutPlateNameFloor()

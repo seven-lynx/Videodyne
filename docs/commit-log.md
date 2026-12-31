@@ -199,3 +199,9 @@ line saying to run `rundown status` - a question, never a placeholder a person m
 | `ae71a61` | 2026-12-25 | `show: 13-plex2/04-p4` | P4 - put Plex channels in their own numbered block (#397) |
 | `7598884` | 2026-12-25 | `show: 13-plex2/03-p3` | P3 - reach the server from anywhere, and identify it by machine (#396) |
 | `d47b064` | 2026-12-25 | `show: 130-fictional-network-art-regen/01-art-direction` | 130-fictional-network-art-regen: fictional-network-art-regen (#395) |
+| `c60c7ac` | 2026-12-30 | `no plan: fix-found` | fix/roku-guide: a chip change repaints only what it can show; the hook names the step that landed a commit (#546) |
+
+
+
+
+| `640f965` | 2026-12-30 | `show: 194-roku-plate-measured/02-plate-typical` | fix/roku-guide: the plate follows the typical name, not the longest one |
