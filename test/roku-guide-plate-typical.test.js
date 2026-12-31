@@ -48,6 +48,27 @@ function pick(widths, floor, cap) {
 }
 
 const LONGEST = 'Scientology Network WFTT-TV'; // 489 px, the name that pinned build 50's column
+
+test('the pick counts its array, and Len() on it is the Type Mismatch build 51 showed', () => {
+  // Build 51 and every build after it painted no guide: the plate's pick read `Len(widths)` on an roArray,
+  // and `Len` is a string function, so the throw reached the screen as `Videodyne could not draw a frame:
+  // Type Mismatch.` The harness used to coerce whatever `Len` was given with `String(s)`, so an array
+  // answered a number here while the device threw - which is why the suite was green over a channel that
+  // painted nothing. `Len` throws now, and the real function is handed the list the view hands it.
+  const src = read('roku/source/layout.brs');
+  const { layoutPlatePickWidth, layoutPlateNameFloor, layoutTextW } = loadFunctions(
+    src,
+    ['layoutPlatePickWidth', 'layoutPlateNameFloor', 'layoutPlateNameCap', 'layoutTextW', 'layoutAdvance', 'layoutClass'],
+    EXTRA,
+  );
+  const widths = [...NAMES.map((n) => layoutTextW(n, 20)), 489];
+  const wanted = pick(widths, layoutPlateNameFloor(), 320);
+  assert.equal(layoutPlatePickWidth(widths), wanted,
+    'the pick did not answer the 65th percentile of the list it was handed');
+  // The empty list is the floor, and that branch counts too: it is the other `Len(widths)` line.
+  assert.equal(layoutPlatePickWidth([]), layoutPlateNameFloor(),
+    'an empty list did not answer the floor, so the first of the two counts is still a Len()');
+});
 // A typical list: nine short names and the one long one, as the owner's own list reads (296 px at its
 // median against a 489 px tail). The longest-name rule answered 348 for it; the 65th answers a column 56 px
 // shorter, and the 320 cap holds even when the rank sits past it.

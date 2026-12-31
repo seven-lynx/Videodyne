@@ -9,17 +9,26 @@
 // The subset is deliberately narrow, and it throws on anything else rather than skipping it: `if ... then
 // return x` and any other single statement after `then`, `if ... then` blocks with `end if`, the `else` and
 // `else if` chain that shares one `end if`, `while ... end while`, `return`, `x = expr`, `or`, `and`, `not`,
-// the six comparison operators, `+ - * /`, parentheses, numbers, strings, `invalid`, `true`, `false`,
+// the six comparison operators, `+ - * /`, parentheses, numbers, strings, `[]` as an empty array literal,
+// `invalid`, `true`, `false`,
 // `type()`, members and method calls (`section.Read(name)`), an index (`obj[name]`, the shape `fieldOf()`
 // reads a key with), the string methods a value carries, the
 // scope's own `Len`, `Left`, `Right`, `Mid`, `Instr`, `LCase`, `UCase`, `Int` and `Val`, and calls to the
 // functions loaded here. A rewrite into anything wider fails the test loudly, which is what keeps this
 // from quietly proving nothing.
 //
-// Two BrightScript rules are modelled because the fault was one of them:
+// A number literal is never the only way to reach a list in the code that broke a build: the guide's plate
+// pick reads `widths` as an roArray, and the array it is handed is built by `layoutPlateWalk()`, which
+// pushes one width per channel. The literal is here so that a case can hand the real function a list
+// instead of a number standing in for one.
+//
+// Three BrightScript rules are modelled because the faults were three of them:
 //   - `invalid = 0` and `invalid = invalid` are comparisons, not errors;
 //   - `<`, `>`, `<=` and `>=` against `invalid` throw the platform's Type Mismatch, which is the
-//     exception a tick caught and printed once a second.
+//     exception a tick caught and printed once a second;
+//   - `Len()` takes a string. Handed an roArray it throws Type Mismatch on the box - build 51's guide
+//     said `Videodyne could not draw a frame: Type Mismatch.` from `Len(widths)` - so it throws here too,
+//     and a string's own `.Len()` is the only other door. An array answers `.Count()`.
 
 const INVALID = null;
 
@@ -75,6 +84,8 @@ function tokenize(source) {
       i = j + 1;
       continue;
     }
+    // A bracket is a bracket in every expression: after a value it indexes, after an operator it opens
+    // an array literal. The parser is what tells the two apart, so the tokenizer keeps one token for it.
     if (/[A-Za-z_]/.test(c)) {
       let j = i;
       while (j < source.length && /[A-Za-z0-9_]/.test(source[j])) j++;
@@ -118,6 +129,11 @@ function expression(tokens) {
     else if (token.kind === 'op' && token.value === '(') {
       node = comparison();
       expect(')');
+    } else if (token.kind === 'op' && token.value === '[') {
+      // `[]` is the empty array literal; a list of values is built with `.Push()`, which is the only way
+      // the code in this tree builds one, so a literal with members would be a shape nothing here writes.
+      expect(']');
+      node = { kind: 'array' };
     } else if (token.kind === 'op' && token.value === '-') node = { kind: 'neg', of: primary() };
     else if (token.kind !== 'id') throw new SyntaxError(`unexpected ${JSON.stringify(token.text)} in an expression`);
     else {
@@ -320,7 +336,17 @@ function typeName(value) {
   if (typeof value === 'string') return 'String';
   if (typeof value === 'boolean') return 'Boolean';
   if (typeof value === 'number') return Number.isInteger(value) ? 'Integer' : 'Float';
+  if (Array.isArray(value)) return 'roArray';
   return 'roAssociativeArray';
+}
+
+/**
+ * An array the source can index, count and push. BrightScript's roArray is 0-based for `arr[i]` and
+ * answers `Count()` for its length; a plain JavaScript array is that, and `member()` gives it the two
+ * methods. Marked so a value a test hands in from outside is never mistaken for one.
+ */
+function arrayOf() {
+  return [];
 }
 
 function mismatch(op, left, right) {
@@ -384,8 +410,18 @@ export function evaluate(node, scope, functions) {
       const base = evaluate(node.of, scope, functions);
       const key = evaluate(node.at, scope, functions);
       if (base === INVALID) throw mismatch('[]', base, key);
+      // An roArray is 0-based, and an index past its end is a Type Mismatch on the box rather than an
+      // absent key - the fault a walk over `widths` would hit, so it is thrown, not answered invalid.
+      if (Array.isArray(base)) {
+        if (!Number.isInteger(key) || key < 0 || key >= base.length) {
+          throw new TypeError(`index ${JSON.stringify(key)} is outside an roArray of ${base.length}`);
+        }
+        return base[key];
+      }
       return Object.prototype.hasOwnProperty.call(base, key) ? base[key] : INVALID;
     }
+    case 'array':
+      return arrayOf();
     case 'call': {
       const fn = evaluate(node.callee, scope, functions);
       if (typeof fn !== 'function') throw new ReferenceError(`${shown(node.callee)}() is not one of the functions loaded here`);
@@ -428,6 +464,13 @@ function member(base, name) {
   if (typeof base === 'number') {
     if (lower !== 'tostr') throw new ReferenceError(`a number has no method ${name}()`);
     return () => String(base);
+  }
+  // An roArray's own members: the count and the push that builds it. Anything else is refused, so a
+  // method this file has not met fails a case loudly instead of answering nothing.
+  if (Array.isArray(base)) {
+    if (lower === 'count') return () => base.length;
+    if (lower === 'push') return (...values) => values.forEach((value) => base.push(value));
+    throw new ReferenceError(`an roArray has no method ${name}()`);
   }
   if (base && typeof base === 'object' && typeof base[name] === 'function') return base[name].bind(base);
   throw new TypeError(`a member of ${typeName(base)} cannot be read: ${name}`);
@@ -516,8 +559,18 @@ export function loadFunctions(source, names, extra = {}) {
 
 // The two things a BrightScript scope gives a script without a CreateObject: the string functions the
 // address code reads text with, and nothing else. A name outside this table is an error, not a stub.
+//
+// `Len` is the string function it is on the box, and only that: handed an roArray it throws the platform's
+// Type Mismatch, which is the build 51 guide's fault (`Len(widths)` where `widths.Count()` belonged). The
+// old body coerced whatever it was given with `String(s)`, so an array answered its join length and the
+// harness could not see the error a television showed.
 const SCOPE_BUILTINS = {
-  Len: (s) => String(s).length,
+  Len: (s) => {
+    if (typeof s !== 'string') {
+      throw new TypeError(`Type Mismatch. Len() can't be applied to "${typeName(s)}"; a string is what it reads`);
+    }
+    return s.length;
+  },
   Left: (s, n) => String(s).slice(0, n),
   Right: (s, n) => String(s).slice(String(s).length - n),
   Mid: (s, start, count) => (count === undefined

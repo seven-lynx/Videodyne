@@ -137,8 +137,10 @@ end function
 ' cap, which is why the rule is written where the cap stops binding, and why the pick walks toward 320
 ' rather than the plate's own cap. Names past it take the plate's second line.
 function layoutPlatePickWidth(widths as object) as integer
-    if Len(widths) = 0 then return layoutPlateNameFloor()
-    n = Len(widths)
+    ' `widths` is an roArray and `Len()` reads a string, so both counts are the array's own: `Len(widths)`
+    ' threw Type Mismatch on every guide paint from build 51 until build 57.
+    if widths.Count() = 0 then return layoutPlateNameFloor()
+    n = widths.Count()
     rank = Int(n * 65 / 100)
     if rank < 1 then rank = 1
     if rank > n then rank = n
