@@ -11,6 +11,11 @@ sub guideReset()
     ' The counts belong to that list, so they go with it.
     m.chipCounts = {}
     m.channels = []
+    ' The plate the rows draw over is measured from the list, so it is cleared with it and guideMeasurePlate()
+    ' fills it where the filter's rows arrive.
+    m.plateNumW = invalid
+    m.plateNameW = invalid
+    m.plateW = invalid
     m.epg = invalid
     m.epgFrom = 0
     m.clockOffset = 0
@@ -236,6 +241,7 @@ sub guideApplyFilter()
     end if
     m.channels = list
     m.selRow = clampInt(m.selRow, 0, list.Count() - 1)
+    guideMeasurePlate()
     guideSelectRow(m.selRow)
     m.guideDataRev = m.guideDataRev + 1
 end sub

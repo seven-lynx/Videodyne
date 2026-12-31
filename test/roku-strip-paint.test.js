@@ -67,19 +67,24 @@ test('the split a cell draws is the split its cursor draws, executed', () => {
   const src = read('source/layout.brs');
   const { layoutTitleSplit, layoutPlateNameSplit, layoutTextW, layoutPlateNameWidth } = loadFunctions(
     src,
-    ['layoutTitleSplit', 'layoutPlateNameSplit', 'layoutTextW', 'layoutAdvance', 'layoutClass', 'layoutPlateNameWidth'],
+    ['layoutTitleSplit', 'layoutPlateNameSplit', 'layoutTextW', 'layoutAdvance', 'layoutClass', 'layoutPlateNameWidth', 'layoutPlateNameFloor'],
     EXTRA,
   );
 
-  // Fits: no split, so the callers draw one line and ask the width once.
-  for (const name of ['CBS', 'AMC', 'Comedy Central', 'CBS All Access']) {
-    assert.equal(layoutTitleSplit(name, layoutPlateNameWidth()), 0, `${name} fits the plate and answered a split`);
+  // Fits: no split, so the callers draw one line and ask the width once. The column is measured from the
+  // list (layoutPlateNameWidth's widest name), and no list is in hand here: 0 is the floor every list is
+  // measured up from, which is the column layoutPlateNameSplit() itself is made against.
+  const floor = layoutPlateNameWidth(0);
+  for (const name of ['CBS', 'AMC']) {
+    assert.equal(layoutTitleSplit(name, floor), 0, `${name} fits the plate and answered a split`);
   }
+  // A name wider than the floor takes its lines at the floor: that is the measured plate, not a regression.
+  assert.ok(layoutTextW('Comedy Central', 20) > floor, 'the fixture is inside the floor and proves nothing');
+  assert.ok(layoutTitleSplit('Comedy Central', floor) > 0, 'a name past the floor answered one line');
 
   // Too wide: the break is a space and both halves are inside the box.
   for (const name of ['LifevisionTV (406p) [Not 24/7]', 'Scientology Network WFTT-TV', 'GEB Network KBPX-LD (1080p)']) {
-    const box = layoutPlateNameWidth();
-    assert.ok(layoutTextW(name, 20) > box, `${name} is inside the plate, so it cannot prove a break`);
+    assert.ok(layoutTextW(name, 20) > floor, `${name} is inside the plate, so it cannot prove a break`);
     const at = layoutTitleSplit(name, 300);
     assert.ok(at > 0, `${name} answered no split at 300 px`);
     assert.equal(name[at - 1], ' ', `${name} does not break at a space (${at})`);
@@ -89,7 +94,7 @@ test('the split a cell draws is the split its cursor draws, executed', () => {
 
   // The plate's split is the shared split against the plate's column, not a second copy of it.
   for (const name of ['CBS', 'LifevisionTV (406p) [Not 24/7]', 'Scientology Network WFTT-TV', 'Supercalifragilistic']) {
-    assert.equal(layoutPlateNameSplit(name), layoutTitleSplit(name, layoutPlateNameWidth()), `${name} splits two ways`);
+    assert.equal(layoutPlateNameSplit(name), layoutTitleSplit(name, floor), `${name} splits two ways`);
   }
 });
 

@@ -416,7 +416,7 @@ end sub
 sub drawRuler(g as object, t as object)
     y = 292
     h = 30
-    plateW = layoutPlateWidth()
+    plateW = plateWidth()
     pad = guidePadX()
     x0 = pad + plateW
     w = guideWidth() - plateW
@@ -501,7 +501,7 @@ sub drawRows(g as object, t as object)
     rows = m.channels.Count()
     if rows = 0 then return
     rowH = guideRowHeight()
-    plateW = layoutPlateWidth()
+    plateW = plateWidth()
     pad = guidePadX()
     y0 = 322
     visible = guideRowsVisible()
@@ -533,7 +533,7 @@ sub drawRow(g as object, t as object, row as dynamic, x as dynamic, y as dynamic
     if not t.flat and playing then mkRect(g, x, y + 2, plateW, rowH - 4, plate2)
     numberColor = t.sel
     nameColor = t.txt
-    numW = guideNumberWidth()
+    numW = plateNumberCol()
     mkLine(g, x + 10, y + 2, numW, rowH - 4, ch.number.ToStr(), 22, numberColor)
     lines = drawPlateName(g, x, y, numW, ch.name, nameColor, t.flat, rowH)
     ' the row this plate belongs to, so the cursor can tell its own row's answer from a row scrolled under it
@@ -562,7 +562,7 @@ function drawPlateName(g as object, x as dynamic, y as dynamic, numW as dynamic,
     ' One walk of the name: the split answers whether it needs a second line, and the width the one line is
     ' placed in is walked once here rather than again by the caller. The row keeps both, keyed by the row
     ' it drew, for its cursor - a cursor over any other row reads no match and walks its own name.
-    at = layoutTitleSplit(text, layoutPlateNameWidth())
+    at = layoutTitleSplit(text, plateNameWidth())
     width = layoutTextW(text, 20)
     m.plateY = y
     m.plateName = text
@@ -585,11 +585,11 @@ end function
 ' The plate's name placed, given its width: one label for a split of 0, two lines at the split otherwise.
 sub mkPlateLines(g as object, nameX as dynamic, y as dynamic, text as string, at as integer, width as integer, color as dynamic, rowH as dynamic)
     if at = 0 then
-        mkLabel(g, nameX, y + 2, layoutPlateNameWidth(), rowH - 4, text, 20, color)
+        mkLabel(g, nameX, y + 2, plateNameWidth(), rowH - 4, text, 20, color)
         return
     end if
-    mkLine(g, nameX, y + 12, layoutPlateNameWidth(), lineFor(20), Left(text, at - 1), 20, color)
-    mkLine(g, nameX, y + 46, layoutPlateNameWidth(), lineFor(20), Mid(text, at + 1), 20, color)
+    mkLine(g, nameX, y + 12, plateNameWidth(), lineFor(20), Left(text, at - 1), 20, color)
+    mkLine(g, nameX, y + 46, plateNameWidth(), lineFor(20), Mid(text, at + 1), 20, color)
 end sub
 
 function plateLines(at as integer) as integer
@@ -616,15 +616,33 @@ end function
 ' The width the number column keeps for every row. A station's number is four digits (4931), and 22 px
 ' MediumSystemFont draws a digit at about 15 px, so a fixed 62 px box cut it to "4..." while the name kept
 ' its own room. The widest number on the page decides the column; the name takes what is left and is the
-' only text allowed to truncate.
-function guideNumberWidth() as integer
-    widest = 1
-    for each ch in m.channels
-        n = Len(ch.number.ToStr())
-        if n > widest then widest = n
-    end for
-    return layoutPlateNumberWidth(widest)
+' only text allowed to truncate. The walk is guideMeasurePlate()'s, where the list arrives: a reader here
+' returns the number that walk left, and a page reached without one measures its own rows.
+function plateNumberCol() as integer
+    if m.plateNumW <> invalid then return m.plateNumW
+    return layoutPlateNumberCol(layoutPlateWidestNumber(m.channels))
 end function
+
+' The plate's name column and its width, read from the same walk. Every reader asks these three, so the
+' ruler's origin, the rows' plates and the cursor's overlay are one number and cannot drift apart.
+function plateNameWidth() as integer
+    if m.plateNameW <> invalid then return m.plateNameW
+    return layoutPlateNameWidth(layoutPlateWidestName(m.channels))
+end function
+
+function plateWidth() as integer
+    if m.plateW <> invalid then return m.plateW
+    return layoutPlateWidth(plateNumberCol(), plateNameWidth())
+end function
+
+' The list's plate, measured once, where the list arrives - guideApplyFilter(), not a key press. Build 49
+' put Left on All at 136-250 ms against a 200 ms bar, so walking every name on a press is the cost this
+' keeps off the remote.
+sub guideMeasurePlate()
+    m.plateNumW = layoutPlateNumberCol(layoutPlateWidestNumber(m.channels))
+    m.plateNameW = layoutPlateNameWidth(layoutPlateWidestName(m.channels))
+    m.plateW = layoutPlateWidth(m.plateNumW, m.plateNameW)
+end sub
 
 ' One band row: the tracks of a music or radio programme, one box per track, clipped to the band's
 ' window. `trk` is the list the server already answers for these rows - [start, end, title, item]
@@ -775,7 +793,7 @@ sub drawGuideSelection(g as object, t as object)
     ch = guideRowChannel(row)
     if ch = invalid then return
     rowH = guideRowHeight()
-    plateW = layoutPlateWidth()
+    plateW = plateWidth()
     pad = guidePadX()
     y0 = 322
     i = row - guideFirstRow(m.selRow, m.channels.Count(), guideRowsVisible())
@@ -786,7 +804,7 @@ sub drawGuideSelection(g as object, t as object)
     selected = row = m.selRow and not m.stripFocus
     if selected then
         playing = ch.id = m.playingId
-        numW = guideNumberWidth()
+        numW = plateNumberCol()
         if t.flat then
             mkRect(g, pad, y + 2, plateW, rowH - 4, t.sel)
             numColor = t.selTxt
