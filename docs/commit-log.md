@@ -31,6 +31,9 @@ line saying to run `rundown status` - a question, never a placeholder a person m
 | Commit | Date | Claim | What |
 |---|---|---|---|
 | `b83b4f1` | 2026-12-30 | `no plan: fix-found` | fix/commit-log: a branch's tip may carry its own row (#550) |
+| `7b6c688` | 2026-12-31 | `show: 196-roku-pack-and-paint/02-the-packer-refuses-a-package-it-cannot-vouch-for` | feat(roku): a finished package read against the tree, entry by entry |
+| `b169d56` | 2026-12-31 | `show: 196-roku-pack-and-paint/03-the-first-run-paint-names-its-file` | fix(roku): a paint that throws names its file and line |
+| `e3409eb` | 2026-12-31 | `show: 196-roku-pack-and-paint/01-the-packer-writes-a-package-roku-takes` | docs(client): name the packer in the Roku row |
 | `4689ac4` | 2026-12-30 | `plan: 194-roku-plate-measured` | fix/commit-log: the row for the typical-plate squash (#549), so main is green (#554) |
 | `97e5cd0` | 2026-12-30 | `show: 194-roku-plate-measured/02-plate-typical` | fix/roku-guide: the plate follows the typical name, not the longest one (#549) |
 | `05768f5` | 2026-12-30 | `show: 195-setup-dpad-walk/01-issue-551-fix` | fix/setup-dpad-walk: the ring walks past a checkbox, number or select to the last row (#551) |
