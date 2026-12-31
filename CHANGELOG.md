@@ -11,6 +11,18 @@ here.
 
 ## [Unreleased]
 
+- **The Roku package is built by the tree, and read back before it is handed over.** `node
+  scripts\roku-pack.mjs` writes `roku/roku.zip` with a `/` on every entry and the manifest as its first
+  entry, then reads the package it just wrote and refuses one an installer would turn down. The build
+  handed over on 2026-12-30 could not be installed - the box answered `Install Failure: Script directory
+  "/source" does not exist in plugin.`, because its packer wrote `source\keys.brs` and an installer reads
+  that as one file name - and the package beside it looked exactly like the one before it. The packer
+  refuses a `source/preset.brs` that answers a server and a key, so a build carrying its owner's address
+  cannot be produced from this tree, and `--build`/`--bs-const` write a staged manifest so the number and
+  the compile flag of a tester build never touch `roku/manifest`. `node scripts\roku-pack.mjs --check
+  <zip>` reads a package that was built somewhere else against the tree beside it, entry by entry, and
+  exits 1 on the first entry that disagrees: a package packed before the last edit, a source file it left
+  out, a manifest behind the tree, or a preset that answers a server.
 - **A branch whose one commit carries its own `docs/commit-log.md` row can now push.** The pre-push hook
   read every commit it was sending against the log *below* it, so a row naming the commit that carries it
   could never satisfy the hook: the row had to land in a second commit, and a squash merge then landed on

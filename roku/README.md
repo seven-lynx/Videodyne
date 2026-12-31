@@ -11,28 +11,29 @@ TV app, side-loaded onto a Roku in developer mode. No build step: `manifest`, `s
 2. On this machine, build the package, and read the version back out of it:
 
    ```powershell
-   cd roku
-   Remove-Item -Force roku.zip -ErrorAction SilentlyContinue
-   tar -a -c -f roku.zip manifest source components images
-   Add-Type -AssemblyName System.IO.Compression.FileSystem
-   $z = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path roku.zip))
-   $m = New-Object System.IO.StreamReader(($z.Entries | Where-Object FullName -eq 'manifest').Open())
-   $m.ReadToEnd() -split "`n" | Select-String 'version' | ForEach-Object { $_.Line.Trim() }
-   $z.Dispose()
+   node scripts\roku-pack.mjs
    ```
 
-   The `Select-String` line prints three lines: `major_version=0`, `minor_version=2` and
-   `build_version=29`, read from the `manifest` **inside** the zip, because that copy is the one the
+   The packer prints the version it packed - `roku 0.2 build 47` - read back out of the package it just
+   wrote, so the number you see is the one in the `manifest` **inside** the zip, which is the copy the
    installer compares and the file beside it on disk is not. The package's `build_version` has to be above
    the channel on the television, or the upload is declined in one line and the screen keeps the build that
    was already there (`When an install does not take`, below) - so a package built before a bump reads like
    a fix that did nothing.
 
-   `tar` writes every entry's path with `/`, which is the form the installer reads. `Compress-Archive`
-   writes `source\api.brs` on PowerShell 5.1, so that package uploads and then cannot find its own scripts.
+   `--build 53` and `--bs-const perf=true` write those two lines into a staged copy of the manifest, which
+   is how a tester build carries a number and a compile flag without `roku/manifest` in the repository
+   moving. `--out X.zip` writes somewhere else.
 
-   `.gitattributes` pins every text file under this folder to LF, so the tree `tar` packs is the tree the
-   tests read whatever the clone's `core.autocrlf` says. A package that disagrees with it is refused by
+   Every entry in the package uses `/`, which is the form the installer reads: `Compress-Archive` writes
+   `source\api.brs` on PowerShell 5.1, and a package built that way uploads and then cannot find its own
+   scripts - the box says `Install Failure: Script directory "/source" does not exist in plugin.` (build
+   52, 2026-12-30). The packer refuses a package it cannot vouch for rather than writing one: a manifest
+   that is not first, any backslash, no `source/*.brs`, no `components/`, or a `source/preset.brs` that
+   answers a server and a key.
+
+   `.gitattributes` pins every text file under this folder to LF, so the tree the packer reads is the tree
+   the tests read whatever the clone's `core.autocrlf` says. A package already built can be read back with
    `node scripts\roku-package-check.mjs`, entry by entry.
 
 3. Open `http://<roku-ip>` in a browser, sign in as `rokudev` with that password, choose
@@ -73,15 +74,17 @@ Then three edits in the copy, and one `tar`:
    door of the Android guide, and the key is the one **Setup ▸ Access** shows.
 2. `manifest`: raise `build_version` above the build the television already holds. An install of the same
    number is declined in one line, so the number in this tree is a floor rather than a promise.
-3. Build the zip from **inside** the copy, with the same `tar` line as step 2 of *Install it*:
-
-   ```powershell
-   cd $stage
-   Remove-Item -Force ..\roku-beta.zip -ErrorAction SilentlyContinue
-   tar -a -c -f ..\roku-beta.zip manifest source components images
-   ```
+3. Build the zip from the copy, with the same packer as step 2 of *Install it*: `node scripts\roku-pack.mjs
+   --roku $stage --out ..\roku-beta.zip --build <n>`. It refuses a copy whose `source/preset.brs` still
+   answers empty, so a tester build that opens on Settings instead of the guide is caught here rather than
+   by the tester, and it refuses one whose preset holds nothing but a key or nothing but an address.
 
 4. Upload it the way step 3 of *Install it* does: `http://<roku-ip>`, `rokudev`, then **Upload**.
+
+Before you hand it over, read the package back: `node scripts\roku-pack.mjs --check ..\roku-beta.zip`
+answers `roku 0.2 build <n>, and the package is the tree` when every entry is the copy's bytes, and
+exits 1 on the first entry that disagrees - a copy edited after the pack, a file the package left out, a
+manifest below the tree, or a preset that answers a server.
 
 The channel opens on the guide with nothing typed. What the tester types still wins, including nothing at
 all: **Settings ▸ Forget this server and its key** stores an empty value rather than deleting the name, so
