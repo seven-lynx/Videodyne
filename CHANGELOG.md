@@ -11,6 +11,14 @@ here.
 
 ## [Unreleased]
 
+- **A branch whose one commit carries its own `docs/commit-log.md` row can now push.** The pre-push hook
+  read every commit it was sending against the log *below* it, so a row naming the commit that carries it
+  could never satisfy the hook: the row had to land in a second commit, and a squash merge then landed on
+  the base with no row at all. The hook now reads the log at the tip's own tree, so the tip may carry the
+  row for itself - matched on its subject, because a commit cannot predict the sha it is about to make -
+  while every commit behind the tip still needs its row in the log below the push. The check also no longer
+  trims the final newline off a blob (which had silently dropped the log's last row) and prints a
+  seven-character key where it once printed forty.
 - **The Setup dialog's D-pad walk no longer stops at the first checkbox on Playback, Ads, Access and
   Diagnostics.** The dialog treated any `INPUT` as a text field, so a focused checkbox, number, range or
   password field swallowed every arrow and Down never left row 2. What a focused control is now comes from
