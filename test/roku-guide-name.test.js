@@ -39,7 +39,7 @@ const NAMES = [
 
 function loaded() {
   const src = layout();
-  return loadFunctions(src, ['layoutPlateNameSplit', 'layoutTitleSplit', 'layoutTextW', 'layoutAdvance', 'layoutClass', 'layoutPlateNameWidth', 'layoutPlateNameFloor'], EXTRA);
+ return loadFunctions(src, ['layoutPlateNameSplit', 'layoutTitleSplit', 'layoutTextW', 'layoutAdvance', 'layoutClass', 'layoutPlateNameWidth', 'layoutPlateNameCap', 'layoutPlateNameFloor'], EXTRA);
 }
 
 test('a channel name that fits the plate stays one line', () => {

@@ -11,12 +11,19 @@ here.
 
 ## [Unreleased]
 
+- **The Roku guide's name column caps at 320, and the plate follows it to 430.** Sizing the column from the
+  65th percentile of the list's names left it at 344, because the cap sat at the 348 two lines hold, so the
+  plate still read 454 on a real list. The cap is 320 now: on the owner's 2004-channel list the plate is
+  430 (a four-digit number column, the 6 px gap, and the column), 830 names take a second line and 91 end
+  in an ellipsis, and the program cells gain 76 px - 2.9 points of the screen. Radio is unchanged at 290, because
+  its 65th percentile is 180 and no cap in this range binds. The plate's own cap is derived from the name
+  column rather than carried as a second number, and nothing is walked on a press.
 - **The Roku guide's channel plate is measured from the list it draws.** The plate was a fixed 480 px with a
-  fixed 348 px name column, sized for a four-digit number and a 30-character name on two lines, so most rows
-  paid for room their name never used. It is now the widest number's column, a 6 px gap, and the 65th
-  percentile of the list's name widths at 20 px - the highest percentile under the 348 cap, floored at 180 -
-  and the program cells and the ruler take back what the plate gives up. The longest name alone answered 348,
-  the same as the old fixed column, so it freed nothing. The walk runs where the filter's rows arrive, not on
+  fixed 348 px width, sized for a four-digit number and a 30-character name on two lines, so most rows
+  paid for room its name never used. It is now the widest number's column, a 6 px gap, and the 65th
+  percentile of the list's name widths at 20 px, floored at 180, and the program cells and the ruler take
+  back what the plate gives up. The longest name alone answered the cap, the same as the old fixed column,
+  so it freed nothing. The walk runs where the filter's rows arrive, not on
   a press. A name still past the column takes the plate's second line.
 - **The pre-push hook names the step a commit belongs to.** A commit with no row printed
   `` `show: <segment>/<step>` `` as its claim, and that placeholder is what a person pasted - so the log

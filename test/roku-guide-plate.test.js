@@ -6,13 +6,14 @@ import { fileURLToPath } from 'node:url';
 import { loadFunctions } from './roku-brs.mjs';
 
 // The owner's ask of 2026-12-30, Roku guide only: "the boxes that contain the channel numbers and names
-// in the guide are too long, lots of wasted space." The plate was a fixed 480 px with a fixed 348 px name
-// column, sized for a four-digit number and a 30-character name on two lines. The real list is not that
-// wide: most names end well short of the column, and every row paid the same 480.
+// in the guide are too long, lots of wasted space." The plate was a fixed 480 px with a fixed name column,
+// sized for a four-digit number and a 30-character name on two lines. The real list is not that wide: most
+// names end well short of the column, and every row paid the same 480.
 //
-// The plate is now measured from the list it draws: the widest number (`layoutPlateNumberWidth`, which
-// already sized the number column) and the longest name at `layoutTextW(name, 20)`, capped at the 348 the
-// column has always been and floored at 180 so two short names still read as a column. The rows are
+// The plate is measured from the list it draws: the widest number (`layoutPlateNumberWidth`, which
+// already sized the number column) and the name column the pick hands it, capped at the 320 the owner
+// priced on 2026-12-30 and floored at 180 so two short names still read as a column. The 65th-percentile
+// pick itself is exercised in `roku-guide-plate-typical.test.js`. The rows are
 // measured where the list arrives, never on a press: the build 49 measurement put Left on All at
 // 136-250 ms against a 200 ms bar, so a per-press walk of every name is the regression this catches.
 //
@@ -43,8 +44,9 @@ const SHORT = ['AMC', 'CBS', 'Food Network', 'Comedy Central'];
 function plate() {
   return loadFunctions(
     read('roku/source/layout.brs'),
-    ['layoutPlateWidth', 'layoutPlateNameWidth', 'layoutPlateNumberWidth', 'layoutPlateNameFloor',
-      'layoutPlateGap', 'layoutPlateCap', 'layoutTextW', 'layoutAdvance', 'layoutClass'],
+    ['layoutPlateWidth', 'layoutPlateNameWidth', 'layoutPlateNameCap', 'layoutPlateNumberWidth',
+      'layoutPlateNameFloor', 'layoutPlateGap', 'layoutPlateCap', 'layoutTextW', 'layoutAdvance',
+      'layoutClass'],
     EXTRA,
   );
 }
@@ -54,29 +56,30 @@ const widestNumber = (nums) => Math.max(1, ...nums.map((n) => n.length));
 const widestName = (names, layoutTextW) => Math.max(0, ...names.map((n) => layoutTextW(n, 20)));
 
 test('a short list pays only what its longest name needs', () => {
-  const { layoutPlateWidth, layoutPlateNumberWidth, layoutTextW } = plate();
+  const { layoutPlateWidth, layoutPlateNumberWidth, layoutPlateNameCap, layoutTextW } = plate();
   const nameCol = widestName(SHORT, layoutTextW);
-  const expected = layoutPlateNumberWidth(widestNumber(['112'])) + 6 + Math.max(180, Math.min(348, nameCol));
-  assert.equal(layoutPlateWidth(layoutPlateNumberWidth(widestNumber(['112'])), Math.max(180, Math.min(348, nameCol))), expected);
+  const col = Math.max(180, Math.min(layoutPlateNameCap(), nameCol));
+  const expected = layoutPlateNumberWidth(widestNumber(['112'])) + 6 + col;
+  assert.equal(layoutPlateWidth(layoutPlateNumberWidth(widestNumber(['112'])), col), expected);
   assert.ok(expected < 480, `a short list still answers ${expected}, and 480 is the empty fifth the owner sees`);
 });
 
-test('the longest real name measures past the cap, so its column is 348', () => {
-  const { layoutPlateNameWidth, layoutTextW, layoutPlateWidth, layoutPlateNumberWidth } = plate();
+test('the longest real name measures past the cap, so its column is 320', () => {
+  const { layoutPlateNameWidth, layoutPlateNameCap, layoutTextW, layoutPlateWidth, layoutPlateNumberWidth } = plate();
   const nameCol = widestName(LONGEST, layoutTextW);
-  assert.ok(nameCol > 348, `the fixture set tops out at ${nameCol} px and never reaches the cap`);
-  assert.equal(layoutPlateNameWidth(nameCol), 348, 'a name past the column no longer takes the full 348');
+  assert.ok(nameCol > 320, `the fixture set tops out at ${nameCol} px and never reaches the cap`);
+  assert.equal(layoutPlateNameWidth(nameCol), 320, 'a name past the column no longer takes the full 320');
   const numberCol = layoutPlateNumberWidth(4);
-  assert.equal(layoutPlateWidth(numberCol, 348), numberCol + 6 + 348,
-    'the plate is not the widest number, the gap, and the 348 the long name needs');
-  assert.ok(numberCol + 6 + 348 <= 480, 'the measured plate still has to fit inside the 480 it replaced');
+  assert.equal(layoutPlateWidth(numberCol, 320), numberCol + 6 + 320,
+    'the plate is not the widest number, the gap, and the 320 the long name needs');
+  assert.ok(numberCol + 6 + 320 <= 480, 'the measured plate still has to fit inside the 480 it replaced');
 });
 
 test('the name column is floored, and a 3-digit number keeps its column', () => {
   const { layoutPlateNameWidth, layoutPlateWidth, layoutPlateNumberWidth } = plate();
   assert.equal(layoutPlateNameWidth(0), 180, 'an empty list answers something other than the floor');
   assert.equal(layoutPlateNameWidth(100), 180, 'a three-letter name collapsed the column');
-  assert.equal(layoutPlateNameWidth(400), 348, 'a name past the cap grew the column');
+  assert.equal(layoutPlateNameWidth(400), 320, 'a name past the cap grew the column');
   assert.equal(layoutPlateWidth(layoutPlateNumberWidth(1), 180), layoutPlateNumberWidth(1) + 6 + 180,
     'an empty list is not the floor on the narrowest number');
 });
@@ -90,8 +93,10 @@ test('a radio number widens the plate by exactly the number column', () => {
 });
 
 test('the cap holds a measured plate inside 480', () => {
-  const { layoutPlateWidth } = plate();
-  assert.equal(layoutPlateWidth(200, 400), 480, 'a plate past 480 is not capped where it used to sit');
+  const { layoutPlateWidth, layoutPlateCap } = plate();
+  assert.equal(layoutPlateWidth(104, 320), 430, 'the full name column and a 4-digit number do not make 430');
+  assert.equal(layoutPlateWidth(200, 400), layoutPlateCap(), 'a plate past the cap is not capped where it used to sit');
+  assert.ok(layoutPlateCap() <= 480, `the cap grew to ${layoutPlateCap()} and no longer fits the 480 it replaced`);
 });
 
 test('the rows are measured where the list arrives, not inside a press', () => {
@@ -139,5 +144,5 @@ test('every reader takes its width from the one measurement', () => {
   const split = layout.match(/^function layoutPlateNameSplit\(name as string\)[\s\S]*?\r?\nend function/m);
   assert.ok(split, 'layout.brs has no layoutPlateNameSplit()');
   assert.match(split[0], /layoutPlateNameWidth\(0\)/,
-    'the name split is still made against a 348 no list was measured for');
+    'the name split is not made against the column the rows draw in');
 });

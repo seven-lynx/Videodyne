@@ -83,9 +83,19 @@ end function
 
 ' The plate is measured from the rows it draws, not chosen. 480 held a 4-digit number and a 30-character
 ' name in two lines and was 240 before that, but the real list is not that wide: most names end well short
-' of the name column, and the owner saw a fifth of every plate empty beside its text. 480 stays the cap.
+' of the name column, and the owner saw a fifth of every plate empty beside its text.
+'
+' The name column the rows draw in caps at 320 (the owner's ruling of 2026-12-30, against the priced table the
+' analysis note carries): on the real list the 65th percentile answers 344, and a
+' 348 cap leaves it there, while 320 halves the names that ellipsize and frees 76 px of program cell. The
+' plate cap is what two name lines hold above the widest real number (104 px) and the gap: 104 + 6 + 320
+' plus the 40 px the plate kept over its text, so no plate the name column can ask for is cut here.
+function layoutPlateNameCap() as integer
+    return 320
+end function
+
 function layoutPlateCap() as integer
-    return 480
+    return layoutPlateNumberWidth(4) + layoutPlateGap() + layoutPlateNameCap() + 40
 end function
 
 ' The gap the plate draws between the number's column and the name's, and the floor under the name
@@ -123,10 +133,9 @@ end function
 ' The name at the 65th percentile of the measured widths, found by one rank selection rather than a sort:
 ' the rank is Int(Count * 65 / 100), and the answer is the smallest width at or under which that many
 ' widths sit. On the owner's real list (2004 channels with items) p50 is 296, p65 is 344 and p67 is 351, so
-' the 65th is the highest whole percentile whose column is still under the 348 cap - 348 is what the 90th,
-' the 80th and the longest name all answer, which is why the rule is written where the cap stops binding.
-' Names past it take the plate's second line; the 66th to 90th percentiles are one or two pixels wider,
-' and a column at any of them would round to the cap and free nothing.
+' the 65th is the highest whole percentile still under the 320 cap - every percentile above it answers the
+' cap, which is why the rule is written where the cap stops binding, and why the pick walks toward 320
+' rather than the plate's own cap. Names past it take the plate's second line.
 function layoutPlatePickWidth(widths as object) as integer
     if Len(widths) = 0 then return layoutPlateNameFloor()
     n = Len(widths)
@@ -142,7 +151,7 @@ function layoutPlatePickWidth(widths as object) as integer
     end while
     if seen >= rank then return layoutPlateNameFloor()
     w = layoutPlateNameFloor()
-    while w < layoutPlateCap()
+    while w < layoutPlateNameCap()
         i = 0
         while i < n
             if widths[i] = w then seen = seen + 1
@@ -151,14 +160,14 @@ function layoutPlatePickWidth(widths as object) as integer
         if seen >= rank then return w
         w = w + 1
     end while
-    return layoutPlateCap()
+    return layoutPlateNameCap()
 end function
 
-' The name column the whole list draws in, capped at the 348 two lines hold and floored at 180. Capped
+' The name column the whole list draws in, capped at the 320 the owner priced and floored at 180. Capped
 ' rather than grown, because a name past the cap already takes the plate's second line and a name past two
 ' lines ellipsizes.
 function layoutPlateNameWidth(widest as integer) as integer
-    if widest > 348 then widest = 348
+    if widest > layoutPlateNameCap() then widest = layoutPlateNameCap()
     if widest < layoutPlateNameFloor() then widest = layoutPlateNameFloor()
     return widest
 end function

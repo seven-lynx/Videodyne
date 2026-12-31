@@ -427,14 +427,14 @@ test('a station row shows its whole number and truncates only the name', () => {
   assert.ok(place, 'source/view_guide.brs has no placePlateName(), so the plate has no shared placement');
   assert.match(place[0], /mkPlateLines\(/, 'placePlateName() no longer emits the plate\'s lines');
   // A four-digit number, the widest a station carries, fits the column it asks for; the 480 px plate
-  // leaves 348 for a name that wraps to two lines (the label-fit review, section 3.4).
+  // leaves 320 for a name that wraps to two lines (the owner's cap of 2026-12-30).
   const widest = 4;
   const numW = 22 * widest + 16;
   assert.ok(numW >= widest * 22, 'the number column is narrower than the digits it holds');
-  // The plate is measured from the longest name the list carries (layoutPlateWidth(list) in the row's
-  // own layout.brs), capped at the 348 that two lines hold; a list whose longest name needs the cap is
+  // The plate is measured from the rows the list carries (layoutPlateWidth(list) in the row's
+  // own layout.brs), capped at the 320 the owner priced; a list whose longest name needs the cap is
   // the case this guards, and test/roku-guide-plate.test.js proves the measurement itself.
-  assert.ok(480 - 10 - numW - 6 >= 348, 'the plate does not leave 348 px for the name');
+  assert.ok(480 - 10 - numW - 6 >= 320, 'the plate does not leave 320 px for the name');
 });
 
 test('the scene paints before it asks for anything, and a start-up that throws says why', () => {
