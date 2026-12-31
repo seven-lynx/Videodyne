@@ -203,4 +203,5 @@ line saying to run `rundown status` - a question, never a placeholder a person m
 
 
 
-| `c40cc63` | 2026-12-30 | `show: 194-roku-plate-measured/02-plate-typical` | fix/roku-guide: the plate follows the typical name, not the longest one |
+
+| `640f965` | 2026-12-30 | `show: 194-roku-plate-measured/02-plate-typical` | fix/roku-guide: the plate follows the typical name, not the longest one |
