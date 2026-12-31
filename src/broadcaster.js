@@ -477,7 +477,7 @@ export class Broadcaster {
             const list = found[`a${i}`] || [];
             return (list[k] || list[list.length - 1] || found.a0?.[k] || found.a0?.[found.a0.length - 1] || video[k]).file;
           });
-          this.segs.push({ g: this.gCounter++, file: video[k].file, dur: video[k].dur, audio, disc, discBefore: this.discCounter, subs: this.writeSubs(r, k, starts[k], video[k].dur) });
+          this.segs.push({ g: this.gCounter++, file: video[k].file, dur: video[k].dur, audio, disc, discBefore: this.discCounter, wall: (Number(r.wall) || 0) + video.slice(0, k).reduce((a, x) => a + x.dur, 0), subs: this.writeSubs(r, k, starts[k], video[k].dur) });
           if (disc) this.discCounter++;
           r.produced += video[k].dur;
         }
@@ -489,7 +489,7 @@ export class Broadcaster {
       if (found.length && !this.segs.length) this.mark('seg1');
       for (let k = r.count; k < upto(found); k++) {
         const disc = k === 0 && this.gCounter > 0;
-        this.segs.push({ g: this.gCounter++, ...found[k], disc, discBefore: this.discCounter });
+        this.segs.push({ g: this.gCounter++, ...found[k], disc, discBefore: this.discCounter, wall: (Number(r.wall) || 0) + found.slice(0, k).reduce((a, x) => a + x.dur, 0) });
         if (disc) this.discCounter++;
         r.produced += found[k].dur;
       }
@@ -528,7 +528,11 @@ export class Broadcaster {
       `#EXT-X-TARGETDURATION:${Math.ceil(Math.max(SEG_SECONDS, ...w.map((s) => s.dur)))}`,
       `#EXT-X-MEDIA-SEQUENCE:${w[0].g}`, `#EXT-X-DISCONTINUITY-SEQUENCE:${w[0].discBefore}`];
     for (const s of w) {
-      if (s.disc) lines.push('#EXT-X-DISCONTINUITY');
+      if (s.disc) {
+        lines.push('#EXT-X-DISCONTINUITY');
+        // the wall clock this segment aired at, so a player told to start clean here has a time to start at
+        if (Number(s.wall) > 0) lines.push(`#EXT-X-PROGRAM-DATE-TIME:${new Date(s.wall * 1000).toISOString()}`);
+      }
       const file = si >= 0 ? (s.subs?.[si] ?? s.subs?.[0] ?? '')
         : ai >= 0 ? (s.audio?.[ai] ?? s.audio?.[0] ?? s.file) : s.file;
       lines.push(`#EXTINF:${s.dur.toFixed(3)},`, file);
@@ -578,6 +582,8 @@ export class Broadcaster {
 
       let dur, produced = 0, ok = false;
       const burst = Math.max(1, LEAD - (cursor - wall));
+      // the wall clock this piece airs at: the segments it writes are stamped from it, so a playlist can say when
+      this.runWall = cursor - (LEAD - burst);
       let plan = null;
       this.pendingPiece = null; // whatever runs below says what it is; a run with no piece (live input) records no entry
       this.warmNarration(cursor);
@@ -1164,8 +1170,10 @@ export class Broadcaster {
       const audios = Array.isArray(opts?.audios) && opts.audios.length ? opts.audios : null;
       const count = audios ? audios.length : 1;
       const keys = ['v', ...Array.from({ length: count }, (_, i) => `a${i}`)];
+      // the wall clock this run's first segment airs at; the loop knows the instant it started the piece from
+      const wall = Number(opts?.wall) || Number(this.runWall) || 0;
       const run = {
-        no, renditions: keys.map((key) => ({ key, playlist: path.join(this.dir, `r${no}_${key}.m3u8`) })),
+        no, wall, renditions: keys.map((key) => ({ key, playlist: path.join(this.dir, `r${no}_${key}.m3u8`) })),
         count: 0, produced: 0, ended: false, ...(audios ? { audios } : {}),
         ...(subs ? { subs, from: Number(opts?.subsFrom?.offset ?? opts?.from) || 0 } : {}),
       };

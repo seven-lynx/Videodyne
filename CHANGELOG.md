@@ -11,6 +11,12 @@ here.
 
 ## [Unreleased]
 
+- **A program change in the live playlist now says when it happened.** Every run of the encoder (an advert,
+  the ident, the programme) starts the playlist's discontinuity; that segment also carries
+  `#EXT-X-PROGRAM-DATE-TIME` with the wall clock it aired at, taken from the piece the loop started the run
+  for. A player reading the playlist can tell a title start from an ordinary segment and knows the instant
+  to start from, instead of deriving a position from the edge.
+
 - **Skip Ads no longer leaves the picture in the break it cut.** The skip kills the encoder at the wall
   clock, and the run it killed had already written a few more seconds of adverts; those stayed in the live
   playlist, and a player's sync point sits three segments behind the edge, so the picture jumped back onto
