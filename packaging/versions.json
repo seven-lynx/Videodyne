@@ -4,7 +4,7 @@
   "desktop": "0.8.0",
   "pinned": {
     "package.json": "0.9.3",
-    "android/app/build.gradle.kts": "0.10.1"
+    "android/app/build.gradle.kts": "0.10.0"
   },
   "ytdlp": {
     "tag": "2026.12.12",
