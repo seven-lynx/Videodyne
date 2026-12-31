@@ -102,13 +102,13 @@ test('the rows are measured where the list arrives, not inside a press', () => {
     'the plate is not measured where the rows arrive, so a press pays for the walk');
 
   const nav = read('roku/source/guide_nav.brs');
-  assert.equal(/guideMeasurePlate\(|layoutPlateWidestName\(/.test(nav), false,
+  assert.equal(/guideMeasurePlate\(|layoutPlateWalk\(/.test(nav), false,
     'a key handler measures the plate, which is the walk build 49 priced at every press');
 
   const view = read('roku/source/view_guide.brs');
   assert.match(view, /^sub guideMeasurePlate\(\)/m, 'view_guide.brs has no guideMeasurePlate()');
   const measure = view.match(/^sub guideMeasurePlate\(\)[\s\S]*?\r?\nend sub/m)[0];
-  assert.match(measure, /layoutPlateWidestName\(m\.channels\)/, 'the measurement does not walk the rows');
+  assert.match(measure, /layoutPlateWalk\(m\.channels\)/, 'the measurement does not walk the rows');
   const num = view.match(/^function plateNumberCol\(\) as integer[\s\S]*?\r?\nend function/m);
   assert.ok(num, 'view_guide.brs has no plateNumberCol()');
   assert.match(num[0], /m\.plateNumW/, 'the number column is still walked at draw time');
@@ -116,7 +116,7 @@ test('the rows are measured where the list arrives, not inside a press', () => {
   for (const fn of ['drawRuler', 'drawRows', 'drawGuideSelection']) {
     const sub = view.match(new RegExp(`^(sub|function) ${fn}\\((?:[\\s\\S]*?)\\r?\\nend (sub|function)`, 'm'));
     assert.ok(sub, `view_guide.brs has no ${fn}()`);
-    assert.equal(/layoutPlateWidestName\(/.test(sub[0]), false,
+    assert.equal(/layoutPlateWalk\(/.test(sub[0]), false,
       `${fn}() re-measures the list on every paint instead of reading the one measurement`);
   }
 });

@@ -620,14 +620,14 @@ end function
 ' returns the number that walk left, and a page reached without one measures its own rows.
 function plateNumberCol() as integer
     if m.plateNumW <> invalid then return m.plateNumW
-    return layoutPlateNumberCol(layoutPlateWidestNumber(m.channels))
+    return layoutPlateWalk(m.channels).num
 end function
 
 ' The plate's name column and its width, read from the same walk. Every reader asks these three, so the
 ' ruler's origin, the rows' plates and the cursor's overlay are one number and cannot drift apart.
 function plateNameWidth() as integer
     if m.plateNameW <> invalid then return m.plateNameW
-    return layoutPlateNameWidth(layoutPlateWidestName(m.channels))
+    return layoutPlateNameWidth(layoutPlatePickWidth(layoutPlateWalk(m.channels).widths))
 end function
 
 function plateWidth() as integer
@@ -639,8 +639,9 @@ end function
 ' put Left on All at 136-250 ms against a 200 ms bar, so walking every name on a press is the cost this
 ' keeps off the remote.
 sub guideMeasurePlate()
-    m.plateNumW = layoutPlateNumberCol(layoutPlateWidestNumber(m.channels))
-    m.plateNameW = layoutPlateNameWidth(layoutPlateWidestName(m.channels))
+    walk = layoutPlateWalk(m.channels)
+    m.plateNumW = walk.num
+    m.plateNameW = layoutPlateNameWidth(layoutPlatePickWidth(walk.widths))
     m.plateW = layoutPlateWidth(m.plateNumW, m.plateNameW)
 end sub
 

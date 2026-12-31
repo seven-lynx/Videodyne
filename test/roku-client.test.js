@@ -408,7 +408,7 @@ test('a station row shows its whole number and truncates only the name', () => {
   const draw = read('source/view_guide.brs');
   const width = draw.match(/^function plateNumberCol\(\) as integer[\s\S]*?\r?\nend function/m);
   assert.ok(width, 'source/view_guide.brs has no plateNumberCol(), so the number column is a literal');
-  assert.match(width[0], /layoutPlateNumberCol\(layoutPlateWidestNumber\(m\.channels\)\)/,
+  assert.match(width[0], /layoutPlateWalk\(m\.channels\)\.num/,
     'the number column does not grow with the widest number it has to hold');
   const row = draw.match(/^sub drawRow\([\s\S]*?\r?\nend sub/m)[0];
   assert.match(row, /numW = plateNumberCol\(\)/,
