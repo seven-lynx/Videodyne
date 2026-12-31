@@ -61,7 +61,9 @@ configure<com.android.build.api.dsl.ApplicationExtension> {
     }
 
     buildTypes {
-        getByName("release") { isMinifyEnabled = false }
+        // release signs with the owner's keystore when the four properties arrive, the same as beta below;
+        // with none of them it stays unsigned, as it always was
+        getByName("release") { isMinifyEnabled = false; betaSigning?.let { signingConfig = it } }
         create("beta") {
             initWith(getByName("release"))
             buildConfigField("String", "VIDEODYNE_SERVER", "\"$presetServer\"")
