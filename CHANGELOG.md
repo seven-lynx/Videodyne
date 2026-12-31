@@ -11,6 +11,12 @@ here.
 
 ## [Unreleased]
 
+- **Skip Ads no longer leaves the picture in the break it cut.** The skip kills the encoder at the wall
+  clock, and the run it killed had already written a few more seconds of adverts; those stayed in the live
+  playlist, and a player's sync point sits three segments behind the edge, so the picture jumped back onto
+  the spots the viewer had just skipped and then caught up forward. A killed run now keeps only the segments
+  that had finished airing when the press landed, so the programme's discontinuity starts the window.
+
 - **Android, Android TV and the desktop window: a server name typed without a port now connects.** The
   server holds its plain door on `8420` and its encrypted one on `8443`, and a name with no port typed
   carried `443` or `80` instead - doors nothing answers on - which read as "nothing is listening". A bare
