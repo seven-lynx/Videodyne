@@ -611,25 +611,37 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         // the refusal first: a refused address has no base to show, and its sentence is the whole point
         candidate.refusal?.let { onResult(it); return@launch }
         if (candidate.base.isEmpty()) { onResult("Enter your Videodyne server address"); return@launch }
-        runCatching { candidate.channels() }.onFailure {
-            onResult(Api.describe(it, candidate.base))
+        // A name typed with no port carries the scheme's default - 443 - which this server does not hold, so
+        // every door `candidates` names is tried in its order and the first that answers is the one kept. The
+        // first failure is the one reported, because it is the address the owner typed.
+        var reachedDoor: Api? = null
+        var why: Throwable? = null
+        for (base in Api.parse(newServer).tries) {
+            val door = if (base == candidate.base) candidate else Api(base, newKey.trim())
+            if (door.refusal != null) continue
+            val failure = runCatching { door.channels() }.exceptionOrNull()
+            if (failure == null) { reachedDoor = door; break }
+            if (why == null) why = failure
+        }
+        val reached = reachedDoor ?: run {
+            onResult(Api.describe(why ?: IllegalStateException(), candidate.base))
             return@launch
         }
-        val changed = candidate.base != api.base || candidate.key != api.key
-        prefs.server = candidate.base
-        prefs.key = candidate.key
-        server = candidate.base
+        val changed = reached.base != api.base || reached.key != api.key
+        prefs.server = reached.base
+        prefs.key = reached.key
+        server = reached.base
         if (changed) {
             stopWatching()
-            api = candidate
+            api = reached
             prefs.lastChannel = -1
             // the key travels on the stream's own requests too, so the next data source the player builds must carry it
-            http.setDefaultRequestProperties(authHeaders(candidate.key))
+            http.setDefaultRequestProperties(authHeaders(reached.key))
         }
         showSettings = false
         firstRun = false
-        connected = candidate.base
-        justConnected = candidate.base // recorded before the caller is told, so the screen can say it worked
+        connected = reached.base
+        justConnected = reached.base // recorded before the caller is told, so the screen can say it worked
         onResult(null)
         refresh(changed)
     }

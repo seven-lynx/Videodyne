@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 // no symbol is only ever held to the blank-line rule - so the correction carries a name beside its number.
 //
 // A name counts in either of the two shapes the tree writes it: in backticks (`pickFiller`,
-// `broadcaster.js:526`) or in parentheses straight after the number (`main.js:573-576 (startEmbedded)`).
+// `broadcaster.js:526`) or in parentheses straight after the number (`main.js:580-583 (startEmbedded)`).
 // Nothing read the second shape until #270, and `packaging/prepare.cjs` cited `startEmbedded` at a line
 // inside another function for as long as that line was not blank.
 //
@@ -149,7 +149,7 @@ function citationProblems(file, text) {
         continue;
       }
       // A name in parentheses straight after the number is the same claim as one in backticks - the
-      // pre-flight writes `main.js:573-576 (startEmbedded)` - and the blank-line rule alone would let
+      // pre-flight writes `main.js:580-583 (startEmbedded)` - and the blank-line rule alone would let
       // that parenthesis name a symbol a hundred lines away (#270).
       const beside = /^\s*\(([A-Za-z_$][\w$]*)\)/.exec(line.slice(m.index + m[0].length));
       const named = [...line.matchAll(/`([A-Za-z_$][\w$]*)`/g)]
@@ -237,7 +237,7 @@ test('a document names the module a line belongs to, never a bare line number', 
 });
 
 test('a symbol written in parentheses is held to its span like one in backticks', () => {
-  // #270: the pre-flight writes `main.js:573-576 (startEmbedded)`, and the paragraph that sends a reader
+  // #270: the pre-flight writes `main.js:580-583 (startEmbedded)`, and the paragraph that sends a reader
   // there cited that same function more than a hundred lines above its declaration - lines the blank-line
   // rule alone let pass, so the parenthesis named a symbol elsewhere in the module and nothing read it.
   // The span's own first line passes the scan; the declaration after its last line does not.

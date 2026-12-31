@@ -8,6 +8,7 @@ const os = require('node:os');
 const { createEmbedded, resolveRuntime, serverEnv, lanHost, DEFAULT_PORT } = require('./embedded');
 const { killTree, createLog } = require('./supervisor');
 const { LEAVE_CHANNEL, closeAction, escapeAction } = require('./session');
+const { parse: readAddress, tries: addressTries } = require('./address');
 const { uiScale, fitOnStart, kioskOnStart, exitPress, EXIT_CONFIRM_MS } = require('./window');
 const { CEC_ARGS, parseCecLine, cecPress } = require('./cec');
 const { needsWizard, startPlan, applyAnswers, wizardEnv, firewallNote } = require('./wizard/rules');
@@ -44,13 +45,9 @@ function carryOver() {
 const load = () => { try { return JSON.parse(fs.readFileSync(file(), 'utf8')); } catch { return {}; } };
 const save = (o) => { try { fs.writeFileSync(file(), JSON.stringify(o)); } catch { /* read-only profile: the address is just not remembered */ } };
 
-// "192.168.1.110:8420?key=ABC" -> { origin, key }
-function parse(input) {
-  let s = String(input || '').trim();
-  if (!s) return null;
-  if (!/^https?:\/\//i.test(s)) s = 'http://' + s;
-  try { const u = new URL(s); return { origin: u.origin, key: u.searchParams.get('key') || '' }; } catch { return null; }
-}
+// "192.168.1.110:8420?key=ABC" -> { origin, key }. The rule is `desktop/address.js`, which `tries` below
+// needs anyway; this keeps every caller's name for it.
+const parse = readAddress;
 
 let win;
 let current = null; // the address on screen: a remembered server, or this machine's own server
@@ -243,14 +240,24 @@ function create() {
 
 ipcMain.handle('server:get', () => load().server || '');
 ipcMain.handle('server:set', async (_e, address) => {
-  const s = parse(address);
-  if (!s) return { error: 'That does not look like an address.' };
-  try {
-    const r = await fetch(s.origin + '/api/status', { signal: AbortSignal.timeout(6000), headers: s.key ? { 'x-videodyne-key': s.key, 'x-wbtv-key': s.key } : {} });
-    if (r.status !== 401 && !r.ok) return { error: `The server answered ${r.status}.` };
-  } catch { return { error: 'Could not reach that address.' }; }
-  save({ ...load(), server: String(address).trim() });
-  await go(s);
+  const doors = addressTries(address);
+  if (!doors.length) return { error: 'That does not look like an address.' };
+  // A name typed with no port carries the scheme's default - 443 - which this server does not hold, so every
+  // door is tried in order and the first that answers is the one remembered and opened. The first failure is
+  // the one reported, because it is the address the owner typed.
+  let reached = null;
+  let why = 'Could not reach that address.';
+  for (const s of doors) {
+    try {
+      const r = await fetch(s.origin + '/api/status', { signal: AbortSignal.timeout(6000), headers: s.key ? { 'x-videodyne-key': s.key, 'x-wbtv-key': s.key } : {} });
+      if (r.status === 401) { reached = s; break; } // a wrong key is still this server answering
+      if (r.ok) { reached = s; break; }
+      if (why === 'Could not reach that address.') why = `The server answered ${r.status}.`;
+    } catch { /* this door did not answer: the next one is the next try */ }
+  }
+  if (!reached) return { error: why };
+  save({ ...load(), server: reached.origin + (reached.key ? `?key=${encodeURIComponent(reached.key)}` : '') });
+  await go(reached);
   return {};
 });
 

@@ -100,6 +100,11 @@ enough, and a beta build can arrive holding the address and the key it was built
 (`roku/source/preset.brs`) - `roku/README.md` has the staging copy that fills it in, and
 [CONNECT.md](CONNECT.md) the section a tester is handed.
 
+A name typed with no port on Android or in the desktop window has no door to speak for it, because neither
+guesses a port: the address is tried at the TLS door `8443` and then the plain `8420` (`Api.candidates`,
+`desktop/address.js`), and the scheme's own default - `443`, which this server never holds - only after both,
+for a server behind a proxy. A typed port is the only one tried. The key travels on every try.
+
 Android asks for the guide with `slim=1` (`Api.kt`), which is the same payload with empty fields
 removed — the difference between a comfortable and an uncomfortable response on a TV box.
 
