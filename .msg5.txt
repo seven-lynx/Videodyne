@@ -1,0 +1,13 @@
+# guide-pick-width-count
+
+`layoutPlatePickWidth()` reads `Len(widths)` on lines 140 and 141 of `roku/source/layout.brs`; `widths`
+is an roArray, and `Len` takes a string, so the call throws `Type Mismatch` on every guide paint
+(issue #562). The device proved `widths.Count()` on both lines is the whole fix.
+
+Owns: `roku/source/layout.brs`, `test/roku-brs.mjs` (`Len` refuses a non-string, `[]` and `.Count()`), `test/roku-guide-plate-typical.test.js`, `CHANGELOG.md`
+
+Done means: both lines count the array, and the shim's `Len` throws Type Mismatch for anything but a
+string, so the old layout.brs is red through the real pick. Any case the stricter shim turns red that
+is not this defect is named and reported, not edited around.
+
+Verify: node --test test/roku-guide-plate-typical.test.js
