@@ -270,22 +270,23 @@ JF_KEY=<key> node tools/jfplan.mjs --jf <url> --wbtv <url> --map /JfPrefix=/Wbtv
 
 --wbtv defaults to http://localhost:8420. Missing JF_KEY, or a --map that is not
 exactly two parts, prints usage to stderr and calls process.exit(1). Prints a
-JSON plan to stdout and changes nothing (tools/jfplan.mjs:1-9).
+JSON plan to stdout from the `plan` object it builds and changes nothing.
+
 
 ### 5.5 tools/starter.mjs and tools/music.mjs (catalog checkers)
 
 - starter.mjs validates starter catalog rows against archive.org. Flags: --live
   (ask each live pack whether it is still airing), --pack <name>, --limit N,
-  --audio, --pd-mark (tools/starter.mjs:10, :24, :170). It sets process.exitCode
-  (0 or 1) and never calls process.exit (tools/starter.mjs:168).
+  --audio, --pd-mark (tools/starter.mjs:10, :9, :24, :170). It sets process.exitCode
+  (0 or 1) and never calls process.exit (`discover`, tools/starter.mjs:170).
 - music.mjs reads each offered music channel with yt-dlp and prints OK/SHORT/DEAD
-  with minutes; YTDLP_PATH picks the binary (TOOLS.md). exitCode 1 on bad rows
+  with minutes; YTDLP_PATH picks the binary (TOOLS.md). `exitCode` 1 on bad rows
   (tools/music.mjs:60, :73).
 
 ## 6. Configuration and environment
 
 Deploy-time settings are environment variables, read once at start-up
-(src/config.js:116-160). There are twenty-three names (docs/ENVIRONMENT.md).
+(`readConfig`, `src/config.js:116`). There are twenty-three names (docs/ENVIRONMENT.md).
 Defaults from config.js:
 
 | Variable | Default | What it does |
