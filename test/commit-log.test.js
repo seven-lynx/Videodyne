@@ -30,7 +30,10 @@ const ROW = /^\|\s*`([0-9a-f]{7,40})`\s*\|\s*(\d{4}-\d\d-\d\d)\s*\|([^|]*)\|([^|
 /** Every row of the log as `{ sha, date, claim, what }`, in file order. */
 export function parseLog(text) {
   const rows = [];
-  for (const line of text.split('\n')) {
+  // A checkout's working copy can carry CRLF (core.autocrlf on Windows), and a row's closing `|`
+  // then sits before `\r`, which is not the whitespace `\s*$` was read as. Splitting on both keeps
+  // one log one parse whether the bytes came from the file or from `git show`.
+  for (const line of text.split(/\r?\n/)) {
     const m = ROW.exec(line);
     if (!m) continue;
     rows.push({ sha: m[1], date: m[2], claim: m[3].trim(), what: m[4].trim() });

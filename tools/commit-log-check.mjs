@@ -10,6 +10,12 @@
 // It prints the missing sha and the row to paste into `docs/commit-log.md`: the claim and the
 // subject are read from the commit, the only field a person decides is the claim's own segment or
 // kind. Rows are matched on a prefix in either direction, exactly as the test and the gate do.
+//
+// The log is read *at* each commit being sent, not once from the working tree (#550). A row naming
+// the commit that carries it cannot sit in the log below that commit, because the row is written
+// into the same file; reading each commit's tree is what lets one commit hold its own row, so a
+// branch is one commit instead of two. Every other commit is still read against the log at the tip,
+// and the tip against its own tree, so a commit behind the tip still needs its row below the push.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,13 +24,29 @@ import { fileURLToPath } from 'node:url';
 
 // Imported, not copied: one definition of the range, the source list and the row shape. The suite
 // imports this module in turn, so the copy and the check cannot drift without a red test.
-import { parseLog, rowsMissing, claimable, refillOnly, SOURCE } from '../test/commit-log.test.js';
+// Not `rowsMissing` from the suite: it answers with the sha it was handed, which is a full sha when
+// this script passes one - the refusal then printed a 40-character key where the log wants seven.
+import { parseLog, claimable, refillOnly, SOURCE } from '../test/commit-log.test.js';
+
+/**
+ * The shas of `commits` that no row of `rows` names, as their short form.
+ *
+ * A row matches a commit when either sha is a prefix of the other, the way the suite and the gate
+ * match. A full sha is asked against a seven-character row prefix, so the answer is the short sha:
+ * the row this prints has to be the row a person pastes, not a key twice the log's width.
+ */
+function unmatched(rows, commits) {
+  return commits
+    .filter((sha) => !rows.some((row) => sha.startsWith(row.sha) || row.sha.startsWith(sha)))
+    .map((sha) => git('rev-parse', '--short', sha) ?? sha.slice(0, 7));
+}
 
 // The tree is the one this script lives in, never the one git discovers by walking up: the suite runs
 // it from a throwaway repository, and a walk would find the enclosing checkout and check its commits
 // instead of the fixture's. The hook passes the same root, so both spellings agree.
 const root = process.env.COMMIT_LOG_ROOT || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LOG = path.join(root, 'docs', 'commit-log.md');
+const LOG_PATH = 'docs/commit-log.md';
 // `RUNDOWN_ROOT` is the tree a record is read from, the same name every rundown verb takes, so the
 // hook reads the record of the checkout it is checking and a test reads a fixture's.
 const SHOW = process.env.RUNDOWN_ROOT || root;
@@ -98,14 +120,43 @@ if (rows.length === 0) {
 }
 const first = rows[rows.length - 1].sha;
 
-const tip = git('rev-parse', '--verify', '--quiet', 'HEAD');
+// The tip is the commit every commit below it is read against. A push hands the hook the ref it
+// sends; with none named the tip is `HEAD`.
+const headRef = process.env.COMMIT_LOG_HEAD || '';
+const tip = git('rev-parse', '--verify', '--quiet', headRef || 'HEAD');
 if (!tip) {
   console.error('commit-log: HEAD does not resolve, so no range can be checked');
   process.exit(1);
 }
 
-// A clean clone can reach the log's first row; one that cannot is not evidence about these commits.
-if (git('cat-file', '-e', `${first}^{commit}`) === null) {
+/**
+ * The log as one commit's tree carries it, parsed. A commit whose tree has no log, or one git
+ * cannot read, answers `null` and that commit is checked against the log in hand - an unread file
+ * is not a claim.
+ */
+const logAt = (rev) => {
+  // Not through `git()`, which trims: a blob ends with a newline, and trimming it drops the last
+  // row's closing `|`, so the file's last row would silently stop being a row.
+  let text;
+  try {
+    text = execFileSync('git', ['-C', root, 'show', `${rev}:${LOG_PATH}`],
+      { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  } catch {
+    return null;
+  }
+  const at = parseLog(text);
+  return at.length > 0 ? { text, rows: at } : null;
+};
+
+// A clean clone can reach the log's floor; one that cannot is not evidence about these commits. A
+// floor no commit in this tree is (a log whose newest row names a commit this checkout does not
+// have) is not a shallow clone, it is a floor that claims nothing yet: the floor then sits at the
+// tip, so the whole history a push sends is checked.
+// The log as the tip's own tree carries it, read once here: it is both the floor a one-commit fetch
+// can still reach and the rows the tip is checked against.
+const tipLog = logAt(tip);
+const floorReachable = git('cat-file', '-e', `${first}^{commit}`) !== null;
+if (!floorReachable && tipLog === null) {
   console.log(`commit-log: history does not reach ${first} on this checkout, nothing to check`);
   process.exit(0);
 }
@@ -115,7 +166,7 @@ if (git('cat-file', '-e', `${first}^{commit}`) === null) {
 // ranges: a caret on the root commit fails with "unknown revision" in git 2.54 on Windows, and the
 // floor can be the root. The sets are subtracted from a plain list instead, which has one sha a line.
 const sourceCommits = () => {
-  const listed = git('log', '--format=%H', '--', ...SOURCE);
+  const listed = git('log', '--format=%H', tip, '--', ...SOURCE);
   return listed === null ? null : listed.split('\n').filter(Boolean);
 };
 const ancestorsOf = (rev) => new Set((git('rev-list', rev) ?? '').split('\n').filter(Boolean));
@@ -124,7 +175,10 @@ if (every === null) {
   console.error('commit-log: git could not list the history, so no range was checked');
   process.exit(1);
 }
-const skip = ancestorsOf(first);
+// With no reachable floor the whole history a push sends is the range, so nothing below it is cut:
+// an empty skip set, never an ancestor list of the tip, which would cut every commit on a branch
+// that has no remote base in the fixture.
+const skip = floorReachable ? ancestorsOf(first) : new Set();
 const baseRef = git('rev-parse', '--verify', '--quiet', 'origin/main');
 if (baseRef) {
   const base = git('merge-base', 'HEAD', baseRef);
@@ -136,10 +190,26 @@ if (baseRef) {
 }
 const commits = every.filter((sha) => !skip.has(sha));
 const touched = (commit) => git('diff-tree', '--no-commit-id', '--name-only', '-r', commit) ?? '';
-// A pre-push hook is not the base branch: every commit it is sending needs its row, including the
-// one at the end, because the row can be written before the push. A refill is the one exemption.
+// The log a commit is read against is the one its own tree carries when it is the tip - the only
+// commit whose row cannot sit below it - and the tip's otherwise, because a row is written after the
+// commit it names, never before. A refill is exempt on its own diff either way.
+// The tip's own tree is where its row is, so its rows are the log at the tip. Coverage in the
+// repository starts well below the tip, and the range below is cut at the *floor*, so the tip's
+// tree never sets where checking begins: a floor read from it is the tip's newest row, not the
+// commit coverage begins at.
+const tipRows = tipLog === null ? rows : tipLog.rows;
 const targets = commits.filter((c) => !refillOnly(c, touched));
-const missing = rowsMissing(rows, targets);
+const below = unmatched(rows, targets.filter((c) => c !== tip));
+// The tip is the one commit whose row cannot name it: the sha is made by the commit that writes the
+// row, so a self-carried row can only name the work. A row names the tip when its key is a prefix of
+// the tip's sha - the ordinary shape - or when its subject is the tip's subject, which is how one
+// commit carries its own row (#550). A subject alone names nobody else: the key still has to match
+// for every commit behind the tip, so the door is the tip only.
+const tipSubject = (git('log', '-1', '--format=%s', tip) ?? '').trim();
+const atTip = targets.filter((c) => c === tip).filter((sha) => !tipRows.some((row) =>
+  sha.startsWith(row.sha) || row.sha.startsWith(sha) || (tipSubject !== '' && row.what === tipSubject)))
+  .map((sha) => git('rev-parse', '--short', sha) ?? sha.slice(0, 7));
+const missing = [...below, ...atTip];
 if (process.env.COMMIT_LOG_DEBUG) {
   console.error(`debug commits=${commits.length} targets=${JSON.stringify(targets.map((c) => c.slice(0, 7)))} missing=${JSON.stringify(missing.map((c) => c.slice(0, 7)))}`);
   console.error(`debug branches: commits=${JSON.stringify(commits.map((c) => c.slice(0, 7)))} refill=${JSON.stringify(commits.map((c) => refillOnly(c, touched)))} touched=${JSON.stringify(commits.map((c) => touched(c)))}`);
