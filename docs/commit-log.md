@@ -30,6 +30,7 @@ line saying to run `rundown status` - a question, never a placeholder a person m
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `97e5cd0` | 2026-12-30 | `show: 194-roku-plate-measured/02-plate-typical` | fix/roku-guide: the plate follows the typical name, not the longest one (#549) |
 | `05768f5` | 2026-12-30 | `show: 195-setup-dpad-walk/01-issue-551-fix` | fix/setup-dpad-walk: the ring walks past a checkbox, number or select to the last row (#551) |
 | `d8761cf` | 2026-12-30 | `no plan: fix-found` | fix/commit-log: the question says rundown status folds the claim |
 | `a7a5b53` | 2026-12-30 | `no plan: fix-found` | fix/commit-log: the hook names the step that landed the commit |
@@ -201,8 +202,4 @@ line saying to run `rundown status` - a question, never a placeholder a person m
 | `7598884` | 2026-12-25 | `show: 13-plex2/03-p3` | P3 - reach the server from anywhere, and identify it by machine (#396) |
 | `d47b064` | 2026-12-25 | `show: 130-fictional-network-art-regen/01-art-direction` | 130-fictional-network-art-regen: fictional-network-art-regen (#395) |
 | `c60c7ac` | 2026-12-30 | `no plan: fix-found` | fix/roku-guide: a chip change repaints only what it can show; the hook names the step that landed a commit (#546) |
-
-
-
-
 | `640f965` | 2026-12-30 | `show: 194-roku-plate-measured/02-plate-typical` | fix/roku-guide: the plate follows the typical name, not the longest one |
