@@ -30,6 +30,7 @@ line saying to run `rundown status` - a question, never a placeholder a person m
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `05768f5` | 2026-12-30 | `show: 195-setup-dpad-walk/01-issue-551-fix` | fix/setup-dpad-walk: the ring walks past a checkbox, number or select to the last row (#551) |
 | `d8761cf` | 2026-12-30 | `no plan: fix-found` | fix/commit-log: the question says rundown status folds the claim |
 | `a7a5b53` | 2026-12-30 | `no plan: fix-found` | fix/commit-log: the hook names the step that landed the commit |
 | `6c01480` | 2026-12-30 | `show: 158-roku-key-lag/11-the-strip-walk-stops-counting` | a chip change filters the list once, and the bar is not rebuilt |
