@@ -217,4 +217,4 @@ line saying to run `rundown status` - a question, never a placeholder a person m
 | `7ecbdef` | 2026-12-31 | `no plan: release` | chore(android): the store build is 0.10.1, versionCode 20 |
 | `96566be` | 2026-12-31 | `no plan: release` | docs/changelog: the Android client is 0.10.1, versionCode 20 |
 | `8f4ae4e` | 2026-12-31 | `no plan: release` | chore(android): the store build is 0.10.1, versionCode 20 (#565) |
-| `revert1` | 2026-12-31 | `no plan: hotfix` | chore(android): revert the store version bump, 0.10.1 is back to 0.10.0 |
+| `2c3c0dc` | 2026-12-31 | `no plan: hotfix` | chore(android): revert the store version bump, 0.10.1 is back to 0.10.0 |
