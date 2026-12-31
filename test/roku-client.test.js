@@ -468,7 +468,9 @@ test('the scene paints before it asks for anything, and a start-up that throws s
   // A paint that throws must not be silent: the last build that swallowed it came up black and said
   // nothing, and a black screen with no sentence on it is indistinguishable from a dead channel.
   const paint = code(read('source/view.brs'));
-  assert.match(paint, /catch e[\s\S]*print "\[videodyne\] paint failed: " \+/, 'a paint that throws says nothing');
+  assert.match(paint, /catch e[\s\S]*print paintFailureLine\(/, 'a paint that throws says nothing');
+  assert.match(paint, /function paintFailureLine\(msg as string\) as string[\s\S]*\"\[videodyne\] paint failed: \" \+ msg/,
+    'the console line a paint failure prints no longer names the paint failure');
   assert.match(paint, /m\.paintFail = msg[\s\S]*m\.status\.text = "Videodyne could not draw a frame: "/,
     'a paint that throws leaves a black screen instead of a sentence');
   assert.match(code(read('components/MainScene.brs')), /m\.paintFail = ""/, 'm.paintFail is read before init() sets it');

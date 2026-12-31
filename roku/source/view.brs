@@ -13,7 +13,7 @@ sub render()
         m.paintFail = ""
     catch e
         msg = errorText(e)
-        print "[videodyne] paint failed: " + msg
+        print paintFailureLine(msg)
         if msg <> m.paintFail then
             m.paintFail = msg
             if m.status <> invalid then
@@ -24,6 +24,13 @@ sub render()
     end try
     perfRenderEnd()
 end sub
+
+' The one line a paint failure says on the console, built here rather than inline so it can be run
+' without a scene: `[videodyne] paint failed: Type Mismatch. at view_library.brs(212)`. Build 52 said
+' `[videodyne] paint failed: Type Mismatch.` and nothing else, and the line that threw was a rebuild away.
+function paintFailureLine(msg as string) as string
+    return "[videodyne] paint failed: " + msg
+end function
 
 ' A sentence about a tune that failed belongs to the row that failed, and to nothing the viewer looks at
 ' after leaving it: over the library's tiles `Could not start Dragnet. Press OK to try it again.` read as
