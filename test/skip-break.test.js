@@ -210,3 +210,57 @@ test('a skip kills the piece on air once and tells the loop where to carry on', 
     close();
   }
 });
+
+// The picture jumps back, then forward, then plays: the client's live-sync point sits 12 s behind the
+// playlist edge, so whatever survives at the edge is where the viewer lands after a press. The killed run
+// has already written segments past the instant the press cut the break at; those are adverts the viewer
+// asked to skip, and they must not be the thing the sync point lands on, nor the thing that sits under the
+// programme's discontinuity.
+test('a skip drops the ad segments the kill cut short, and the programme leads the window', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-skip-win-'));
+  const db = openDb(dir);
+  const live = path.join(dir, 'live');
+  fs.mkdirSync(live);
+  const b = new Broadcaster(db, 1);
+  b.dir = live;
+  const name = (k, i) => `r${k}_v_${String(i).padStart(5, '0')}.ts`;
+  const write = (k, count) => {
+    const list = Array.from({ length: count }, (_, i) => name(k, i));
+    for (const f of list) fs.writeFileSync(path.join(live, f), 'x');
+    fs.writeFileSync(path.join(live, `r${k}_v.m3u8`), ['#EXTM3U', ...list.flatMap((n) => ['#EXTINF:4.000,', n])].join('\n') + '\n');
+  };
+  const run = (k) => ({ no: k, renditions: [{ key: 'v', playlist: path.join(live, `r${k}_v.m3u8`) }], count: 0, produced: 0, ended: true });
+  try {
+    // The break's spots start at t, and the kill lands 6.5 s in: one 4 s spot is whole, the second was cut
+    // 2.5 s short. ffmpeg still writes it, and a third, before the signal reaches it.
+    const t = 1000;
+    b.proc = { kill() {} }; // the real child is ffmpeg; the timing of the kill is the only thing under test
+    b.skipTo = t + 6.5;
+    b.runStartedFrom = t; // what the loop records when it spawns the run
+    b.cutRun = { no: 1, at: t, killAt: t + 6.5 };
+    write(1, 3);
+    b.runs = [run(1)];
+    b.sync();
+    assert.deepEqual(b.segs.map((s) => s.file), [name(1, 0)], 'only the spot that finished airing before the press is kept');
+
+    // The programme starts where the break was cut, and its first segment is the window's discontinuity
+    write(2, 6);
+    b.runs.push({ ...run(2), from: t + 6.5 });
+    b.sync();
+    const lines = b.playlist('v').trim().split('\n');
+    const d = lines.indexOf('#EXT-X-DISCONTINUITY');
+    assert.equal(d, 5 + 2, `the discontinuity leads the programme and sits right after the one aired spot: ${lines.join(' | ')}`);
+    assert.equal(lines[d - 1], name(1, 0), 'the only segment before it is the spot that had finished airing');
+    assert.equal(lines[d + 1], '#EXTINF:4.000,');
+    assert.equal(lines[d + 2], name(2, 0), 'and the programme is the first thing after it');
+    assert.equal(b.segs.filter((s) => s.file.startsWith('r1_')).length, 1, 'no part-aired spot survives the cut');
+    assert.equal(b.segs.some((s) => s.file === name(1, 1) || s.file === name(1, 2)), false, 'nor is one reachable behind the programme');
+    // and the sync point a client uses, 12 s behind the edge, lands on programme once the window is full
+    const twelve = b.segs.slice(-3)[0].file;
+    assert.equal(twelve.startsWith('r2_'), true, `the segment 12 s behind the edge is programme, not the skipped break: ${twelve}`);
+  } finally {
+    b.stopped = true;
+    db.close?.();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

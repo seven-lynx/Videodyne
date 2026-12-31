@@ -1657,7 +1657,7 @@ test('music and radio channels draw one box per track on the band\'s own scale',
   assert.match(ruler, /if guideStationPage\(\) then[\s\S]*?m\.nowX = x0 \+ guideBandBefore\(\) \* px \/ 60/,
     'the station page\'s now line is not the band\'s 15-minute mark on a px-per-minute scale');
   // A radio channel's picture is the server's own: the cover art, the now-playing text, the live
-  // waveform and the lyric line are drawn into the encoded stream (src/broadcaster.js:648-683), so this
+  // waveform and the lyric line are drawn into the encoded stream (src/broadcaster.js:664-699), so this
   // channel opens the same HLS route as any other and draws nothing of its own over it.
   const player = read('source/player.brs');
   assert.doesNotMatch(player, /radioStyle|waveform|drawtext/, 'the player paints a radio look of its own');

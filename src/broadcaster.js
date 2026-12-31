@@ -428,6 +428,21 @@ export class Broadcaster {
   sync() {
     const read = (file) => { try { return parseHlsSegments(fs.readFileSync(file, 'utf8')); } catch { return []; } };
     for (const r of this.runs) {
+      // A run a skip killed keeps only the segments that had aired before the press: the rest are the adverts
+      // the viewer skipped, and a client's live-sync point would land on them. The programme then leads the
+      // window, so its discontinuity is where the window starts instead of under the ad tail.
+      const cut = this.cutRun && this.cutRun.no === r.no ? this.cutRun : null;
+      if (cut && r.cutTo == null) {
+        const list = Array.isArray(r.renditions) ? (read(r.renditions.find((rd) => rd.key === 'v')?.playlist || '') || []) : read(r.playlist);
+        // the run began at the loop's own instant, not at the media offset `r.from` carries
+        let to = 0;
+        for (let at = cut.at; to < list.length; to++) {
+          if (at + list[to].dur > cut.killAt) break;
+          at += list[to].dur;
+        }
+        r.cutTo = to;
+      }
+      const upto = (list) => (cut ? Math.min(list.length, r.cutTo) : list.length);
       if (Array.isArray(r.renditions)) {
         const found = {};
         for (const rd of r.renditions) found[rd.key] = read(rd.playlist);
@@ -456,7 +471,7 @@ export class Broadcaster {
         const akeys = r.renditions.map((rd) => rd.key).filter((k) => k !== 'v');
         const slots = Math.max(this.audioTracks.length, akeys.length);
         while (this.audioTracks.length < slots) this.audioTracks.push({ name: `Track ${this.audioTracks.length + 1}`, lang: '' });
-        for (let k = r.count; k < video.length; k++) {
+        for (let k = r.count; k < upto(video); k++) {
           const disc = k === 0 && this.gCounter > 0;
           const audio = Array.from({ length: slots }, (_, i) => {
             const list = found[`a${i}`] || [];
@@ -466,19 +481,19 @@ export class Broadcaster {
           if (disc) this.discCounter++;
           r.produced += video[k].dur;
         }
-        r.count = video.length;
+        r.count = upto(video);
         continue;
       }
       // A run recorded before the master playlist carried one media playlist, and a test fixture still does.
       const found = read(r.playlist);
       if (found.length && !this.segs.length) this.mark('seg1');
-      for (let k = r.count; k < found.length; k++) {
+      for (let k = r.count; k < upto(found); k++) {
         const disc = k === 0 && this.gCounter > 0;
         this.segs.push({ g: this.gCounter++, ...found[k], disc, discBefore: this.discCounter });
         if (disc) this.discCounter++;
         r.produced += found[k].dur;
       }
-      r.count = found.length;
+      r.count = upto(found);
     }
     if (this.segs.length >= 3) this.mark('seg3');
     this.runs = this.runs.filter((r) => !(r.ended && r.synced));
@@ -822,9 +837,19 @@ export class Broadcaster {
     const cut = cutBreak(this.db, this.id, t);
     if (!cut.skipped) return cut;
     this.skipTo = Math.max(this.skipTo || 0, t);
+    this.markCut(t);
     try { this.proc?.kill('SIGKILL'); } catch { /* already gone */ }
     console.log(`[ch${this.id}] advert break skipped: ${cut.seconds.toFixed(0)}s of it never aired`);
     return cut;
+  }
+
+  /** The run on air is about to be killed, and at which wall-clock instant; `sync()` keeps only the part of it that had aired. */
+  markCut(t) {
+    const run = this.runs?.[this.runs.length - 1];
+    if (!run || run.ended) return;
+    // a run starts at the instant its first segment was stamped, which is the cursor the loop started it at
+    run.from = Number(run.from) || Number(this.runStartedFrom) || Math.max(0, t - (run.produced || 0));
+    this.cutRun = { no: run.no, at: run.from, killAt: t };
   }
 
   /**
@@ -838,6 +863,7 @@ export class Broadcaster {
     const cut = cutNext(this.db, this.id, t);
     if (!cut.skipped) return cut;
     this.skipTo = Math.max(this.skipTo || 0, t);
+    this.markCut(t);
     try { this.proc?.kill('SIGKILL'); } catch { /* already gone */ }
     console.log(`[ch${this.id}] track cut to the next song: ${cut.seconds.toFixed(0)}s left on the old one`);
     return cut;
@@ -1144,6 +1170,8 @@ export class Broadcaster {
         ...(subs ? { subs, from: Number(opts?.subsFrom?.offset ?? opts?.from) || 0 } : {}),
       };
       this.runs.push(run);
+      // the instant the loop said this run starts at, so a skip can tell which of its segments had aired
+      this.runStartedFrom = Number(opts?.from) || 0;
       const args = [...globalArgs(), ...inputArgs, '-output_ts_offset', this.streamTime.toFixed(3),
         '-f', 'hls', '-hls_time', String(SEG_SECONDS), '-hls_list_size', '0', '-hls_flags', 'independent_segments',
         '-hls_segment_filename', path.join(this.dir, `r${no}_%v_%05d.ts`),
