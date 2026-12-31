@@ -234,3 +234,43 @@ test('a window with no subtitle rendition answers nothing rather than an empty p
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// A title start is a run boundary: the ad, the ident and the programme each start a fresh encoder, and the
+// first segment of each is a discontinuity. Without a stamp on that segment a player can see that the program
+// changed but not when, and a start position it derives from the edge is a guess about which side of the cut
+// the picture belongs on. The stamp is the wall clock that segment aired at, taken from the piece the loop
+// started the run for.
+test('the first segment after a discontinuity carries the wall clock it aired at', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-pdt-'));
+  const db = openDb(dir);
+  const live = path.join(dir, 'live');
+  fs.mkdirSync(live);
+  const b = new Broadcaster(db, 1);
+  b.dir = live;
+  const name = (k, i) => `r${k}_v_${String(i).padStart(5, '0')}.ts`;
+  const write = (k, count, dur) => {
+    const list = Array.from({ length: count }, (_, i) => name(k, i));
+    for (const f of list) fs.writeFileSync(path.join(live, f), 'x');
+    fs.writeFileSync(path.join(live, `r${k}_v.m3u8`), ['#EXTM3U', ...list.flatMap((n) => [`#EXTINF:${dur.toFixed(3)},`, n])].join('\n') + '\n');
+  };
+  const t0 = 1_700_000_000;
+  try {
+    write(1, 4, 4);
+    b.runs = [{ no: 1, wall: t0, renditions: [{ key: 'v', playlist: path.join(live, 'r1_v.m3u8') }], count: 0, produced: 0, ended: true }];
+    b.sync();
+    assert.doesNotMatch(b.playlist('v'), /PROGRAM-DATE-TIME/, 'a window that never changes program has nothing to stamp');
+    write(2, 3, 4);
+    b.runs.push({ no: 2, wall: t0 + 16, renditions: [{ key: 'v', playlist: path.join(live, 'r2_v.m3u8') }], count: 0, produced: 0, ended: true });
+    b.sync();
+    const lines = b.playlist('v').trim().split('\n');
+    const d = lines.indexOf('#EXT-X-DISCONTINUITY');
+    assert.notEqual(d, -1);
+    assert.equal(lines[d + 1], `#EXT-X-PROGRAM-DATE-TIME:${new Date((t0 + 16) * 1000).toISOString()}`, 'the stamp names the instant the new run began');
+    assert.equal(lines[d + 3], name(2, 0), 'and it sits on the first segment of the new program, above its EXTINF');
+    assert.equal(lines.filter((l) => l.startsWith('#EXT-X-PROGRAM-DATE-TIME')).length, 1, 'once, not on every segment');
+  } finally {
+    b.stopped = true;
+    db.close?.();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
