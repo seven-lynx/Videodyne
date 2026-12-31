@@ -11,6 +11,12 @@ here.
 
 ## [Unreleased]
 
+- **A Roku paint line names the file and the line, not `[object Object]`.** The frame helper that reads
+  the box's backtrace joined a bare `(` behind the file it had already read, so the location was lost
+  before it reached the console. It is read once and checked, and the harness now answers the shapes the
+  box sends - a device string is an `roString`, an associative array answers `DoesExist()`, and `for each`
+  walks a list - so a case reads a frame the way the box builds one.
+
 - **The Roku guide paints again.** Every paint from build 51 threw `Type Mismatch`, so the screen said
   `Videodyne could not draw a frame: Type Mismatch.` and no guide was drawn: the plate's pick sized the
   name column with `Len(widths)` on an array, and `Len` reads a string. Both counts are the array's
