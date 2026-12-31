@@ -17,14 +17,16 @@ function handleKey(key as string, press as boolean) as boolean
     try
         return handleKeyInner(btn, press)
     catch e
-        print "[videodyne] remote failed: " + textOf(fieldOf(e, "message", "")) + " - " + errorFrame(e)
+        print "[videodyne] remote failed: " + textOf(fieldOf(e, "message", "")) + " - " + frameOfKey(e)
         return true
     end try
 end function
 
 ' Where a caught error was thrown, as "keys.brs(140)": the first frame of the backtrace, or the error's own
-' file and line, or nothing at all so a note never ends in a bare \" at \".
-function errorFrame(e as dynamic) as string
+' file and line, or nothing at all so a note never ends in a bare \" at \". The name is this file's own
+' because `errorFrame()` is util.brs's: every file under source/ compiles into one scope, and two
+' definitions of one name stop the package (build 53).
+function frameOfKey(e as dynamic) as string
     at = fieldOf(e, "backtrace", invalid)
     if type(at) = "roArray" and at.Count() > 0 then return textOf(at[0])
     file = textOf(fieldOf(e, "file", ""))

@@ -11,6 +11,20 @@ here.
 
 ## [Unreleased]
 
+- **The Roku guide paints again.** Every paint from build 51 threw `Type Mismatch`, so the screen said
+  `Videodyne could not draw a frame: Type Mismatch.` and no guide was drawn: the plate's pick sized the
+  name column with `Len(widths)` on an array, and `Len` reads a string. Both counts are the array's
+  `Count()` now (#562). The BrightScript harness throws the same Type Mismatch a television does when
+  `Len()` is handed anything but a string, and one case runs the real pick over a list, so a line that
+  compiles here and not on the box is red here first.
+
+- **A Roku package cannot be built with one function defined twice.** Build 53 stopped at
+  `SUB or FUNCTION defined twice. (compile error &had) in pkg:/source/util.brs(147) 'errorFrame'`:
+  two overnight changes defined `errorFrame()` in files that compile into one scope, and nothing in the
+  suite compiled BrightScript. The key handler's helper is `frameOfKey()` now, and a test fails on any
+  two `function` or `sub` definitions of one name under `roku/source`, or in a component beside the
+  scripts its `.xml` loads.
+
 - **Every Roku paint failure reaches the console, not just the first one.** The line was printed inside
   `if msg <> m.paintFail then`, so a screen that threw twice said its reason once and then went quiet -
   which is what build 52's first run did with the one sentence `[videodyne] paint failed: Type

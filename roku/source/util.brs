@@ -130,10 +130,9 @@ end function
 '
 ' A catch on the device is not the associative array this file used to read: its members are `number`,
 ' `message`, `backtrace`, `rethrown`, `severity`, `internal`, `calledFunction` and `rethrow`, and the
-' backtrace is one string with `Function name() As Void` lines and `   file/line: pkg:/source/x.brs(212)`
-' lines under them. The innermost frame is the first `file/line` under the first function, which is the
-' line that threw; the error's own `file` and `line` are kept as the fallback for a shape that carries
-' them. Empty when it names neither, so a note never ends in a bare "at ".
+' backtrace is an roArray of frames - `filename`, `function` and `line_number` - the frame that caught the
+' error first and the line that threw last. The error's own `file` and `line` are kept as the fallback for a
+' shape that carries them. Empty when it names neither, so a note never ends in a bare "at ".
 function errorWhere(e as dynamic) as string
     frame = errorFrame(fieldOf(e, "backtrace", ""))
     if frame <> "" then return frame
@@ -142,9 +141,17 @@ function errorWhere(e as dynamic) as string
     return file.Replace("pkg:/source/", "") + "(" + textOf(fieldOf(e, "line", "")) + ")"
 end function
 
-' The first `pkg:/...brs(n)` a backtrace names, as a path a person can open. The backtrace arrives as one
-' string, so the frame is found between the text `pkg:/` and the `)` that closes the line number.
+' The frame a backtrace names, as a path a person can open. On the device it is an roArray ordered
+' outermost first, so the INNERMOST one - the last entry, the line that threw - is the one answered, as
+' `layout.brs(140)`: `pkg:/source/` dropped, and a `components/` frame kept whole because that is a path in
+' the package. A string backtrace is still read the way this file first read it - the first `pkg:/` up to
+' the `)` that closes the line number - so a shape from an older build or a test answers as it did.
 function errorFrame(backtrace as dynamic) as string
+    if type(backtrace) = "roArray" then
+        if backtrace.Count() = 0 then return ""
+        innermost = backtrace[backtrace.Count() - 1]
+        return utilFrame(textOf(fieldOf(innermost, "filename", "")), textOf(fieldOf(innermost, "line_number", "")))
+    end if
     bt = textOf(backtrace)
     at = Instr(1, bt, "pkg:/")
     if at = 0 then return ""
@@ -154,6 +161,15 @@ function errorFrame(backtrace as dynamic) as string
     frame = Left(rest, cut)
     if Len(frame) = 0 or Len(frame) > 60 then return ""
     return frame.Replace("source/", "")
+end function
+
+' One frame as "layout.brs(140)" from the two members the box puts on it, or "" when it names no file - so a
+' sentence never ends in a bare " at ". `pkg:/source/` is what a viewer cannot open and what every reader of
+' this line drops, so it is dropped here once rather than in each caller.
+function utilFrame(file as string, line as string) as string
+    path = textOf(file).Replace("pkg:/source/", "")
+    if path = "" then return ""
+    return path + "(" + textOf(line) + ")"
 end function
 
 ' The text a caught error carries, from whichever key holds it: `message` on the device, and the same

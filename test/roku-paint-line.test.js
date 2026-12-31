@@ -78,6 +78,68 @@ test('the innermost frame is the one named, and it is stripped to a path a perso
   assert.equal(funcs.errorFrame(''), '', 'an error with no backtrace returns a frame anyway');
 });
 
+// The chain build 57 printed this morning, outermost first, exactly as the box hands it over. The paint
+// that threw is the last frame, `layoutPlatePickWidth` at layout.brs(140) - `Len(widths)` on an roArray -
+// and b169d56's string reader named none of it: the line said `Type Mismatch.` and stopped. A frame's
+// `filename` is what the console prints, so a source frame carries `pkg:/source/` and the component's own
+// does not carry the prefix at all: `MainScene.brs(62)` is already a path a person can open.
+const FRAMES = [
+  ['components/MainScene.brs', 'init() As Void', 62],
+  ['pkg:/source/main.brs', 'boot() As Void', 11],
+  ['pkg:/source/view.brs', 'render() As Void', 74],
+  ['pkg:/source/view.brs', 'renderNow() As Void', 88],
+  ['pkg:/source/view_guide.brs', 'renderGuide() As Void', 120],
+  ['pkg:/source/view_guide.brs', 'drawRuler() As Void', 419],
+  ['pkg:/source/view_guide.brs', 'plateWidth() As Integer', 635],
+  ['pkg:/source/view_guide.brs', 'plateNameWidth() As Integer', 630],
+  ['pkg:/source/layout.brs', 'layoutPlatePickWidth(widths As Object) As Integer', 140],
+];
+
+/** The backtrace as the box carries it: an roArray of associative arrays, outermost frame first. */
+function deviceFrames() {
+  return FRAMES.map(([filename, fn, line]) => ({ filename, function: fn, line_number: line }));
+}
+
+const deviceBuiltins = {
+  ...builtins,
+  textOf: (v) => (v == null ? '' : String(v).trim()),
+  fieldOf: (obj, name, fallback) => (obj && Object.prototype.hasOwnProperty.call(obj, name) && obj[name] != null ? obj[name] : fallback),
+};
+
+test('an array backtrace answers the innermost frame, the line that threw', () => {
+  const funcs = loadFunctions(read('roku/source/util.brs'), ['errorFrame', 'utilFrame'], deviceBuiltins);
+  assert.equal(funcs.errorFrame(deviceFrames()), 'layout.brs(140)',
+    'the box\'s array backtrace does not name the line that threw');
+  assert.equal(funcs.errorFrame([]), '', 'an empty backtrace array answers a frame anyway');
+  assert.equal(funcs.errorFrame(deviceFrames().slice(0, 1)), 'components/MainScene.brs(62)',
+    'a one-frame chain does not answer the frame it has, or a components/ frame lost its directory');
+  assert.equal(funcs.errorFrame(deviceFrames().slice(-1)), 'layout.brs(140)',
+    'the innermost frame alone is not read');
+});
+
+test('the box\'s sentence carries the file and line, and the console says the same', () => {
+  // The reason is a device `message` as the catch hands it over - an object the source calls `Trim()` on,
+  // never a JS string. `textOf()` has a `for each` over an array the shim does not model, so it stands in
+  // for the one branch that reads a reason: `roString`/`String` answers its own `Trim()`.
+  const funcs = loadFunctions(
+    read('roku/source/util.brs'),
+    ['errorWhere', 'errorFrame', 'utilFrame', 'errorText', 'errorOf'],
+    {
+      ...deviceBuiltins,
+      textOf: (v) => {
+        if (v == null) return '';
+        if (typeof v === 'string') return v;
+        if (typeof v === 'object' && typeof v.Trim === 'function') return v.Trim();
+        return String(v);
+      },
+    },
+  );
+  const e = { ...deviceError('Type Mismatch.'), backtrace: deviceFrames() };
+  assert.equal(funcs.errorWhere(e), 'layout.brs(140)', 'the sentence does not name the line that threw');
+  assert.equal(funcs.errorText(e), 'Type Mismatch. at layout.brs(140)',
+    'the console line the paint prints is not the reason and the line');
+});
+
 test('the console line is one line, and it carries the frame', () => {
   // `render()` hands `paintFailureLine()` what `errorText()` returned, so the case builds that same string
   // and reads the line back: what the console prints is what a person reading it can act on.

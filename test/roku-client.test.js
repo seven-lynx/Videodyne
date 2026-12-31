@@ -188,7 +188,10 @@ test('the key is concatenated in one place, and no log line carries a URL', () =
   assert.deepEqual(holders, ['source/api.brs'], 'the HTTP transfer is made in exactly one file');
   const builders = files().filter((f) => f !== 'source/api.brs' && /[?&]key=/.test(code(f)));
   assert.deepEqual(builders, [], 'a second file builds a keyed URL instead of calling apiUrl');
-  const loud = files().filter((f) => /^\s*print\b[^\n]*(key|url|apiBase)/im.test(code(f)));
+  // A URL, a key or a base the console can print is the literal spelling, and the test reads whole
+  // identifiers for it: `pkg:/source/keys.brs` in a path or a `keyErrorFrame()` call is neither, and
+  // matching the letters anywhere in a print line called both a URL on the console.
+  const loud = files().filter((f) => /^\s*print\b[^\n]*\b(keys?|url|apiBase)\b/im.test(code(f)));
   assert.deepEqual(loud, [], 'a URL here carries the key, so no log line may carry either');
   assert.match(read('source/api.brs'), /function apiUrl\(/, 'the helper is apiUrl in source/api.brs');
 });
