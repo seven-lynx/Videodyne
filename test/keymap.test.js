@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolveKey, PLAYER, GUIDE, SHARED, CARD, FOCUS, ONDEMAND, FILM, RESUME, NEXTUP, VOLUME_STEP, SEEK_STEP } from '../public/keymap.js';
+import { classifyControl } from '../public/keymap.js';
 
 // The web player's key map is one exported table (`public/keymap.js`, D4) so this file can prove every
 // key resolves to its action. The listener itself cannot be tested - `public/app.js` reads the document
@@ -89,9 +90,13 @@ test('the Setup dialog walks its rows from the arrows, Return activates and Esca
   assert.deepEqual(press('Return', { focus: true }), { action: 'activate', step: 0 }, 'a remote select presses what is focused');
   assert.deepEqual(press('Enter', { focus: true }), { action: 'activate', step: 0 }, 'Enter is the same press on a keyboard');
   assert.deepEqual(press('Escape', { focus: true }), { action: 'close-dialog', step: 0 }, 'Escape closes the dialog');
-  for (const key of ['ArrowDown', 'ArrowRight', 'Return', 'Enter', 'Escape']) {
-    assert.equal(press(key, { focus: true, typing: true }), null, `${key} was taken from a text field`);
+  // #551: a text field inside the dialog is no longer a trap - the caret keeps Left/Right, but Up/Down
+  // walk to the next and previous row so a remote reaches the end of the panel; Enter and Escape walk too.
+  for (const key of ['Return', 'Enter', 'Escape']) {
+    assert.notEqual(press(key, { focus: true, typing: true }), null, `${key} walks even with a text field focused`);
   }
+  assert.notEqual(press('ArrowDown', { focus: true, typing: true }), null, 'Down walks off a focused text field');
+  assert.equal(press('ArrowLeft', { focus: true, typing: true, control: control({ tag: 'INPUT', type: 'text' }) }), null, 'but Left is the caret, so the field keeps it');
   assert.equal(press(' ', { focus: true }), null, 'the player transport does not leak into the dialog');
   assert.equal(press('5', { focus: true }), null, 'nor does a channel digit');
   assert.deepEqual(press('ArrowDown', { focus: true, fullscreen: true }), { action: 'focus-row', step: 1 },
@@ -198,4 +203,67 @@ test('a film answers the speed and next-episode keys, and a prompt or countdown 
   assert.deepEqual(press('Enter', { film: true, nextup: true }), { action: 'next-episode', step: 0 }, 'the countdown');
   assert.deepEqual(press('Escape', { film: true, nextup: true }), { action: 'cancel-next', step: 0 });
   assert.deepEqual(press('x', { film: true, nextup: true }), { action: 'cancel-next', step: 0 });
+});
+
+// #551: the Setup dialog's walk stopped at the first checkbox on Playback, Ads, Access and Diagnostics,
+// because `typing` was any INPUT. `classifyControl` is the answer the dialog handler reads: a text field
+// owns every key, a number field owns the arrows but keeps its digits, a range owns its own Left/Right,
+// and a closed select owns Up/Down (opening and changing it) while Left/Right and Escape walk the row.
+// A checkbox, radio or button owns nothing, so the row arrows walk past it.
+const control = (o) => classifyControl(o);
+
+test('classifyControl names what a focused control is, from its tag and type alone', () => {
+  assert.deepEqual(control({ tag: 'INPUT', type: 'text' }), { kind: 'text', owns: ['ArrowLeft', 'ArrowRight'] }, 'text keeps the caret arrows');
+  assert.deepEqual(control({ tag: 'INPUT', type: 'password' }), { kind: 'text', owns: ['ArrowLeft', 'ArrowRight'] }, 'password is text');
+  assert.deepEqual(control({ tag: 'INPUT' }), { kind: 'text', owns: ['ArrowLeft', 'ArrowRight'] }, 'an INPUT with no type is text');
+  assert.deepEqual(control({ tag: 'INPUT', type: 'number' }), { kind: 'number', owns: [] }, 'a number keeps its digits and lets the ring walk');
+  assert.deepEqual(control({ tag: 'INPUT', type: 'range' }), { kind: 'range', owns: ['ArrowLeft', 'ArrowRight'] }, 'a range keeps Left/Right, which move it');
+  assert.deepEqual(control({ tag: 'SELECT' }), { kind: 'select', owns: [] }, 'a select lets the ring walk (Up/Down leave a closed list)');
+  assert.deepEqual(control({ tag: 'INPUT', type: 'checkbox' }), { kind: 'button', owns: [] }, 'a checkbox owns no arrow');
+  assert.deepEqual(control({ tag: 'INPUT', type: 'radio' }), { kind: 'button', owns: [] }, 'a radio owns no arrow');
+  assert.deepEqual(control({ tag: 'BUTTON' }), { kind: 'none', owns: [] }, 'a button owns no arrow');
+  assert.deepEqual(control({ tag: 'TEXTAREA' }), { kind: 'text', owns: ['ArrowLeft', 'ArrowRight'] }, 'a textarea is text');
+  assert.deepEqual(control({ tag: 'DIV' }), { kind: 'none', owns: [] }, 'nothing else is a control');
+});
+
+test('a checkbox, radio or button no longer swallows the row arrows: Down walks to the next row', () => {
+  // Before #551 `typing` was any INPUT, and `resolveKey` returned null before the walk ever answered.
+  assert.deepEqual(press('ArrowDown', { focus: true, control: control({ tag: 'INPUT', type: 'checkbox' }) }), { action: 'focus-row', step: 1 },
+    'a focused checkbox does not take the row arrows');
+  assert.deepEqual(press('ArrowUp', { focus: true, control: control({ tag: 'INPUT', type: 'radio' }) }), { action: 'focus-row', step: -1 });
+  assert.deepEqual(press('ArrowLeft', { focus: true, control: control({ tag: 'INPUT', type: 'checkbox' }) }), { action: 'focus-item', step: -1 },
+    'and Left/Right walk the controls inside the row');
+  assert.deepEqual(press('Enter', { focus: true, control: control({ tag: 'INPUT', type: 'checkbox' }) }), { action: 'activate', step: 0 },
+    'Enter presses the checkbox the row is on');
+});
+
+test('a text field keeps Left/Right (the caret) but Down walks off it, so the ring never traps on a field', () => {
+  // A remote cannot type, so there is nothing to hold the walk for: Down reaches the next row from any
+  // field, and Left/Right move the caret. Typing still works because the walk answers null for letters.
+  assert.deepEqual(press('ArrowDown', { focus: true, control: control({ tag: 'INPUT', type: 'text' }) }), { action: 'focus-row', step: 1 }, 'Down walks off a text field');
+  assert.equal(press('ArrowLeft', { focus: true, control: control({ tag: 'INPUT', type: 'text' }) }), null, 'Left is the caret');
+  assert.equal(press('ArrowRight', { focus: true, control: control({ tag: 'INPUT', type: 'password' }) }), null, 'and Right in a password field');
+  assert.equal(press('a', { focus: true, control: control({ tag: 'INPUT', type: 'text' }) }), null, 'a letter is not an action, so the browser types it');
+  // A number field owns no arrow: a remote that lands on one has to come off it, so Down walks.
+  assert.deepEqual(press('ArrowDown', { focus: true, control: control({ tag: 'INPUT', type: 'number' }) }), { action: 'focus-row', step: 1 }, 'a number field does not take Down');
+  assert.deepEqual(press('ArrowRight', { focus: true, control: control({ tag: 'INPUT', type: 'number' }) }), { action: 'focus-item', step: 1 }, 'nor Right');
+  assert.equal(press('1', { focus: true, control: control({ tag: 'INPUT', type: 'number' }) }), null, 'but a digit is not an action: nothing else claims it');
+});
+
+test('a range keeps Left/Right, and Up/Down walks off a range or a select: the ring reaches the last row', () => {
+  assert.equal(press('ArrowLeft', { focus: true, control: control({ tag: 'INPUT', type: 'range' }) }), null, 'a range moves its own slider on Left');
+  assert.equal(press('ArrowRight', { focus: true, control: control({ tag: 'INPUT', type: 'range' }) }), null, 'and Right');
+  assert.deepEqual(press('ArrowDown', { focus: true, control: control({ tag: 'INPUT', type: 'range' }) }), { action: 'focus-row', step: 1 }, 'but Down walks off it');
+  assert.deepEqual(press('ArrowUp', { focus: true, control: control({ tag: 'INPUT', type: 'range' }) }), { action: 'focus-row', step: -1 }, 'and Up');
+  // A select: Up/Down walk (the arrow that leaves a closed list and reaches the next row), and so do
+  // Left/Right (the closed list has nothing to change with them). Enter presses it and Escape closes.
+  assert.deepEqual(press('ArrowDown', { focus: true, control: control({ tag: 'SELECT' }) }), { action: 'focus-row', step: 1 }, 'a closed select lets Down walk');
+  assert.deepEqual(press('ArrowUp', { focus: true, control: control({ tag: 'SELECT' }) }), { action: 'focus-row', step: -1 }, 'and Up');
+  assert.deepEqual(press('ArrowRight', { focus: true, control: control({ tag: 'SELECT' }) }), { action: 'focus-item', step: 1 }, 'Right walks the row');
+  assert.deepEqual(press('Escape', { focus: true, control: control({ tag: 'SELECT' }) }), { action: 'close-dialog', step: 0 }, 'Escape closes the dialog');
+});
+
+test('no control set means the walk answers every arrow, as it did before a field was focused', () => {
+  assert.deepEqual(press('ArrowDown', { focus: true }), { action: 'focus-row', step: 1 });
+  assert.equal(press('ArrowDown', { typing: true, fullscreen: true }), null, 'the text gate still holds outside Setup');
 });
