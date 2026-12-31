@@ -11,6 +11,13 @@ here.
 
 ## [Unreleased]
 
+- **The Android client is 0.10.1, versionCode 20.** This is the Play upload after the 0.10.0 beta 19 build,
+  and it carries the six Android fixes below: a launch opens the guide, the guide keeps the chip the viewer
+  chose, the page keeps its top margin, the phone transport waits for the picture, the Fire TV player seeks
+  from the remote, and the music page's boxes keep their time line. The code sits above beta 19 on the Fire
+  TV and above every code the store has already seen, and the desktop release line and the server version are
+  unchanged.
+
 - **A Roku paint line names the file and the line, not `[object Object]`.** The frame helper that reads
   the box's backtrace joined a bare `(` behind the file it had already read, so the location was lost
   before it reached the console. It is read once and checked, and the harness now answers the shapes the
