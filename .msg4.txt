@@ -1,3 +1,0 @@
-test(roku): the paint line reads the frame the box hands over
-
-Lane: fork
