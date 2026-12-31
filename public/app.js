@@ -1919,7 +1919,10 @@ function seekBy(sec) {
   if (S.playingVod) return odSeek(sec);
   if (S.playing == null || !video.seekable.length) return;
   const lo = video.seekable.start(0), hi = video.seekable.end(video.seekable.length - 1);
-  const at = Math.min(hi - 1, Math.max(lo, video.currentTime + sec));
+  // the end of the seekable range is a position a player can hold: a forward press goes to the edge of
+  // what has been fetched, and a back press stops at its start. Stopping a second short left a press of 10 s
+  // landing 11 s behind where it asked, and the forward step never reaching the newest segment.
+  const at = Math.min(hi, Math.max(lo, video.currentTime + sec));
   viewerBehind = at < (S.hls?.liveSyncPosition || 0); // a step back is the viewer's own place to be, and it stays
   guardDrift();
   video.currentTime = at;

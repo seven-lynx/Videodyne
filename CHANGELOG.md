@@ -11,6 +11,10 @@ here.
 
 ## [Unreleased]
 
+- **A forward skip on a live channel reaches the newest segment.** The player clamped a seek one second
+  short of the end of what had been fetched, so a ten-second press from near the edge landed nine seconds
+  of its ask and the edge itself could not be reached by pressing. The clamp is the seekable end.
+
 - **A program change in the live playlist now says when it happened.** Every run of the encoder (an advert,
   the ident, the programme) starts the playlist's discontinuity; that segment also carries
   `#EXT-X-PROGRAM-DATE-TIME` with the wall clock it aired at, taken from the piece the loop started the run

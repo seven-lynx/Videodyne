@@ -225,4 +225,5 @@ line saying to run `rundown status` - a question, never a placeholder a person m
 | `6b3f08a` | 2026-12-31 | `no plan: hotfix` | chore(android): revert the store version bump, back to 0.10.0 and versionCode 19 (#566) |
 | `b76de43` | 2026-12-31 | `show: 167-skip-ads-button-parity/06-drop-the-killed-runs-ad-segments` | fix(skip): a killed run keeps only the segments that had aired |
 | `e929559` | 2026-12-31 | `show: 167-skip-ads-button-parity/07-a-program-change-says-when-began` | fix(hls): a program change says when it began |
+| `1450a64` | 2026-12-31 | `show: 167-skip-ads-button-parity/08-a-forward-press-reaches-the-edge` | fix(web): a forward press on a live channel reaches the edge |
 | `39cd010` | 2026-12-31 | `show: 202-bare-hostname-pair/01-a-bare-name-tries-the-servers-ports` | 202-bare-hostname-pair/01-a-bare-name-tries-the-servers-ports: a-bare-name-tries-the-servers-ports |
