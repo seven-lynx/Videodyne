@@ -8,9 +8,9 @@
 //
 // The subset is deliberately narrow, and it throws on anything else rather than skipping it: `if ... then
 // return x` and any other single statement after `then`, `if ... then` blocks with `end if`, the `else` and
-// `else if` chain that shares one `end if`, `while ... end while`, `return`, `x = expr`, `or`, `and`, `not`,
-// the six comparison operators, `+ - * /`, parentheses, numbers, strings, `[]` as an empty array literal,
-// `invalid`, `true`, `false`,
+// `else if` chain that shares one `end if`, `while ... end while`, `for each x in list ... end for`, `return`,
+// `x = expr`, `or`, `and`, `not`, the six comparison operators, `+ - * /`, parentheses, numbers, strings, `[]`
+// as an empty array literal, `invalid`, `true`, `false`,
 // `type()`, members and method calls (`section.Read(name)`), an index (`obj[name]`, the shape `fieldOf()`
 // reads a key with), the string methods a value carries, the
 // scope's own `Len`, `Left`, `Right`, `Mid`, `Instr`, `LCase`, `UCase`, `Int` and `Val`, and calls to the
@@ -319,6 +319,23 @@ function statements(lines) {
       at++;
       return node;
     }
+    // `for each x in list` - the walk every array in this tree is read with. The list is evaluated once,
+    // as BrightScript does, and only an roArray is walked: anything else is the Type Mismatch the box throws.
+    if (head === 'for') {
+      if (!(tokens[1] && tokens[1].kind === 'id' && tokens[1].value.toLowerCase() === 'each')) {
+        throw new SyntaxError(`unsupported statement: ${JSON.stringify(text)}`);
+      }
+      const name = tokens[2];
+      const of = tokens[3];
+      if (!name || name.kind !== 'id' || !of || of.kind !== 'id' || of.value.toLowerCase() !== 'in') {
+        throw new SyntaxError(`a for each does not read "for each <name> in <list>"`);
+      }
+      const node = { kind: 'foreach', name: name.value, list: expression(tokens.slice(4)), body: null };
+      const loop = block(['end for']);
+      node.body = loop.body;
+      at++;
+      return node;
+    }
     if (head === 'return') return { kind: 'return', of: expression(tokens.slice(1)) };
     if (tokens[1] && tokens[1].kind === 'op' && tokens[1].value === '=') {
       return { kind: 'assign', name: tokens[0].value, of: expression(tokens.slice(2)) };
@@ -333,11 +350,34 @@ function statements(lines) {
 
 function typeName(value) {
   if (value === INVALID) return 'Invalid';
+  // A device catch's `message` is an roString, and on the box `type()` of one answers "roString" while
+  // `type()` of a literal answers "String" - which is why util.brs's `textOf()` tests for both. The shim
+  // used to answer "String" for either, so a branch that reads the reason was never executed here.
   if (typeof value === 'string') return 'String';
+  if (value && value.constructor && value.constructor.name === 'BrsString') return 'roString';
   if (typeof value === 'boolean') return 'Boolean';
   if (typeof value === 'number') return Number.isInteger(value) ? 'Integer' : 'Float';
   if (Array.isArray(value)) return 'roArray';
   return 'roAssociativeArray';
+}
+
+/** The name a test gives an object that stands for an `roString`: `new BrsString(s)`. */
+export class BrsString {
+  constructor(text) {
+    this.text = String(text);
+  }
+
+  Trim() {
+    return this.text.trim();
+  }
+
+  ToStr() {
+    return this.text;
+  }
+
+  ToString() {
+    return this.text;
+  }
 }
 
 /**
@@ -456,10 +496,23 @@ const STRING_METHODS = {
 /** A member of a value: a string's own method, a number's ToStr(), or a method of the object a test handed in. */
 function member(base, name) {
   const lower = String(name).toLowerCase();
+  // An associative array's own members a case reads by name: the two `fieldOf()` asks for. Anything else is
+  // refused rather than answered undefined, so a shape this file has not met fails a case.
+  if (base && typeof base === 'object' && !Array.isArray(base) && !(base instanceof BrsString)) {
+    if (lower === 'doessexist' || lower === 'doessxist') throw new ReferenceError(`a misspelt member ${name}()`);
+    if (lower === 'doesexist') return (key) => Object.prototype.hasOwnProperty.call(base, key) && base[key] != null;
+    if (lower === 'count') return () => Object.keys(base).length;
+    if (lower === 'lookup') return (key) => (Object.prototype.hasOwnProperty.call(base, key) ? base[key] : INVALID);
+  }
   if (typeof base === 'string') {
     const fn = STRING_METHODS[lower];
     if (!fn) throw new ReferenceError(`a string has no method ${name}()`);
     return (...args) => fn(base, ...args);
+  }
+  if (base instanceof BrsString) {
+    const fn = base[name];
+    if (typeof fn !== 'function') throw new ReferenceError(`an roString has no method ${name}()`);
+    return (...args) => fn.apply(base, args);
   }
   if (typeof base === 'number') {
     if (lower !== 'tostr') throw new ReferenceError(`a number has no method ${name}()`);
@@ -510,6 +563,20 @@ function each(body, scope, functions) {
       }
       continue;
     }
+    if (statement.kind === 'foreach') {
+      const list = evaluate(statement.list, scope, functions);
+      if (!Array.isArray(list)) {
+        throw new TypeError(`Type Mismatch. for each can't walk a "${typeName(list)}"; an roArray is what it reads`);
+      }
+      // The body is re-read for every item so an assignment inside it lands in the same scope, as it does
+      // on the box, and the loop is a copy of the list rather than a walk over it.
+      for (const item of [...list]) {
+        scope[statement.name] = item;
+        const inner = each(statement.body, scope, functions);
+        if (inner.done) return inner;
+      }
+      continue;
+    }
     throw new SyntaxError(`unsupported statement node ${statement.kind}`);
   }
   return { done: false, value: INVALID };
@@ -545,7 +612,10 @@ export function loadFunctions(source, names, extra = {}) {
       .map((line) => ({
         text: line,
         tokens: tokenize(line),
-        head: /^end\s+if$/i.test(line) ? 'end if' : /^end\s+while$/i.test(line) ? 'end while' : line.split(/\s+/)[0].toLowerCase(),
+        head: /^end\s+if$/i.test(line) ? 'end if'
+          : /^end\s+while$/i.test(line) ? 'end while'
+            : /^end\s+for$/i.test(line) ? 'end for'
+              : line.split(/\s+/)[0].toLowerCase(),
       }))
       .filter((line) => line.tokens.length > 0);
     found[name] = { body: statements(lines), params };

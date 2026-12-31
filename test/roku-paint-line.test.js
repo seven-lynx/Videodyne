@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadFunctions } from './roku-brs.mjs';
+import { BrsString, loadFunctions } from './roku-brs.mjs';
 
 // Build 52 printed `[videodyne] paint failed: Type Mismatch.` once, on its first run (2026-12-30), and
 // nothing in it named a line. `render()` catches what `renderNow()` throws and prints `errorText(e)`,
@@ -95,15 +95,36 @@ const FRAMES = [
   ['pkg:/source/layout.brs', 'layoutPlatePickWidth(widths As Object) As Integer', 140],
 ];
 
-/** The backtrace as the box carries it: an roArray of associative arrays, outermost frame first. */
+/**
+ * The backtrace as the box carries it: an roArray of associative arrays, outermost frame first, and every
+ * member an `roString` - which is what made `textOf()` answer `""` for a reason and what `Replace()` has to
+ * reach through.
+ */
 function deviceFrames() {
-  return FRAMES.map(([filename, fn, line]) => ({ filename, function: fn, line_number: line }));
+  return FRAMES.map(([filename, fn, line]) => ({
+    filename: new BrsString(filename),
+    function: new BrsString(fn),
+    line_number: new BrsString(String(line)),
+    // A frame is an associative array, so `fieldOf()`'s own `DoesExist()` read is answered here rather than
+    // stood in for: a member this object has is one the box has.
+    DoesExist(key) {
+      return Object.prototype.hasOwnProperty.call(this, key) && this[key] != null;
+    },
+  }));
 }
 
 const deviceBuiltins = {
   ...builtins,
-  textOf: (v) => (v == null ? '' : String(v).trim()),
-  fieldOf: (obj, name, fallback) => (obj && Object.prototype.hasOwnProperty.call(obj, name) && obj[name] != null ? obj[name] : fallback),
+  // The `roString` arm of `textOf()`, for the cases that cannot load the whole function (its `for each`
+  // over an array is in the shim now, but this keeps a frame's member read to one shape). The `fieldOf()`
+  // is the box's: a frame is not `invalid`, does exist as a key, and answers an `roString`.
+  textOf: (v) => {
+    if (v == null) return '';
+    if (typeof v === 'string') return v;
+    if (v instanceof BrsString) return v.Trim();
+    return String(v);
+  },
+  fieldOf: (obj, name, fallback) => (obj && typeof obj.DoesExist === 'function' && obj.DoesExist(name) ? obj[name] : fallback),
 };
 
 test('an array backtrace answers the innermost frame, the line that threw', () => {
@@ -117,24 +138,22 @@ test('an array backtrace answers the innermost frame, the line that threw', () =
     'the innermost frame alone is not read');
 });
 
-test('the box\'s sentence carries the file and line, and the console says the same', () => {
-  // The reason is a device `message` as the catch hands it over - an object the source calls `Trim()` on,
-  // never a JS string. `textOf()` has a `for each` over an array the shim does not model, so it stands in
-  // for the one branch that reads a reason: `roString`/`String` answers its own `Trim()`.
+test('the box\'s sentence is the reason and the line, with the real textOf() and a device message', () => {
+  // The reason is a device `message` as the catch hands it over: an object the source calls `Trim()` on,
+  // never a JS string. `textOf()` decides whether it is read, and the case loads it from util.brs rather
+  // than standing in for it - a stand-in that always answered hid a wrong shape in `errorWhere()` once.
+  // `numText()` comes along because `textOf()` calls it, though the reason never takes that branch.
   const funcs = loadFunctions(
     read('roku/source/util.brs'),
-    ['errorWhere', 'errorFrame', 'utilFrame', 'errorText', 'errorOf'],
-    {
-      ...deviceBuiltins,
-      textOf: (v) => {
-        if (v == null) return '';
-        if (typeof v === 'string') return v;
-        if (typeof v === 'object' && typeof v.Trim === 'function') return v.Trim();
-        return String(v);
-      },
-    },
+    ['errorWhere', 'errorFrame', 'utilFrame', 'errorText', 'errorOf', 'textOf', 'fieldOf', 'numText'],
+    { ...deviceBuiltins, trim: (s) => String(s).trim() },
   );
-  const e = { ...deviceError('Type Mismatch.'), backtrace: deviceFrames() };
+  const e = {
+    ...deviceError('Type Mismatch.'),
+    message: new BrsString('Type Mismatch.'),
+    backtrace: deviceFrames(),
+  };
+  assert.equal(funcs.textOf(e.message), 'Type Mismatch.', 'the box\'s roString message is not read as its text');
   assert.equal(funcs.errorWhere(e), 'layout.brs(140)', 'the sentence does not name the line that threw');
   assert.equal(funcs.errorText(e), 'Type Mismatch. at layout.brs(140)',
     'the console line the paint prints is not the reason and the line');

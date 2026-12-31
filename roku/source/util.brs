@@ -167,7 +167,11 @@ end function
 ' sentence never ends in a bare " at ". `pkg:/source/` is what a viewer cannot open and what every reader of
 ' this line drops, so it is dropped here once rather than in each caller.
 function utilFrame(file as string, line as string) as string
-    path = textOf(file).Replace("pkg:/source/", "")
+    ' `filename` is an roString on the box, and `Replace()` is a string function a plain `String()` does not
+    ' carry, so the value is read once and replaced once.
+    path = textOf(file)
+    if path = "" then return ""
+    path = path.Replace("pkg:/source/", "")
     if path = "" then return ""
     return path + "(" + textOf(line) + ")"
 end function
