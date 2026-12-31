@@ -67,7 +67,7 @@ test('the split a cell draws is the split its cursor draws, executed', () => {
   const src = read('source/layout.brs');
   const { layoutTitleSplit, layoutPlateNameSplit, layoutTextW, layoutPlateNameWidth } = loadFunctions(
     src,
-    ['layoutTitleSplit', 'layoutPlateNameSplit', 'layoutTextW', 'layoutAdvance', 'layoutClass', 'layoutPlateNameWidth', 'layoutPlateNameFloor'],
+    ['layoutTitleSplit', 'layoutPlateNameSplit', 'layoutTextW', 'layoutAdvance', 'layoutClass', 'layoutPlateNameWidth', 'layoutPlateNameCap', 'layoutPlateNameFloor'],
     EXTRA,
   );
 

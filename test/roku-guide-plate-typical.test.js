@@ -11,9 +11,9 @@ import { loadFunctions } from './roku-brs.mjs';
 // median, 475 at the 90th percentile, 846 at the longest - so the longest-name rule and the 90th answer the
 // same 348, and the plate stayed at 458 of 480.
 //
-// The column is now the 65th percentile, the highest WHOLE percentile under the 348 cap (p65 is 344, p67 is
-// 351), because every percentile above it -- the 70th, the 80th, the 90th, the longest name -- rounds to the
-// same 348 and frees nothing. A name
+// The column is the 65th percentile, and the owner's ruling of the same day took the CAP to 320: at 348 the
+// column answered 344 and freed nothing against the 348 two lines hold, while 320 halves the ellipsized set
+// and frees 76 px of program cell on the real list. A name
 // past the column takes the plate's second line as `6cc51c6` made it, and a name whose words cannot be
 // divided inside the column ellipsizes. The number column still follows the widest real number.
 //
@@ -28,7 +28,8 @@ const EXTRA = { Asc: (s) => String(s).charCodeAt(0) };
 function layout() {
   return loadFunctions(
     read('roku/source/layout.brs'),
-    ['layoutPlateNameWidth', 'layoutPlateNameFloor', 'layoutPlateCap', 'layoutTitleSplit',
+    ['layoutPlateNameWidth', 'layoutPlateNameCap', 'layoutPlateNameFloor', 'layoutPlateCap',
+      'layoutPlateNumberWidth', 'layoutPlateGap', 'layoutTitleSplit',
       'layoutPlateNameSplit', 'layoutTextW', 'layoutAdvance', 'layoutClass'],
     EXTRA,
   );
@@ -48,7 +49,8 @@ function pick(widths, floor, cap) {
 
 const LONGEST = 'Scientology Network WFTT-TV'; // 489 px, the name that pinned build 50's column
 // A typical list: nine short names and the one long one, as the owner's own list reads (296 px at its
-// median against a 489 px tail). The old rule answered 348 for it; the 65th answers a column 56 px shorter.
+// median against a 489 px tail). The longest-name rule answered 348 for it; the 65th answers a column 56 px
+// shorter, and the 320 cap holds even when the rank sits past it.
 const NAMES = [
   'AMC', 'CBS', 'Food Network', 'Comedy Central', 'CBC Television', 'The Weather Channel',
   'BBC America', 'Hallmark', 'HBO', LONGEST,
@@ -62,18 +64,20 @@ test('one very long name does not widen the column to the cap', () => {
   assert.ok(longest > 348, `the fixture tops out at ${longest} px and never reaches the cap`);
   const raw = [...widths].sort((a, b) => a - b)[Math.trunc((widths.length * 80) / 100) - 1];
   const col = f.layoutPlateNameWidth(raw);
-  assert.ok(col < 348, `one ${longest} px name still pinned the column at ${col}`);
+  assert.ok(col < 320, `one ${longest} px name still pinned the column at ${col}`);
   assert.equal(col, Math.max(f.layoutPlateNameFloor(), raw), 'the column is not the 65th percentile');
 });
 
-test('a list of all-long names may reach the cap', () => {
+test('a list of all-long names caps the column at 320, not the 348 it held', () => {
   const f = layout();
   const widths = ['Scientology Network WFTT-TV', 'LifevisionTV (406p) [Not 24/7]', 'GEB Network KBPX-LD (1080p)',
     'Daystar TV WSLF-LD (720p)', 'The Adventures of Superman and the Mole Men', 'Scientology Network WFTT-TV',
     'LifevisionTV (406p) [Not 24/7]', 'GEB Network KBPX-LD (1080p)', 'Daystar TV WSLF-LD (720p)',
     'The Adventures of Superman and the Mole Men'].map((n) => f.layoutTextW(n, 20));
-  assert.equal(f.layoutPlateNameWidth(pick(widths, f.layoutPlateNameFloor(), f.layoutPlateCap())), 348,
-    'a list of all-long names did not take the cap');
+  assert.ok(Math.min(...widths) > 320, 'the fixture has a name the 320 cap does not bind');
+  assert.equal(f.layoutPlateNameWidth(pick(widths, f.layoutPlateNameFloor(), f.layoutPlateCap())), 320,
+    'a list of all-long names did not take the 320 cap');
+  assert.equal(f.layoutPlateNameWidth(Math.max(...widths)), 320, 'a name past the cap grew the column past 320');
 });
 
 test('the floor holds under a short list, and an empty one is the floor', () => {
