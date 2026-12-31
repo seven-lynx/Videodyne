@@ -30,6 +30,7 @@ line saying to run `rundown status` - a question, never a placeholder a person m
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `4b5ac5e` | 2026-12-31 | `no plan: fix-found` | fix/commit-log: a branch's tip may carry its own row (#550) (#556) |
 | `b83b4f1` | 2026-12-30 | `no plan: fix-found` | fix/commit-log: a branch's tip may carry its own row (#550) |
 | `7b6c688` | 2026-12-31 | `show: 196-roku-pack-and-paint/02-the-packer-refuses-a-package-it-cannot-vouch-for` | feat(roku): a finished package read against the tree, entry by entry |
 | `b169d56` | 2026-12-31 | `show: 196-roku-pack-and-paint/03-the-first-run-paint-names-its-file` | fix(roku): a paint that throws names its file and line |
