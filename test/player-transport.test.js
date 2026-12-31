@@ -27,7 +27,7 @@ test('a channel counts the programme it is airing, a film counts its file', () =
 });
 
 test('Stop lives in the transport, and the corner buttons are gone', () => {
-  assert.match(web, /btn\('✕', 'Stop watching \(S\)', \(\) => stopPlaying\(\)\)/, 'the bar has no stop control');
+  assert.match(web, /btn\('⏹', 'Stop watching \(S\)', \(\) => stopPlaying\(\)\)/, 'the bar has no stop control');
   assert.match(web, /btn\('⏪', 'Back 10 seconds \(,\)', \(\) => seekBy\(-10\)\)/, 'the bar seeks with a film-only call');
   assert.doesNotMatch(html, /stopBtn|stopbtn/, 'the corner Stop button is still in the markup');
   assert.doesNotMatch(html, /backBtn|backbtn/, 'the corner Back button is still in the markup');

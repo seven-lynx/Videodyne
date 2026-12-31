@@ -1971,7 +1971,7 @@ function transportBar() {
     btn('⏪', 'Back 10 seconds (,)', () => seekBy(-10)),
     transportEls.play,
     btn('⏩', 'Forward 10 seconds (.)', () => seekBy(10)),
-    btn('✕', 'Stop watching (S)', () => stopPlaying()),
+    btn('⏹', 'Stop watching (S)', () => stopPlaying()),
     transportEls.speed,
     transportEls.tracks,
     h('div', { class: 'ttrack' }, transportEls.fill),

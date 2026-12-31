@@ -219,3 +219,4 @@ line saying to run `rundown status` - a question, never a placeholder a person m
 | `8f4ae4e` | 2026-12-31 | `no plan: release` | chore(android): the store build is 0.10.1, versionCode 20 (#565) |
 | `2c3c0dc` | 2026-12-31 | `no plan: hotfix` | chore(android): revert the store version bump, 0.10.1 is back to 0.10.0 |
 | `eed058e` | 2026-12-31 | `show: 200-release-build-signs/01-release-signs-with-the-owner-keystore` | 200-release-build-signs/01-release-signs-with-the-owner-keystore: release-signs-with-the-owner-keystore |
+| `c04107c` | 2026-12-31 | `show: 201-stop-is-a-square/01-stop-button-is-a-square` | 201-stop-is-a-square/01-stop-button-is-a-square: stop-button-is-a-square |
