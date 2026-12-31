@@ -11,12 +11,12 @@ here.
 
 ## [Unreleased]
 
-- **The Android client is 0.10.1, versionCode 20.** This is the Play upload after the 0.10.0 beta 19 build,
-  and it carries the six Android fixes below: a launch opens the guide, the guide keeps the chip the viewer
-  chose, the page keeps its top margin, the phone transport waits for the picture, the Fire TV player seeks
-  from the remote, and the music page's boxes keep their time line. The code sits above beta 19 on the Fire
-  TV and above every code the store has already seen, and the desktop release line and the server version are
-  unchanged.
+- **Android TV, Fire TV and phone: six fixes to the guide, the player and the music page.** A launch opens
+  the guide with the last channel's row under the cursor, and the guide keeps the chip the viewer chose when
+  the list is rebuilt. The page keeps its top margin, so a set that overscans cannot cut the header. The
+  phone transport waits for the picture before it fades. The Fire TV player seeks from the remote's arrows,
+  30 seconds back and forward on a live channel. The music page's track boxes keep their time line inside the
+  row.
 
 - **A Roku paint line names the file and the line, not `[object Object]`.** The frame helper that reads
   the box's backtrace joined a bare `(` behind the file it had already read, so the location was lost

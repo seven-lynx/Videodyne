@@ -14,10 +14,8 @@ configure<com.android.build.api.dsl.ApplicationExtension> {
         // Fire TV Stick 4K (2018) runs Fire OS 6 on Android 7.1 (API 25); the floor stays here.
         minSdk = 25
         targetSdk = 36
-        // Above beta 19 on the Fire TV, so a signed package replaces it, and above every code already
-        // uploaded to Play, because a store refuses a code it has already seen.
-        versionCode = 20
-        versionName = "0.10.1"
+        versionCode = 19 // above beta 18 on the Fire TV, so a signed package replaces it
+        versionName = "0.10.0"
 
         // The two symbols every variant compiles against. Only `beta` fills them (`buildTypes` below), so a
         // debug or release build holds two empty strings - the tree's behavior until now.
