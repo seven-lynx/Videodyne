@@ -11,6 +11,12 @@ here.
 
 ## [Unreleased]
 
+- **Android, Android TV and the desktop window: a server name typed without a port now connects.** The
+  server holds its plain door on `8420` and its encrypted one on `8443`, and a name with no port typed
+  carried `443` or `80` instead - doors nothing answers on - which read as "nothing is listening". A bare
+  name is now tried at `8443` and then `8420`, and the address that answered is the one kept. A port you
+  type is the only one tried.
+
 - **Android TV, Fire TV and phone: six fixes to the guide, the player and the music page.** A launch opens
   the guide with the last channel's row under the cursor, and the guide keeps the chip the viewer chose when
   the list is rebuilt. The page keeps its top margin, so a set that overscans cannot cut the header. The

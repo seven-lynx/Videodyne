@@ -180,6 +180,11 @@ What can go wrong says which it was:
 
 The address is still typed by hand, and the five ways it goes wrong are the same five the app names:
 
+The port is part of the address, and the card above hands you an address that already carries it. Type that
+one. A name typed without a port - `videodyne.example.com` on its own - is tried at the encrypted door
+`8443` and then the plain `8420`, so it reaches a server that holds either, at the price of one connection
+that is refused first; a port you type is the only one tried, because you have already said which door it is.
+
 | What the screen says | What it means |
 |---|---|
 | "...won't stream to it unencrypted..." | you typed `http://` in front of an internet address: drop the scheme and let the app choose `https` |
@@ -227,6 +232,7 @@ Three things look like faults and are not:
 | it works on wifi and not on mobile data | no route from the internet | step 3 |
 | it plays, then stalls or drops every few seconds | upload is below the bitrate ceiling | lower `streamHeight`, step 9 |
 | the certificate error names a different name | the certificate is for the public name, and the phone typed the LAN address | type the public name, or use the LAN address on plain `http` while you are at home |
+| the address was typed with no port and nothing answered | this server holds `8420` and `8443`, never `443` or `80` | type the address the pairing card shows, port and all, or set your proxy to `8443` - the app tries both doors before it gives up |
 | a channel stops a few seconds after the last viewer leaves | that is the server shutting the encoder down, not an error | step 9, the third bullet |
 
 ## Handing a tester a build

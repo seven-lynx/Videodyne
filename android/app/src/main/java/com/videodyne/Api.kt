@@ -27,7 +27,14 @@ enum class Reach { LAN, PUBLIC }
  * the host is a name rather than a literal. A name is answered by whichever network the device is on, so the
  * answer can stop being true when the network changes (`docs/REMOTE.md` section 3); a literal cannot.
  */
-data class Address(val base: String, val reach: Reach, val refusal: String?, val named: Boolean = false)
+data class Address(
+    val base: String,
+    val reach: Reach,
+    val refusal: String?,
+    val named: Boolean = false,
+    /** Every address this one is tried at, in order; a typed port has exactly one (see [Api.candidates]). */
+    val tries: List<String> = listOf(base),
+)
 
 /** A non-2xx answer, kept as a type so the connect screen can tell a wrong key from a dead address. */
 class HttpStatus(val code: Int) : Exception("HTTP $code")
@@ -398,10 +405,50 @@ class Api(rawBase: String, val key: String = "") {
                 reach == Reach.LAN -> "http://$s"
                 else -> "https://$s"
             }
-            return Address(base, reach, if (typed == "http" && reach == Reach.PUBLIC) CLEARTEXT else null, isName(host))
+            return Address(
+                base, reach, if (typed == "http" && reach == Reach.PUBLIC) CLEARTEXT else null, isName(host),
+                if (!s.hasPort()) ports(s, reach) else listOf(base),
+            )
         }
 
         fun normalise(raw: String): String = parse(raw).base
+
+        /**
+         * The addresses to try for what was typed, the right one first.
+         *
+         * The server listens on two doors, `VIDEODYNE_PORT` (8420) and its TLS listener (8443), and a name
+         * with no port typed carries the scheme's default instead - 443 for https, 80 for http - which is a
+         * door this server does not hold. So a name typed bare, with the scheme left off, is tried at the TLS
+         * door and then the plain one, and the scheme's own default stays last: a server behind a proxy on 443
+         * still answers, at the price of two refused connections first, and a typed port is tried alone because
+         * the owner has already said which door it is.
+         */
+        fun candidates(raw: String): List<String> = parse(raw).tries
+
+        /** A port on the authority: `host:8420`, `[::1]:8443`, a user named before it, a path after it. */
+        private fun String.hasPort(): Boolean {
+            val authority = substringAfterLast('@').substringBefore('/')
+            // an IPv6 literal carries colons of its own, so only what follows the closing bracket can be a port
+            val hostAndPort = if (authority.startsWith("[")) authority.substringAfter(']') else authority
+            return hostAndPort.substringAfter(':', "").isNotEmpty()
+        }
+
+        /**
+         * The two doors this server holds, TLS first, then the scheme's own default.
+         *
+         * The port goes on the authority, before any path: `host/videodyne` becomes `host:8443/videodyne`, never
+         * `host/videodyne:8443`, which is a path and a default port.
+         */
+        private fun ports(s: String, reach: Reach): List<String> {
+            val slash = s.indexOf('/')
+            val authority = if (slash < 0) s else s.substring(0, slash)
+            val path = if (slash < 0) "" else s.substring(slash)
+            val http = "http://$authority:8420$path"
+            val https = "https://$authority:8443$path"
+            // a typed scheme never reaches here, so TLS first is the rule for every name: `:443` is tried last,
+            // because a server behind a proxy on that door still answers there.
+            return if (reach == Reach.LAN) listOf(http, https) else listOf(https, http, "https://$s")
+        }
 
         /**
          * A host that is not an IP literal: it has to be looked up, so its answer belongs to the network the lookup

@@ -35,7 +35,7 @@ test('the view model records the pairing it just made, and offers to clear it', 
   const at = vm.indexOf('fun connect(');
   assert.ok(at >= 0, 'AppVm has no connect() to check');
   const body = vm.slice(at, vm.indexOf('fun pairWithPin(', at));
-  assert.match(body, /justConnected = candidate\.base/, 'connect() succeeds without recording the server it joined');
+  assert.match(body, /justConnected = reached\.base/, 'connect() succeeds without recording the server it joined');
   assert.match(vm, /connect\(candidate\.base, key, onResult\)/, 'pairWithPin() does not go through connect() any more');
 });
 
@@ -55,7 +55,7 @@ test('a successful request writes the connection state, and a failure clears it'
   assert.match(refresh, /onSuccess \{ connected = api\.base \}/, 'a successful guide load does not record the connection');
   assert.match(refresh, /onFailure \{[\s\S]*connected = null/, 'a failed guide load does not clear the connection');
   const connect = vm.slice(vm.indexOf('fun connect('), vm.indexOf('fun pairWithPin(', vm.indexOf('fun connect(')));
-  assert.match(connect, /connected = candidate\.base/, 'a successful connect does not record the connection');
+  assert.match(connect, /connected = reached\.base/, 'a successful connect does not record the connection');
 });
 
 test('both native clients send their own model name in the pair body', () => {
