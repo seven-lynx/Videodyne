@@ -11,6 +11,13 @@ here.
 
 ## [Unreleased]
 
+- **A Roku paint that throws names its file and line.** Build 52 said `[videodyne] paint failed: Type
+  Mismatch.` once on its first run and named nothing else, because the catch was read as an associative
+  array that carried `file` and a `backtrace` list: on the device a catch's backtrace is one string and
+  its reason is an `roString`, so the frame was dropped every time. `errorFrame()` now reads the first
+  `pkg:/source/x.brs(n)` out of that string and the console says
+  `[videodyne] paint failed: Type Mismatch. at view_library.brs(212)` (#557).
+
 - **The Roku package is built by the tree, and read back before it is handed over.** `node
   scripts\roku-pack.mjs` writes `roku/roku.zip` with a `/` on every entry and the manifest as its first
   entry, then reads the package it just wrote and refuses one an installer would turn down. The build

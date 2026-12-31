@@ -126,25 +126,52 @@ function listHas(list as dynamic, want as string) as boolean
     return false
 end function
 
-' Where a caught BrightScript error was thrown, as "api.brs(131)" a label can carry: the innermost frame
-' of the backtrace is the throwing line, and the error object's own file/line is the fallback. Empty when it
-' names neither, so a note never ends in a bare "at ".
+' Where a caught BrightScript error was thrown, as "view_library.brs(212)" a label can carry.
+'
+' A catch on the device is not the associative array this file used to read: its members are `number`,
+' `message`, `backtrace`, `rethrown`, `severity`, `internal`, `calledFunction` and `rethrow`, and the
+' backtrace is one string with `Function name() As Void` lines and `   file/line: pkg:/source/x.brs(212)`
+' lines under them. The innermost frame is the first `file/line` under the first function, which is the
+' line that threw; the error's own `file` and `line` are kept as the fallback for a shape that carries
+' them. Empty when it names neither, so a note never ends in a bare "at ".
 function errorWhere(e as dynamic) as string
-    at = fieldOf(e, "backtrace", invalid)
-    if type(at) = "roArray" and at.Count() > 0 then
-        frame = textOf(at[0])
-        if frame <> "" then return frame
-    end if
+    frame = errorFrame(fieldOf(e, "backtrace", ""))
+    if frame <> "" then return frame
     file = textOf(fieldOf(e, "file", ""))
     if file = "" then return ""
     return file.Replace("pkg:/source/", "") + "(" + textOf(fieldOf(e, "line", "")) + ")"
+end function
+
+' The first `pkg:/...brs(n)` a backtrace names, as a path a person can open. The backtrace arrives as one
+' string, so the frame is found between the text `pkg:/` and the `)` that closes the line number.
+function errorFrame(backtrace as dynamic) as string
+    bt = textOf(backtrace)
+    at = Instr(1, bt, "pkg:/")
+    if at = 0 then return ""
+    rest = Mid(bt, at + 5)
+    cut = Instr(1, rest, ")")
+    if cut = 0 then return ""
+    frame = Left(rest, cut)
+    if Len(frame) = 0 or Len(frame) > 60 then return ""
+    return frame.Replace("source/", "")
+end function
+
+' The text a caught error carries, from whichever key holds it: `message` on the device, and the same
+' reason under the older `err`/`text` names a test or a different shape may hand over. A member read of a
+' key a catch does not have answers invalid, so each read is safe and the first non-empty one wins.
+function errorOf(e as dynamic) as string
+    said = textOf(fieldOf(e, "message", ""))
+    if said <> "" then return said
+    said = textOf(fieldOf(e, "err", ""))
+    if said <> "" then return said
+    return textOf(fieldOf(e, "text", ""))
 end function
 
 ' What a caught error says, and where it was thrown, on one line a note can carry: "Member function not
 ' found in BrightScript Component or interface. (RuntimeError) at api.brs(207)". Empty when the error
 ' names neither, so a caller never ends its sentence on a bare " at ".
 function errorText(e as dynamic) as string
-    said = textOf(fieldOf(e, "message", "")).Trim()
+    said = errorOf(e).Trim()
     where = errorWhere(e)
     if said = "" then return where
     if where = "" then return said
