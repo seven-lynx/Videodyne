@@ -1,0 +1,14 @@
+# frame-file-read-before-replace
+
+`utilFrame()` in `roku/source/util.brs` replaced `pkg:/source/` on a value and joined a bare `(` behind
+it, throwing the read away; a device `roString` filename then joined as `[object Object]`. The cases in
+`test/roku-paint-line.test.js` build the frames with `BrsString` members and load the real `textOf()`
+and `fieldOf()`, and `test/roku-brs.mjs` types a device string as `roString`, answers `DoesExist()` on an
+associative array, and walks a list with `for each`.
+
+Owns: `roku/source/util.brs`, `test/roku-brs.mjs`, `test/roku-paint-line.test.js`
+
+Done means: a frame answers `layout.brs(140)` from an `roString` filename, and the case that reads it is
+green only against a `utilFrame()` that checks the file it read.
+
+Verify: node --test test/roku-paint-line.test.js
