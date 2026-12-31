@@ -11,6 +11,12 @@ here.
 
 ## [Unreleased]
 
+- **Every Roku paint failure reaches the console, not just the first one.** The line was printed inside
+  `if msg <> m.paintFail then`, so a screen that threw twice said its reason once and then went quiet -
+  which is what build 52's first run did with the one sentence `[videodyne] paint failed: Type
+  Mismatch.` The print now sits in the catch's own body, so each throw is one line on the console, and
+  the status label keeps the last one.
+
 - **A Roku paint that throws names its file and line.** Build 52 said `[videodyne] paint failed: Type
   Mismatch.` once on its first run and named nothing else, because the catch was read as an associative
   array that carried `file` and a `backtrace` list: on the device a catch's backtrace is one string and

@@ -96,3 +96,18 @@ test('render() prints the line it built, and the screen says the same line', () 
   assert.match(render[0], /m\.status\.text = "Videodyne could not draw a frame: " \+ msg/,
     'the screen no longer says the reason it could not draw');
 });
+
+test('every paint failure reaches the console, not only the first distinct one', () => {
+  // Build 52's first run printed one line and then went silent for every throw after it: the print sat
+  // inside `if msg <> m.paintFail then`, so a second failure on the same screen was swallowed. The console
+  // is the only record a first-run viewer cannot retry by hand, so the print is outside that test.
+  const view = read('roku/source/view.brs');
+  const render = view.match(/^sub render\(\)[\s\S]*?\nend sub/m);
+  assert.ok(render, 'source/view.brs has no render()');
+  const lines = render[0].split('\n');
+  const printAt = lines.findIndex((line) => line.includes('print paintFailureLine('));
+  assert.ok(printAt >= 0, 'render() no longer prints the paint failure');
+  const indent = lines[printAt].match(/^\s*/)[0].length;
+  // The catch's own body sits four spaces in; anything deeper than that is inside an `if` that can skip it.
+  assert.equal(indent, 8, `the console line is nested ${indent} spaces in, so a repeated failure says nothing`);
+});

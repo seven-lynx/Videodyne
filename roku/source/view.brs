@@ -6,20 +6,20 @@
 sub render()
     perfRenderBegin()
     ' A paint that throws used to leave the last frame up for good with nothing said about it. It is caught
-    ' here, printed with the line it came from, and put on the scene's own plain label once per distinct
-    ' message - a black screen with no sentence on it is the failure this build exists to make impossible.
+    ' here, printed with the line it came from, and put on the scene's own plain label. The line is printed
+    ' on every failure, not once per distinct message: build 52's first run said Type Mismatch once and the
+    ' second throw on the same screen was silent, and a console that goes quiet after the first frame is a
+    ' television nobody can diagnose.
     try
         renderNow()
         m.paintFail = ""
     catch e
         msg = errorText(e)
         print paintFailureLine(msg)
-        if msg <> m.paintFail then
-            m.paintFail = msg
-            if m.status <> invalid then
-                m.status.text = "Videodyne could not draw a frame: " + msg
-                m.status.visible = true
-            end if
+        m.paintFail = msg
+        if m.status <> invalid then
+            m.status.text = "Videodyne could not draw a frame: " + msg
+            m.status.visible = true
         end if
     end try
     perfRenderEnd()
