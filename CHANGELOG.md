@@ -11,6 +11,10 @@ here.
 
 ## [Unreleased]
 
+- **The project has a code of conduct, and the page you report a bug from links it.** It says what
+  is welcome here, what is not, how to report something that falls short - privately, if that is what
+  it needs - and what happens next. `CONTRIBUTING.md` links it under *How we treat each other*.
+
 - **The project now says, in one page, what it asks of you: nothing beyond the MIT license.** `TERMS.md`
   is a draft for review, written from what the code actually does - self-hosted, no account, no
   payment, no hosted service - with each clause that needs a decision marked **owner to confirm**
