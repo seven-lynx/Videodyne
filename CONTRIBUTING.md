@@ -18,6 +18,9 @@ Piper (announcement voices) and yt-dlp are optional for local development; witho
 
 The Android TV app lives in `android/` (JDK 17+, Android SDK): `./gradlew assembleDebug` and `./gradlew :app:test`. The module builds two flavors, `phone` and `tv`, so there is no `testDebugUnitTest` task — `:app:test` runs the unit tests of all four variants. Gradle finds the SDK through `ANDROID_HOME` or `android/local.properties` (`sdk.dir`); neither is in the tree, so a fresh clone names one.
 
+## How we treat each other
+Everyone here is welcome regardless of experience or background. [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) states what that means in practice, how to report something that falls short, and how a report is handled.
+
 ## Pull requests
 - Keep changes focused, and add or update a test where it makes sense (`test/`).
 - `npm test` must pass; CI runs it and builds the image for amd64 and arm64.
