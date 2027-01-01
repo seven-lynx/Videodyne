@@ -17,9 +17,9 @@ here.
   elsewhere - Alt+Space, the taskbar's own menu - writes what it was told back to the profile. Minimal mode is the small
   window a desktop media player offers: the native frame stays, the guide and the app's own bars go, and
   the window is a locked 16:9 picture with the playback bar - it opens at 720x405, remembers a size the
-  viewer drags it to, and restores the normal window's own size when it is left. Both are in the
-  right-click menu of the window's title bar and in the tray menu. `desktop/window-mode.js` holds the
-  rules and `desktop/main.js` the window.
+  viewer drags it to, and restores the normal window's own size when it is left. Ctrl+Shift+M toggles
+  minimal mode and Ctrl+Shift+T always on top; both sit in the right-click menu of the window's title bar
+  and in the tray menu. `desktop/window-mode.js` holds the rules and `desktop/main.js` the window.
 
 - **Skip Ads is on the page beside the transport, not only inside the player box.** The web UI - the page
   the desktop app wraps, the page a Raspberry Pi shows, and the page a phone loads - drew its Skip Ads

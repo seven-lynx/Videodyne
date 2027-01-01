@@ -94,7 +94,7 @@ test('the title bar right-click menu and the tray both carry the switch', () => 
   const main = read('desktop/main.js');
   assert.match(main, /win\.on\('system-context-menu', \(event\) => \{ event\.preventDefault\(\); buildWindowMenu\(\)\.popup\(\{ window: win \}\); \}\)/,
     'the system menu is replaced, not doubled');
-  assert.match(main, /label: 'Always on top', type: 'checkbox', checked: win\.isAlwaysOnTop\(\), click: \(item\) => setAlwaysOnTop\(item\.checked\) \}/,
+  assert.match(main, /label: 'Always on top', type: 'checkbox', checked: win\.isAlwaysOnTop\(\), accelerator: MODE_KEYS\.alwaysOnTop, click: \(item\) => setAlwaysOnTop\(item\.checked\) \}/,
     'the row reads the window and writes through the one setter');
   const tray = main.slice(main.indexOf('function updateTray()'), main.indexOf('// The tray\'s own image'));
   assert.match(tray, /label: 'Always on top', type: 'checkbox'/, 'the tray carries the same switch');
@@ -102,3 +102,54 @@ test('the title bar right-click menu and the tray both carry the switch', () => 
   assert.match(main, /win\.on\('always-on-top-changed',/, 'a window told from elsewhere writes what it was told');
 });
 
+
+test('minimal mode opens small and 16:9, and a normal start does not', () => {
+  const main = read('desktop/main.js');
+  assert.match(main, /const startMode = windowMode\.minimalOnStart\(st\) \? 'minimal' : 'normal';/, 'the start is the rule, not a branch');
+  assert.match(main, /width: startSize\.width, height: startSize\.height/, 'the window is built at its mode size');
+  assert.match(main, /if \(startMode === 'minimal'\) win\.setAspectRatio\(windowMode\.ASPECT\.width \/ windowMode\.ASPECT\.height\)/,
+    'and a small window is locked to the picture shape');
+  assert.match(main, /if \(st\.max && startMode === 'normal'\) win\.maximize\(\)/, 'a maximized profile still fills, unless it is opening small');
+});
+
+test('entering minimal mode writes the normal size before it moves anything, and leaving restores it', () => {
+  const main = read('desktop/main.js');
+  const body = main.slice(main.indexOf('function setMinimal(on)'), main.indexOf('const toggleMinimal'));
+  const enter = body.indexOf("windowMode.remember({ ...st, min: true }, 'normal', win.getNormalBounds())");
+  const shrink = body.indexOf('win.setSize(size.width, size.height, false)');
+  assert.ok(enter > 0 && shrink > enter, 'the normal size is saved first, then the window moves');
+  assert.match(body, /win\.setAspectRatio\(windowMode\.ASPECT\.width \/ windowMode\.ASPECT\.height\);\n  \} else \{/, 'entering locks the shape');
+  assert.match(body, /const left = windowMode\.restoreOnLeave\(st\);\n\s*save\(left\.profile\);\n\s*size = left\.size;\n\s*win\.setAspectRatio\(0\);/, 'leaving unlocks it and restores the saved size');
+  assert.match(body, /tellWindow\(\);/, 'the page hears which mode the window is in');
+});
+
+test('a small window remembers its size without writing over the normal one', () => {
+  const main = read('desktop/main.js');
+  assert.match(main, /if \(win\.isDestroyed\(\) \|\| modeOf\(\) !== 'minimal' \|\| win\.isMaximized\(\) \|\| win\.isFullScreen\(\)\) return;\n\s*save\(windowMode\.remember\(load\(\), 'minimal', win\.getBounds\(\)\)\);/,
+    'only while small, and only through the rule');
+  assert.match(main, /if \(modeOf\(\) === 'minimal'\) \{ rememberMinSize\(\); return; \}/, 'closing small does not write the normal size');
+  assert.match(main, /save\(\{ \.\.\.windowMode\.remember\(load\(\), 'normal', b\), max: win\.isMaximized\(\) \}\);/, 'closing normal keeps writing what it always wrote');
+});
+
+test('the page hides its own guide on the state the shell pushes, never in a browser tab', () => {
+  const main = read('desktop/main.js');
+  assert.match(main, /minimal: !!win && !win\.isDestroyed\(\) && modeOf\(\) === 'minimal'/, 'the snapshot carries the mode');
+  const app = read('public/app.js');
+  assert.match(app, /document\.body\.classList\.toggle\('minimal', winState\.minimal === true\);/, 'the page draws the class from the state');
+  const css = read('public/style.css');
+  for (const sel of ['.top', '.toolbar', '.guide', '.keys', '.skipdock']) {
+    assert.ok(css.includes(`body.minimal ${sel}`), `${sel} is hidden in minimal mode`);
+  }
+  assert.match(css, /body\.minimal \.player \{[^}]*width: 100vw; height: 100vh/, 'and the picture is what is left');
+});
+
+test('the two window-mode keys are Ctrl chords, which the page never takes for a player key', () => {
+  const main = read('desktop/main.js');
+  assert.match(main, /MODE_KEYS = Object\.freeze\(\{ minimal: 'CmdOrCtrl\+Shift\+M', alwaysOnTop: 'CmdOrCtrl\+Shift\+T' \}\)/, 'the two chords, in one place');
+  assert.match(main, /click: \(item\) => setMinimal\(item\.checked\) \},\n    \{ type: 'separator' \},\n    \{ label: 'Minimize'/, 'the title bar menu carries both');
+  assert.match(main, /label: 'Minimal mode', type: 'checkbox', checked: windowMode\.minimalOnStart\(load\(\)\), accelerator: MODE_KEYS\.minimal/, 'and the menu bar carries them with the keys');
+  const app = read('public/app.js');
+  assert.match(app, /if \(e\.ctrlKey \|\| e\.metaKey \|\| e\.altKey\) return;/, 'the page returns on a Ctrl press before its map is read');
+  const keymap = read('public/keymap.js');
+  assert.ok(!/Ctrl\+Shift\+[MT]/.test(keymap), 'and the map holds no Ctrl chord of its own');
+});

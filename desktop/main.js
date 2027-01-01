@@ -109,7 +109,8 @@ function setAlwaysOnTop(on) {
 function buildWindowMenu() {
   if (!win || win.isDestroyed()) return Menu.buildFromTemplate([]);
   return Menu.buildFromTemplate([
-    { label: 'Always on top', type: 'checkbox', checked: win.isAlwaysOnTop(), click: (item) => setAlwaysOnTop(item.checked) },
+    { label: 'Always on top', type: 'checkbox', checked: win.isAlwaysOnTop(), accelerator: MODE_KEYS.alwaysOnTop, click: (item) => setAlwaysOnTop(item.checked) },
+    { label: 'Minimal mode', type: 'checkbox', checked: modeOf() === 'minimal', accelerator: MODE_KEYS.minimal, click: (item) => setMinimal(item.checked) },
     { type: 'separator' },
     { label: 'Minimize', click: () => win.minimize() },
     { label: 'Maximize', click: () => (win.isMaximized() ? win.unmaximize() : win.maximize()) },
@@ -125,11 +126,58 @@ function buildWindowMenu() {
 // stop every channel gets from the menu's Quit. `exitPress` holds the rule, this holds the clock.
 let quitArmedAt = 0;
 let quitTimer = null;
+// ---- Window modes: two keys, and no clash -----------------------------------------------------------
+// Ctrl+Shift+M is minimal mode and Ctrl+Shift+T always on top. The page's own map (`public/keymap.js`)
+// answers a bare key, and its listener returns on every `ctrlKey` press before the map is read
+// (`public/app.js`, the keydown guard), so a Ctrl chord never reaches a player action. The shell takes the
+// two chords the way it takes F11 and Ctrl+R - a menu accelerator - and the menu bar is hidden
+// (`autoHideMenuBar`), so Alt still reaches the page's own menu handling.
+const MODE_KEYS = Object.freeze({ minimal: 'CmdOrCtrl+Shift+M', alwaysOnTop: 'CmdOrCtrl+Shift+T' });
+
 const windowSnapshot = () => ({
   kiosk: kioskOnStart(load()),
   fullscreen: !!win && !win.isDestroyed() && win.isFullScreen(),
+  minimal: !!win && !win.isDestroyed() && modeOf() === 'minimal', // the page hides its guide on this
   confirm: quitArmedAt > 0,
 });
+
+// ---- minimal mode: the picture and the transport, nothing else --------------------------------------
+// The small window a desktop media player offers (VLC's, Windows Media Player's): the native frame stays,
+// so it can be dragged and closed the way every window is; the app's guide and bars go, which is the
+// page's own class (`public/style.css`, `body.minimal`, driven by `windowSnapshot().minimal`); and the
+// window is the channel's own shape - 16:9, locked with `setAspectRatio`, so a drag cannot letterbox the
+// picture. The normal window's size is written before the small one moves anything, so leaving restores
+// it exactly (`desktop/window-mode.js` holds what is saved and what is restored).
+const modeOf = () => (win && !win.isDestroyed() && windowMode.minimalOnStart(load()) ? 'minimal' : 'normal');
+
+function setMinimal(on) {
+  if (!win || win.isDestroyed()) return;
+  const was = modeOf();
+  const next = on && was !== 'minimal' ? 'minimal' : 'normal';
+  if (next === was) return;
+  const st = load();
+  let size;
+  if (next === 'minimal') {
+    // entering: the normal size is written first, and `minSize` is left as it was
+    save({ ...windowMode.remember({ ...st, min: true }, 'normal', win.getNormalBounds()), min: true });
+    size = windowMode.sizeFor('minimal', load());
+    win.setAspectRatio(windowMode.ASPECT.width / windowMode.ASPECT.height);
+  } else {
+    // leaving: the size the viewer had before the small window, and the aspect lock with it
+    const left = windowMode.restoreOnLeave(st);
+    save(left.profile);
+    size = left.size;
+    win.setAspectRatio(0);
+  }
+  if (win.isMaximized()) win.unmaximize(); // a setSize on a maximized window is a request it ignores
+  win.setSize(size.width, size.height, false);
+  if (log) log.write(`[window] ${next === 'minimal' ? 'minimal' : 'back'} ${size.width}x${size.height}`);
+  tellWindow();
+  buildWindowMenu();
+  updateTray();
+}
+const toggleMinimal = () => { try { setMinimal(modeOf() !== 'minimal'); } catch (e) { if (log) log.write(`[window] ${(e && e.message) || e}`); } };
+
 const tellWindow = () => { if (win && !win.isDestroyed()) win.webContents.send('videodyne:window', windowSnapshot()); };
 const disarmExit = () => { quitArmedAt = 0; clearTimeout(quitTimer); quitTimer = null; };
 
@@ -196,14 +244,19 @@ function startCec() {
 
 function create() {
   const st = load();
+  // Which window opens: the profile's own answer, so a viewer who left it small gets it small - and under
+  // TV mode it is never small, because a full screen has no guide to hide (`desktop/window-mode.js`).
+  const startMode = windowMode.minimalOnStart(st) ? 'minimal' : 'normal';
+  const startSize = windowMode.sizeFor(startMode, st);
   win = new BrowserWindow({
-    width: st.w || 1280, height: st.h || 760, backgroundColor: '#0b0d12', title: 'Videodyne', autoHideMenuBar: true,
+    width: startSize.width, height: startSize.height, backgroundColor: '#0b0d12', title: 'Videodyne', autoHideMenuBar: true,
     // the saved window mode decides before the first paint, so a floating window never flashes in the stack
     alwaysOnTop: windowMode.alwaysOnTop(st),
     icon: path.join(__dirname, 'build', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
-  if (st.max) win.maximize();
+  if (st.max && startMode === 'normal') win.maximize();
+  if (startMode === 'minimal') win.setAspectRatio(windowMode.ASPECT.width / windowMode.ASPECT.height);
   // The right-click menu of the title bar and the tray read `buildWindowMenu`/`updateTray`, and both are
   // built from the window's own state rather than a copy of it - so `setAlwaysOnTop` above is the only
   // writer, and the profile is the only memory.
@@ -229,8 +282,21 @@ function create() {
     save({ ...load(), aot: !!on });
     updateTray();
   });
-  const remember = () => { if (win.isDestroyed()) return; const b = win.getNormalBounds(); save({ ...load(), w: b.width, h: b.height, max: win.isMaximized() }); };
-  win.on('close', remember);
+  // A size the viewer gives a small window is the size it comes back at - and never the normal window's,
+  // which the `close` handler keeps under its own keys. A minimal window that has never been touched has none.
+  const rememberMinSize = () => {
+    if (win.isDestroyed() || modeOf() !== 'minimal' || win.isMaximized() || win.isFullScreen()) return;
+    save(windowMode.remember(load(), 'minimal', win.getBounds()));
+  };
+  win.on('resize', rememberMinSize); // while small, live: a size dragged to is the size the next start opens at
+  // A normal window remembers where it was, as it always has - and it remembers under the mode's own keys,
+  // so a small window can never write its size over the one leaving minimal mode restores.
+  win.on('close', () => {
+    if (win.isDestroyed()) return;
+    if (modeOf() === 'minimal') { rememberMinSize(); return; }
+    const b = win.getNormalBounds();
+    save({ ...windowMode.remember(load(), 'normal', b), max: win.isMaximized() });
+  });
   // a window that carries the server hides instead of closing: the guide keeps airing for the TVs,
   // but this window's own viewer leaves first - hiding alone left the stream playing, sound and all
   win.on('close', (e) => {
@@ -536,6 +602,7 @@ function updateTray() {
     // right-click menu carries (`buildWindowMenu`), read from the window so they cannot disagree.
     { label: 'Always on top', type: 'checkbox', checked: !!win && !win.isDestroyed() && win.isAlwaysOnTop(),
       click: (item) => setAlwaysOnTop(item.checked) },
+    { label: 'Minimal mode', type: 'checkbox', checked: modeOf() === 'minimal', click: (item) => setMinimal(item.checked) },
     { label: 'Open in browser', click: () => shell.openExternal(`http://127.0.0.1:${st.port}/`) },
     { label: 'Server status…', click: showStatus },
     { label: 'Restart server…', click: restartServer },
@@ -885,8 +952,12 @@ function buildMenu() {
       { label: 'Fullscreen', accelerator: 'F11', click: () => win && !win.isDestroyed() && win.setFullScreen(!win.isFullScreen()) },
       // Always on top, saved in the profile and offered where a window's own right-click menu is too
       // (`buildWindowMenu`, on Windows) - the menu bar and the tray both read the window's state.
-      { label: 'Always on top', type: 'checkbox', checked: windowMode.alwaysOnTop(load()),
+      { label: 'Always on top', type: 'checkbox', checked: windowMode.alwaysOnTop(load()), accelerator: MODE_KEYS.alwaysOnTop,
         click: (item) => setAlwaysOnTop(item.checked) },
+      // Minimal mode: the picture and the transport, in the native frame (`setMinimal`). The accelerator is
+      // on this row and the title bar's copy, because a hidden menu bar shows no key beside a row either.
+      { label: 'Minimal mode', type: 'checkbox', checked: windowMode.minimalOnStart(load()), accelerator: MODE_KEYS.minimal,
+        click: (item) => setMinimal(item.checked) },
       // The guide, the toolbar and the footer are laid out for 1080p, so a 4K panel draws every one of them
       // at half the size it was designed at. On by default - a television is the screen this is for - and
       // this row is what turns it off (`desktop/window.js`).
