@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -82,6 +83,7 @@ import com.videodyne.Pairing
 import com.videodyne.Programme
 import com.videodyne.R
 import com.videodyne.SkipPill
+import com.videodyne.SkipPlacement
 import com.videodyne.Themes
 import com.videodyne.TvInset
 import com.videodyne.VodRules
@@ -699,24 +701,31 @@ private fun Osd(vm: AppVm, t: WbtvTheme, u: Float) {
  *
  * It does not live in the banner. `Osd()` draws for five seconds after a key and then returns, so a pill
  * inside it went away while the break ran on, and the only press left was a held OK nobody was told
- * about. `SkipPill.visible` is the rule - `canSkip`, a channel rather than a film, and no screen over the
- * picture - and it takes no banner window in either direction. The press stays the held OK
+ * about. `SkipPill.state` is the rule - the server's `canSkip`, a channel rather than a film, no screen over
+ * the picture, and the dimmed ending state while the picture is still inside a break the answer closed -
+ * and it takes no banner window in either direction. The press stays the held OK
  * `AppVm.playerKey` already answers: nothing under the picture holds Compose focus, so a ring of its own
  * is `167-skip-ads-button-parity/02-tv-skip-focus`, which waits on the owner.
  */
 @Composable
 private fun SkipPillLayer(vm: AppVm, t: WbtvTheme, u: Float) {
     val covered = vm.guideVisible || vm.showSettings
-    if (!SkipPill.visible(vm.canSkip, vm.playingId != null && vm.playingVod == null, covered)) return
+    val state = vm.skipPill
+    if (!SkipPill.visible(state)) return
+    val live = state == SkipPill.State.ENABLED
+    // the same arithmetic the phone uses, at the television's scale: bottom-right of the safe area, and a
+    // pill that is a finger tall whatever the u scale says (a D-pad press is not a finger, but the row must
+    // not shrink under a 1080p scale either)
     Box(Modifier.fillMaxSize()) {
         Row(
-            Modifier.align(Alignment.TopEnd).padding(top = 24.dp * u, end = 48.dp * u)
-                .clip(RoundedCornerShape(50)).background(t.sel.copy(alpha = .78f))
+            Modifier.align(Alignment.BottomEnd).padding(bottom = 40.dp * u, end = 48.dp * u)
+                .heightIn(min = SkipPlacement.HEIGHT_DP.dp)
+                .clip(RoundedCornerShape(50)).background(t.sel.copy(alpha = if (live) .78f else .45f))
                 .padding(horizontal = 18.dp * u, vertical = 8.dp * u),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp * u),
         ) {
-            Text("Skip ads", color = t.selTxt, fontSize = (18 * u).sp, fontWeight = FontWeight.Bold)
+            Text(SkipPill.label(state), color = if (live) t.selTxt else t.selTxt.copy(alpha = .7f), fontSize = (18 * u).sp, fontWeight = FontWeight.Bold)
             Text(SkipPill.hint(focusable = false), color = t.selTxt.copy(alpha = .85f), fontSize = (12 * u).sp)
         }
     }

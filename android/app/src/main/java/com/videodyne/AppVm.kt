@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.Uri
+import android.util.Log
 import android.view.KeyEvent
 import androidx.annotation.OptIn
 import androidx.compose.runtime.getValue
@@ -172,6 +173,20 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     // ---- a file on screen, and the advert break that may be skippable ------------
     var playingVod by mutableStateOf<Vod?>(null)
     var canSkip by mutableStateOf(false)
+    /** The last airing answer and its age: a failed question keeps the pill on a break that is still playing. */
+    private var airing by mutableStateOf(AiringState())
+    /** The clock a failure's hold is measured on; the VM's own, so a JVM test can read the rule directly. */
+    private val airingClock: () -> Long = { android.os.SystemClock.elapsedRealtime() }
+    /**
+     * What the Skip ads pill is right now, read by the phone on every pass: the server's `canSkip` while it
+     * stands, the dimmed ending state while the picture is still inside a break the answer closed, and
+     * nothing otherwise (`SkipPill.state`). Compose reads this, so the age of the answer is read with it.
+     */
+    val skipPill: SkipPill.State
+        get() {
+            val now = airingClock()
+            return airing.pill(onChannel = playingId != null && playingVod == null, covered = false, behindSec = behindSec, nowMs = now)
+        }
     /** Whether the rotation on air may be cut to its next track: the server's answer, never a clock of ours. */
     var canNext by mutableStateOf(false)
     /** A question about the airing is in flight; set by the one worker that asks, read by `AiringPoll.due`. */
@@ -782,8 +797,18 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         airingPending = true
         val answer = runCatching { api.airing(id) }.getOrNull()
         airingPending = false
+        if (answer == null) {
+            // A question that failed is not a "no". Keep the last answer while the hold stands and say so
+            // in the log - never the key, never the address, only the channel and the reason.
+            airing = airing.next(null, airingClock())
+            Log.w(TAG, "airing question failed for channel $id; holding the last answer (${airing.failed})")
+        } else {
+            airing = airing.next(answer, airingClock())
+        }
         if (playingId == id) {
-            canSkip = answer?.canSkip == true
+            val now = airingClock()
+            val onChannel = playingVod == null
+            canSkip = SkipPill.visible(airing.pill(onChannel = onChannel, covered = false, behindSec = behindSec, nowMs = now))
             canNext = NextSong.offered(answer)
         }
     }
@@ -799,6 +824,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         paused = false; behindSec = 0.0
         canNext = false
         canSkip = false // the last channel's break is not this one's
+        airing = AiringState() // nor is its answer: a stale "yes" must not put the pill on a new tune
         askAiring(AiringPoll.Reason.TUNE) // and this channel's answer, now rather than at the loop's next turn
         liveSpeed.held = false
         val file = catalogFile
@@ -885,6 +911,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         stopStream()
         playingId = null
         canSkip = false
+        airing = AiringState()
         canNext = false
     }
 
@@ -2467,6 +2494,8 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     }
 
     companion object {
+        /** The logcat tag: the tag alone is the line, and never the key or the address. */
+        private const val TAG = "Videodyne/Airing"
         const val SPAN_MIN = 200.0 // minutes of guide visible at once
         const val PAGE = 8
         /** The page `/api/ondemand` answers unless a caller asks for another (`src/ondemand.js`). */

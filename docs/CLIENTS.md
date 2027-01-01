@@ -302,11 +302,21 @@ an AirPlay display could not be run from this Windows machine and remains the ph
   metadata; a tap there still tunes, so both apps ask the same question of the same state.
 - **Skip Ads is a control over the picture while a break is on air.** The pill is drawn from `canSkip` and
   nothing else (`GET /api/channels/:id/airing`, polled every three seconds while a channel plays), so it can
-  never appear over a program, over a channel whose advert switch is off, or in the last two seconds of a
-  break; the press posts `/api/channels/:id/skip` and cuts the break for every viewer of that channel. A
+  never appear over a program or over a channel whose advert switch is off; the press posts
+  `/api/channels/:id/skip` and cuts the break for every viewer of that channel. A
   remote with a next key skips without holding anything. **The phone draws the same pill over the picture**,
   outside its transport, and a tap cuts the break - the same answer, so a phone and a television cannot
-  disagree about whether a break may be cut. **The web page draws it beside the transport as well as over
+  disagree about whether a break may be cut. On the phone it is a 48 dp button drawn after the transport
+  so no panel covers it: in portrait inside the picture pane at its bottom-right corner - the guide is
+  below the pane, so a pill against the window would sit over the guide, and the pane's own bounds move
+  it with a short pane - and in landscape full screen at the bottom-right of the safe area above the
+  navigation bar. **A
+  question that fails does not take the pill down**: the last answer stands for one poll plus the request's
+  own time and the failure is logged, so a slow or refused request cannot read as "no break". **The last
+  seconds of a break stay on screen**: `canSkip` closes two seconds before the break ends on the schedule,
+  and every viewer is seconds behind it, so while the picture is still inside the break the pill stays,
+  dimmed, reading **Ad break ending**; a press there cannot cut anything and says so. **The web page draws
+  it beside the transport as well as over
   the picture**: inside the player box only in the player's full screen, and at the bottom right of the page
   above the keys bar otherwise, so a phone whose browser will not grant element fullscreen still has the
   button. A music or radio rotation adds **Next song** beside it, drawn
