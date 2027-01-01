@@ -126,3 +126,7 @@ services handles the request under its own privacy policy.
 Questions about this policy can be raised in the project's issue tracker at
 <https://github.com/seven-lynx/Videodyne/issues>. Changes are made in `docs/PRIVACY.md` and appear
 in the repository's history.
+
+This policy is the statement about data. What the software asks of you in exchange for using it -
+which is nothing beyond the MIT license, since there is no account, no payment and no hosted
+service - is in [TERMS.md](../TERMS.md).
