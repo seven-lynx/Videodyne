@@ -1,7 +1,7 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import Fastify from 'fastify';
 import { openDb } from '../src/db.js';
@@ -13,7 +13,7 @@ import { artReply } from '../src/art.js';
 // a 500 - the tile a client cannot fill is its own fallback, and the server made no promise it kept.
 
 function artFixture(prefix = 'videodyne-remote-art-') {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  const dir = fs.mkdtempSync(path.join(tempDir(), prefix));
   const db = openDb(dir);
   const lib = Number(db.prepare("INSERT INTO libraries(name,path,type) VALUES('Films','starter://pack','starter')").run().lastInsertRowid);
   const image = (url) => Number(db.prepare("INSERT INTO items(library_id,kind,path,title,poster) VALUES (?,'movie',?,?,?)")

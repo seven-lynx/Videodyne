@@ -1,13 +1,13 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 
 // A config directory of its own before anything that reads `cfg` is imported, so `saveLogo` writes into
 // a temp folder and never into the owner's: `src/logos.js` pulls `config.js`, which settles its paths at
 // import time, so everything below is a dynamic import. Same shape as `test/adpacks.test.js`.
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'videodyne-marks-'));
+const dir = tempDir('videodyne-marks-');
 process.env.VIDEODYNE_CONFIG = dir;
 test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 

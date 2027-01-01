@@ -49,6 +49,14 @@ never rides a tag (`SIGN/S2`, ruling 27).
 One row per platform in `docs/platforms.json`. Every cell names the path or the command behind it,
 so a reader can check the claim instead of believing it.
 
+The `state` in `docs/platforms.json` is the badge word that platform shows under the README's
+*Status* heading - "where it ships" - so it is a claim about a release, not about whether the client
+exists in the tree. `live` means the platform ships a release a person can install and update from
+that release, and `beta` means it is built and run but has no release channel yet. Roku and the
+Android phone read `beta` for that reason: the code runs, and sideload-only is the position the ruling
+above states, so neither has a release of its own to be live from. The Raspberry Pi has read `beta`
+for the same kind of reason since its packages stopped short of real hardware.
+
 | Platform | Artifact | Signed | Store | Install proof | Update path | Rollback | Copy from |
 |---|---|---|---|---|---|---|---|
 | `desktop` / Windows | `Videodyne-Desktop-<version>-win-setup.exe` and `-win-portable.exe`, built by `packaging/build.mjs` | No - the SignPath application was rejected 2026-12-22, so SmartScreen warns; the tree's `README.md` states it | None: sideload-only, per the 2026-12-31 ruling; the one store build, `packaging/electron-builder.yml`, is made by hand and never rides a tag | `npm test` plus `node tools/installer-check.mjs`; the hand proof on a clean machine is `141-installer-check-isolation/03` | `latest.yml`, written by `.github/workflows/desktop.yml` and read by `desktop/update.js` | Uninstall, then install the previous `desktop-v*` release | `dist` of the `desktop-v*` release the tag built |

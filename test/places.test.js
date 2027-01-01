@@ -1,7 +1,7 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { CATALOGUE_FILE, PLAYLISTS_URL, loadPlaces, parsePlaces, placeByCode, playlistUrl } from '../src/places.js';
 
@@ -66,7 +66,7 @@ test("the catalogue is iptv-org's own index of the playlists that exist", () => 
 });
 
 test('the catalogue is fetched once and read from the config dir after that', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-places-'));
+  const dir = tempDir('wbtv-places-');
   let hits = 0;
   const doFetch = async () => { hits++; return { ok: true, status: 200, text: async () => DOC }; };
   const first = await loadPlaces({ doFetch, dir });
@@ -83,7 +83,7 @@ test('the catalogue is fetched once and read from the config dir after that', as
 });
 
 test('a fetch that fails answers the copy on disk and says it is stale', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-places-stale-'));
+  const dir = tempDir('wbtv-places-stale-');
   await loadPlaces({ doFetch: async () => ({ ok: true, status: 200, text: async () => DOC }), dir });
   const stale = await loadPlaces({ doFetch: async () => { throw new Error('offline'); }, dir, refresh: true });
   assert.equal(stale.stale, true);
@@ -91,7 +91,7 @@ test('a fetch that fails answers the copy on disk and says it is stale', async (
 });
 
 test('with nothing on disk a failed fetch is an error that names what it read', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-places-none-'));
+  const dir = tempDir('wbtv-places-none-');
   await assert.rejects(() => loadPlaces({ doFetch: async () => ({ ok: false, status: 503, text: async () => '' }), dir }),
     /could not read the iptv-org playlist index \(HTTP 503\)/);
   assert.equal(fs.readdirSync(dir).length, 0, 'a failed fetch left a file behind');

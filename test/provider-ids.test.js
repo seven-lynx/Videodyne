@@ -1,7 +1,7 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { openDb } from '../src/db.js';
 import { nfoProviderIds, parseProviderIds, scanLibrary } from '../src/scanner.js';
@@ -30,7 +30,7 @@ test('an NFO carries the same provider ids through uniqueid and prefixed element
 });
 
 test('a scan stores name ids as fallback, lets NFO ids win, and leaves a plain file as before', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'videodyne-provider-ids-'));
+  const dir = tempDir('videodyne-provider-ids-');
   const root = path.join(dir, 'Films');
   const write = (rel, text = '') => {
     const full = path.join(root, rel);
@@ -67,7 +67,7 @@ test('a scan stores name ids as fallback, lets NFO ids win, and leaves a plain f
 });
 
 test('a show folder tag reaches its episodes as the fallback', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'videodyne-provider-show-'));
+  const dir = tempDir('videodyne-provider-show-');
   const root = path.join(dir, 'Shows');
   const episode = path.join(root, 'A Show (2020) {tvdb-81189}', 'Season 1', 'A Show S01E01.mkv');
   fs.mkdirSync(path.dirname(episode), { recursive: true });

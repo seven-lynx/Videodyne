@@ -1,13 +1,13 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { openDb, setSettings } from '../src/db.js';
 import { inferChannels, CHANNEL_COLUMNS } from '../src/channels.js';
 
 const fresh = () => {
-  const db = openDb(fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-grp-')));
+  const db = openDb(tempDir('wbtv-grp-'));
   setSettings(db, { minChannelMinutes: 1, movieStudioMinFilms: 1 });
   let n = 0;
   const lib = (name, type, group = null, mode = 'inferred') => Number(db.prepare('INSERT INTO libraries(name,path,type,channel_group,group_mode) VALUES(?,?,?,?,?)').run(name, `/mnt/${name}-${n++}`, type, group, mode).lastInsertRowid);

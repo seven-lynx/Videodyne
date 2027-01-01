@@ -20,6 +20,7 @@
 // tree the packer writes and is skipped, and only the `source/` and `components/` directories the
 // package guard reads are walked at all.
 
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -114,7 +115,7 @@ test('a component shares no definition with the scripts it loads', () => {
 test('the scanner sees a repeat the packer would stop on', () => {
   // The two cases above are red only while a clash exists, and a scanner that found nothing at all would
   // pass them both on any tree. This one gives it the shape the device rejected and reads the answer back.
-  const file = path.join(fs.mkdtempSync(path.join(process.env.TEMP || '/tmp', 'brs-dup-')), 'clash.brs');
+  const file = path.join(tempDir('brs-dup-'), 'clash.brs');
   fs.writeFileSync(file, [
     'function errorFrame(e as dynamic) as string',
     "    return \"a\"",

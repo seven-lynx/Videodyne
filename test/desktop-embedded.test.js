@@ -1,7 +1,7 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import embedded from '../desktop/embedded.js';
 import supervisor from '../desktop/supervisor.js';
@@ -285,7 +285,7 @@ test('there is nothing to kill for a child that never started or has already gon
 });
 
 test('the log keeps a tail, creates its folder, and never throws when it cannot write', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'videodyne-log-'));
+  const dir = tempDir('videodyne-log-');
   try {
     const file = path.join(dir, 'nested', 'server.log');
     const log = createLog(file);

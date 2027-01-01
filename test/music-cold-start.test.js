@@ -1,7 +1,7 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { openDb } from '../src/db.js';
 import { Broadcaster } from '../src/broadcaster.js';
@@ -15,7 +15,7 @@ import { Broadcaster } from '../src/broadcaster.js';
 // that answered nothing is counted as a cold failure.
 
 function channelDb() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-cold-'));
+  const dir = tempDir('wbtv-cold-');
   const db = openDb(dir);
   db.prepare("INSERT INTO libraries (id,name,path,type,last_scan) VALUES (1,'curator','https://www.youtube.com/@x','youtube',0)").run();
   db.prepare("INSERT INTO items (id,library_id,kind,path,title,artist,runtime,genres,probed) VALUES (1,1,'musicvideo','yt:abc123','Favorite Psycho','Qing Madi',240,'[\"afrobeats\"]',1)").run();

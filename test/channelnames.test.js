@@ -1,7 +1,7 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { openDb, setSettings } from '../src/db.js';
 import { inferChannels, setChannelNumber, renumberBands, syncLiveChannels, popupLead, CHANNEL_COLUMNS } from '../src/channels.js';
@@ -19,7 +19,7 @@ import { inferChannels, setChannelNumber, renumberBands, syncLiveChannels, popup
 const MEDIUM = /\b(TV|FM|Cinema|Movies)\b/;
 
 function fresh(prefix) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  const dir = fs.mkdtempSync(path.join(tempDir(), prefix));
   const db = openDb(dir);
   setSettings(db, { minChannelMinutes: 1 });
   const lib = (name, type) => Number(db.prepare('INSERT INTO libraries(name,path,type) VALUES(?,?,?)').run(name, `/${type}-${name}`, type).lastInsertRowid);

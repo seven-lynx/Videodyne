@@ -1,8 +1,8 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import Fastify from 'fastify';
 import { registerTools } from '../src/tools.js';
@@ -52,7 +52,7 @@ test('a name outside the four is a 404, so the allowlist is the only thing a req
 });
 
 test('a tool that already resolves is a 409 carrying its path, never a second download', async () => {
-  const configDir = path.join(os.tmpdir(), 'vd-routes-not-created');
+  const configDir = path.join(tempDir(), 'vd-routes-not-created');
   const app = setup({ configDir, exists: () => true, pathEnv: 'C:\\tools' });
   const r = await app.inject({ method: 'POST', url: '/api/tools/ytdlp/install' });
   await app.close();
@@ -70,7 +70,7 @@ test('a platform with no pinned build is a 501, not a button that cannot work', 
 });
 
 test('a press answers at once, and the install lands and reaches the server afterwards', async (t) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vd-routes-'));
+  const dir = tempDir('vd-routes-');
   const before = cfg.ytdlp;
   let reached;
   const done = new Promise((resolve) => { reached = resolve; });

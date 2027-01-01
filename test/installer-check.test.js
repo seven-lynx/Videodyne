@@ -1,8 +1,8 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import {
   artifactName, checkTree, RECORD_NAME, selfTest, stage, verify, walkthrough,
@@ -48,7 +48,7 @@ function makeTree(dir, { full = false, payload = true } = {}) {
 }
 
 function fixture() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-instcheck-test-'));
+  const dir = tempDir('wbtv-instcheck-test-');
   const dist = path.join(dir, 'dist');
   fs.mkdirSync(dist, { recursive: true });
   const version = '9.9.9';
@@ -81,7 +81,7 @@ test('a recorded Full and Lite pair proves the two installs', () => {
 });
 
 test('an unrecorded check fails and creates no record', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-instcheck-test-'));
+  const dir = tempDir('wbtv-instcheck-test-');
   try {
     const recordFile = path.join(dir, 'dist', RECORD_NAME);
     assert.throws(() => verify({ recordFile, pins: PINS }), /no installer check/);
@@ -135,7 +135,7 @@ test('a recorded setup that changed after the installs fails', () => {
 });
 
 test('a tree without the app payload is not a Videodyne install', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-instcheck-tree-'));
+  const dir = tempDir('wbtv-instcheck-tree-');
   try {
     fs.mkdirSync(path.join(dir, 'resources', 'bin'), { recursive: true });
     assert.throws(() => checkTree(dir, { kind: 'lite', pins: PINS }), /is not a Videodyne install/);

@@ -1,7 +1,7 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import { Readable } from 'node:stream';
@@ -25,7 +25,7 @@ import { CLIENT_PROFILE, HLS_LADDER, clampPos, decision, isLanAddress, ladderRun
 // arguments. A fake child is enough for all of it, which is why `spawn` is injected: no encoder runs here.
 
 function fresh(prefix) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  const dir = fs.mkdtempSync(path.join(tempDir(), prefix));
   const db = openDb(path.join(dir, 'db'));
   const root = path.join(dir, 'Films');
   fs.mkdirSync(root);
@@ -350,7 +350,7 @@ test('a named track becomes the ASS file a burn needs, embedded or sidecar', () 
   assert.equal(pick({ source: 'embedded', index: 0 }), null, 'an extraction that has not finished answers a file');
   assert.deepEqual(calls[0], ['-i', '/films/film.mkv', '-map', '0:s:0', '-c:s', 'ass'],
     'the embedded track the viewer chose is extracted by another index, or as another codec');
-  const file = path.join(os.tmpdir(), `videodyne-sidecar-${process.pid}.srt`);
+  const file = path.join(tempDir(), `videodyne-sidecar-${process.pid}.srt`);
   fs.writeFileSync(file, '1\n00:00:01,000 --> 00:00:02,000\nHello\n');
   try {
     assert.equal(pick({ source: 'sidecar', file }), null);
@@ -568,7 +568,7 @@ test('a pipe session is counted, capped and killed: the third viewer is refused 
 test('a file is probed once, and a file replaced under its name is probed again', async () => {
   let calls = 0;
   const pr = async () => { calls += 1; return INFO(); };
-  const item = { real: path.join(os.tmpdir(), 'videodyne-probe-once.mkv'), size: 10, mtime: 1000 };
+  const item = { real: path.join(tempDir(), 'videodyne-probe-once.mkv'), size: 10, mtime: 1000 };
   await probeItem(item, pr);
   await probeItem(item, pr);
   assert.equal(calls, 1, 'the same path|mtime|size is measured once');

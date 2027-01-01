@@ -4,9 +4,9 @@
 // listener itself is proven by a real boot (a self-signed pair on a throwaway config directory, with
 // `/api/status` answering on both doors).
 
+import { tempDir } from './temp-root.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
@@ -38,7 +38,7 @@ test('a path that does not exist is refused with the path in the message', () =>
 });
 
 test('a file that is not a certificate is refused by name, not by stack trace', () => {
-  const junk = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'vd-tls-')), 'junk.pem');
+  const junk = path.join(tempDir('vd-tls-'), 'junk.pem');
   fs.writeFileSync(junk, 'this is not a certificate\n');
   assert.throws(() => readTls({ cert: junk, key: KEY }), /is not a certificate/);
 });

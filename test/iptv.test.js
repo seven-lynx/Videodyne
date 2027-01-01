@@ -1,7 +1,7 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { parseM3u, classifyPlaylist, isYoutube, isTwitch, isUrl, checkStreams, resolveTwitch, syncIptvLibrary } from '../src/iptv.js';
 import { openDb } from '../src/db.js';
@@ -56,7 +56,7 @@ test('a Twitch page is one live stream, and yt-dlp resolves it at tune-in', asyn
   const off = async () => ({ code: 1, out: '', err: 'The channel is offline' });
   assert.equal(await resolveTwitch('https://www.twitch.tv/primevision', { exec: off }), null, 'an offline channel is a dead stream, not a crash');
 
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-twitch-'));
+  const dir = tempDir('wbtv-twitch-');
   const db = openDb(dir);
   try {
     const id = Number(db.prepare("INSERT INTO libraries(name,path,type) VALUES('Twitch','https://www.twitch.tv/primevision','iptv')").run().lastInsertRowid);
@@ -68,7 +68,7 @@ test('a Twitch page is one live stream, and yt-dlp resolves it at tune-in', asyn
 });
 
 test('a dead Twitch event keeps its channel, while a dead 24/7 stream loses its programme', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-twitch-channel-'));
+  const dir = tempDir('wbtv-twitch-channel-');
   const db = openDb(dir);
   try {
     const lib = Number(db.prepare("INSERT INTO libraries(name,path,type) VALUES('Twitch','https://www.twitch.tv/primevision','iptv')").run().lastInsertRowid);
@@ -85,7 +85,7 @@ test('a dead Twitch event keeps its channel, while a dead 24/7 stream loses its 
 });
 
 test('the live-stream check binds the library id instead of splicing it', async () => {
-  const db = openDb(fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-iptv-')));
+  const db = openDb(tempDir('wbtv-iptv-'));
   const seen = [];
   const prepare = db.prepare.bind(db);
   db.prepare = (sql) => { seen.push(sql); return prepare(sql); };
@@ -101,7 +101,7 @@ test('the live-stream check binds the library id instead of splicing it', async 
 // asserted here is which rows the pass touches, never what a stream answered: `cfg.ffprobe` is pointed
 // at a binary that is not on this machine, so every probe fails at once and costs nothing.
 test('a dead stream is asked again after six hours, and a stream that answers is never re-probed', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-iptv-recheck-'));
+  const dir = tempDir('wbtv-iptv-recheck-');
   const db = openDb(dir);
   const was = cfg.ffprobe;
   try {

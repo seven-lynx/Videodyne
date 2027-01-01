@@ -1,7 +1,7 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { openDb, setSettings } from '../src/db.js';
 import { inferChannels, songKey } from '../src/channels.js';
@@ -13,7 +13,7 @@ test('one song on several releases is one key; a live version or remix is a diff
 });
 
 test('radio: a repeated song is played once, junk and hour-long tracks are left out, sub-genres fold into one station', () => {
-  const db = openDb(fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-radio-')));
+  const db = openDb(tempDir('wbtv-radio-'));
   setSettings(db, { minChannelMinutes: 1 });
   const lib = Number(db.prepare("INSERT INTO libraries(name,path,type) VALUES('Music','/m','radio')").run().lastInsertRowid);
   const t = (title, genre, runtime, year, artist = 'Band') => db.prepare(`INSERT INTO items(library_id,kind,path,title,runtime,probed,studios,genres,actors,artist,year) VALUES (?,'track',?,?,?,1,'[]',?,'[]',?,?)`)
@@ -28,7 +28,7 @@ test('radio: a repeated song is played once, junk and hour-long tracks are left 
 });
 
 test('radio: the track length window is two settings, and a crossed pair is read as its two ends', () => {
-  const db = openDb(fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-radio-window-')));
+  const db = openDb(tempDir('wbtv-radio-window-'));
   setSettings(db, { minChannelMinutes: 1 });
   const lib = Number(db.prepare("INSERT INTO libraries(name,path,type) VALUES('Music','/m','radio')").run().lastInsertRowid);
   const t = (title, runtime) => db.prepare(`INSERT INTO items(library_id,kind,path,title,runtime,probed,studios,genres,actors,artist,year) VALUES (?,'track',?,?,?,1,'[]',?,'[]','Band',1990)`)
@@ -50,8 +50,8 @@ test('an artist that is a number ("311") is not re-read from disk on every scan'
   const fs = await import('node:fs'), os = await import('node:os'), path = await import('node:path');
   const { openDb } = await import('../src/db.js');
   const { scanLibrary } = await import('../src/scanner.js');
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-num-'));
-  const db = openDb(fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-numdb-')));
+  const dir = tempDir('wbtv-num-');
+  const db = openDb(tempDir('wbtv-numdb-'));
   fs.writeFileSync(path.join(dir, 'down.mp3'), ''); // present but unreadable as audio: seen by the scan, never removed, never re-tagged
   const libId = Number(db.prepare("INSERT INTO libraries(name,path,type) VALUES('R',?,'radio')").run(dir).lastInsertRowid);
   db.prepare("INSERT INTO items(library_id,kind,path,title,runtime,probed,artist,mtime,size) VALUES(?,'track',?, 'Down', 200, 1, '311', 5, 5)").run(libId, path.join(dir, 'down.mp3'));

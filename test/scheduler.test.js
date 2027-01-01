@@ -1,7 +1,7 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { openDb, setSettings } from '../src/db.js';
 import { getBlockAt, rescheduleFuture, ensureChannelSchedule, adStateFor, fillAds, coverageOf } from '../src/scheduler.js';
@@ -13,7 +13,7 @@ import { getBlockAt, rescheduleFuture, ensureChannelSchedule, adStateFor, fillAd
 const NOW = 1_700_000_000;
 
 function setup() {
-  const db = openDb(fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-sched-')));
+  const db = openDb(tempDir('wbtv-sched-'));
   db.prepare("INSERT INTO libraries(id,name,path,type) VALUES(1,'Films','/media/films','movies')").run();
   db.prepare("INSERT INTO items(id,library_id,kind,path,title,runtime,probed) VALUES(1,1,'movie','/media/films/a.mkv','A',100,1)").run();
   const chan = db.prepare("INSERT INTO channels(key,kind,auto_name,enabled,item_count) VALUES(?,'movie',?,0,0)");
@@ -70,7 +70,7 @@ test('an id that is not a number deletes nothing instead of building IN (NaN)', 
 // Nightshade bumper could open a Gavel programme. A clip named for the network answers first; a
 // network with no bumper of its own keeps the random choice rather than losing its ident.
 test('the bumper named for the channel network plays, and a network without one still gets a bumper', () => {
-  const db = openDb(fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-ident-')));
+  const db = openDb(tempDir('wbtv-ident-'));
   setSettings(db, { identsEnabled: true });
   db.prepare("INSERT INTO libraries(id,name,path,type) VALUES(1,'Films','/media/films','movies')").run();
   const item = db.prepare("INSERT INTO items(library_id,kind,path,title,runtime,probed) VALUES(1,'movie',?,?,600,1)");
@@ -98,7 +98,7 @@ test('the bumper named for the channel network plays, and a network without one 
 test("a block carries the show's own audio choice, and a film carries none", () => {
   // The broadcaster hands this to the stream picker, and the track route reads it to answer `saved`, so
   // it has to come from the one block lookup rather than a second query that could disagree.
-  const db = openDb(fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-block-')));
+  const db = openDb(tempDir('wbtv-block-'));
   db.prepare("INSERT INTO libraries(id,name,path,type) VALUES(1,'TV','/media/tv','tv')").run();
   db.prepare("INSERT INTO shows(id,library_id,path,title,audio_pref) VALUES(5,1,'/media/tv/show','Show','jpn')").run();
   db.prepare("INSERT INTO items(id,library_id,show_id,kind,path,title,runtime,probed) VALUES(9,1,5,'episode','/media/tv/show/e1.mkv','E1',1400,1)").run();
@@ -120,7 +120,7 @@ test("a block carries the show's own audio choice, and a film carries none", () 
 // directly because the length a real break draws is jittered on purpose (`rand(0.7, 1.2)`) and the order
 // is what this step owes: a channel's break length is a scheduling contract, its advert order is not.
 function adFixture(n = 6) {
-  const db = openDb(fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-ads-')));
+  const db = openDb(tempDir('wbtv-ads-'));
   db.prepare("INSERT INTO channels(id,key,kind,auto_name,enabled) VALUES(1,'films','movie','Films',1)").run();
   const ins = db.prepare("INSERT INTO ads(id,title,file,duration,status,kind) VALUES(?,?,?,30,'ready','tv')");
   for (let id = 1; id <= n; id++) ins.run(id, `ad ${id}`, `/ads/${id}.mp4`);
@@ -158,7 +158,7 @@ test('an ad library smaller than the window still fills a break', () => {
 });
 
 test('a planned channel records the adverts it aired, so the next pass keeps the window', () => {
-  const db = openDb(fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-adpass-')));
+  const db = openDb(tempDir('wbtv-adpass-'));
   setSettings(db, { adsEnabled: true, fillGaps: false, identsEnabled: false, promosEnabled: false, eraAds: false, breakEveryMinutes: 20, breakLengthMinutes: 1 });
   db.prepare("INSERT INTO libraries(id,name,path,type) VALUES(1,'Films','/media/films','movies')").run();
   db.prepare("INSERT INTO items(id,library_id,kind,path,title,runtime,probed) VALUES(1,1,'movie','/media/films/a.mkv','A',5400,1)").run();
@@ -178,7 +178,7 @@ test('a planned channel records the adverts it aired, so the next pass keeps the
 // a repeat. `fillAds` is called directly for AD1's reason: the length a real mid-break draws is jittered on
 // purpose (`rand(0.7, 1.2)`), so the slot a test names is the one a caller would have to draw.
 function adDurations(durations) {
-  const db = openDb(fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-ads-')));
+  const db = openDb(tempDir('wbtv-ads-'));
   db.prepare("INSERT INTO channels(id,key,kind,auto_name,enabled) VALUES(1,'films','movie','Films',1)").run();
   const ins = db.prepare("INSERT INTO ads(id,title,file,duration,status,kind) VALUES(?,?,?,?,'ready','tv')");
   durations.forEach((d, i) => ins.run(i + 1, `ad ${i + 1}`, `/ads/${i + 1}.mp4`, d));
@@ -242,7 +242,7 @@ test('a library too thin for the slot leaves the break short, and says so once a
 // exactly its runtime and nothing has to be counted twice.
 
 function channelOf(o = {}) {
-  const db = openDb(fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-due-')));
+  const db = openDb(tempDir('wbtv-due-'));
   setSettings(db, {
     adsEnabled: false, promosEnabled: false, identsEnabled: false, signOffEnabled: false,
     autoDaypart: !!o.daypart,
@@ -332,7 +332,7 @@ test('a channel with every show on and a channel with nothing to air are both qu
 // A franchise channel is a marathon, not a rotation: it plays the roster in the order the roster gives,
 // loops at the end, and a later pass resumes after the film that last aired rather than at the top.
 function saga() {
-  const db = openDb(fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-saga-')));
+  const db = openDb(tempDir('wbtv-saga-'));
   setSettings(db, { adsEnabled: false, promosEnabled: false, identsEnabled: false, signOffEnabled: false, autoDaypart: false });
   db.prepare("INSERT INTO libraries(id,name,path,type) VALUES(1,'Films','/media/films','movies')").run();
   const item = db.prepare("INSERT INTO items(id,library_id,kind,path,title,year,runtime,probed) VALUES(?,1,'movie',?,?,?,600,1)");

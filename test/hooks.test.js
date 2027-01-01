@@ -1,7 +1,7 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -25,13 +25,13 @@ const CHECK = path.join(root, 'tools', 'commit-log-check.mjs');
 
 /**
  * A throwaway repository, its git identity local so the machine's config is never read. It is made
- * under the OS temp root, not `os.tmpdir()`: that path sits inside this checkout on this machine, and
+ * under the OS temp root, not `tempDir()`: that path sits inside this checkout on this machine, and
  * a repository nested in one inherits its `origin/main` and its history. Outside any repository, the
  * fixture's own commits are the only ones a range can see.
  */
 function fixture() {
   const outside = process.platform === 'win32' ? 'C:\\Windows\\Temp' : '/tmp';
-  const dir = fs.mkdtempSync(path.join(fs.existsSync(outside) ? outside : os.tmpdir(), 'commit-log-hook-'));
+  const dir = fs.mkdtempSync(path.join(fs.existsSync(outside) ? outside : tempDir(), 'commit-log-hook-'));
   const git = (...args) =>
     execFileSync('git', ['-c', 'user.name=fixture', '-c', 'user.email=fixture@example.invalid', ...args],
       { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });

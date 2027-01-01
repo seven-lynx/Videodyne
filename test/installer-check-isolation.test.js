@@ -1,7 +1,7 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { appId, identityProblem, inside, refusalFor, realInstall, uninstallGuid } from '../scripts/installer-bin-check.mjs';
@@ -22,7 +22,7 @@ const REAL = 'C:\\Users\\Seito\\AppData\\Local\\Programs\\Videodyne';
 const script = fs.readFileSync(path.join(root, 'scripts/installer-bin-check.mjs'), 'utf8');
 
 function configs(t, { check, real }) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'videodyne-configs-'));
+  const dir = tempDir('videodyne-configs-');
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   fs.writeFileSync(path.join(dir, 'electron-builder.check.yml'), check);
   fs.writeFileSync(path.join(dir, 'electron-builder.yml'), real);
@@ -49,7 +49,7 @@ test('a sibling that only starts with the same letters is not the real install',
   assert.equal(inside(`${REAL}Check`, REAL), false);
   assert.equal(inside(`${REAL}X`, REAL), false);
   assert.equal(inside('C:\\Users\\Seito\\AppData\\Local\\Programs\\VideodyneCheck\\resources', REAL), false);
-  assert.equal(inside(path.join(os.tmpdir(), 'videodyne-installercheck', 'install'), REAL), false);
+  assert.equal(inside(path.join(tempDir(), 'videodyne-installercheck', 'install'), REAL), false);
 });
 
 test('the real install is the per-user Programs directory', () => {
@@ -63,7 +63,7 @@ test('the real install is the per-user Programs directory', () => {
 
 test('a real install directory, a running copy from it, or a shared app id is refused before anything runs', () => {
   const ok = refusalFor({
-    dir: path.join(os.tmpdir(), 'videodyne-installercheck', 'install'),
+    dir: path.join(tempDir(), 'videodyne-installercheck', 'install'),
     real: REAL,
     processPaths: [],
     configDir: path.join(root, 'packaging'),
@@ -75,7 +75,7 @@ test('a real install directory, a running copy from it, or a shared app id is re
   assert.match(under[0], /real install/i);
 
   const running = refusalFor({
-    dir: path.join(os.tmpdir(), 'x'),
+    dir: path.join(tempDir(), 'x'),
     real: REAL,
     processPaths: [`${REAL}\\videodyne.exe`],
     configDir: path.join(root, 'packaging'),

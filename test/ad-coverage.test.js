@@ -1,7 +1,7 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { openDb, setSettings } from '../src/db.js';
 import { ensureChannelSchedule } from '../src/scheduler.js';
@@ -15,7 +15,7 @@ import { ensureChannelSchedule } from '../src/scheduler.js';
 const NOW = 1_700_000_000;
 
 function setup({ ads = [], settings = {} } = {}) {
-  const db = openDb(fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-ads-')));
+  const db = openDb(tempDir('wbtv-ads-'));
   setSettings(db, { adsEnabled: true, promosEnabled: false, ...settings });
   const insAd = db.prepare("INSERT INTO ads(title,source,file,duration,status,kind) VALUES(?,?,?,?,'ready',?)");
   for (const a of ads) {

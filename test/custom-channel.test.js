@@ -1,7 +1,7 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { openDb, setSettings } from '../src/db.js';
 import { channelSources, createCustomChannel, customChannelFor, finishCustomChannel, inferChannels, setCustomChannelSources, syncLiveChannels } from '../src/channels.js';
@@ -21,7 +21,7 @@ https://b.example/wfts.m3u8
 `;
 
 function setup() {
-  const db = openDb(fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-custom-')));
+  const db = openDb(tempDir('wbtv-custom-'));
   setSettings(db, { minChannelMinutes: 1 });
   const lib = (name, type) => Number(db.prepare('INSERT INTO libraries(name,path,type) VALUES(?,?,?)').run(name, `/media/${name}`, type).lastInsertRowid);
   const item = (libraryId, kind, title, runtime = 1800) => Number(db.prepare('INSERT INTO items(library_id,kind,path,title,runtime,probed) VALUES(?,?,?,?,?,1)')
@@ -164,7 +164,7 @@ test('a preview tells a channel list from a single stream', async () => {
 
 test('a playlist library keeps the picked entries and one pick is one channel', async () => {
   const { db } = setup();
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-m3u-'));
+  const dir = tempDir('wbtv-m3u-');
   const file = path.join(dir, 'city.m3u');
   fs.writeFileSync(file, LIST);
   const id = Number(db.prepare("INSERT INTO libraries(name,path,type,live_pick) VALUES('City',?,'iptv',?)")

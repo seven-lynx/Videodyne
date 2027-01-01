@@ -1,7 +1,7 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { openDb, setSettings } from '../src/db.js';
 import { inferChannels, musicGenres } from '../src/channels.js';
@@ -15,7 +15,7 @@ import { MUSIC_CHANNELS, musicChannel, musicCatalog, addMusicChannel, channelUrl
 // can prove is the wiring, and `tools/music.mjs --check` is what proves the source still lists anything.
 
 function fresh() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-music-'));
+  const dir = tempDir('wbtv-music-');
   const db = openDb(dir);
   setSettings(db, { minChannelMinutes: 1 });
   return { db, done: () => { db.close?.(); fs.rmSync(dir, { recursive: true, force: true }); } };

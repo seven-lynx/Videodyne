@@ -11,6 +11,16 @@ here.
 
 ## [Unreleased]
 
+- **The status badges say what has actually shipped.** Roku and the Android phone read `beta` instead
+  of `live`: both run, and both are sideload-only until a launch plan exists, so neither has a release
+  of its own to be live from. `docs/RELEASE.md` now states what the word means, because the badge sits
+  under "where it ships" and was reading as "the code exists".
+
+- **The test suite no longer fills the checkout with temporary folders.** Every fixture tree now comes
+  from one root outside the repository, private to the test process and removed when it exits, and a
+  gate refuses the next `mkdtemp` under `os.tmpdir()`. A full run adds no entry under `.openclaw\tmp`
+  where it used to add 150.
+
 - **A refused push prints a row you can paste.** When the pre-push hook stops a commit with no row in
   `docs/commit-log.md`, the row it hands you now carries a claim the log accepts - the step that landed
   the commit, or `no plan: fix-found` when no step did - instead of `show: <?>`, which the log rejects.

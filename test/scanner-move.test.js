@@ -1,7 +1,7 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { openDb } from '../src/db.js';
 import { contentHash, scanLibrary } from '../src/scanner.js';
@@ -11,7 +11,7 @@ import { contentHash, scanLibrary } from '../src/scanner.js';
 // head/tail fingerprint, and a vanished row waits for reconciliation before deletion.
 
 function fresh(prefix) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  const dir = fs.mkdtempSync(path.join(tempDir(), prefix));
   const root = path.join(dir, 'media');
   fs.mkdirSync(root);
   const db = openDb(path.join(dir, 'config'));
@@ -36,7 +36,7 @@ function fresh(prefix) {
 }
 
 test('the cheap fingerprint reads the head and tail, not the middle of the file', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'videodyne-content-hash-'));
+  const dir = tempDir('videodyne-content-hash-');
   const file = path.join(dir, 'film.mkv');
   try {
     const bytes = Buffer.alloc(200 * 1024, 7);

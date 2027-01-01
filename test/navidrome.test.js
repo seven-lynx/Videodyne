@@ -1,12 +1,12 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-nd-'));
+const dir = tempDir('wbtv-nd-');
 process.env.WBTV_CONFIG = dir;
 const { openDb } = await import('../src/db.js');
 const { scanLibrary, safeRemovals } = await import('../src/scanner.js');

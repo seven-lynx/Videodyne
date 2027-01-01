@@ -1,7 +1,7 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { openDb } from '../src/db.js';
 import { inferChannels } from '../src/channels.js';
@@ -36,7 +36,7 @@ const listOf = (...entries) => ({ entries });
 const execOf = (json) => async () => ({ code: 0, out: JSON.stringify(json), err: '' });
 
 function fresh() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-youtube-'));
+  const dir = tempDir('wbtv-youtube-');
   const db = openDb(dir);
   return { db, done: () => { db.close?.(); fs.rmSync(dir, { recursive: true, force: true }); } };
 }

@@ -1,7 +1,7 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { openDb, setSettings } from '../src/db.js';
 import { inferChannels } from '../src/channels.js';
@@ -16,7 +16,7 @@ import { entriesFrom, artistAndTitle, libraryGenres, scanYoutubeLibrary, scanUrl
 const URL = 'https://www.youtube.com/@SMTOWN';
 
 function fresh() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-ytmusic-'));
+  const dir = tempDir('wbtv-ytmusic-');
   const db = openDb(dir);
   return { db, done: () => { db.close?.(); fs.rmSync(dir, { recursive: true, force: true }); } };
 }

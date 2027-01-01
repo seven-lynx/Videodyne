@@ -1,7 +1,7 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { openDb } from '../src/db.js';
 import { probePending } from '../src/media.js';
@@ -15,7 +15,7 @@ const T = 1_700_000_000; // epoch seconds; `probe_checked` is stored in seconds,
 const clock = (s) => () => s * 1000;
 
 function setup({ probed = 0, runtime = 0, attempts = 0, checked = null } = {}) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-probe-'));
+  const dir = tempDir('wbtv-probe-');
   const db = openDb(dir);
   db.prepare("INSERT INTO libraries(id,name,path,type) VALUES(1,'Films','/media/films','movies')").run();
   db.prepare("INSERT INTO items(id,library_id,kind,path,title,runtime,probed,probe_attempts,probe_checked) VALUES(1,1,'movie','/media/films/a.mkv','A',?,?,?,?)")

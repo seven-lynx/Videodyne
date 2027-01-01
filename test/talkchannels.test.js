@@ -1,14 +1,14 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { openDb } from '../src/db.js';
 import { inferChannels, talkPerTitle } from '../src/channels.js';
 import { ensureSchedule } from '../src/scheduler.js';
 
 const fresh = () => {
-  const db = openDb(fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-talk-')));
+  const db = openDb(tempDir('wbtv-talk-'));
   const lib = (name, type) => Number(db.prepare('INSERT INTO libraries(name,path,type) VALUES(?,?,?)').run(name, `/mnt/${name}`, type).lastInsertRowid);
   const item = (libId, album, n, runtime = 900) => db.prepare(`INSERT INTO items(library_id,kind,path,title,runtime,probed,studios,genres,actors,artist,album,episode)
     VALUES (?,'talk',?,?,?,1,'[]','["x"]','[]','Someone',?,?)`).run(libId, `/mnt/${album}/${n}.mp3`, `${album} - ${n}`, runtime, album, n);
@@ -63,7 +63,7 @@ test('interviews are one station named after the library, whatever the albums sa
 });
 
 test('a podcast show split into seasons by its tags is still one channel, named after its folder', () => {
-  const db = openDb(fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-talk-')));
+  const db = openDb(tempDir('wbtv-talk-'));
   const p = Number(db.prepare('INSERT INTO libraries(name,path,type) VALUES(?,?,?)').run('Podcasts', '/mnt/Podcasts', 'talk_podcasts').lastInsertRowid);
   const add = (rel, album, n) => db.prepare(`INSERT INTO items(library_id,kind,path,title,runtime,probed,studios,genres,actors,artist,album,episode)
     VALUES (?,'talk',?,?,900,1,'[]','["x"]','[]','Host',?,?)`).run(p, `/mnt/Podcasts/${rel}`, `Ep ${n}`, album, n);

@@ -1,7 +1,7 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { openDb, setSettings } from '../src/db.js';
 import { ANTENNA_CHIP, CUSTOM_CHIP, SIGNATURE_CHIP, inferChannels, syncLiveChannels } from '../src/channels.js';
@@ -12,7 +12,7 @@ import { installAntenna } from '../src/iptv.js';
 // `libraries.antenna`, and the stamp is what makes its channels different from any other playlist's - they
 // wear the `Antenna` chip, and they are all switched on instead of the first 80 (`syncLiveChannels`).
 // The playlist is read through an injected fetch, so nothing here needs the network.
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-antenna-'));
+const dir = tempDir('wbtv-antenna-');
 const db = () => {
   const d = openDb(fs.mkdtempSync(path.join(dir, 'db-')));
   setSettings(d, { minChannelMinutes: 1 });

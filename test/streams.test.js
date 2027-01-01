@@ -1,7 +1,7 @@
+import { tempDir } from './temp-root.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { normLang, choose, select, subtitleFile, subtitleFilter, filterPath, stageAsset, announceVolume } from '../src/streams.js';
 
@@ -102,7 +102,7 @@ test('a filter path escapes the drive colon for both filter levels and leaves a 
 // one nor two backslashes before the quote survived, so the asset is copied in under a name of its own and the
 // filter names the copy. A copy that fails hands back the original rather than throwing inside a segment loop.
 const scratch = (name, body) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'videodyne-'));
+  const dir = tempDir('videodyne-');
   const into = path.join(dir, 'assets');
   fs.mkdirSync(into);
   const file = path.join(dir, name);
@@ -160,7 +160,7 @@ test('a remote subtitle is burned in from the item itself, never from a sidecar'
 });
 
 test('a local file still prefers the sidecar beside it', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-sub-side-'));
+  const dir = tempDir('wbtv-sub-side-');
   try {
     const film = path.join(dir, 'Film.mkv');
     const srt = path.join(dir, 'Film.eng.srt');

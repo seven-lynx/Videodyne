@@ -6,7 +6,7 @@
     { "id": "server", "name": "server", "state": "live" },
     { "id": "container", "name": "container", "state": "live" },
     { "id": "android-tv", "name": "android tv", "state": "live" },
-    { "id": "android-phone", "name": "android phone", "state": "live" },
-    { "id": "roku", "name": "roku", "state": "live" }
+    { "id": "android-phone", "name": "android phone", "state": "beta" },
+    { "id": "roku", "name": "roku", "state": "beta" }
   ]
 }

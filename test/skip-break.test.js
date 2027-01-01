@@ -1,7 +1,7 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import Fastify from 'fastify';
 import { openDb, setSettings } from '../src/db.js';
@@ -19,7 +19,7 @@ import { Broadcaster } from '../src/broadcaster.js';
 const NOW = 1_700_000_000;
 
 function setup({ t = NOW, ads = 1 } = {}) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-skip-'));
+  const dir = tempDir('wbtv-skip-');
   const db = openDb(dir);
   db.prepare("INSERT INTO libraries(id,name,path,type) VALUES(1,'Films','/media/films','movies')").run();
   db.prepare("INSERT INTO items(id,library_id,kind,path,title,runtime) VALUES(1,1,'movie','/media/films/a.mkv','A',2000)").run();
@@ -217,7 +217,7 @@ test('a skip kills the piece on air once and tells the loop where to carry on', 
 // asked to skip, and they must not be the thing the sync point lands on, nor the thing that sits under the
 // programme's discontinuity.
 test('a skip drops the ad segments the kill cut short, and the programme leads the window', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-skip-win-'));
+  const dir = tempDir('wbtv-skip-win-');
   const db = openDb(dir);
   const live = path.join(dir, 'live');
   fs.mkdirSync(live);
