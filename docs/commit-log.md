@@ -30,6 +30,7 @@ line saying to run `rundown status` - a question, never a placeholder a person m
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `719e6d4` | 2026-12-31 | `show: 204-desktop-window-modes/03-minimal-mode` | feat(desktop): minimal mode, the picture and the transport in a 16:9 window |
 | `0128a1f` | 2026-12-31 | `show: 204-desktop-window-modes/02-always-on-top` | feat(desktop): Always on top in the title bar menu, the tray and the menu bar |
 | `2d627b2` | 2026-12-31 | `show: 204-desktop-window-modes/01-the-window-mode-rule` | feat(desktop): the window-mode rule, with no Electron in it |
 | `3b60ea8` | 2026-12-31 | `no plan: fix-found` | docs: the parity note's web Skip Ads cell names the page dock |
