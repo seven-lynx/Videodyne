@@ -11,6 +11,14 @@ here.
 
 ## [Unreleased]
 
+- **The desktop app gains two window modes: always on top and minimal.** Always on top floats the window
+  over other windows, off until it is turned on and remembered after that. Minimal mode is the small
+  window a desktop media player offers: the native frame stays, the guide and the app's own bars go, and
+  the window is a locked 16:9 picture with the playback bar - it opens at 720x405, remembers a size the
+  viewer drags it to, and restores the normal window's own size when it is left. Both are in the
+  right-click menu of the window's title bar and in the tray menu. `desktop/window-mode.js` holds the
+  rules (this entry lands with the first of them).
+
 - **Skip Ads is on the page beside the transport, not only inside the player box.** The web UI - the page
   the desktop app wraps, the page a Raspberry Pi shows, and the page a phone loads - drew its Skip Ads
   button inside the 400 px player, and moved it out only in the player's own full screen. A phone whose
