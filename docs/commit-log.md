@@ -31,7 +31,7 @@ placeholder a person might paste.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
-| `fdacaf9` | 2027-01-01 | `show: 206-main-green/01-issue-582-row-is-pasteable` | 206-main-green/01-issue-582-row-is-pasteable: The refused push prints a row a person can paste |
+| `cd2240f` | 2027-01-01 | `show: 206-main-green/01-issue-582-row-is-pasteable` | 206-main-green/01-issue-582-row-is-pasteable: The refused push prints a row a person can paste |
 | `10d3487` | 2027-01-01 | `show: 205-docs-release-frame/06-product-brief-meets-the-contract` | 205-docs-release-frame/06-product-brief-meets-the-contract: The product brief answers the plan contract |
 | `c28fc41` | 2027-01-01 | `show: 205-docs-release-frame/05-code-of-conduct-linked-from-contributing` | 205-docs-release-frame/05-code-of-conduct-linked-from-contributing: A contributor meets the code of conduct from the page they start on |
 | `95576e2` | 2027-01-01 | `show: 205-docs-release-frame/04-terms-drafted-and-marked` | 205-docs-release-frame/04-terms-drafted-and-marked: The terms are written, and the decisions are marked |
