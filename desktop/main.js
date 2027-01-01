@@ -289,21 +289,20 @@ function create() {
     save(windowMode.remember(load(), 'minimal', win.getBounds()));
   };
   win.on('resize', rememberMinSize); // while small, live: a size dragged to is the size the next start opens at
-  // A normal window remembers where it was, as it always has - and it remembers under the mode's own keys,
-  // so a small window can never write its size over the one leaving minimal mode restores.
-  win.on('close', () => {
+  // A window that carries the server hides instead of closing: the guide keeps airing for the TVs,
+  // but this window's own viewer leaves first - hiding alone left the stream playing, sound and all.
+  // It is also where the size is kept, before it hides: a normal window under its own keys, a small one
+  // under `minSize`, so a small window can never write its size over the one leaving minimal mode restores.
+  win.on('close', (e) => {
+    if (closeAction({ embedded: !!server, quitting }) === 'hide-and-leave') {
+      e.preventDefault();
+      if (!win.webContents.isDestroyed()) win.webContents.send(LEAVE_CHANNEL);
+      win.hide();
+    }
     if (win.isDestroyed()) return;
     if (modeOf() === 'minimal') { rememberMinSize(); return; }
     const b = win.getNormalBounds();
     save({ ...windowMode.remember(load(), 'normal', b), max: win.isMaximized() });
-  });
-  // a window that carries the server hides instead of closing: the guide keeps airing for the TVs,
-  // but this window's own viewer leaves first - hiding alone left the stream playing, sound and all
-  win.on('close', (e) => {
-    if (closeAction({ embedded: !!server, quitting }) === 'close') return;
-    e.preventDefault();
-    if (!win.webContents.isDestroyed()) win.webContents.send(LEAVE_CHANNEL);
-    win.hide();
   });
 
   // Fullscreen belongs to the page as much as to F11, and Windows takes the close button and the resize
