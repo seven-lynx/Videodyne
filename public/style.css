@@ -123,6 +123,14 @@ button, input, select, textarea { font: inherit; color: inherit; text-transform:
 .skipbtn:hover, .skipbtn:focus-visible { opacity: 1; background: rgba(0, 0, 0, .8); }
 .player:fullscreen .skipbar { bottom: 92px; }
 .player:fullscreen .skipbtn { font-size: 1.4em; padding: 8px 22px; }
+/* The same two buttons beside the transport, outside the player box (203/01): the pill above is clipped to
+   `.player`, and the transport is drawn only in fullscreen or for a film, so a page that refuses element
+   fullscreen - a phone's home-screen web app - keeps the control here, above the keys bar and clear of the
+   status bar. It stands down in fullscreen, where the pill is the one on the picture. Above the guide's own
+   cells (z 1-6 on its rows and lines) and below the setup dialog (50), so it is never buried under a row it
+   must be pressable over and never covers a dialog. */
+.skipdock { position: fixed; right: calc(10px + env(safe-area-inset-right, 0px)); bottom: calc(58px + env(safe-area-inset-bottom, 0px)); z-index: 40; display: flex; gap: 8px; align-items: center; }
+.skipdock.hidden, .player:fullscreen ~ .skipdock { display: none; }
 /* The audio switch's answer (A4): one line beside the picture, with the Undo a wrong press needs. It sits on
 the side Skip Ads does not use, and it is a plate rather than a line in the banner so a press does not move
 the banner's own text. */

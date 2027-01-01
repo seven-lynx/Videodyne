@@ -1417,6 +1417,11 @@ if (shellWindow) {
 const nextBtn = h('button', { class: 'skipbtn hidden', id: 'nextBtn', onclick: () => nextSong() }, 'Next song');
 const skipBtn = h('button', { class: 'skipbtn hidden', id: 'skipBtn', onclick: () => skipAds() }, 'Skip Ads');
 $('#player').append(h('div', { class: 'skipbar' }, nextBtn, skipBtn));
+// The same two buttons again, beside the transport and outside the player box (`#skipDock` in the page): the
+// pill above is clipped to the 400 px `.player`, and the transport is drawn only in fullscreen or for a film,
+// so a page that refuses element fullscreen - a phone's home-screen web app - had a break it could cut and one
+// small pill to cut it with. It is one state and one press in two places, never two verdicts.
+$('#skipDock').append(nextBtn, skipBtn);
 let airing = null, airTimer = null;
 /**
  * Where a skip tells this picture to carry on from, in playlist time - the edge the encoder had reached when
@@ -1434,6 +1439,18 @@ function paintSkip() {
   const live = S.playing != null && !S.playingVod;
   skipBtn.classList.toggle('hidden', !(airing?.canSkip && live));
   nextBtn.classList.toggle('hidden', !(airing?.canNext && live));
+  paintSkipDock();
+}
+/**
+ * The copy outside the player box, shown where the fullscreen pill cannot be: no element fullscreen, and the
+ * same answer the pill is drawn from. It is not gated on the screen - the dock sits at the bottom of the page,
+ * over the keys bar, so a guide beside a playing picture does not cover it - which also means the first answer
+ * after a tune can draw it, before the page has left the guide.
+ */
+function paintSkipDock() {
+  const live = S.playing != null && !S.playingVod;
+  const up = (airing?.canSkip && live) || (airing?.canNext && live);
+  $('#skipDock').classList.toggle('hidden', !(up && !document.fullscreenElement));
 }
 /**
  * Hop over what is left of the break, once, when the live sync position has moved past `resumeAt` - not when
@@ -2095,6 +2112,7 @@ addEventListener('pointermove', wake, { passive: true });
 $('#video').addEventListener('dblclick', toggleFullscreen);
 document.addEventListener('fullscreenchange', () => {
   paintTransport(); // out of fullscreen the transport stays up for a film alone (PLYR C1)
+  if (typeof paintSkipDock === 'function') paintSkipDock(); // the full screen hands the pill back and takes the dock
   if (document.fullscreenElement) wake(); // in, the chrome is up and its clock is running
   else { clearTimeout(idleTimer); $('#player').classList.remove('fs-idle'); }
   // back on the guide: highlight what is currently playing
