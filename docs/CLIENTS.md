@@ -300,13 +300,16 @@ an AirPlay display could not be run from this Windows machine and remains the ph
   the sentinel `0`), and a title with no servable file offers no play button and says so. **On the phone the
   same sheet is a long press** on a guide row or on an On now card, with the actions drawn as chips under the
   metadata; a tap there still tunes, so both apps ask the same question of the same state.
-- **Skip Ads is a held OK while a break is on air.** The pill in the banner is drawn from `canSkip` and
+- **Skip Ads is a control over the picture while a break is on air.** The pill is drawn from `canSkip` and
   nothing else (`GET /api/channels/:id/airing`, polled every three seconds while a channel plays), so it can
   never appear over a program, over a channel whose advert switch is off, or in the last two seconds of a
   break; the press posts `/api/channels/:id/skip` and cuts the break for every viewer of that channel. A
   remote with a next key skips without holding anything. **The phone draws the same pill over the picture**,
   outside its transport, and a tap cuts the break - the same answer, so a phone and a television cannot
-  disagree about whether a break may be cut. A music or radio rotation adds **Next song** beside it, drawn
+  disagree about whether a break may be cut. **The web page draws it beside the transport as well as over
+  the picture**: inside the player box only in the player's full screen, and at the bottom right of the page
+  above the keys bar otherwise, so a phone whose browser will not grant element fullscreen still has the
+  button. A music or radio rotation adds **Next song** beside it, drawn
   from the same answer's `canNext`, and a next key - or a held OK while no break is on air - cuts every
   viewer of that channel to the next track through `POST /api/channels/:id/next`.
 - **The TV app carries no transport bar** - rewind, fast-forward, pause and skip are keys on the remote -
