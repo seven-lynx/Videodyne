@@ -10,6 +10,7 @@ const { killTree, createLog } = require('./supervisor');
 const { LEAVE_CHANNEL, closeAction, escapeAction } = require('./session');
 const { parse: readAddress, tries: addressTries } = require('./address');
 const { uiScale, fitOnStart, kioskOnStart, exitPress, EXIT_CONFIRM_MS } = require('./window');
+const windowMode = require('./window-mode'); // always on top, and minimal mode: the rules, in a file with no electron
 const { CEC_ARGS, parseCecLine, cecPress } = require('./cec');
 const { needsWizard, startPlan, applyAnswers, wizardEnv, firewallNote } = require('./wizard/rules');
 const { plan: planEncoders, ensure: ensureEncoders } = require('./ffmpeg');
@@ -86,7 +87,36 @@ async function go(s) {
   await win.loadURL(s.origin + '/');
 }
 
-// ---- TV mode: a window with nothing around it, and the way out of one -----------------------------
+// ---- always on top ---------------------------------------------------------------------------------
+// A window that stays over others, which is what a viewer wants when the guide is not the only thing on
+// the screen. The profile holds the answer (`desktop/window-mode.js`, `alwaysOnTop`) so the next start
+// floats before the page loads, and three surfaces offer the switch: the application menu, the tray, and
+// the right-click menu of the window's own title bar - the last is the one the owner asked for, because
+// it is where every desktop player puts it.
+function setAlwaysOnTop(on) {
+  if (!win || win.isDestroyed()) return;
+  save({ ...load(), aot: !!on });
+  win.setAlwaysOnTop(!!on);
+  if (log) log.write(`[window] ${on ? 'over other windows' : 'back in the stack'}`);
+  buildWindowMenu();
+  updateTray();
+}
+
+// The right-click menu of the native title bar. Electron raises `system-context-menu` when the system
+// would have shown its own menu there (win32 only, Electron 33.4.11 - `electron.d.ts:4720`), and the
+// system's own menu is gone while ours is up, so it carries the plain window rows a title bar usually
+// has beside the two switches. `event.preventDefault()` is what stops the shell's menu appearing on top.
+function buildWindowMenu() {
+  if (!win || win.isDestroyed()) return Menu.buildFromTemplate([]);
+  return Menu.buildFromTemplate([
+    { label: 'Always on top', type: 'checkbox', checked: win.isAlwaysOnTop(), click: (item) => setAlwaysOnTop(item.checked) },
+    { type: 'separator' },
+    { label: 'Minimize', click: () => win.minimize() },
+    { label: 'Maximize', click: () => (win.isMaximized() ? win.unmaximize() : win.maximize()) },
+    { type: 'separator' },
+    { label: 'Close', click: () => win.close() }, // the same close the title bar's button takes: a window carrying the server hides
+  ]);
+}
 // A television is the screen this is for and a remote is the only input, so the window can be the whole
 // screen: no title bar, no panel, nothing but the guide (`desktop/window.js`, `kioskOnStart`). What that
 // takes away is the one control everyone relies on, and on a Pi the tray icon is not guaranteed either -
@@ -168,10 +198,15 @@ function create() {
   const st = load();
   win = new BrowserWindow({
     width: st.w || 1280, height: st.h || 760, backgroundColor: '#0b0d12', title: 'Videodyne', autoHideMenuBar: true,
+    // the saved window mode decides before the first paint, so a floating window never flashes in the stack
+    alwaysOnTop: windowMode.alwaysOnTop(st),
     icon: path.join(__dirname, 'build', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
   if (st.max) win.maximize();
+  // The right-click menu of the title bar and the tray read `buildWindowMenu`/`updateTray`, and both are
+  // built from the window's own state rather than a copy of it - so `setAlwaysOnTop` above is the only
+  // writer, and the profile is the only memory.
   // The panel the window is on decides how much layout the page gets (desktop/window.js): a 4K television
   // would otherwise draw the guide at half the size it was designed at. Applied on every load, because a
   // zoom is set per document, and again whenever the display under the window changes.
@@ -185,6 +220,15 @@ function create() {
   }
   // The television's own remote, once there is a window for its keys to land in (`startCec`, above).
   startCec();
+  // The right-click menu of the title bar (`buildWindowMenu`): this is where the window modes are asked for.
+  win.on('system-context-menu', (event) => { event.preventDefault(); buildWindowMenu().popup({ window: win }); });
+  // A window that floats stops floating when the shell is told from somewhere else - Alt+Space, or the
+  // taskbar's own menu - so the profile follows the window as well as the window following the profile.
+  win.on('always-on-top-changed', (_e, on) => {
+    if (win.isDestroyed() || windowMode.alwaysOnTop(load()) === on) return;
+    save({ ...load(), aot: !!on });
+    updateTray();
+  });
   const remember = () => { if (win.isDestroyed()) return; const b = win.getNormalBounds(); save({ ...load(), w: b.width, h: b.height, max: win.isMaximized() }); };
   win.on('close', remember);
   // a window that carries the server hides instead of closing: the guide keeps airing for the TVs,
@@ -488,6 +532,10 @@ function updateTray() {
     { label: label(st), enabled: false },
     { type: 'separator' },
     { label: 'Show Videodyne', click: showWindow },
+    // The window modes, where a tray-only user looks for them: the same two switches the title bar's own
+    // right-click menu carries (`buildWindowMenu`), read from the window so they cannot disagree.
+    { label: 'Always on top', type: 'checkbox', checked: !!win && !win.isDestroyed() && win.isAlwaysOnTop(),
+      click: (item) => setAlwaysOnTop(item.checked) },
     { label: 'Open in browser', click: () => shell.openExternal(`http://127.0.0.1:${st.port}/`) },
     { label: 'Server status…', click: showStatus },
     { label: 'Restart server…', click: restartServer },
@@ -835,6 +883,10 @@ function buildMenu() {
       { label: 'Change server…', accelerator: 'CmdOrCtrl+Shift+S', click: showConnect },
       { label: 'Reload', accelerator: 'CmdOrCtrl+R', click: () => win && !win.isDestroyed() && win.webContents.reload() },
       { label: 'Fullscreen', accelerator: 'F11', click: () => win && !win.isDestroyed() && win.setFullScreen(!win.isFullScreen()) },
+      // Always on top, saved in the profile and offered where a window's own right-click menu is too
+      // (`buildWindowMenu`, on Windows) - the menu bar and the tray both read the window's state.
+      { label: 'Always on top', type: 'checkbox', checked: windowMode.alwaysOnTop(load()),
+        click: (item) => setAlwaysOnTop(item.checked) },
       // The guide, the toolbar and the footer are laid out for 1080p, so a 4K panel draws every one of them
       // at half the size it was designed at. On by default - a television is the screen this is for - and
       // this row is what turns it off (`desktop/window.js`).
