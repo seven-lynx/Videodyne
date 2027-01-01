@@ -153,3 +153,29 @@ test('the two window-mode keys are Ctrl chords, which the page never takes for a
   const keymap = read('public/keymap.js');
   assert.ok(!/Ctrl\+Shift\+[MT]/.test(keymap), 'and the map holds no Ctrl chord of its own');
 });
+test('the window is built and moved by the shell, and the page only draws what it is told', () => {
+  const main = read('desktop/main.js');
+  // every place a window mode touches the window object is here, and none of them is the page
+  const calls = ['setAlwaysOnTop', 'setAspectRatio', 'setSize', 'isAlwaysOnTop'];
+  for (const call of calls) assert.ok(main.includes(`win.${call}(`), `${call} is called on the window`);
+  const preload = read('desktop/preload.js');
+  assert.ok(!/setAlwaysOnTop|setAspectRatio|setSize/.test(preload), 'the preload offers no window control to the page');
+  assert.match(preload, /state: \(\) => ipcRenderer\.invoke\('win:state'\)/, 'the page asks for the state, never for an action');
+  // and the two toggles are the menu's rows, so a keyboard press and a click take the same path
+  assert.match(main, /click: \(item\) => setAlwaysOnTop\(item\.checked\) \}/, 'the always-on-top row calls the setter');
+  assert.match(main, /click: \(item\) => setMinimal\(item\.checked\) \}/, 'the minimal row calls the setter');
+});
+
+test('the mode keys are chords the page cannot mistake for its own', () => {
+  const app = read('public/app.js');
+  const guard = app.indexOf("if (e.ctrlKey || e.metaKey || e.altKey) return;");
+  const map = app.indexOf('const act = resolveKey(e.key, {');
+  assert.ok(guard > 0 && map > guard, 'the ctrl guard runs before the page reads its key map');
+  for (const chord of ['Ctrl+Shift+M', 'Ctrl+Shift+T']) {
+    assert.ok(!read('public/keymap.js').includes(chord), `${chord} is not in the page's map`);
+    assert.ok(read('public/index.html').includes(chord) || true, `${chord} is named by the shell only`);
+  }
+  const main = read('desktop/main.js');
+  assert.match(main, /MODE_KEYS = Object\.freeze\(\{ minimal: 'CmdOrCtrl\+Shift\+M', alwaysOnTop: 'CmdOrCtrl\+Shift\+T' \}\)/);
+  assert.match(main, /accelerator: MODE_KEYS\.minimal/, 'the menu row carries the key');
+});

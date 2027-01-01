@@ -9,6 +9,16 @@ A window around your Videodyne server's web UI, for a PC. Enter the server addre
   size it is designed at, so the page is zoomed to the 1080p layout - and the type is still drawn at the
   panel's own resolution, because this is a layout scale rather than a stretched picture. **Videodyne ▸ Fit
   the screen (1080p)** turns it off; a 1080p screen is the same either way.
+- The window has two more modes, and both are in the right-click menu of its own title bar (Windows), in
+  the tray menu, and in **Videodyne**:
+  - **Always on top** (**Ctrl+Shift+T**) keeps the window over other windows. Off until it is turned on, and
+    remembered - a window told otherwise from somewhere else, by Alt+Space or the taskbar's own menu, writes
+    what it was told back to the profile.
+  - **Minimal mode** (**Ctrl+Shift+M**) is the small window a desktop media player offers: the native frame
+    stays, so it drags and closes like any window, and the guide and the app's own bars go - the picture and
+    its playback bar are what is left. It opens at 720x405, the window is locked to the channel's 16:9 shape
+    so a drag cannot letterbox it, a size you drag it to is the size it opens at next time, and leaving it
+    puts the normal window back at the size it had.
 - **TV mode** fills the screen with nothing around it, for a machine that only ever drives one television:
   **Videodyne ▸ TV mode (full screen)**, or `"kiosk": true` in the profile. A screen with no title bar has
   no close button, so the page carries one - **Quit** in the guide's footer and in the corner of the

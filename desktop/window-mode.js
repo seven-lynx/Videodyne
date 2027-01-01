@@ -3,7 +3,7 @@
 // file is the answer to "what does the profile say" and "what size does the window want", so test/ drives
 // it without a display - the same seam desktop/window.js, desktop/address.js and desktop/session.js offer.
 //
-// The profile is the shell's own settings.json (`desktop/main.js:26`), so the keys are the shell's too and
+// The profile is the shell's own settings.json (`desktop/main.js`, `file`), so the keys are the shell's too and
 // stay short: `aot` for always on top, `min` for minimal mode, `minSize` for the size the small window had.
 // Nothing here writes the file; main.js saves what a toggle decides, exactly as `fit` and `kiosk` are saved.
 //

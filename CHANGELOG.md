@@ -19,7 +19,10 @@ here.
   the window is a locked 16:9 picture with the playback bar - it opens at 720x405, remembers a size the
   viewer drags it to, and restores the normal window's own size when it is left. Ctrl+Shift+M toggles
   minimal mode and Ctrl+Shift+T always on top; both sit in the right-click menu of the window's title bar
-  and in the tray menu. `desktop/window-mode.js` holds the rules and `desktop/main.js` the window.
+  and in the tray menu. `desktop/window-mode.js` holds the rules and `desktop/main.js` the window. The
+  window-mode tests read the shell's placement, and the modes were proved once in a real window: the
+  title bar raised a menu with both rows, the window floated after the toggle, minimal mode hid the guide
+  and kept 16:9 at 720x405, and leaving it put 1100x700 back.
 
 - **Skip Ads is on the page beside the transport, not only inside the player box.** The web UI - the page
   the desktop app wraps, the page a Raspberry Pi shows, and the page a phone loads - drew its Skip Ads
