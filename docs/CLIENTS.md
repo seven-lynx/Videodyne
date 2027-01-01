@@ -189,6 +189,15 @@ here resumes in the browser.
 It is side-loaded rather than installed from a store, and it has been run on a Roku: the guide, a channel's
 picture, the library and Skip Ads all drew at channel 0.2.12 build 24, with the remote in hand.
 
+A Roku draws its Skip ads pill from the server's `canSkip` alone, outside the banner window, and a short OK
+presses it (`roku/source/view_osd.brs`, `player.brs` `skipPillUp()`), so the control is up for the whole of
+a break rather than for the five seconds a banner is. The channel prints one line on its console at each
+change of that verdict - `[videodyne] skip true` when the server says a break on air may be cut, `false`
+when the break ends or is cut - beside the picture's own `[videodyne] live` line, so a session's log says
+whether the pill was drawn and when without anyone watching the television. What that log cannot answer is
+where the pill landed on the glass: the last reading of it on a device was build 24, and the pill's own
+geometry has not been watched since.
+
 ## Building and running each one
 
 | Client | How |
@@ -304,8 +313,7 @@ an AirPlay display could not be run from this Windows machine and remains the ph
   nothing else (`GET /api/channels/:id/airing`, polled every three seconds while a channel plays), so it can
   never appear over a program or over a channel whose advert switch is off; the press posts
   `/api/channels/:id/skip` and cuts the break for every viewer of that channel. A
-  remote with a next key skips without holding anything. **The phone draws the same pill over the picture**,
-  outside its transport, and a tap cuts the break - the same answer, so a phone and a television cannot
+  remote with a next key skips without holding anything. **The phone draws the same pill over the picture**,  outside its transport, and a tap cuts the break - the same answer, so a phone and a television cannot
   disagree about whether a break may be cut. On the phone it is a 48 dp button drawn after the transport
   so no panel covers it: in portrait inside the picture pane at its bottom-right corner - the guide is
   below the pane, so a pill against the window would sit over the guide, and the pane's own bounds move

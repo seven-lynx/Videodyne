@@ -754,6 +754,9 @@ sub onNetAiring(answers as object, ctx as object)
     if skip <> m.canSkip or nextTrack <> m.canNext then
         m.canSkip = skip
         m.canNext = nextTrack
+        ' One line each time the server's verdict moves, so a console read beside a break says whether the
+        ' pill was drawn and when: the same shape as the `[videodyne] live` line, and no address in it.
+        print "[videodyne] skip " + skip.ToStr()
         render()
     end if
 end sub
@@ -775,6 +778,7 @@ end function
 sub playerSkipAds()
     if m.playingId = 0 or not m.canSkip then return
     m.canSkip = false
+    print "[videodyne] skip false"
     ' The edge at the press: the end of the last segment the killed run finished, which is where the next
     ' run's PTS starts. Read before the request; the tick applies the hop once the window is past it.
     if m.video <> invalid then m.resumeAt = m.video.duration

@@ -1450,6 +1450,54 @@ test('a music or radio track offers the next song from the server\'s own answer'
     'a held OK on a rotation cuts nothing');
 });
 
+test('skipPillUp() reads the server verdict and the picture, never a clock of this channel', () => {
+  // The pill is drawn by a whole render of the scene group, and the one thing a text match on the body
+  // cannot see is a guard added in the middle of it: `skipPillUp()` lived here without a clock, and a
+  // banner window or an `m.buffering` term in it would take the control down for most of a break while
+  // every string the other cases look for still matched. So the function is run, with `m` as the
+  // scope's own member, against the states the server's `canSkip` and the picture can be in.
+  const source = read('source/player.brs').match(/^function skipPillUp\(\)[\s\S]*?\r?\nend function/m)[0];
+  // The harness runs a function's scope from its parameters alone, and this one reads the node's member
+  // (`m`), which no component script receives as a parameter. So the body is run as written with `m` as a
+  // parameter of the copy, and each field is read the way a scope reads a box: `Lookup()`, which is the
+  // accessor this harness gives an associative array. Two regexes open the signature and that accessor,
+  // and neither touches a term of the guard.
+  const body = source.replace('skipPillUp()', 'skipPillUp(m)')
+    .replace(/\bas boolean/, '')
+    .replace(/\bm\.([A-Za-z0-9_]+)/g, 'm.Lookup("$1")');
+  const { skipPillUp } = loadFunctions(body, ['skipPillUp']);
+  const picture = (over = {}) => ({
+    canSkip: true,
+    playingId: 4,
+    playingVod: null,
+    guideVisible: false,
+    vodMenu: null,
+    upNext: null,
+    paused: false,
+    buffering: false,
+    osdUntil: 0,
+    ...over,
+  });
+  assert.equal(skipPillUp(picture()), true, 'a break the server says may be cut draws no pill');
+  for (const [name, over] of [
+    ['the server has said no', { canSkip: false }],
+    ['nothing is tuned', { playingId: 0 }],
+    ['a film is playing', { playingVod: { id: 9 } }],
+    ['the guide is over the picture', { guideVisible: true }],
+    ['the options sheet is over the picture', { vodMenu: { rows: [] } }],
+    ['the up-next card is over the picture', { upNext: { id: 9 } }],
+  ]) {
+    assert.equal(skipPillUp(picture(over)), false, `the pill is drawn when ${name}`);
+  }
+  // The two states the pill must survive: they belong to the banner's window, not to the break's verdict.
+  assert.equal(skipPillUp(picture({ paused: true })), true, 'a paused break loses the pill');
+  assert.equal(skipPillUp(picture({ buffering: true })), true, 'a rebuffering break loses the pill');
+  assert.equal(skipPillUp(picture({ osdUntil: 3600 })), true, 'a banner window can take the pill down');
+  // And a clock in the body fails it: the verdict is the server's, so no reading of time may appear in it.
+  assert.ok(!/localSeconds\(|osdUntil|buffering|paused|CreateObject\("roDateTime"\)/.test(source),
+    'skipPillUp() reads a clock or a banner state the server cannot answer');
+});
+
 test('the Skip ads pill is drawn outside the banner window, and a short OK presses it', () => {
   // The pill lived inside drawLiveBanner, which renderOsd() only reaches while the banner window is open -
   // five seconds after a key, a pause, a slow start. A break runs for minutes, so the control was gone for
