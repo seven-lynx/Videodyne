@@ -68,6 +68,14 @@ body { display: flex; flex-direction: column; text-transform: var(--upper); heig
 button, input, select, textarea { font: inherit; color: inherit; text-transform: none; }
 .hidden { display: none; }
 
+/* Minimal mode: the small picture a desktop media player offers (`desktop/window-mode.js`, `main.js`
+   `setMinimal`). The shell keeps the native frame and hides the app's guide, bars and header, so what is
+   left is the channel and the transport - the player's own bar is a child of the picture and does not
+   move. The class is set on the body by the shell's window state, so a browser tab can never be in it. */
+body.minimal .top, body.minimal .toolbar, body.minimal .guide, body.minimal .keys, body.minimal .skipdock, body.minimal .gbar { display: none !important; }
+body.minimal .player { width: 100vw; height: 100vh; height: 100dvh; aspect-ratio: auto; border: 0; border-radius: 0; }
+body.minimal .player .osd, body.minimal .player .tvexit { font-size: .95em; }
+
 .top { display: flex; gap: 16px; padding: calc(12px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-right, 0px)) 12px calc(16px + env(safe-area-inset-left, 0px)); background: var(--top); flex: 0 0 auto; position: relative; }
 .player { position: relative; width: 400px; aspect-ratio: 16/9; background: #000; border: 3px solid var(--frame); border-radius: var(--radius); flex: 0 0 auto; overflow: hidden; }
 .player:fullscreen { width: 100vw; height: 100vh; height: 100dvh; aspect-ratio: auto; border: 0; border-radius: 0; }

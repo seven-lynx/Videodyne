@@ -1379,7 +1379,7 @@ const shellWindow = window.videodyneDesktop?.window;
 const tvExit = $('#tvExit'); // the footer's, beside Setup
 const tvExitChip = h('button', { class: 'tvexit hidden', title: 'Quit Videodyne', onclick: () => shellWindow?.quit?.() }, '⏻');
 $('#player').append(tvExitChip);
-let winState = { kiosk: false, fullscreen: false, confirm: false };
+let winState = { kiosk: false, fullscreen: false, confirm: false, minimal: false };
 /**
  * Draw the two exits, or take them away. A window locked to the television is the only case that needs
  * them - it has no title bar to close and no menu on screen - and there are two shapes of it: the guide up
@@ -1401,6 +1401,10 @@ if (shellWindow) {
     if (!s) return;
     const armed = !winState.confirm && s.confirm; // this press armed it, so say what the next one does
     winState = { ...winState, ...s };
+    // Minimal mode is the shell's window and this page's layout: the shell hides its own guide and bars
+    // (`public/style.css`, `body.minimal`), and the class is set from the state the shell pushes, so a
+    // browser tab - which has no shellWindow - can never be drawn small.
+    document.body.classList.toggle('minimal', winState.minimal === true);
     paintTvExit();
     if (armed) say('Press OK again to quit', 2500);
   };
