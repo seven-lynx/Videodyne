@@ -35,6 +35,46 @@ what a release includes and what it leaves out. The build is `.github/workflows/
   version and open the download page instead of updating themselves. Windows installer and Linux
   AppImage copies update through the release metadata.
 
+## Where each copy comes from
+
+The owner ruled on 2026-12-31 that Videodyne **stays sideload-only on Android TV, Roku, Fire TV and
+Windows** until a launch plan exists - a plan with an audience, a channel and a success measure,
+which `## Launch plan` below carries as a draft for the owner to set. Sideload-only is a position,
+not a gap: nothing here is submitted to a store, and no store listing is owed for a release to go
+out. The one store build in the tree is the Microsoft Store package, which is built by hand and
+never rides a tag (`SIGN/S2`, ruling 27).
+
+## Release matrix
+
+One row per platform in `docs/platforms.json`. Every cell names the path or the command behind it,
+so a reader can check the claim instead of believing it.
+
+| Platform | Artifact | Signed | Store | Install proof | Update path | Rollback | Copy from |
+|---|---|---|---|---|---|---|---|
+| `desktop` / Windows | `Videodyne-Desktop-<version>-win-setup.exe` and `-win-portable.exe`, built by `packaging/build.mjs` | No - the SignPath application was rejected 2026-12-22, so SmartScreen warns; the tree's `README.md` states it | None: sideload-only, per the 2026-12-31 ruling; the one store build, `packaging/electron-builder.yml`, is made by hand and never rides a tag | `npm test` plus `node tools/installer-check.mjs`; the hand proof on a clean machine is `141-installer-check-isolation/03` | `latest.yml`, written by `.github/workflows/desktop.yml` and read by `desktop/update.js` | Uninstall, then install the previous `desktop-v*` release | `dist` of the `desktop-v*` release the tag built |
+| `desktop` / Linux | `AppImage`, `.deb` and `.rpm`, from the same `packaging/build.mjs` run | No - no certificate is used; `packaging/build.mjs` sets no signing | None: the release page is the channel, and `packaging/electron-builder.yml` points the app there | `npm test`; the packages are installed by hand | the `latest-linux.yml` the workflow writes, for the AppImage only; the deb and the rpm check for a newer version and open the download page | Reinstall the previous `desktop-v*` package over the new one | `dist` of the `desktop-v*` release the tag built |
+| `pi` | `Videodyne-Desktop-<version>-linux-arm64.deb` and `videodyne-server_<version>_arm64.deb`, built from `packaging/matrix.json` | No - `packaging/build.mjs` sets no signing | None: two files on the release page, made by `.github/workflows/desktop.yml` | `npm test` and `node scripts\check-packages.mjs`; `README.md` states the arm64 packages have not run on real Pi hardware yet, which is why the platform entry reads `beta` | `sudo apt install ./<newer file>` - the same command as the install | `sudo apt install ./<older file>`, keeping `/var/lib/videodyne` | The release page, beside the Windows and Linux installers |
+| `server` | The Node process itself: `src/server.js`, run by `node` or by the unit in `packaging/deb/videodyne-server.service` | Not applicable - there is no installer to sign, and `packaging/matrix.json` has no signing field | None: a checkout, or the headless deb above; `packaging/deb/videodyne-server.service` is the unit a release ships | `npm test` | `git pull` and restart, or the apt command for the deb | Check out the previous tag and restart, beside the service unit `packaging/deb/videodyne-server.service` | The `desktop-v*` release it rides, or the tree |
+| `container` | The upstream image, `wb20244/wbtv:latest`, built by `.github/workflows/docker.yml` | No - `.github/workflows/docker.yml` builds it and signs nothing | Docker Hub, published by upstream through the frozen `.github/workflows/docker.yml`, not by this fork | `npm test`; the container smoke is the owner's `26-port/03-p3` | Pull the newer image and recreate the container; `docker-compose.yml` is the compose file | Pull a previous image tag and recreate the container; `docker-compose.yml` holds the tag | Upstream's Docker Hub repository - this fork does not publish an image |
+| `android-tv` | `:app:assembleTvDebug`'s APK, `com.videodyne.tv`, and `:app:assembleTvBeta` with the address and key inside | Debug: no. Beta: with the owner's keystore through `-PvideodyneKeystore` and the three passwords, else unsigned | None: sideload-only, per the 2026-12-31 ruling. Fire TV takes the same APK, and `android/app/build.gradle.kts` sets the signing config | `npm test` and `.​gradlew.bat :app:assembleTvDebug :app:assemblePhoneDebug`, then the per-flavor `testDebugUnitTest` | None: install the newer APK over the old one, built by `:app:assembleTvDebug` | `adb install -r` of the previous APK | `android/`, built locally - no signed build of this fork is published |
+| `android-phone` | `:app:assemblePhoneDebug`'s APK, `com.videodyne.app`, installable beside `com.videodyne.tv` | Debug: no. Beta: the same keystore flags as the TV flavor, from `android/app/build.gradle.kts` | None: sideload-only, per the 2026-12-31 ruling, and `android/app/build.gradle.kts` sets the signing config | The same Gradle call and the same unit tests, `:app:assemblePhoneDebug` | None: install the newer APK over the old one, from the same `:app:assemblePhoneDebug` call | `adb install -r` of the previous APK | `android/`, built locally |
+| `roku` | `roku/roku.zip`, written by `node scripts/roku-pack.mjs` | Not applicable - a channel is unsigned, and `roku/manifest` carries no signing field | None: sideloaded in developer mode; `scripts/roku-pack.mjs` is the only channel, per the 2026-12-31 ruling | `node --test test\roku-client.test.js`; the device proof is the owner's, `roku/README.md` | None: sideload the newer zip over the channel, packed by `scripts/roku-pack.mjs` | Sideload the previous zip of `roku/roku.zip` | `roku/` in the tree, packed locally by `scripts/roku-pack.mjs` |
+
+## Launch plan
+
+Not yet set. The owner ruled on 2026-12-31 that the product stays sideload-only until this plan
+exists, so every field below is the owner's to fill and the table says so rather than inventing one.
+The shape is fixed here so the plan is a form to complete, not a page to write.
+
+| Field | Value |
+|---|---|
+| Audience | owner to set |
+| Channels | owner to set - the GitHub release page is the one channel every platform already uses |
+| Date trigger | owner to set |
+| Assets | `CHANGELOG.md`'s dated section, the seven GIFs in `Images/Screenshots/`, and the social card |
+| Success measure | owner to set |
+| Rollback | The per-platform row in `## Release matrix` above |
+
 ## Checking a release
 
 The suite is `npm test`, and a tag is cut from a green `main`. `docs/DEVELOPMENT.md` section 5
