@@ -11,6 +11,11 @@ here.
 
 ## [Unreleased]
 
+- **A refused push prints a row you can paste.** When the pre-push hook stops a commit with no row in
+  `docs/commit-log.md`, the row it hands you now carries a claim the log accepts - the step that landed
+  the commit, or `no plan: fix-found` when no step did - instead of `show: <?>`, which the log rejects.
+  The line under it still says to run `rundown status` when a step fits better than the kind.
+
 - **The product has a brief: who it is for, what it promises, and what it deliberately does not do.**
   `docs/PRODUCT.md` states the user, the problem, the non-goals with their reasons, the data and the
   interfaces a third party depends on, the risks with the cheapest test for each, what done means, and
