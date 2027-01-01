@@ -11,8 +11,13 @@ import { loadFunctions } from './roku-brs.mjs';
 // from `lineFor()` clips the top and bottom of every glyph. Nothing in `npm test` draws a screen, so
 // the geometry is proved from the source instead: the real `fontFor`/`lineFor` are executed out of
 // `roku/source/draw.brs` through `test/roku-brs.mjs`, and every `mkLine` in `roku/source` is read and
-// compared against them. A `mkLabel` is a wrapping, multi-line box whose height is a line budget, so it
-// is not this rule's business.
+// compared against them. A `mkLabel` is held to the same rule when its text can only ever be one row: a box
+// with a multi-line budget is a different question, and a box holding a single caption is this one.
+//
+// `232` is mostly about those labels, and this guard used to skip them on that "line budget" reading. The
+// numbers `232` prints cannot be checked against the tree any more - `view_library.brs:93` is now a tile
+// assignment, not a `mkLine` - so the guard is what answers it, and a guard that never read a label could
+// not.
 //
 // This was written for the `232` label-clipping report, which named `view_sheet.brs:39` passing 22
 // into a 42 box, `:94` passing 18 into a 34, `view_library.brs:116` a 20/34 and `:166` an 18/34. Every
@@ -74,11 +79,25 @@ const literal = (arg) => (/^-?\d+$/.test(arg) ? Number(arg) : null);
 /** The argument of a lone `lineFor(<n>)`, or `null`. */
 const LINE_OF = /^lineFor\(\s*(\d+)\s*\)$/;
 
-/** Every `mkLine` in `source` whose box is shorter than the family it draws, as sentences. */
+/**
+ * Whether a `mkLabel` can only ever show one row, which is when its box is a caption's height and not a
+ * budget. The tallest two rows this family fits is `lineFor()` doubled, so a box below that has no second
+ * row to wrap into.
+ */
+function labelFitsOneRow(args) {
+  const px = literal(args[6]);
+  const box = literal(args[4]);
+  if (px === null || box === null) return false;
+  return box < lineFor(px) * 2;
+}
+
+/** Every `mkLine`, and every one-row `mkLabel`, whose box is shorter than the family it draws. */
 export function clippedIn(source, where = 'source') {
   const out = [];
   for (const { line, call, args } of callsOf(source, where)) {
-    if (call !== 'mkLine') continue; // a mkLabel is a wrapping, multi-line box with a line budget
+    // A `mkLabel` wraps when its box has room for a second row. With room for one, it is a caption and
+    // clips exactly as a line does - the case `232` names.
+    if (call === 'mkLabel' && !labelFitsOneRow(args)) continue;
     const box = args[4];
     const px = literal(args[6]);
     if (px === null) continue; // a computed size is the source's call, not a literal to police
@@ -130,6 +149,17 @@ test('a box shorter than its family is caught; a box equal to it is not', () => 
   ]);
   assert.deepEqual(clippedIn('mkLine(g, tx, y, tw, 42, subline, 22, t.dim)', 'fixture'), []);
   assert.deepEqual(clippedIn('mkLine(g, tx, y, tw, lineFor(22), subline, 22, t.dim)', 'fixture'), []);
+});
+
+test('a one-row label is held to the same box as a line; a multi-line budget is not', () => {
+  // `232`'s table is labels, and the guard used to walk past every one of them. An 18 request in an 18
+  // box is the clip the report describes: lineFor(18) is 34, so the family is nearly twice its box.
+  assert.deepEqual(clippedIn('mkLabel(g, tx, y, tw, 18, caption, 18, t.dim)', 'fixture'), [
+    'fixture:1 box 18 is shorter than lineFor(18) = 34',
+  ]);
+  assert.deepEqual(clippedIn('mkLabel(g, tx, y, tw, 34, caption, 18, t.dim)', 'fixture'), []);
+  // Three lines at 34 is a budget, not a caption: the box is meant to be taller than one line.
+  assert.deepEqual(clippedIn('mkLabel(g, tx, y, tw, 102, description, 18, t.dim)', 'fixture'), []);
 });
 
 test('no caption in a Roku view draws in a box shorter than its family', () => {

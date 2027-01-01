@@ -11,6 +11,16 @@ here.
 
 ## [Unreleased]
 
+- **The Setup dialog says, on screen, that a text field needs a keyboard.** The walk that lets a remote
+  reach every Setup control already showed the sentence at a focused field; a case now holds the words
+  and the painter that shows them together, so the one thing a sofa cannot do stays said out loud instead
+  of becoming silence.
+
+- **The Roku caption guard reads labels, not only lines.** A single-row `mkLabel` box now has to hold the
+  font family it draws, the same rule `mkLine` already had, so the clipping shape reported against the
+  library, settings and sheet screens fails a case instead of a screen. Every literal box in every view
+  passes it: 102 boxes across 5 files, none shorter than its family.
+
 - **A Roku says on its console whether the Skip ads pill was drawn.** The channel prints
   `[videodyne] skip true` when the server says a break on air may be cut and `false` when it ends or is
   cut, so a session log answers the one question a source read cannot. The verdict function is also run
