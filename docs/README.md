@@ -37,6 +37,7 @@ checked rather than believed.
 | know what is stored locally and which outbound requests the app can make | [PRIVACY.md](PRIVACY.md) |
 | know which third-party packages ship and under which license | [THIRD-PARTY.md](../THIRD-PARTY.md) - the generated dependency list |
 | know which source commit changed what, and why | [commit-log.md](commit-log.md) - the tracked log of source commits, with the step or kind each one is attributed to |
+| know who this is for and what it promises them | [PRODUCT.md](PRODUCT.md) - the product brief: the user, the problem, the non-goals, the data and interfaces, the risks, and what done means |
 | know what a release includes and what it leaves out | [RELEASE.md](RELEASE.md) - the release scope and non-goals |
 | see what changed for me, release by release | [CHANGELOG.md](../CHANGELOG.md) — every notable change, newest first |
 
