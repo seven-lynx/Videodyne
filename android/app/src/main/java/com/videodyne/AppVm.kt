@@ -31,6 +31,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import coil.request.ImageRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel as AskChannel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -173,6 +174,9 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     var canSkip by mutableStateOf(false)
     /** Whether the rotation on air may be cut to its next track: the server's answer, never a clock of ours. */
     var canNext by mutableStateOf(false)
+    /** A question about the airing is in flight; set by the one worker that asks, read by `AiringPoll.due`. */
+    private var airingPending = false
+    private val airingAsk = AskChannel<AiringPoll.Reason>(AskChannel.CONFLATED)
     var sheet by mutableStateOf<Sheet?>(null)
 
     // ---- the station page: its own cursor and its own scale ------------------------------
@@ -430,21 +434,30 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             }
         }
         // is an advert break on air on the channel we are watching, and may it be cut? The server answers
-        // both, every three seconds while a channel plays, and nothing while a file does (`src/skip.js`)
+        // both, every three seconds while a channel plays, and nothing while a file does (`src/skip.js`). A
+        // tune, a resume and a settled skip ask at once rather than waiting out the interval: a break forty
+        // seconds long cannot be seen for a third of it (`AiringPoll`).
         viewModelScope.launch {
             while (true) {
-                delay(3000)
+                delay(AiringPoll.INTERVAL_MS)
                 val id = playingId
-                if (id == null || playingVod != null || api.base.isEmpty()) {
+                if (!AiringPoll.asks(channel = id != null, film = playingVod != null, server = api.base.isNotEmpty())) {
                     if (canSkip) canSkip = false
                     if (canNext) canNext = false
+                    airingPending = false // a picture that left takes its pending question with it
                     continue
                 }
-                val answer = runCatching { api.airing(id) }.getOrNull()
-                if (playingId == id) {
-                    canSkip = answer?.canSkip == true
-                    canNext = NextSong.offered(answer)
-                }
+                pollAiring(id!!)
+            }
+        }
+        // The one question a tune, a resume or a settled skip asks now. It never waits for the loop, and it
+        // never stacks: a question already in flight answers the same break, and the next ask finds it so.
+        viewModelScope.launch {
+            for (why in airingAsk) {
+                val id = playingId ?: continue
+                if (playingVod != null || api.base.isEmpty()) continue
+                if (!AiringPoll.due(reason = why, pending = airingPending)) continue
+                pollAiring(id)
             }
         }
 
@@ -761,11 +774,32 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
         osdUntil = System.currentTimeMillis() + 4500
     }
 
+    /**
+     * Ask the server about the break on air, once. `pending` holds the loop off while an answer is on its way,
+     * so a tune and a resume that follow each other answer the same break with one request.
+     */
+    private suspend fun pollAiring(id: Int) {
+        airingPending = true
+        val answer = runCatching { api.airing(id) }.getOrNull()
+        airingPending = false
+        if (playingId == id) {
+            canSkip = answer?.canSkip == true
+            canNext = NextSong.offered(answer)
+        }
+    }
+
+    /** Ask about the airing now, outside the loop: a tune, a resume, or a skip that has settled. */
+    private fun askAiring(why: AiringPoll.Reason) {
+        airingAsk.trySend(why)
+    }
+
     private fun startStream(channelId: Int) {
         skipResumeAtMs = 0
         baselineOffsetMs = null
         paused = false; behindSec = 0.0
         canNext = false
+        canSkip = false // the last channel's break is not this one's
+        askAiring(AiringPoll.Reason.TUNE) // and this channel's answer, now rather than at the loop's next turn
         liveSpeed.held = false
         val file = catalogFile
         if (api.base.isEmpty() && file != null) {
@@ -917,7 +951,7 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
     private var firstStart = true
     fun onForeground() {
         if (firstStart) { firstStart = false; return } // initial launch is handled by init{}
-        playingId?.let { startStream(it) }
+        playingId?.let { startStream(it) } // startStream asks for this channel's airing: a break may have begun while away
         vodResume?.let { (item, at) -> vodResume = null; playVod(item, at) }
         viewModelScope.launch { nowSec = serverClock.now(); if (api.base.isNotEmpty()) refresh(false) else if (catalogFile != null) buildCatalogGuide(false) }
     }
@@ -2307,6 +2341,8 @@ open class AppVm(app: Application) : AndroidViewModel(app) {
             if (toast == said) toast = null
             if (answer != null) skipResumeAtMs = cut // the tick hops once the window carries a cushion past it
             if (answer != null) refresh(false) // the rest of the channel's evening moved back with the cut
+            // the break after the one just cut is not the one this client was holding: ask again, now
+            if (answer != null) askAiring(AiringPoll.Reason.AFTER_SKIP)
         }
     }
 
