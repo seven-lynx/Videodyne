@@ -11,6 +11,12 @@ here.
 
 ## [Unreleased]
 
+- **The release page answers "where does this one come from" per platform, in one table.** Artifact,
+  signing, store, install proof, update path, rollback and the copy's origin - one row for every
+  platform this project builds, each cell naming the file or the command behind it. The page also states
+  the position the project ships under: Android TV, Roku, Fire TV and Windows are sideload-only until a
+  launch plan exists, and the launch plan is a form with its fields still to set rather than a promise.
+
 - **The status table names every platform this project builds, and the Raspberry Pi reads what it is.**
   The entry behind the badges (`docs/platforms.json`) listed five platforms while the tree builds seven:
   the Android phone app ships beside the TV one and the Roku channel is a client of its own, so both now
