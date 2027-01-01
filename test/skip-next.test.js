@@ -1,7 +1,7 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import Fastify from 'fastify';
 import { openDb, setSettings } from '../src/db.js';
@@ -15,7 +15,7 @@ import { Broadcaster } from '../src/broadcaster.js';
 const NOW = 1_700_000_000;
 
 function setup({ kind = 'music', t = NOW } = {}) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-next-'));
+  const dir = tempDir('wbtv-next-');
   const db = openDb(dir);
   db.prepare("INSERT INTO libraries(id,name,path,type) VALUES(1,'Music','/media/music','music')").run();
   db.prepare("INSERT INTO items(id,library_id,kind,path,title,runtime,probed) VALUES(1,1,'track','/media/music/a.mp3','A',180,1)").run();

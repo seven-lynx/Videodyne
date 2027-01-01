@@ -1,7 +1,7 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -26,7 +26,7 @@ test('the committed entry and its rendered badges are current', () => {
 });
 
 test('a CRLF checkout of every committed badge is read as current', () => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'videodyne-badges-'));
+  const dir = mkdtempSync(path.join(tempDir(), 'videodyne-badges-'));
   try {
     mkdirSync(path.join(dir, 'docs', 'badges'), { recursive: true });
     copyFileSync(path.join(root, 'docs', 'platforms.json'), path.join(dir, 'docs', 'platforms.json'));

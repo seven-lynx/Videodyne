@@ -1,12 +1,12 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import Fastify from 'fastify';
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-plex-'));
+const dir = tempDir('wbtv-plex-');
 // Deliberately the *old* knob name: this file is the live proof that a container still carrying
 // `WBTV_CONFIG` keeps working across the rename. The new name is proven in `test/archive.test.js`.
 process.env.WBTV_CONFIG = dir;

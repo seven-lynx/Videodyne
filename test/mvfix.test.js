@@ -1,17 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { audit } from '../tools/mvtool.mjs';
 import { plan, apply, undo, nfoXml } from '../tools/mvfix.mjs';
+import { tempDir } from './temp-root.mjs';
 
 const OLD_NFO = '<?xml version="1.0"?><musicvideo><plot>Music video by Morrissey performing Boxers.</plot><lockdata>false</lockdata><dateadded>2024-04-02 08:18:34</dateadded><title>Morrissey - Boxers</title><year>20090920</year><artist>Morrissey</artist></musicvideo>';
 
 const tree = (root) => { const out = []; const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else out.push(path.relative(root, p).split(path.sep).join('/')); } }; walk(root); return out.sort(); };
 
 const fixture = () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-mv-'));
+  const root = tempDir('wbtv-mv-');
   const put = (rel, text = 'x') => { const f = path.join(root, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); };
   put('Morrissey/Morrissey - Boxers (Official Video).mp4', 'video-hd');
   put('Morrissey/Morrissey - Boxers (Official Video).nfo', OLD_NFO);
@@ -73,7 +73,7 @@ test('nfo text is escaped and only has a year when there is one', () => {
 });
 
 test('a kept copy can take over a name (and poster) that an extra copy currently has', () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-mv-'));
+  const root = tempDir('wbtv-mv-');
   const put = (rel, text = 'x') => { const f = path.join(root, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); };
   put('Hole/Hole - Gold Dust Woman (ntsc lpcm) [1996].vob', 'dvd'); put('Hole/Hole - Gold Dust Woman (ntsc lpcm) [1996]-poster.jpg', 'p1'); put('Hole/Hole - Gold Dust Woman (ntsc lpcm) [1996].nfo', OLD_NFO);
   put('Hole/Hole - Gold Dust Woman.mp4', 'web'); put('Hole/Hole - Gold Dust Woman-poster.jpg', 'p2'); put('Hole/Hole - Gold Dust Woman.nfo', OLD_NFO);
@@ -88,7 +88,7 @@ test('a kept copy can take over a name (and poster) that an extra copy currently
 });
 
 test('an .mp4 and an .mpg of one song share a poster and .nfo: extra copies set aside without touching the shared files, nothing moved twice', () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-mv-'));
+  const root = tempDir('wbtv-mv-');
   const put = (rel, text = 'x') => { const f = path.join(root, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); };
   put('Hole/Hole - Gold Dust Woman.mp4', 'web'); put('Hole/Hole - Gold Dust Woman.mpg', 'old'); put('Hole/Hole - Gold Dust Woman-poster.jpg', 'p'); put('Hole/Hole - Gold Dust Woman.nfo', OLD_NFO);
   put('Hole/Hole - 1996 - Gold Dust Woman.mpg', 'old2');

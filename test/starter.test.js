@@ -1,7 +1,7 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { PACKS, row } from '../src/starters/index.js';
 import { downloadUrl } from '../src/archive.js';
@@ -123,7 +123,7 @@ test('row() keeps the manifest readable and lets a row override the pack basis',
 // group, `group_mode='single'`), because `PUT /api/libraries` lets a user change that afterwards and a
 // scan must never write it back.
 function fresh() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-starter-'));
+  const dir = tempDir('wbtv-starter-');
   const db = openDb(dir);
   return { db, done: () => { db.close?.(); fs.rmSync(dir, { recursive: true, force: true }); } };
 }

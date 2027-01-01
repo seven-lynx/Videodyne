@@ -1,8 +1,8 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { SCHEMA } from '../src/db.js';
@@ -101,8 +101,8 @@ test('a track with no artist or no title is a miss without a request at all', as
 // A downloaded music video carries its own facts beside it: a `<director>` and a `<uniqueid type="imvdb">`.
 // Reading it offline is the whole point - it is a file in the same folder, so the broadcast path can ask
 // it without a network (D6), and a file that is not there is a miss rather than a reason to ask anyone.
-const tmpdir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'videodyne-popup-'));
-const withDir = (fn) => { const dir = tmpdir(); try { return fn(dir); } finally { fs.rmSync(dir, { recursive: true, force: true }); } };
+const fixtureDir = () => tempDir('videodyne-popup-');
+const withDir = (fn) => { const dir = fixtureDir(); try { return fn(dir); } finally { fs.rmSync(dir, { recursive: true, force: true }); } };
 const sidecar = (extra) => `<?xml version="1.0" encoding="utf-8" standalone="yes"?>
 <musicvideo>
   <title>Suedehead</title>
@@ -172,7 +172,7 @@ test('a track with nothing to say anywhere is a miss for thirty days, and a warm
 
 test('the sidecar is a fact on its own, so a track MusicBrainz has never heard of still gets its director', async () => {
   const db = freshDb();
-  const dir = tmpdir();
+  const dir = fixtureDir();
   try {
     const file = path.join(dir, 'Unknown Song.mp4');
     fs.writeFileSync(file, '');

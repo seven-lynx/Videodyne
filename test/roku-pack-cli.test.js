@@ -1,7 +1,7 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -25,7 +25,7 @@ const CLI = path.join(here, '..', 'scripts', 'roku-pack.mjs');
 
 /** A `roku/` tree at the four roots a package is built from, with `components` optional. */
 function tree({ components = true } = {}) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'roku-cli-'));
+  const root = tempDir('roku-cli-');
   const put = (rel, text) => {
     const full = path.join(root, rel);
     fs.mkdirSync(path.dirname(full), { recursive: true });
@@ -55,7 +55,7 @@ function localNames(bytes) {
 
 test('a tree with no components/ is refused by the command, and leaves no zip behind', () => {
   const root = tree({ components: false });
-  const out = path.join(os.tmpdir(), `roku-cli-missing-${process.pid}.zip`);
+  const out = path.join(tempDir(), `roku-cli-missing-${process.pid}.zip`);
   fs.rmSync(out, { force: true });
   const run = spawnSync(process.execPath, [CLI, '--roku', root, '--out', out], { encoding: 'utf8' });
   assert.equal(run.status, 1, `the command exited ${run.status}: a package with no components/ is accepted`);
@@ -65,7 +65,7 @@ test('a tree with no components/ is refused by the command, and leaves no zip be
 
 test('a tree the packer can build exits 0, and its package is read back before it is handed over', () => {
   const root = tree();
-  const out = path.join(os.tmpdir(), `roku-cli-good-${process.pid}.zip`);
+  const out = path.join(tempDir(), `roku-cli-good-${process.pid}.zip`);
   fs.rmSync(out, { force: true });
   const run = spawnSync(process.execPath, [CLI, '--roku', root, '--out', out], { encoding: 'utf8' });
   assert.equal(run.status, 0, `the command exited ${run.status}: ${run.stderr}`);

@@ -1,7 +1,7 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { openDb, getSettings, setSettings } from '../src/db.js';
 import { inferChannels } from '../src/channels.js';
@@ -12,7 +12,7 @@ import { inferChannels } from '../src/channels.js';
 // scan, so the item that loses keeps its row and a setting changed back finds it again on the next plan.
 
 function fresh(settings = {}) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-overlap-'));
+  const dir = tempDir('wbtv-overlap-');
   const db = openDb(dir);
   setSettings(db, { minChannelMinutes: 0, movieStudioChannels: false, movieDecadeChannels: false, ...settings });
   let n = 0;

@@ -1,7 +1,7 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import Fastify from 'fastify';
 
@@ -10,7 +10,7 @@ import Fastify from 'fastify';
 // Nothing here opens a port, spawns ffmpeg or reads a media file: the pool and its record are database
 // rows, and what a gain does to a picture is the owner's run on a real break (S5 of the plan).
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-adreview-'));
+const dir = tempDir('wbtv-adreview-');
 process.env.VIDEODYNE_CONFIG = dir;
 const { openDb } = await import('../src/db.js');
 const { AD_GAIN_STEP, AD_GAIN_FLOOR, clampGain, lowerGain, removeAd, adActions, recordAdAction } = await import('../src/ads.js');
@@ -19,7 +19,7 @@ const { registerAdReview } = await import('../src/adreview.js');
 
 /** A database of its own per case: a screen is one install's pool, and the rows are what the cases read. */
 function setup() {
-  const db = openDb(fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-adr-')));
+  const db = openDb(tempDir('wbtv-adr-'));
   let n = 0;
   const ad = (title, file, gain = 0) => Number(db.prepare("INSERT INTO ads(title,source,file,duration,status,kind,gain) VALUES(?,?,?,60,'ready','tv',?)")
     .run(title, `https://archive.org/details/${encodeURIComponent(title)}`, file, gain).lastInsertRowid);

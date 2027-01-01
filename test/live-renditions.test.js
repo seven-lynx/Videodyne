@@ -1,7 +1,7 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { openDb } from '../src/db.js';
 import {
@@ -69,7 +69,7 @@ test('runContent maps the chosen audio stream first and passes every track to ru
 });
 
 test('sync reads every rendition, falls back to the default audio, and trims all rendition files', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-rend-'));
+  const dir = tempDir('wbtv-rend-');
   const db = openDb(dir);
   const live = path.join(dir, 'live');
   fs.mkdirSync(live);
@@ -153,7 +153,7 @@ test('one subtitle track is one rendition', () => {
 });
 
 test('a run with text tracks writes one WebVTT per segment, cut on the video durations', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-subs-'));
+  const dir = tempDir('wbtv-subs-');
   const db = openDb(dir);
   const live = path.join(dir, 'live');
   fs.mkdirSync(live);
@@ -214,7 +214,7 @@ test('a run with text tracks writes one WebVTT per segment, cut on the video dur
 });
 
 test('a window with no subtitle rendition answers nothing rather than an empty playlist', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-nosubs-'));
+  const dir = tempDir('wbtv-nosubs-');
   const db = openDb(dir);
   const live = path.join(dir, 'live');
   fs.mkdirSync(live);
@@ -241,7 +241,7 @@ test('a window with no subtitle rendition answers nothing rather than an empty p
 // the picture belongs on. The stamp is the wall clock that segment aired at, taken from the piece the loop
 // started the run for.
 test('the first segment after a discontinuity carries the wall clock it aired at', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-pdt-'));
+  const dir = tempDir('wbtv-pdt-');
   const db = openDb(dir);
   const live = path.join(dir, 'live');
   fs.mkdirSync(live);

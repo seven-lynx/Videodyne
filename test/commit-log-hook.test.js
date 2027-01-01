@@ -15,9 +15,9 @@
 // the line it prints is the contract: the log directory is `RUNDOWN_ROOT`, and the tree is
 // `COMMIT_LOG_ROOT`, so neither a checkout's history nor a checkout's record is read.
 
+import { tempDir } from './temp-root.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { execFileSync } from 'node:child_process';
@@ -34,7 +34,7 @@ const git = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], {
 
 /** A repository with a log floor, an `origin/main`, and one source commit on a branch. */
 function fixture() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'commit-log-hook-'));
+  const dir = tempDir('commit-log-hook-');
   git(dir, 'init', '--quiet', '--initial-branch=main');
   fs.mkdirSync(path.join(dir, 'docs'), { recursive: true });
   fs.mkdirSync(path.join(dir, 'src'), { recursive: true });

@@ -1,10 +1,10 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-ao-'));
+const dir = tempDir('wbtv-ao-');
 // The new name in front; `test/plex.test.js` is the one that still sets the old one, so both spellings
 // are exercised by the suite rather than only documented.
 process.env.VIDEODYNE_CONFIG = dir;

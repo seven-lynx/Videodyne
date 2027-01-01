@@ -1,8 +1,8 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import ffmpegDesktop from '../desktop/ffmpeg.js';
 import { PINS, TOOLS, pin, verifyHash, locate, install, status, adopt } from '../src/tools.js';
@@ -18,7 +18,7 @@ import { cfg } from '../src/config.js';
 // calls `fs` on paths it just made.
 
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'vd-tools-'));
+const tmp = () => tempDir('vd-tools-');
 const PAYLOAD = Buffer.from('not really an archive, but the digest is what is checked');
 const answer = (buf, status = 200) => async () => ({ ok: status >= 200 && status < 300, status, arrayBuffer: async () => buf });
 

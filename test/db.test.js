@@ -1,8 +1,8 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { openDb } from '../src/db.js';
 
@@ -77,7 +77,7 @@ function writeOldDb(dir, libraries = OLD_LIBRARIES) {
 const columns = (db, table) => db.prepare('SELECT name FROM pragma_table_info(?)').all(table).map((c) => c.name);
 
 test('an old database gains the columns only migrate() knows about, and keeps its rows', () => {
-  const dir = writeOldDb(fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-olddb-')));
+  const dir = writeOldDb(tempDir('wbtv-olddb-'));
   const db = openDb(dir);
   try {
     assert.ok(fs.existsSync(path.join(dir, 'videodyne.db')), 'the pre-rename database was renamed on open');
@@ -111,7 +111,7 @@ test('an old database gains the columns only migrate() knows about, and keeps it
 });
 
 test('a libraries table carrying the old CHECK is rebuilt, and the constraint is gone', () => {
-  const dir = writeOldDb(fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-check-')), OLD_LIBRARIES_CHECKED);
+  const dir = writeOldDb(tempDir('wbtv-check-'), OLD_LIBRARIES_CHECKED);
   const db = openDb(dir);
   try {
     const ddl = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='libraries'").get().sql;
@@ -126,7 +126,7 @@ test('a libraries table carrying the old CHECK is rebuilt, and the constraint is
 });
 
 test('an old database gains the watchlist table, and a second save is one row', () => {
-  const dir = writeOldDb(fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-watchlist-')));
+  const dir = writeOldDb(tempDir('wbtv-watchlist-'));
   let first = openDb(dir);
   let second = null;
   try {
@@ -151,7 +151,7 @@ test('an old database gains the watchlist table, and a second save is one row', 
 });
 
 test('opening an already migrated database again changes nothing', () => {
-  const dir = writeOldDb(fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-again-')));
+  const dir = writeOldDb(tempDir('wbtv-again-'));
   const counts = (db) => db.prepare('SELECT (SELECT COUNT(*) FROM libraries) AS libraries, (SELECT COUNT(*) FROM channels) AS channels, (SELECT COUNT(*) FROM items) AS items').get();
   const first = openDb(dir);
   const before = counts(first);
@@ -166,7 +166,7 @@ test('opening an already migrated database again changes nothing', () => {
 });
 
 test('a pre-rename database takes its write-ahead sidecars with it', () => {
-  const dir = writeOldDb(fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-sidecar-')));
+  const dir = writeOldDb(tempDir('wbtv-sidecar-'));
   // A zero-length WAL is the legal "nothing pending" state and the only sidecar a test can fake without
   // inventing pages SQLite would try to replay. If the rename moved the database alone, the old `-wal`
   // would be left behind and the next real transaction on this install would replay into nothing.

@@ -1,7 +1,7 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { openDb } from '../src/db.js';
 import { libraryUnits } from '../src/channels.js';
@@ -11,7 +11,7 @@ import { libraryUnits } from '../src/channels.js';
 // folder the picker offers is a folder `inferChannels` can match - the form never invents a path, and a unit
 // that is not grouped here is a title the owner cannot pick.
 function setup() {
-  const db = openDb(fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-units-')));
+  const db = openDb(tempDir('wbtv-units-'));
   const lib = (name, type, p = `/media/${name}`) => Number(db.prepare('INSERT INTO libraries(name,path,type) VALUES(?,?,?)').run(name, p, type).lastInsertRowid);
   const file = (libraryId, kind, p, title, runtime = 1800, showId = null) => Number(db.prepare(
     'INSERT INTO items(library_id,show_id,kind,path,title,runtime,probed) VALUES(?,?,?,?,?,?,1)')

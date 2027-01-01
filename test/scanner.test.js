@@ -1,7 +1,7 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { openDb } from '../src/db.js';
 import { scanLibrary } from '../src/scanner.js';
@@ -12,7 +12,7 @@ import { scanLibrary } from '../src/scanner.js';
 // answered 404. Sixteen series and 722 episode pages drew blank on 2026-12-29 for exactly that reason.
 
 function fresh(prefix) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  const dir = fs.mkdtempSync(path.join(tempDir(), prefix));
   const root = path.join(dir, 'Shows');
   fs.mkdirSync(root);
   const db = openDb(path.join(dir, 'config'));

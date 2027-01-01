@@ -1,7 +1,7 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import Fastify from 'fastify';
 import { openDb } from '../src/db.js';
@@ -15,7 +15,7 @@ import { ensureSchedule } from '../src/scheduler.js';
 // and, just as important, that a channel with nothing to air or a live channel never makes it ask again.
 
 function setup(o = {}) {
-  const db = openDb(fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-guide-')));
+  const db = openDb(tempDir('wbtv-guide-'));
   db.prepare("INSERT INTO libraries(id,name,path,type) VALUES(1,'Films','/media/films','movies')").run();
   if (o.kind === 'live') {
     db.prepare("INSERT INTO channels(id,key,kind,auto_name,enabled,item_count) VALUES(1,'live:one','live','One',1,1)").run();

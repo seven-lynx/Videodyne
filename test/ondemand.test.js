@@ -1,7 +1,7 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import Fastify from 'fastify';
 import { openDb } from '../src/db.js';
@@ -17,7 +17,7 @@ import { browse, rows, series, continueWatching, positionOf, recordProgress, reg
 // being deleted - the three ways a column on `items` would get it wrong.
 
 function fresh(prefix) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  const dir = fs.mkdtempSync(path.join(tempDir(), prefix));
   const db = openDb(dir);
   const lib = (name, type) => Number(db.prepare('INSERT INTO libraries(name,path,type) VALUES(?,?,?)').run(name, `/${type}-${name}`, type).lastInsertRowid);
   const film = (library, title, o = {}) => Number(db.prepare(`INSERT INTO items(library_id,kind,path,title,year,runtime,probed,genres,actors,plot,poster,mtime)
@@ -587,7 +587,7 @@ test('the rails route answers a screen, and a continue rail holds only what that
 // keyed by the same opaque viewer id as watch_state, but the server defaults a missing viewer to `house`
 // (the owner's ruling, 2026-12-23) so the On Demand client reaches one shared list without accounts.
 test('a watchlist title round-trips, stays on a fresh server, and follows its viewer', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'videodyne-ond-watch-'));
+  const dir = tempDir('videodyne-ond-watch-');
   let db = openDb(dir);
   try {
     const movies = Number(db.prepare('INSERT INTO libraries(name,path,type) VALUES (?,?,?)')
@@ -675,7 +675,7 @@ test('the catalogue says whether each row has a file, by the rule the vod routes
   // exactly like a playable one until the click came back `404`. The stamp is `/vod/:id`'s own rule
   // (`fileAt`), asked once per row, and it is additive - nothing that was in the row moved.
   const { db, lib, done } = fresh('videodyne-ond-file-');
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'videodyne-ond-shelf-'));
+  const root = tempDir('videodyne-ond-shelf-');
   try {
     fs.writeFileSync(path.join(root, 'there.mkv'), 'x');
     fs.writeFileSync(path.join(root, 'half-two.mkv'), 'x');
@@ -684,7 +684,7 @@ test('the catalogue says whether each row has a file, by the rule the vod routes
       VALUES (?,'movie',?,?,1)`).run(shelf, name, title).lastInsertRowid);
     const there = film(path.join(root, 'there.mkv'), 'There');
     const gone = film(path.join(root, 'gone.mkv'), 'Gone');
-    const elsewhere = film(path.join(os.tmpdir(), 'videodyne-ond-outside.mkv'), 'Outside');
+    const elsewhere = film(path.join(tempDir(), 'videodyne-ond-outside.mkv'), 'Outside');
     // a stream address in a library of its own: no file can sit behind one, whatever the folder holds
     const stream = Number(db.prepare(`INSERT INTO items(library_id,kind,path,title,probed)
       VALUES (?,'movie','yt:dQw4w9WgXcQ','URL',1)`).run(lib('Streams', 'youtube')).lastInsertRowid);
@@ -714,7 +714,7 @@ test('the catalogue says whether each row has a file, by the rule the vod routes
 });
 
 function artFixture(prefix = 'videodyne-art-') {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  const dir = fs.mkdtempSync(path.join(tempDir(), prefix));
   const media = path.join(dir, 'media');
   fs.mkdirSync(media);
   const db = openDb(dir);

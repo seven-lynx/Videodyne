@@ -1,15 +1,15 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { openDb } from '../src/db.js';
 import { syncLiveChannels } from '../src/channels.js';
 import { Broadcaster, createReaper, tuneIn } from '../src/broadcaster.js';
 
 test('channels whose stream has gone are deleted and free their number', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-live-'));
+  const dir = tempDir('wbtv-live-');
   const db = openDb(dir);
   try {
     db.prepare("INSERT INTO libraries(id,name,path,type) VALUES(1,'News','http://example.test/list.m3u','iptv')").run();
@@ -38,7 +38,7 @@ test('channels whose stream has gone are deleted and free their number', () => {
 // gone before sync() returns. The pre-fix code deleted them from an fs.rm callback, so on every platform the
 // assertion below ran before the unlink did, and on Windows the callback's error was thrown away.
 test('sync trims the segment list and removes the files it dropped', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-sync-'));
+  const dir = tempDir('wbtv-sync-');
   const db = openDb(dir);
   const live = path.join(dir, 'live');
   fs.mkdirSync(live);
@@ -115,7 +115,7 @@ test('a segment that never comes free is reported once and the retry list stays 
 // A folder a player still holds is the one removal that used to cost the viewer the channel: the wipe threw out of
 // start(), so the tune-in died. Injected for the same reason as the reaper's rm - a held file cannot be made on demand.
 test('a live folder the OS will not release is left behind and the channel starts in the next one', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-start-'));
+  const dir = tempDir('wbtv-start-');
   const db = openDb(dir);
   try {
     const b = new Broadcaster(db, 1);
@@ -156,7 +156,7 @@ test('a live folder the OS will not release is left behind and the channel start
 // files and 40 MB. A stopped instance is never in `live` (tuneIn keeps one broadcaster per channel), so the
 // siblings a start sees are exactly the folders its predecessors left.
 test('a live folder a stopped run left behind is swept when the channel starts in its next folder', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-sweep-'));
+  const dir = tempDir('wbtv-sweep-');
   const db = openDb(dir);
   try {
     const live = path.join(dir, 'live');
@@ -183,7 +183,7 @@ test('a live folder a stopped run left behind is swept when the channel starts i
 // The sweep is only safe because a channel's own folder is skipped and the name has to carry the channel's
 // id: channel 1 must not reach channel 10's folder, and 10's live run must outlive 1's tune-in.
 test('the sweep leaves this run\'s folder and another channel\'s folder alone', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-sweep-scope-'));
+  const dir = tempDir('wbtv-sweep-scope-');
   const db = openDb(dir);
   try {
     const live = path.join(dir, 'live');
@@ -215,7 +215,7 @@ test('the sweep leaves this run\'s folder and another channel\'s folder alone', 
 // One removal attempt is the bug: the Windows handle can outlive `maxRetries` by a moment, and the failure
 // was final. The injected rm is the removal the class uses, so the retry is held without a real lock.
 test('a folder the OS holds at the first stop attempt is retried before it is called left behind', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-retry-'));
+  const dir = tempDir('wbtv-retry-');
   const db = openDb(dir);
   try {
     const b = new Broadcaster(db, 1);
@@ -247,7 +247,7 @@ test('a folder the OS holds at the first stop attempt is retried before it is ca
 // The direct cause: stop() deleted 500 ms after SIGKILL, while the encoder was the program holding the files.
 // Waiting for its close is the event that says the handles are gone; the cap covers a child that never reports.
 test('stop removes the folder only after the encoder reports close', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-close-'));
+  const dir = tempDir('wbtv-close-');
   const db = openDb(dir);
   try {
     const b = new Broadcaster(db, 1);

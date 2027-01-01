@@ -1,9 +1,9 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { SCHEMA, migrate } from '../src/db.js';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import Fastify from 'fastify';
 import { FACT_TTL, MISS_TTL, buildPopupAss, factKey, popupSubtitle, readFacts, registerPopups, usableFact, writeFacts } from '../src/popups.js';
@@ -144,9 +144,9 @@ test('D11 is applied before anything is drawn', () => {
 // A track nobody warmed must air exactly as it did before: no file, no filter, no wait. What the
 // broadcast path reads is the cache and nothing else - the fetching is the warm loop's job (P6).
 const META = { kind: 'musicvideo', artist: 'Morrissey', title: 'Suedehead', year: 1988, runtime: 240 };
-const tempDir = (fn) => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'videodyne-popups-')); try { return fn(dir); } finally { fs.rmSync(dir, { recursive: true, force: true }); } };
+const withDir = (fn) => { const dir = tempDir('videodyne-popups-'); try { return fn(dir); } finally { fs.rmSync(dir, { recursive: true, force: true }); } };
 
-test('a warmed track yields one .ass file, a recorded miss yields none, and a re-airing names the same file', () => tempDir((dir) => {
+test('a warmed track yields one .ass file, a recorded miss yields none, and a re-airing names the same file', () => withDir((dir) => {
   const db = fresh();
   const opts = { enabled: true, dir, W: 1280, H: 720, now: 1000 };
   assert.equal(popupSubtitle(db, META, opts), null, 'no row: the track airs unchanged');
@@ -160,7 +160,7 @@ test('a warmed track yields one .ass file, a recorded miss yields none, and a re
   assert.equal(fs.readdirSync(dir).length, 1, 'and never a second copy of it');
 }));
 
-test('the switch is the only gate on this path, and it is off until the owner turns it on', () => tempDir((dir) => {
+test('the switch is the only gate on this path, and it is off until the owner turns it on', () => withDir((dir) => {
   const db = fresh();
   writeFacts(db, factKey(META), { status: 'hit', facts: [FACT], now: 1000 });
   assert.equal(popupSubtitle(db, META, { enabled: false, dir, W: 1280, H: 720, now: 1000 }), null);
@@ -214,7 +214,7 @@ test('a database that predates the column gains it on open, switched on', () => 
   assert.equal(db.prepare("SELECT popups FROM channels WHERE key='music:pop'").get().popups, 1);
 });
 
-test('one channel switching its own pop-ups off leaves its neighbours alone', () => tempDir((dir) => {
+test('one channel switching its own pop-ups off leaves its neighbours alone', () => withDir((dir) => {
   const db = fresh();
   db.prepare("INSERT INTO channels (key, kind, auto_name, number, popups) VALUES ('music:gloss','music','Gloss',501,1)").run();
   db.prepare("INSERT INTO channels (key, kind, auto_name, number, popups) VALUES ('music:anvil','music','Anvil',502,0)").run();

@@ -1,9 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { pack, checkPackage, readEntries } from '../scripts/roku-pack.mjs';
+import { tempDir } from './temp-root.mjs';
+
+// One directory for this file: the packed zips are named after the process, so a pack and the read that
+// follows it have to land in the same place.
+const zips = tempDir('roku-check-zips-');
 
 // The packer's own read-back is the shape test, and it runs on bytes the packer just wrote - so it says a
 // package it built is a package it built. What it cannot say is whether the package is the tree: a copy
@@ -22,7 +26,7 @@ import { pack, checkPackage, readEntries } from '../scripts/roku-pack.mjs';
 
 /** A tree shaped like `roku/`, at the four roots a package is built from. */
 function tree() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'roku-check-'));
+  const root = tempDir('roku-check-');
   const put = (rel, text) => {
     const full = path.join(root, rel);
     fs.mkdirSync(path.dirname(full), { recursive: true });
@@ -38,7 +42,7 @@ function tree() {
 }
 
 const packTo = (root, name) => {
-  const out = path.join(os.tmpdir(), `roku-check-${process.pid}-${name}.zip`);
+  const out = path.join(zips, `roku-check-${process.pid}-${name}.zip`);
   pack(root, out);
   return fs.readFileSync(out);
 };
@@ -72,7 +76,7 @@ test('check: a source file the package skipped is named', () => {
 
 test('check: a package packed from a different manifest is refused unless the number is a staged bump', () => {
   const root = tree();
-  const older = fs.readFileSync(path.join(os.tmpdir(), `roku-check-${process.pid}-clean.zip`));
+  const older = fs.readFileSync(path.join(zips, `roku-check-${process.pid}-clean.zip`));
   fs.writeFileSync(path.join(root, 'manifest'), 'title=Videodyne\nid=dev_videodyne\nmajor_version=0\nminor_version=2\nbuild_version=48\n');
   const same = checkPackage(older, { root });
   assert.equal(same.ok, false, 'a package whose manifest is below the tree passes, so an install is declined in one line');
@@ -87,7 +91,7 @@ test('check: a package packed from a different manifest is refused unless the nu
 });
 
 function packToWith(root, name, options) {
-  const out = path.join(os.tmpdir(), `roku-check-${process.pid}-${name}.zip`);
+  const out = path.join(zips, `roku-check-${process.pid}-${name}.zip`);
   pack(root, out, options);
   return fs.readFileSync(out);
 }

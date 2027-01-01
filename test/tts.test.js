@@ -1,15 +1,15 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 
 // The engine and the voices are the two things `src/tts.js` reads off disk, and `src/config.js` reads
 // both paths once at import - so they are built in a temp directory and pointed at with the env knobs
 // that file already honours. Nothing is spawned and nothing is written outside temp.
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'videodyne-tts-'));
+const dir = tempDir('videodyne-tts-');
 const voices = path.join(dir, 'voices');
 fs.mkdirSync(voices);
 const piper = path.join(dir, process.platform === 'win32' ? 'piper.exe' : 'piper');
@@ -78,7 +78,7 @@ test('every downloadable voice pins a whole digest and a size, and the catalog f
 });
 
 test('a voice install fetches from the pinned revision and lands the verified model beside its config', async (t) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'videodyne-tts-install-'));
+  const dir = tempDir('videodyne-tts-install-');
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const model = Buffer.from('a model the test controls');
   const urls = [];
@@ -106,7 +106,7 @@ test('a voice install fetches from the pinned revision and lands the verified mo
 });
 
 test('a model whose bytes do not match its pin is never renamed into place', async (t) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'videodyne-tts-digest-'));
+  const dir = tempDir('videodyne-tts-digest-');
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const fetchImpl = async (url) => {
     if (url.endsWith('.onnx.json')) return { ok: true, status: 200, body: webBody([CONFIG]) };
@@ -118,7 +118,7 @@ test('a model whose bytes do not match its pin is never renamed into place', asy
 });
 
 test('a stalled connection ends the install, clears installing, and says why on the row', async (t) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'videodyne-tts-stall-'));
+  const dir = tempDir('videodyne-tts-stall-');
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   let signal;
   const fetchImpl = async (_url, opts) => {
@@ -135,7 +135,7 @@ test('a stalled connection ends the install, clears installing, and says why on 
 });
 
 test('a response larger than the cap ends the install instead of filling the disk', async (t) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'videodyne-tts-cap-'));
+  const dir = tempDir('videodyne-tts-cap-');
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const big = Buffer.alloc(1024 * 1024 + 1); // the config cap is 1 MB, and a real config is a few KB
   const fetchImpl = async () => ({ ok: true, status: 200, body: webBody([big]) });

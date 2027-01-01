@@ -1,7 +1,7 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { pack, readEntries, checkShape, SOURCES } from '../scripts/roku-pack.mjs';
 
@@ -21,7 +21,7 @@ import { pack, readEntries, checkShape, SOURCES } from '../scripts/roku-pack.mjs
 
 /** A tree shaped like `roku/`, at the four roots a package is built from. */
 function tree() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'roku-pack-'));
+  const root = tempDir('roku-pack-');
   const put = (rel, text) => {
     const full = path.join(root, rel);
     fs.mkdirSync(path.dirname(full), { recursive: true });
@@ -38,7 +38,7 @@ function tree() {
 
 test('packer: the package an installer takes, from the tree beside it', () => {
   const root = tree();
-  const out = path.join(os.tmpdir(), `roku-pack-${process.pid}-a.zip`);
+  const out = path.join(tempDir(), `roku-pack-${process.pid}-a.zip`);
   pack(root, out);
   const entries = readEntries(fs.readFileSync(out));
 
@@ -62,7 +62,7 @@ test('packer: the package an installer takes, from the tree beside it', () => {
 
 test('packer: a preset that carries no owner key is one the repository can hand out', () => {
   const root = tree();
-  const out = path.join(os.tmpdir(), `roku-pack-${process.pid}-b.zip`);
+  const out = path.join(tempDir(), `roku-pack-${process.pid}-b.zip`);
   pack(root, out);
   const read = checkShape(fs.readFileSync(out));
   assert.equal(read.ok, true, read.message);
@@ -81,7 +81,7 @@ test('packer: a preset that carries an owner key is refused, not packed', () => 
     'end function',
     '',
   ].join('\n'));
-  const out = path.join(os.tmpdir(), `roku-pack-${process.pid}-c.zip`);
+  const out = path.join(tempDir(), `roku-pack-${process.pid}-c.zip`);
   assert.throws(() => pack(root, out), /preset/i,
     'a package whose preset answers a server and a key was packed, so a repository build can leak one');
   assert.equal(fs.existsSync(out), false, 'the refused package was still written');
@@ -89,7 +89,7 @@ test('packer: a preset that carries an owner key is refused, not packed', () => 
 
 test('packer: a build_version written into the staged copy is the one the package carries', () => {
   const root = tree();
-  const out = path.join(os.tmpdir(), `roku-pack-${process.pid}-d.zip`);
+  const out = path.join(tempDir(), `roku-pack-${process.pid}-d.zip`);
   pack(root, out, { buildVersion: 53 });
   const read = checkShape(fs.readFileSync(out));
   assert.match(read.message, /build 53$/, 'the number the packer was asked for is not the number the package carries');
@@ -101,7 +101,7 @@ test('packer: a build_version written into the staged copy is the one the packag
 
 test('checkShape: each condition a package can fail is one sentence', () => {
   const root = tree();
-  const out = path.join(os.tmpdir(), `roku-pack-${process.pid}-e.zip`);
+  const out = path.join(tempDir(), `roku-pack-${process.pid}-e.zip`);
   pack(root, out);
   const good = fs.readFileSync(out);
 

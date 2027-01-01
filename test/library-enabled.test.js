@@ -1,7 +1,7 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { openDb, setSettings } from '../src/db.js';
 import { inferChannels, setLibraryEnabled, syncLiveChannels } from '../src/channels.js';
@@ -11,7 +11,7 @@ import { inferChannels, setLibraryEnabled, syncLiveChannels } from '../src/chann
 // itself, a channel two libraries share, and the re-plan that used to insert every new channel switched on.
 
 const fresh = () => {
-  const db = openDb(fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-off-')));
+  const db = openDb(tempDir('wbtv-off-'));
   setSettings(db, { minChannelMinutes: 1, movieStudioMinFilms: 1 });
   let n = 0;
   const lib = (name, type, group = null, mode = 'inferred') => Number(db.prepare('INSERT INTO libraries(name,path,type,channel_group,group_mode) VALUES(?,?,?,?,?)').run(name, `/mnt/${name}-${n++}`, type, group, mode).lastInsertRowid);

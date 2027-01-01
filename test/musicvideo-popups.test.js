@@ -1,7 +1,7 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 
 import { openDb, setSettings } from '../src/db.js';
@@ -21,7 +21,7 @@ const CHANNEL = 'https://www.youtube.com/@SMTOWN';
 const LISTING = { entries: [{ id: 'aaaaaaaaaaa', title: 'Aespa - Supernova (Official Video)', duration: 200 }] };
 
 function fresh() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-mvpop-'));
+  const dir = tempDir('wbtv-mvpop-');
   const db = openDb(dir);
   return { db, dir, done: () => { db.close?.(); fs.rmSync(dir, { recursive: true, force: true }); } };
 }

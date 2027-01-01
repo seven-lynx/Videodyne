@@ -1,7 +1,7 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { openDb, setSettings } from '../src/db.js';
 import { ANTENNA_CHIP, CUSTOM_CHIP, SIGNATURE_CHIP, createCustomChannel, inferChannels, setCustomChannelSources, stampChannelSets, syncLiveChannels } from '../src/channels.js';
@@ -15,7 +15,7 @@ import { ANTENNA_CHIP, CUSTOM_CHIP, SIGNATURE_CHIP, createCustomChannel, inferCh
 const LABELS = [SIGNATURE_CHIP, CUSTOM_CHIP, ANTENNA_CHIP];
 
 function setup() {
-  const db = openDb(fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-sets-')));
+  const db = openDb(tempDir('wbtv-sets-'));
   setSettings(db, { minChannelMinutes: 1 });
   const lib = (name, type, extra = {}) => {
     const row = { channel_group: null, group_mode: 'inferred', ...extra };

@@ -1,7 +1,7 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -40,7 +40,7 @@ test('the check passes on the tree and fails on a stale copy', () => {
   assert.equal(ok.status, 0, ok.stderr || ok.stdout);
 
   const stale = read(DOC).replace(/^\| `fastify` .*$/m, '');
-  const tmp = path.join(os.tmpdir(), `third-party-stale-${process.pid}.md`);
+  const tmp = path.join(tempDir(), `third-party-stale-${process.pid}.md`);
   fs.writeFileSync(tmp, stale, 'utf8');
   try {
     const bad = run('--check', '--file', tmp);

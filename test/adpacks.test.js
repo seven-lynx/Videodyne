@@ -1,13 +1,13 @@
+import { tempDir } from './temp-root.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 
 // A directory of its own before anything that reads `cfg` is imported: `src/ads.js` pulls `config.js`,
 // which settles its paths at import time, so everything below is a dynamic import rather than a static
 // one. Same shape as `test/archive.test.js`, which owns the same hazard for the same module.
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbtv-ap-'));
+const dir = tempDir('wbtv-ap-');
 process.env.VIDEODYNE_CONFIG = dir;
 const { AD_PACKS, packById, packSources } = await import('../src/adpacks/index.js');
 const { archiveDetailsUrl, parseArchiveUrl } = await import('../src/archive.js');
