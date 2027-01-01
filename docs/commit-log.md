@@ -30,6 +30,7 @@ line saying to run `rundown status` - a question, never a placeholder a person m
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `2d627b2` | 2026-12-31 | `show: 204-desktop-window-modes/01-the-window-mode-rule` | feat(desktop): the window-mode rule, with no Electron in it |
 | `3b60ea8` | 2026-12-31 | `no plan: fix-found` | docs: the parity note's web Skip Ads cell names the page dock |
 | `542aa11` | 2026-12-31 | `no plan: fix-found` | docs: the Skip Ads paragraph names where each client draws the control |
 | `bfe2680` | 2026-12-31 | `show: 203-skip-ads-every-platform/02-phone-airing-on-resume` | feat(android): the phone asks about the airing at a tune, a resume and after a skip |
