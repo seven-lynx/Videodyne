@@ -31,6 +31,8 @@
 | Server on its own | ![server](docs/badges/server.svg) |
 | Container | ![container](docs/badges/container.svg) |
 | Android TV and Fire TV | ![android-tv](docs/badges/android-tv.svg) |
+| Android phone | ![android-phone](docs/badges/android-phone.svg) |
+| Roku | ![roku](docs/badges/roku.svg) |
 
 ## Quick start: Windows or Linux
 

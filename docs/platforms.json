@@ -2,9 +2,11 @@
   "progress": {"closed":26,"total":28},
   "platforms": [
     { "id": "desktop", "name": "desktop", "state": "live" },
-    { "id": "pi", "name": "raspberry pi", "state": "live" },
+    { "id": "pi", "name": "raspberry pi", "state": "beta" },
     { "id": "server", "name": "server", "state": "live" },
     { "id": "container", "name": "container", "state": "live" },
-    { "id": "android-tv", "name": "android tv", "state": "live" }
+    { "id": "android-tv", "name": "android tv", "state": "live" },
+    { "id": "android-phone", "name": "android phone", "state": "live" },
+    { "id": "roku", "name": "roku", "state": "live" }
   ]
 }

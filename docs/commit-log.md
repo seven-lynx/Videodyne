@@ -30,6 +30,7 @@ line saying to run `rundown status` - a question, never a placeholder a person m
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `85275d2` | 2027-01-01 | `show: 205-docs-release-frame/01-platform-entry-names-every-platform` | 205-docs-release-frame/01-platform-entry-names-every-platform: The platform entry names every platform the tree builds |
 | `7d330ec` | 2026-12-31 | `show: 203-skip-ads-every-platform/04-phone-pill-never-silent` | fix(android): the phone's Skip ads pill cannot fail silently, and sits inside the picture |
 | `c725d21` | 2026-12-31 | `show: 204-desktop-window-modes/04-proof-and-docs` | feat(desktop): the window modes proved, documented and shipped in the package |
 | `719e6d4` | 2026-12-31 | `show: 204-desktop-window-modes/03-minimal-mode` | feat(desktop): minimal mode, the picture and the transport in a 16:9 window |

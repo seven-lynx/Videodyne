@@ -11,6 +11,12 @@ here.
 
 ## [Unreleased]
 
+- **The status table names every platform this project builds, and the Raspberry Pi reads what it is.**
+  The entry behind the badges (`docs/platforms.json`) listed five platforms while the tree builds seven:
+  the Android phone app ships beside the TV one and the Roku channel is a client of its own, so both now
+  have a row. The Pi's row says **beta**, because the arm64 packages have been built but have not run on
+  real Pi hardware yet - which is what the README has said all along and what a green badge contradicted.
+
 - **The phone app's Skip ads button no longer fails silently, and no longer vanishes under the advert it
   belongs to.** It is drawn at 48 dp after the transport, so a transport panel never covers it: in
   portrait inside the picture pane's bottom-right corner, where the advert is and never over the guide
