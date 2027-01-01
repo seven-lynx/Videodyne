@@ -11,6 +11,11 @@ here.
 
 ## [Unreleased]
 
+- **A Roku says on its console whether the Skip ads pill was drawn.** The channel prints
+  `[videodyne] skip true` when the server says a break on air may be cut and `false` when it ends or is
+  cut, so a session log answers the one question a source read cannot. The verdict function is also run
+  by the suite now rather than only matched, so a clock or a banner window added to it fails a case.
+
 - **The status badges say what has actually shipped.** Roku and the Android phone read `beta` instead
   of `live`: both run, and both are sideload-only until a launch plan exists, so neither has a release
   of its own to be live from. `docs/RELEASE.md` now states what the word means, because the badge sits
