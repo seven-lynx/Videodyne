@@ -1,12 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import mode from '../desktop/window-mode.js';
 
 // A desktop media player carries two window modes: always on top, and minimal mode - the small
 // picture-and-transport window VLC and Windows Media Player both offer. The rules live in
 // desktop/window-mode.js, which requires no `electron`, and this is what drives them without a display.
 // The parts that need a window (the menu, setAspectRatio, the body class the page draws) are read as text
-// in the test after this one, the way desktop-window.test.js reads main.js.
+// from main.js and the page, the way desktop-window.test.js reads them: a pure module cannot reach into
+// main.js, and a window needs Electron, a display and a window manager.
+
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8').replace(/\r\n/g, '\n');
 
 test('always on top is on only for a real true', () => {
   assert.equal(mode.alwaysOnTop(), false, 'a fresh profile does not float');
@@ -75,3 +82,23 @@ test('a normal window remembers its own size, and a broken size changes nothing'
   assert.deepEqual(mode.remember(kept, 'normal', { width: NaN, height: 0 }), kept, 'a nonsense size is dropped, not saved');
   assert.deepEqual(mode.remember(kept, 'normal'), kept, 'no size at all is not a crash');
 });
+
+test('always on top is applied before the page loads, from the profile', () => {
+  const main = read('desktop/main.js');
+  assert.match(main, /const windowMode = require\('\.\/window-mode'\)/, 'the rule is imported, not copied');
+  assert.match(main, /alwaysOnTop: windowMode\.alwaysOnTop\(st\)/, 'the window is built floating, not floated a frame later');
+  assert.match(main, /function setAlwaysOnTop\(on\) \{[\s\S]{0,400}save\(\{ \.\.\.load\(\), aot: !!on \}\);\n\s*win\.setAlwaysOnTop/, 'one writer saves and applies');
+});
+
+test('the title bar right-click menu and the tray both carry the switch', () => {
+  const main = read('desktop/main.js');
+  assert.match(main, /win\.on\('system-context-menu', \(event\) => \{ event\.preventDefault\(\); buildWindowMenu\(\)\.popup\(\{ window: win \}\); \}\)/,
+    'the system menu is replaced, not doubled');
+  assert.match(main, /label: 'Always on top', type: 'checkbox', checked: win\.isAlwaysOnTop\(\), click: \(item\) => setAlwaysOnTop\(item\.checked\) \}/,
+    'the row reads the window and writes through the one setter');
+  const tray = main.slice(main.indexOf('function updateTray()'), main.indexOf('// The tray\'s own image'));
+  assert.match(tray, /label: 'Always on top', type: 'checkbox'/, 'the tray carries the same switch');
+  assert.match(main, /label: 'Always on top', type: 'checkbox', checked: windowMode\.alwaysOnTop\(load\(\)\)/, 'and so does the menu bar');
+  assert.match(main, /win\.on\('always-on-top-changed',/, 'a window told from elsewhere writes what it was told');
+});
+
