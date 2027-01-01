@@ -564,7 +564,7 @@ Videodyne is a standalone project, forked from [WB2024's project](https://github
 
 [MIT](LICENSE), with the fork's attribution in [NOTICE](NOTICE). Piper (speech) and ffmpeg and yt-dlp are separate projects with their own licenses; the container image bundles them.
 
-Privacy: [docs/PRIVACY.md](docs/PRIVACY.md) — what Videodyne stores locally and which outbound requests it makes.
+Privacy: [docs/PRIVACY.md](docs/PRIVACY.md) - what Videodyne stores locally and which outbound requests it makes. Terms: [TERMS.md](TERMS.md) - what the software asks of you, which is nothing beyond the MIT license.
 
 <p align="center">
   <img src="Images/Assets/3.png" alt="Videodyne" width="160">

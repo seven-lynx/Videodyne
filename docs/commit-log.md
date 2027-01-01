@@ -30,6 +30,7 @@ line saying to run `rundown status` - a question, never a placeholder a person m
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `95576e2` | 2027-01-01 | `show: 205-docs-release-frame/04-terms-drafted-and-marked` | 205-docs-release-frame/04-terms-drafted-and-marked: The terms are written, and the decisions are marked |
 | `08eba50` | 2027-01-01 | `show: 205-docs-release-frame/03-launch-plan-answers-every-field` | 205-docs-release-frame/03-launch-plan-answers-every-field: The launch plan answers every field a plan needs |
 | `1e1e754` | 2027-01-01 | `show: 205-docs-release-frame/02-release-matrix-per-platform` | 205-docs-release-frame/02-release-matrix-per-platform: The release page answers per platform, in one table |
 | `ab2aef0` | 2027-01-01 | `show: 205-docs-release-frame/01-platform-entry-names-every-platform` | 205-docs-release-frame/01-platform-entry-names-every-platform: The platform entry names every platform the tree builds |

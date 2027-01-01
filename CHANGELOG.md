@@ -11,6 +11,11 @@ here.
 
 ## [Unreleased]
 
+- **The project now says, in one page, what it asks of you: nothing beyond the MIT license.** `TERMS.md`
+  is a draft for review, written from what the code actually does - self-hosted, no account, no
+  payment, no hosted service - with each clause that needs a decision marked **owner to confirm**
+  rather than guessed. `docs/PRIVACY.md` and the README link it.
+
 - **The launch plan is written down.** `docs/RELEASE.md` now says who a release is for, where it goes,
   what has to be true before the tag is cut, which assets ship with it, how it is judged afterwards, and
   how to step back per platform. The audience, the date and the measure are still yours to name and the
