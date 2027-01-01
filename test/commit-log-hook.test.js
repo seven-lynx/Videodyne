@@ -8,8 +8,8 @@
 //
 // The claim is readable: a `done` event records the sha it landed as, and the step's id is the claim.
 // So the printed row carries the real `show: <segment>/<step>` when a landed step answers the sha, and
-// when none does it prints `show: <?>` with the one command that finds the claim - never a
-// claim-shaped placeholder, and never a guessed id.
+// when none does it prints `no plan: fix-found` with the one command that finds the step - every row it
+// prints is a row the log accepts, and never a guessed id.
 //
 // These cases run the script itself against a throwaway repository and a throwaway event log, because
 // the line it prints is the contract: the log directory is `RUNDOWN_ROOT`, and the tree is
@@ -96,23 +96,22 @@ test('a landed step names the row, and the row is a claim a person can paste', (
   assert.doesNotMatch(result.stderr, /<segment>|<step>/, 'the printed row still carries the placeholder');
 });
 
-test('a sha no landed step claims prints a question, and says how to answer it', () => {
+test('a sha no landed step claims prints a pasteable kind, and says how to find the step', () => {
   const { dir } = fixture();
   const env = rundown(dir, [done('158-roku-key-lag/01-another-step', '0'.repeat(40))]);
   const result = run(env);
   assert.equal(result.code, 1, 'the fixture commit has no row, so the hook has to refuse');
-  assert.doesNotMatch(result.stderr, /<segment>|<step>/, 'the printed row still carries the placeholder');
-  assert.match(result.stderr, /show: <\?>/, 'a row no landed step answers does not say the claim is open');
-  assert.match(result.stderr, /rundown status/, 'the line does not say how to find the claim');
+  assert.doesNotMatch(result.stderr, /<segment>|<step>|<\?>/, 'the printed row carries a placeholder claim');
+  assert.match(result.stderr, /`no plan: fix-found`/, 'a row no landed step answers is not a pasteable kind');
+  assert.match(result.stderr, /rundown status/, 'the line does not say how to find the step');
 });
 
-test('a log the hook cannot read is not a claim it guesses', () => {
-  // No record at all: the hook still refuses the push, and the row it prints is the question, not a
-  // step id invented from nothing.
+test('a record with no events still prints a row the log accepts', () => {
+  // No record at all: the hook still refuses the push, and the row it prints is the fallback kind, not
+  // a step id invented from nothing.
   const { dir } = fixture();
-  const show = fs.mkdtempSync(path.join(os.tmpdir(), 'commit-log-empty-'));
-  const result = run({ ...process.env, COMMIT_LOG_ROOT: dir, RUNDOWN_ROOT: show });
+  const result = run({ ...process.env, COMMIT_LOG_ROOT: dir, RUNDOWN_ROOT: path.join(dir, 'no-record') });
   assert.equal(result.code, 1);
-  assert.doesNotMatch(result.stderr, /<segment>|<step>/);
-  assert.match(result.stderr, /show: <\?>/);
+  assert.doesNotMatch(result.stderr, /<segment>|<step>|<\?>/);
+  assert.match(result.stderr, /`no plan: fix-found`/);
 });

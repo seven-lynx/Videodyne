@@ -124,10 +124,10 @@ function commitWithOwnRow(fx, file, message, claim = 'no plan: fix-found') {
   return fx.git('rev-parse', 'HEAD').trim();
 }
 
-function run({ dir }, head = '') {
+function run({ dir }, head = '', extra = {}) {
   // The copy in the fixture is the one that runs, and it names its own tree. `COMMIT_LOG_HEAD`
   // is the revision the check reads the log at, the way a push hands the hook the tip it sends.
-  const env = { ...process.env, COMMIT_LOG_ROOT: dir };
+  const env = { ...process.env, COMMIT_LOG_ROOT: dir, ...extra };
   if (head) env.COMMIT_LOG_HEAD = head;
   return spawnSync('node', ['tools/commit-log-check.mjs'],
     { cwd: dir, encoding: 'utf8', env });
@@ -166,8 +166,35 @@ test('a source commit with no row is refused, and the refusal names the sha and 
     const result = run(fx);
     assert.equal(result.status, 1, `expected refuse, got status ${result.status}:\n${result.stdout}`);
     assert.ok(result.stderr.includes(missing.slice(0, 7)), `the sha is not named:\n${result.stderr}`);
-    assert.ok(result.stderr.includes(`\`${missing.slice(0, 7)}\` | 2026`), 'the row to paste is not printed');
+    // The fixture seeds no record, so no `done` names the sha: the claim is the kind every refusal
+    // falls back to, not a placeholder the log would reject.
+    assert.ok(result.stderr.includes(`\`${missing.slice(0, 7)}\` | `),
+      `the row is not a row of the log:\n${result.stderr}`);
+    assert.match(result.stderr, /\| `no plan: fix-found` \|/, 'the claim is not a pasteable kind');
+    assert.ok(!result.stderr.includes('show: <?>'), 'an unlanded sha must not print a placeholder claim');
     assert.ok(result.stderr.includes('a change with no row'), 'the row does not carry the subject');
+  } finally {
+    fs.rmSync(fx.dir, { recursive: true, force: true });
+  }
+});
+
+test('a sha a landed step names is printed with that step as its claim', (t) => {
+  // The other half of the column: when the record does name the commit, the row carries the step and
+  // needs no edit. `RUNDOWN_ROOT` is the name every rundown verb takes, so a fixture can seed one.
+  const fx = fixture();
+  try {
+    const first = commit(fx, 'a.js', 'first');
+    const missing = commit(fx, 'b.js', 'a change a step landed');
+    seedLog(fx, short(fx, first));
+    fs.mkdirSync(path.join(fx.dir, '.rundown'), { recursive: true });
+    fs.writeFileSync(path.join(fx.dir, '.rundown', 'events.jsonl'),
+      `${JSON.stringify({ kind: 'done', id: '200-fixture/01-the-step', evidence: { landed: missing } })}\n`);
+    const result = run(fx, '', { RUNDOWN_ROOT: fx.dir });
+    assert.equal(result.status, 1, `expected refuse, got status ${result.status}:\n${result.stdout}`);
+    assert.match(result.stderr, /\| `show: 200-fixture\/01-the-step` \|/,
+      `the record's step is not the claim:\n${result.stderr}`);
+    assert.ok(!result.stderr.includes('no plan: fix-found'),
+      'a sha the record names must not fall back to a kind');
   } finally {
     fs.rmSync(fx.dir, { recursive: true, force: true });
   }
