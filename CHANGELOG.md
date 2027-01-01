@@ -11,6 +11,13 @@ here.
 
 ## [Unreleased]
 
+- **Skip Ads is on the page beside the transport, not only inside the player box.** The web UI - the page
+  the desktop app wraps, the page a Raspberry Pi shows, and the page a phone loads - drew its Skip Ads
+  button inside the 400 px player, and moved it out only in the player's own full screen. A phone whose
+  browser refuses element fullscreen (an iOS home-screen web app does) therefore watched a break it could
+  cut with the only control clipped to a small box at the top of a long guide. The button now also sits at
+  the bottom right of the page, above the guide rows, for as long as the server says the break may be cut.
+
 - **A forward skip on a live channel reaches the newest segment.** The player clamped a seek one second
   short of the end of what had been fetched, so a ten-second press from near the edge landed nine seconds
   of its ask and the edge itself could not be reached by pressing. The clamp is the seekable end.
