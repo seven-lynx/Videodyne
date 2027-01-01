@@ -11,6 +11,12 @@ here.
 
 ## [Unreleased]
 
+- **The product has a brief: who it is for, what it promises, and what it deliberately does not do.**
+  `docs/PRODUCT.md` states the user, the problem, the non-goals with their reasons, the data and the
+  interfaces a third party depends on, the risks with the cheapest test for each, what done means, and
+  the verification row behind every promise. The appetite and any decision the owner has not made are
+  marked as such rather than guessed.
+
 - **The project has a code of conduct, and the page you report a bug from links it.** It says what
   is welcome here, what is not, how to report something that falls short - privately, if that is what
   it needs - and what happens next. `CONTRIBUTING.md` links it under *How we treat each other*.
