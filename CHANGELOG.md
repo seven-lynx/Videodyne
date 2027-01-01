@@ -11,6 +11,16 @@ here.
 
 ## [Unreleased]
 
+- **The phone app's Skip ads button no longer fails silently, and no longer vanishes under the advert it
+  belongs to.** It is drawn at 48 dp after the transport, so a transport panel never covers it: in
+  portrait inside the picture pane's bottom-right corner, where the advert is and never over the guide
+  below it, and in landscape full screen at the bottom-right of the safe area. A failed airing question - a timeout, a
+  refused certificate, a 401 - keeps the last answer for one poll plus the request's own time and is
+  logged, instead of reading as "no break" and taking the pill off; the TV reads the same rule. And
+  because `canSkip` closes two seconds before a break ends while the viewer's picture is seconds behind
+  it, the pill stays through that tail, dimmed and reading **Ad break ending**, with a press that says
+  the break is already ending rather than a dead button.
+
 - **The desktop app gains two window modes: always on top and minimal.** Always on top floats the window
   over other windows, off until it is turned on and remembered after that; it is a row in the right-click
   menu of the window's title bar (Windows), in the tray menu and in the menu bar, and a window told from

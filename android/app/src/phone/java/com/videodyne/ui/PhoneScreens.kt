@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -53,6 +54,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,9 +62,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -87,12 +91,17 @@ import com.videodyne.PhoneNav
 import com.videodyne.Programme
 import com.videodyne.R
 import com.videodyne.Sheet
+import com.videodyne.SkipPill
+import com.videodyne.SkipPlacement
 import com.videodyne.Themes
 import com.videodyne.VodRules
 import com.videodyne.WbtvTheme
 import com.videodyne.themeById
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+/** The Skip ads pill's node name for a UI test: one string, so a test never guesses a label. */
+const val SKIP_TAG = "skip-ads-pill"
 
 /*
  * The phone app.
@@ -262,6 +271,10 @@ private fun BottomBar(tab: Tab, t: WbtvTheme, onTab: (Tab) -> Unit) {
 @Composable
 private fun PlayerPane(vm: AppVm, t: WbtvTheme, full: Boolean, landscape: Boolean, onExpand: () -> Unit, onStop: () -> Unit, modifier: Modifier) {
     var controls by remember { mutableStateOf(true) }
+    // The pane's own bounds, read so the Skip ads pill can be placed inside the picture rather than against
+    // the window: in portrait this pane is the top 16:9 box and the guide is below it (`SkipPlacement`).
+    var paneSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    val navBottomPx = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this) }
     // a channel step restarts the fade even when the transport was already up, so the number and
     // the name stay readable for the usual four seconds on the channel a swipe landed on
     var swipe by remember { mutableIntStateOf(0) }
@@ -314,7 +327,7 @@ private fun PlayerPane(vm: AppVm, t: WbtvTheme, full: Boolean, landscape: Boolea
             onDragCancel = { travel = 0f },
         )
     } else Modifier
-    Box(modifier.background(Color.Black)) {
+    Box(modifier.background(Color.Black).onSizeChanged { paneSize = it }) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
@@ -339,30 +352,11 @@ private fun PlayerPane(vm: AppVm, t: WbtvTheme, full: Boolean, landscape: Boolea
         if (vm.vodMenu && (vm.playingVod != null || vm.playingId != null)) TracksMenu(vm, t)
         // the end of an episode: the one after it, and the two answers. Nothing plays by itself
         if (vm.playingVod != null && vm.upNext != null) UpNextCard(vm, t)
-        // Drawn from the server's own `canSkip` and nothing else, the way the TV banner draws it - a break
-        // airing, both advert switches on, and time left - so it never sits over a programme. It lives
-        // outside the transport on purpose: a press is wanted while the break plays, not after a tap
-        // brings the controls back.
-        if (vm.canSkip) {
-            Text(
-                "⏭  Skip ads", color = t.selTxt, fontSize = 15.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.align(Alignment.TopEnd).padding(top = pillTop, end = pillEnd)
-                    .clip(RoundedCornerShape(50)).background(t.sel.copy(alpha = .78f))
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { vm.skipAds() }
-                    .padding(horizontal = 14.dp, vertical = 6.dp),
-            )
-        }
-        // a rotation's next track, beside the break pill and under it when both are up: the same server answer
-        // the television draws, a tap cutting the channel to its next track for every viewer
-        if (vm.canNext) {
-            Text(
-                "⏭  Next song", color = t.selTxt, fontSize = 15.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.align(Alignment.TopEnd).padding(top = if (vm.canSkip) pillTop + 44.dp else pillTop, end = pillEnd)
-                    .clip(RoundedCornerShape(50)).background(t.accent.copy(alpha = .82f))
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { vm.nextSong() }
-                    .padding(horizontal = 14.dp, vertical = 6.dp),
-            )
-        }
+        // The Skip ads pill is drawn at the end of this Box, after the transport, in its own row at the top: it
+        // is the one control a viewer reaches for while an advert plays, and the transport's panel must never
+        // paint over it (a phone in landscape full screen hides the transport most of the time and that is the
+        // state the owner was in). Nothing but the server's answer puts it up - see `SkipPill.state`, which
+        // also keeps it, dimmed, over the last seconds of an advert the schedule has already closed.
         if (controls) {
             val film = vm.playingVod
             val ch = vm.allChannels.firstOrNull { it.id == vm.playingId }
@@ -458,6 +452,65 @@ private fun PlayerPane(vm: AppVm, t: WbtvTheme, full: Boolean, landscape: Boolea
                     Spacer(Modifier.weight(1f))
                     // a landscape window is the whole screen already, so there is no other size to offer
                     if (!landscape) Glyph(if (full) "⤡" else "⤢", t) { onExpand() }
+                }
+            }
+        }
+        // the skip pills last, so no panel the transport draws can sit on top of them, and in one row that
+        // never moves: a break pill and a rotation's next track share it, and neither is ever under the other
+        val pill = vm.skipPill
+        if (SkipPill.visible(pill) || vm.canNext) {
+            // Where it goes is arithmetic (`SkipPlacement`): portrait puts the pill inside the picture pane,
+            // because below the pane is the guide and above it is the status bar and the cutout; landscape
+            // full screen puts it at the bottom-right of the safe area, above the navigation bar. The pane's
+            // own bounds come from `onSizeChanged`, so a short pane moves the pill up with it.
+            val safe = with(density) { SkipPlacement.Insets(top = pillTop.roundToPx(), bottom = navBottomPx, end = pillEnd.roundToPx()) }
+            val here = with(density) {
+                val win = SkipPlacement.Rect(0f, 0f, paneSize.width.toDp().value, paneSize.height.toDp().value)
+                SkipPlacement.rect(portrait = !landscape, pane = win, window = win, insets = safe)
+            }
+            Row(
+                modifier = Modifier.align(Alignment.TopStart).offset(x = here.left.dp, y = here.top.dp)
+                    .heightIn(min = SkipPill.HEIGHT_DP.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (SkipPill.visible(pill)) {
+                    val live = pill == SkipPill.State.ENABLED
+                    val said = remember { mutableStateOf<String?>(null) }
+                    val note by said
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            if (live) "⏭  ${SkipPill.label(pill)}" else SkipPill.label(pill),
+                            color = if (live) t.selTxt else t.selTxt.copy(alpha = .7f),
+                            fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .testTag(SKIP_TAG)
+                                .heightIn(min = SkipPill.HEIGHT_DP.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(t.sel.copy(alpha = if (live) .86f else .45f))
+                                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                                    // a press on the dimmed pill cannot cut anything: the server already closed
+                                    // the break (`src/skip.js` answers 409), so it is not sent, and the press
+                                    // says why instead of reading as a dead button
+                                    if (live) vm.skipAds() else said.value = SkipPill.ENDING_PRESS
+                                }
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                        )
+                        if (note != null) {
+                            Text(note!!, color = t.dim, fontSize = 11.sp, modifier = Modifier.padding(top = 2.dp, end = 6.dp))
+                        }
+                    }
+                }
+                // a rotation's next track: the same server answer the television draws, a tap cutting the
+                // channel to its next track for every viewer
+                if (vm.canNext) {
+                    Text(
+                        "⏭  Next song", color = t.selTxt, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.heightIn(min = SkipPill.HEIGHT_DP.dp).clip(RoundedCornerShape(50))
+                            .background(t.accent.copy(alpha = .86f))
+                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { vm.nextSong() }
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                    )
                 }
             }
         }
