@@ -267,3 +267,22 @@ test('no control set means the walk answers every arrow, as it did before a fiel
   assert.deepEqual(press('ArrowDown', { focus: true }), { action: 'focus-row', step: 1 });
   assert.equal(press('ArrowDown', { typing: true, fullscreen: true }), null, 'the text gate still holds outside Setup');
 });
+
+// #220 asks for three things and the walk's third is a sentence, not a control: a viewer who reaches a
+// text field from a sofa presses OK at a field no remote can type in, and the dialog has to say so before
+// they press it twice. The words live in `public/app.js`, which cannot be imported here, so the case reads
+// the source - the same reason `test/guide-chips.test.js` does. Without it, the painter and the sentence can
+// drift apart and nothing fails: the hint renders empty and the sofa is silent again.
+test('a text field in Setup says out loud that it needs a keyboard (#220)', () => {
+  const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  const sentence = "This field needs the machine's own keyboard - a remote cannot type in it.";
+  assert.ok(app.includes(sentence), 'the dialog no longer names the keyboard a text field needs');
+  // The words are painted under the Setup header and toggled by a focus listener: an element nobody shows
+  // is the same silence as no element at all.
+  assert.match(app, /class: 'focushint note hidden'[^)]*\)/, 'the hint element is gone from the Setup dialog');
+  const paint = app.match(/function paintFocusHint\(\)\s*\{[\s\S]*?\n\}/);
+  assert.ok(paint, 'public/app.js has no paintFocusHint()');
+  assert.match(paint[0], /focushint/, 'the painter no longer reads the hint element');
+  assert.match(paint[0], /isTextField\(document\.activeElement\)/, 'the painter no longer asks whether the focused field types');
+  assert.match(app, /'focusin', paintFocusHint|focusin", paintFocusHint/, 'nothing listens for focus, so the hint never shows');
+});
