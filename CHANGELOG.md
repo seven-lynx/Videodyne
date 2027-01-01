@@ -11,6 +11,11 @@ here.
 
 ## [Unreleased]
 
+- **The launch plan is written down.** `docs/RELEASE.md` now says who a release is for, where it goes,
+  what has to be true before the tag is cut, which assets ship with it, how it is judged afterwards, and
+  how to step back per platform. The audience, the date and the measure are still yours to name and the
+  page says so rather than guessing them.
+
 - **The release page answers "where does this one come from" per platform, in one table.** Artifact,
   signing, store, install proof, update path, rollback and the copy's origin - one row for every
   platform this project builds, each cell naming the file or the command behind it. The page also states
