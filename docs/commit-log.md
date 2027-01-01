@@ -30,6 +30,7 @@ line saying to run `rundown status` - a question, never a placeholder a person m
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `9757f50` | 2026-12-31 | `no plan: fix-found` | docs: the Skip Ads paragraph names where each client draws the control |
 | `d36a607` | 2026-12-31 | `show: 203-skip-ads-every-platform/02-phone-airing-on-resume` | feat(android): the phone asks about the airing at a tune, a resume and after a skip |
 | `dd37a0c` | 2026-12-31 | `show: 203-skip-ads-every-platform/01-web-skip-near-the-transport` | feat(web): Skip Ads beside the transport, outside the player box |
 | `15f4ab3` | 2026-12-31 | `no plan: fix-found` | docs/user-guide: every citation names the line that holds it |
