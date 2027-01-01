@@ -62,18 +62,24 @@ so a reader can check the claim instead of believing it.
 
 ## Launch plan
 
-Not yet set. The owner ruled on 2026-12-31 that the product stays sideload-only until this plan
-exists, so every field below is the owner's to fill and the table says so rather than inventing one.
-The shape is fixed here so the plan is a form to complete, not a page to write.
+The owner ruled on 2026-12-31 that the product stays sideload-only until this plan exists, so the
+launch is the one thing a release waits on. Three of the six fields are the owner's to name and are
+marked: an audience, a date and a success measure are decisions, and a plan that guesses them is a
+plan nobody agreed to. The other three are facts about the tree and are already stated.
 
 | Field | Value |
 |---|---|
-| Audience | owner to set |
-| Channels | owner to set - the GitHub release page is the one channel every platform already uses |
-| Date trigger | owner to set |
-| Assets | `CHANGELOG.md`'s dated section, the seven GIFs in `Images/Screenshots/`, and the social card |
-| Success measure | owner to set |
-| Rollback | The per-platform row in `## Release matrix` above |
+| Audience | owner to set - the people the README already speaks to are the ones running a media server and reading a guide |
+| Channels | the GitHub release page, which every platform already ships from; any community or social channel is owner to set, because no account for one exists in this repository |
+| Date trigger | the release the owner cuts, tagged `desktop-v<version>`; owner to set which version that is |
+| Assets | `CHANGELOG.md`'s dated section for the version; the GIFs in `Images/Screenshots/`; the social card at 1200x630 (the owner set that size on 2026-12-31); the `SHA256SUMS.txt` the release workflow writes |
+| Success measure | owner to set - the one number this release is judged by, and its comparison |
+| Rollback | per platform: the Rollback and Copy-from columns of `## Release matrix` above |
+
+The announcement itself is the changelog section for the version, quoted on the release page: it
+names the change a person running the server or using a client sees, and it is written before the
+tag is cut. A launch that has no plan for what to do if it goes badly is the position the ruling
+holds, and the rollback column is why the plan can be filled in without one.
 
 ## Checking a release
 
