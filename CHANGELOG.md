@@ -19,6 +19,14 @@ here.
   the raise logs one line and keeps playing at the priority it inherited. `VIDEODYNE_ENCODER_PRIORITY=0` turns
   it off.
 
+- **A channel whose encoder is falling behind says so, and replaces it.** ffmpeg knew all along: its progress line
+  carries `speed=`, the rate it is producing media against the media's own clock, and a live channel that reads
+  its source at real time needs 1.00x. That line was thrown away, so a starved encoder looked like a stream that
+  had simply stopped moving - a 17 s standstill, seen as a skip. The server now keeps the line, reads the rate,
+  and logs one sentence when the encoder has been under 0.95x for fifteen seconds. A run that stays under 0.8x
+  for that long is replaced through the pre-roll the channel already has, so the next piece starts at the end of
+  what actually aired. The rate and the channel's verdict are on Setup > Diagnostics.
+
 - **Captions on a channel are drawn, and stay available for as long as the channel is on air.** Two things made
   a channel's subtitles useless. Each `.vtt` file was cut to its own segment with no `X-TIMESTAMP-MAP`, so no
   cue carried a place on the stream's clock and a player had nothing to synchronize it to: the captions were

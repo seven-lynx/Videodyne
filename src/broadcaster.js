@@ -28,7 +28,7 @@ import { isYtPath, playableFor, forgetYt } from './youtube.js';
 import { getBlockAt, ensureChannelSchedule, skipBreak as cutBreak, nextTrack as cutNext } from './scheduler.js';
 import { RunChain } from './run-chain.js';
 import { liftPriority, encoderPriority } from './priority.js';
-
+import { createSpeedWatch, statsArgs, BAD_SECONDS } from './encoder-speed.js';
 const SEG_SECONDS = 4;
 const AUDIO_GROUP = 'aud';
 const SUB_GROUP = 'subs'; // the subtitle group the master names beside the audio one (A6)
@@ -283,6 +283,16 @@ export class Broadcaster {
     this.skipGen = 0; this.skipFrom = 0; this.loopCursor = 0; this.releasedEarly = false;
     this.readrate = 1; // how fast the piece being built is read: below 1 only while the schedule is ahead of its lead (paceFor)
     this.retire = createReaper(); // segments the OS would not release yet: see createReaper
+    // What the encoder says about keeping up (`src/encoder-speed.js`): three slow samples in a row is one named
+    // line and a flag on the channel, and 15 s under 0.8x drops the run and re-anchors it through the pre-roll
+    // rather than waiting for a child that will never catch up. `this.watch` is a seam a test holds.
+    this.watch = createSpeedWatch({
+      onSlow: (line) => { this.lastSlow = Date.now(); console.log(`[ch${this.id}] ${line}`); },
+      onFast: (line) => console.log(`[ch${this.id}] ${line}`),
+      onSick: () => this.lagCut(`under 0.8x for ${BAD_SECONDS}s`),
+    });
+    this.lagGen = 0; this.lagging = false; // set while a lagged run is being dropped, cleared by the loop
+    this.lastSlow = 0; // when the encoder was last named slow, for the status line
     // the encoder's own start-up shift: what its first packet adds to the instant it was asked to start, which
     // the cue files are stamped with once it is known (measureShift), and the first instant asked for
     this.mediaShift = null; this.shiftTried = false; this.shiftAskedAt = null;
@@ -321,6 +331,16 @@ export class Broadcaster {
     this.windowSegs = Math.max(WINDOW, Math.round((mins * 60) / SEG_SECONDS));
     // the same setting's other half ("how long you can pause live TV"): how long a paused viewer is held
     this.pauseSec = Math.max(0, Math.round(mins * 60));
+  }
+
+  /**
+   * What this channel says about its encoder on a status page: its last speed from ffmpeg's own progress line,
+   * whether it has been behind long enough to name, and the worst it has read since start (`priorityNote`'s
+   * partner: the speed is the evidence that the priority was needed).
+   */
+  encoderState() {
+    const s = this.watch.state();
+    return { ...s, behind: !!s.behind, lastSlow: this.lastSlow || 0 };
   }
 
   /**
@@ -482,6 +502,35 @@ export class Broadcaster {
 
   /** Every encoder this channel has alive: the set, and the newest one for a caller that only holds that. */
   children() { return [...new Set([...this.procs, this.proc].filter(Boolean))]; }
+
+  /**
+   * The encoder is too far behind to catch up: end its run and let the loop start the next piece at the tail of
+   * what actually aired.
+   *
+   * This is the pre-roll path the overlap already owns (`RunChain`), used for its other purpose. Nothing is cut
+   * from the schedule and no viewer loses a segment that had aired: the newest listed segment closes where it
+   * closed, and the next run's first segment - its own discontinuity - starts right after it. The run after the
+   * lagged one, if a pre-roll had already opened it, was built on a lead this child never reached, so it is
+   * dropped and the loop builds the piece again from the tail (`skipFrom` is left alone: the loop's own cursor
+   * is what the new run starts from).
+   *
+   * `lagging` is on for the instant the loop takes to notice the kill, so a second call in the same burst is a
+   * no-op; a kill that changes nothing is not attempted twice.
+   */
+  lagCut(why) {
+    if (this.stopped || this.lagging) return false;
+    const live = (this.runs || []).filter((r) => !r.ended);
+    const run = live[0];
+    if (!run || !run.produced) return false; // nothing of it aired yet: its first segment is still the whole channel
+    for (const later of live.slice(1)) later.dropped = true;
+    run.lagged = true;
+    run.killed = true;
+    this.lagging = true;
+    this.lagGen++;
+    console.log(`[ch${this.id}] run ${run.no} re-anchored: encoder ${why}, ${run.produced.toFixed(1)}s aired`);
+    try { run.proc?.kill('SIGKILL'); } catch { /* gone */ }
+    return true;
+  }
 
   /** End every encoder at once. A handle that is already gone is not an error. */
   killAll(sig = 'SIGKILL') {
@@ -1344,7 +1393,7 @@ export class Broadcaster {
       this.runs.push(run);
       this.runStartedFrom = startedFrom;
       const early = this.procs.size > 0; // another run is still encoding: this one is the pre-roll
-      const args = [...globalArgs(), ...inputArgs, '-output_ts_offset', base.toFixed(3),
+      const args = [...globalArgs(), ...statsArgs(), ...inputArgs, '-output_ts_offset', base.toFixed(3),
         '-f', 'hls', '-hls_time', String(SEG_SECONDS), '-hls_list_size', '0', '-hls_flags', 'independent_segments',
         '-hls_segment_filename', path.join(this.dir, `r${no}_%v_%05d.ts`),
         '-var_stream_map', varStreamMap(count),
@@ -1383,6 +1432,12 @@ export class Broadcaster {
         watch.unref?.();
       }
       let err = '';
+      // Every child's own speed line says whether it is keeping up with real time, which is the only warning a
+      // starved encoder gives before the edge stops (`src/encoder-speed.js`; `this.watch` is a seam).
+      const speed = this.watch.sample(p);
+      run.speed = speed;
+      this.watch.began(); // a new run gets its own 15 s: a slow child is replaced, not waited for
+      this.lagging = false;
       p.stderr.on('data', (d) => (err = (err + d).slice(-1500)));
       p.on('error', (e) => { err += String(e); });
       p.on('close', (code) => {

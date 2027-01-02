@@ -31,6 +31,7 @@ placeholder a person might paste.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `PENDING` | 2027-01-02 | `show: 208-stream-skip-diagnosis/05-hold-the-edge-under-starvation` | fix(encoder): a starved encoder names itself and its run is replaced |
 | `PENDING` | 2027-01-02 | `show: 208-stream-skip-diagnosis/05-hold-the-edge-under-starvation` | fix(encoder): every encoder child, and the server, run at above normal |
 | `4b4a85b` | 2027-01-02 | `show: 210-subs-live-cc/02-segment-relative-cues` | fix(hls): the stamp is the clock the encoder made, not the instant it was asked for |
 | `d4c064f` | 2027-01-02 | `show: 210-subs-live-cc/02-segment-relative-cues` | fix(hls): a channel's cue files name where their zero sits |

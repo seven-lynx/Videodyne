@@ -704,6 +704,9 @@ app.get('/api/status', async (req) => ({
   speechQueue: speechQueue(),
   broadcasters: [...live.values()].filter((b) => !b.stopped).map((b) => ({
     channel: b.id, name: b.chInfo().name, viewers: b.viewers.size, segments: b.segs.length, ageSeconds: Math.round((Date.now() - b.startedAt) / 1000),
+    // Whether this channel's encoder is keeping up, and how far the edge has slipped (`src/encoder-speed.js`):
+    // the one screen that says a starved encoder without anybody reading a log.
+    encoder: b.encoderState?.(),
   })),
   // An on-demand pipe is a second kind of encoder on the same box, so it is counted on the same screen:
   // how many are playing, how long they have, and the cap they are counted against (`src/vod.js`).
