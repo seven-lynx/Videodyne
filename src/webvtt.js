@@ -11,6 +11,9 @@
 
 const TIME = /^(?:(\d+):)?(\d{2}):(\d{2})[.,](\d{3})$/;
 
+/** Ticks in an MPEG-TS timestamp: 90 kHz, the rate `X-TIMESTAMP-MAP` is written against. */
+export const MPEG_TS_CLOCK = 90000;
+
 /** `00:01:02.500` -> 62.5, or null for a line that is not a cue stamp. */
 export function parseStamp(text) {
   const m = TIME.exec(String(text ?? '').trim());
@@ -64,11 +67,21 @@ export function sliceCues(cues, from, to) {
   return kept.length ? kept : null;
 }
 
-/** One segment's WebVTT file: the header, then each kept cue with its time moved into the window. */
-export function segmentVtt(cues, from, to) {
+/**
+ * One segment's WebVTT file: the header, then each kept cue with its time moved into the window.
+ *
+ * `streamPts`, in seconds, is where this segment starts on the stream's own clock. Given it, the header
+ * carries `X-TIMESTAMP-MAP`, the pair that tells a player what the file's zero means: the segment's cue times
+ * are offsets into a file, and the picture they belong to is stamped by the encoder. Without the pair hls.js
+ * reads no cue to a time at all, so the captions a channel offers are listed and never drawn. Omitted, the
+ * header is the bare one an empty file or a fixture's own text has.
+ */
+export function segmentVtt(cues, from, to, streamPts) {
   const kept = sliceCues(cues, from, to);
   if (!kept) return null;
-  const lines = ['WEBVTT', ''];
+  const at = Number(streamPts);
+  const map = Number.isFinite(at) && at >= 0 ? [`X-TIMESTAMP-MAP=MPEGTS:${Math.round(at * MPEG_TS_CLOCK)},LOCAL:00:00:00.000`] : [];
+  const lines = ['WEBVTT', ...map, ''];
   for (const cue of kept) lines.push(`${stamp(cue.start)} --> ${stamp(cue.end)}`, cue.text, '');
   return lines.join('\n');
 }

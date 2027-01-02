@@ -1,5 +1,6 @@
 // The only place that spawns ffmpeg or ffprobe to *ask* a file a question: `run` spawns with a timeout and
-// keeps the tail of stderr, `probe` reads its duration and streams, `detectCuts` turns `blackdetect` into
+// keeps the tail of stderr, `probe` reads its duration and streams, `firstPts` reads the clock a segment's
+// first picture sits on, `detectCuts` turns `blackdetect` into
 // the advert cuts stored against a recording, and `probePending` measures the files that never have been.
 // `errLimit` caps what is kept, because a diagnostic needs only its tail while `detectCuts`' whole output
 // is its result. `CUT_FLOOR` is the shortest thing that may be called an advert, and it is the same floor
@@ -22,6 +23,17 @@ export function run(cmd, args, { timeout = 0, errLimit = 4000 } = {}) {
     p.on('error', (e) => { if (t) clearTimeout(t); resolve({ code: -1, out, err: String(e) }); });
     p.on('close', (code) => { if (t) clearTimeout(t); resolve({ code, out, err }); });
   });
+}
+
+/**
+ * The first video packet's presentation time of a segment, in seconds, or null when it cannot be read: the
+ * clock the picture is on, which a cue file's `X-TIMESTAMP-MAP` has to name to be drawn at the right instant.
+ */
+export async function firstPts(file) {
+  const r = await run(cfg.ffprobe, ['-v', 'error', '-show_entries', 'packet=pts_time', '-select_streams', 'v', '-read_intervals', '%+#1', '-of', 'csv=p=0', file], { timeout: 15000 });
+  if (r.code !== 0) return null;
+  const n = parseFloat(String(r.out).split('\n')[0].split(',')[0]);
+  return Number.isFinite(n) ? n : null;
 }
 
 /** -> { duration, hasAudio, vcodec, acodec, audio, subs } or null when the file is unreadable */

@@ -31,6 +31,8 @@ placeholder a person might paste.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `4b4a85b` | 2027-01-02 | `show: 210-subs-live-cc/02-segment-relative-cues` | fix(hls): the stamp is the clock the encoder made, not the instant it was asked for |
+| `d4c064f` | 2027-01-02 | `show: 210-subs-live-cc/02-segment-relative-cues` | fix(hls): a channel's cue files name where their zero sits |
 | `ab815c1` | 2027-01-01 | `show: 209-stream-edge-continuity/03-keep-the-edge-advancing` | broadcaster: start the next piece's encoder before the one on air runs out, so the edge keeps moving |
 | `ff70c1b` | 2027-01-01 | `show: 209-stream-edge-continuity/02-each-run-owns-its-encoder` | broadcaster: each run owns its encoder, its wall clock, its planned duration and its stream offset |
 | `48f1c9d` | 2027-01-01 | `show: 209-stream-edge-continuity/02-each-run-owns-its-encoder` | test/edge-overlap: reproduce the live standstill at a run boundary with the measured slow start |

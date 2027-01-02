@@ -106,13 +106,13 @@ search over `ads.duration` (`bestFill`, `scheduler.js:215-236`, at most 24 ranke
 pick at a time, so a 66 s slot against 24/23/22/21 s spots plays 23 + 22 + 21 whole instead of reaching 69 s and
 cutting one. An ad is never repeated inside one break, and never the same one twice running across
 breaks. Where the slot itself is the promise — the fill before a program starts on its grid line — the
-last spot is trimmed onto it, never below `FILL_FLOOR` seconds (`CUT_FLOOR = 3` in `media.js:49-50`, where
+last spot is trimmed onto it, never below `FILL_FLOOR` seconds (`CUT_FLOOR = 3` in `media.js:60-61`, where
 the number lives, so the scan and the break drop the same fragment); a mid-break plays whole spots and
 runs short instead of padding itself with a repeat, or does not happen at all when the rotation window
 has emptied the pool, and one log line a pass says so. A "reel" — anything over `REEL = 600` seconds,
 i.e. a recorded ad break — is entered at a random offset and played for as long as the slot needs, unless
 the row carries a **cut list** (`ads.cuts`): `blackdetect` runs once, at import, over the file that was
-downloaded (`detectCuts`, `media.js:94`), and each advert the scan found is a spot of its own - played
+downloaded (`detectCuts`, `media.js:106`), and each advert the scan found is a spot of its own - played
 whole, entered at its own start (`adSpots`, `scheduler.js:203`) rather than halfway into the recording. A
 reel nothing could be cut out of keeps the random offset. A break is capped at 60 pieces.
 
@@ -183,5 +183,5 @@ the answer every hour.
   item query is empty (`scheduler.js:347`). A channel in the guide with nothing on it therefore
   means "every item on it is unprobed", which is a scanning problem, not a scheduling one.
 - A hole found at play time → the broadcaster calls `ensureChannelSchedule` for its own channel only
-  (`broadcaster.js:633`, via `ensureChannelSchedule`, `scheduler.js:620-626`).
+  (`broadcaster.js:696`, via `ensureChannelSchedule`, `scheduler.js:620-626`).
 
