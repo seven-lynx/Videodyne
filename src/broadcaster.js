@@ -243,6 +243,7 @@ export class Broadcaster {
     this.subTracks = [];  // the subtitle renditions the newest subtitled piece offered: { name, lang }, index = rendition (A6)
     this.gCounter = 0; this.discCounter = 0;
     this.runs = []; this.runNo = 0; this.proc = null;
+    this.procs = new Set(); // every child this channel has started and not seen close: stop(), Skip ads and Next song end them all
     this.retire = createReaper(); // segments the OS would not release yet: see createReaper
     // what starts an encoder: a seam a test holds, because a unit test has no ffmpeg and no GPU behind it
     this.spawnEncoder = (args) => spawn(cfg.ffmpeg, args, { stdio: ['ignore', 'ignore', 'pipe'] });
@@ -409,20 +410,28 @@ export class Broadcaster {
     this.stopped = true;
     this.timeline = []; // a stopped channel is on nothing: `watching` answers no advert rather than a stale one
     clearInterval(this.reaper); clearInterval(this.warmTimer);
-    try { this.proc?.kill('SIGKILL'); } catch { /* gone */ }
-    // The encoder is what holds the segment files open. Delete only after it reports close, with a cap for a
-    // child that never reports; a folder that survives the retry is swept when the channel next tunes in.
+    const kids = this.children().filter((c) => c.exitCode == null && typeof c.once === 'function');
+    this.killAll();
+    // The encoders are what hold the segment files open. Delete only after every one reports close, with a cap for
+    // a child that never reports; a folder that survives the retry is swept when the channel next tunes in.
     const remove = () => this.removeFolder();
-    const child = this.proc;
-    if (child && child.exitCode == null && typeof child.once === 'function') {
-      let done = false;
+    if (kids.length) {
+      let done = false, left = kids.length;
       const go = () => { if (!done) { done = true; remove(); } };
-      child.once('close', go);
+      for (const c of kids) c.once('close', () => { if (--left <= 0) go(); });
       this.defer(go, this.stopHoldMs);
     } else {
       this.defer(remove, this.stopDelayMs);
     }
     this.onStop?.(this.id);
+  }
+
+  /** Every encoder this channel has alive: the set, and the newest one for a caller that only holds that. */
+  children() { return [...new Set([...this.procs, this.proc].filter(Boolean))]; }
+
+  /** End every encoder at once. A handle that is already gone is not an error. */
+  killAll(sig = 'SIGKILL') {
+    for (const c of this.children()) { try { c.kill(sig); } catch { /* gone */ } }
   }
 
   // ---- playlist ---------------------------------------------------------
@@ -846,7 +855,7 @@ export class Broadcaster {
     if (!cut.skipped) return cut;
     this.skipTo = Math.max(this.skipTo || 0, t);
     this.markCut(t);
-    try { this.proc?.kill('SIGKILL'); } catch { /* already gone */ }
+    this.killAll();
     console.log(`[ch${this.id}] advert break skipped: ${cut.seconds.toFixed(0)}s of it never aired`);
     return cut;
   }
@@ -856,7 +865,7 @@ export class Broadcaster {
     const run = this.runs?.[this.runs.length - 1];
     if (!run || run.ended) return;
     // a run starts at the instant its first segment was stamped, which is the cursor the loop started it at
-    run.from = Number(run.from) || Number(this.runStartedFrom) || Math.max(0, t - (run.produced || 0));
+    run.from = Number(run.from) || Number(run.startedFrom) || Number(this.runStartedFrom) || Math.max(0, t - (run.produced || 0));
     this.cutRun = { no: run.no, at: run.from, killAt: t };
   }
 
@@ -872,7 +881,7 @@ export class Broadcaster {
     if (!cut.skipped) return cut;
     this.skipTo = Math.max(this.skipTo || 0, t);
     this.markCut(t);
-    try { this.proc?.kill('SIGKILL'); } catch { /* already gone */ }
+    this.killAll();
     console.log(`[ch${this.id}] track cut to the next song: ${cut.seconds.toFixed(0)}s left on the old one`);
     return cut;
   }
@@ -1157,6 +1166,12 @@ export class Broadcaster {
 
   /** The encoder, spawned once per piece. Async only so the subtitle renditions are ready before the first frame. */
   async runFfmpeg(inputArgs, opts = {}) {
+    // What this run is, read before anything is awaited: the loop owns these fields for the piece it is building,
+    // and the run keeps its own copy - a channel has one of each field and can have two runs.
+    const piece = this.pendingPiece;
+    this.pendingPiece = null;
+    const wall = Number(opts?.wall) || Number(this.runWall) || 0; // the wall clock this run's first segment airs at
+    const startedFrom = Number(opts?.from) || 0; // the instant the loop said this run starts at, so a skip can tell which of its segments had aired
     const from = opts?.subsFrom ? await this.subRenditions(opts.subsFrom.file, opts.subsFrom.info) : null;
     const subs = Array.isArray(opts?.subs) && opts.subs.length ? opts.subs : from;
     return new Promise((resolve) => {
@@ -1164,31 +1179,29 @@ export class Broadcaster {
       // One entry per encoded piece, opened at the instant its PTS starts and closed by the same handler that
       // adds what it produced to `streamTime` - so the timeline and the stream cannot disagree about when a
       // piece began. A run with no piece (a live input) records nothing.
-      const piece = this.pendingPiece;
-      this.pendingPiece = null;
-      const entry = piece ? { from: this.streamTime, to: null, planned: Number(piece.planned) || 0, kind: piece.kind || 'content', ad: piece.ad || null } : null;
+      const base = this.streamTime; // where this run's picture starts on the stream's own clock
+      const entry = piece ? { from: base, to: null, planned: Number(piece.planned) || 0, kind: piece.kind || 'content', ad: piece.ad || null } : null;
       if (entry) this.timeline.push(entry);
       const no = ++this.runNo;
       const audios = Array.isArray(opts?.audios) && opts.audios.length ? opts.audios : null;
       const count = audios ? audios.length : 1;
       const keys = ['v', ...Array.from({ length: count }, (_, i) => `a${i}`)];
-      // the wall clock this run's first segment airs at; the loop knows the instant it started the piece from
-      const wall = Number(opts?.wall) || Number(this.runWall) || 0;
       const run = {
-        no, wall, renditions: keys.map((key) => ({ key, playlist: path.join(this.dir, `r${no}_${key}.m3u8`) })),
+        no, wall, base, startedFrom, planned: Number(piece?.planned) || 0, spawnedAt: Date.now(), proc: null, renditions: keys.map((key) => ({ key, playlist: path.join(this.dir, `r${no}_${key}.m3u8`) })),
         count: 0, produced: 0, ended: false, ...(audios ? { audios } : {}),
         ...(subs ? { subs, from: Number(opts?.subsFrom?.offset ?? opts?.from) || 0 } : {}),
       };
       this.runs.push(run);
-      // the instant the loop said this run starts at, so a skip can tell which of its segments had aired
-      this.runStartedFrom = Number(opts?.from) || 0;
-      const args = [...globalArgs(), ...inputArgs, '-output_ts_offset', this.streamTime.toFixed(3),
+      this.runStartedFrom = startedFrom;
+      const args = [...globalArgs(), ...inputArgs, '-output_ts_offset', base.toFixed(3),
         '-f', 'hls', '-hls_time', String(SEG_SECONDS), '-hls_list_size', '0', '-hls_flags', 'independent_segments',
         '-hls_segment_filename', path.join(this.dir, `r${no}_%v_%05d.ts`),
         '-var_stream_map', varStreamMap(count),
         path.join(this.dir, `r${no}_%v.m3u8`)];
       const p = this.spawnEncoder(args);
-      this.proc = p;
+      run.proc = p;
+      this.procs.add(p);
+      this.proc = p; // the newest child, for a caller that only wants the one
       this.dlog(`spawn run ${no}, stopped=${this.stopped}, dirExists=${fs.existsSync(this.dir)}`);
       this.mark('spawn');
       let err = '';
@@ -1197,8 +1210,10 @@ export class Broadcaster {
       p.on('close', (code) => {
         this.dlog(`close run ${no} code=${code} stopped=${this.stopped} produced=${run.produced}`);
         run.ended = true;
+        this.procs.delete(p);
+        if (this.proc === p) this.proc = null;
         this.sync();
-        this.streamTime += run.produced;
+        this.streamTime = base + run.produced;
         if (entry) {
           entry.to = this.streamTime;
           // Anything older than the window a player can still seek back through is dropped: the segments
