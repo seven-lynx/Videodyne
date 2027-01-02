@@ -149,7 +149,7 @@ start two probes of the same file.
 
 ## 5. The lifetime of one channel
 
-1. A viewer asks for `/live/:id/index.m3u8` (`server.js:821`). If no `Broadcaster` (`broadcaster.js:206`) exists for that
+1. A viewer asks for `/live/:id/index.m3u8` (`server.js:821`). If no `Broadcaster` (`broadcaster.js:219`) exists for that
    channel, the request waits 250 ms and then for a cold-start slot — at most
    `MAX_COLD_STARTS = 3` channels may be spinning up at once (`server.js:817-818`), so surfing does
    not start six encoders.
@@ -162,7 +162,7 @@ start two probes of the same file.
 4. Every segment request is `/live/:id/:seg` with a name matched against `^r\d+_\d+\.ts$`
    (`server.js:859-862`) — a name the channel does not have is a 404, never a path traversal.
 5. A viewer leaves by `POST /live/:id/stop` or by the connection closing; the broadcaster's own
-   reaper (`broadcaster.js:254-258`) stops the encoder when no viewer has been seen for 48 s - twice
+   reaper (`broadcaster.js:278-282`) stops the encoder when no viewer has been seen for 48 s - twice
    the playing time the advertised window hands a player.
 6. `SIGTERM`/`SIGINT` stops every broadcaster and exits (`server.js:1014-1015`), so a container restart
    does not leave orphan encoders.
@@ -175,8 +175,8 @@ start two probes of the same file.
 | auto-scan check | 60 s | `server.js:1001-1006` |
 | TTS cache prune (3 days) | 6 h | `server.js:992` → `tts.js:248` |
 | certificate re-read | 60 s | `server.js:982` → `tls.js rereadTls`, so a renewal needs no restart |
-| narration/stream pre-warm | 15 s | `broadcaster.js:266` |
-| segment + viewer reaper | 5 s check, 48 s cutoff | `broadcaster.js:254-258` |
+| narration/stream pre-warm | 15 s | `broadcaster.js:290` |
+| segment + viewer reaper | 5 s check, 48 s cutoff | `broadcaster.js:278-282` |
 | live-stream health check | on demand and after a scan | `server.js:150`, `server.js:606` → `iptv.js` |
 
 Every timer is `setInterval` on the event loop, none is `unref`d — that is why the process stays alive

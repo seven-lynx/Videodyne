@@ -58,11 +58,19 @@ export function fakeEncoders({ bootMs = 2000, firstMs = 5200, closeLagMs = 500, 
       timers.push(setTimeout(() => { child.stderr.emit('data', 'Error opening input'); finish(1); }, bootMs));
     } else {
       const die = dieAfterSegs ? dieAfterSegs(rec) : null;
+      // `-readrate 1` with an initial burst: the input is read `burst` seconds at once and in real time after that, so a
+      // run started with a lead writes its first segments together and then one every 4 s. The first segment is never
+      // sooner than the measured slow start (`firstMs` after `bootMs`), whatever the burst.
+      const burst = Number(argOf(args, '-readrate_initial_burst')) || 1;
+      const rate = Number(argOf(args, '-readrate')) || 1;
+      const at = (k) => Math.max(bootMs + firstMs + 50 * k, bootMs + 1000 + ((SEG * (k + 1) + 0.3 - burst) / rate) * 1000);
+      let last = 0;
       for (let k = 0; k < n; k++) {
-        timers.push(setTimeout(() => put(k), bootMs + firstMs + SEG * 1000 * k));
-        if (die != null && k + 1 === die) { timers.push(setTimeout(() => finish(1), bootMs + firstMs + SEG * 1000 * k + 10)); break; }
+        last = at(k);
+        timers.push(setTimeout(() => put(k), last));
+        if (die != null && k + 1 === die) { timers.push(setTimeout(() => finish(1), last + 10)); break; }
       }
-      if (die == null) timers.push(setTimeout(() => finish(0), bootMs + firstMs + SEG * 1000 * (n - 1) + closeLagMs));
+      if (die == null) timers.push(setTimeout(() => finish(0), last + closeLagMs));
     }
     child.kill = (sig = 'SIGTERM') => { enc.killed++; setImmediate(() => finish(null, sig)); return true; };
     return child;

@@ -212,7 +212,7 @@ nothing and the rule has to go at the top. Then reach the port from outside the 
 Almost nothing in the server changes, which is the point of the shape: the TLS door is
 `VIDEODYNE_TLS_CERT`, `VIDEODYNE_TLS_KEY` and `VIDEODYNE_TLS_PORT` (`src/config.js:149-151`) and all three
 keep their values, and the playlist advertises its segments by bare file name
-(`src/broadcaster.js:289`), so there is no address in the output for a relay to rewrite. What you add at
+(`src/broadcaster.js:313`), so there is no address in the output for a relay to rewrite. What you add at
 home is a firewall rule that admits `8443` from the tunnel's address - after reading what is already
 admitted, because a rule scoped wider than the tunnel covers it and a narrower one beside it changes
 nothing.
@@ -493,7 +493,7 @@ the worst case and watch the first hour of a new setup. Four things follow from 
 - **Changing `streamHeight` waits for the channel.** It applies the next time a channel starts, and a
   channel that already has a viewer keeps its encoder until the last one leaves.
 - **Expect to be seconds behind live.** Segments are four seconds and the playlist advertises six
-  (`src/broadcaster.js:30,66`), so a tune-in takes a moment and the picture sits roughly 10-20 seconds
+  (`src/broadcaster.js:31,66`), so a tune-in takes a moment and the picture sits roughly 10-20 seconds
   behind the channel's clock. That is the pause window doing its job, not a fault.
 - **Leaving the app stops your encoder.** The phone calls `/live/:id/stop` on the way out, and the server
   stops encoding about 50 s after the last viewer leaves. Closing a browser tab hard may not send it, so a

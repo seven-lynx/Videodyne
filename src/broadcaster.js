@@ -26,6 +26,7 @@ import { parseCues, segmentVtt } from './webvtt.js';
 import { openLive, forgetLive, isUrl } from './iptv.js';
 import { isYtPath, playableFor, forgetYt } from './youtube.js';
 import { getBlockAt, ensureChannelSchedule, skipBreak as cutBreak, nextTrack as cutNext } from './scheduler.js';
+import { RunChain } from './run-chain.js';
 
 const SEG_SECONDS = 4;
 const AUDIO_GROUP = 'aud';
@@ -71,6 +72,18 @@ const WINDOW = 6;       // segments advertised in the live playlist
 // buffer a player holds, and still ends the channel of a viewer that went without asking to leave.
 const IDLE_MS = 2 * WINDOW * SEG_SECONDS * 1000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** The -readrate a piece is read at, as the command line carries it: 1 unless paceFor slowed it. */
+export function rateArg(b) { return String(Number((Number(b?.readrate) || 1).toFixed(3))); }
+/**
+ * How many seconds before the end of the run on air the next one starts: the time this channel's runs took from
+ * spawn to first segment (the worst of the last few), less one target duration - the listing cadence already
+ * pays for that one - plus a second of margin. 7.2 s measured on the server gives 4.2 s. Clamped, because a
+ * channel that measured nothing sensible must neither start two encoders all the time nor never.
+ */
+export function preRollFor(firstSegsMs) {
+  const worst = Math.max(0, ...firstSegsMs.map(Number).filter(Number.isFinite)) / 1000;
+  return Math.min(12, Math.max(3, worst - SEG_SECONDS + 1));
+}
 /** Lyrics a media server holds for a track, in the same shape findLyrics returns. */
 async function serverLyrics(db, stored) {
   const r = await remoteLyrics(db, stored);
@@ -244,6 +257,14 @@ export class Broadcaster {
     this.gCounter = 0; this.discCounter = 0;
     this.runs = []; this.runNo = 0; this.proc = null;
     this.procs = new Set(); // every child this channel has started and not seen close: stop(), Skip ads and Next song end them all
+    // The overlap: the next piece's encoder starts `chain.preRoll` seconds before the one on air runs out, so the
+    // edge of the playlist keeps moving while it boots. The pre-roll is what this channel measured (noteFirstSegment).
+    this.overlap = true;
+    this.firstSegs = [7200]; // ms from spawn to the first segment, the last few runs: 2.0 s to start + 5.2 s measured on the server
+    this.chain = new RunChain({ preRoll: preRollFor(this.firstSegs), maxConcurrent: 2 });
+    this.tailRun = null; this.lastEnd = 0; this.lastOutNo = 0; // the stream clock: where the run after the last one starts
+    this.skipGen = 0; this.skipFrom = 0; this.loopCursor = 0; this.releasedEarly = false;
+    this.readrate = 1; // how fast the piece being built is read: below 1 only while the schedule is ahead of its lead (paceFor)
     this.retire = createReaper(); // segments the OS would not release yet: see createReaper
     // what starts an encoder: a seam a test holds, because a unit test has no ffmpeg and no GPU behind it
     this.spawnEncoder = (args) => spawn(cfg.ffmpeg, args, { stdio: ['ignore', 'ignore', 'pipe'] });
@@ -431,14 +452,55 @@ export class Broadcaster {
 
   /** End every encoder at once. A handle that is already gone is not an error. */
   killAll(sig = 'SIGKILL') {
+    for (const r of this.runs) if (!r.ended) r.killed = true;
     for (const c of this.children()) { try { c.kill(sig); } catch { /* gone */ } }
+  }
+
+  /**
+   * The input read rate for a piece of `dur` seconds that starts `ahead` seconds before the wall clock reaches it.
+   *
+   * An early run brings the next piece's picture forward by what it made before the run on air closed, and the
+   * first segments of a run come as fast as the burst allows, so each boundary moves the channel a little further
+   * ahead of its schedule (2 s a boundary on a 30 s piece, measured with the fake encoder). Left alone that is a
+   * programme that starts earlier than its guide says, by a minute within the hour. The lead the loop keeps is
+   * `LEAD` plus the two seconds it always allowed, plus the pre-roll the early start itself costs; what is
+   * beyond it is read off the next piece, at most 10 % slower, so the channel settles instead of drifting.
+   */
+  paceFor(ahead, dur) {
+    if (!this.overlap || !(dur > 0)) return 1;
+    const over = ahead - (LEAD + 2 + this.chain.preRoll);
+    return over > 0 ? Math.max(0.9, 1 - over / dur) : 1;
+  }
+
+  /** How many segments the encoder has finished, read from its own playlist: listing is `sync()`'s, and later. */
+  readySegments(run) {
+    try { return parseHlsSegments(fs.readFileSync(run.renditions[0].playlist, 'utf8')).length; } catch { return 0; }
+  }
+
+  /** One run took `ms` from spawn to its first segment: the pre-roll follows the worst of the last three. */
+  noteFirstSegment(ms) {
+    this.firstSegs = [...this.firstSegs, ms].slice(-3);
+    this.chain.preRoll = preRollFor(this.firstSegs);
+    this.dlog(`first segment ${ms}ms, pre-roll ${this.chain.preRoll.toFixed(1)}s`);
+  }
+
+  /** The files of a run that was cut before any of it aired: none of them is ever listed, so none may be left. */
+  dropFiles(run) {
+    let names = [];
+    try { names = fs.readdirSync(this.dir); } catch { return; }
+    for (const f of names) if (f.startsWith(`r${run.no}_`)) this.retire.drop(path.join(this.dir, f));
   }
 
   // ---- playlist ---------------------------------------------------------
 
   sync() {
     const read = (file) => { try { return parseHlsSegments(fs.readFileSync(file, 'utf8')); } catch { return []; } };
+    let held = false;
     for (const r of this.runs) {
+      // A run is listed once every run before it has ended: a piece started early is filling while the last seconds
+      // of the one on air still encode, and its first segment must never pass that one's last.
+      if (held) break;
+      if (!r.ended) held = true;
       // A run a skip killed keeps only the segments that had aired before the press: the rest are the adverts
       // the viewer skipped, and a client's live-sync point would land on them. The programme then leads the
       // window, so its discontinuity is where the window starts instead of under the ad tail.
@@ -453,7 +515,7 @@ export class Broadcaster {
         }
         r.cutTo = to;
       }
-      const upto = (list) => (cut ? Math.min(list.length, r.cutTo) : list.length);
+      const upto = (list) => (r.dropped ? 0 : cut ? Math.min(list.length, r.cutTo) : list.length);
       if (Array.isArray(r.renditions)) {
         const found = {};
         for (const rd of r.renditions) found[rd.key] = read(rd.playlist);
@@ -584,7 +646,9 @@ export class Broadcaster {
     while (!this.stopped) {
       // a skip has cut the break on air: carry on from the instant it was cut at, which is where the shifted
       // schedule now puts the next piece (scheduler.skipBreak moved it back by the time saved)
-      if (this.skipTo) { cursor = Math.max(cursor, this.skipTo); this.skipTo = 0; }
+      // (a piece already built after the one on air is forgotten: the loop carries on from where the one on air began)
+      if (this.skipTo) { cursor = Math.max(this.skipFrom || cursor, this.skipTo); this.skipTo = 0; this.skipFrom = 0; }
+      this.loopCursor = cursor; this.releasedEarly = false; // runFfmpeg keeps its own copy of the first: where in the schedule this run starts
       const wall = Date.now() / 1000;
       let block = getBlockAt(this.db, this.id, cursor);
       if (!block) { try { ensureChannelSchedule(this.db, this.id); } catch { /* ignore */ } block = getBlockAt(this.db, this.id, cursor); }
@@ -645,6 +709,7 @@ export class Broadcaster {
         ok = produced > 0.5;
         plan = null;
       }
+      this.readrate = this.paceFor(cursor - Date.now() / 1000, dur);
       if (plan && plan.file) {
         const info = await contentInfo(this.db, plan.stored, plan.file);
         this.mark('probe');
@@ -663,6 +728,8 @@ export class Broadcaster {
         }
       }
 
+      const early = this.releasedEarly; // the run handed the loop back before it closed, and its end is paced by its own progress
+      this.releasedEarly = false;
       if (this.stopped) return;
       // a piece cut short by a skip is not a damaged file: the loop picks up at the break's end instead of
       // scoring the run and reaching for the test card
@@ -690,7 +757,7 @@ export class Broadcaster {
       }
       // never sprint ahead of the wall clock
       const ahead = cursor - Date.now() / 1000 - LEAD - 2;
-      if (ahead > 0) await sleep(ahead * 1000);
+      if (ahead > 0 && !early) await sleep(ahead * 1000);
     }
   }
 
@@ -786,7 +853,7 @@ export class Broadcaster {
     const e = this.encodeArgs();
     const el = Math.max(0, plan.elapsed); // joined part-way through the slot: skip into the voice-over and captions too
     const args = ['-hide_banner', '-loglevel', 'error', '-nostdin',
-      '-ss', plan.offset.toFixed(3), '-readrate', '1', '-readrate_initial_burst', burst.toFixed(1), '-i', plan.file];
+      '-ss', plan.offset.toFixed(3), '-readrate', rateArg(this), '-readrate_initial_burst', burst.toFixed(1), '-i', plan.file];
     if (narr) args.push('-ss', el.toFixed(3), '-i', narr.file);
 
     // captions
@@ -854,6 +921,7 @@ export class Broadcaster {
     const cut = cutBreak(this.db, this.id, t);
     if (!cut.skipped) return cut;
     this.skipTo = Math.max(this.skipTo || 0, t);
+    this.skipGen++;
     this.markCut(t);
     this.killAll();
     console.log(`[ch${this.id}] advert break skipped: ${cut.seconds.toFixed(0)}s of it never aired`);
@@ -862,8 +930,13 @@ export class Broadcaster {
 
   /** The run on air is about to be killed, and at which wall-clock instant; `sync()` keeps only the part of it that had aired. */
   markCut(t) {
-    const run = this.runs?.[this.runs.length - 1];
-    if (!run || run.ended) return;
+    // the run on air is the oldest one still encoding; a piece started early for what follows it is cut with it,
+    // and none of that piece airs
+    const live = (this.runs || []).filter((r) => !r.ended);
+    for (const later of live.slice(1)) later.dropped = true;
+    const run = live[0];
+    if (!run) return;
+    this.skipFrom = Number(run.cursor) || 0; // the loop carries on from the piece on air, not from the one it had already built after it
     // a run starts at the instant its first segment was stamped, which is the cursor the loop started it at
     run.from = Number(run.from) || Number(run.startedFrom) || Number(this.runStartedFrom) || Math.max(0, t - (run.produced || 0));
     this.cutRun = { no: run.no, at: run.from, killAt: t };
@@ -880,6 +953,7 @@ export class Broadcaster {
     const cut = cutNext(this.db, this.id, t);
     if (!cut.skipped) return cut;
     this.skipTo = Math.max(this.skipTo || 0, t);
+    this.skipGen++;
     this.markCut(t);
     this.killAll();
     console.log(`[ch${this.id}] track cut to the next song: ${cut.seconds.toFixed(0)}s left on the old one`);
@@ -945,7 +1019,7 @@ export class Broadcaster {
     // path uses (iptv.js openLive) make ffmpeg ride it out instead of failing the segment
     const net = isUrl(file) ? ['-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_delay_max', '5', '-rw_timeout', '15000000'] : [];
     const args = ['-hide_banner', '-loglevel', 'error', '-nostdin',
-      '-ss', offset.toFixed(3), '-readrate', '1', '-readrate_initial_burst', burst.toFixed(1), ...net, '-i', file];
+      '-ss', offset.toFixed(3), '-readrate', rateArg(this), '-readrate_initial_burst', burst.toFixed(1), ...net, '-i', file];
     if (!hasAudio) args.push('-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo');
     // A spot's own level is taken off here, at encode time, so nothing is downloaded or re-encoded when its
     // owner turns it down (src/adreview.js). At 0 dB - every programme, and every spot nobody touched - the
@@ -1018,7 +1092,7 @@ export class Broadcaster {
     const e = this.encodeArgs();
     const m = plan.meta;
     const art = m.poster && fs.existsSync(m.poster) ? m.poster : null;
-    const args = ['-hide_banner', '-loglevel', 'error', '-nostdin', '-ss', plan.offset.toFixed(3), '-readrate', '1', '-readrate_initial_burst', burst.toFixed(1), '-i', plan.file,
+    const args = ['-hide_banner', '-loglevel', 'error', '-nostdin', '-ss', plan.offset.toFixed(3), '-readrate', rateArg(this), '-readrate_initial_burst', burst.toFixed(1), '-i', plan.file,
       '-f', 'lavfi', '-i', `color=c=0x0a1030:s=${cfg.width}x${cfg.height}:r=25`];
     if (art) args.push('-loop', '1', '-framerate', '25', '-i', art);
     // lyrics (sidecar .lrc/.srt/.txt or tags) drawn under the art; any trouble just means no lyrics
@@ -1174,6 +1248,12 @@ export class Broadcaster {
     const startedFrom = Number(opts?.from) || 0; // the instant the loop said this run starts at, so a skip can tell which of its segments had aired
     const from = opts?.subsFrom ? await this.subRenditions(opts.subsFrom.file, opts.subsFrom.info) : null;
     const subs = Array.isArray(opts?.subs) && opts.subs.length ? opts.subs : from;
+    const cursorAt = this.loopCursor; // where in the schedule the loop began this piece, for a skip to carry on from
+    const gen = this.skipGen;
+    // Two encoders at once is the ceiling, however the loop got here: a third waits for one to close.
+    while (!this.stopped && this.procs.size >= this.chain.maxConcurrent) await sleep(50);
+    // A skip cut the schedule while this piece was being prepared: it is built again from the cut, not aired from the old plan.
+    if (this.skipGen !== gen) return 0;
     return new Promise((resolve) => {
       if (this.stopped) return resolve(0); // stopped while deciding what to play next: never start an encoder nobody will stop
       // One entry per encoded piece, opened at the instant its PTS starts and closed by the same handler that
@@ -1188,11 +1268,12 @@ export class Broadcaster {
       const keys = ['v', ...Array.from({ length: count }, (_, i) => `a${i}`)];
       const run = {
         no, wall, base, startedFrom, planned: Number(piece?.planned) || 0, spawnedAt: Date.now(), proc: null, renditions: keys.map((key) => ({ key, playlist: path.join(this.dir, `r${no}_${key}.m3u8`) })),
-        count: 0, produced: 0, ended: false, ...(audios ? { audios } : {}),
+        count: 0, produced: 0, ended: false, cursor: cursorAt, ...(audios ? { audios } : {}),
         ...(subs ? { subs, from: Number(opts?.subsFrom?.offset ?? opts?.from) || 0 } : {}),
       };
       this.runs.push(run);
       this.runStartedFrom = startedFrom;
+      const early = this.procs.size > 0; // another run is still encoding: this one is the pre-roll
       const args = [...globalArgs(), ...inputArgs, '-output_ts_offset', base.toFixed(3),
         '-f', 'hls', '-hls_time', String(SEG_SECONDS), '-hls_list_size', '0', '-hls_flags', 'independent_segments',
         '-hls_segment_filename', path.join(this.dir, `r${no}_%v_%05d.ts`),
@@ -1202,20 +1283,58 @@ export class Broadcaster {
       run.proc = p;
       this.procs.add(p);
       this.proc = p; // the newest child, for a caller that only wants the one
-      this.dlog(`spawn run ${no}, stopped=${this.stopped}, dirExists=${fs.existsSync(this.dir)}`);
+      this.chain.began(run, { early });
+      // the stream clock after this run, if it makes all it was asked for; its close replaces the guess with what it made
+      this.tailRun = run;
+      if (this.overlap && run.planned > 0) this.streamTime = base + run.planned;
+      this.dlog(`spawn run ${no}, early=${early}, stopped=${this.stopped}, dirExists=${fs.existsSync(this.dir)}`);
       this.mark('spawn');
+      // Hand the loop back before the run closes, once it has made a segment (so it is known to work) and the
+      // pre-roll says the next piece is due: its encoder then boots while the last seconds of this one encode.
+      let released = false, watch = null;
+      if (this.overlap && run.planned > 0) {
+        run.ready = 0; run.readyAt = 0; run.firstAt = 0;
+        watch = setInterval(() => {
+          if (run.ended || this.stopped || released) return;
+          const now = Date.now();
+          const n = this.readySegments(run);
+          if (n > run.ready) {
+            run.ready = n; run.readyAt = now;
+            if (!run.firstAt) { run.firstAt = now; this.noteFirstSegment(now - run.spawnedAt); }
+          }
+          if (!run.firstAt) return; // nothing proved yet: a run that cannot make a segment never releases the loop
+          const remain = Math.max(0, run.planned - run.ready * SEG_SECONDS - (now - run.readyAt) / 1000);
+          if (!this.chain.due(now / 1000, now / 1000 + remain)) return;
+          released = true; run.released = true;
+          clearInterval(watch);
+          this.releasedEarly = true;
+          resolve(run.planned);
+        }, 250);
+        watch.unref?.();
+      }
       let err = '';
       p.stderr.on('data', (d) => (err = (err + d).slice(-1500)));
       p.on('error', (e) => { err += String(e); });
       p.on('close', (code) => {
         this.dlog(`close run ${no} code=${code} stopped=${this.stopped} produced=${run.produced}`);
         run.ended = true;
+        if (watch) clearInterval(watch);
         this.procs.delete(p);
         if (this.proc === p) this.proc = null;
+        this.chain.ended(run);
         this.sync();
-        this.streamTime = base + run.produced;
+        // The stream clock: the run that is last in line ends where it really ended; with nothing left alive it is
+        // the end of the last run that made anything, so a cut or a failed early run leaves no hole behind it.
+        if (this.tailRun === run) this.streamTime = base + run.produced;
+        if (run.produced > 0 && run.no > this.lastOutNo) { this.lastOutNo = run.no; this.lastEnd = base + run.produced; }
+        if (!this.procs.size) this.streamTime = this.lastEnd;
+        if (run.dropped) this.dropFiles(run);
+        if (released && !this.stopped && !run.killed && run.produced < run.planned - 1.2) {
+          console.error(`[ch${this.id}] run ${no} ended ${(run.planned - run.produced).toFixed(1)}s early, after the next piece had started`);
+        }
         if (entry) {
-          entry.to = this.streamTime;
+          entry.to = base + run.produced;
+          if (run.dropped && !run.produced) this.timeline = this.timeline.filter((e) => e !== entry);
           // Anything older than the window a player can still seek back through is dropped: the segments
           // behind it are gone from the playlist too, so no viewer can ask about that instant again.
           this.timeline = trimTimeline(this.timeline, this.streamTime - (this.windowSegs * SEG_SECONDS + 60));

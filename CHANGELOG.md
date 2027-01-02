@@ -11,6 +11,14 @@ here.
 
 ## [Unreleased]
 
+- **A channel no longer freezes for about nine seconds when an ad break ends or a title starts.** The next piece's
+  encoder only started after the previous one had closed, and a new ffmpeg takes two seconds to start and five to
+  write its first segment, so the newest segment stood still for nine against a four second target - the
+  "buffering" and the jump. The next encoder now starts a measured pre-roll before the one on air runs out, so the
+  playlist keeps advancing through the boundary; two encoders run for those few seconds and never more, the
+  second one's segments are listed only after the first has ended, and stop, Skip ads and Next song end both.
+  Measured with an encoder that starts as slowly as the server's: the longest wait between new segments across an
+  ad-to-content and a title-to-title boundary goes from 9 s to 4 s.
 - **A live picture that stalls is put back at the live edge instead of waiting where it stopped.** hls.js
   was only asked to recover from a fatal error, so an ordinary stall - a segment late, an encoder a segment
   behind real time - made no error and the player sat buffering until the media element filled, which on a
