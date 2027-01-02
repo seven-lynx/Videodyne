@@ -354,7 +354,7 @@ Plex, Jellyfin and Emby probe the address for `/discover.json`, `/device.xml` an
 ## Android TV app
 
 <p align="center">
-  <img src="Images/Assets/2.png" alt="Videodyne app icon" width="120">
+  <img src="Images/Assets/2-transparent.png" alt="Videodyne app icon" width="120">
 </p>
 
 A native Kotlin / Jetpack Compose / Media3 app. It opens on your last channel, like switching a TV on, and is built for the remote. Take the APK from the upstream project's
