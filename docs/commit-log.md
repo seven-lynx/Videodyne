@@ -31,6 +31,9 @@ placeholder a person might paste.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `4f33f4e` | 2027-01-02 | `show: 208-stream-skip-diagnosis/05-hold-the-edge-under-starvation` | docs: the citations this branch's inserts moved point at their line again |
+| `9238b01` | 2027-01-02 | `show: 208-stream-skip-diagnosis/05-hold-the-edge-under-starvation` | docs(readme): the app icon points at the master the manifest names |
+| `531feb6` | 2027-01-02 | `show: 208-stream-skip-diagnosis/05-hold-the-edge-under-starvation` | docs/commit-log: the rows for the starvation slice |
 | `cf87a09` | 2027-01-02 | `show: 208-stream-skip-diagnosis/05-hold-the-edge-under-starvation` | fix(brand): the transparent icon is the master, not a copy beside one |
 | `b874b72` | 2027-01-02 | `show: 208-stream-skip-diagnosis/05-hold-the-edge-under-starvation` | docs/commit-log: the rows for the starvation slice |
 | `beb5e80` | 2027-01-02 | `show: 208-stream-skip-diagnosis/05-hold-the-edge-under-starvation` | docs(settings): the YouTube height is a setting, and where it lives |
