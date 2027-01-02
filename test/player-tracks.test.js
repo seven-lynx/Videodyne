@@ -104,7 +104,7 @@ test('no hint or control calls the subtitle list a cycle any more', () => {
 });
 
 test('the audio list reads the same instance the subtitle list does, and shares its dependency', () => {
-  // `liveAudio()` reads `S.hls.audioTracks` (public/app.js:1456-1464): a browser that took the element path had
+  // `liveAudio()` reads `S.hls.audioTracks` (public/app.js:1580-1595): a browser that took the element path had
   // no instance at all, so the audio switcher was as dead as the subtitle list until hls.js was preferred.
   assert.match(web, /const hls = S\.hls;\s*if \(hls\?\.audioTracks\?\.length\)/, 'the audio list no longer reads hls.audioTracks');
   assert.match(web, /hls\.audioTrack = i;/, 'and the switch is hls.audioTrack');

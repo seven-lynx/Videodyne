@@ -11,6 +11,12 @@ here.
 
 ## [Unreleased]
 
+- **A live picture that stalls is put back at the live edge instead of waiting where it stopped.** hls.js
+  was only asked to recover from a fatal error, so an ordinary stall - a segment late, an encoder a segment
+  behind real time - made no error and the player sat buffering until the media element filled, which on a
+  channel whose playlist moves on ends somewhere the stream has passed. A `waiting` or `stalled` event now
+  starts a clock, and a stall that outlasts six seconds is resynced once, never over a picture the viewer
+  paused and never twice for the same stall.
 - **The Setup dialog says, on screen, that a text field needs a keyboard.** The walk that lets a remote
   reach every Setup control already showed the sentence at a focused field; a case now holds the words
   and the painter that shows them together, so the one thing a sofa cannot do stays said out loud instead

@@ -1201,7 +1201,47 @@ video.addEventListener('playing', () => {
   clearTimeout(wantTimer); wantTimer = 0;
   wantFrame = false; // a frame is moving, so the want is answered
   started = true; // and the badge can stop saying it is still tuning
+  stallSince = 0; // the picture moves again, so any stall it was in is over
 });
+
+// ---- stalled at the live edge -------------------------------------------------
+/**
+ * A live picture that stops for a moment and then resumes somewhere else reads as a skip: the player shows
+ * its buffering state, and what it does next decides whether the viewer sees the same instant continue or a
+ * jump. hls.js is only asked to recover from a FATAL error, so an ordinary stall - a segment that arrived
+ * late, an encoder a segment behind real time - makes no error at all and the picture waits where it stopped
+ * until the media element fills. On a channel whose playlist moves on under it, that wait ends with the
+ * player at a place the stream has already passed.
+ *
+ * The rule here is the one the transport's own Live button follows: if the picture is still stalled after
+ * `STALL_RESYNC_SEC` during play, put it back at the live edge once. One nudge per stall, never a loop: the
+ * mark is cleared when a frame moves again, and a picture the viewer paused is never moved.
+ */
+const STALL_RESYNC_SEC = 6;
+let stallSince = 0; // when the current stall started, or 0 while the picture moves
+let stallNudges = 0; // resyncs since the picture last moved, so one stall cannot be nudged twice
+video.addEventListener('waiting', () => {
+  if (S.playing == null || S.playingVod || video.paused) return; // a file, or a picture the viewer paused
+  if (!stallSince) { stallSince = Date.now(); stallNudges = 0; }
+  wake();
+});
+video.addEventListener('stalled', () => {
+  if (S.playing == null || S.playingVod || video.paused) return;
+  if (!stallSince) { stallSince = Date.now(); stallNudges = 0; }
+  wake();
+});
+/** Called on the tick: a stall that outlasts the grace is put back at the edge, once. */
+function checkStall(now = Date.now()) {
+  if (!stallSince || S.playing == null || S.playingVod || video.paused) return;
+  if (now - stallSince < STALL_RESYNC_SEC * 1000) return;
+  if (stallNudges >= 1) return; // one nudge per stall: a second would be a loop over a channel that is down
+  stallNudges++;
+  stallSince = 0; // a fresh stall is timed from when the picture stops again
+  if (S.hls) goLive(); // the edge, through the transport's own path
+}
+// `timeupdate` stops while the picture is stalled, so the clock is a tick of its own: it does nothing at all
+// while the picture moves, and `checkStall` is the only thing that reads it.
+const stallTimer = setInterval(checkStall, 1000);
 
 // ---- holding a paused channel -------------------------------------------------
 // A viewer is counted by the playlist request the server answers (`src/server.js`), and a channel nobody has
