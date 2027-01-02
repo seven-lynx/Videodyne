@@ -33,6 +33,10 @@ here.
   It now advertises at least 28 s, so the same standstill leaves 14 s of buffer rather than draining it. The
   rewind setting still raises it further, and the pause buffer works exactly as before.
 
+- **Setup > Diagnostics names a starved encoder.** The encoder speed row reads each channel's own rate, the
+  worst it has hit since start and how long it has been behind, and marks the row when one is behind. It is the
+  one fault the owner met that no screen showed before: the picture stopped and every log line said nothing.
+
 - **Captions on a channel are drawn, and stay available for as long as the channel is on air.** Two things made
   a channel's subtitles useless. Each `.vtt` file was cut to its own segment with no `X-TIMESTAMP-MAP`, so no
   cue carried a place on the stream's clock and a player had nothing to synchronize it to: the captions were

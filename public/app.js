@@ -3899,6 +3899,18 @@ async function tabDiagnostics(body) {
         return `${c.name} (${c.viewers} watching${who.length ? `: ${who.join(', ')}` : ''})`;
       }).join(', ')
       : 'none'),
+    // How each channel's encoder is keeping up (`src/encoder-speed.js`). A starved encoder is the one fault
+    // that shows on screen as the picture stopping, so it reads here as the rate, the worst rate since start
+    // and how long it has been behind - not as a line somebody has to go and find in a log.
+    row('Encoder speed', (st.broadcasters || []).filter((c) => c.encoder && c.encoder.speed != null).length
+      ? st.broadcasters.filter((c) => c.encoder && c.encoder.speed != null).map((c) => {
+        const e = c.encoder;
+        const rate = `${e.speed.toFixed(2)}x${e.worst != null && e.worst < e.speed - 0.02 ? ` (worst ${e.worst.toFixed(2)}x)` : ''}`;
+        return e.behind
+          ? `${c.name}: ${rate}, behind for ${e.behindSeconds} s - the machine is too busy for it`
+          : `${c.name}: ${rate}`;
+      }).join(', ')
+      : 'not reported yet', (st.broadcasters || []).some((c) => c.encoder && c.encoder.behind) ? 'err' : ''),
     h('p', { class: 'note' }, shell && shell.local
       ? 'Install fetches the build this app pins, checks its digest, and restarts the server to pick it up. Only the encoder is required for a channel to play: every other row costs the feature it names, never the channel. The encoder is chosen at start-up and proven with a real test encode, so the CPU is used whenever the GPU refuses the job.'
       : served
