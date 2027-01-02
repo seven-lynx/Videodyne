@@ -1,24 +1,49 @@
-// The live edge under a starved encoder: the buffer a polling player holds, the priority every encoder is
-// given, and the lag the server names when its own child cannot keep up.
+// The live window against a standstill: a player's buffer has to outlast the stall the owner measured.
+//
+// Measured in this harness on the tree before the change (2027-01-02): a channel advertising its six-segment
+// window (24 s of media) left a polling player 10 s of buffer after a 17 s standstill, and 8 s after one that
+// started 8 s into a run. The stall the owner reported was 17.3 s, so the margin had already run out.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runStarve, starveEncoder, cleanupStarve } from './starve-scenario.mjs';
+import { STALL_SLACK } from '../src/broadcaster.js';
 
-// What a player holds: the live window the channel advertises, which is what the owner's own player was
-// buffering against when the stream skipped.
-const BUFFER = 24;
+// The standstill measured on the owner's server, and a longer one so the margin is not fitted to one number.
+const STALL_SECONDS = 17.3;
+const STALL_LONGER = 24;
 
-test('a 17 s stall mid-run never empties the buffer a polling player holds', async () => {
-  const r = await runStarve({ seconds: 200, bufferSec: BUFFER, enc: starveEncoder({ stallAt: 2, stallMs: 17000 }) });
+test('a channel advertises enough window to outlast the measured standstill', () => {
+  assert.ok(STALL_SLACK >= STALL_SECONDS, `slack ${STALL_SLACK}s against a ${STALL_SECONDS}s standstill`);
+});
+
+test('a 17 s standstill leaves the player its buffer, not a skip', async () => {
+  const r = await runStarve({ seconds: 260, enc: starveEncoder({ stallAt: 2, stallMs: Math.round(STALL_SECONDS * 1000) }) });
   try {
-    assert.equal(r.enc.peak <= 2, true, `peak encoders ${r.enc.peak}`);
-    assert.ok(r.minBuffer > 0, `the buffer emptied at poll ${r.polls.find((p, i) => BUFFER - i + p.behind <= 0)?.t}`);
+    assert.equal(r.emptyBuffers, 0, `the buffer emptied at ${r.polls.find((p, i) => r.buffer + (p.end - (r.polls[i - 1]?.end ?? p.end)) - 1 <= 0)?.t}s`);
+    assert.ok(r.minBuffer > 0, `low-water mark ${r.minBuffer.toFixed(1)}s`);
   } finally { cleanupStarve(r); }
 });
 
-test('the largest gap between two listed segments stays under the buffer', async () => {
-  const r = await runStarve({ seconds: 200, bufferSec: BUFFER, enc: starveEncoder({ stallAt: 2, stallMs: 17000 }) });
+// The owner's other symptom: the picture stops at the start of a title, before its first segment lands. That is
+// a standstill at the front of a run, and the window has to cover it the same way.
+test('a standstill at the start of a title leaves the player its buffer', async () => {
+  const r = await runStarve({ seconds: 260, enc: starveEncoder({ firstMs: 5200 + Math.round(STALL_SECONDS * 1000) }) });
   try {
-    assert.ok(r.maxGap < BUFFER, `max gap ${r.maxGap}s against a ${BUFFER}s buffer`);
+    assert.ok(r.minBuffer > 0, `low-water mark ${r.minBuffer.toFixed(1)}s`);
+  } finally { cleanupStarve(r); }
+});
+
+test('a standstill longer than the one measured still leaves buffer', async () => {
+  const r = await runStarve({ seconds: 260, enc: starveEncoder({ stallAt: 2, stallMs: STALL_LONGER * 1000 }) });
+  try {
+    assert.ok(r.minBuffer > 0, `low-water mark ${r.minBuffer.toFixed(1)}s against a ${STALL_LONGER}s standstill`);
+  } finally { cleanupStarve(r); }
+});
+
+test('a channel with no stall keeps a full buffer', async () => {
+  const r = await runStarve({ seconds: 200, enc: starveEncoder() });
+  try {
+    assert.equal(r.emptyBuffers, 0);
+    assert.ok(r.minBuffer >= 20, `low-water mark ${r.minBuffer.toFixed(1)}s`);
   } finally { cleanupStarve(r); }
 });

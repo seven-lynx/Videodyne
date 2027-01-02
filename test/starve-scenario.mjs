@@ -18,7 +18,7 @@ import path from 'node:path';
 import { mock } from 'node:test';
 import { tempDir } from './temp-root.mjs';
 import { openDb } from '../src/db.js';
-import { Broadcaster, rateArg } from '../src/broadcaster.js';
+import { Broadcaster, rateArg, STALL_SLACK } from '../src/broadcaster.js';
 import { parseMediaPlaylist } from '../src/hlscheck.js';
 
 const SEG = 4;
@@ -96,13 +96,25 @@ export function starveEncoder({ bootMs = 2000, firstMs = 5200, closeLagMs = 500,
   return enc;
 }
 
-export function starveDb({ programmes = [60, 60, 60], now = Date.now() / 1000 } = {}) {
+  // Programme pieces of a minute: short enough that a run hands the next one over inside the run of a case
+  // (`preRollFor`), and the schedule is five hours deep so that no case reaches its end.
+export function starveDb({ programmes = null, now = Date.now() / 1000, pauseMinutes = 0, ads = [] } = {}) {
+  const runtime = 60, count = 300;
+  programmes = programmes || Array.from({ length: count }, () => runtime);
   const dir = tempDir('vd-starve-');
   const db = openDb(dir);
+  // the pause/rewind setting raises the advertised window; a stall is judged against the ordinary channel,
+  // which is the window the owner's player was buffering against
+  const set = db.prepare("INSERT INTO settings (key,value) VALUES ('pauseBufferMinutes',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value");
+  set.run(String(pauseMinutes));
   db.prepare("INSERT INTO libraries (id,name,path,type,last_scan) VALUES (1,'starve','ms://1','plex',0)").run();
   programmes.forEach((runtime, i) => db.prepare("INSERT INTO items (id,library_id,kind,path,title,runtime,genres,probed) VALUES (?,1,'episode',?,?,?,'[]',1)")
     .run(i + 1, `ms://1/prog${i + 1}`, `Programme ${i + 1}`, runtime));
   db.prepare("INSERT INTO channels (id,key,kind,auto_name,number,enabled) VALUES (1,'starve','classic','Starve',1,1)").run();
+  // the channel's own list of what it airs, and its count: the schedule is only ever extended for a channel
+  // that has both, and a case that outlives its blocks needs the loop to plan the next ones (`extendChannel`)
+  programmes.forEach((_, i) => db.prepare('INSERT INTO channel_items (channel_id,item_id) VALUES (1,?)').run(i + 1));
+  db.prepare('UPDATE channels SET item_count=? WHERE id=1').run(programmes.length);
   let at = now;
   programmes.forEach((runtime, i) => {
     db.prepare("INSERT INTO blocks (channel_id,kind,item_id,in_point,start,end) VALUES (1,'content',?,0,?,?)").run(i + 1, at, at + runtime);
@@ -120,12 +132,15 @@ export function starveDb({ programmes = [60, 60, 60], now = Date.now() / 1000 } 
  *    media the player has not been given yet. This is the number that empties a buffer.
  *  - `emptyBuffers`: polls where the shortfall is past the buffer the player was given.
  */
-export async function runStarve({ seconds = 200, enc = starveEncoder(), bufferSec = 24, each, setup } = {}) {
+export async function runStarve({ seconds = 200, enc = starveEncoder(), bufferSec = null, pauseMinutes = 0, windowSegs = null, each, setup } = {}) {
   const t0 = Date.UTC(2027, 0, 2, 12, 0, 0);
   mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: t0 });
-  const { db, dir } = starveDb({ now: t0 / 1000 });
+  const { db, dir } = starveDb({ now: t0 / 1000, pauseMinutes });
   const b = new Broadcaster(db, 1);
   b.dir = path.join(dir, 'live');
+  // the advertised window is what the player buffers against, and it is the thing under test here, so a case
+  // states its own rather than inheriting the install's pause/rewind setting
+  if (Number.isInteger(windowSegs)) b.windowSegs = windowSegs;
   fs.mkdirSync(b.dir, { recursive: true });
   b.spawnEncoder = enc.spawn;
   b.coldCoverMs = 5000;
@@ -133,7 +148,15 @@ export async function runStarve({ seconds = 200, enc = starveEncoder(), bufferSe
   b.runContent = (file, offset, dur, hasAudio, burst) => b.runFfmpeg(['-t', dur.toFixed(3), '-readrate', rateArg(b), '-readrate_initial_burst', burst.toFixed(1)]);
   b.runTuning = (span) => b.runFfmpeg(['-t', Number(span).toFixed(2)]);
   b.runSlate = (span) => b.runFfmpeg(['-t', Number(span).toFixed(2)]);
+  // The generated pieces (the ident before every programme, the test card) go through the same run and the
+  // same fake encoder: a case is about the edge of the playlist, and a piece whose encoder never runs would
+  // leave a hole the schedule then fills with cards for the rest of the run.
+  b.runIdent = (span) => b.runFfmpeg(['-t', Number(span).toFixed(2)]);
+  b.runSignoff = (span) => b.runFfmpeg(['-t', Number(span).toFixed(2)]);
   setup?.(b, enc);
+  // What a player holds: the media the channel advertises in its live window, which is what the owner's own
+  // player was buffering against when the stream skipped.
+  const buffer = bufferSec ?? b.windowSegs * SEG;
   const seen = [];
   const polls = [];
   let loop;
@@ -146,12 +169,16 @@ export async function runStarve({ seconds = 200, enc = starveEncoder(), bufferSe
       if (text) {
         const pl = parseMediaPlaylist(text);
         const g = pl.mediaSequence + pl.segs.length - 1;
-        // where the window's media ends, on the stream's own clock: every segment listed so far, summed
-        const end = b.segs.reduce((a, s) => a + s.dur, 0);
-        // the player tuned in at 0 and plays from there: the media it has not been given yet is how far the end
-        // of the window runs past its playhead
-        const behind = Math.max(0, end - t);
-        polls.push({ t, g, end, behind });
+        // Where the window's media ends on the stream's own clock. The playlist lists a window, not the whole
+        // stream, so the end is the newest listed segment's place in the stream: every segment up to it, by the
+        // channel's own count. This only moves when the channel lists something new, which is the point - a
+        // stalled encoder leaves it standing.
+        // The media the channel has put on its stream, on the stream's own clock: the media sequence number the
+        // window starts at plus the durations it lists. That is where a player's playlist ends, counted off the
+        // channel's own sequence - which only ever grows - rather than off the pruned segment list.
+        const listed = pl.segs.length;
+        const end = pl.mediaSequence * SEG + sumDur(pl.segs);
+        polls.push({ t, g, end, listed });
         if (g !== last) { seen.push({ t, g, uri: pl.segs[pl.segs.length - 1].uri }); last = g; }
       }
       each?.(b, enc, t);
@@ -165,25 +192,40 @@ export async function runStarve({ seconds = 200, enc = starveEncoder(), bufferSe
     mock.timers.reset();
   }
   const gaps = seen.slice(1).map((s, i) => ({ from: seen[i].uri, to: s.uri, t: s.t, gap: s.t - seen[i].t }));
-  // The buffer a player has at a poll: the seconds of media it holds past its playhead, which is what the
-  // window was given it less what it has played. A player tuned in to a live window starts with
-  // `bufferSec` of it; every poll after that it holds what it held less a second played plus the seconds
-  // the edge moved. The low-water mark is what has to stay positive or the picture stops and jumps.
-  const buffers = [{ t: 0, left: bufferSec }];
-  polls.forEach((p, i) => {
-    // how far the edge moved since the last poll, in seconds of media (never backwards: a starved encoder holds it)
-    const prevBehind = i === 0 ? p.behind : polls[i - 1].behind;
-    buffers.push({ t: p.t, left: buffers[i].left - 1 + Math.max(0, p.behind - prevBehind) });
-  });
+  // What a polling player holds at each poll, in seconds of media, and the number that decides a skip.
+  //
+  // What a player holds, polled the way a client polls.
+  //
+  // A live player keeps a small buffer: it tunes in near the edge, holds `bufferSec` of media, and plays at
+  // real time, one second of media per second. At every poll it takes whatever the window has gained since the
+  // last one and plays one second, so what is left is `bufferSec + gained - 1`. When that reaches zero the
+  // picture stops, and the next segment it is handed jumps it forward - the skip. So the measurement is the
+  // low-water mark of that number across the run, and the stall it outlasted is that mark, read backwards.
+  const buffers = [];
+  let held = buffer;
+  let prevEnd = null;
+  for (const p of polls) {
+    const gained = prevEnd == null ? 0 : Math.max(0, p.end - prevEnd);
+    held = prevEnd == null ? buffer : held + gained - 1;
+    prevEnd = p.end;
+    buffers.push({ t: p.t, left: held });
+  }
   const empty = buffers.filter((x) => x.left <= 0);
   return {
     b, enc, db, dir, seen, gaps, polls,
     maxGap: gaps.reduce((m, g) => Math.max(m, g.gap), 0),
-    maxBehind: polls.reduce((m, p) => Math.max(m, p.behind), 0),
+    buffer,
+    // how far the edge of the window ran past the playhead at most: the same fact from the other side
+    maxBehind: buffers.reduce((m, x) => Math.max(m, x.left), 0),
     minBuffer: buffers.reduce((m, x) => Math.min(m, x.left), Infinity),
     emptyBuffers: empty.length,
     peak: enc.peak,
   };
+}
+
+/** The media the channel has put on its stream: every segment it has listed so far, by its own duration. */
+function sumDur(segs) {
+  return segs.reduce((a, s) => a + (Number(s.dur) || 0), 0);
 }
 
 export const cleanupStarve = (r) => { try { r.db.close?.(); } catch { /* closed */ } fs.rmSync(r.dir, { recursive: true, force: true }); };

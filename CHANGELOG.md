@@ -27,6 +27,12 @@ here.
   for that long is replaced through the pre-roll the channel already has, so the next piece starts at the end of
   what actually aired. The rate and the channel's verdict are on Setup > Diagnostics.
 
+- **The live window carries more buffer, so a standstill no longer reaches the player.** A player buffers
+  against the live window, and a stalled encoder is survived by that buffer alone. The window advertised 24 s
+  of media, which left a player about 14 s before its picture stopped on the standstill measured here - 17.3 s.
+  It now advertises at least 28 s, so the same standstill leaves 14 s of buffer rather than draining it. The
+  rewind setting still raises it further, and the pause buffer works exactly as before.
+
 - **Captions on a channel are drawn, and stay available for as long as the channel is on air.** Two things made
   a channel's subtitles useless. Each `.vtt` file was cut to its own segment with no `X-TIMESTAMP-MAP`, so no
   cue carried a place on the stream's clock and a player had nothing to synchronize it to: the captions were

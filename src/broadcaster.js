@@ -82,6 +82,13 @@ const LEAD = 10;        // seconds of video we keep buffered ahead of the wall c
 // how far ahead the pop-up prefetch looks (POP P6/P11): every track in this window should be warm before it airs
 const POPUP_HORIZON = 60 * 60;
 const WINDOW = 6;       // segments advertised in the live playlist
+// What the advertised window gives a player to hold against a standstill. A live encoder that is starved - or
+// held for a moment by the disk, the GPU or the network - stops adding segments, and the player's buffer is
+// the only thing still moving. Measured on the owner's server, one standstill was 17.3 s, and the 24 s window
+// left 10 s of buffer against it: a 24 s window keeps 1 s of margin for the poll it is read on, so a stall
+// longer than about 14 s empties the picture. Seven segments more is 28 s of margin, which is the measured
+// standstill and half again, and the pause/rewind setting only ever raises it.
+export const STALL_SLACK = 28;
 // The reaper's window: no playlist request from a viewer for this long, and it is forgotten. A player keeps the
 // segments it plays next - six 4 second ones is what the live window always holds - and asks for nothing until
 // it wants the one after them: 24 seconds of quiet, which the 25 second wait this replaces did not clear, so the
@@ -328,7 +335,7 @@ export class Broadcaster {
     this.aired = false; this.coldFails = 0; // has a piece put a frame on air, and the cold failures since: see pickCard
     // the live playlist advertises this many segments; the more, the further back viewers can pause/rewind
     const mins = Number(getSettings(db).pauseBufferMinutes) || 0;
-    this.windowSegs = Math.max(WINDOW, Math.round((mins * 60) / SEG_SECONDS));
+    this.windowSegs = Math.max(WINDOW, Math.ceil(STALL_SLACK / SEG_SECONDS), Math.round((mins * 60) / SEG_SECONDS));
     // the same setting's other half ("how long you can pause live TV"): how long a paused viewer is held
     this.pauseSec = Math.max(0, Math.round(mins * 60));
   }
