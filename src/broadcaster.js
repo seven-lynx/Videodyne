@@ -244,6 +244,8 @@ export class Broadcaster {
     this.gCounter = 0; this.discCounter = 0;
     this.runs = []; this.runNo = 0; this.proc = null;
     this.retire = createReaper(); // segments the OS would not release yet: see createReaper
+    // what starts an encoder: a seam a test holds, because a unit test has no ffmpeg and no GPU behind it
+    this.spawnEncoder = (args) => spawn(cfg.ffmpeg, args, { stdio: ['ignore', 'ignore', 'pipe'] });
     // start's wipe of this.dir: injected by a test, because a folder a player still holds cannot be made on demand
     this.rm = (d) => fs.rmSync(d, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
     // How long stop() waits for the encoder to report close before it tries the folder anyway, and how long
@@ -1185,7 +1187,7 @@ export class Broadcaster {
         '-hls_segment_filename', path.join(this.dir, `r${no}_%v_%05d.ts`),
         '-var_stream_map', varStreamMap(count),
         path.join(this.dir, `r${no}_%v.m3u8`)];
-      const p = spawn(cfg.ffmpeg, args, { stdio: ['ignore', 'ignore', 'pipe'] });
+      const p = this.spawnEncoder(args);
       this.proc = p;
       this.dlog(`spawn run ${no}, stopped=${this.stopped}, dirExists=${fs.existsSync(this.dir)}`);
       this.mark('spawn');
