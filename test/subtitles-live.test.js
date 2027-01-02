@@ -120,3 +120,45 @@ test('a channel whose piece never carried a text track names no group at all', (
   const pl = masterPlaylist([{ name: 'Default', lang: '' }], { subs: [] });
   assert.equal(pl.includes('SUBTITLES'), false);
 });
+
+// The picture's clock is the first packet's, and `-output_ts_offset` is a seek point in the media: a run asked
+// to start at 30 s whose encoder starts its picture at 31.52 s carries PTS 31.52. A file stamped 30 was drawn a
+// second and a half before the words, which is the kind of almost-right a viewer reads as bad sync.
+test('a cue file is stamped against the picture the encoder actually made', async () => {
+  const dir = tempDir('wbtv-shift-');
+  const db = openDb(dir);
+  const live = path.join(dir, 'live');
+  fs.mkdirSync(live);
+  const b = new Broadcaster(db, 1);
+  b.dir = live;
+  b.ptsOf = async () => 31.52;
+  const name = (k, i) => `r${k}_v_${String(i).padStart(5, '0')}.ts`;
+  const at = (t) => Number((t.match(/X-TIMESTAMP-MAP=MPEGTS:(\d+)/) || [])[1]);
+  try {
+    const files = [0, 1].map((i) => name(1, i));
+    for (const f of files) fs.writeFileSync(path.join(live, f), 'x');
+    fs.writeFileSync(path.join(live, 'r1_v.m3u8'), playlist(files));
+    b.runs = [{
+      no: 1, base: 30, renditions: [{ key: 'v', playlist: path.join(live, 'r1_v.m3u8') }],
+      subs: [{ name: 'English', cues: [{ start: 0.5, end: 2, text: 'one' }] }], count: 0, produced: 0, ended: true,    }];
+    b.sync();
+    assert.equal(at(fs.readFileSync(path.join(live, 'r1_s0_00000.vtt'), 'utf8')), 30 * SUB_STAMP, 'the first read has nothing to shift by yet');
+    await new Promise((r) => setTimeout(r, 40));
+    assert.equal(b.mediaShift, 1.5, 'the shift is what the first packet added to the instant asked for');
+    b.segs = []; // the segments are rewritten once the measurement is in
+    b.runs[0].count = 0;
+    // the cue files of the first read are the ones this read rewrites: it has to be able to replace them
+    fs.rmSync(path.join(live, 'r1_s0_00000.vtt'), { force: true });
+    b.sync();
+    await new Promise((r) => setTimeout(r, 40));
+    assert.equal(at(fs.readFileSync(path.join(live, 'r1_s0_00000.vtt'), 'utf8')), Math.round(31.5 * SUB_STAMP), 'stamped where its picture starts, not where the media was asked to start');
+  } finally {
+    b.stopped = true;
+    db.close?.();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+
+
+

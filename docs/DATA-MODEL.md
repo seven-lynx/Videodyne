@@ -22,7 +22,7 @@ synchronous, so every write is a blocking call on the event loop — which is wh
   a row, a path or a log line.
 - **Validity before value.** `runtime = 0` means "unknown", not "zero seconds". `probed` is
   `0` never, `1` known (measured or supplied by an NFO), `2` failed — and a failure is retried on the
-  ladder (`RETRY`, `media.js:117`: `0`, 1 h, 6 h, 24 h) by `probePending` with four workers, giving up after
+  ladder (`RETRY`, `media.js:129`: `0`, 1 h, 6 h, 24 h) by `probePending` with four workers, giving up after
   the fourth attempt with one log line. A failed probe never zeroes a duration the NFO supplied
   (`media.js:133-135`).
 - **The dead column is gone.** `items.channel_id` and `idx_items_channel` were written by nothing —

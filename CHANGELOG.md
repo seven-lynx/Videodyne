@@ -18,7 +18,9 @@ here.
   pair that says where its zero sits, taken from the picture's own start. And the master kept the subtitle
   renditions only while the segment window happened to hold cue files, so the ident after a program - or any
   piece with no text of its own - took the group off the master while the player still held it; a channel that
-  has offered a text track now offers it until it stops.
+  has offered a text track now offers it until it stops. The stamp itself is measured from the encoder: a run
+  asked to start at 30 s starts its picture at 31.52 s, and a file stamped 30 put the words a second and a half
+  ahead of the mouth that spoke them.
 
 - **A channel no longer freezes for about nine seconds when an ad break ends or a title starts.** The next piece's
   encoder only started after the previous one had closed, and a new ffmpeg takes two seconds to start and five to

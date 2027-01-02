@@ -10,7 +10,7 @@ import { videoCodec, videoTail, globalArgs, bitrateFor } from './hw.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { cfg, hideKeys } from './config.js';
-import { probe } from './media.js';
+import { probe, firstPts } from './media.js';
 import { popupLead } from './channels.js';
 import { REEL } from './scheduler.js';
 import { getSettings } from './db.js';
@@ -267,6 +267,10 @@ export class Broadcaster {
     this.skipGen = 0; this.skipFrom = 0; this.loopCursor = 0; this.releasedEarly = false;
     this.readrate = 1; // how fast the piece being built is read: below 1 only while the schedule is ahead of its lead (paceFor)
     this.retire = createReaper(); // segments the OS would not release yet: see createReaper
+    // the encoder's own start-up shift: what its first packet adds to the instant it was asked to start, which
+    // the cue files are stamped with once it is known (measureShift), and the first instant asked for
+    this.mediaShift = null; this.shiftTried = false; this.shiftAskedAt = null;
+    this.ptsOf = (file) => firstPts(file); // a seam: a unit test answers instead of an ffprobe
     // what starts an encoder: a seam a test holds, because a unit test has no ffmpeg and no GPU behind it
     this.spawnEncoder = (args) => spawn(cfg.ffmpeg, args, { stdio: ['ignore', 'ignore', 'pipe'] });
     // start's wipe of this.dir: injected by a test, because a folder a player still holds cannot be made on demand
@@ -522,6 +526,11 @@ export class Broadcaster {
         for (const rd of r.renditions) found[rd.key] = read(rd.playlist);
         const video = found.v || [];
         if (video.length && !this.segs.length) this.mark('seg1');
+        // the clock the picture is on, measured once: the first segment of the first run is the one every cue
+        // file after it is stamped against (`measureShift`, `writeSubs`)
+        if (video.length && Array.isArray(r.subs) && r.subs.length) {
+          if (!this.shiftTried) { this.shiftAskedAt = Number(r.base) || 0; this.measureShift(video[0].file); }
+        }
         if (Array.isArray(r.audios)) {
           for (let i = 0; i < r.audios.length; i++) {
             const a = r.audios[i] || {};
@@ -633,7 +642,11 @@ export class Broadcaster {
     const out = [];
     for (let i = 0; i < this.subTracks.length; i++) {
       const cues = run.subs?.[i]?.cues;
-      const text = cues ? segmentVtt(cues, from, from + dur, streamPts) : null;
+      // the map says where this file's zero sits on the clock the picture is on, and that clock is the first
+      // packet's, not the seek point: `-output_ts_offset` is written against the media, and a run that seeks to
+      // 30 s while its encoder starts the picture at 1.52 s carries PTS 31.52. The channel measures the shift
+      // once from its own first segment (`measureShift`); until then there is nothing to add.
+      const text = cues ? segmentVtt(cues, from, from + dur, streamPts + (this.mediaShift || 0)) : null;
       if (!text) { out.push(empty()); continue; }
       const file = `r${run.no}_s${i}_${String(k).padStart(5, '0')}.vtt`;
       try { fs.writeFileSync(path.join(this.dir, file), text); out.push(file); } catch { out.push(empty()); }
@@ -646,6 +659,26 @@ export class Broadcaster {
     const file = `r${no}_empty.vtt`;
     try { fs.writeFileSync(path.join(this.dir, file), 'WEBVTT\n\n'); } catch { /* the folder may be gone */ }
     return file;
+  }
+
+  /**
+   * How far this encoder pushed its picture past the instant it was asked to start: `-output_ts_offset` is a
+   * seek point in the media, and the first packet lands a second or two after it. Read once, from the first
+   * segment of the first run, and then every cue file is stamped against it - a line's map and a picture's PTS
+   * are the same clock, and a viewer hears the words when the frame says them, not a second earlier.
+   */
+  measureShift(file) {
+    if (this.mediaShift != null || this.shiftTried) return;
+    this.shiftTried = true;
+    const ask = this.ptsOf;
+    if (typeof ask !== 'function') return; // a unit test has no ffprobe behind it
+    Promise.resolve(ask(path.join(this.dir, file))).then((pts) => {
+      const asked = this.shiftAskedAt;
+      if (!Number.isFinite(pts) || !Number.isFinite(asked)) return;
+      const d = Math.round((pts - asked) * 10) / 10;
+      if (d < 0 || d > 15) return; // a clock that disagrees by more than a start-up is not a shift
+      this.mediaShift = d;
+    }).catch(() => {});
   }
 
   // ---- the broadcast loop -------------------------------------------------
@@ -876,7 +909,7 @@ export class Broadcaster {
         const a = (c.start - 0.3 - el).toFixed(2);
         const z = ((i < cues.length - 1 ? cues[i + 1].start - 0.3 : 1e6) - el).toFixed(2);
         const en = `enable='between(t,${a},${z})'`;
-        const title = c.title.length > 42 ? c.title.slice(0, 41) + '…' : c.title;
+        const title = c.title.length > 42 ? c.title.slice(0, 41) + 'â€¦' : c.title;
         const lf = path.join(dir, `${this.runNo}_${i}_l.txt`), tf = path.join(dir, `${this.runNo}_${i}_t.txt`);
         fs.writeFileSync(lf, c.label); fs.writeFileSync(tf, title);
         v += `,drawbox=x=0:y=ih*0.79:w=iw:h=ih*0.16:color=black@0.72:t=fill:${en}` +
@@ -989,7 +1022,7 @@ export class Broadcaster {
 
   /**
    * A path for a filter option, staged into this channel's own folder first. A quote in a path cannot be escaped
-   * in a filter string (#24 — ffmpeg unescapes twice and neither backslash form survives), so a file from a config
+   * in a filter string (#24 â€” ffmpeg unescapes twice and neither backslash form survives), so a file from a config
    * or media folder is copied in and the copy is named by a hash. What this instance writes itself (`textFile`,
    * the lyrics `.ass`) already lives in `this.dir` and goes straight through `filterPath`.
    */
@@ -1119,7 +1152,7 @@ export class Broadcaster {
         }
       }
     } catch { ass = null; }
-    const filter = this.audioVisual({ ass, style: getSettings(this.db).radioStyle, hasArt: !!art, label: m.kind === 'talk' ? (m.label || 'ON AIR').toUpperCase() : 'NOW PLAYING', title: m.title || '', sub1: m.artist || '', sub2: [m.album, m.year].filter(Boolean).join('  ·  ') });
+    const filter = this.audioVisual({ ass, style: getSettings(this.db).radioStyle, hasArt: !!art, label: m.kind === 'talk' ? (m.label || 'ON AIR').toUpperCase() : 'NOW PLAYING', title: m.title || '', sub1: m.artist || '', sub2: [m.album, m.year].filter(Boolean).join('  Â·  ') });
     args.push('-t', dur.toFixed(3), '-filter_complex', filter, '-map', '[v]', '-map', '[a]', ...e.codec);
     return this.runFfmpeg(args);
   }
@@ -1226,7 +1259,7 @@ export class Broadcaster {
   }
 
   /**
-   * A channel that has not put a frame on air yet: its number and name, "Tuning in…", and silence. Never a
+   * A channel that has not put a frame on air yet: its number and name, "Tuning inâ€¦", and silence. Never a
    * tone - the test card's 1 kHz means something failed, and a channel that is still starting has not.
    */
   runTuning(dur) {
@@ -1237,7 +1270,7 @@ export class Broadcaster {
     if (fs.existsSync(cfg.fontFile)) {
       const n = this.textFile('tu_n', ch.number || '');
       const t = this.textFile('tu_t', ch.name);
-      const msg = this.textFile('tu_w', 'Tuning in…');
+      const msg = this.textFile('tu_w', 'Tuning inâ€¦');
       const text = (file, y, size, color) => `drawtext=fontfile=${filterPath(this.asset(cfg.fontFile))}:textfile=${file}:expansion=none:x=(w-tw)/2:y=h*${y}:fontsize=${Math.round(H * size)}:fontcolor=${color}`;
       vf += `,${text(n, 0.30, 0.22, 'white')},${text(t, 0.58, 0.07, '0xffd400')},${text(msg, 0.68, 0.045, 'white@0.8')}`;
     }
