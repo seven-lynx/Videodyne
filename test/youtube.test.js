@@ -153,7 +153,7 @@ test('a channel with no yt-dlp, or one yt-dlp refuses, says why', async () => {
   } finally { done(); }
 });
 
-test('a video is resolved once, and an answer with two URLs is refused', async () => {
+test('a video is resolved once, and an answer with two URLs is the pair the broadcaster plays', async () => {
   const calls = [];
   const one = async (cmd, args) => { calls.push(args[args.length - 1]); return { code: 0, out: 'https://rr1.googlevideo.com/a\n', err: '' }; };
   assert.equal(await resolveYt('yt:ggggggggggg', { exec: one }), 'https://rr1.googlevideo.com/a');
@@ -161,10 +161,11 @@ test('a video is resolved once, and an answer with two URLs is refused', async (
   assert.equal(calls.length, 1, 'a second tune-in re-resolved the link instead of using the cache');
   assert.match(calls[0], /watch\?v=ggggggggggg$/, 'the resolved address is the video id, never the stored path');
 
-  // YouTube serves some videos only as a video track plus an audio track, and a programme is one ffmpeg
-  // input: playing the first line alone would air a picture with no sound
+  // Many uploads above 720p are served only as a video track plus an audio track. That is not a refusal any
+  // more: the broadcaster plays the two as two inputs (`src/broadcaster.js` `runContent`), the shape the live
+  // path already took, so a picture without its sound is never what comes back.
   const two = async () => ({ code: 0, out: 'https://rr1.googlevideo.com/v\nhttps://rr1.googlevideo.com/a\n', err: '' });
-  assert.equal(await resolveYt('yt:hhhhhhhhhhh', { exec: two }), null);
+  assert.deepEqual(await resolveYt('yt:hhhhhhhhhhh', { exec: two }), ['https://rr1.googlevideo.com/v', 'https://rr1.googlevideo.com/a']);
 
   const dead = async () => ({ code: 1, out: '', err: 'ERROR: Video unavailable' });
   assert.equal(await resolveYt('yt:iiiiiiiiiii', { exec: dead }), null);
@@ -219,7 +220,10 @@ test('a yt-dlp that does not know the flag is retried without it', async () => {
   assert.equal(await resolveYt('yt:mmmmmmmmmmm', { exec: older }), 'https://rr1.googlevideo.com/m', 'one unsupported flag made every video unplayable');
   assert.equal(seen.length, 2, 'the retry must happen exactly once');
   assert.ok(!seen[1].includes('--js-runtimes'), 'the retry must drop the flag');
-  assert.ok(seen[1].includes('b[height<=720]/b'), 'the format ladder changed, so the picture may no longer fit the stream height');
+  // the ladder the retry carries is the same one, at the setting's height (`src/yt-format.js`): a retry that
+  // changed the format as well as the flag would be two changes in one answer
+  const ladder = seen[1][seen[1].indexOf('-f') + 1];
+  assert.match(ladder, /^b\[height<=1080\]\/b\[height<=720\]\//, `the format ladder changed: ${ladder}`);
 });
 
 test('a plain path is passed straight through, so only a yt: item costs a resolve', async () => {

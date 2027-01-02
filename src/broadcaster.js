@@ -319,7 +319,10 @@ export class Broadcaster {
     // What turns a stored item path into something ffmpeg can open, and how long a channel that has put
     // nothing on air yet may wait for it before its card covers the wait (`coldState`). Both are seams a
     // test holds, the way `rm` is: a real cold resolve is a network and a binary, and a unit test has neither.
-    this.playable = (stored) => playableFor(db, stored);
+    // the height a `yt:` video is fetched at is the owner's setting, read once per channel: it is a preference,
+    // not something a programme's airing can change under it (`src/yt-format.js`)
+    const ytHeight = Number(getSettings(db).maxYtHeight) || 1080;
+    this.playable = (stored) => playableFor(db, stored, { maxHeight: ytHeight });
     this.coldCoverMs = COLD_COVER_MS;
     this.streamTime = 0; this.stopped = false;
     this.skipTo = 0; // set by skipBreak(): the instant the loop should carry on from after a cut break
@@ -1143,9 +1146,15 @@ export class Broadcaster {
     }
     // a remote item (Jellyfin / Emby / Plex / archive.org) can drop its connection mid-programme; the same flags the live
     // path uses (iptv.js openLive) make ffmpeg ride it out instead of failing the segment
-    const net = isUrl(file) ? ['-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_delay_max', '5', '-rw_timeout', '15000000'] : [];
-    const args = ['-hide_banner', '-loglevel', 'error', '-nostdin',
-      '-ss', offset.toFixed(3), '-readrate', rateArg(this), '-readrate_initial_burst', burst.toFixed(1), ...net, '-i', file];
+    // A YouTube video too tall to be served combined arrives as [video, audio]: two inputs, the same shape a
+    // live YouTube source has (`runLive`). The offset and the read rate go on both, or one track starts
+    // where the other does not, and the maps below take the picture from the first and the sound from the
+    // second instead of from the one file they used to share.
+    const pair = Array.isArray(file) && file.length === 2;
+    const net = isUrl(pair ? file[0] : file) ? ['-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_delay_max', '5', '-rw_timeout', '15000000'] : [];
+    const at = ['-ss', offset.toFixed(3), '-readrate', rateArg(this), '-readrate_initial_burst', burst.toFixed(1), ...net];
+    const args = ['-hide_banner', '-loglevel', 'error', '-nostdin', ...at, '-i', pair ? file[0] : file];
+    if (pair) args.push(...at, '-i', file[1]);
     if (!hasAudio) args.push('-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo');
     // A spot's own level is taken off here, at encode time, so nothing is downloaded or re-encoded when its
     // owner turns it down (src/adreview.js). At 0 dB - every programme, and every spot nobody touched - the
@@ -1154,7 +1163,8 @@ export class Broadcaster {
     const af = 'aresample=48000:async=1:first_pts=0,aformat=channel_layouts=stereo';
     args.push('-t', dur.toFixed(3), '-map', '0:v:0');
     const order = hasAudio && info?.audio?.length ? audioOrder(info.audio, pick?.audio ?? 0) : [pick?.audio || 0];
-    if (hasAudio && info?.audio?.length) for (const idx of order) args.push('-map', `0:a:${idx}`);
+    if (pair) for (let i = 0; i < Math.max(1, order.length); i++) args.push('-map', `1:a:${i}`); // every track of the pair's own audio stream
+    else if (hasAudio && info?.audio?.length) for (const idx of order) args.push('-map', `0:a:${idx}`);
     else args.push('-map', hasAudio ? `0:a:${order[0]}` : '1:a:0');
     args.push('-vf', this.withBug(vf, e.tail), '-af', quiet ? `volume=${quiet}dB,${af}` : af, ...e.codec);
     const audios = hasAudio && info?.audio?.length

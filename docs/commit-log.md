@@ -31,6 +31,7 @@ placeholder a person might paste.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| \PENDING\ | 2027-01-02 | \show: 208-stream-skip-diagnosis/05-hold-the-edge-under-starvation\ | fix(youtube): the ladder asks for the setting height and takes the pair instead of refusing it |
 | `PENDING` | 2027-01-02 | `show: 208-stream-skip-diagnosis/05-hold-the-edge-under-starvation` | fix(encoder): a starved encoder names itself and its run is replaced |
 | `PENDING` | 2027-01-02 | `show: 208-stream-skip-diagnosis/05-hold-the-edge-under-starvation` | fix(hls): the live window carries enough buffer to outlast a standstill |
 | `PENDING` | 2027-01-02 | `show: 208-stream-skip-diagnosis/05-hold-the-edge-under-starvation` | feat(diagnostics): a starved encoder is named on the page, not in a log |

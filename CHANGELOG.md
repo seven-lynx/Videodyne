@@ -42,6 +42,12 @@ here.
   the navy that is left is the screen inside the set; the `.ico` carries the sizes Windows asks for (16 to
   256), so the shell no longer downscales one large image.
 
+- **YouTube videos play at up to 1080p instead of being capped at 720.** The request asked for a combined
+  format capped at 720, and a combined and separate format are both capped there by yt-dlp, so a 1080p upload
+  always came back at 720. The request now asks for the height in the new **YouTube height** setting (1080 by
+  default, 480 to 2160), and for a video that is only served as separate tracks it takes the video and the
+  audio as two inputs rather than refusing it, which is the shape a YouTube live source already uses.
+
 - **Captions on a channel are drawn, and stay available for as long as the channel is on air.** Two things made
   a channel's subtitles useless. Each `.vtt` file was cut to its own segment with no `X-TIMESTAMP-MAP`, so no
   cue carried a place on the stream's clock and a player had nothing to synchronize it to: the captions were

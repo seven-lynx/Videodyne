@@ -3,6 +3,7 @@ import { run } from './media.js';
 import { tx } from './db.js';
 import { isUrl } from './iptv.js';
 import { resolveMedia } from './mediaserver.js';
+import { ytFormat, streamFrom } from './yt-format.js';
 
 // A YouTube channel as a library (`type: 'youtube'`): the `libraries.path` is the channel URL and what
 // the channel holds is asked for with `yt-dlp --flat-playlist`, once per scan. Every item is stored as
@@ -228,12 +229,17 @@ const whyLine = (err) => String(err || '').split('\n').map((s) => s.trim()).filt
  * `fresh` is the broadcaster asking again behind a card it is already airing: the answer it cached a moment
  * ago is the one being retried, so the cache must not hand that same answer straight back.
  */
-export async function resolveYt(ref, { exec = run, fresh = false } = {}) {
+export async function resolveYt(ref, { exec = run, fresh = false, maxHeight = 1080 } = {}) {
   const id = videoId(ref);
   const hit = playCache.get(id);
   if (!fresh && hit && Date.now() - hit.at < (hit.url ? PLAY_TTL : FAIL_TTL)) return hit.url;
   const watch = `https://www.youtube.com/watch?v=${id}`;
-  const args = (js) => ['-g', '--no-warnings', '--no-playlist', ...(js ? ['--js-runtimes', 'node'] : []), '-f', 'b[height<=720]/b', watch];
+  // A combined format first, since it is one input and one input is what most of the server expects. When the
+  // video has none at the height asked for - many YouTube uploads above 720p are separate tracks only - the
+  // ladder falls back to the pair, which the broadcaster plays as two inputs (`runContent`'s `[video, audio]`).
+  // The height is the `maxYtHeight` setting; 1080 by default, and the combined fallback stays at 720.
+  const args = (js) => ['-g', '--no-warnings', '--no-playlist', ...(js ? ['--js-runtimes', 'node'] : []),
+    '-f', ytFormat(maxHeight), watch];
   let r = await exec(cfg.ytdlp, args(true), { timeout: 45000 });
   let dropped = false;
   if (/unrecognized arguments|no such option|unknown option/i.test(String(r.err || ''))) {
@@ -241,10 +247,14 @@ export async function resolveYt(ref, { exec = run, fresh = false } = {}) {
     r = await exec(cfg.ytdlp, args(false), { timeout: 45000 });
   }
   const urls = String(r.out || '').split('\n').map((s) => s.trim()).filter((s) => isUrl(s));
-  const stream = r.code === 0 && urls.length === 1 ? urls[0] : null;
-  if (!stream) {
+  // One URL is a combined format; two are the video and audio tracks of a pair the broadcaster plays as two
+  // inputs. Either is an answer; nothing at all, or more than two, is a failure and is named.
+  const found = r.code === 0 ? streamFrom(urls) : { url: null, urls: [] };
+  const stream = found.url ?? null;
+  const pair = !stream && found.urls.length === 2 ? found.urls : null;
+  if (!stream && !pair) {
     const why = (r.code === 0
-      ? (urls.length > 1 ? 'it has no combined format at 720p or below' : 'yt-dlp returned no stream URL')
+      ? (urls.length > 2 ? `${urls.length} stream URLs` : 'yt-dlp returned no stream URL')
       : (whyLine(r.err) || `yt-dlp exited with code ${r.code}`)) + (dropped ? ' (retried without --js-runtimes)' : '');
     if (warned.get(id) !== why) {
       warned.set(id, why);
@@ -253,9 +263,9 @@ export async function resolveYt(ref, { exec = run, fresh = false } = {}) {
     }
     Object.assign(resolveStat, { failed: resolveStat.failed + 1, reason: hideKeys(why), at: Date.now() });
   }
-  playCache.set(id, { at: Date.now(), url: stream });
+  playCache.set(id, { at: Date.now(), url: stream, pair });
   if (playCache.size > 500) playCache.delete(playCache.keys().next().value);
-  return stream;
+  return stream || pair;
 }
 
 /** The URL ffmpeg should read for a stored item path: a file or media-server path as before, a `yt:` video resolved. */

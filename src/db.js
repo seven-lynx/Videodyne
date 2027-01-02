@@ -333,6 +333,10 @@ const DEFAULTS = {
   streamHeight: cfg.height, // the deploy-time height, read once in config.js: a stored setting wins and applyStreamSize clamps it to 480 | 576 | 720 | 1080
   hwEncoder: 'auto',       // auto | none | vaapi | nvenc | qsv | amf (verified with a test encode, falls back to the CPU)
   pauseBufferMinutes: 10,  // how far back you can rewind / how long you can pause live TV (0 = off)
+  // The tallest picture a YouTube video is fetched at. Above 1080 many uploads are separate video and audio
+  // tracks only, and the pair is played as two inputs (`src/yt-format.js`); the combined format stays at 720
+  // for the videos that have no pair above it.
+  maxYtHeight: 1080,
   vodSessions: 2,          // how many on-demand plays may encode at once; each is one ffmpeg on this box (a file a browser plays directly never counts)
   uploadMbps: 10,          // this server's upload speed; remote on-demand uses 80% as the ladder budget
   autoScan: true,          // rescan libraries periodically
@@ -365,7 +369,7 @@ const DEFAULTS = {
 };
 // ---- settings are validated on the way in AND on the way out, so one bad value (a blank box, "0", NaN) can never reach the scheduler
 const RANGES = {
-  pauseBufferMinutes: [0, 30], scanIntervalMinutes: [5, 1440], promoCount: [1, 4], promoMaxSeconds: [15, 120], alignMinutes: [1, 60],
+  pauseBufferMinutes: [0, 30], maxYtHeight: [480, 2160], scanIntervalMinutes: [5, 1440], promoCount: [1, 4], promoMaxSeconds: [15, 120], alignMinutes: [1, 60],
   promoVolume: [10, 100],
   vodSessions: [1, 8], uploadMbps: [2, 1000],
   breakEveryMinutes: [5, 180], breakLengthMinutes: [0.5, 15], minChannelMinutes: [0, 1000], movieStudioMinFilms: [1, 1000],
