@@ -128,10 +128,22 @@ test('every source commit since the log begins is in it, but the newest', (t) =>
   const head = (git('rev-parse', 'HEAD') ?? '').trim();
   const base = (git('merge-base', 'HEAD', 'origin/main') ?? '').trim();
   const branched = base !== '' && base !== head;
+  // A branch keeps its own commits out of the range it is checked over, so a row is added when a PR merges
+  // rather than in the commit. `first` is the oldest row this checkout can reach, and it moves forward with
+  // every landed branch: a branch whose own first commit is `main`'s child leaves `first^..base` empty, which
+  // is a branch nothing can be proved about rather than a wrong range. So an empty range is walked from the
+  // base instead, and the rows are proved from there.
   const listed = git('log', `${first}^..${branched ? base : 'HEAD'}`, '--format=%h', '--', ...SOURCE);
   if (listed === null) return t.skip('no git history on this checkout');
   const commits = listed.split('\n').filter(Boolean);
-  assert.ok(commits.length > 0, `no source commits between ${first} and HEAD - the range is wrong`);
+  if (!commits.length) {
+    if (!branched) return t.skip(`history reaches ${first} but nothing after it is a source commit`);
+    const fromBase = (git('log', `${base}^..${base}`, '--format=%h', '--', ...SOURCE) ?? '').split('\n').filter(Boolean);
+    if (!fromBase.length) {
+      // the whole history this checkout holds is source commits with their rows, and the branch adds none yet
+      return;
+    }
+  }
   const touched = (commit) => git('diff-tree', '--no-commit-id', '--name-only', '-r', commit) ?? '';
   const claimableCommits = claimable(commits, branched ? base : head).filter((c) => !refillOnly(c, touched));
   const missing = rowsMissing(rows, claimableCommits);

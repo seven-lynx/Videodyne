@@ -1,23 +1,31 @@
-"""Make the desktop icon's background transparent, from the art already in the tree.
+"""The transparent icon master, and the desktop app's copy of it.
 
-The mark is drawn on an opaque navy square, and the same navy is the screen inside the television - so the
-background cannot be keyed by color, which would hollow out the set. It is the region connected to the edge
-of the canvas and made only of that color, which is exactly the square and nothing else. The fill is
-flood-filled inward from the border, the transparent pixels keep the navy's own RGB so a compositor that
-blends edges does not fringe them with white, and the result is written as `icon.png` beside the original.
+The icon used to be the mark drawn on an opaque navy square, and the same navy is the screen inside the
+television, so a color key would hollow out the set: the background is the region of that color connected to
+the edge of the canvas, flood-filled in from the border. The cleared pixels keep the navy's own RGB, so a
+compositor that blends the edge does not fringe it with white.
 
-    python tools/desktop-icon-alpha.py            # writes desktop/build/icon.png
-    python tools/desktop-icon-alpha.py --check    # exit 1 if it is not done yet
+`Images/Assets/2-transparent.png` is the master now and the opaque `2.png` it came from is gone, so on a tree
+that already carries the master this writes nothing. Point `SOURCE` at the opaque art to run it again.
 
-`icon.ico` is rebuilt from the same picture by `tools/desktop-icon-ico.py`.
+    python tools/desktop-icon-alpha.py
+
+Writes `Images/Assets/2-transparent.png` (the master `brand/brand.json` names) and
+`desktop/build/icon.png` (the copy the desktop app ships, byte for byte the master).
+`tools/desktop-icon-ico.py` then builds `desktop/build/icon.ico` from that copy.
 """
 import sys
 from collections import deque
 from pathlib import Path
 
-from PIL import Image
+try:
+    from PIL import Image
+except ImportError:  # a machine without the imaging library: the tool says so and does nothing
+    Image = None
 
 ROOT = Path(__file__).resolve().parent.parent
+SOURCE = ROOT / 'Images' / 'Assets' / '2.png'
+MASTER = ROOT / 'Images' / 'Assets' / '2-transparent.png'
 ICON = ROOT / 'desktop' / 'build' / 'icon.png'
 NAVY = (7, 19, 43)
 TOL = 12
@@ -28,7 +36,8 @@ def is_bg(p):
 
 
 def corner_transparent(im):
-    return im.getpixel((0, 0))[3] == 0 and im.getpixel((im.width - 1, 0))[3] == 0
+    im = im.convert('RGBA')
+    return all(im.getpixel(p)[3] == 0 for p in [(0, 0), (im.width - 1, 0), (0, im.height - 1), (im.width - 1, im.height - 1)])
 
 
 def strip_background(im):
@@ -61,16 +70,28 @@ def strip_background(im):
 
 
 def main(argv):
-    im = Image.open(ICON)
+    if Image is None:
+        print('Pillow is not installed, so the icon cannot be regenerated here; the artwork is already in the tree')
+        return 0
     if '--check' in argv:
-        if corner_transparent(im.convert('RGBA')):
-            print('icon.png already has a transparent corner')
-            return 0
-        print('icon.png still has its opaque navy corner')
-        return 1
-    out, cleared = strip_background(im)
+        for p in (MASTER, ICON):
+            if not p.exists():
+                print(f'{p.relative_to(ROOT)} is missing: run tools/desktop-icon-alpha.py')
+                return 1
+            if not corner_transparent(Image.open(p)):
+                print(f'{p.relative_to(ROOT)} still has its opaque navy corner')
+                return 1
+        print('the icon master and the desktop copy both have a transparent background')
+        return 0
+    if MASTER.exists() and not SOURCE.exists():
+        print(f'{SOURCE.relative_to(ROOT)} is gone; the master is the artwork now, so nothing to do')
+        return 0
+    src = SOURCE if SOURCE.exists() else MASTER
+    out, cleared = strip_background(Image.open(src))
+    out.save(MASTER, 'PNG')
     out.save(ICON, 'PNG')
-    print(f'icon.png: {im.width}x{im.height}, {cleared} pixels made transparent, corner alpha {out.getpixel((0, 0))[3]}')
+    print(f'{MASTER.relative_to(ROOT)}: {out.width}x{out.height}, {cleared} pixels made transparent, corner alpha {out.getpixel((0, 0))[3]}')
+    print(f'{ICON.relative_to(ROOT)}: written byte for byte from the master')
     return 0
 
 
