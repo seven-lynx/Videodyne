@@ -28,19 +28,20 @@ Twenty-three names are read by the server. `Where` is the line that reads it —
 | `PIPER_VOICES` | `/opt/piper/voices`, or `<config>\voices` | `config.js:143` | the built-in voices; extra ones install to `<config>/voices` |
 | `VIDEODYNE_FONT` | DejaVuSans-Bold (Linux), `arialbd.ttf` (Windows) | `config.js:144` | the font `drawtext` and the subtitles use |
 | `VIDEODYNE_SCAN_CONCURRENCY` | `24` | `config.js:145` | how many files are stat-ed/probed at once during a scan |
-| `VIDEODYNE_TLS_CERT` | unset | `config.js:149` | the certificate the HTTPS listener serves, as a path; set it with the key or not at all |
-| `VIDEODYNE_TLS_KEY` | unset | `config.js:150` | the private key for that certificate; a pair that does not match stops the boot with both paths |
-| `VIDEODYNE_TLS_PORT` | `8443` | `config.js:151` | the HTTPS listener's port; `PORT` keeps answering plain http beside it (see *Exposure*) |
-| `VIDEODYNE_ECHO_URL` | `https://api.ipify.org` | `config.js:155` | the one URL Setup > Access may ask what public address the internet sees, and only when the button is pressed; empty disables the call, and the panel then reports the LAN addresses alone. The default reports a v4 address only, and `https://api64.ipify.org` reports whichever family the call reaches it on - which is the one a server answering on v6 needs, since an address with a colon is written as the name's `AAAA` record |
-| `VIDEODYNE_DDNS_HOST` | unset | `config.js:159` | the DuckDNS name that follows the address - the hostname alone, without `.duckdns.org`; empty leaves the update off |
-| `VIDEODYNE_DDNS_TOKEN` | unset | `config.js:160` | that name's update token, a secret: never logged, and empty leaves the update off the way an empty echo URL does |
-| `VIDEODYNE_DEBUG` | off | `broadcaster.js:329,354` | logs every tune-in with its timing breakdown |
+| `VIDEODYNE_ENCODER_PRIORITY` | `1` | `config.js:149` | whether every encoder child and the server are raised to above-normal priority - a live encoder reads its source at real time, so a busy machine makes it fall behind for good and the channel stops moving; `0` leaves both at the priority they inherited (`priority.js`) |
+| `VIDEODYNE_TLS_CERT` | unset | `config.js:153` | the certificate the HTTPS listener serves, as a path; set it with the key or not at all |
+| `VIDEODYNE_TLS_KEY` | unset | `config.js:154` | the private key for that certificate; a pair that does not match stops the boot with both paths |
+| `VIDEODYNE_TLS_PORT` | `8443` | `config.js:155` | the HTTPS listener's port; `PORT` keeps answering plain http beside it (see *Exposure*) |
+| `VIDEODYNE_ECHO_URL` | `https://api.ipify.org` | `config.js:159` | the one URL Setup > Access may ask what public address the internet sees, and only when the button is pressed; empty disables the call, and the panel then reports the LAN addresses alone. The default reports a v4 address only, and `https://api64.ipify.org` reports whichever family the call reaches it on - which is the one a server answering on v6 needs, since an address with a colon is written as the name's `AAAA` record |
+| `VIDEODYNE_DDNS_HOST` | unset | `config.js:163` | the DuckDNS name that follows the address - the hostname alone, without `.duckdns.org`; empty leaves the update off |
+| `VIDEODYNE_DDNS_TOKEN` | unset | `config.js:164` | that name's update token, a secret: never logged, and empty leaves the update off the way an empty echo URL does |
+| `VIDEODYNE_DEBUG` | off | `broadcaster.js:392,441` | logs every tune-in with its timing breakdown |
 | `VIDEODYNE_HWACCEL` | unset | `hw.js:132` | **overrides** the `hwEncoder` setting for the process |
 | `VIDEODYNE_VAAPI_DEVICE` | `/dev/dri/renderD128` | `hw.js:9` | the render node VAAPI uses |
 
 Every `VIDEODYNE_*` name is also read under its pre-rename spelling — `WBTV_CONFIG`, `WBTV_TMP`,
 `WBTV_BROWSE_ROOTS`, `WBTV_WIDTH`, `WBTV_HEIGHT`, `WBTV_CRF`, `WBTV_PRESET`, `WBTV_FONT`,
-`WBTV_SCAN_CONCURRENCY`, `WBTV_DEBUG`, `WBTV_HWACCEL`, `WBTV_VAAPI_DEVICE` — behind the new one, so a
+`WBTV_SCAN_CONCURRENCY`, `WBTV_ENCODER_PRIORITY`, `WBTV_DEBUG`, `WBTV_HWACCEL`, `WBTV_VAAPI_DEVICE` - behind the new one, so a
 compose file or a script that still carries the old name behaves identically. The new name wins when
 both are set. `PORT` and the three binaries never had the prefix and are unchanged.
 
@@ -137,7 +138,7 @@ what the app fetches lives in the profile, which is where `config.js:52-53,107-1
 
 ## Exposure
 
-The server binds `VIDEODYNE_HOST` (`config.js:127`) when it listens (`server.js:952`): `127.0.0.1` on a workstation, `0.0.0.0` in the
+The server binds `VIDEODYNE_HOST` (`config.js:127`) when it listens (`server.js:956`): `127.0.0.1` on a workstation, `0.0.0.0` in the
 image (`Dockerfile:42`) so a published port still reaches it. That port is plain http, which is right for
 the LAN: the TVs, the desktop window and the web UI dial it and never meet a certificate.
 

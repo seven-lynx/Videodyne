@@ -143,6 +143,10 @@ export function readConfig(env = process.env) {
     voiceDir: env.PIPER_VOICES || d.voiceDir,
     fontFile: env.VIDEODYNE_FONT || env.WBTV_FONT || d.fontFile,
     scanConcurrency: Number(env.VIDEODYNE_SCAN_CONCURRENCY || env.WBTV_SCAN_CONCURRENCY || 24),
+    // Whether every encoder child (and this server) is raised to above-normal priority. A live encoder reads
+    // its input at real time, so a busy machine makes it fall behind for good rather than for a moment
+    // (`src/priority.js`). `VIDEODYNE_ENCODER_PRIORITY=0` keeps both at whatever they inherited.
+    encoderPriority: (env.VIDEODYNE_ENCODER_PRIORITY ?? env.WBTV_ENCODER_PRIORITY ?? '1') !== '0',
     // TLS is opt-in and it is a second listener, never a replacement: a certificate covers the address the
     // internet dials, and not the LAN's, so the plaintext port keeps answering the TVs (`src/tls.js`,
     // `docs/ENVIRONMENT.md` §Exposure). Both files or neither - `readTls` refuses half a pair.

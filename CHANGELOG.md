@@ -11,6 +11,43 @@ here.
 
 ## [Unreleased]
 
+- **Every encoder runs at above-normal priority, so a busy machine no longer starves a live channel.** A live
+  encoder reads its source at real time, and a child that waits for a CPU core loses that time for good: the
+  newest segment stands still, the player drains its buffer and jumps. Measured on a busy server, one gap was
+  17.3 s against a 4 s segment. Each encoder child is now raised as soon as it starts, and so is the server, on
+  Windows through the process priority and on Linux and macOS through the nice value. A machine that refuses
+  the raise logs one line and keeps playing at the priority it inherited. `VIDEODYNE_ENCODER_PRIORITY=0` turns
+  it off.
+
+- **A channel whose encoder is falling behind says so, and replaces it.** ffmpeg knew all along: its progress line
+  carries `speed=`, the rate it is producing media against the media's own clock, and a live channel that reads
+  its source at real time needs 1.00x. That line was thrown away, so a starved encoder looked like a stream that
+  had simply stopped moving - a 17 s standstill, seen as a skip. The server now keeps the line, reads the rate,
+  and logs one sentence when the encoder has been under 0.95x for fifteen seconds. A run that stays under 0.8x
+  for that long is replaced through the pre-roll the channel already has, so the next piece starts at the end of
+  what actually aired. The rate and the channel's verdict are on Setup > Diagnostics.
+
+- **The live window carries more buffer, so a standstill no longer reaches the player.** A player buffers
+  against the live window, and a stalled encoder is survived by that buffer alone. The window advertised 24 s
+  of media, which left a player about 14 s before its picture stopped on the standstill measured here - 17.3 s.
+  It now advertises at least 28 s, so the same standstill leaves 14 s of buffer rather than draining it. The
+  rewind setting still raises it further, and the pause buffer works exactly as before.
+
+- **Setup > Diagnostics names a starved encoder.** The encoder speed row reads each channel's own rate, the
+  worst it has hit since start and how long it has been behind, and marks the row when one is behind. It is the
+  one fault the owner met that no screen showed before: the picture stopped and every log line said nothing.
+
+- **The desktop app's icon has a transparent background.** The mark sat on an opaque navy square, so it read as
+  a navy tile rather than the picture on a light taskbar or Start menu. The background is now transparent and
+  the navy that is left is the screen inside the set; the `.ico` carries the sizes Windows asks for (16 to
+  256), so the shell no longer downscales one large image.
+
+- **YouTube videos play at up to 1080p instead of being capped at 720.** The request asked for a combined
+  format capped at 720, and a combined and separate format are both capped there by yt-dlp, so a 1080p upload
+  always came back at 720. The request now asks for the height in the new **YouTube height** setting (1080 by
+  default, 480 to 2160), and for a video that is only served as separate tracks it takes the video and the
+  audio as two inputs rather than refusing it, which is the shape a YouTube live source already uses.
+
 - **Captions on a channel are drawn, and stay available for as long as the channel is on air.** Two things made
   a channel's subtitles useless. Each `.vtt` file was cut to its own segment with no `X-TIMESTAMP-MAP`, so no
   cue carried a place on the stream's clock and a player had nothing to synchronize it to: the captions were

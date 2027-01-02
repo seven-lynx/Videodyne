@@ -155,7 +155,7 @@ test('the two ffmpeg pins - this one and the desktop downloader\'s - name the sa
 
 test('adopt points cfg at an install, and never overrules a value that already resolves', (t) => {
   // adopt() is the whole of the server-side integration: `cfg` is a plain object every feature reads,
-  // exactly as `applyStreamSize` re-points `cfg.height` (`src/server.js:97-98`).
+  // exactly as `applyStreamSize` re-points `cfg.height` (`src/server.js:98-105`).
   const before = { piperBin: cfg.piperBin, ytdlp: cfg.ytdlp, ffmpeg: cfg.ffmpeg, ffprobe: cfg.ffprobe, fontFile: cfg.fontFile };
   t.after(() => Object.assign(cfg, before));
   const configDir = '/cfg';

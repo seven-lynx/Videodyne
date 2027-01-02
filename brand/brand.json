@@ -48,7 +48,7 @@
       "usedBy": ["README.md"]
     },
     "icon": {
-      "master": "Images/Assets/2.png",
+      "master": "Images/Assets/2-transparent.png",
       "copies": [
         { "to": "public/img/icon.png", "width": 256 },
         { "to": "public/img/icon-180.png", "width": 180 },

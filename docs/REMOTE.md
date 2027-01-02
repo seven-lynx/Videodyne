@@ -210,7 +210,7 @@ nothing and the rule has to go at the top. Then reach the port from outside the 
 `curl` run on the box itself proves the service and says nothing about the list.
 
 Almost nothing in the server changes, which is the point of the shape: the TLS door is
-`VIDEODYNE_TLS_CERT`, `VIDEODYNE_TLS_KEY` and `VIDEODYNE_TLS_PORT` (`src/config.js:149-151`) and all three
+`VIDEODYNE_TLS_CERT`, `VIDEODYNE_TLS_KEY` and `VIDEODYNE_TLS_PORT` (`src/config.js:154`) and all three
 keep their values, and the playlist advertises its segments by bare file name
 (`src/broadcaster.js:313`), so there is no address in the output for a relay to rewrite. What you add at
 home is a firewall rule that admits `8443` from the tunnel's address - after reading what is already

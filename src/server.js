@@ -49,6 +49,7 @@ import { ttsStatus, sample, pruneCache, installVoice, speechQueue, VOICES } from
 import { readTls, rereadTls, statusOf } from './tls.js';
 import { registerNetwork } from './network.js';
 import { registerTools, adopt } from './tools.js';
+import { liftServer, encoderPriority } from './priority.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const db = openDb(cfg.configDir);
@@ -703,6 +704,9 @@ app.get('/api/status', async (req) => ({
   speechQueue: speechQueue(),
   broadcasters: [...live.values()].filter((b) => !b.stopped).map((b) => ({
     channel: b.id, name: b.chInfo().name, viewers: b.viewers.size, segments: b.segs.length, ageSeconds: Math.round((Date.now() - b.startedAt) / 1000),
+    // Whether this channel's encoder is keeping up, and how far the edge has slipped (`src/encoder-speed.js`):
+    // the one screen that says a starved encoder without anybody reading a log.
+    encoder: b.encoderState?.(),
   })),
   // An on-demand pipe is a second kind of encoder on the same box, so it is counted on the same screen:
   // how many are playing, how long they have, and the cap they are counted against (`src/vod.js`).
@@ -951,6 +955,13 @@ if (renumbered.moved) console.log(`[numbers] ${renumbered.moved} channel(s) move
 // wildcard socket, so a taken port fails here in one second instead of starving the desktop health gate.
 try { await app.listen({ port: cfg.port, host: cfg.host, exclusive: true }); } catch (e) { console.error('cannot listen on', `${cfg.host}:${cfg.port}`, e); process.exit(1); }
 console.log(`Videodyne listening on ${cfg.host}:${cfg.port}`);
+// The server that spawns the encoders takes the same class they do, once, here (`src/priority.js`): a
+// parent below its own children is the one that gets descheduled while a run is being prepared. A refusal
+// is one line and the boot carries on - the encoders' own raise is what protects the stream.
+if (cfg.encoderPriority) {
+  const raised = liftServer({ priority: encoderPriority(), note: (line) => console.log(`[priority] server: ${line}`) });
+  if (!raised) console.log('[priority] the server keeps the priority it was started with');
+}
 // The second door, not a replacement: it serves this same Fastify instance, so no route is registered
 // twice and none is missing from either door, while the LAN keeps its plain http on `PORT` because a
 // certificate for a public name never covers a LAN address (`src/tls.js`). A port it cannot have stops

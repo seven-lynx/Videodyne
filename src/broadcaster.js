@@ -27,12 +27,28 @@ import { openLive, forgetLive, isUrl } from './iptv.js';
 import { isYtPath, playableFor, forgetYt } from './youtube.js';
 import { getBlockAt, ensureChannelSchedule, skipBreak as cutBreak, nextTrack as cutNext } from './scheduler.js';
 import { RunChain } from './run-chain.js';
-
+import { liftPriority, encoderPriority } from './priority.js';
+import { createSpeedWatch, statsArgs, BAD_SECONDS } from './encoder-speed.js';
 const SEG_SECONDS = 4;
 const AUDIO_GROUP = 'aud';
 const SUB_GROUP = 'subs'; // the subtitle group the master names beside the audio one (A6)
 export const SUB_STAMP = MPEG_TS_CLOCK; // the ticks one second of a cue file's stream time is written in
 const AUDIO_CODEC_KBPS = 128;
+/**
+ * Start one encoder and raise it to above-normal before it does any work.
+ *
+ * A live encoder reads its input at real time, so a child that waits for a core while the machine is busy
+ * loses time it can never make back: the newest segment stands still and every player behind it drains its
+ * buffer. The raise is the whole protection, and a refused one is a line in the log and nothing else - the
+ * run is already started and a channel must air at the priority it inherited rather than not at all.
+ */
+export function spawnEncoder(args, { ffmpeg = cfg.ffmpeg, note = null, spawnFn = spawn, priority = null, set = null } = {}) {
+  const child = spawnFn(ffmpeg, args, { stdio: ['ignore', 'ignore', 'pipe'] });
+  if (!priority) return child; // switched off: VIDEODYNE_ENCODER_PRIORITY=0
+  // `pid` is undefined when the spawn itself failed: there is no child to raise, and its 'error' says why
+  if (child?.pid) liftPriority(child.pid, { priority, note, set });
+  return child;
+}
 const probeMemo = new Map(); // file -> { at, info }: remembering what a file contains saves a slow network-share round trip on every tune-in
 async function probeFile(file) {
   const hit = probeMemo.get(file);
@@ -66,6 +82,13 @@ const LEAD = 10;        // seconds of video we keep buffered ahead of the wall c
 // how far ahead the pop-up prefetch looks (POP P6/P11): every track in this window should be warm before it airs
 const POPUP_HORIZON = 60 * 60;
 const WINDOW = 6;       // segments advertised in the live playlist
+// What the advertised window gives a player to hold against a standstill. A live encoder that is starved - or
+// held for a moment by the disk, the GPU or the network - stops adding segments, and the player's buffer is
+// the only thing still moving. Measured on the owner's server, one standstill was 17.3 s, and the 24 s window
+// left 10 s of buffer against it: a 24 s window keeps 1 s of margin for the poll it is read on, so a stall
+// longer than about 14 s empties the picture. Seven segments more is 28 s of margin, which is the measured
+// standstill and half again, and the pause/rewind setting only ever raises it.
+export const STALL_SLACK = 28;
 // The reaper's window: no playlist request from a viewer for this long, and it is forgotten. A player keeps the
 // segments it plays next - six 4 second ones is what the live window always holds - and asks for nothing until
 // it wants the one after them: 24 seconds of quiet, which the 25 second wait this replaces did not clear, so the
@@ -267,12 +290,25 @@ export class Broadcaster {
     this.skipGen = 0; this.skipFrom = 0; this.loopCursor = 0; this.releasedEarly = false;
     this.readrate = 1; // how fast the piece being built is read: below 1 only while the schedule is ahead of its lead (paceFor)
     this.retire = createReaper(); // segments the OS would not release yet: see createReaper
+    // What the encoder says about keeping up (`src/encoder-speed.js`): three slow samples in a row is one named
+    // line and a flag on the channel, and 15 s under 0.8x drops the run and re-anchors it through the pre-roll
+    // rather than waiting for a child that will never catch up. `this.watch` is a seam a test holds.
+    this.watch = createSpeedWatch({
+      onSlow: (line) => { this.lastSlow = Date.now(); console.log(`[ch${this.id}] ${line}`); },
+      onFast: (line) => console.log(`[ch${this.id}] ${line}`),
+      onSick: () => this.lagCut(`under 0.8x for ${BAD_SECONDS}s`),
+    });
+    this.lagGen = 0; this.lagging = false; // set while a lagged run is being dropped, cleared by the loop
+    this.lastSlow = 0; // when the encoder was last named slow, for the status line
     // the encoder's own start-up shift: what its first packet adds to the instant it was asked to start, which
     // the cue files are stamped with once it is known (measureShift), and the first instant asked for
     this.mediaShift = null; this.shiftTried = false; this.shiftAskedAt = null;
     this.ptsOf = (file) => firstPts(file); // a seam: a unit test answers instead of an ffprobe
-    // what starts an encoder: a seam a test holds, because a unit test has no ffmpeg and no GPU behind it
-    this.spawnEncoder = (args) => spawn(cfg.ffmpeg, args, { stdio: ['ignore', 'ignore', 'pipe'] });
+    // what starts an encoder: a seam a test holds, because a unit test has no ffmpeg and no GPU behind it.
+    // The child is raised to above-normal the moment it is spawned (`src/priority.js`): real-time work that
+    // loses its share of a busy CPU falls behind its own input clock and never catches up, and the edge stops.
+    this.spawnEncoder = (args) => spawnEncoder(args, { note: (line) => this.priorityNote(line), priority: cfg.encoderPriority ? encoderPriority() : null });
+    this.priorityRefused = 0; // children the OS would not raise: the one line below is logged once
     // start's wipe of this.dir: injected by a test, because a folder a player still holds cannot be made on demand
     this.rm = (d) => fs.rmSync(d, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
     // How long stop() waits for the encoder to report close before it tries the folder anyway, and how long
@@ -283,7 +319,10 @@ export class Broadcaster {
     // What turns a stored item path into something ffmpeg can open, and how long a channel that has put
     // nothing on air yet may wait for it before its card covers the wait (`coldState`). Both are seams a
     // test holds, the way `rm` is: a real cold resolve is a network and a binary, and a unit test has neither.
-    this.playable = (stored) => playableFor(db, stored);
+    // the height a `yt:` video is fetched at is the owner's setting, read once per channel: it is a preference,
+    // not something a programme's airing can change under it (`src/yt-format.js`)
+    const ytHeight = Number(getSettings(db).maxYtHeight) || 1080;
+    this.playable = (stored) => playableFor(db, stored, { maxHeight: ytHeight });
     this.coldCoverMs = COLD_COVER_MS;
     this.streamTime = 0; this.stopped = false;
     this.skipTo = 0; // set by skipBreak(): the instant the loop should carry on from after a cut break
@@ -299,9 +338,28 @@ export class Broadcaster {
     this.aired = false; this.coldFails = 0; // has a piece put a frame on air, and the cold failures since: see pickCard
     // the live playlist advertises this many segments; the more, the further back viewers can pause/rewind
     const mins = Number(getSettings(db).pauseBufferMinutes) || 0;
-    this.windowSegs = Math.max(WINDOW, Math.round((mins * 60) / SEG_SECONDS));
+    this.windowSegs = Math.max(WINDOW, Math.ceil(STALL_SLACK / SEG_SECONDS), Math.round((mins * 60) / SEG_SECONDS));
     // the same setting's other half ("how long you can pause live TV"): how long a paused viewer is held
     this.pauseSec = Math.max(0, Math.round(mins * 60));
+  }
+
+  /**
+   * What this channel says about its encoder on a status page: its last speed from ffmpeg's own progress line,
+   * whether it has been behind long enough to name, and the worst it has read since start (`priorityNote`'s
+   * partner: the speed is the evidence that the priority was needed).
+   */
+  encoderState() {
+    const s = this.watch.state();
+    return { ...s, behind: !!s.behind, lastSlow: this.lastSlow || 0 };
+  }
+
+  /**
+   * The encoder's refusal to be raised, said once per channel rather than once per run: a priority the OS
+   * will not grant costs the protection it offers, never the channel, so it never ends a run either.
+   */
+  priorityNote(line) {
+    this.priorityRefused++;
+    if (this.priorityRefused === 1) console.log(`[ch${this.id}] encoder priority: ${line}`);
   }
 
   /**
@@ -454,6 +512,35 @@ export class Broadcaster {
 
   /** Every encoder this channel has alive: the set, and the newest one for a caller that only holds that. */
   children() { return [...new Set([...this.procs, this.proc].filter(Boolean))]; }
+
+  /**
+   * The encoder is too far behind to catch up: end its run and let the loop start the next piece at the tail of
+   * what actually aired.
+   *
+   * This is the pre-roll path the overlap already owns (`RunChain`), used for its other purpose. Nothing is cut
+   * from the schedule and no viewer loses a segment that had aired: the newest listed segment closes where it
+   * closed, and the next run's first segment - its own discontinuity - starts right after it. The run after the
+   * lagged one, if a pre-roll had already opened it, was built on a lead this child never reached, so it is
+   * dropped and the loop builds the piece again from the tail (`skipFrom` is left alone: the loop's own cursor
+   * is what the new run starts from).
+   *
+   * `lagging` is on for the instant the loop takes to notice the kill, so a second call in the same burst is a
+   * no-op; a kill that changes nothing is not attempted twice.
+   */
+  lagCut(why) {
+    if (this.stopped || this.lagging) return false;
+    const live = (this.runs || []).filter((r) => !r.ended);
+    const run = live[0];
+    if (!run || !run.produced) return false; // nothing of it aired yet: its first segment is still the whole channel
+    for (const later of live.slice(1)) later.dropped = true;
+    run.lagged = true;
+    run.killed = true;
+    this.lagging = true;
+    this.lagGen++;
+    console.log(`[ch${this.id}] run ${run.no} re-anchored: encoder ${why}, ${run.produced.toFixed(1)}s aired`);
+    try { run.proc?.kill('SIGKILL'); } catch { /* gone */ }
+    return true;
+  }
 
   /** End every encoder at once. A handle that is already gone is not an error. */
   killAll(sig = 'SIGKILL') {
@@ -1059,9 +1146,15 @@ export class Broadcaster {
     }
     // a remote item (Jellyfin / Emby / Plex / archive.org) can drop its connection mid-programme; the same flags the live
     // path uses (iptv.js openLive) make ffmpeg ride it out instead of failing the segment
-    const net = isUrl(file) ? ['-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_delay_max', '5', '-rw_timeout', '15000000'] : [];
-    const args = ['-hide_banner', '-loglevel', 'error', '-nostdin',
-      '-ss', offset.toFixed(3), '-readrate', rateArg(this), '-readrate_initial_burst', burst.toFixed(1), ...net, '-i', file];
+    // A YouTube video too tall to be served combined arrives as [video, audio]: two inputs, the same shape a
+    // live YouTube source has (`runLive`). The offset and the read rate go on both, or one track starts
+    // where the other does not, and the maps below take the picture from the first and the sound from the
+    // second instead of from the one file they used to share.
+    const pair = Array.isArray(file) && file.length === 2;
+    const net = isUrl(pair ? file[0] : file) ? ['-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_delay_max', '5', '-rw_timeout', '15000000'] : [];
+    const at = ['-ss', offset.toFixed(3), '-readrate', rateArg(this), '-readrate_initial_burst', burst.toFixed(1), ...net];
+    const args = ['-hide_banner', '-loglevel', 'error', '-nostdin', ...at, '-i', pair ? file[0] : file];
+    if (pair) args.push(...at, '-i', file[1]);
     if (!hasAudio) args.push('-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo');
     // A spot's own level is taken off here, at encode time, so nothing is downloaded or re-encoded when its
     // owner turns it down (src/adreview.js). At 0 dB - every programme, and every spot nobody touched - the
@@ -1070,7 +1163,8 @@ export class Broadcaster {
     const af = 'aresample=48000:async=1:first_pts=0,aformat=channel_layouts=stereo';
     args.push('-t', dur.toFixed(3), '-map', '0:v:0');
     const order = hasAudio && info?.audio?.length ? audioOrder(info.audio, pick?.audio ?? 0) : [pick?.audio || 0];
-    if (hasAudio && info?.audio?.length) for (const idx of order) args.push('-map', `0:a:${idx}`);
+    if (pair) for (let i = 0; i < Math.max(1, order.length); i++) args.push('-map', `1:a:${i}`); // every track of the pair's own audio stream
+    else if (hasAudio && info?.audio?.length) for (const idx of order) args.push('-map', `0:a:${idx}`);
     else args.push('-map', hasAudio ? `0:a:${order[0]}` : '1:a:0');
     args.push('-vf', this.withBug(vf, e.tail), '-af', quiet ? `volume=${quiet}dB,${af}` : af, ...e.codec);
     const audios = hasAudio && info?.audio?.length
@@ -1316,7 +1410,7 @@ export class Broadcaster {
       this.runs.push(run);
       this.runStartedFrom = startedFrom;
       const early = this.procs.size > 0; // another run is still encoding: this one is the pre-roll
-      const args = [...globalArgs(), ...inputArgs, '-output_ts_offset', base.toFixed(3),
+      const args = [...globalArgs(), ...statsArgs(), ...inputArgs, '-output_ts_offset', base.toFixed(3),
         '-f', 'hls', '-hls_time', String(SEG_SECONDS), '-hls_list_size', '0', '-hls_flags', 'independent_segments',
         '-hls_segment_filename', path.join(this.dir, `r${no}_%v_%05d.ts`),
         '-var_stream_map', varStreamMap(count),
@@ -1355,6 +1449,12 @@ export class Broadcaster {
         watch.unref?.();
       }
       let err = '';
+      // Every child's own speed line says whether it is keeping up with real time, which is the only warning a
+      // starved encoder gives before the edge stops (`src/encoder-speed.js`; `this.watch` is a seam).
+      const speed = this.watch.sample(p);
+      run.speed = speed;
+      this.watch.began(); // a new run gets its own 15 s: a slow child is replaced, not waited for
+      this.lagging = false;
       p.stderr.on('data', (d) => (err = (err + d).slice(-1500)));
       p.on('error', (e) => { err += String(e); });
       p.on('close', (code) => {

@@ -6,7 +6,7 @@ Everything a user toggles lives in the `settings` table, one row per key, and ev
 
 ## How a value is stored, validated and read
 
-`fitSetting` (`db.js:377-395`) is the single gate, applied on the way in *and* on the way out:
+`fitSetting` (`db.js:381-399`) is the single gate, applied on the way in *and* on the way out:
 
 | Declared type | Accepted | Rejected |
 |---|---|---|
@@ -14,7 +14,7 @@ Everything a user toggles lives in the `settings` table, one row per key, and ev
 | number | finite, coerced; clamped to `RANGES`, or restricted to `ENUMS` when the key has one | `null`, `''`, a boolean, `NaN` |
 | string | a member of `ENUMS` when the key has one; `HH:MM` for the two times | anything else |
 
-`setSettings` ignores a value it cannot use rather than writing a default over it (`db.js:404-413`),
+`setSettings` ignores a value it cannot use rather than writing a default over it (`db.js:408-417`),
 and `getSettings` re-fits each stored row, so a hand-edited bad value cannot reach the scheduler. A key
 that is not in `DEFAULTS` is not a setting: it is ignored on write and on read.
 
@@ -39,6 +39,7 @@ that is not in `DEFAULTS` is not a setting: it is ignored on write and on read.
 | `streamHeight` | `cfg.height` (720) | `480` `576` `720` `1080` | the encoded height, and the bitrate ceiling that goes with it (1500 / 2000 / 3000 / 6000 kbit/s); each step down costs roughly 30 % less CPU | `server.js`, `broadcaster.js`, `hw.js` |
 | `hwEncoder` | `auto` | `auto` `none` `vaapi` `nvenc` `qsv` `amf` | which encoder to try; a candidate is proven by a real test encode or the CPU is used. `auto` tries what the platform has: NVENC, QSV then AMF on Windows, VAAPI then NVENC elsewhere | `hw.js` via `server.js` |
 | `pauseBufferMinutes` | `10` | 0–30 | how far back a viewer may rewind, and how long a pause survives; `0` turns the window off | `broadcaster.js` |
+| `maxYtHeight` | `1080` | 480-2160 | the tallest picture a YouTube video is fetched at. Above 720 many uploads are separate video and audio tracks only, and those are played as two inputs; the combined format stays at 720 for the videos that have no pair above it | `yt-format.js` |
 | `vodSessions` | `2` | 1–8 | how many on-demand plays may encode at the same time. Each one is an ffmpeg on the server, counted beside the channels in `/api/status`; a file a browser plays directly never uses one | `vod.js` |
 | `uploadMbps` | `10` | 2-1000 | the server's upload speed; remote on-demand playback uses 80% of it as its bitrate budget and picks the highest HLS rung under that, while LAN playback keeps the original file | `vod.js` |
 | `autoScan` | `true` | bool | rescan libraries on a timer | `server.js` |
