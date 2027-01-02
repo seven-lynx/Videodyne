@@ -37,6 +37,11 @@ here.
   worst it has hit since start and how long it has been behind, and marks the row when one is behind. It is the
   one fault the owner met that no screen showed before: the picture stopped and every log line said nothing.
 
+- **The desktop app's icon has a transparent background.** The mark sat on an opaque navy square, so it read as
+  a navy tile rather than the picture on a light taskbar or Start menu. The background is now transparent and
+  the navy that is left is the screen inside the set; the `.ico` carries the sizes Windows asks for (16 to
+  256), so the shell no longer downscales one large image.
+
 - **Captions on a channel are drawn, and stay available for as long as the channel is on air.** Two things made
   a channel's subtitles useless. Each `.vtt` file was cut to its own segment with no `X-TIMESTAMP-MAP`, so no
   cue carried a place on the stream's clock and a player had nothing to synchronize it to: the captions were
