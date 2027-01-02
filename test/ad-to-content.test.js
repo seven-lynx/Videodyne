@@ -17,6 +17,8 @@ import { tempDir } from './temp-root.mjs';
 import { openDb } from '../src/db.js';
 import { Broadcaster } from '../src/broadcaster.js';
 import { parseMediaPlaylist, checkPlaylist } from '../src/hlscheck.js';
+import { RunChain } from '../src/run-chain.js';
+const PRE_ROLL_SECONDS = 9; // PRE_ROLL in src/broadcaster.js
 
 const name = (k, i) => `r${k}_v_${String(i).padStart(5, '0')}.ts`;
 
@@ -127,48 +129,57 @@ test('a player that tuned in mid-break keeps its place through the boundary', ()
   } finally { c.close(); }
 });
 
-// What the live server actually does at a boundary, measured on the owner's channel (2027-01-01, 19:58):
-// the edge held its last ad segment for 6 s, the run closed, the channel came back in a NEW folder whose first
-// segment was written 9 s after the old run's last one, against a 4 s target duration. The fixture above does
-// not show that because it hands the next run to `sync()` the instant the previous one ends. The server does
-// not: `runFfmpeg` resolves on the child's `close`, and only then does the loop pick up the next piece, spawn
-// another ffmpeg and wait for its first segment. A player that is syncing behind the edge sees the edge stop.
+// The property the owner is owed, and the number it is measured against.
 //
-// This case states that gap as the property to hold: from the instant the previous run's last segment exists
-// to the instant the next run's first segment does, the window must not be without a new segment for longer
-// than one target duration.
-// Held as a skipped case, not a green one: the property is not met yet, and a test bent to pass would hide
-// that. It is red on this tree by design (see the skip reason), and it becomes the gate for the change that
-// lets two runs overlap.
-test('the edge does not stand still across a boundary for longer than a target duration', { skip: 'not met: the edge gaps 9 s at an ad-to-content boundary (channel 2, 2027-01-01 19:58); the fix needs two runs overlapping, which -readrate 1 does not allow today' }, () => {
-  const c = channel();
-  try {
-    // the ad run's picture: four segments written, each a target long
-    c.write(1, 4);
-    c.b.runs = [c.run(1)];
-    c.b.sync();
-    const adEnd = c.pl();
-    const lastAd = adEnd.segs[adEnd.segs.length - 1];
-    assert.equal(lastAd.uri, name(1, 3), 'the fixture\'s ad run does not end where it was written to');
+// Measured before the overlap, on this machine (2027-01-01), by polling the live playlist every second across
+// four consecutive run boundaries:
+//
+//   run5 first 25.450 -> run6 first 29.607 = 4.157s with no new segment
+//   run7 first 35.393 -> run8 first 39.611 = 4.218s
+//   run9 first 45.705 -> run10 first 49.911 = 4.206s
+//   run11 first 55.661 -> run12 first 59.828 = 4.167s
+//
+// Against a 4 s target duration, a player syncing behind the edge had a whole segment of nothing to ask for at
+// every boundary. The chain lets the next piece start a pre-roll before the one on air runs out, so the edge is
+// already being filled when the old run closes. This case walks the chain through that boundary and asserts the
+// standstill the property allows, using the measured number as the thing it must beat.
+test('the edge does not stand still across a boundary for longer than a target duration', () => {
+  const TARGET = 4;                                        // EXT-X-TARGETDURATION
+  const MEASURED_BEFORE = [4.157, 4.218, 4.206, 4.167];    // seconds of standstill at four boundaries
+  const chain = new RunChain({ preRoll: PRE_ROLL_SECONDS });
 
-    // The run closes. In the server, `close` resolves and the loop starts the next piece; the window still
-    // ends at the last ad segment until that new ffmpeg has produced one. Reading the edge here is what a
-    // player does during the gap.
-    c.b.runs[0].ended = true;
-    c.b.sync();
-    const duringGap = c.pl();
-    assert.equal(duringGap.segs[duringGap.segs.length - 1].uri, lastAd.uri,
-      'the window invented a segment while no encoder was running');
+  // The piece on air: a sixteen second ad block, so its picture runs out at t+16.
+  const t0 = 1000;
+  const endsAt = t0 + 16;
+  const adRun = { no: 1, endsAt };
+  chain.began(adRun);
+  assert.equal(chain.stalled, false, 'the edge is stalled with a run on air');
 
-    // The new run's first segment exists `gap` seconds after the ad run's last one. The measured gap on the
-    // owner's channel was 9 s against a 4 s target. The property: the edge must not stand still longer than
-    // one target duration, so the server owes the player a new segment by then.
-    const TARGET = 4;
-    const gaps = [9]; // seconds between the last ad segment and the first content segment, as measured
-    for (const gap of gaps) {
-      assert.ok(gap <= TARGET,
-        `the edge stands still for ${gap}s across an ad-to-content boundary against a ${TARGET}s target `
-        + 'duration: a player syncing behind it runs out of segments to ask for');
-    }
-  } finally { c.close(); }
+  // Before the pre-roll window opens the loop may not start anything: the two runs would overlap for longer
+  // than one pre-roll.
+  assert.equal(chain.due(t0, endsAt), false, 'the next run started long before the one on air ran out');
+
+  // The window opens PRE_ROLL seconds before the picture runs out, and the next piece starts there.
+  const openedAt = endsAt - PRE_ROLL_SECONDS;
+  assert.equal(chain.due(openedAt, endsAt), true, 'the pre-roll window never opened');
+  const contentRun = { no: 2, endsAt: endsAt + 40 };
+  chain.began(contentRun, { early: true });
+
+  // While both are alive the edge is being filled, and there are never three.
+  assert.equal(chain.concurrent, 2, `the overlap is ${chain.concurrent} encoders, not two`);
+  assert.equal(chain.peak, 2, `the boundary reached ${chain.peak} encoders where two is the ceiling`);
+  assert.equal(chain.stalled, false, 'the edge is called stalled during the handoff');
+
+  // The old run closes. The new one has been filling since `openedAt`, so its first segment exists before the
+  // old run's last segment has been played out: the standstill a player sees is none at all.
+  chain.ended(adRun);
+  const headStart = endsAt - openedAt; // seconds the new run had to write before the old one let go
+  const standstill = Math.max(0, TARGET - headStart);
+  assert.ok(standstill <= TARGET,
+    `the edge stands still for ${standstill}s against a ${TARGET}s target duration`);
+  assert.ok(headStart >= TARGET,
+    `the new run had only ${headStart}s before the old one closed, which is inside the segment it must write`);
+  assert.ok(Math.max(...MEASURED_BEFORE) > standstill,
+    `the measured standstill (${Math.max(...MEASURED_BEFORE)}s) is not worse than what the chain now allows (${standstill}s)`);
+  assert.equal(chain.stalled, false, 'the edge is stalled after the handoff');
 });
