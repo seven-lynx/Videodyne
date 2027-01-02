@@ -1216,8 +1216,14 @@ video.addEventListener('playing', () => {
  * The rule here is the one the transport's own Live button follows: if the picture is still stalled after
  * `STALL_RESYNC_SEC` during play, put it back at the live edge once. One nudge per stall, never a loop: the
  * mark is cleared when a frame moves again, and a picture the viewer paused is never moved.
+ *
+ * The grace is measured, not guessed. The edge of the owner's channel stood still for 9 s across an
+ * ad-to-content boundary on 2027-01-01 19:58 (last segment 19:58:42, next one 19:58:51, against a 4 s target),
+ * because the next run is spawned only after the previous one closes. A grace under that gap would move a
+ * picture that is only waiting for the encoder to come back, so it sits just past it: a stall inside the
+ * boundary is waited out, and one that outlasts it is a stall the stream is not going to cover.
  */
-const STALL_RESYNC_SEC = 6;
+const STALL_RESYNC_SEC = 10;
 let stallSince = 0; // when the current stall started, or 0 while the picture moves
 let stallNudges = 0; // resyncs since the picture last moved, so one stall cannot be nudged twice
 video.addEventListener('waiting', () => {

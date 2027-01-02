@@ -23,10 +23,15 @@ const graceMs = () => {
   return Number(m[1]) * 1000;
 };
 
-test('the grace outlasts an ordinary playlist reload and stays inside a window', () => {
+// The grace is set from a measurement, not a guess: the edge of the owner's channel stood still for 9 s across
+// an ad-to-content boundary (2027-01-01 19:58, last segment at :42, next at :51, 4 s target). A grace under that
+// would move a picture that is only waiting for the encoder to come back.
+test('the grace sits just past the measured edge gap, and inside a window', () => {
   const g = graceMs();
-  assert.ok(g >= 4000, `a ${g}ms grace would nudge a picture that is only waiting on the next playlist`);
-  assert.ok(g <= 10000, `a ${g}ms grace leaves the viewer on a frozen picture longer than the whole window`);
+  const MEASURED_GAP_MS = 9000; // the ad-to-content gap measured on channel 2, 2027-01-01 19:58
+  assert.ok(g > MEASURED_GAP_MS,
+    `a ${g}ms grace would nudge a picture that is only waiting out a ${MEASURED_GAP_MS}ms edge gap`);
+  assert.ok(g <= 12000, `a ${g}ms grace leaves the viewer on a frozen picture past the whole window`);
 });
 
 test('the rule nudges once per stall, and never a paused picture or a file', () => {
