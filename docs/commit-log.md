@@ -247,3 +247,10 @@ placeholder a person might paste.
 | `e929559` | 2026-12-31 | `show: 167-skip-ads-button-parity/07-a-program-change-says-when-began` | fix(hls): a program change says when it began |
 | `1450a64` | 2026-12-31 | `show: 167-skip-ads-button-parity/08-a-forward-press-reaches-the-edge` | fix(web): a forward press on a live channel reaches the edge |
 | `39cd010` | 2026-12-31 | `show: 202-bare-hostname-pair/01-a-bare-name-tries-the-servers-ports` | 202-bare-hostname-pair/01-a-bare-name-tries-the-servers-ports: a-bare-name-tries-the-servers-ports |
+| `df1cdbf` | 2027-01-01 | `show: 208-stream-skip-diagnosis/01-measure-the-live-playlist` | test/stream-skip-diagnosis: hold the live playlist to its spec and measure the title boundary |
+| `ee306e9` | 2027-01-01 | `show: 208-stream-skip-diagnosis/03-fix-the-timeline` | fix/live-stall-resync: put a stalled live picture back at the edge instead of waiting where it stopped |
+| `1fdf1f4` | 2027-01-01 | `show: 209-stream-edge-continuity/01-measure-the-ad-to-content-boundary` | test/ad-to-content: measure the ad-to-content boundary on the owner's channel, and set the stall grace from it |
+| `2e784a0` | 2027-01-01 | `show: 209-stream-edge-continuity/02-each-run-owns-its-encoder` | test/run-chain: the decision half of an overlapping run boundary, measured before and after |
+| `48f1c9d` | 2027-01-01 | `show: 209-stream-edge-continuity/02-each-run-owns-its-encoder` | test/edge-overlap: reproduce the live standstill at a run boundary with the measured slow start |
+| `ff70c1b` | 2027-01-01 | `show: 209-stream-edge-continuity/02-each-run-owns-its-encoder` | broadcaster: each run owns its encoder, its wall clock, its planned duration and its stream offset |
+| `ab815c1` | 2027-01-01 | `show: 209-stream-edge-continuity/03-keep-the-edge-advancing` | broadcaster: start the next piece's encoder before the one on air runs out, so the edge keeps moving |
