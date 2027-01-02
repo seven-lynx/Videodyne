@@ -31,6 +31,8 @@ placeholder a person might paste.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
+| `cf87a09` | 2027-01-02 | `show: 208-stream-skip-diagnosis/05-hold-the-edge-under-starvation` | fix(brand): the transparent icon is the master, not a copy beside one |
+| `b874b72` | 2027-01-02 | `show: 208-stream-skip-diagnosis/05-hold-the-edge-under-starvation` | docs/commit-log: the rows for the starvation slice |
 | `beb5e80` | 2027-01-02 | `show: 208-stream-skip-diagnosis/05-hold-the-edge-under-starvation` | docs(settings): the YouTube height is a setting, and where it lives |
 | `80175e9` | 2027-01-02 | `show: 208-stream-skip-diagnosis/05-hold-the-edge-under-starvation` | fix(youtube): the ladder asks for the setting height, and takes the pair instead of refusing it |
 | `0f01f89` | 2027-01-02 | `show: 208-stream-skip-diagnosis/05-hold-the-edge-under-starvation` | fix(desktop): the app icon's background is transparent, and the .ico carries every size |
