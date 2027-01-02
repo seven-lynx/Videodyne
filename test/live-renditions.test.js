@@ -178,7 +178,8 @@ test('a run with text tracks writes one WebVTT per segment, cut on the video dur
       count: 0, produced: 0, ended: true,
     }];
     b.sync();
-    assert.match(fs.readFileSync(path.join(live, 'r1_s0_00000.vtt'), 'utf8'), /^WEBVTT\n\n00:00:01\.000 --> 00:00:02\.500\nEnglish line$/m, 'the first cue moves into its own segment');
+    // the header's map is where the segment's zero sits on the stream's clock, and this run starts at 0
+    assert.match(fs.readFileSync(path.join(live, 'r1_s0_00000.vtt'), 'utf8'), /^WEBVTT\nX-TIMESTAMP-MAP=MPEGTS:0,LOCAL:00:00:00\.000\n\n00:00:01\.000 --> 00:00:02\.500\nEnglish line$/m, 'the first cue moves into its own segment');
     assert.match(fs.readFileSync(path.join(live, 'r1_s1_00000.vtt'), 'utf8'), /00:00:00\.500 --> 00:00:01\.500\nLinea en espanol/);
     assert.match(fs.readFileSync(path.join(live, 'r1_s0_00002.vtt'), 'utf8'), /00:00:02\.000 --> 00:00:03\.000\nlater line/, 'segment 2 starts at 18 s of the file, so 20 s is two seconds in');
     assert.equal(fs.readFileSync(path.join(live, 'r1_empty.vtt'), 'utf8'), 'WEBVTT\n\n', 'the one line a rendition with nothing to say serves');

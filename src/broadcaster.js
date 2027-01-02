@@ -22,7 +22,7 @@ import { resolveMedia, isRemote, remoteLyrics, storedStreamInfo } from './medias
 import { popupSubtitle } from './popups.js';
 import { warmFacts } from './popup-sources.js';
 import { select as selectStreams, subtitleFilter, filterPath, stageAsset, announceVolume, subtitleSources, webvttFor } from './streams.js';
-import { parseCues, segmentVtt } from './webvtt.js';
+import { parseCues, segmentVtt, MPEG_TS_CLOCK } from './webvtt.js';
 import { openLive, forgetLive, isUrl } from './iptv.js';
 import { isYtPath, playableFor, forgetYt } from './youtube.js';
 import { getBlockAt, ensureChannelSchedule, skipBreak as cutBreak, nextTrack as cutNext } from './scheduler.js';
@@ -31,6 +31,7 @@ import { RunChain } from './run-chain.js';
 const SEG_SECONDS = 4;
 const AUDIO_GROUP = 'aud';
 const SUB_GROUP = 'subs'; // the subtitle group the master names beside the audio one (A6)
+export const SUB_STAMP = MPEG_TS_CLOCK; // the ticks one second of a cue file's stream time is written in
 const AUDIO_CODEC_KBPS = 128;
 const probeMemo = new Map(); // file -> { at, info }: remembering what a file contains saves a slow network-share round trip on every tune-in
 async function probeFile(file) {
@@ -540,6 +541,9 @@ export class Broadcaster {
         }
         const starts = [];
         let at = Number(r.from) || 0;
+        // where the run's first picture sits on the stream's own clock: a cue file is stamped from here, so a
+        // line in segment 14 is drawn at the instant segment 14's picture reaches the player
+        const base = Number(r.base) || 0;
         for (const v of video) { starts.push(at); at += v.dur; }
         const akeys = r.renditions.map((rd) => rd.key).filter((k) => k !== 'v');
         const slots = Math.max(this.audioTracks.length, akeys.length);
@@ -550,7 +554,8 @@ export class Broadcaster {
             const list = found[`a${i}`] || [];
             return (list[k] || list[list.length - 1] || found.a0?.[k] || found.a0?.[found.a0.length - 1] || video[k]).file;
           });
-          this.segs.push({ g: this.gCounter++, file: video[k].file, dur: video[k].dur, audio, disc, discBefore: this.discCounter, wall: (Number(r.wall) || 0) + video.slice(0, k).reduce((a, x) => a + x.dur, 0), subs: this.writeSubs(r, k, starts[k], video[k].dur) });
+          const streamPts = base + video.slice(0, k).reduce((a, x) => a + x.dur, 0);
+          this.segs.push({ g: this.gCounter++, file: video[k].file, dur: video[k].dur, audio, disc, discBefore: this.discCounter, wall: (Number(r.wall) || 0) + video.slice(0, k).reduce((a, x) => a + x.dur, 0), subs: this.writeSubs(r, k, starts[k], video[k].dur, streamPts) });
           if (disc) this.discCounter++;
           r.produced += video[k].dur;
         }
@@ -586,7 +591,11 @@ export class Broadcaster {
     this.sync();
     const w = this.segs.slice(-this.windowSegs);
     if (!w.length) return null;
-    const hasSubs = this.subTracks.length > 0 && w.some((s) => Array.isArray(s.subs) && s.subs.length);
+    // A channel that has offered a text track offers it for as long as it is on air. The window used to decide
+    // this, so the ident after the programme - or any piece with no text of its own - took the group off the
+    // master while the programme's own cue files were still listed, and a player that re-read the master kept a
+    // rendition the master no longer named and drew nothing (`test/subtitles-live.test.js`).
+    const hasSubs = this.subTracks.length > 0;
     if (!kind && (w.some((s) => Array.isArray(s.audio) && s.audio.length) || hasSubs)) {
       return masterPlaylist(this.audioTracks, {
         bandwidth: bitrateFor(cfg.height).kbps, width: cfg.width, height: cfg.height,
@@ -618,13 +627,13 @@ export class Broadcaster {
    * The window each file covers is the segment's own: the video playlist's durations, counted from the run's
    * first frame, so a cue and the picture it belongs to are cut at the same instant.
    */
-  writeSubs(run, k, from, dur) {
+  writeSubs(run, k, from, dur, streamPts) {
     if (!this.subTracks.length) return null;
     const empty = () => run.empty || (run.empty = this.emptyVtt(run.no));
     const out = [];
     for (let i = 0; i < this.subTracks.length; i++) {
       const cues = run.subs?.[i]?.cues;
-      const text = cues ? segmentVtt(cues, from, from + dur) : null;
+      const text = cues ? segmentVtt(cues, from, from + dur, streamPts) : null;
       if (!text) { out.push(empty()); continue; }
       const file = `r${run.no}_s${i}_${String(k).padStart(5, '0')}.vtt`;
       try { fs.writeFileSync(path.join(this.dir, file), text); out.push(file); } catch { out.push(empty()); }
