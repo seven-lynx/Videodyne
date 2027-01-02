@@ -31,14 +31,17 @@ placeholder a person might paste.
 
 | Commit | Date | Claim | What |
 |---|---|---|---|
-| `4f33f4e` | 2027-01-02 | `show: 208-stream-skip-diagnosis/05-hold-the-edge-under-starvation` | docs: the citations this branch's inserts moved point at their line again |
-| `9238b01` | 2027-01-02 | `show: 208-stream-skip-diagnosis/05-hold-the-edge-under-starvation` | docs(readme): the app icon points at the master the manifest names |
-| `531feb6` | 2027-01-02 | `show: 208-stream-skip-diagnosis/05-hold-the-edge-under-starvation` | docs/commit-log: the rows for the starvation slice |
-| `cf87a09` | 2027-01-02 | `show: 208-stream-skip-diagnosis/05-hold-the-edge-under-starvation` | fix(brand): the transparent icon is the master, not a copy beside one |
-| `b874b72` | 2027-01-02 | `show: 208-stream-skip-diagnosis/05-hold-the-edge-under-starvation` | docs/commit-log: the rows for the starvation slice |
-| `beb5e80` | 2027-01-02 | `show: 208-stream-skip-diagnosis/05-hold-the-edge-under-starvation` | docs(settings): the YouTube height is a setting, and where it lives |
-| `80175e9` | 2027-01-02 | `show: 208-stream-skip-diagnosis/05-hold-the-edge-under-starvation` | fix(youtube): the ladder asks for the setting height, and takes the pair instead of refusing it |
-| `0f01f89` | 2027-01-02 | `show: 208-stream-skip-diagnosis/05-hold-the-edge-under-starvation` | fix(desktop): the app icon's background is transparent, and the .ico carries every size |
+| `3e28e78` | 2027-01-02 | `show: 208-stream-skip-diagnosis/05-hold-the-edge-under-starvation` | docs/commit-log: the rows for the starvation slice |
+| `769d421` | 2027-01-02 | `show: 208-stream-skip-diagnosis/05-hold-the-edge-under-starvation` | docs: the citations this branch's inserts moved point at their line again |
+| `320d36b` | 2027-01-02 | `show: 208-stream-skip-diagnosis/05-hold-the-edge-under-starvation` | docs(readme): the app icon points at the master the manifest names |
+| `edb9c42` | 2027-01-02 | `show: 208-stream-skip-diagnosis/05-hold-the-edge-under-starvation` | docs/commit-log: the rows for the starvation slice |
+| `bb3a3c2` | 2027-01-02 | `show: 208-stream-skip-diagnosis/05-hold-the-edge-under-starvation` | fix(brand): the transparent icon is the master, not a copy beside one: the tooling and the proof |
+| `02e819b` | 2027-01-02 | `show: 208-stream-skip-diagnosis/05-hold-the-edge-under-starvation` | fix(brand): the transparent icon is the master, not a copy beside one |
+| `0f7f981` | 2027-01-02 | `show: 208-stream-skip-diagnosis/05-hold-the-edge-under-starvation` | docs/commit-log: the rows for the starvation slice |
+| `f1670f7` | 2027-01-02 | `show: 208-stream-skip-diagnosis/05-hold-the-edge-under-starvation` | docs(settings): the YouTube height is a setting, and where it lives |
+| `c34f9be` | 2027-01-02 | `show: 208-stream-skip-diagnosis/05-hold-the-edge-under-starvation` | fix(youtube): the ladder asks for the setting height, and takes the pair instead of refusing it |
+| `27c645f` | 2027-01-02 | `show: 208-stream-skip-diagnosis/05-hold-the-edge-under-starvation` | fix(desktop): the app icon's background is transparent, and the .ico carries every size: the tooling and the proof |
+| `197d2ea` | 2027-01-02 | `show: 208-stream-skip-diagnosis/05-hold-the-edge-under-starvation` | fix(desktop): the app icon's background is transparent, and the .ico carries every size |
 | `8c9048b` | 2027-01-02 | `show: 208-stream-skip-diagnosis/05-hold-the-edge-under-starvation` | feat(diagnostics): a starved encoder is named on the page, not in a log |
 | `b2b3835` | 2027-01-02 | `show: 208-stream-skip-diagnosis/05-hold-the-edge-under-starvation` | fix(hls): the live window carries enough buffer to outlast a standstill |
 | `cad685a` | 2027-01-02 | `show: 208-stream-skip-diagnosis/05-hold-the-edge-under-starvation` | fix(encoder): a starved encoder names itself, and its run is replaced |
