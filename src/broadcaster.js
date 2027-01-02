@@ -27,12 +27,28 @@ import { openLive, forgetLive, isUrl } from './iptv.js';
 import { isYtPath, playableFor, forgetYt } from './youtube.js';
 import { getBlockAt, ensureChannelSchedule, skipBreak as cutBreak, nextTrack as cutNext } from './scheduler.js';
 import { RunChain } from './run-chain.js';
+import { liftPriority, encoderPriority } from './priority.js';
 
 const SEG_SECONDS = 4;
 const AUDIO_GROUP = 'aud';
 const SUB_GROUP = 'subs'; // the subtitle group the master names beside the audio one (A6)
 export const SUB_STAMP = MPEG_TS_CLOCK; // the ticks one second of a cue file's stream time is written in
 const AUDIO_CODEC_KBPS = 128;
+/**
+ * Start one encoder and raise it to above-normal before it does any work.
+ *
+ * A live encoder reads its input at real time, so a child that waits for a core while the machine is busy
+ * loses time it can never make back: the newest segment stands still and every player behind it drains its
+ * buffer. The raise is the whole protection, and a refused one is a line in the log and nothing else - the
+ * run is already started and a channel must air at the priority it inherited rather than not at all.
+ */
+export function spawnEncoder(args, { ffmpeg = cfg.ffmpeg, note = null, spawnFn = spawn, priority = null, set = null } = {}) {
+  const child = spawnFn(ffmpeg, args, { stdio: ['ignore', 'ignore', 'pipe'] });
+  if (!priority) return child; // switched off: VIDEODYNE_ENCODER_PRIORITY=0
+  // `pid` is undefined when the spawn itself failed: there is no child to raise, and its 'error' says why
+  if (child?.pid) liftPriority(child.pid, { priority, note, set });
+  return child;
+}
 const probeMemo = new Map(); // file -> { at, info }: remembering what a file contains saves a slow network-share round trip on every tune-in
 async function probeFile(file) {
   const hit = probeMemo.get(file);
@@ -271,8 +287,11 @@ export class Broadcaster {
     // the cue files are stamped with once it is known (measureShift), and the first instant asked for
     this.mediaShift = null; this.shiftTried = false; this.shiftAskedAt = null;
     this.ptsOf = (file) => firstPts(file); // a seam: a unit test answers instead of an ffprobe
-    // what starts an encoder: a seam a test holds, because a unit test has no ffmpeg and no GPU behind it
-    this.spawnEncoder = (args) => spawn(cfg.ffmpeg, args, { stdio: ['ignore', 'ignore', 'pipe'] });
+    // what starts an encoder: a seam a test holds, because a unit test has no ffmpeg and no GPU behind it.
+    // The child is raised to above-normal the moment it is spawned (`src/priority.js`): real-time work that
+    // loses its share of a busy CPU falls behind its own input clock and never catches up, and the edge stops.
+    this.spawnEncoder = (args) => spawnEncoder(args, { note: (line) => this.priorityNote(line), priority: cfg.encoderPriority ? encoderPriority() : null });
+    this.priorityRefused = 0; // children the OS would not raise: the one line below is logged once
     // start's wipe of this.dir: injected by a test, because a folder a player still holds cannot be made on demand
     this.rm = (d) => fs.rmSync(d, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
     // How long stop() waits for the encoder to report close before it tries the folder anyway, and how long
@@ -302,6 +321,15 @@ export class Broadcaster {
     this.windowSegs = Math.max(WINDOW, Math.round((mins * 60) / SEG_SECONDS));
     // the same setting's other half ("how long you can pause live TV"): how long a paused viewer is held
     this.pauseSec = Math.max(0, Math.round(mins * 60));
+  }
+
+  /**
+   * The encoder's refusal to be raised, said once per channel rather than once per run: a priority the OS
+   * will not grant costs the protection it offers, never the channel, so it never ends a run either.
+   */
+  priorityNote(line) {
+    this.priorityRefused++;
+    if (this.priorityRefused === 1) console.log(`[ch${this.id}] encoder priority: ${line}`);
   }
 
   /**

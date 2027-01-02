@@ -28,6 +28,7 @@ Twenty-three names are read by the server. `Where` is the line that reads it —
 | `PIPER_VOICES` | `/opt/piper/voices`, or `<config>\voices` | `config.js:143` | the built-in voices; extra ones install to `<config>/voices` |
 | `VIDEODYNE_FONT` | DejaVuSans-Bold (Linux), `arialbd.ttf` (Windows) | `config.js:144` | the font `drawtext` and the subtitles use |
 | `VIDEODYNE_SCAN_CONCURRENCY` | `24` | `config.js:145` | how many files are stat-ed/probed at once during a scan |
+| `VIDEODYNE_ENCODER_PRIORITY` | `1` | `config.js:149` | whether every encoder child and the server are raised to above-normal priority - a live encoder reads its source at real time, so a busy machine makes it fall behind for good and the channel stops moving; `0` leaves both at the priority they inherited (`priority.js`) |
 | `VIDEODYNE_TLS_CERT` | unset | `config.js:149` | the certificate the HTTPS listener serves, as a path; set it with the key or not at all |
 | `VIDEODYNE_TLS_KEY` | unset | `config.js:150` | the private key for that certificate; a pair that does not match stops the boot with both paths |
 | `VIDEODYNE_TLS_PORT` | `8443` | `config.js:151` | the HTTPS listener's port; `PORT` keeps answering plain http beside it (see *Exposure*) |
@@ -40,7 +41,7 @@ Twenty-three names are read by the server. `Where` is the line that reads it —
 
 Every `VIDEODYNE_*` name is also read under its pre-rename spelling — `WBTV_CONFIG`, `WBTV_TMP`,
 `WBTV_BROWSE_ROOTS`, `WBTV_WIDTH`, `WBTV_HEIGHT`, `WBTV_CRF`, `WBTV_PRESET`, `WBTV_FONT`,
-`WBTV_SCAN_CONCURRENCY`, `WBTV_DEBUG`, `WBTV_HWACCEL`, `WBTV_VAAPI_DEVICE` — behind the new one, so a
+`WBTV_SCAN_CONCURRENCY`, `WBTV_ENCODER_PRIORITY`, `WBTV_DEBUG`, `WBTV_HWACCEL`, `WBTV_VAAPI_DEVICE` - behind the new one, so a
 compose file or a script that still carries the old name behaves identically. The new name wins when
 both are set. `PORT` and the three binaries never had the prefix and are unchanged.
 

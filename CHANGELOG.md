@@ -11,6 +11,14 @@ here.
 
 ## [Unreleased]
 
+- **Every encoder runs at above-normal priority, so a busy machine no longer starves a live channel.** A live
+  encoder reads its source at real time, and a child that waits for a CPU core loses that time for good: the
+  newest segment stands still, the player drains its buffer and jumps. Measured on a busy server, one gap was
+  17.3 s against a 4 s segment. Each encoder child is now raised as soon as it starts, and so is the server, on
+  Windows through the process priority and on Linux and macOS through the nice value. A machine that refuses
+  the raise logs one line and keeps playing at the priority it inherited. `VIDEODYNE_ENCODER_PRIORITY=0` turns
+  it off.
+
 - **Captions on a channel are drawn, and stay available for as long as the channel is on air.** Two things made
   a channel's subtitles useless. Each `.vtt` file was cut to its own segment with no `X-TIMESTAMP-MAP`, so no
   cue carried a place on the stream's clock and a player had nothing to synchronize it to: the captions were
