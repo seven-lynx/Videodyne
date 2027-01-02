@@ -6,7 +6,7 @@ writing.
 
 ## 1. What one scan does, in order
 
-`runScan` (`server.js:119-171`) runs one library at a time, and only one scan at a time — a second
+`runScan` (`server.js:120-178`) runs one library at a time, and only one scan at a time — a second
 request is queued and runs afterwards:
 
 1. **Per library**, dispatch to the right scanner (section 2). A library that cannot be read is

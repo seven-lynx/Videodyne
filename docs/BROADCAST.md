@@ -31,7 +31,7 @@ Every run ends with the same HLS arguments (`broadcaster.js:1275-1279`):
 <dir>/r<n>_%v.m3u8
 ```
 
-and the same picture pipeline (`encodeArgs`, `broadcaster.js:1005-1014`):
+and the same picture pipeline (`encodeArgs`, `broadcaster.js:1092-1101`):
 
 `yadif` (deinterlace) → `scale` + `pad` to `cfg.width × cfg.height` (aspect preserved, black bars) →
 `setsar=1` → `fps=25` → `format=yuv420p`, then the hardware tail when VAAPI is active.
@@ -50,15 +50,15 @@ failing the segment.
 
 | Piece | Function | What it looks and sounds like |
 |---|---|---|
-| content | `runContent` (`broadcaster.js:1036`) | the file, with the preferred audio track selected, subtitles burned in when needed, pop-up facts on a music video when the switch is on, the channel bug, and a lower-third for a music video |
-| a radio track | `runAudio` (`broadcaster.js:1127`) + `audioVisual` (`broadcaster.js:1111`) | generated background, cover art, now-playing text, a live waveform, and synced lyrics when the track has them |
-| an announcement | `runPromo` (`broadcaster.js:876`) | a clip from inside the next program at 0.18 volume under the announcer at `promoVolume` (70 % unless it is changed), with UP NEXT / AFTER THAT captions in a bar at the bottom |
-| a station ident | `runIdent` (`broadcaster.js:1231`) | a solid color chosen by channel id, the channel number and name, a fade, and a 659 Hz sting |
-| closedown | `runSignoff` (`broadcaster.js:1212`) | `pal75bars` with a caption — "has closed down for the night" and when programs resume — over a quiet 1 kHz tone |
-| a tuning card | `runTuning` (`broadcaster.js:1265`) | a dark card with the channel's number and name and "Tuning in…", over silence: what a channel that has not put a frame on air yet shows instead of the test card |
-| a failure slate | `runSlate` (`broadcaster.js:1252`) | `smptebars` and a tone: what a viewer sees when a piece produced nothing after the channel was on air, or after every cold try produced nothing |
+| content | `runContent` (`broadcaster.js:1123-1186`) | the file, with the preferred audio track selected, subtitles burned in when needed, pop-up facts on a music video when the switch is on, the channel bug, and a lower-third for a music video |
+| a radio track | `runAudio` (`broadcaster.js:1227-1255`) + `audioVisual` (`broadcaster.js:1227-1255`) | generated background, cover art, now-playing text, a live waveform, and synced lyrics when the track has them |
+| an announcement | `runPromo` (`broadcaster.js:963-1022`) | a clip from inside the next program at 0.18 volume under the announcer at `promoVolume` (70 % unless it is changed), with UP NEXT / AFTER THAT captions in a bar at the bottom |
+| a station ident | `runIdent` (`broadcaster.js:1325-1345`) | a solid color chosen by channel id, the channel number and name, a fade, and a 659 Hz sting |
+| closedown | `runSignoff` (`broadcaster.js:1306-1324`) | `pal75bars` with a caption — "has closed down for the night" and when programs resume — over a quiet 1 kHz tone |
+| a tuning card | `runTuning` (`broadcaster.js:1359-1377`) | a dark card with the channel's number and name and "Tuning in…", over silence: what a channel that has not put a frame on air yet shows instead of the test card |
+| a failure slate | `runSlate` (`broadcaster.js:1346-1358`) | `smptebars` and a tone: what a viewer sees when a piece produced nothing after the channel was on air, or after every cold try produced nothing |
 
-`pickCard` (`broadcaster.js:227`) decides between the last two. A channel that has not put a frame on
+`pickCard` (`broadcaster.js:250-264`) decides between the last two. A channel that has not put a frame on
 air yet (`this.aired`) gets the tuning card for its first `COLD_CARD_TRIES` cold failures, and the
 test card after that or once it has aired - so the bars and their tone keep meaning that something
 failed. A failed `yt:` address is resolved again while the card runs, so the retry is paid behind it
@@ -69,7 +69,7 @@ The radio picture deserves a note because it is the most complex graph in the co
 (bars), a second supplies the background — a blurred, enlarged copy of the cover in `blur` style, or a
 flat color — the waveform is overlaid at the bottom, the cover is overlaid on the left, and four
 `drawtext` layers read their text from files. Text lives in files because a caption with an apostrophe
-or a comma in it is otherwise a filtergraph injection (`textFile`, `broadcaster.js:1015`).
+or a comma in it is otherwise a filtergraph injection (`textFile`, `broadcaster.js:1102-1115`).
 
 ## 4. Paths, fonts and the colon rule
 
@@ -95,7 +95,7 @@ card's own graph) — the program still plays, it just has no captions or bug.
 
 ## 5. The loop that decides what plays
 
-`loop` (`broadcaster.js:686` onward) is one `while (!this.stopped)` cycle: ask the schedule for the
+`loop` (`broadcaster.js:773-896` onward) is one `while (!this.stopped)` cycle: ask the schedule for the
 block at `now + LEAD` (`getBlockAt`, `scheduler.js:662`), then dispatch on `block.kind`:
 
 | Block kind | Played by |
@@ -108,7 +108,7 @@ block at `now + LEAD` (`getBlockAt`, `scheduler.js:662`), then dispatch on `bloc
 
 A hole in the schedule is not a crash: the broadcaster asks the scheduler to extend its own channel
 (`ensureChannelSchedule`, `scheduler.js:620`) and, if the hole is immediate, fills it with a ready
-advert of the right kind (`pickFiller`, `broadcaster.js:936`, logged as
+advert of the right kind (`pickFiller`, `broadcaster.js:1023-1060`, logged as
 `schedule hole of Ns filled with ad`). With no advert available it plays a card, chosen by `pickCard`:
 the tuning card while the channel has not aired yet, the test card otherwise.
 
@@ -121,8 +121,8 @@ The live playlist *is* the window: `windowSegs = max(6, pauseBufferMinutes × 60
 advertised (`broadcaster.js:302`), so with the default ten minutes a player can seek back 150 segments
 — there is no second playlist and no separate buffer to keep in sync. `playlist()`
 (`broadcaster.js:584`) answers the master at `/live/:id/index.m3u8` when the window carries audio
-renditions (`masterPlaylist`, `broadcaster.js:127`): one `EXT-X-MEDIA:TYPE=AUDIO` entry per audio
-stream of the channel, rendition 0 the `choose()` pick (`audioOrder`, `broadcaster.js:111`), beside one
+renditions (`masterPlaylist`, `broadcaster.js:150-171`): one `EXT-X-MEDIA:TYPE=AUDIO` entry per audio
+stream of the channel, rendition 0 the `choose()` pick (`audioOrder`, `broadcaster.js:134-141`), beside one
 video `EXT-X-STREAM-INF` that carries the group. Each rendition's media playlist is the same route
 with `?r=v` or `?r=aN`, and emits the last `windowSegs` entries with `#EXT-X-MEDIA-SEQUENCE` and a
 `#EXT-X-DISCONTINUITY` at each run boundary so a player knows the encoder restarted between blocks. The
@@ -135,12 +135,12 @@ every rendition's segment on the same schedule (`broadcaster.js:589-593`).
 The master also carries the file's own **subtitle** tracks: one `EXT-X-MEDIA:TYPE=SUBTITLES` entry per
 text track - a sidecar beside the video, and every embedded text stream the probe saw, never a bitmap
 a browser could not draw - grouped as `subs` and named by the same `SUBTITLES="subs"` on the video
-variant (`masterPlaylist`, `broadcaster.js:127`). A list of one is one entry; a channel that has never
+variant (`masterPlaylist`, `broadcaster.js:150-171`). A list of one is one entry; a channel that has never
 carried a text track leaves the master exactly as it was, and one that has keeps its group for as long as
 it is on air, whatever piece is playing. Each subtitle rendition's media playlist is the video's own
 schedule with `.vtt` files in place of the `.ts` ones, and each file holds the cues that are on screen
 inside its segment - the window counted from the run's first frame, so a cue and the picture it
-belongs to cross a run boundary together (`writeSubs`, `broadcaster.js:639`). Every file opens with
+belongs to cross a run boundary together (`writeSubs`, `broadcaster.js:726-744`). Every file opens with
 `X-TIMESTAMP-MAP`, the pair that says where its zero sits on the stream's clock, because the cues are
 cut against the file and the picture is stamped by the encoder. The track is extracted
 once to the config folder and cut in Node (`src/webvtt.js`), so there is no second ffmpeg per segment;
@@ -169,13 +169,13 @@ Files are kept a little longer than they are advertised — `windowSegs + 6` bef
 dropped (`broadcaster.js:574`) — which absorbs a player that is a segment behind. A dropped file the
 OS refuses to unlink is parked by `createReaper` and retried on the next sync, reported once if it
 never comes free; stopping the channel removes the folder entirely, which is the backstop
-(`broadcaster.js:433`).
+(`broadcaster.js:428-433`).
 
 The same hold meets a channel at the other end, and there it used to cost the viewer the stream: a
 start wipes its folder before it plays (`broadcaster.js:343`), so a player still holding a segment of
 the previous run answered `EPERM`/`EBUSY` and the tune-in failed. Now the wipe retries, and if the
 folder still will not go the channel starts in the next numbered folder instead — the one it could not
-clean is reported and left behind (`clearLiveFolder`, `broadcaster.js:1438`; `nextFolder`,
+clean is reported and left behind (`clearLiveFolder`, `broadcaster.js:1538-1549`; `nextFolder`,
 `broadcaster.js:1317`), never reused.
 
 Two different stops, and the difference matters when a stream seems to linger:
@@ -205,12 +205,12 @@ A **paused** viewer is the third case, and it is why `?hold=1` exists. A native 
 Roku's `Video` node, a browser tab in the background) makes no request at all while the picture is
 held, so on the playlist request alone it would be forgotten 48 s in — and `stop()` deletes the folder
 it had paused into. So a paused client sends **one** request,
-`GET /live/:id/index.m3u8?v=<viewer>&hold=1`, and `hold` (`broadcaster.js:370`) keeps that viewer. It
+`GET /live/:id/index.m3u8?v=<viewer>&hold=1`, and `hold` (`broadcaster.js:428-433`) keeps that viewer. It
 stays until `pauseBufferMinutes` runs out — the setting's own promise, "how long you can pause live
 TV" (`src/db.js:335`), 0 meaning no hold at all. The next ordinary playlist request clears it, because
 a viewer fetching the playlist is watching again, and `leave()` clears it at once. A timer on the
 client cannot do the same job: a hidden tab and a phone in Doze both throttle one to nothing. The
-reaper's rule is `reapViewers` (`broadcaster.js:172`), pure and tested on its own; the channel is
+reaper's rule is `reapViewers` (`broadcaster.js:195-208`), pure and tested on its own; the channel is
 still stopped the moment nobody is left. A pause therefore holds the encoder and its share of the
 uplink for as long as the buffer lasts, which is the cost of the window being there when the viewer
 comes back.
@@ -232,10 +232,10 @@ is deliberately avoided: the encoder is back at 1x, so a picture placed there wo
 
 ## 7. Live channels
 
-An IPTV or YouTube channel has no schedule at all (`loopLive`, `broadcaster.js:1162`): resolve the
+An IPTV or YouTube channel has no schedule at all (`loopLive`, `broadcaster.js:1256-1271`): resolve the
 source (`openLive`, cached for a few minutes), relay it with `runLive`, and if it produces nothing,
 play six seconds of slate and retry. A YouTube live with separate audio and video is mapped as two
-inputs (`runLive`, `broadcaster.js:1178`). A live radio stream is given the same generated picture as
+inputs (`runLive`, `broadcaster.js:1272-1282`). A live radio stream is given the same generated picture as
 a radio track, labelled `LIVE RADIO`.
 
 ## 8. When it goes wrong, what you see
